@@ -82,6 +82,9 @@ export const reactBuildExamples: readonly ReactBuildExample[] = [
   // `primitive-data-grid.hbs` — without it the older pack versions were only
   // proven to load.
   { ddd: "web/src/examples/data-grid-showcase.ddd", reactDir: "web_app" },
+  // `Dropdown` — the menu button.  Compiles each pack's `primitive-dropdown`
+  // (Mantine `Menu`, Radix `DropdownMenu`, MUI `Menu`, Chakra `Menu`).
+  { ddd: "web/src/examples/dropdown-showcase.ddd", reactDir: "web_app" },
   // FileUpload primitive (slice 4a): a `File`-typed field on a scaffolded
   // aggregate → the in-form `field-input-file` template (RHF Controller +
   // `api.upload`), and a standalone `FileUpload { bind: … }` → the

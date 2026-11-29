@@ -277,6 +277,10 @@ const DATA_GRID_PRIMITIVES: readonly string[] = ["primitive-data-grid"];
 // seam a NEW frontend gates on until it ports, not a live gap.
 const CHART_PRIMITIVES: readonly string[] = ["primitive-chart"];
 
+// `Dropdown` — the menu button.  Required per pack for the formats that have
+// landed it; each format joins as its packs ship the template.
+const DROPDOWN_PRIMITIVES: readonly string[] = ["primitive-dropdown"];
+
 export const REQUIRED_PRIMITIVES: Record<PackFormat | "flutter" | "feliz", RequiredSet> = {
   tsx: {
     core: [
@@ -285,6 +289,7 @@ export const REQUIRED_PRIMITIVES: Record<PackFormat | "flutter" | "feliz", Requi
       ...CONTROLLED_MODAL_PRIMITIVES,
       ...DATA_GRID_PRIMITIVES,
       ...CHART_PRIMITIVES,
+      ...DROPDOWN_PRIMITIVES,
     ],
     shell: SHARED_SHELL,
     fieldInput: TSX_FIELD_INPUT,

@@ -1,0 +1,12 @@
+<Menu.Root positioning=\{{ placement: "bottom-start" }}>
+{{indent}}<Menu.Trigger asChild>
+{{indent}}  <chakra.button type="button" aria-label={ {{{ariaLabelExpr}}} }{{{testidAttr}}}>{{{triggerBlock}}}</chakra.button>
+{{indent}}</Menu.Trigger>
+{{indent}}<Portal>
+{{indent}}  <Menu.Positioner>
+{{indent}}    <Menu.Content aria-label={ {{{ariaLabelExpr}}} }>
+{{indent}}      {{{childrenJsx}}}
+{{indent}}    </Menu.Content>
+{{indent}}  </Menu.Positioner>
+{{indent}}</Portal>
+{{closeIndent}}</Menu.Root>

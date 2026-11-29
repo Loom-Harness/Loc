@@ -1,6 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 {{{chromeImport "../i18n"}}}{{#if i18nEnabled}}import { getLocale } from "../i18n";
-{{/if}}import { Typography, Tooltip, Stack } from "@mui/material";
+{{/if}}import { ButtonBase, Menu, Typography, Tooltip, Stack } from "@mui/material";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 export function EmptyValue() {
@@ -94,6 +95,49 @@ export function KeyValueRow({
       <Typography component="span" color="text.secondary" fontWeight={500} sx=\{{ minWidth: 140, flexShrink: 0 }}>{label}</Typography>
       <Stack gap={0.5} data-testid={testid} sx=\{{ flex: 1, minWidth: 0 }}>{children}</Stack>
     </Stack>
+  );
+}
+
+/** The `Dropdown` menu button: a real button (`aria-haspopup`/`aria-expanded`)
+ *  that opens a `role="menu"` named by `label`.  Enter/Space click it open,
+ *  ArrowDown opens it too; MUI's Menu moves focus into the list, closes on
+ *  Escape or an outside click, and returns focus to the trigger. */
+export function MenuButton({
+  trigger,
+  label,
+  children,
+  "data-testid": testid,
+}: {
+  trigger: ReactNode;
+  label: string;
+  children: ReactNode;
+  "data-testid"?: string;
+}) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const open = anchor !== null;
+  const close = () => setAnchor(null);
+  const listProps = { "aria-label": label, autoFocus: true };
+  return (
+    <>
+      <ButtonBase
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        data-testid={testid}
+        onClick={(e) => setAnchor(e.currentTarget)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setAnchor(e.currentTarget);
+          }
+        }}
+      >
+        {trigger}
+      </ButtonBase>
+      <Menu anchorEl={anchor} open={open} onClose={close} onClick={close} MenuListProps={listProps}>
+        {children}
+      </Menu>
+    </>
   );
 }
 

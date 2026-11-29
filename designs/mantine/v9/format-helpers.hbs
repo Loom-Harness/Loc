@@ -1,6 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 {{{chromeImport "../i18n"}}}{{#if i18nEnabled}}import { getLocale } from "../i18n";
-{{/if}}import { Text, Tooltip, Code, Group, Stack } from "@mantine/core";
+{{/if}}import { Text, Tooltip, Code, Group, Menu, Stack, UnstyledButton } from "@mantine/core";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 /** Empty placeholder for null / undefined / "" values.  Rendered as
@@ -115,6 +116,54 @@ export function KeyValueRow({
       <Text component="span" c="dimmed" fw={500} miw={140}>{label}</Text>
       <Stack gap={2} data-testid={testid} style=\{{ flex: 1, minWidth: 0 }}>{children}</Stack>
     </Group>
+  );
+}
+
+/** The `Dropdown` menu button: a real button (`aria-haspopup`/`aria-expanded`)
+ *  that opens a `role="menu"` named by `label`.  Controlled so ArrowDown opens
+ *  it as well as Enter/Space; Mantine's Menu moves focus into the dropdown,
+ *  closes on Escape or an outside click, and `returnFocus` restores the trigger. */
+export function MenuButton({
+  trigger,
+  label,
+  children,
+  "data-testid": testid,
+}: {
+  trigger: ReactNode;
+  label: string;
+  children: ReactNode;
+  "data-testid"?: string;
+}) {
+  const [opened, setOpened] = useState(false);
+  return (
+    <Menu
+      opened={opened}
+      onChange={setOpened}
+      position="bottom-start"
+      returnFocus
+      trapFocus
+      closeOnEscape
+      closeOnClickOutside
+    >
+      <Menu.Target>
+        <UnstyledButton
+          type="button"
+          aria-label={label}
+          data-testid={testid}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setOpened(true);
+            }
+          }}
+        >
+          {trigger}
+        </UnstyledButton>
+      </Menu.Target>
+      <Menu.Dropdown role="menu" aria-label={label}>
+        {children}
+      </Menu.Dropdown>
+    </Menu>
   );
 }
 

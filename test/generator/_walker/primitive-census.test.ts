@@ -251,10 +251,6 @@ const REFUSED: Readonly<Record<string, { cells: readonly string[]; code: string 
   // Each frontend's packs land the menu button in their own change.
   Dropdown: {
     cells: [
-      "react/mantine",
-      "react/shadcn",
-      "react/mui",
-      "react/chakra",
       "vue/vuetify",
       "vue/shadcnVue",
       "svelte/shadcnSvelte",

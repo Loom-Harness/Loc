@@ -1,0 +1,8 @@
+<DropdownMenu>
+{{indent}}<DropdownMenuTrigger asChild>
+{{indent}}  <button type="button" className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={ {{{ariaLabelExpr}}} }{{{testidAttr}}}>{{{triggerBlock}}}</button>
+{{indent}}</DropdownMenuTrigger>
+{{indent}}<DropdownMenuContent align="start" aria-label={ {{{ariaLabelExpr}}} }>
+{{indent}}  {{{childrenJsx}}}
+{{indent}}</DropdownMenuContent>
+{{closeIndent}}</DropdownMenu>

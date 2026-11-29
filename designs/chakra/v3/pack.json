@@ -32,6 +32,7 @@
     "primitive-stack": "primitive-stack.hbs",
     "primitive-group": "primitive-group.hbs",
     "primitive-toolbar": "primitive-toolbar.hbs",
+    "primitive-dropdown": "primitive-dropdown.hbs",
     "primitive-grid": "primitive-grid.hbs",
     "primitive-section": "primitive-section.hbs",
     "primitive-sticky": "primitive-sticky.hbs",
@@ -451,6 +452,12 @@
       {
         "from": "../lib/toaster",
         "named": ["toaster"]
+      }
+    ],
+    "primitive-dropdown": [
+      {
+        "from": "@chakra-ui/react",
+        "named": ["Menu", "Portal", "chakra"]
       }
     ],
     "primitive-modal-controlled": [

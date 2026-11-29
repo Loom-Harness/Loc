@@ -31,6 +31,7 @@
     "primitive-stack": "primitive-stack.hbs",
     "primitive-group": "primitive-group.hbs",
     "primitive-toolbar": "primitive-toolbar.hbs",
+    "primitive-dropdown": "primitive-dropdown.hbs",
     "primitive-grid": "primitive-grid.hbs",
     "primitive-container": "primitive-container.hbs",
     "primitive-empty": "primitive-empty.hbs",
@@ -496,6 +497,12 @@
       {
         "from": "notistack",
         "named": ["enqueueSnackbar"]
+      }
+    ],
+    "primitive-dropdown": [
+      {
+        "from": "../lib/format",
+        "named": ["MenuButton"]
       }
     ],
     "primitive-modal-controlled": [
