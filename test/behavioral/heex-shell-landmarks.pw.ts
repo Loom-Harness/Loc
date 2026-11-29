@@ -2,9 +2,10 @@
 // its ARIA snapshot where run-shell-parity.mjs reads it.  The landmark judgement
 // (normalise, golden, waivers) happens there, so every target is judged by the
 // same code.
-import { expect, test } from "@playwright/test";
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { expect, test } from "@playwright/test";
 
 test("the shell renders and its ARIA snapshot is captured", async ({ page }) => {
   await page.goto("/");
