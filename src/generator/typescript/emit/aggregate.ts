@@ -54,7 +54,7 @@ import {
   statementExprMarks,
   statementSubRegions,
 } from "../render-stmt.js";
-import { T, TT } from "../ts-symbols.js";
+import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
 
 /** One operation body's exact emitted text plus its per-statement
@@ -213,7 +213,7 @@ export function renderAggregate(
       // `decimal` exactly (RS-37 — `new Decimal(a).plus(b).toNumber()`), so the
       // import also follows a body scan, the same scan the value-object and
       // domain-service emitters already use.
-      usesMoney || /(?<![.\w$])Decimal\b/.test(body) ? 'import Decimal from "decimal.js";' : null,
+      usesMoney || refsTsSymbol(body, "Decimal") ? 'import Decimal from "decimal.js";' : null,
       'import * as Ids from "./ids";',
       voEnumImport,
       serviceImport,
@@ -225,7 +225,7 @@ export function renderAggregate(
       }),
       hasProv ? 'import { type ProvLineage } from "./provenance";' : null,
       hasDomainTrace ? 'import { requestLog } from "../obs/als";' : null,
-      usesUser ? 'import type { User } from "../auth/user-types";' : null,
+      usesUser ? tsImportSlot("~/auth/user-types") : null,
       "",
       rawBody,
     ) + "\n\n"
@@ -628,7 +628,7 @@ function renderEntity(
     const baseParams = op.params
       .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`)
       .join(", ");
-    const userParam = usesUser ? "currentUser: User" : "";
+    const userParam = usesUser ? `currentUser: ${TT.User}` : "";
     const params = [baseParams, userParam].filter(Boolean).join(", ");
     if (op.extern) {
       // Extern operation (case-1 domain logic): the route/workflow calls

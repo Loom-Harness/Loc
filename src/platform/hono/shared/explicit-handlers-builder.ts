@@ -3,11 +3,13 @@ import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
+  bodyIsolation,
   handlerNeedsCurrentUser,
-  handlerRunsInTransaction,
+  handlerScope,
   type ResourceCalls,
   resourceCalls,
 } from "../../../ir/plan/index.js";
+import { resolveRoute } from "../../../ir/plan/route-handler.js";
 import {
   reasonPhrase,
   wireCode,
@@ -191,7 +193,7 @@ const externImplModule = (name: string): string =>
 /** Path-param zod for a wire-coerced route segment.  An id is a guid — a
  *  uuid string, the same `UuidString` the workflow-instance `{id}` param uses;
  *  scalars split numeric/textual. */
-function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
+export function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   // An optional (query) param is the inner type's parse, absent allowed — the
   // binding's `== null ? null : …` then hands the handler `T | null`.
   if (t.kind === "optional") return `${pathParamZod(t.inner, ctx)}.optional()`;
@@ -354,7 +356,7 @@ function emitPagedRunHandler(
  *  guard is emitted, 422 wherever a request part is zod-validated through the
  *  `defaultHook`), each a ProblemDetails body.  The not-found rung is titled
  *  as its runtime arm titles it. */
-function routedProblemResponseLines(
+export function routedProblemResponseLines(
   route: RouteIR,
   h: Handler,
   ctx: EnrichedBoundedContextIR,
@@ -593,20 +595,48 @@ function emitRouteHandler(
   );
   const repoVarByAgg = new Map(repos.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]));
   if (er) {
-    out.push(...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro));
+    const onlyParam = materialised.length === 1 ? materialised[0] : undefined;
+    const recordParam = onlyParam?.kind === "record" ? h.params[0]!.type : undefined;
+    if (
+      onlyParam?.kind === "record" &&
+      recordParam?.kind === "entity" &&
+      dispatchedRecord(ctx, h.name)
+    ) {
+      // The dispatch runs the body and answers the tagged result; the route
+      // answers each error arm and the success body.
+      const body = entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "dispatch");
+      dispatchSink.push(
+        dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro, ENTRY_RESULT_TS),
+      );
+      const usesUser = body.some((l) => /\bcurrentUser\b|__maskUser/.test(l));
+      const userArg = usesUser
+        ? `, (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser")`
+        : "";
+      const successName =
+        h.returnType?.kind === "union"
+          ? opUnionResponses(h.returnType.variants, ctx).successName
+          : "";
+      out.push(
+        `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg});`,
+        ...entryErrorAnswer(er, ctx, "    ", "handlerResult"),
+        `    return httpCtx.json(handlerResult as unknown as z.infer<typeof ${successName}>, 200);`,
+      );
+    } else {
+      out.push(...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro));
+    }
     out.push(`  },`);
     out.push(`);`);
     return out;
   }
-  // A command handler runs in one transaction (`handlerRunsInTransaction`),
+  // A command handler runs in one transaction (`bodyIsolation`),
   // aggregate events buffered until it commits, so a failure part-way through
   // — a row outside the write scope, a later row's precondition — rolls back
   // the rows it already changed.  The body renders into `out` at the plain
   // indent and is re-indented into the transaction callback below.
   const writeScope = writeScopeContext(h.statements, ctx);
-  const inTx = handlerRunsInTransaction(
-    (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
-  );
+  const inTx = bodyIsolation(
+    handlerScope(h, (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command"),
+  ).holdsTransaction;
   const head = out;
   out = [];
   const [handle, dispatcher] = inTx ? ["tx", "__deferred"] : ["db", "events"];
@@ -739,6 +769,9 @@ function emitRouteHandler(
  *  saves, events and result) with the HTTP edge left to the caller.  The
  *  route binds the record and answers the result; a later caller (the
  *  command bus, a workflow `send`) calls the same function. */
+/** The tagged value an expected-failure handler's dispatch answers. */
+const ENTRY_RESULT_TS = "{ type: string } & Record<string, unknown>";
+
 function dispatchName(record: string): string {
   return `dispatch${record}`;
 }
@@ -767,6 +800,8 @@ function dispatchFunction(
   param: { name: string; fields: { field: string; type: TypeIR }[] },
   routeBody: readonly string[],
   usingMikro: boolean,
+  /** The dispatch's result type; `unknown` unless the body answers a typed value. */
+  resultType = "unknown",
 ): DispatchBlock {
   const body = routeBody.map((l) => {
     const unindented = l.startsWith("  ") ? l.slice(2) : l;
@@ -798,7 +833,7 @@ function dispatchFunction(
     usesUser,
     recordDecl,
     lines: [
-      `export async function ${dispatchName(record)}(${params.join(", ")}): Promise<unknown> {`,
+      `export async function ${dispatchName(record)}(${params.join(", ")}): Promise<${resultType}> {`,
       ...body,
       `}`,
     ],
@@ -818,6 +853,9 @@ function entryHandlerBody(
   paramExprs: Map<string, string>,
   repos: readonly { aggName: string; repoName: string }[],
   usingMikro: boolean,
+  /** `dispatch` answers the tagged result and leaves the HTTP answer to the
+   *  caller; `route` (the default) answers it here. */
+  mode: "route" | "dispatch" = "route",
 ): string[] {
   const out: string[] = [];
   const all = [...repos];
@@ -871,6 +909,15 @@ function entryHandlerBody(
   out.push(`    } catch (err) {`);
   out.push(`      if (err !== __rollback) throw err;`);
   out.push(`    }`);
+  if (mode === "dispatch") {
+    // An error answer rolled the command back: nothing is announced.
+    out.push(`    if (!(${errorTest})) {`);
+    out.push(`      await __deferred.flush();`);
+    if (hasEmit) out.push(`      for (const ev of workflowEvents) await events.dispatch(ev);`);
+    out.push(`    }`);
+    out.push(`    return handlerResult;`);
+    return out;
+  }
   out.push(...entryErrorAnswer(er, ctx, "    ", "handlerResult"));
   out.push(`    await __deferred.flush();`);
   if (hasEmit) out.push(`    for (const ev of workflowEvents) await events.dispatch(ev);`);
@@ -933,12 +980,10 @@ export function buildExplicitRoutesFile(
     }
   };
   for (const r of routes) {
-    const ctx = byName.get(r.target.context);
-    if (!ctx) continue;
-    const cmd = (ctx.commandHandlers ?? []).find((hd) => hd.name === r.target.handler);
-    const qry = (ctx.queryHandlers ?? []).find((hd) => hd.name === r.target.handler);
-    const h = cmd ?? qry;
-    if (!h) continue;
+    const resolved = resolveRoute(r, byName);
+    if (!resolved) continue;
+    const ctx = resolved.context;
+    const h = resolved.routed.handler;
     collectResourceHelpers(resourceCalls(h.statements, [h.returnValue]));
     const inBody = (name: string): boolean => routedParamSource(name, r, false) === "body";
     // Seed the VO/enum wire-schema closure from every body-bound field.  A
@@ -1266,7 +1311,6 @@ function dispatchedHandlers(ctx: EnrichedBoundedContextIR): Handler[] {
     (h) =>
       !h.extern &&
       !(h.returnType && pagedReturn(h.returnType)) &&
-      !entryResult(h) &&
       dispatchedRecord(ctx, h.name) !== undefined,
   );
 }
@@ -1286,7 +1330,7 @@ function contextDispatchBlocks(
       {
         method: isQuery ? "GET" : "POST",
         path: "/",
-        target: { context: ctx.name, handler: h.name },
+        binding: { kind: "handler", context: ctx.name, handler: h.name },
       },
       h,
       ctx,

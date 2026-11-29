@@ -4113,6 +4113,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": "gateway"
           },
           {
+            "$type": "Keyword",
+            "value": "mock"
+          },
+          {
             "$type": "RuleCall",
             "rule": {
               "$ref": "#/rules@281"
@@ -15676,6 +15680,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "migration"
+          },
+          {
+            "$type": "Keyword",
+            "value": "mock"
           },
           {
             "$type": "Keyword",

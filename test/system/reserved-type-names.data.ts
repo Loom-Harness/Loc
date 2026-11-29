@@ -3,7 +3,11 @@
 // ADMITTED — per backend, the names its emitters bind that a domain type may
 // still take: `test/e2e/reserved-type-names-proof.test.ts` declares every one
 // of them as a value object, an aggregate, an event and an enum and builds the
-// result on each backend.  UNDECLARABLE — names the `.ddd` language already refuses as a
+// result on each backend.  The `node` list also holds the names the `mock`
+// target's emitter (`src/platform/mock/`) binds: the derivation reads every
+// emitter under `src/platform/` as node's, and the mock project is a Hono
+// app like node's; each of those carries the reason it builds on the mock
+// too.  UNDECLARABLE — names the `.ddd` language already refuses as a
 // declaration name (hard keywords), so no domain type can clash with them.
 
 import type { BoundTarget } from "../_helpers/generated-bound-names.js";
@@ -32,6 +36,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "BigInteger",
     "Body",
     "Boolean",
+    // the mock's boot.ts types; that unit binds no model name.
+    "BootOptions",
+    // the mock's boot.ts types; that unit binds no model name.
+    "BootedApp",
     "BrokerUnavailableError",
     "BusRequest",
     "ByIdCache",
@@ -55,8 +63,11 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Counter",
     "CronExpressionParser",
     "Crypto",
+    // the mock's http/auth.ts constant; that unit binds no model name.
+    "DEFAULT_USER",
     "DURABLE_CHANNEL_ROUTING",
     "DURABLE_EVENT_TYPES",
+    "Decimal",
     "DisallowedError",
     "Document",
     "DomainError",
@@ -81,6 +92,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Headers",
     "Histogram",
     "History",
+    // imported by the mock's http/auth.ts, which binds no model name.
+    "Hono",
     "Image",
     "Imports",
     "InProcessDispatchOptions",
@@ -101,6 +114,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Map",
     "Memory",
     "MikroORM",
+    // the mock runtime's store; model schemas are spelled <Name>Schema / <Name>Response beside it.
+    "MockStore",
     "Module",
     "NaN",
     "Navigation",
@@ -843,6 +858,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Counter",
     "DATABASE_URL",
     "DateTime",
+    "Decimal",
     "DeclarativeBase",
     "DeclaredSchema",
     "Depends",
@@ -1069,12 +1085,6 @@ export interface ProofWaiver {
 }
 
 export const PROOF_WAIVERS: Readonly<Record<string, ProofWaiver>> = {
-  "User/node/aggregate": {
-    deferred:
-      "an `aggregate User` meets the auth principal's own `User` type in `domain/repository-ports.ts` (TS2300); `aggregate User` stays legal (it is the principal-typed-as-aggregate shape), so the node emitter is fixed instead of the name refused",
-    reviewUntil: "2027-01-15",
-    blockedBy: "#6414",
-  },
   "Class/python/aggregate": {
     deferred:
       "the aggregate's module is spelled `app.domain.class`, a python keyword the module-path funnel does not escape (an escaping gap, not a name binding)",

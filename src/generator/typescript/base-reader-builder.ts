@@ -42,6 +42,7 @@ import { API_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { spellMarkers } from "../_imports/symbol.js";
+import { tsImportSlot } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
@@ -94,13 +95,12 @@ function hydratesFromRow(agg: EnrichedAggregateIR): boolean {
 }
 
 /** One module a generated file may import from: the names it offers, each a
- *  value (`import { X }`) or type-only; or a whole-module / default import. */
+ *  value (`import { X }`) or type-only; or a whole-module import. */
 interface ImportSpec {
   from: string;
   values?: readonly string[];
   types?: readonly string[];
   namespace?: string;
-  defaultName?: string;
 }
 
 /** The import block DERIVED from the rendered body: a module is imported iff a
@@ -116,9 +116,6 @@ function derivedImports(body: string, specs: readonly ImportSpec[]): string[] {
 function renderImport(spec: ImportSpec, used: (n: string) => boolean): string[] {
   if (spec.namespace) {
     return used(spec.namespace) ? [`import * as ${spec.namespace} from "${spec.from}";`] : [];
-  }
-  if (spec.defaultName) {
-    return used(spec.defaultName) ? [`import ${spec.defaultName} from "${spec.from}";`] : [];
   }
   const values = (spec.values ?? []).filter(used);
   const types = (spec.types ?? []).filter(used);
@@ -227,16 +224,16 @@ export function buildBaseReaderFile(
   const fullBody = lines(`type Db = ${TT.NodePgDatabase}<typeof schema>;`, "", body);
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    ...derivedImports(fullBody, [
-      { from: "decimal.js", defaultName: "Decimal" },
-      { from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] },
-    ]),
+    tsImportSlot("decimal.js"),
+    ...derivedImports(fullBody, [{ from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] }]),
     drizzleImportLine(body),
     ...derivedImports(fullBody, [
       { from: "../schema", namespace: "schema" },
       { from: "../read-scopes", values: [drizzleScopeFnName(base)] },
       { from: "../../domain/events", types: ["DomainEventDispatcher"] },
-      { from: "../../auth/user-types", types: ["User"] },
+    ]),
+    tsImportSlot("~/auth/user-types"),
+    ...derivedImports(fullBody, [
       { from: "../../domain/ids", namespace: "Ids" },
       ...concretes.map((c) => ({ from: `../../domain/${N.stem(c.name)}`, values: [c.name] })),
       {
@@ -266,7 +263,7 @@ function toWireLines(
   read: PolymorphicRead,
   masked: ReadonlySet<string>,
 ): string[] {
-  const param = masked.size > 0 ? ", currentUser: User | null = null" : "";
+  const param = masked.size > 0 ? `, currentUser: ${TT.User} | null = null` : "";
   return [
     `  toWire(root: ${base.name}${param}): unknown {`,
     ...read.variants.map((v) => {
@@ -343,7 +340,9 @@ export function buildTpcBaseReaderFile(
         : { from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] },
       ...(mikro ? [] : [{ from: "../schema", namespace: "schema" }]),
       { from: "../../domain/events", types: ["DomainEventDispatcher"] },
-      { from: "../../auth/user-types", types: ["User"] },
+    ]),
+    tsImportSlot("~/auth/user-types"),
+    ...derivedImports(body, [
       { from: "../../domain/ids", namespace: "Ids" },
       ...concretes.map((c) => ({ from: `../../domain/${N.stem(c.name)}`, values: [c.name] })),
       ...concretes.map((c) => ({
@@ -451,8 +450,8 @@ export function buildMikroBaseReaderFile(
   const isValueUsed = (n: string): boolean => new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(scan);
   return lines(
     "// Auto-generated.  Do not edit by hand.",
+    tsImportSlot("decimal.js"),
     ...derivedImports(body, [
-      { from: "decimal.js", defaultName: "Decimal" },
       { from: "@mikro-orm/postgresql", values: ["EntityManager"] },
       {
         from: "../entities",
@@ -460,7 +459,9 @@ export function buildMikroBaseReaderFile(
         types: concretes.map((c) => rowClassOf(c.name)),
       },
       { from: "../../domain/events", types: ["DomainEventDispatcher"] },
-      { from: "../../auth/user-types", types: ["User"] },
+    ]),
+    tsImportSlot("~/auth/user-types"),
+    ...derivedImports(body, [
       { from: "../../domain/ids", namespace: "Ids" },
       ...concretes.map((c) => ({ from: `../../domain/${N.stem(c.name)}`, values: [c.name] })),
       {
