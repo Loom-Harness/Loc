@@ -1,6 +1,6 @@
-import { readFilterRestrictions, rowScopeRestrictions } from "../../../ir/plan/row-scope.js";
 import { aggregateTableName, partTableName } from "../../../ir/enrich/storage-names.js";
 import { stateRowWorkflows } from "../../../ir/plan/index.js";
+import { readFilterRestrictions, rowScopeRestrictions } from "../../../ir/plan/row-scope.js";
 import type {
   AggregateIR,
   AssociationIR,
