@@ -43,12 +43,10 @@ const swap = (backend: string): Waiver => ({
 });
 
 /** `file` → its waiver for the `composer` rule. */
-const WAIVERS: Readonly<Record<string, Waiver>> = {
-  "src/generator/elixir/vanilla/read-scope-emit.ts": swap("Elixir"),
-};
+const WAIVERS: Readonly<Record<string, Waiver>> = {};
 
 /** The waiver count may only fall: a swap deletes its waiver and lowers this. */
-const WAIVER_CEILING = 1;
+const WAIVER_CEILING = 0;
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
