@@ -460,19 +460,17 @@ this file.
 
 ## License
 
-The **generator** in this repository is licensed under
-[`FSL-1.1-Apache-2.0`](LICENSE) &mdash; Functional Source License 1.1
-with an Apache 2.0 future license.  Source-available for any
-non-competing use today; converts to a true open-source license
-(Apache 2.0) two years after publication.
+The **generator** in this repository is proprietary to Loom-Harness
+&mdash; see [`LICENSE`](LICENSE).  The source is published for
+viewing; every right not granted there is reserved.
 
 The **code Loom generates** is licensed to you under the **MIT
-License**, with no FSL terms attaching to it.  That grant covers
+License**, with none of the generator's terms attaching to it.  That grant covers
 everything the generator writes &mdash; every file `ddd generate`
 (including `ddd generate system`) emits into `<outdir>/`, and every
 file `ddd new` scaffolds &mdash; and it holds regardless of which verb
 produced the file.  Production users can ship generated projects
-without inheriting any FSL terms.
+without inheriting the generator's terms.
 
 The grant lives in the generator's own licence terms (this `LICENSE`
 plus [§2 of the licence FAQ](docs/license-faq.md#2-what-about-the-code-loom-generates)),

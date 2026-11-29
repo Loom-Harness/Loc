@@ -195,7 +195,7 @@ const footer = (depth) => {
   const prefix = depth > 0 ? '../'.repeat(depth) : '';
   return `<footer class="site">
   <div class="container row">
-    <div>© Loom contributors · FSL-1.1-Apache-2.0</div>
+    <div>© 2026 Loom-Harness · All rights reserved</div>
     <div class="links">
       ${NAV.map(({ label, href }) => `<a href="${prefix}${href}">${label}</a>`).join('\n      ')}
       <a href="https://github.com/Loom-Harness/loc" target="_blank" rel="noopener">GitHub</a>

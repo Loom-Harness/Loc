@@ -10,8 +10,9 @@ the native database tooling (Drizzle Kit and EF Core migrations).
   by file) see [`generators.md`](generators.md).
 - For architecture (AST → IR → templates) see
   [`technical.md`](technical.md).
-- For licensing see [the LICENSE file](../LICENSE) — Loom is
-  source-available under FSL-1.1 with an Apache-2.0 future license.
+- For licensing see [the LICENSE file](../LICENSE) and the
+  [license FAQ](license-faq.md) — the toolchain is proprietary; the
+  code it generates is yours under MIT.
 
 ---
 
