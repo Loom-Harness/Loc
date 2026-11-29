@@ -39,12 +39,12 @@
 // is derived in this emitter.
 // ---------------------------------------------------------------------------
 
+import { exprReadsPrincipal } from "../../ir/enrich/read-scope.js";
 import {
-  exprReadsPrincipal,
   type ReadRestriction,
   readFilterRestrictions,
-  readScopeFor,
-} from "../../ir/enrich/read-scope.js";
+  rowScopeRestrictions,
+} from "../../ir/plan/row-scope.js";
 import type { AggregateIR, BoundedContextIR, ExprIR } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isQueryTimeProjection } from "../../ir/types/loom-ir.js";
 import {
@@ -306,7 +306,7 @@ export function restrictionHostFor(
   const promoted = tphRoot
     ? hierarchyPromoted(agg, ctx, hosted)
     : new Set(promotedCapabilities(agg, ctx, hosted));
-  const scope = readScopeFor(agg, pool);
+  const scope = rowScopeRestrictions(agg, pool);
   const sqlRestriction: string[] = [];
   const byName = new Map<
     string,
