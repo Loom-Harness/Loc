@@ -143,7 +143,7 @@ system Shop {
     const inRegion = repo.slice(repo.indexOf("FindAllByInRegion("));
     const rowsLine = inRegion
       .split("\n")
-      .find((l) => l.includes("QueryAsync<Row>") && l.includes("LIMIT @__take"))!;
+      .find((l) => l.includes("QueryAsync<__Row>") && l.includes("LIMIT @__take"))!;
     expect(rowsLine).toBeDefined();
     // The predicate `@region` is in the SQL AND bound in the param object.
     expect(rowsLine).toContain("WHERE (region = @region)");
@@ -155,7 +155,7 @@ system Shop {
     const recent = repo.slice(repo.indexOf("Task<Paged<Order>> All("));
     const rowsLine = recent
       .split("\n")
-      .find((l) => l.includes("QueryAsync<Row>") && l.includes("LIMIT @__take"))!;
+      .find((l) => l.includes("QueryAsync<__Row>") && l.includes("LIMIT @__take"))!;
     expect(rowsLine).toContain("new { __take = pageSize, __offset = offset }");
   });
 });

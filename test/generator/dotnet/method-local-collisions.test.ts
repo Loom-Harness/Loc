@@ -88,7 +88,7 @@ describe("dotnet method locals yield to a same-named .ddd param", () => {
     expect(src).toContain(
       "FindFirstByRowsIgnoringAll(string rows, string r, string x, string result,",
     );
-    expect(src).toContain("var __r = await conn.QueryFirstOrDefaultAsync<Row>(");
+    expect(src).toContain("var __r = await conn.QueryFirstOrDefaultAsync<__Row>(");
     expect(src).toContain("new { rows, r, x, result }");
     expect(src).toContain("return __r is null ? null : Create(__r);");
 
@@ -108,7 +108,7 @@ describe("dotnet method locals yield to a same-named .ddd param", () => {
     expect(calm).toContain("var p = new DynamicParameters();");
     expect(calm).toContain('p.Add("v", v);');
     expect(calm).toContain("if (page is { } pg)");
-    expect(calm).toContain("var r = await conn.QueryFirstOrDefaultAsync<Row>(");
+    expect(calm).toContain("var r = await conn.QueryFirstOrDefaultAsync<__Row>(");
     expect(calm).not.toMatch(/\b__(p|pg|r|conn)\b/);
   });
 

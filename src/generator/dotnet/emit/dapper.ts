@@ -899,6 +899,16 @@ function containmentValueType(pc: PartChild): string {
   return pc.cont.collection ? `IReadOnlyList<${pc.part.name}>` : pc.part.name;
 }
 
+/** The nested row class every Dapper repository reads its root rows into. */
+const ROW = DOTNET_RUNTIME.rowClass;
+
+/** The nested row class a part's rows are read into, beside {@link ROW}: the
+ *  part's name between the leading `__` and `Row`, so it never takes a name the
+ *  model declares (`<Part>Row` would hide a value object of that name). */
+function partRowClass(part: string): string {
+  return `__${part}Row`;
+}
+
 /** Row DTO + `Map<Part>` static for one part.  A part that itself contains
  *  nested parts takes each grandchild's grouped dictionary as an extra
  *  parameter and slots them into its `State`, so a whole part-in-part subtree
@@ -921,12 +931,12 @@ function partRowAndMap(pc: PartChild): string {
   );
   const childSlots = pc.children.map((gc) => containmentSlot(gc, "            ", "r.id"));
   return lines(
-    `    private sealed class ${pc.part.name}Row`,
+    `    private sealed class ${partRowClass(pc.part.name)}`,
     "    {",
     ...rowCols,
     "    }",
     "",
-    `    private static ${pc.part.name} Map${pc.part.name}(${pc.part.name}Row r${dictParams.join("")}) =>`,
+    `    private static ${pc.part.name} Map${pc.part.name}(${partRowClass(pc.part.name)} r${dictParams.join("")}) =>`,
     `        ${pc.part.name}._Create(new ${csStateHolderOf(pc.part.name)}`,
     "        {",
     `            Id = new ${pc.part.name}Id(r.id),`,
@@ -953,7 +963,7 @@ function hydrateSubtree(pc: PartChild, parentIdsVar: string): { loads: string[];
   const byOwner = `__${pc.cont.name}ByOwner`;
   const idsVar = `__${pc.cont.name}Ids`;
   const loads: string[] = [
-    `        var ${rowsVar} = (await conn.QueryAsync<${pc.part.name}Row>(new CommandDefinition("SELECT ${cols} FROM ${sqlIdent(pc.table)} WHERE ${sqlIdent(pc.parentFk)} = ANY(@ids) ORDER BY ${sqlIdent(pc.parentFk)}, id", new { ids = ${parentIdsVar} }, cancellationToken: cancellationToken))).ToList();`,
+    `        var ${rowsVar} = (await conn.QueryAsync<${partRowClass(pc.part.name)}>(new CommandDefinition("SELECT ${cols} FROM ${sqlIdent(pc.table)} WHERE ${sqlIdent(pc.parentFk)} = ANY(@ids) ORDER BY ${sqlIdent(pc.parentFk)}, id", new { ids = ${parentIdsVar} }, cancellationToken: cancellationToken))).ToList();`,
   ];
   const childDicts: string[] = [];
   if (pc.children.length > 0) {
@@ -1001,7 +1011,7 @@ function containmentMembers(
   const slotLines = children.map((pc) => containmentSlot(pc, "                ", "r.id"));
   return [
     ...rowClasses.flatMap((m) => [m, ""]),
-    `    private static async Task<List<${agg.name}>> HydrateAsync(NpgsqlConnection conn, List<Row> rows, CancellationToken cancellationToken)`,
+    `    private static async Task<List<${agg.name}>> HydrateAsync(NpgsqlConnection conn, List<${ROW}> rows, CancellationToken cancellationToken)`,
     "    {",
     `        if (rows.Count == 0) return new List<${agg.name}>();`,
     "        var __ids = rows.Select(r => r.id).ToArray();",
@@ -2232,7 +2242,7 @@ export function renderDapperRepository(
           : []),
         `        var ${L("total")} = await ${L("conn")}.ExecuteScalarAsync<int>(new CommandDefinition(${csSqlLiteral(`SELECT COUNT(*) ${fromClause}`)}${paramObj}, cancellationToken: ${ct}));`,
         `        var ${L("totalPages")} = pageSize > 0 ? (int)System.Math.Ceiling((double)${L("total")} / pageSize) : 0;`,
-        `        var ${L("rows")} = await ${L("conn")}.QueryAsync<Row>(new CommandDefinition($"SELECT ${colList} ${csSqlInterpolated(fromClause)} ORDER BY ${declaredOrder ? `{${L("orderClause")}}` : `{${L("sortColumn")}} {${L("sortDir")}}, ${dapperOrderSql(clientSortTieBreak())}`} LIMIT @__take OFFSET @__offset", new { __take = pageSize, __offset = ${L("offset")}${allFindParamsSuffix} }, cancellationToken: ${ct}));`,
+        `        var ${L("rows")} = await ${L("conn")}.QueryAsync<${ROW}>(new CommandDefinition($"SELECT ${colList} ${csSqlInterpolated(fromClause)} ORDER BY ${declaredOrder ? `{${L("orderClause")}}` : `{${L("sortColumn")}} {${L("sortDir")}}, ${dapperOrderSql(clientSortTieBreak())}`} LIMIT @__take OFFSET @__offset", new { __take = pageSize, __offset = ${L("offset")}${allFindParamsSuffix} }, cancellationToken: ${ct}));`,
         ...(hasContains
           ? [
               `        var ${L("items")} = await HydrateAsync(${L("conn")}, ${L("rows")}.ToList(), ${ct});`,
@@ -2255,7 +2265,7 @@ export function renderDapperRepository(
         `    public async Task<${ret}> ${name}(${renderParams(f.params, [], usesUser)})`,
         `    {`,
         `        ${dapperOpenConn(ns, L("conn"), ct)}`,
-        `        var ${L("rows")} = await ${L("conn")}.QueryAsync<Row>(new CommandDefinition(${csSqlLiteral(sql)}${paramObj}, cancellationToken: ${ct}));`,
+        `        var ${L("rows")} = await ${L("conn")}.QueryAsync<${ROW}>(new CommandDefinition(${csSqlLiteral(sql)}${paramObj}, cancellationToken: ${ct}));`,
         ...(hasContains
           ? hasAssoc
             ? [
@@ -2301,11 +2311,11 @@ export function renderDapperRepository(
       `    public async Task<${ret}> ${name}(${renderParams(f.params, [], usesUser)})`,
       `    {`,
       `        ${dapperOpenConn(ns, L("conn"), ct)}`,
-      `        var ${L("r")} = await ${L("conn")}.QueryFirstOrDefaultAsync<Row>(new CommandDefinition(${csSqlLiteral(`${sql}${firstMatchSql} LIMIT 1`)}${paramObj}, cancellationToken: ${ct}));`,
+      `        var ${L("r")} = await ${L("conn")}.QueryFirstOrDefaultAsync<${ROW}>(new CommandDefinition(${csSqlLiteral(`${sql}${firstMatchSql} LIMIT 1`)}${paramObj}, cancellationToken: ${ct}));`,
       ...(hasContains
         ? [
             absentGuard,
-            `        var ${L("__one")} = await HydrateAsync(${L("conn")}, new List<Row> { ${L("r")} }, ${ct});`,
+            `        var ${L("__one")} = await HydrateAsync(${L("conn")}, new List<${ROW}> { ${L("r")} }, ${ct});`,
             ...(hasAssoc
               ? [`        await LoadRefsAsync(${L("conn")}, ${L("__one")}, ${ct});`]
               : []),
@@ -2400,7 +2410,7 @@ export function renderDapperRepository(
       `            if (${L("pg")}.limit is { } ${L("lim")}) { ${L("sql")} += " LIMIT @__lim"; ${L("p")}.Add("__lim", ${L("lim")}); }`,
       `            if (${L("pg")}.offset is { } ${L("off")}) { ${L("sql")} += " OFFSET @__off"; ${L("p")}.Add("__off", ${L("off")}); }`,
       `        }`,
-      `        var ${L("rows")} = await ${L("conn")}.QueryAsync<Row>(new CommandDefinition(${L("sql")}, ${L("p")}, cancellationToken: ${own.ct}));`,
+      `        var ${L("rows")} = await ${L("conn")}.QueryAsync<${ROW}>(new CommandDefinition(${L("sql")}, ${L("p")}, cancellationToken: ${own.ct}));`,
       ...(hasContains
         ? hasAssoc
           ? [
@@ -2484,7 +2494,7 @@ export function renderDapperRepository(
       "    }",
       ...needsClaimGuid,
       "",
-      "    private sealed class Row",
+      `    private sealed class ${ROW}`,
       "    {",
       // Only a non-nullable reference type (string) needs the `= default!`
       // initializer to suppress CS8618; value types + nullable types default
@@ -2505,7 +2515,7 @@ export function renderDapperRepository(
       ...(hasContains
         ? []
         : [
-            `    private static ${agg.name} ${DOTNET_RUNTIME.rowMapper}(Row r) =>`,
+            `    private static ${agg.name} ${DOTNET_RUNTIME.rowMapper}(${ROW} r) =>`,
             `        ${agg.name}._Create(new ${csStateHolderOf(agg.name)}`,
             "        {",
             ...mapBody,
@@ -2515,11 +2525,11 @@ export function renderDapperRepository(
       `    public async Task<${agg.name}?> GetByIdAsync(${idClass} id, CancellationToken cancellationToken = default)`,
       "    {",
       `        ${dapperOpenConn(ns)}`,
-      `        var r = await conn.QuerySingleOrDefaultAsync<Row>(new CommandDefinition(${csSqlLiteral(`SELECT ${colList} FROM ${table} WHERE id = @id${andFilter(true)}`)}, new { id = id.Value${princSuffix} }, cancellationToken: cancellationToken));`,
+      `        var r = await conn.QuerySingleOrDefaultAsync<${ROW}>(new CommandDefinition(${csSqlLiteral(`SELECT ${colList} FROM ${table} WHERE id = @id${andFilter(true)}`)}, new { id = id.Value${princSuffix} }, cancellationToken: cancellationToken));`,
       ...(hasContains
         ? [
             "        if (r is null) return null;",
-            `        var __one = await HydrateAsync(conn, new List<Row> { r }, cancellationToken);`,
+            `        var __one = await HydrateAsync(conn, new List<${ROW}> { r }, cancellationToken);`,
             // contains + reference collections: hydrate the child tables first,
             // then post-set the ref-collection list on the reconstructed root.
             ...(hasAssoc ? ["        await LoadRefsAsync(conn, __one, cancellationToken);"] : []),
@@ -2540,7 +2550,7 @@ export function renderDapperRepository(
       "    {",
       `        if (ids.Count == 0) return ${CS_NAME.Array}.Empty<${agg.name}>();`,
       `        ${dapperOpenConn(ns)}`,
-      `        var rows = await conn.QueryAsync<Row>(new CommandDefinition(${csSqlLiteral(`SELECT ${colList} FROM ${table} WHERE id = ANY(@ids)${andFilter(true)}`)}, new { ids = ids.Select(x => x.Value).ToArray()${princSuffix} }, cancellationToken: cancellationToken));`,
+      `        var rows = await conn.QueryAsync<${ROW}>(new CommandDefinition(${csSqlLiteral(`SELECT ${colList} FROM ${table} WHERE id = ANY(@ids)${andFilter(true)}`)}, new { ids = ids.Select(x => x.Value).ToArray()${princSuffix} }, cancellationToken: cancellationToken));`,
       ...(hasContains
         ? hasAssoc
           ? [
@@ -2796,7 +2806,7 @@ export function renderDapperDocumentRepository(
       // that one was reached, so dapper kept answering heap order while EF did
       // not.  It is the same read on the same table, so it gets the same
       // ordering.  Id is the primary key, so this is an index scan.
-      `var __rows = await ${conn}.QueryAsync<Row>(new CommandDefinition("SELECT id, data, ${ROW_VERSION_COLUMN} FROM ${table} ORDER BY id", cancellationToken: ${ct}));`,
+      `var __rows = await ${conn}.QueryAsync<${ROW}>(new CommandDefinition("SELECT id, data, ${ROW_VERSION_COLUMN} FROM ${table} ORDER BY id", cancellationToken: ${ct}));`,
       // The capability filter narrows the visible set BEFORE the find's own
       // predicate runs, so a find never returns a capability-hidden (foreign
       // tenant, soft-deleted) document.
@@ -2877,7 +2887,7 @@ export function renderDapperDocumentRepository(
       audit.ctorAssign,
       "    }",
       "",
-      "    private sealed class Row",
+      `    private sealed class ${ROW}`,
       "    {",
       `        public ${idCs} id { get; set; }${idCs === "string" ? " = default!;" : ""}`,
       "        public string data { get; set; } = default!;",
@@ -2887,7 +2897,7 @@ export function renderDapperDocumentRepository(
       `    public async Task<${agg.name}?> GetByIdAsync(${agg.name}Id id, CancellationToken cancellationToken = default)`,
       "    {",
       `        ${dapperOpenConn(ns)}`,
-      `        var __d = await conn.QuerySingleOrDefaultAsync<Row>(new CommandDefinition("SELECT id, data, ${ROW_VERSION_COLUMN} FROM ${table} WHERE id = @id", new { id = id.Value }, cancellationToken: cancellationToken));`,
+      `        var __d = await conn.QuerySingleOrDefaultAsync<${ROW}>(new CommandDefinition("SELECT id, data, ${ROW_VERSION_COLUMN} FROM ${table} WHERE id = @id", new { id = id.Value }, cancellationToken: cancellationToken));`,
       // With a capability filter, a row OUTSIDE the caller's scope reads as
       // missing (→ 404), matching what the relational adapter's spliced WHERE
       // does to the same lookup.
@@ -2905,7 +2915,7 @@ export function renderDapperDocumentRepository(
       "    {",
       `        if (ids.Count == 0) return ${CS_NAME.Array}.Empty<${agg.name}>();`,
       `        ${dapperOpenConn(ns)}`,
-      `        var __rows = await conn.QueryAsync<Row>(new CommandDefinition("SELECT id, data, ${ROW_VERSION_COLUMN} FROM ${table} WHERE id = ANY(@ids)", new { ids = ids.Select(x => x.Value).ToArray() }, cancellationToken: cancellationToken));`,
+      `        var __rows = await conn.QueryAsync<${ROW}>(new CommandDefinition("SELECT id, data, ${ROW_VERSION_COLUMN} FROM ${table} WHERE id = ANY(@ids)", new { ids = ids.Select(x => x.Value).ToArray() }, cancellationToken: cancellationToken));`,
       `        return __rows.Select(__d => ${deser})${capFilter}.ToList();`,
       "    }",
       ...capMethod,
@@ -2931,7 +2941,7 @@ export function renderDapperDocumentRepository(
       ...inMemoryRunMethodLines(agg, retrievals, {
         loadAll: (ct, local) => [
           dapperOpenConn(ns, local("conn"), ct),
-          `var __rows = await ${local("conn")}.QueryAsync<Row>(new CommandDefinition("SELECT id, data, ${ROW_VERSION_COLUMN} FROM ${table} ORDER BY id", cancellationToken: ${ct}));`,
+          `var __rows = await ${local("conn")}.QueryAsync<${ROW}>(new CommandDefinition("SELECT id, data, ${ROW_VERSION_COLUMN} FROM ${table} ORDER BY id", cancellationToken: ${ct}));`,
           `var __all = __rows.Select(__d => ${deser});`,
         ],
         capFilters: documentReadRestrictions(agg, pool),

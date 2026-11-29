@@ -154,7 +154,10 @@ function dapperProjectionKeyColumns(proj: ProjectionIR): string[] {
   ];
 }
 
-/** A private `Row` DTO + a `Map` builder producing the closed row/POCO type
+/** The store's nested row class (`DOTNET_RUNTIME.rowClass`). */
+const ROW = DOTNET_RUNTIME.rowClass;
+
+/** A private row DTO + a row-mapper builder producing the closed row/POCO type
  *  from a Dapper-read row.  Shared by the store's `FindAsync` and the
  *  instances controller's Dapper read. */
 function rowClassAndMap(pocoClass: string, cols: DapperColumn[]): string[] {
@@ -163,12 +166,12 @@ function rowClassAndMap(pocoClass: string, cols: DapperColumn[]): string[] {
   );
   const inits = stateInits(cols, "            ");
   return [
-    "    private sealed class Row",
+    `    private sealed class ${ROW}`,
     "    {",
     ...rowProps,
     "    }",
     "",
-    `    private static ${pocoClass} ${DOTNET_RUNTIME.rowMapper}(Row r) => new()`,
+    `    private static ${pocoClass} ${DOTNET_RUNTIME.rowMapper}(${ROW} r) => new()`,
     "    {",
     ...inits,
     "    };",
@@ -215,7 +218,7 @@ function renderRowStore(
     `    public async Task<${pocoClass}?> FindAsync(Expression<Func<${pocoClass}, bool>> predicate, CancellationToken cancellationToken = default)`,
     "    {",
     `        ${dapperOpenConn(ns)}`,
-    `        var rows = await conn.QueryAsync<Row>(new CommandDefinition("SELECT ${selectList(cols)} FROM ${table}", cancellationToken: cancellationToken));`,
+    `        var rows = await conn.QueryAsync<${ROW}>(new CommandDefinition("SELECT ${selectList(cols)} FROM ${table}", cancellationToken: cancellationToken));`,
     `        var match = rows.Select(${DOTNET_RUNTIME.rowMapper}).AsQueryable().FirstOrDefault(predicate);`,
     "        if (match is not null) _pending.Add(match);",
     "        return match;",
