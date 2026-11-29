@@ -33,21 +33,21 @@
 // (`loom.policy-scope-inheritance-unsupported`).  Byte-neutral for every
 // aggregate whose rules are only unconditional `allow [write] local`.
 
-import {
-  composeRowScope,
-  isPolicyShaped,
-  principalIdType,
-  rowScope,
-  tenancySlot,
-} from "../plan/row-scope.js";
 import type {
   EnrichedBoundedContextIR,
   EnrichedSubdomainIR,
   SystemIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import {
+  composeRowScope,
+  isPolicyShaped,
+  principalIdType,
+  rowScope,
+  tenancySlot,
+} from "../util/row-scope.js";
 
-export { OWN_CREATOR_FIELD } from "../plan/row-scope.js";
+export { OWN_CREATOR_FIELD } from "../util/row-scope.js";
 
 export function applyPolicyScopes(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const any = m.contexts.some(

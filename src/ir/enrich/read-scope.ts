@@ -30,7 +30,6 @@
 // an unordered read answers differently from run to run and backend to backend.
 // Where ids are UUIDv7 (node), `id` order also tracks creation order.
 
-import { composeRowScope, type RowScopePolicy, rowScope } from "../plan/row-scope.js";
 import type { AggregateIR, ExprIR, SortTermIR, TypeIR } from "../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../types/loom-ir.js";
 import {
@@ -42,6 +41,7 @@ import {
   tpcConcretesOf,
   tphConcretesOf,
 } from "../util/inheritance.js";
+import { composeRowScope, type RowScopePolicy, rowScope } from "../util/row-scope.js";
 import { defaultSortOrder } from "../util/sortable-fields.js";
 import {
   isDenyFilter,
