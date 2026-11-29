@@ -108,12 +108,11 @@ export function renderHatchWrapper(
         break;
       }
       case "commit": {
-        // A command handler's unit of work is the request's session: the route
-        // commits it once it answers below 400, so nothing is written here.
-        // A query handler holds none.
-        if (holdsTransaction) {
-          out.push("    # The request's session commits when the route answers.");
-        }
+        // A command handler's unit of work is the request's session: it
+        // commits here, so the events below follow a committed unit of work
+        // and a raised error reaches neither.  The route's later commit of the
+        // same session is a no-op.  A query handler holds none.
+        if (holdsTransaction) out.push("    await session.commit()");
         break;
       }
       case "events": {

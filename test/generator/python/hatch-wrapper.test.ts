@@ -69,7 +69,7 @@ describe("python hand-written handler wrapper", () => {
     expect(file(files, "app/application/get_quote.py")).toMatch(/^async def dispatch_quote\(/m);
   });
 
-  it("orders the steps: unit of work, call, events", async () => {
+  it("orders the steps: unit of work, call, commit, events", async () => {
     const files = await generateSystemFiles(SRC);
     const place = file(files, "app/application/place_order.py");
     const order = [
@@ -78,6 +78,7 @@ describe("python hand-written handler wrapper", () => {
       '"extern_handler_invoked", handler="C.PlaceOrder"',
       'tracer.start_as_current_span("C.PlaceOrder")',
       "await place_order_impl(",
+      "await session.commit()",
       "for ev in workflow_events:",
     ].map((n) => {
       const i = place.indexOf(n);
