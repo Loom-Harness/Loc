@@ -458,7 +458,7 @@ const REVIEWED_SAFE: readonly Waiver[] = [
  *  of which is the identity function), which is why they are counted as
  *  bypasses rather than trusted by name. */
 const BYPASS_BASELINE: Readonly<Record<string, number>> = {
-  "src/generator/feliz/feliz-target.ts": 4,
+  "src/generator/feliz/feliz-target.ts": 3,
   "src/generator/feliz/pack.ts": 1,
   "src/generator/flutter/auth-gate.ts": 1,
   "src/generator/flutter/form-validators.ts": 1,
