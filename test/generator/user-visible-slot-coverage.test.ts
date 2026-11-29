@@ -65,6 +65,10 @@
 //     The substring gate passed on that dead attribute.
 
 import { describe, expect, it } from "vitest";
+import {
+  type UiConstruct,
+  uiCapabilityOfFrameworkOrPlatform,
+} from "../../src/util/target-capabilities.js";
 import { USER_VISIBLE_SLOTS } from "../../src/util/user-visible-slots.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
@@ -160,7 +164,19 @@ interface Probe {
   /** role → the sentinel literal authored in that slot. */
   readonly sentinels: Readonly<Record<string, string>>;
   readonly state?: string;
+  /** The capability-table row the primitive needs: a target that refuses it
+   *  answers `loom.target-unsupported` instead of rendering, so it is not probed. */
+  readonly needs?: UiConstruct;
 }
+
+/** Whether target `t` admits `probe`'s primitive (a `web` ui with no
+ *  `framework:` renders React). */
+const admits = (t: Target, probe: Probe): boolean =>
+  probe.needs === undefined ||
+  uiCapabilityOfFrameworkOrPlatform(
+    t.framework ?? (t.platform === "web" ? "react" : t.platform),
+    probe.needs,
+  ).verdict === "supported";
 
 const PROBES: readonly Probe[] = [
   {
@@ -216,6 +232,12 @@ const PROBES: readonly Probe[] = [
     primitive: "Toolbar",
     body: `Toolbar { label: "SlotToolbarAria", Text { "child" } }`,
     sentinels: { toolbarAria: "SlotToolbarAria" },
+  },
+  {
+    primitive: "Dropdown",
+    body: `Dropdown { trigger: Text { "Me" }, label: "SlotDropdownAria", Text { "item" } }`,
+    sentinels: { dropdownAria: "SlotDropdownAria" },
+    needs: "primitive:Dropdown@body",
   },
   {
     primitive: "Divider",
@@ -426,7 +448,7 @@ describe("user-visible slots — every extracted slot is rendered by every pack"
 
   for (const t of TARGETS) {
     describe(t.id, () => {
-      for (const probe of PROBES) {
+      for (const probe of PROBES.filter((p) => admits(t, p))) {
         it(`renders ${probe.primitive}`, async () => {
           const build = t.platform === "elixir" ? phoenixSystem : system;
           const files = await generateSystemFiles(build(t, probe.body, probe.state ?? ""));
