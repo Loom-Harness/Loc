@@ -79,7 +79,10 @@ describe("loom.target-unsupported#dropdown", () => {
     const ir = enrichLoomModel(
       lowerModel(
         await parseValid(
-          sys(`Dropdown { trigger: Text { "Me" }, label: "Account", Text { "Profile" } }`, refusing),
+          sys(
+            `Dropdown { trigger: Text { "Me" }, label: "Account", Text { "Profile" } }`,
+            refusing,
+          ),
         ),
       ),
     );

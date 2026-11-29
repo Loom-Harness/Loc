@@ -37,6 +37,9 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.model-text-in-template": "02-systems-and-topology.md#model-text-label-and-plural",
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
+  "loom.dropdown-arg-missing": "16-ui-walker-primitives.md#dropdown--a-menu-button",
+  "loom.dropdown-no-items": "16-ui-walker-primitives.md#dropdown--a-menu-button",
+  "loom.dropdown-empty-needs-for": "16-ui-walker-primitives.md#dropdown--a-menu-button",
   "loom.chart-accessor-not-field":
     "16-ui-walker-primitives.md#chart--grouped-projection-series-every-frontend",
   "loom.chart-of-not-grouped":

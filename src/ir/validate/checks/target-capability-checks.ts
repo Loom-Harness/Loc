@@ -52,7 +52,6 @@ import {
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
 import { bodyUsesChart } from "../../util/chart.js";
-import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { dataGridHosts } from "../../util/data-grid.js";
 import { entityHistoryReadHosts } from "../../util/entity-history-read.js";
 import { aggregatesWithTuple } from "../../util/feature-atoms.js";
@@ -60,6 +59,7 @@ import { bodyUsesMoneyLocaleFormat } from "../../util/money-locale-format.js";
 import { contextReadsOrgAncestors, registryContextName } from "../../util/org-context.js";
 import { findValueObjectInScope } from "../../util/reachable-types.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep } from "../../util/walk.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../../util/write-scope-guards.js";
 import {

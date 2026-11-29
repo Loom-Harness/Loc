@@ -143,6 +143,7 @@ const NON_TEXT_PRIMITIVES: Record<string, string> = {
   Container: "layout container",
   Tabs: "layout container",
   Toolbar: "layout container",
+  Dropdown: "menu container — its label is an aria attribute, its items walk",
   Card: "layout container",
   Paper: "layout container",
   Section: "layout container",

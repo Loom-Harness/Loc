@@ -1320,6 +1320,11 @@ system P {
   deployable d { platform: dotnet, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
 }`,
   // Universal: a dunder field (Ecto's `__meta__`), on any backend.
+  "loom.dropdown-arg-missing": uiPage(`Dropdown { Text { "Profile" } }`),
+  "loom.dropdown-empty-needs-for": uiPage(
+    `Dropdown { trigger: Text { "Me" }, label: "Inbox", empty: Empty { "None" }, Text { "One" } }`,
+  ),
+  "loom.dropdown-no-items": uiPage(`Dropdown { trigger: Text { "Me" }, label: "Account" }`),
   "loom.dunder-field-name": repoOnly(`    aggregate Thing with crudish { __meta__: string }
     repository Things for Thing`),
   "loom.duplicate-api": systemScope("  api Api from D\n  api Api from D"),

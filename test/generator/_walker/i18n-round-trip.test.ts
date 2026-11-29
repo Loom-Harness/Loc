@@ -41,6 +41,7 @@ import { describe, expect, it } from "vitest";
 import { WIRE_ERROR_MESSAGES } from "../../../src/generator/_i18n/wire-error-text.js";
 import { loadPack, resolvePackDir } from "../../../src/generator/_packs/loader-fs.js";
 import { shellChromeAria, shellChromeText } from "../../../src/generator/elixir/i18n.js";
+import { uiCapabilityOfFrameworkOrPlatform } from "../../../src/util/target-capabilities.js";
 import { USER_VISIBLE_SLOTS } from "../../../src/util/user-visible-slots.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
@@ -68,6 +69,7 @@ const SLOT_ROLES: Readonly<Record<string, string>> = {
   alert: "SlotAlert",
   alertTitle: "SlotAlertTitle",
   toolbarAria: "SlotToolbarAria",
+  dropdownAria: "SlotDropdownAria",
   dividerLabel: "SlotDividerLabel",
   modalTitle: "SlotModalTitle",
   iconLabel: "SlotIconLabel",
@@ -110,7 +112,7 @@ const PROBE_BODY = `Stack {
           data: rows => Table { rows: rows, Column { "SlotColumnHeader", o => Text { o.name } } }
         },
         Table { rows: picked, filter: tableQuery, Column { "SlotColumnHeader", n => Text { n } } },
-        Loader()__GRID__
+        Loader()__GRID____DROPDOWN__
       }`;
 
 /** A sortable, filterable, selectable `DataGrid` — its pager, filter, sort and
@@ -133,8 +135,19 @@ const GRID_FRAMEWORKS: ReadonlySet<string> = new Set([
   "feliz",
 ]);
 
+/** A `Dropdown` — its accessible name.  Only where the capability table
+ *  admits it (`loom.target-unsupported#dropdown` elsewhere). */
+const DROPDOWN_PROBE = `,
+        Dropdown { trigger: Text { "SlotDropdownTrigger" }, label: "SlotDropdownAria", Text { "SlotDropdownItem" } }`;
+const dropdownRenders = (t: FrontendTarget): boolean =>
+  uiCapabilityOfFrameworkOrPlatform(t.framework ?? t.platform, "primitive:Dropdown@body")
+    .verdict === "supported";
+
 const probeBody = (t: FrontendTarget): string =>
-  PROBE_BODY.replace("__GRID__", GRID_FRAMEWORKS.has(t.framework ?? "") ? GRID_PROBE : "");
+  PROBE_BODY.replace("__GRID__", GRID_FRAMEWORKS.has(t.framework ?? "") ? GRID_PROBE : "").replace(
+    "__DROPDOWN__",
+    dropdownRenders(t) ? DROPDOWN_PROBE : "",
+  );
 
 /** Every authored literal the fixture carries — the (b) direction's input. */
 const authored = (menu: MenuShape, t: FrontendTarget): string[] => [
@@ -765,7 +778,9 @@ describe("i18n round trip — frontends (M-T9.39)", () => {
       ),
     ].sort();
     expect(Object.keys(SLOT_ROLES).sort()).toEqual(declared);
-    for (const literal of Object.values(SLOT_ROLES)) expect(PROBE_BODY).toContain(`"${literal}"`);
+    for (const literal of Object.values(SLOT_ROLES)) {
+      expect(PROBE_BODY + DROPDOWN_PROBE).toContain(`"${literal}"`);
+    }
   });
 
   const usedWaivers = new Set<Waiver>();

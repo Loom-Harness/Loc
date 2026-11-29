@@ -8,9 +8,9 @@ export {
   checkBindableInputArgs,
   checkBuilderCallType,
   checkConstructionFields,
+  checkDropdownShape,
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
-  checkDropdownShape,
   checkFileUploadBinding,
   checkRecordTypeCalls,
 } from "./builder-call.js";

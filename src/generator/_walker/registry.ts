@@ -60,6 +60,7 @@ import {
   emitSlot,
   emitStat,
 } from "./primitives/display.js";
+import { emitDropdown } from "./primitives/dropdown.js";
 import { emitFileLink } from "./primitives/file-link.js";
 import { emitFor } from "./primitives/for.js";
 import {
@@ -69,7 +70,6 @@ import {
   emitOperationForm,
   emitWorkflowForm,
 } from "./primitives/forms.js";
-import { emitDropdown } from "./primitives/dropdown.js";
 import { emitIcon } from "./primitives/icon.js";
 import { emitIdLink } from "./primitives/id-link.js";
 import {
