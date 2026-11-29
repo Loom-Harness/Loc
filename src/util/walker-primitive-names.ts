@@ -61,6 +61,7 @@ export const WALKER_LAYOUT_PRIMITIVES: ReadonlySet<string> = new Set([
   "Anchor",
   "Image",
   "Avatar",
+  "Dropdown",
   "Slot",
   "Heading",
   "Text",

@@ -10,6 +10,7 @@ export {
   checkConstructionFields,
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
+  checkDropdownShape,
   checkFileUploadBinding,
   checkRecordTypeCalls,
 } from "./builder-call.js";

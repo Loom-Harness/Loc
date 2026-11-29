@@ -87,6 +87,7 @@ export const WALKER_PRIMITIVE_NAMED_ARGS: Record<string, readonly string[]> = {
   Anchor: ["to"],
   Image: ["src", "alt", "decorative"],
   Avatar: ["src", "alt", "decorative"],
+  Dropdown: ["trigger", "label", "empty"],
   Slot: [],
   Heading: ["level", "size", "weight", "gradient"],
   Text: [],

@@ -54,6 +54,7 @@ import {
   checkExpectMatcher,
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
+  checkDropdownShape,
   checkFileUploadBinding,
   checkGenericCarriers,
   checkHandlerBodies,
@@ -271,6 +272,7 @@ export class DddValidator {
     // `value:` is silently ignored by the walker — warn and suggest `bind:`.
     guard("bindable-input-args", model, () => checkBindableInputArgs(model, accept));
     guard("file-upload-binding", model, () => checkFileUploadBinding(model, accept));
+    guard("dropdown-shape", model, () => checkDropdownShape(model, accept));
     // i18n: string `+` in a user-visible page slot won't translate — reject and
     // nudge toward template interpolation (i18n-strings.md).  ERROR, not
     // warning: the template→ICU runtime makes interpolation first-class, so

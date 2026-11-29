@@ -52,6 +52,7 @@ import {
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
 import { bodyUsesChart } from "../../util/chart.js";
+import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { dataGridHosts } from "../../util/data-grid.js";
 import { entityHistoryReadHosts } from "../../util/entity-history-read.js";
 import { aggregatesWithTuple } from "../../util/feature-atoms.js";
@@ -103,6 +104,10 @@ export const UI_DETECTORS: Readonly<Record<RefusableUiConstruct, UiDetector>> = 
   "primitive:Chart@body": (ui) =>
     uiBodies(ui)
       .filter((b) => bodyUsesChart(b.body))
+      .map((b) => ({ what: b.what, source: `${ui.name}/${b.what}`, origin: b.origin })),
+  "primitive:Dropdown@body": (ui) =>
+    uiBodies(ui)
+      .filter((b) => bodyUsesPrimitive(b.body, "Dropdown"))
       .map((b) => ({ what: b.what, source: `${ui.name}/${b.what}`, origin: b.origin })),
   "primitive:Money-locale-format@body": (ui) =>
     uiBodies(ui)
@@ -615,6 +620,13 @@ function refuse(
       refused(
         diags,
         diagMessage("loom.target-unsupported#chart", { what: use.what, dName, target: t }),
+        use,
+      );
+      return;
+    case "dropdown":
+      refused(
+        diags,
+        diagMessage("loom.target-unsupported#dropdown", { what: use.what, dName, target: t }),
         use,
       );
       return;

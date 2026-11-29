@@ -100,6 +100,53 @@ function bareBindName(value: Expression | undefined): string | undefined {
  *  enclosing page/component/store `state {}` fields.  When the name can't
  *  be resolved to a declared state field (an out-of-scope or dynamic ref),
  *  it stays silent — that's a different diagnostic's concern. */
+/** `Dropdown { trigger: …, label: …, <items>, empty?: … }` — the shape the
+ *  menu button renders.  `trigger:` is what opens it and `label:` is the menu's
+ *  accessible name, so both are required; a menu needs at least one item; and
+ *  `empty:` shows only when the items are one `For` over an empty collection,
+ *  so it is refused beside any other items (it could never show). */
+export function checkDropdownShape(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (node.$type !== "BuilderCall") continue;
+    const bc = node as BuilderCall;
+    if (bc.type !== "Dropdown") continue;
+    if (!bc.entries.some((e) => e.name === "trigger")) {
+      accept("error", diagMessage("loom.dropdown-arg-missing#trigger"), {
+        node: bc,
+        property: "type",
+        code: "loom.dropdown-arg-missing",
+      });
+    }
+    if (!bc.entries.some((e) => e.name === "label")) {
+      accept("error", diagMessage("loom.dropdown-arg-missing#label"), {
+        node: bc,
+        property: "type",
+        code: "loom.dropdown-arg-missing",
+      });
+    }
+    const items = bc.entries.filter((e) => e.name === undefined);
+    if (items.length === 0) {
+      accept("error", diagMessage("loom.dropdown-no-items"), {
+        node: bc,
+        property: "type",
+        code: "loom.dropdown-no-items",
+      });
+    }
+    const empty = bc.entries.find((e) => e.name === "empty");
+    const onlyFor =
+      items.length === 1 &&
+      items[0]!.value.$type === "BuilderCall" &&
+      (items[0]!.value as BuilderCall).type === "For";
+    if (empty && items.length > 0 && !onlyFor) {
+      accept("error", diagMessage("loom.dropdown-empty-needs-for"), {
+        node: empty,
+        property: "name",
+        code: "loom.dropdown-empty-needs-for",
+      });
+    }
+  }
+}
+
 export function checkFileUploadBinding(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (node.$type !== "BuilderCall") continue;

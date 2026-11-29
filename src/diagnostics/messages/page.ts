@@ -16,6 +16,7 @@ export const segments = [
   "toast",
   "datagrid",
   "chart",
+  "dropdown",
   "table",
   "file",
   "design",
@@ -27,6 +28,23 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  // ----------------------------------------------------------------------
+  // src/language/validators/builder-call.ts — `Dropdown`'s shape
+  // ----------------------------------------------------------------------
+  "loom.dropdown-arg-missing#trigger":
+    `'Dropdown' needs 'trigger:' — the markup the menu button shows ` +
+    `(e.g. 'trigger: Avatar { decorative: true }').`,
+  "loom.dropdown-arg-missing#label":
+    `'Dropdown' needs 'label:' — the menu's accessible name, announced when it opens ` +
+    `(e.g. 'label: "Account"').`,
+  "loom.dropdown-no-items":
+    `'Dropdown' has no items. List the menu's items as its children ` +
+    `('NavLink', 'Anchor', 'Action', or one 'For').`,
+  "loom.dropdown-empty-needs-for":
+    `'Dropdown' 'empty:' shows when the menu has no items, which happens only when its ` +
+    `items are one 'For' over an empty collection. Make the items a single 'For', ` +
+    `or drop 'empty:'.`,
+
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
   // ----------------------------------------------------------------------

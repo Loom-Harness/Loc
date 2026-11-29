@@ -30,6 +30,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Layout | `Section` | container | `id` | `<section id>` — anchor target, `region` landmark |
 | Layout | `Sticky` | container | `top` | `position: sticky` wrapper |
 | Layout | `Divider` | 0 | `label` | `role="separator"` |
+| Layout | `Dropdown` | container — the menu items | `trigger`, `label`, `empty` | menu button: `trigger:` and `label:` required; see below |
 | Inputs | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle` | 1 — label | `bind`, `error` | controlled against a `state` field |
 | Inputs | `SelectField` | 1 — label | `bind`, `options`, `error` | `options:` is a string-array expression |
 | Inputs | `FileUpload` | 1 — label | `bind`, `error` | `bind:` must be a `File` state field |
@@ -1435,6 +1436,17 @@ template: `<mat-card><mat-card-content><h3>{{ title }}</h3><ng-content></ng-cont
 
 Feliz emits `let PageBox (props: {| title: string; children: ReactElement |}) = …` in the nested `Components` module, Flutter a `PageBox extends StatelessWidget` with a `Widget? child`, Phoenix a `page_box(assigns)` function component with `slot :inner_block`.
 
+## `Dropdown` — a menu button
+
+```
+Dropdown { trigger: Avatar { decorative: true }, label: "Account",
+  Anchor { "Profile", to: "/profile" }, Anchor { "Billing", to: "/billing" } }
+```
+
+`trigger:` is the markup the menu button shows; the positionals are the menu's items; `label:` is the menu's accessible name. The button carries `aria-haspopup="menu"` and `aria-expanded`; the open menu is `role="menu"`. Enter, Space or ArrowDown on the button opens the menu and moves focus into it; Escape closes it and returns focus to the button; a click outside closes it. Every design pack renders that contract with its own menu component.
+
+`empty:` is shown inside the open menu when it has no item, which happens only when the items are one `For` over an empty collection — so `empty:` requires exactly that (`loom.dropdown-empty-needs-for`). A missing `trigger:` or `label:` is `loom.dropdown-arg-missing`; a dropdown with no items is `loom.dropdown-no-items`.
+
 ## Per-target honest gates
 
 Where a target cannot render a primitive the compiler says so — a `loom.*` error, never a blank spot. The `loom.target-unsupported#<reason>` rows are read off the per-target capability table (`src/util/target-capabilities.ts`, each platform's `capabilities`), which gives every target a verdict per construct — supported, or refused with a reason:
@@ -1446,6 +1458,7 @@ Where a target cannot render a primitive the compiler says so — a `loom.*` err
 | `loom.table-filter-server-paged` | `filter:` on a `serverPaged: true` table (any target) |
 | `loom.modal-controlled-op-form-unsupported` | `Modal { open: …, OperationForm { … } }` on react / vue / svelte / flutter |
 | `loom.target-unsupported#chart` | `Chart` on a frontend with no chart renderer — none of the seven today |
+| `loom.target-unsupported#dropdown` | `Dropdown` on a frontend with no menu-button renderer |
 | `loom.target-unsupported#money-locale-format` | `Money { …, format: "locale" }` on Phoenix LiveView, whose `Money` has no locale-aware number formatter |
 | `loom.target-unsupported#entity-history-read` | `QueryView { of: <Agg>.history(id) }` on a frontend whose read layer does not collect the history read — none of the seven today |
 | `loom.flutter-primitive-unsupported` | a primitive the Flutter pack has no renderer for — none in the current registry (the message still names `FileUpload`, which now renders) |
