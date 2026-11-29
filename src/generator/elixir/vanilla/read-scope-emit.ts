@@ -28,12 +28,12 @@
 // skipped (the parent read was already scoped), as the guide does.
 // ---------------------------------------------------------------------------
 
+import { streamTenancyFor } from "../../../ir/enrich/stream-tenancy.js";
 import {
   type ReadBypass,
   type ReadRestriction,
-  readScopeFor,
-} from "../../../ir/enrich/read-scope.js";
-import { streamTenancyFor } from "../../../ir/enrich/stream-tenancy.js";
+  rowScopeRestrictions,
+} from "../../../ir/plan/row-scope.js";
 import type { AggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import { snake } from "../../../util/naming.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
@@ -84,7 +84,7 @@ export function ectoReadScope(
   pool: readonly AggregateIR[],
   contextModule: string,
 ): EctoReadScope {
-  const scope = readScopeFor(agg, pool);
+  const scope = rowScopeRestrictions(agg, pool);
   const { place, addBase, finish } = scopeCollector();
   for (const r of scope.restrictions) {
     if (r.kind === "discriminator") {

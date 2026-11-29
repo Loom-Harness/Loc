@@ -37,18 +37,11 @@ const MAX_DEFERRAL_DAYS = 180;
 
 type Waiver = { deferred: string; reviewUntil: string };
 
-const swap = (backend: string): Waiver => ({
-  deferred: `the ${backend} row-scope packet (#6360) reads \`rowScope\` / \`rowScopeRestrictions\` here instead of deriving the read restrictions itself`,
-  reviewUntil: "2027-02-28",
-});
-
 /** `file` → its waiver for the `composer` rule. */
-const WAIVERS: Readonly<Record<string, Waiver>> = {
-  "src/generator/elixir/vanilla/read-scope-emit.ts": swap("Elixir"),
-};
+const WAIVERS: Readonly<Record<string, Waiver>> = {};
 
 /** The waiver count may only fall: a swap deletes its waiver and lowers this. */
-const WAIVER_CEILING = 1;
+const WAIVER_CEILING = 0;
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
