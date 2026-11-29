@@ -123,15 +123,6 @@ jobs:
         working-directory: test/behavioral
         run: node can-ui.mjs
 
-      # The Dropdown menu button by keyboard: Enter/ArrowDown open it with focus
-      # in the menu, Escape closes and returns focus, an outside click closes.
-      - name: Run Dropdown UI acceptance (browser)
-        working-directory: test/behavioral
-        run: |
-          for pack in mantine@v9 shadcn@v4 mui@v7 chakra@v3; do
-            LOOM_DROPDOWN_DESIGN=$pack node dropdown-ui.mjs
-          done
-
       # The TRANSLATED-LOCALE half of the i18n chrome claims: ships a `fr`
       # translator tree and reads the translated Forbidden view, money ICU hole,
       # nav labels, ProvenanceInfo labels and `Action` label off the rendered

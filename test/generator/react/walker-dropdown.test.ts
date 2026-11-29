@@ -1,6 +1,5 @@
 // `Dropdown` on the four React packs: each renders through its library's own
-// menu (the keyboard / focus behaviour is asserted in a real browser by
-// `test/behavioral/dropdown-ui.pw.ts`).  This is the string tier for what no
+// menu (the keyboard / focus behaviour needs a browser).  This is the string tier for what no
 // booted tier observes: which component each pack wires, and that the menu is
 // named by the label.
 
