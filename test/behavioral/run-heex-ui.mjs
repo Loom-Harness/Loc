@@ -86,12 +86,24 @@ const REPO = resolve(HERE, "..", "..");
 // round-trip; `i18n` boots the translated-locale fixture and reads the French
 // text off the rendered DOM (`heex-i18n/heex-i18n.pw.ts`, a `fr` translator tree
 // beside the fixture).
-const CASE = process.argv[2] === "i18n" ? "i18n" : "ui";
-const WORK = join(HERE, CASE === "i18n" ? ".work-heex-i18n" : ".work-heex-ui");
-const DDD = CASE === "i18n" ? join(HERE, "heex-i18n", "heex-i18n.ddd") : join(HERE, "heex-ui.ddd");
+// A third case, `shell`, boots the shell-parity showcase and dumps the rendered
+// page's ARIA snapshot for the parity gate (run-shell-parity.mjs reads it).
+const CASE = process.argv[2] === "i18n" ? "i18n" : process.argv[2] === "shell" ? "shell" : "ui";
+const WORK = join(HERE, CASE === "i18n" ? ".work-heex-i18n" : CASE === "shell" ? ".work-heex-shell" : ".work-heex-ui");
+const DDD =
+  CASE === "i18n"
+    ? join(HERE, "heex-i18n", "heex-i18n.ddd")
+    : CASE === "shell"
+      ? join(HERE, "..", "e2e", "fixtures", "shell-parity", "shell-heex.ddd")
+      : join(HERE, "heex-ui.ddd");
 const ROUNDTRIP_SPEC =
-  CASE === "i18n" ? join(HERE, "heex-i18n", "heex-i18n.pw.ts") : join(HERE, "heex-ui-roundtrip.pw.ts");
-const HAND_SPEC = CASE === "i18n" ? "heex-i18n.spec.ts" : "heex-roundtrip.spec.ts";
+  CASE === "i18n"
+    ? join(HERE, "heex-i18n", "heex-i18n.pw.ts")
+    : CASE === "shell"
+      ? join(HERE, "heex-shell-landmarks.pw.ts")
+      : join(HERE, "heex-ui-roundtrip.pw.ts");
+const HAND_SPEC =
+  CASE === "i18n" ? "heex-i18n.spec.ts" : CASE === "shell" ? "heex-shell.spec.ts" : "heex-roundtrip.spec.ts";
 const AUTH_SPEC = join(HERE, "heex-ui-auth.pw.ts");
 
 // Pinned to the same image the compile gate uses
@@ -397,7 +409,7 @@ async function main() {
       // delta depend on interleaving.
       // The i18n case runs only its own spec: the emitted smoke spec is the
       // `ui` case's concern, and its routes carry no locale.
-      const only = CASE === "i18n" ? [HAND_SPEC] : [];
+      const only = CASE === "ui" ? [] : [HAND_SPEC];
       const cp = spawn(npx, ["playwright", "test", ...playwrightFallbackArgs(e2eDir), ...only, "--workers=1", "--reporter=list,json"], {
         cwd: e2eDir,
         stdio: "inherit",

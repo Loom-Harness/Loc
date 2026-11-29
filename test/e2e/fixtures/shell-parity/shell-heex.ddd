@@ -1,0 +1,31 @@
+// The shell-parity showcase, LiveView form (test/behavioral/run-shell-parity.mjs): one signed-in
+// frontend over a scaffolded customer CRUD, built once per target.  The shell
+// landmark tree (banner / navigation / main + the sign-out control) it renders
+// must be the same on all seven targets — shell.landmarks.txt is the golden.
+system ShellParity {
+  user { id: string  role: string }
+  subdomain Sales {
+    context Customers {
+      aggregate Customer with crudish {
+        name: string
+        derived display: string = name
+      }
+      repository Customers for Customer { }
+    }
+  }
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource customerState { for: Customers, kind: state, use: primary }
+  ui Shop with scaffold(subdomains: [Sales]) {
+    api C: SalesApi
+  }
+  deployable phoenixApp {
+    platform: elixir
+    contexts: [Customers]
+    dataSources: [customerState]
+    serves: SalesApi
+    ui: Shop { C: phoenixApp }
+    port: 4000
+    auth: required
+  }
+}
