@@ -701,6 +701,9 @@ export interface TranslateSpec {
 /** Per-target lowering interface.  An implementation is selected by
  *  the deployable's framework: `tsxTarget` for `react`/`static`,
  *  `heexTarget` for `phoenixLiveView`. */
+/** Why an interpolated value may be absent (`WalkerTarget.renderInterpolation`). */
+export type InterpolationAbsence = "value" | "path";
+
 export interface WalkerTarget {
   /** Framework discriminator — informational; matches the IR's
    *  `DeployableIR.uiFramework` value (`"react"` / `"phoenixLiveView"`). */
@@ -984,8 +987,16 @@ export interface WalkerTarget {
    *  Feliz reads it to drop a redundant `string (…)` coercion when the
    *  value is already a `string` (`Html.text` needs a string, so
    *  non-string leaves keep the wrap).  Optional — an omitted/unknown
-   *  type means "coerce". */
-  renderInterpolation(jsExpr: string, exprType?: TypeIR): string;
+   *  type means "coerce".
+   *
+   *  `absent` says the value may be absent at run time, and why: `"value"`
+   *  when its own declared type is optional, `"path"` when an optional
+   *  receiver on its access path is (`vehicle?.vin` on an absent `vehicle`).
+   *  An absent value renders as empty text on every target: the JSX family,
+   *  Vue and Angular already render `undefined` as nothing, while Feliz's
+   *  `string` and Dart's interpolation would print `undefined` / `null`, so
+   *  those targets read it. */
+  renderInterpolation(jsExpr: string, exprType?: TypeIR, absent?: InterpolationAbsence): string;
 
   /** A RICH-TEXT sentence in child position — `Text { "Read the ", Bold { "terms" },
    *  " first" }`.  The message is ONE catalog entry whose emphasis is carried as

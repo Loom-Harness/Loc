@@ -124,6 +124,13 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   LiteralConnectionSource: "storage `connection: literal(…)` is reserved and not emitted",
   SecretConnectionSource: "storage `connection: secret(…)` is reserved and not emitted",
   ServiceConnectionSource: "storage `connection: service(…)` is reserved and not emitted",
+  // A workflow `send` / `step` (D-WORKFLOW-STEPS): every backend refuses it
+  // until its workflow emitter renders the step, and a corpus fixture must
+  // generate on its backends.
+  SendRhs: "a workflow `send` is refused on every backend (`#workflow-send-unrendered`)",
+  SendStmt: "a workflow `send` is refused on every backend (`#workflow-send-unrendered`)",
+  SendTarget: "a workflow `send` is refused on every backend (`#workflow-send-unrendered`)",
+  StepStmt: "a workflow `step` is refused on every backend (`#workflow-send-unrendered`)",
   RouteBind:
     'a `send` route\'s binding block (`{ payload: raw body, signature: header "…" }`) is refused until the `bytes` type lands (#6367)',
 };

@@ -193,7 +193,9 @@ function seedPostfixChain(node: import("../../../../src/language/generated/ast.j
 }
 
 function seedStmt(s: Statement): EStmt {
-  if (s.$type === "LetStmt") return { kind: "let", name: s.name, value: seedExpr(s.expr) };
+  // A `let` bound to a workflow `send` has no expression to model; it seeds as
+  // raw source like any other statement the builder does not edit.
+  if (s.$type === "LetStmt" && s.expr) return { kind: "let", name: s.name, value: seedExpr(s.expr) };
   if (s.$type === "AssignOrCallStmt" && s.op && s.value) {
     return { kind: "assign", target: s.target.$cstNode?.text?.trim() ?? "", op: s.op, value: seedExpr(s.value) };
   }
