@@ -1,0 +1,118 @@
+name: Shell parity e2e
+
+# The frontend shell parity gate (owner ruling 354): one accessibility-landmark
+# snapshot of the generated app shell per target — React, Vue, Svelte, Angular,
+# Feliz, Flutter, Phoenix LiveView — all compared to ONE golden
+# (test/behavioral/shell-parity/shell.landmarks.txt).  `banner` / `navigation`
+# / `main` and the sign-in / sign-out control are what count; ids, wrappers and
+# names are normalised away (test/behavioral/shell-parity.mjs).  A target that
+# differs today carries an explicit, dated, typed waiver in that file, so the
+# gate is green and honest; a waiver whose target now matches, or whose date has
+# passed, fails.
+#
+# TIERING — nightly on `main`, on dispatch, and on a PR carrying the
+# `run-shell-parity` label.  Not path-scoped per PR: the shell is built by every
+# frontend's emitters, the shared walker, every design pack and the LiveView
+# shell, so an honest `paths:` block (workflow-path-coverage.test.ts derives it
+# from the import closure) would wake four runtime cells — each needing a
+# different SDK (Fable/.NET, Flutter, Elixir + a postgres sidecar) — on most
+# frontend PRs, for a snapshot that moves only when a shell changes.  The label
+# runs it on the PRs that touch a shell; the nightly net catches the rest.  The
+# frame packets that replace today's shells re-baseline the golden and are the
+# point to promote this to a per-PR gate.
+#
+# No backend boots for the SPA cells: the snapshot is taken signed in with the
+# session probe and every /api read stubbed, so the shell renders the same way
+# everywhere.  The LiveView cell boots the generated Phoenix app on postgres
+# (run-heex-ui.mjs `shell`).
+
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  pull_request:
+    types: [labeled, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell-parity:
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-shell-parity')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cell: spa
+            targets: react vue svelte angular
+          - cell: feliz
+            targets: feliz
+          - cell: flutter
+            targets: flutter
+          - cell: heex
+            targets: heex
+    env:
+      OTP_VERSION: '27.3'
+      ELIXIR_VERSION: '1.18.4'
+      LOOM_SHELL_PARITY_OUT: ${{ github.workspace }}/shell-parity-out
+    name: shell landmarks — ${{ matrix.cell }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up .NET (Feliz/Fable only)
+        if: matrix.cell == 'feliz'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0'
+
+      - name: Set up Flutter (flutter cell only)
+        if: matrix.cell == 'flutter'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Set up Elixir (LiveView cell only)
+        if: matrix.cell == 'heex'
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ env.OTP_VERSION }}
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+
+      - name: Restore the last toolchain build (incremental tsc)
+        uses: ./.github/actions/restore-loom-build
+      - name: Install Loom toolchain
+        run: npm ci
+
+      - name: Build toolchain
+        run: npm run build
+
+      - name: Install behavioral harness deps
+        working-directory: test/behavioral
+        run: npm ci || npm install --no-audit --no-fund
+
+      - name: Snapshot the shell landmarks (${{ matrix.targets }})
+        working-directory: test/behavioral
+        run: node run-shell-parity.mjs ${{ matrix.targets }}
+
+      - name: Upload the snapshots
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: shell-parity-${{ matrix.cell }}
+          path: shell-parity-out/**
+          if-no-files-found: ignore
+          retention-days: 14

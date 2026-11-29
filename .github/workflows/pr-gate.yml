@@ -219,6 +219,7 @@ on:
       - 'Generated Svelte e2e'
       - 'Generated Vue build'
       - 'Generated Vue e2e'
+      - 'Shell parity e2e'
       - 'TypeScript (Hono) build verification'
       - 'Hono observability events (runtime e2e)'
       - 'Hono OIDC auth (runtime e2e)'
