@@ -13,6 +13,10 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Prometheus;
 
+// Every statement sits in this one block, so nothing it declares is a
+// top-level local: C# puts a top-level local in scope in every unit of the
+// project, where a model type of the same name would resolve to it (CS8801).
+{
 var builder = WebApplication.CreateBuilder(args);
 
 // A native `dotnet run` listens on the deployable's declared port.  The image
@@ -509,3 +513,4 @@ app.MapControllers();
 
 
 app.Run();
+}

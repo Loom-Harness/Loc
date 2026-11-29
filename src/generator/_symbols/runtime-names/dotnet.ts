@@ -19,9 +19,16 @@ export const DOTNET_RUNTIME = {
   /** The local `ChannelEnvelopes.ForData` computes the partition key into. */
   partitionKeyLocal: "partitionKey",
   /** The Dapper repositories' and stores' private static mapping a read row to
-   *  its domain object.  The model's types are spelled bare inside that class,
-   *  so in an expression (`Status.Open`, `Map.From(…)`) a type of the member's
-   *  name would resolve to the method (CS0119); `Create` is a name no domain
-   *  type may take (`loom.reserved-type-name`), so the two never meet. */
+   *  its domain object.  `Create` is a name no domain type may take
+   *  (`loom.reserved-type-name`); a domain type named like any other method of
+   *  the class is spelled `global::` where it is a static member's receiver
+   *  (`layerClashAliases`). */
   rowMapper: "Create",
+  /** The Dapper repositories' and stores' private nested class a query reads
+   *  a row into.  The model's types are spelled bare inside that class, and a
+   *  nested type hides a domain type of its name in every position, so it
+   *  takes a name no derived C# name has: a part's row class is
+   *  `__<Part>Row` beside it, and `__Row` itself is refused as a type name
+   *  (`loom.reserved-type-name`). */
+  rowClass: "__Row",
 } as const;

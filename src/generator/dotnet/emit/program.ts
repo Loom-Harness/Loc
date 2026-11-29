@@ -105,8 +105,8 @@ ${rows}
 `;
 }
 
-/** The boot-time DB-connect wait (`BOOT_DB_RETRY`, eval item #24) — a
- *  top-level local function in Program.cs.  It retries the caller's connect
+/** The boot-time DB-connect wait (`BOOT_DB_RETRY`) — a local function of
+ *  Program.cs's statement block.  It retries the caller's connect
  *  probe with capped exponential backoff while Npgsql reports the failure as
  *  transient (connection refused / DNS / "starting up"); anything else, and
  *  the last attempt, rethrow.  The probe opens a RAW connection so EF's
@@ -918,6 +918,10 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Prometheus;
 
+// Every statement sits in this one block, so nothing it declares is a
+// top-level local: C# puts a top-level local in scope in every unit of the
+// project, where a model type of the same name would resolve to it (CS8801).
+{
 var builder = WebApplication.CreateBuilder(args);
 ${dotnetBootRequiredAuth(options?.bootRequiredAuth ?? [])}${
   options?.nativePort !== undefined
@@ -1531,6 +1535,7 @@ using (var scope = app.Services.CreateScope())
 `
 }${authVerify}${externVerify}
 app.Run();
+}
 `;
 }
 

@@ -9,6 +9,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { plural } from "../../src/util/naming.js";
 import {
   RESERVED_TYPE_NAMES,
+  type ReservedTypeBinding,
   type ReservedTypeTarget,
 } from "../../src/util/reserved-type-names.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
@@ -26,26 +27,34 @@ import { installGeneratedProject } from "./support/npm-install.js";
 // The mutation proof of the reserved type-name table
 // (`src/util/reserved-type-names.ts`, D-RESERVED-GENERATED-NAMES).
 //
+// Each backend builds as one or more LEGS: one per target, and .NET once per
+// persistence adapter (`dotnet` on EF Core, `dotnet-dapper`), since the Dapper
+// repositories declare members EF's do not.
+//
 // With the refusal ignored — the model is generated although
 // `loom.reserved-type-name` fired, and only that code is dropped — each table
-// entry must break the build of every target it lists.  The model declares
-// the name in four shapes: a value object held by an aggregate with the
-// common field types (the shape that imports `java.time.Instant`), an
+// entry must break the build of every leg its bindings name (a binding that
+// names the Dapper adapter names only the `dotnet-dapper` leg).  The model
+// declares the name in four shapes: a value object held by an aggregate with
+// the common field types (the shape that imports `java.time.Instant`), an
 // aggregate with a repository (the shape that meets Spring Data's `Page`), an
 // event an operation emits beside a second one (the shape that lands in the
-// generated events module beside `DomainEventDispatcher`), and an enum an aggregate field
-// takes; any shape breaking counts.  A control model of the same shape under a
-// non-reserved name must build, so a break is the name's doing.  An entry that
-// builds everywhere is stale.
+// generated events module beside `DomainEventDispatcher`), and an enum an
+// aggregate field takes; on the .NET legs also a fifth, an entity part the
+// aggregate contains (the shape whose Dapper row class and hydrator are named
+// after it).  Any shape breaking counts.  A control model of the same shape
+// under a non-reserved name must build, so a break is the name's doing.  An
+// entry that builds everywhere is stale.
 //
 // Then the other half: every ADMITTED name (derived from the emitters, not in
-// the table), and every table entry on a target it does not list, is declared
-// at once in each of the four shapes and must build clean — a name wrongly left out of the table fails here.  And the two
-// language-level lists the derivation reads (`java.lang`, python builtins) are
-// re-read from the toolchains.
+// the table), and every table entry on a leg it binds nothing on, is declared
+// at once in each shape and must build clean — a name wrongly left out of the
+// table fails here.  And the two language-level lists the derivation reads
+// (`java.lang`, python builtins) are re-read from the toolchains.
 //
 // Opt-in: LOOM_RESERVED_NAMES_PROOF=1 (`npm run test:reserved-names-proof`).
-// Narrow with LOOM_RESERVED_NAMES_TARGETS=node,java,
+// Narrow with LOOM_RESERVED_NAMES_TARGETS=node,java (the legs are node, dotnet
+// — EF Core —, dotnet-dapper, java, python and elixir),
 // LOOM_RESERVED_NAMES_VARIANTS=event,enum and
 // LOOM_RESERVED_NAMES_CASE=<Name>[,<Name>…].  Needs Node, JDK + Gradle, uv and
 // the .NET SDK on PATH for the targets it runs (scripts/sandbox-bootstrap.sh);
@@ -55,23 +64,43 @@ import { installGeneratedProject } from "./support/npm-install.js";
 // ---------------------------------------------------------------------------
 
 const ENABLED = process.env.LOOM_RESERVED_NAMES_PROOF === "1";
-const ALL_TARGETS: readonly ReservedTypeTarget[] = ["node", "dotnet", "java", "python", "elixir"];
-const TARGETS = new Set(
-  process.env.LOOM_RESERVED_NAMES_TARGETS?.split(",").filter(Boolean) ?? ALL_TARGETS,
+/** One build of one backend: the target, and for .NET each persistence
+ *  adapter, since the Dapper repositories bind names EF does not (the nested
+ *  `Row` class, `Map<Part>`, the row mapper). */
+type Leg = ReservedTypeTarget | "dotnet-dapper";
+const ALL_LEGS: readonly Leg[] = ["node", "dotnet", "dotnet-dapper", "java", "python", "elixir"];
+/** The table target a leg proves. */
+const legTarget = (leg: Leg): ReservedTypeTarget => (leg === "dotnet-dapper" ? "dotnet" : leg);
+/** Whether `binding` binds its name in the code a leg generates: the leg's
+ *  target, and the binding's persistence adapter when it names one. */
+const bindsOn = (binding: ReservedTypeBinding, leg: Leg): boolean =>
+  binding.target === legTarget(leg) &&
+  (binding.persistence === undefined ||
+    (leg === "dotnet-dapper") === (binding.persistence === "dapper"));
+/** The deployable's `platform:` clause for a leg. */
+const legPlatform = (leg: Leg): string =>
+  leg === "dotnet-dapper" ? "dotnet { persistence: dapper }" : leg;
+const TARGETS = new Set<string>(
+  process.env.LOOM_RESERVED_NAMES_TARGETS?.split(",").filter(Boolean) ?? ALL_LEGS,
 );
+const LEGS = ALL_LEGS.filter((l) => TARGETS.has(l));
 const CASES = process.env.LOOM_RESERVED_NAMES_CASE?.split(",").filter(Boolean);
 const GRADLE_INIT = process.env.LOOM_E2E_GRADLE_INIT;
 /** Halve a breaking admitted chunk down to the names that break (on by
  *  default; LOOM_RESERVED_NAMES_BISECT=0 reports the whole chunk). */
 const BISECT = process.env.LOOM_RESERVED_NAMES_BISECT !== "0";
 
-type Variant = "valueobject" | "aggregate" | "event" | "enum";
-const ALL_VARIANTS: readonly Variant[] = ["valueobject", "aggregate", "event", "enum"];
+type Variant = "valueobject" | "aggregate" | "event" | "enum" | "part";
+const ALL_VARIANTS: readonly Variant[] = ["valueobject", "aggregate", "event", "enum", "part"];
 const VARIANTS = ALL_VARIANTS.filter(
   (v) =>
     !process.env.LOOM_RESERVED_NAMES_VARIANTS ||
     process.env.LOOM_RESERVED_NAMES_VARIANTS.split(",").includes(v),
 );
+/** The shapes a leg builds.  The part shape runs on the .NET legs, where the
+ *  Dapper adapter derives a row class and a hydrator from each part's name. */
+const variantsFor = (leg: Leg): readonly Variant[] =>
+  legTarget(leg) === "dotnet" ? VARIANTS : VARIANTS.filter((v) => v !== "part");
 
 const RICH = [
   "label: string",
@@ -85,7 +114,7 @@ const RICH = [
 ];
 
 /** One model declaring every name in `names` as `variant`. */
-export function proofModel(target: string, variant: Variant, names: readonly string[]): string {
+export function proofModel(leg: Leg, variant: Variant, names: readonly string[]): string {
   const rich = RICH.map((f) => `        ${f}`).join("\n");
   const decls: string[] = [];
   if (variant === "valueobject") {
@@ -112,6 +141,16 @@ export function proofModel(target: string, variant: Variant, names: readonly str
       `      aggregate Holder with crudish {\n${rich}\n${names.map((n, i) => `        f${i}: ${n}`).join("\n")}\n      }`,
       "      repository Holders for Holder { }",
     );
+  } else if (variant === "part") {
+    // An entity part the aggregate contains: its own child table, and on
+    // Dapper its own `<Part>Row` class and `Map<Part>` hydrator.
+    const parts = names.map(
+      (n, i) => `        contains p${i}: ${n}[]\n        entity ${n} { v: string }`,
+    );
+    decls.push(
+      `      aggregate Holder with crudish {\n${rich}\n${parts.join("\n")}\n      }`,
+      "      repository Holders for Holder { }",
+    );
   } else {
     for (const n of names) {
       decls.push(`      aggregate ${n} with crudish {\n${rich}\n      }`);
@@ -120,7 +159,7 @@ export function proofModel(target: string, variant: Variant, names: readonly str
   }
   // Elixir's checks run at generation, where a clash is a clobbered output
   // path; scaffolded handlers make the context emit its dispatch module too.
-  const handlers = target === "elixir" ? " with scaffoldHandlers" : "";
+  const handlers = leg === "elixir" ? " with scaffoldHandlers" : "";
   return `system Proof {
   subdomain S {
     context C${handlers} {
@@ -131,7 +170,7 @@ ${decls.join("\n")}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
-    platform: ${target}
+    platform: ${legPlatform(leg)}
     contexts: [C]
     dataSources: [st]
     serves: ProofApi
@@ -168,7 +207,7 @@ function run(cmd: string, cwd: string): Outcome {
 /** Generate `source` with ONLY `loom.reserved-type-name` ignored, then build
  *  the target's project. */
 async function generateAndBuild(
-  target: string,
+  leg: Leg,
   source: string,
   reservedFires: boolean,
 ): Promise<Outcome> {
@@ -191,7 +230,7 @@ async function generateAndBuild(
   } catch (e) {
     return { ok: false, stage: "generate", text: e instanceof Error ? e.message : String(e) };
   }
-  const outDir = fs.mkdtempSync(path.join(workRoot, `${target}-`));
+  const outDir = fs.mkdtempSync(path.join(workRoot, `${leg}-`));
   try {
     for (const [rel, content] of files) {
       const abs = path.join(outDir, rel);
@@ -199,7 +238,7 @@ async function generateAndBuild(
       fs.writeFileSync(abs, content);
     }
     const proj = path.join(outDir, "d");
-    switch (target) {
+    switch (leg) {
       case "node": {
         nodeModules ??= installNodeDeps(proj);
         fs.symlinkSync(nodeModules, path.join(proj, "node_modules"), "dir");
@@ -212,6 +251,7 @@ async function generateAndBuild(
       case "python":
         return run("uv sync -q && uv run ruff check . && uv run mypy --strict app", proj);
       case "dotnet":
+      case "dotnet-dapper":
         return run("dotnet build -nologo -v q /warnaserror", proj);
       default:
         // Elixir: generation is the stage its bindings break.
@@ -280,10 +320,10 @@ describe.skipIf(!ENABLED)("reserved type names — mutation proof", () => {
     fs.rmSync(workRoot, { recursive: true, force: true });
   }, 300_000);
 
-  for (const target of ALL_TARGETS.filter((t) => TARGETS.has(t))) {
-    for (const variant of VARIANTS) {
-      it(`control: a ${variant} under a free name builds on ${target}`, async () => {
-        const out = await generateAndBuild(target, proofModel(target, variant, ["ZqFree"]), false);
+  for (const leg of LEGS) {
+    for (const variant of variantsFor(leg)) {
+      it(`control: a ${variant} under a free name builds on ${leg}`, async () => {
+        const out = await generateAndBuild(leg, proofModel(leg, variant, ["ZqFree"]), false);
         expect(out.ok, out.text.slice(0, 4000)).toBe(true);
       }, 1_800_000);
     }
@@ -292,26 +332,21 @@ describe.skipIf(!ENABLED)("reserved type names — mutation proof", () => {
   it.each(entries.map((e) => [e.name, e] as const))(
     "%s breaks every target it lists when the refusal is ignored",
     async (_name, entry) => {
-      const listed = [...new Set(entry.bindings.map((b) => b.target))].filter((t) =>
-        TARGETS.has(t),
-      );
+      // Every leg a binding names must break: a .NET entry breaks on EF Core
+      // and on Dapper alike, unless its binding names Dapper alone.
       const stale: string[] = [];
-      for (const target of listed) {
+      for (const leg of LEGS.filter((l) => entry.bindings.some((b) => bindsOn(b, l)))) {
         let broke = false;
-        for (const variant of VARIANTS) {
-          const out = await generateAndBuild(
-            target,
-            proofModel(target, variant, [entry.name]),
-            true,
-          );
+        for (const variant of variantsFor(leg)) {
+          const out = await generateAndBuild(leg, proofModel(leg, variant, [entry.name]), true);
           if (out.ok) continue;
-          report(`${entry.name}\t${target}\t${variant}\t${out.stage}`);
+          report(`${entry.name}\t${leg}\t${variant}\t${out.stage}`);
           broke = true;
           break;
         }
         if (!broke) {
-          report(`${entry.name}\t${target}\t-\tbuilds`);
-          stale.push(target);
+          report(`${entry.name}\t${leg}\t-\tbuilds`);
+          stale.push(leg);
         }
       }
       expect(stale, `${entry.name}: the binding on these targets builds — it is stale`).toEqual([]);
@@ -319,24 +354,24 @@ describe.skipIf(!ENABLED)("reserved type names — mutation proof", () => {
     3_600_000,
   );
 
-  for (const target of ALL_TARGETS.filter((t) => TARGETS.has(t))) {
-    for (const variant of VARIANTS) {
-      it(`every admitted name, and every entry not listing ${target}, builds as a ${variant} on ${target}`, async () => {
-        // A table entry that does not list this target must build here too,
+  for (const leg of LEGS) {
+    for (const variant of variantsFor(leg)) {
+      it(`every admitted name, and every entry not binding on ${leg}, builds as a ${variant} on ${leg}`, async () => {
+        // A table entry that binds nothing on this leg must build here too,
         // so each entry's targets are exact, not just sufficient.
         const unlisted = RESERVED_TYPE_NAMES.filter(
-          (e) => !e.bindings.some((b) => b.target === target),
+          (e) => !e.bindings.some((b) => bindsOn(b, leg)),
         ).map((e) => e.name);
         const names = [...new Set([...Object.values(ADMITTED).flat(), ...unlisted])]
           .filter((n) => !CASES || CASES.includes(n))
-          .filter((n) => !PROOF_WAIVERS[`${n}/${target}/${variant}`])
+          .filter((n) => !PROOF_WAIVERS[`${n}/${leg}/${variant}`])
           .sort();
         // A chunk that breaks is halved until each broken name stands alone,
         // so the failure names the names, not a hundred suspects.
         const broken: string[] = [];
         const build = async (chunk: readonly string[]): Promise<boolean> => {
           const refused = chunk.some((n) => unlisted.includes(n));
-          const out = await generateAndBuild(target, proofModel(target, variant, chunk), refused);
+          const out = await generateAndBuild(leg, proofModel(leg, variant, chunk), refused);
           if (out.ok) return false;
           let split = false;
           if (chunk.length > 1 && BISECT) {
@@ -347,7 +382,7 @@ describe.skipIf(!ENABLED)("reserved type names — mutation proof", () => {
             split = first || second;
           }
           if (!split) {
-            report(`${chunk.join(",")}\t${target}\t${variant}\tadmitted-breaks-${out.stage}`);
+            report(`${chunk.join(",")}\t${leg}\t${variant}\tadmitted-breaks-${out.stage}`);
             broken.push(`${chunk.join(", ")} breaks at ${out.stage}\n${out.text.slice(0, 1500)}`);
           }
           return true;
@@ -355,7 +390,7 @@ describe.skipIf(!ENABLED)("reserved type names — mutation proof", () => {
         for (const chunk of admittedChunks(names, variant === "aggregate" ? 50 : 100)) {
           await build(chunk);
         }
-        expect(broken, `${target} ${variant}`).toEqual([]);
+        expect(broken, `${leg} ${variant}`).toEqual([]);
       }, 7_200_000);
     }
   }
@@ -363,8 +398,8 @@ describe.skipIf(!ENABLED)("reserved type names — mutation proof", () => {
   it.each(
     Object.keys(PROOF_WAIVERS).filter((k) => TARGETS.has(k.split("/")[1]!)),
   )("waiver %s still fails to build (else delete it)", async (key) => {
-    const [name, target, variant] = key.split("/") as [string, string, Variant];
-    const out = await generateAndBuild(target, proofModel(target, variant, [name]), false);
+    const [name, leg, variant] = key.split("/") as [string, Leg, Variant];
+    const out = await generateAndBuild(leg, proofModel(leg, variant, [name]), false);
     expect(out.ok, `${key}: builds now — delete the waiver`).toBe(false);
   }, 1_800_000);
 

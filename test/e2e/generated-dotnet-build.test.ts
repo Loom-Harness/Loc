@@ -1191,7 +1191,7 @@ describe.skipIf(!ENABLED)(
           "utf8",
         );
         // The parent part's `Map` takes the grandchild dictionaries and slots them.
-        expect(repo).toContain("MapShipment(ShipmentRow r,");
+        expect(repo).toContain("MapShipment(__ShipmentRow r,");
         expect(repo).toContain("MapShipment(g.First(), __labelByOwner, __stickersByOwner)");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {

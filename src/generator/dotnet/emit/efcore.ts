@@ -719,10 +719,11 @@ export function renderConfiguration(
       "using Microsoft.EntityFrameworkCore.Metadata.Builders;",
       `using ${ns}.Domain.${plural(agg.name)};`,
       // Same BCL-collision alias as the DbContext above — this file names the
-      // aggregate in `IEntityTypeConfiguration<Agg>` and `builder.ToTable(...)`.
-      BCL_COLLIDING_TYPE_NAMES.has(agg.name)
-        ? `using ${agg.name} = ${ns}.Domain.${plural(agg.name)}.${agg.name};`
-        : null,
+      // aggregate in `IEntityTypeConfiguration<Agg>` and each part in its
+      // `OwnsMany<Part>` mapping.
+      ...collidingNamesOfAggregate(agg).map(
+        (t) => `using ${t} = ${ns}.Domain.${plural(agg.name)}.${t};`,
+      ),
       ...concreteUsings,
       `using ${ns}.Domain.Ids;`,
       `using ${ns}.Domain.ValueObjects;`,

@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { RESERVED_TYPE_NAMES } from "../../src/util/reserved-type-names.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
 import {
   type BoundTarget,
   deriveBoundNames,
@@ -110,6 +111,88 @@ describe("reserved type names — the compile proof's waivers expire", () => {
   for (const [key, w] of Object.entries(PROOF_WAIVERS)) {
     it(`${key} is deferred (blocked by ${w.blockedBy} until ${w.reviewUntil})`, () => {
       expect(deferralProblem(w), key).toBe("");
+    });
+  }
+});
+
+/** The `{ … }` depth after each code line of a C# file, scanning past
+ *  comments and string and char literals (regular, verbatim and
+ *  interpolated — an interpolation hole's braces balance on their own). */
+function codeDepths(src: string): { line: string; depth: number }[] {
+  const out: { line: string; depth: number }[] = [];
+  let depth = 0;
+  let inBlockComment = false;
+  for (const line of src.split("\n")) {
+    let code = "";
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i]!;
+      if (inBlockComment) {
+        if (line.startsWith("*/", i)) {
+          inBlockComment = false;
+          i++;
+        }
+        continue;
+      }
+      if (line.startsWith("//", i)) break;
+      if (line.startsWith("/*", i)) {
+        inBlockComment = true;
+        i++;
+        continue;
+      }
+      if (c === '"' || c === "'") {
+        const verbatim = line[i - 1] === "@" || line[i - 2] === "@";
+        for (i++; i < line.length && line[i] !== c; i++) if (!verbatim && line[i] === "\\") i++;
+        code += "_";
+        continue;
+      }
+      if (c === "{") depth++;
+      if (c === "}") depth--;
+      code += c;
+    }
+    if (code.trim()) out.push({ line: code.trim(), depth });
+  }
+  return out;
+}
+
+describe("reserved type names — Program.cs declares no top-level local", () => {
+  // The derivation reads no Program.cs local (`listenPort`, `appEnv`,
+  // `builder`, the `WaitForDatabaseAsync` local function, …): every statement
+  // of Program.cs sits in one block, and a local of a block is in scope in
+  // that block only.  A top-level local would be in scope in every unit of
+  // the project, where a model type of the same name resolves to it (CS8801)
+  // — and the compile proof cannot catch that for a lowercase name, which the
+  // .NET analyzers reject as a type name on their own.  Wiring no compile
+  // tier observes, so it is pinned on the emitted text.
+  for (const persistence of ["efcore", "dapper"]) {
+    it(`under ${persistence}, every Program.cs statement is inside its one block`, async () => {
+      const files = await generateSystemFiles(`system P {
+  subdomain S {
+    context C {
+      aggregate Order with crudish { label: string }
+      repository Orders for Order { }
+    }
+  }
+  api PApi from S
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d {
+    platform: dotnet { persistence: ${persistence} }
+    contexts: [C]
+    dataSources: [st]
+    serves: PApi
+    port: 4000
+  }
+}
+`);
+      const program = files.get("d/Program.cs");
+      expect(program, "d/Program.cs").toBeDefined();
+      const code = codeDepths(program!).filter((l) => !/^using [\w.]+;$/.test(l.line));
+      // The block opens on the first statement line and closes on the last;
+      // between them the depth never falls back to the top level.
+      expect(code[0]?.line).toBe("{");
+      expect(code.at(-1)).toEqual({ line: "}", depth: 0 });
+      const topLevel = code.slice(0, -1).filter((l) => l.depth < 1);
+      expect(topLevel.map((l) => l.line)).toEqual([]);
     });
   }
 });

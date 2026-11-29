@@ -59,7 +59,7 @@ describe("dapper repository — single-row contract", () => {
     // A second matching row must not be able to throw: the strict single-row
     // read may survive ONLY on the PK-keyed GetById.
     const strict = [
-      ...impl.matchAll(/QuerySingleOrDefaultAsync<Row>\(new CommandDefinition\("([^"]*)"/g),
+      ...impl.matchAll(/QuerySingleOrDefaultAsync<__Row>\(new CommandDefinition\("([^"]*)"/g),
     ];
     expect(strict.map((m) => m[1])).toEqual([
       "SELECT id, sku, name, row_version FROM products WHERE id = @id",

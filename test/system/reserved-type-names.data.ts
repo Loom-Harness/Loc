@@ -2,8 +2,9 @@
 //
 // ADMITTED — per backend, the names its emitters bind that a domain type may
 // still take: `test/e2e/reserved-type-names-proof.test.ts` declares every one
-// of them as a value object, an aggregate, an event and an enum and builds the
-// result on each backend.  The `node` list also holds the names the `mock`
+// of them as a value object, an aggregate, an event and an enum (and on .NET
+// an entity part) and builds the result on each backend, .NET on EF Core and
+// on Dapper.  The `node` list also holds the names the `mock`
 // target's emitter (`src/platform/mock/`) binds: the derivation reads every
 // emitter under `src/platform/` as node's, and the mock project is a Hono
 // app like node's; each of those carries the reason it builds on the mock
@@ -1068,7 +1069,20 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "WorkflowInstancesController",
     "WorkflowsController",
   ],
-  dotnet: ["Channel", "JsonLineFormatter", "PartitionKey"],
+  dotnet: [
+    "Channel",
+    "DeleteAsync",
+    "FindManyByIdsAsync",
+    "GetByIdAsync",
+    "GetByIdForWriteAsync",
+    "HydrateAsync",
+    "JsonLineFormatter",
+    "LoadRefsAsync",
+    "PartitionKey",
+    "RowToEvent",
+    "SaveAsync",
+    "WaitForDatabaseAsync",
+  ],
 };
 
 export const UNDECLARABLE: readonly string[] = ["AuditEntry", "File"];

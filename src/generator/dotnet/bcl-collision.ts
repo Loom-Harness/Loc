@@ -451,7 +451,10 @@ export function dotnetRootNamespace(
 //     `RequestContext`, `HttpMetrics`): a unit importing both its namespace
 //     and the domain type's is CS0104-ambiguous;
 //   - a type an imported framework namespace exports (`_symbols/plan.ts`);
-//   - for an aggregate's id, a `System` type (`ApplicationId`).
+//   - for an aggregate's or a part's id, a `System` type (`ApplicationId`);
+//   - a METHOD the unit's class declares (the Dapper repository's
+//     `GetByIdAsync`, `All` or `Map<Part>`): inside that class a simple name
+//     finds the method before any type, so `All.FromStored(…)` is CS0119.
 //
 // THE FIX: an alias declared INSIDE the file's namespace declaration
 // (`namespace Shop.Api; using Application = global::Shop.Domain.Applications.Application;`)
@@ -470,6 +473,9 @@ export function dotnetRootNamespace(
 // meaning keeps the bare name, and each bare reference that is the domain
 // type's — every bare one, since the project's own references are markers —
 // is spelled `global::` instead.  The file declaring the type is left alone.
+// Under a same-named method only the domain type's static member accesses
+// (`All.FromStored`, `All._Create`) are spelled `global::`: a method is never
+// followed by `.`, and a type in a type position never meets a method.
 //
 // Every alias is appended to the namespace line itself so no generated line
 // moves (sourcemaps and `#line` stay exact), and only on a collision, so
@@ -493,6 +499,18 @@ function namespaceDecl(src: string): { ns: string; insertAt: number } | undefine
  *  {@link collidingNamesOfAggregate} bind in the files emitted for them. */
 function perFileAliasedNames(contexts: Parameters<typeof declaredTypeNames>[0]): Set<string> {
   return new Set(contexts.flatMap((c) => c.aggregates.flatMap(collidingNamesOfAggregate)));
+}
+
+/** The method names a `.cs` file declares (a member or a local function: a
+ *  modifier, a return type, the name and its parameter list).  A constructor
+ *  has no return type, so it is not one. */
+function declaredMethods(src: string): Set<string> {
+  const names = new Set<string>();
+  for (const m of src.matchAll(
+    /^[ \t]*(?:(?:public|private|protected|internal|static|async|override|virtual|sealed|abstract|new)[ \t]+)+[\w.:]+(?:<[^()\n]*>)?(?:\[\])?\??[ \t]+(\w+)[ \t]*(?:<[^()\n]*>)?\(/gm,
+  ))
+    names.add(m[1]!);
+  return names;
 }
 
 /** A type declaration of `t` at the start of a line. */
@@ -566,7 +584,10 @@ export function layerClashAliases(
 
   const candidates = declaredTypeNames(contexts);
   for (const ctx of contexts) {
-    for (const agg of ctx.aggregates) candidates.add(`${agg.name}Id`);
+    for (const agg of ctx.aggregates) {
+      candidates.add(`${agg.name}Id`);
+      for (const part of agg.parts) candidates.add(`${part.name}Id`);
+    }
   }
   // The generated namespace of a project type a hosted type is named like.
   const generatedHome = new Map<string, string>();
@@ -589,7 +610,12 @@ export function layerClashAliases(
   const ambient = new Set(
     [...candidates].filter((t) => !always.has(t) && !perFile.has(t) && isDotnetAmbientTypeName(t)),
   );
-  const clashing = [...always, ...ambient].sort();
+  // A hosted type some unit's class also declares a method of.
+  const methodsOf = new Map(files.map((f) => [f.path, declaredMethods(f.src)]));
+  const methodShadowed = new Set(
+    [...candidates].filter((t) => [...methodsOf.values()].some((ms) => ms.has(t))),
+  );
+  const clashing = [...new Set([...always, ...ambient, ...methodShadowed])].sort();
   if (clashing.length === 0) return rewritten;
 
   // Where each clashing type is declared — read off the output, so the alias
@@ -624,6 +650,14 @@ export function layerClashAliases(
     let body = f.src.slice(f.insertAt);
     for (const [t, ns] of home) {
       if (!new RegExp(`\\b${t}\\b`).test(f.src)) continue;
+      if (methodsOf.get(f.path)!.has(t)) {
+        // The class's method of this name hides the domain type in every
+        // expression: spell the type's static member accesses in full.
+        const members = staticMembers(homeFile.get(t)!, t);
+        body = rewriteCode(body, new RegExp(`(?<![\\w.:@])${t}\\.(\\w+)`, "g"), (m) =>
+          members.has(m[1]!) ? `global::${ns}.${t}.${m[1]}` : undefined,
+        );
+      }
       /** Spell the namespace the domain type displaces in this unit as
        *  `global::<ns>.` wherever the unit names it as a qualifier. */
       const unshadow = (): void => {
