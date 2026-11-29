@@ -728,6 +728,12 @@ export function renderAngularPage(input: AngularPageShellInput): string {
     members.push(`  protected readonly Number = Number;`);
   }
 
+  // `Array.from(…)` likewise: the string `padStart` / `padEnd` intrinsics cut
+  // their fill to a code-point count through it (`_expr/js-intrinsics.ts`).
+  if (result.tsx.includes("Array.")) {
+    members.push(`  protected readonly Array = Array;`);
+  }
+
   // decimal.js's `Decimal`, hoisted for the SAME reason as `Math` and `String`
   // above — an Angular template resolves identifiers against the component
   // instance, never module scope, so an `import Decimal from "decimal.js"`
