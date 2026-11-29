@@ -3,7 +3,9 @@
 //
 // The generated handler keeps its backend's idiomatic shape; only the
 // hand-written body has the one shape every backend shares: it takes the
-// handler's request and one context object, `(record, ctx)`.  `ctx` reaches
+// handler's request and one context object, `(record, ctx)`.  The request is
+// the handler's one declared `command` / `query` record; a handler that
+// declares other parameters receives them as one object keyed by name.  `ctx` reaches
 // exactly what this plan lists — the context's own repositories (so tenant
 // scope, row rules, invariants and audit apply to every write as they do in a
 // generated body), the context's own events (`ctx.emit`), and the caller —
@@ -39,6 +41,7 @@
 import type {
   BoundedContextIR,
   CommandHandlerIR,
+  ParamIR,
   QueryHandlerIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
@@ -67,11 +70,20 @@ export interface HatchContextSurface {
   readonly principal: true;
 }
 
+/** What the hand-written body receives as its first argument: the handler's
+ *  one declared request record, or — for a handler declaring other
+ *  parameters — those parameters as one object keyed by name. */
+export type HatchRequest =
+  | { readonly kind: "record"; readonly param: ParamIR }
+  | { readonly kind: "params"; readonly params: readonly ParamIR[] };
+
 /** The hand-written handler's contract and its wrapper. */
 export interface HandlerHatch {
   /** `Ctx.Handler` — the hatch's owner key, also its log and span name. */
   readonly owner: string;
   readonly role: "command" | "query";
+  /** The body's first argument. */
+  readonly request: HatchRequest;
   /** The bus entry the handler is dispatched through, when the handler is the
    *  one catcher of a declared record. */
   readonly record?: HandlerBinding;
@@ -91,9 +103,16 @@ export function handlerHatch(
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
   const record = dispatchedRecord(ctx, h.name);
   const gates: HatchGateIR[] = [];
+  const only = h.params.length === 1 ? h.params[0] : undefined;
+  const request: HatchRequest =
+    only?.type.kind === "entity" &&
+    (only.type.declKind === "command" || only.type.declKind === "query")
+      ? { kind: "record", param: only }
+      : { kind: "params", params: h.params };
   return {
     owner: `${ctx.name}.${h.name}`,
     role,
+    request,
     ...(record ? { record } : {}),
     steps: [
       { kind: "gates", gates },

@@ -7,7 +7,9 @@ receive, and what does the generated code around it guarantee?
 
 **Decision.** The generated handler keeps its backend's idiomatic shape; only
 the hand-written body has one shape on every backend: it takes the handler's
-request and one context object, `(record, ctx)`.
+request and one context object, `(record, ctx)`. The request is the handler's
+one declared `command` / `query` record; a handler that declares other
+parameters receives them as one object keyed by name.
 
 `ctx` reaches:
 

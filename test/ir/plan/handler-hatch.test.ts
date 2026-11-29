@@ -20,6 +20,7 @@ system S {
     repository Orders for Order
     extern commandHandler PlaceOrder(cmd: Place): Order id;
     extern queryHandler GetQuote(q: Quote): string;
+    extern commandHandler Bump(n: int, note: string);
     commandHandler Touch(cmd: Poke) { }
   } }
   storage pg { type: postgres }
@@ -60,6 +61,17 @@ describe("handlerHatch", () => {
     });
     expect(hatch.unimplemented).toEqual({ status: 501 });
     expect(hatch.record?.record).toBe("Place");
+    expect(hatch.request).toMatchObject({ kind: "record", param: { name: "cmd" } });
+  });
+
+  it("a handler declaring plain parameters receives them as one object", async () => {
+    const { ctx, cmd } = await load();
+    const hatch = handlerHatch(cmd("Bump"), ctx)!;
+    expect(hatch.request.kind).toBe("params");
+    expect(hatch.request.kind === "params" && hatch.request.params.map((p) => p.name)).toEqual([
+      "n",
+      "note",
+    ]);
   });
 
   it("a hand-written query handler holds no transaction", async () => {

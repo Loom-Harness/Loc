@@ -111,6 +111,7 @@ export {
   type HandlerHatch,
   type HatchContextSurface,
   type HatchGateIR,
+  type HatchRequest,
   type HatchStep,
   handlerHatch,
 } from "./handler-hatch.js";
