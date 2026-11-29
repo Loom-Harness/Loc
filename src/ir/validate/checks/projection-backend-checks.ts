@@ -16,6 +16,7 @@ import { platformFamily } from "../../../language/validators/data/platform-rules
 import { pagedReturn } from "../../stdlib/generics.js";
 import type { SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/loom-ir.js";
+import { isRequestRecordType } from "../../util/handler-contracts.js";
 import { pagedRunBodyIsPure, pagedRunReadsList, pagedRunStmt } from "../../util/paged-run.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import {
@@ -218,6 +219,22 @@ export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnos
     for (const c of sd.contexts) {
       for (const h of c.queryHandlers ?? []) {
         if (h.extern || !pagedReturn(h.returnType)) continue;
+        // A paged run's route binds the handler's params flat, beside the
+        // pagination controls; a `command` / `query` record param would reach
+        // it unflattened and render a route no backend compiles.
+        const record = h.params.find((p) => isRequestRecordType(p.type));
+        if (record) {
+          diags.push({
+            severity: "error",
+            code: "loom.paged-record-unsupported",
+            message: diagMessage("loom.paged-record-unsupported", {
+              name: h.name,
+              param: record.name,
+            }),
+            source: `${c.name}/${h.name}`,
+          });
+          continue;
+        }
         const run = pagedRunStmt(h);
         const runsNamedRead =
           !!run &&

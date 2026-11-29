@@ -351,6 +351,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.paged-query-handler-shape": (p: { name: unknown; hint: unknown }) =>
     `queryHandler '${p.name}' returns a \`paged\` envelope, but its body is not a supported paged shape (\`let r = Repo.all(<Criterion | Retrieval>(args)); return r\`, or \`let r = Repo.all(); return r\` for every row), so no backend can generate it. ${p.hint}`,
+  "loom.paged-record-unsupported": (p: { name: unknown; param: unknown }) =>
+    `queryHandler '${p.name}' returns a \`paged\` envelope and takes its input as the record '${p.param}', but a paged read's route binds only plain parameters beside \`page\` / \`pageSize\` / \`sort\` / \`dir\`. Take the read's inputs as plain parameters (\`ListOrderByRegion(rgn: string)\`) until paged routes bind a record.`,
   "loom.paged-list-unsupported": (p: { name: unknown; aggName: unknown }) =>
     `queryHandler '${p.name}' pages every '${p.aggName}' with \`Repo.all()\`, but '${p.aggName}' is not a single-table relational aggregate, so its list read is not paged in SQL. Page a criterion or a named retrieval instead.`,
   "loom.paged-query-handler-shape#sorted-retrieval-shape": (p: {
