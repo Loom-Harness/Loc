@@ -135,6 +135,27 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "path:loom_table", group: "file", step: 5 },
   { name: "path:LoomEventOutbox", group: "file", step: 4 },
   { name: "path:loom_chart", group: "file", step: 5 },
+  {
+    name: "path:loom_bearer",
+    group: "file",
+    step: 5,
+    note: "Flutter bearer-token client (native sign-in)",
+  },
+  {
+    name: "loom_bearer",
+    group: "file",
+    step: 5,
+    note: "Flutter bearer-token client (native sign-in)",
+  },
+  { name: "_LoomBearerClient", group: "type", step: 5, note: "Flutter bearer-token http client" },
+  { name: "loomApiClient", group: "helper", step: 5, note: "Flutter api client provider" },
+  { name: "setLoomBearerToken", group: "helper", step: 5, note: "Flutter bearer-token setter" },
+  {
+    name: "loomBearerToken",
+    group: "comment",
+    step: 5,
+    note: "Flutter api_client comment naming the bearer-token holder",
+  },
 
   // ── comment ─────────────────────────────────────────────────────
   { name: "Loom", group: "comment", step: 6, note: "prose" },
