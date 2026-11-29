@@ -196,7 +196,7 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //   hatch-wrapper  each backend's hand-written-handler wrapper
 //               (`HATCH_READERS`) must read `handlerHatch(…)`: the wrapper's
 //               steps, its `(request, ctx)` call and its context surface are
-//               the plan's, not a backend's own.  Node first; the other
+//               the plan's, not a backend's own.  Node and Python first; the other
 //               backends join as they render the wrapper.
 //
 // READERS.  The two facts above are also checked from the other side: each
@@ -356,7 +356,10 @@ const HANDLER_READERS: readonly string[] = [
 
 /** Each backend's hand-written (`extern`) handler emitter: it reads the plan's
  *  `handlerHatch(h, ctx)` and renders the wrapper from it. */
-const HATCH_READERS: readonly string[] = ["src/platform/hono/shared/explicit-handlers-builder.ts"];
+const HATCH_READERS: readonly string[] = [
+  "src/platform/hono/shared/explicit-handlers-builder.ts",
+  "src/generator/python/explicit-handlers-emit.ts",
+];
 
 /** The shared statement spine: the one place that places a created
  *  aggregate's save ahead of the loop or branch whose rows reference it. */

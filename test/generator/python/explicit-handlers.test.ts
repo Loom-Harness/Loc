@@ -139,14 +139,16 @@ describe("python — extern commandHandler / queryHandler", () => {
     expect(dispatch).toContain(
       "from app.application.impl.place_order_impl import place_order_impl",
     );
-    expect(dispatch).toContain("return await place_order_impl(code)");
+    expect(dispatch).toContain("result = await place_order_impl(");
   });
 
   it("emits a scaffold-once impl that raises", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
     const impl = fileEndingWith(m, "app/application/impl/place_order_impl.py");
     expect(impl.split("\n")[0]).toContain("This file is yours");
-    expect(impl).toContain("async def place_order_impl(code: str)");
+    expect(impl).toContain(
+      "async def place_order_impl(request: PlaceOrderRequest, ctx: PlaceOrderCtx)",
+    );
     expect(impl).toContain("raise ExternNotImplementedError(");
     expect(impl).toContain("from app.domain.errors import ExternNotImplementedError");
     // The 501 carrier is emitted for a handler-only extern seam too.
