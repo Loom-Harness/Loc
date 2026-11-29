@@ -589,9 +589,9 @@ system D {
     );
     // The root has no flat `Map` (reads reconstruct via HydrateAsync); children
     // hydrate through the part's own `_Create(State)` seam.
-    expect(repo).not.toContain("private static Order Create(Row r)");
+    expect(repo).not.toContain("private static Order Create(__Row r)");
     expect(repo).toContain(
-      "private static async Task<List<Order>> HydrateAsync(NpgsqlConnection conn, List<Row> rows, CancellationToken cancellationToken)",
+      "private static async Task<List<Order>> HydrateAsync(NpgsqlConnection conn, List<__Row> rows, CancellationToken cancellationToken)",
     );
     expect(repo).toContain("LineItem._Create(new LineItem.__State");
     expect(repo).toContain(
@@ -653,7 +653,7 @@ system D {
     );
     // The parent part's Map threads the grandchild dictionaries; its ParentId is
     // typed to the ROOT (Box.State.ParentId : OrderId), the grandchild's to Box.
-    expect(repo).toContain("private static Box MapBox(BoxRow r, Dictionary<");
+    expect(repo).toContain("private static Box MapBox(__BoxRow r, Dictionary<");
     expect(repo).toContain("ParentId = new OrderId(r.order_id),");
     expect(repo).toContain("ParentId = new BoxId(r.box_id),");
     // Hydration recurses: load box rows, expose their ids, load items/tags by
@@ -707,7 +707,7 @@ system D {
     expect(repo).toContain("private static async Task LoadRefsAsync(");
     // GetById: hydrate the single root, then load its ref collection.
     expect(repo).toContain(
-      "var __one = await HydrateAsync(conn, new List<Row> { r }, cancellationToken);",
+      "var __one = await HydrateAsync(conn, new List<__Row> { r }, cancellationToken);",
     );
     expect(repo).toMatch(
       /var __one = await HydrateAsync[\s\S]*?await LoadRefsAsync\(conn, __one, cancellationToken\);/,
@@ -924,7 +924,7 @@ system D {
       "lines = System.Text.Json.JsonSerializer.Serialize(aggregate.Lines.Select(__x => __x.ToSnapshot()).ToList(), __json)",
     );
     // Reads still go through the flat Map (no HydrateAsync child-table load).
-    expect(repo).toContain("private static Cart Create(Row r)");
+    expect(repo).toContain("private static Cart Create(__Row r)");
     expect(repo).not.toContain("HydrateAsync");
     // Snapshot DTOs emitted; no EF document/owned config on the Dapper path.
     expect(files.has("api/Domain/Carts/CartSnapshots.cs")).toBe(true);
