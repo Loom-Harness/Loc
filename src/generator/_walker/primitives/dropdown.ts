@@ -28,7 +28,7 @@ import { testidAttr, walk } from "../walker-core.js";
 
 /** The items to render: the positionals, with the dropdown's `empty:` moved
  *  onto the single `For` item (see the header). */
-export function dropdownItems(call: ExprIR & { kind: "call" }): ExprIR[] {
+function dropdownItems(call: ExprIR & { kind: "call" }): ExprIR[] {
   const items = positionalArgs(call);
   const empty = namedArgValue(call, "empty");
   const only = items.length === 1 ? items[0] : undefined;
