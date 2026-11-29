@@ -162,6 +162,10 @@ jobs:
                   contact:  Contact
                   tags:     string[]?
                   operation rename(newName: string) { name := newName }
+                  // A PARAMETERLESS op driven from the detail page twice — an
+                  // `OperationForm` and a one-click `Action` — whose two Msg
+                  // families must not share a case name (F# FS0037).
+                  operation touch() { name := name }
                   // Union-returning instance op driving a `match await` async
                   // effect on the detail page (M-T6.15).
                   operation reserve(): Product or ProductUnavailable {
@@ -356,14 +360,23 @@ jobs:
                     loading: Text { "Loading…" },
                     error:   Text { "Failed to load" },
                     empty:   Text { "No products yet." },
-                    data:    rows => Table(
-                      Column("Name", p => p.name, sortable: true),
-                      Column("Price", p => p.price, sortable: true),
-                      rows: rows,
-                      sortKey: sortKey, sortDir: sortDir,
-                      page: pageNum, pageSize: 3,
-                      filter: q,
-                      testid: "product-table")
+                    data:    rows => Stack {
+                      Table(
+                        Column("Name", p => p.name, sortable: true),
+                        Column("Price", p => p.price, sortable: true),
+                        rows: rows,
+                        sortKey: sortKey, sortDir: sortDir,
+                        page: pageNum, pageSize: 3,
+                        filter: q,
+                        testid: "product-table"),
+                      // A `For` in a text-OR-markup VALUE slot.  The value renders
+                      // through the pack's element-or-text test, so the mapped list
+                      // has to arrive as an element; as text it would compile and
+                      // show its own F# source.  feliz-table-smoke.mjs reads the
+                      // rendered names back.
+                      Stat { "Catalogue", For { each: rows, p => Text { p.name } } },
+                      KeyValueRow { "Names", For { each: rows, p => Text { p.name } } }
+                    }
                   },
                   Button { "Back to products", to: "/products" }
                 }
@@ -484,12 +497,14 @@ jobs:
                     error:   Text { "Failed to load" },
                     empty:   Text { "Product not found." },
                     data:    p => Card { p.name,
-                      Money { p.price }
+                      Money { p.price },
+                      Action { p.touch }
                     }
                   },
                   Text { `Reserve: {reserveMsg}` },
                   Button { "Reserve", onClick: reserveNow },
                   OperationForm { of: Product, op: rename },
+                  OperationForm { of: Product, op: touch },
                   DestroyForm { of: Product },
                   Button { "Back to products", to: "/products" }
                 }
@@ -584,15 +599,8 @@ jobs:
                   // ever synthesised for it — which is exactly how the shape sat
                   // in this gate without the gate reaching it.
                   //
-                  // SELF-referencing on purpose.  A second aggregate reproduces
-                  // the same F# error but also drags in a PRE-EXISTING Feliz
-                  // defect unrelated to this one: a scaffolded app with two or
-                  // more aggregates shares a single pager state across its list
-                  // pages, so clicking Next on /products refetches
-                  // /api/categories. Verified on `main` with a two-aggregate
-                  // case carrying no reference at all, so it is not this gate's
-                  // to carry.  A self-reference gives the identical
-                  // `string` + `string option` emission with none of that.
+                  // A SELF-reference gives the same `string` + `string option`
+                  // emission a reference to another aggregate does.
                   related: Product id?
                   // MASKED fields (a scalar, a bool, a provenanced carrier, and a
                   // derived the mask taints): the dev-stub principal is not a
@@ -606,6 +614,11 @@ jobs:
                   operation rename(newName: string) { name := newName }
                 }
                 repository Products for Product { }
+                // A SECOND scaffolded list page.  Each list page owns its pager:
+                // feliz-scaffold-paging-smoke.mjs pages /products and then asserts
+                // /suppliers still opens on page 1 and was never refetched.
+                aggregate Supplier with crudish { name: string }
+                repository Suppliers for Supplier { }
                 workflow restock transactional {
                   create(sku: string, qty: int) {
                     precondition qty > 0
@@ -616,7 +629,7 @@ jobs:
             }
             storage db { type: postgres }
             resource catState { for: Cat, kind: state, use: db }
-            ui WebApp with scaffold(aggregates: [Product], workflows: [restock]) {
+            ui WebApp with scaffold(aggregates: [Product, Supplier], workflows: [restock]) {
               api Shop: ShopApi
             }
             deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }

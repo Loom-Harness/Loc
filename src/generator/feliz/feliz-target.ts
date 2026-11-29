@@ -691,8 +691,13 @@ export const felizTarget: WalkerTarget = {
       // `slot !== "children"`, not `slot === "value"`: the seam fails closed,
       // so an absent flag takes the wrapper too.  A caller that forgot the
       // argument would otherwise get the one shape that cannot compile.
+      // PAREN-WRAPPED: a value slot is often one of the pack's text-OR-markup
+      // slots (`Stat`'s value, `KeyValueRow`'s value), whose
+      // `isRenderedElement` test reads anything not starting with `Html.` or
+      // `(` as raw text — a bare `React.fragment (…)` would land inside
+      // `Html.text "…"` and show the F# source instead of the rows.
       if (slot !== "children") {
-        return `React.fragment (${coll} |> List.map (fun ${itemVar} -> ${oneLine(body)}))`;
+        return `(React.fragment (${coll} |> List.map (fun ${itemVar} -> ${oneLine(body)})))`;
       }
       return `yield! ${coll} |> List.map (fun ${itemVar} ->\n  ${body})`;
     }

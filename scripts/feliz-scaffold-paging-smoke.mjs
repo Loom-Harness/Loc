@@ -102,6 +102,26 @@ try {
     });
   });
 
+  // The SECOND scaffolded list (`Supplier`).  Its pager is its own: paging
+  // /products must not refetch it, and it must still open on page 1.
+  const supplierQueries = [];
+  await page.route("**/api/suppliers?*", (r) => {
+    const url = new URL(r.request().url());
+    if (url.searchParams.get("pageSize") !== String(PICKER_PAGE_SIZE))
+      supplierQueries.push(url.search);
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [{ id: "s1", name: "Acme", rowVersion: 1 }],
+        page: Number(url.searchParams.get("page") ?? 1),
+        pageSize: 10,
+        total: 1,
+        totalPages: 1,
+      }),
+    });
+  });
+
   await page.goto(`${BASE}products`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Products" }).waitFor({ timeout: 10000 });
 
@@ -139,6 +159,22 @@ try {
   await page.waitForTimeout(300);
   eq(queries.length, 4, "requests after flipping the sort");
   eq(queries[3], "?page=2&pageSize=10&sort=name&dir=desc", "after re-click");
+
+  // 6. Paging and sorting /products never touched the supplier list, and the
+  //    supplier list page opens on ITS first page, unsorted.  A pager shared
+  //    across list pages fails both: the Next/sort arms refetch the other list,
+  //    and /suppliers opens on page 2.  The move is an IN-APP route change (a
+  //    history entry + `popstate`, what the router listens to), not a
+  //    `page.goto`: a full load re-runs `init` and would reset any pager.
+  eq(supplierQueries.length, 0, "supplier list requests while paging /products");
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/suppliers");
+    window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
+  });
+  await page.getByRole("heading", { name: "Suppliers" }).waitFor({ timeout: 10000 });
+  for (let i = 0; i < 100 && supplierQueries.length === 0; i++) await page.waitForTimeout(50);
+  eq(supplierQueries[0], "?page=1&pageSize=10", "supplier list's first query");
+  await page.getByText("Acme").first().waitFor({ timeout: 10000 });
 
   if (errors.length) throw new Error(`page errors: ${errors.join(" | ")}`);
   console.log(`feliz scaffold paging smoke OK (${queries.length} list requests)`);

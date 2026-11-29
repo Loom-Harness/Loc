@@ -78,6 +78,19 @@ try {
   };
   eq(await names(), ["delta", "alpha", "echo"], "page 1");
 
+  // A `For` in a Stat / KeyValueRow VALUE slot renders its rows as elements.
+  // Read as text, the slot would show the mapped list's own F# source
+  // (`React.fragment (… |> List.map …)`) and still compile.
+  const statValue = await page.locator(".stat-value").first().innerText();
+  const kvValue = await page.locator("dd").first().innerText();
+  for (const [what, text] of [
+    ["Stat value", statValue],
+    ["KeyValueRow value", kvValue],
+  ]) {
+    if (text.includes("List.map") || !text.includes("delta") || !text.includes("golf"))
+      throw new Error(`${what} does not render the row names: ${JSON.stringify(text)}`);
+  }
+
   // Pager walks the window and clamps at the end.
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByText("Page 2 of 3").waitFor();

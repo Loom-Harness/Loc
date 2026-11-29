@@ -215,7 +215,7 @@ describe("the renderForEach seam fails closed on an absent flag", () => {
   // the rest of its target contract in `flutter/flutter-target.test.ts`.)
   it("feliz: absent ⇒ a `React.fragment`, not a bare `yield!`", () => {
     const absent = felizTarget.renderForEach("rows", "o", "i", "o.id", "Html.text o.code", 0);
-    expect(absent).toBe("React.fragment (rows |> List.map (fun o -> Html.text o.code))");
+    expect(absent).toBe("(React.fragment (rows |> List.map (fun o -> Html.text o.code)))");
     expect(absent).not.toContain("yield!");
     // …and the opt-in still splices, so the wrapper is not simply always on.
     expect(
