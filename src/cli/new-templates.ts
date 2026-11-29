@@ -445,9 +445,9 @@ export function renderLoomignore(): string {
 
 /**
  * MIT grant written at the root of a project `ddd new` scaffolds.  Loom
- * itself is FSL-1.1-Apache-2.0, but generated OUTPUT is licensed to the
- * user under MIT so that production users can ship it without inheriting
- * FSL terms.  The companion FAQ lives at `docs/license-faq.md` in the Loom
+ * itself is proprietary, but generated OUTPUT is licensed to the user
+ * under MIT so that production users can ship it without inheriting the
+ * generator's terms.  The companion FAQ lives at `docs/license-faq.md` in the Loom
  * repo.
  *
  * Scaffold-time only.  `ddd new` owns the project's identity files
@@ -462,7 +462,7 @@ export const GENERATED_OUTPUT_LICENSE = `MIT License
 Copyright (c) ${new Date().getFullYear()} the authors of this generated project.
 
 This project was scaffolded by Loom (https://github.com/Loom-Harness/loc), a
-source-available DDD code generator licensed under FSL-1.1-Apache-2.0.
+proprietary DDD code generator.
 The generator's license does NOT extend to this output: every file in
 this directory is licensed to you under the MIT License below.  Any
 runtime helper snippets that Loom embedded verbatim into this project

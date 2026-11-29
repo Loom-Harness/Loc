@@ -5,7 +5,7 @@
     "packages/*"
   ],
   "description": "Langium-based DDD DSL with TypeScript (Hono + Drizzle) and .NET (ASP.NET Core + EF Core) code generators",
-  "license": "FSL-1.1-Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
     "node": ">=22.12"

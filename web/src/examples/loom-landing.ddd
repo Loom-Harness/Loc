@@ -128,7 +128,7 @@ system LoomLanding {
     footer {
       Container {
         Group {
-          Text { "© Loom contributors · FSL-1.1-Apache-2.0" },
+          Text { "© 2026 Loom-Harness · All rights reserved" },
           Group {
             Anchor { "Language",      to: "https://github.com/Loom-Harness/loc/blob/main/docs/language.md" },
             Anchor { "Generators",    to: "https://github.com/Loom-Harness/loc/blob/main/docs/generators.md" },
@@ -167,7 +167,7 @@ system LoomLanding {
           style: { background: "linear-gradient(180deg, rgba(139,92,246,0.1) 0%, transparent 100%)", padding: "60px 0" },
           Stack {
             // Eyebrow chip.  Phase 5 will add Badge(variant: "eyebrow", glow: true).
-            Badge { "Langium-based DSL · Source-available" },
+            Badge { "Langium-based DSL" },
 
             // Hero title — two lines.  Phase 5 closed the gradient gap:
             // the second line picks up the brand gradient via the
@@ -460,7 +460,7 @@ system LoomLanding {
         Container {
           Stack {
             Heading { "Ready to weave?", level: 2 },
-            Text { "Loom is source-available under the FSL-1.1-Apache-2.0 license — free for any non-competing use, with an Apache 2.0 future license two years after publication." },
+            Text { "Try Loom in the browser playground. The code it generates is yours, under the MIT License." },
             Group {
               Button { "Try in browser",             to: "/app" },
               Button { "Clone on GitHub",            to: "https://github.com/Loom-Harness/loc" },
