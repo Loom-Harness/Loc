@@ -58,19 +58,7 @@ import { uiUsesLocaleSwitcher } from "../_frontend/locale-switcher-use.js";
 import { ordinalTable } from "../_i18n/ordinal-rules.js";
 import { HAND_BUILT_FORM_SENTENCES } from "../_walker/i18n-chrome.js";
 import { emptyWalkerModel, type WalkerModel } from "../_walker/walker-model.js";
-
-/** A Dart single-quoted string literal.  Escapes the backslash, the quote and
- *  `$` (Dart interpolates `$name` / `${…}` inside a plain string), plus real
- *  newlines.  Catalog messages routinely carry `{name}` holes, which are inert
- *  in Dart, and `$`-bearing text would otherwise be a compile error. */
-export function dartStringLit(value: string): string {
-  const body = value
-    .replace(/\\/g, "\\\\")
-    .replace(/'/g, "\\'")
-    .replace(/\$/g, "\\$")
-    .replace(/\n/g, "\\n");
-  return `'${body}'`;
-}
+import { dartStringLit } from "./dart-string.js";
 
 /** True when this ui has any extractable user-visible string — the single gate
  *  for the whole runtime (the `lib/i18n.dart` file, the per-page import, and

@@ -28,7 +28,7 @@
 //   | root                     | literal                    | funnel |
 //   |--------------------------|----------------------------|--------|
 //   | `src/generator/elixir/`  | `"…#{}…"`, `~r/…/`         | `elixirString` / `elixirRegexBody` (src/util/naming.ts); `escapeHeexAttr` / `escapeHeexText` (heex-walker-core.ts) |
-//   | `src/generator/flutter/` | `'…$x…'`, `"…$x…"`         | `dartString` (dart-expr.ts) |
+//   | `src/generator/flutter/` | `'…$x…'`, `"…$x…"`         | `dartStringLit` / `dartStringBody` (dart-string.ts) |
 //   | `src/generator/feliz/`   | `"…"`                      | `fsString` (fs-expr.ts) |
 //
 // dotnet / java / python are NOT scanned: their double-quoted literal has no
@@ -36,13 +36,13 @@
 // target syntax there and the 2.2 census already owns every site. That
 // measurement is recorded in `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/waves/handoffs/wave-c4-4a-wave2.md`.
 //
-// ENFORCEMENT. `src/generator/elixir/**` — this packet's row — is ENFORCED
-// CLEAN: the baseline below carries NO elixir row, and a first one fails.
-// `flutter` and `feliz` ride a SHRINK-ONLY per-file baseline (the
+// ENFORCEMENT. `src/generator/elixir/**` and `src/generator/flutter/**` are
+// ENFORCED CLEAN: the baseline below carries no row for either, and a first
+// one fails.  Flutter additionally keeps ONE Dart escaper: an inline escaping
+// chain anywhere under `src/generator/flutter/` outside `dart-string.ts` is a
+// second copy and fails.  `feliz` rides a SHRINK-ONLY per-file baseline (the
 // `test/system/diagnostic-uncoded-baseline.ts` rule: exact counts, a fix
-// deletes its row) because their live bypasses are real and HANDED OFF, not
-// fixed here — this packet's fence admits a scan on the other targets, not an
-// emitter change.
+// deletes its row).
 // ---------------------------------------------------------------------------
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -55,7 +55,7 @@ const REPO_ROOT = join(import.meta.dirname, "..", "..");
 const ROOTS = ["elixir", "flutter", "feliz"] as const;
 type Root = (typeof ROOTS)[number];
 /** Per-root interpolation-site floors (~90% of today's count). */
-const SITE_FLOOR: Record<Root, number> = { elixir: 168, flutter: 68, feliz: 80 };
+const SITE_FLOOR: Record<Root, number> = { elixir: 168, flutter: 48, feliz: 80 };
 
 // ---------------------------------------------------------------------------
 // Site collection
@@ -402,9 +402,9 @@ const FUNNEL_DEFINITIONS: readonly Waiver[] = [
       'An F# VERBATIM literal (`@"…"`), whose escaping rule genuinely differs from `fsString`\'s: a verbatim string doubles the quote and treats the backslash literally. Its own funnel by necessity, not a copy.',
   },
   {
-    file: "src/generator/flutter/i18n.ts",
-    arg: "body",
-    reason: "`dartStringLit`'s own return — the ARB/Dart literal funnel's escaped result.",
+    file: "src/generator/flutter/dart-string.ts",
+    arg: "dartStringBody(value)",
+    reason: "`dartStringLit` — the one Dart string-literal funnel, quoting its own escaped body.",
   },
 ];
 
@@ -452,18 +452,11 @@ const REVIEWED_SAFE: readonly Waiver[] = [
  *  enforced-clean root, asserted separately below so the property is stated
  *  rather than implied by an absent key.
  *
- *  Every row here is debt, meant to reach zero by routing flutter/feliz
- *  through one escape funnel per language as Elixir does.  The flutter rows
- *  are mostly calls to one of the FOUR divergent local `dartStr` copies (one
- *  of which is the identity function), which is why they are counted as
- *  bypasses rather than trusted by name. */
+ *  Every row here is debt, meant to reach zero by routing feliz through one
+ *  escape funnel as Elixir and Flutter do. */
 const BYPASS_BASELINE: Readonly<Record<string, number>> = {
   "src/generator/feliz/feliz-target.ts": 4,
   "src/generator/feliz/pack.ts": 1,
-  "src/generator/flutter/auth-gate.ts": 1,
-  "src/generator/flutter/form-validators.ts": 1,
-  "src/generator/flutter/forms-emit.ts": 2,
-  "src/generator/flutter/realtime.ts": 1,
 };
 
 function waiverFor(site: Site, list: readonly Waiver[]): Waiver | undefined {
@@ -528,6 +521,40 @@ describe("target-string funnel census", () => {
       Object.keys(BYPASS_BASELINE).filter((f) => f.startsWith("src/generator/elixir/")),
       "the enforced root must carry no baseline row",
     ).toEqual([]);
+  });
+
+  it("src/generator/flutter/** is funnel-clean — the enforced root", () => {
+    const bad = SITES.filter((s) => s.root === "flutter" && isBypass(s));
+    expect(
+      bad.map(describeSite),
+      "a `.ddd`-authored value is spliced raw between two literal quote characters of emitted Dart, or escaped by a second inline copy of the funnel. Route it through `dartStringLit` / `dartStringBody` (dart-string.ts)",
+    ).toEqual([]);
+    expect(
+      Object.keys(BYPASS_BASELINE).filter((f) => f.startsWith("src/generator/flutter/")),
+      "the enforced root must carry no baseline row",
+    ).toEqual([]);
+  });
+
+  it("src/generator/flutter/** has one Dart escaper — no second copy outside dart-string.ts", () => {
+    // A Dart escaper replaces the quote or `$`; any such `.replace(` outside
+    // the funnel is a copy that drifts (the copies that escaped `$` but not a
+    // line break, or a line break but not a tab).
+    const copy = /\.replace\(\s*\/(?:'|\\\$)\/g/;
+    const files: string[] = [];
+    collectTsFiles(join(REPO_ROOT, "src", "generator", "flutter"), files);
+    const found: string[] = [];
+    for (const file of files) {
+      const rel = relative(REPO_ROOT, file).replaceAll("\\", "/");
+      if (rel === "src/generator/flutter/dart-string.ts") continue;
+      readFileSync(file, "utf8")
+        .split("\n")
+        .forEach((line, i) => {
+          if (copy.test(line)) found.push(`${rel}:${i + 1}  ${line.trim().slice(0, 160)}`);
+        });
+    }
+    expect(found, "a second Dart string escaper — call `dartStringLit` / `dartStringBody`").toEqual(
+      [],
+    );
   });
 
   it("the flutter/feliz bypass baseline is exact (shrink-only — a fix deletes its row)", () => {

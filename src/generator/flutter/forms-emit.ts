@@ -85,13 +85,13 @@ import type {
   WalkerWorkflow,
 } from "../_walker/walker-model.js";
 import { flutterHttpImport } from "./api-client.js";
+import { dartStringBody, dartStringLit } from "./dart-string.js";
 import {
   type FlutterFieldRule,
   flutterValidatorMap,
   ruleGuards,
   validatorMessage,
 } from "./form-validators.js";
-import { dartStringLit } from "./i18n.js";
 // ---------------------------------------------------------------------------
 // Widget-name helpers — the ONE place the view seam and the class emitter agree
 // on the generated widget class name.  A collision here (seam emits `X`, emitter
@@ -901,7 +901,7 @@ function sentenceText(translate: boolean, name: string): string {
   const english = chromeMessage(name);
   return translate
     ? `Text(${dartTranslate(chromeKey(name), english)})`
-    : `const Text('${dartStr(english)}')`;
+    : `const Text(${dartStringLit(english)})`;
 }
 
 /** Build the `FlutterFormSpec` for a `CreateForm(of: <aggName>)`: the fields
@@ -1310,11 +1310,6 @@ function isTextBacked(f: FlutterFormField): boolean {
   return f.kind === "text" || f.kind === "number-int" || f.kind === "number-double";
 }
 
-/** Escape a bare label for a single-quoted Dart string literal. */
-function dartStr(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\$/g, "\\$");
-}
-
 /** The presence flag identifier of an opt-in group (`vehicle` → `_vehiclePresent`). */
 function presenceId(g: FlutterPresenceGroup): string {
   return `${stateId(g.id)}Present`;
@@ -1344,7 +1339,7 @@ function stateDecls(fields: readonly FlutterFormField[]): string[] {
     } else if (f.kind === "enum") {
       // A required enum starts on its zero, its first value; an optional one unset.
       const first = f.zeroText;
-      out.push(`  String? ${stateId(f.wireName)}${first ? ` = '${dartStr(first)}'` : ""};`);
+      out.push(`  String? ${stateId(f.wireName)}${first ? ` = ${dartStringLit(first)}` : ""};`);
     } else if (f.kind === "datetime") {
       out.push(`  DateTime? ${stateId(f.wireName)};`);
     } else if (f.kind === "file") {
@@ -1404,14 +1399,14 @@ function loaderId(wireName: string): string {
  *  level. */
 function recordLeaf(f: FlutterFormField, rowKey = f.jsonKey): string {
   let e = "r";
-  for (const k of f.objectPath ?? []) e = `(${e}['${dartStr(k)}'] as Map<String, dynamic>?)`;
-  const leaf = `${e}${(f.objectPath ?? []).length > 0 ? "?" : ""}['${dartStr(rowKey)}']`;
+  for (const k of f.objectPath ?? []) e = `(${e}[${dartStringLit(k)}] as Map<String, dynamic>?)`;
+  const leaf = `${e}${(f.objectPath ?? []).length > 0 ? "?" : ""}[${dartStringLit(rowKey)}]`;
   return f.recordCarrier ? `(${leaf} as Map<String, dynamic>?)?['value']` : leaf;
 }
 
 /** One object-array cell's initial slot value, read out of the row map `m`. */
 function recordCell(sf: NonNullable<FlutterFormField["objectFields"]>[number]): string {
-  const v = `m['${dartStr(sf.jsonKey)}']`;
+  const v = `m[${dartStringLit(sf.jsonKey)}]`;
   switch (sf.kind) {
     case "bool":
       return `${v} == true`;
@@ -1434,7 +1429,7 @@ function recordSeeds(fields: readonly FlutterFormField[]): string[] {
     if (!fields.some((f) => f.fromRecord && f.presence?.some((p) => p.id === g.id))) continue;
     let e = "r";
     for (const k of g.path) {
-      e = `${e === "r" ? "r" : `(${e} as Map<String, dynamic>?)?`}['${dartStr(k)}']`;
+      e = `${e === "r" ? "r" : `(${e} as Map<String, dynamic>?)?`}[${dartStringLit(k)}]`;
     }
     out.push(`      ${presenceId(g)} = ${e} != null;`);
   }
@@ -1649,7 +1644,7 @@ function textWire(k: FormTextKind, optional: boolean, text: string): string {
 
 /** A fresh `TextEditingController` starting on `text` (empty when absent). */
 function textController(text: string | undefined): string {
-  return text ? `TextEditingController(text: '${dartStr(text)}')` : "TextEditingController()";
+  return text ? `TextEditingController(text: ${dartStringLit(text)})` : "TextEditingController()";
 }
 
 /** The Dart expression producing one field's submit value.  A blank REQUIRED
@@ -1695,7 +1690,7 @@ function fieldValueExpr(f: FlutterFormField): string {
     case "object-array": {
       const rows = rowsId(f.wireName);
       const entries = (f.objectFields ?? [])
-        .map((sf, i) => `'${dartStr(sf.jsonKey)}': ${objectCellValueExpr(sf, i)}`)
+        .map((sf, i) => `${dartStringLit(sf.jsonKey)}: ${objectCellValueExpr(sf, i)}`)
         .join(", ");
       return `${rows}.map((row) => <String, dynamic>{${entries}}).toList()`;
     }
@@ -1772,12 +1767,12 @@ function bodyAssembly(fields: readonly FlutterFormField[]): string[] {
   const emit = (node: BodyNode, indent: string): string[] => {
     const out: string[] = [];
     for (const f of node.fields) {
-      out.push(`${indent}'${dartStr(f.jsonKey)}': ${fieldValueExpr(f)},`);
+      out.push(`${indent}${dartStringLit(f.jsonKey)}: ${fieldValueExpr(f)},`);
     }
     for (const key of node.order) {
       const child = node.children.get(key)!;
       const gate = child.presence ? `${child.presence} ? ` : "";
-      out.push(`${indent}'${dartStr(key)}': ${gate}<String, dynamic>{`);
+      out.push(`${indent}${dartStringLit(key)}: ${gate}<String, dynamic>{`);
       out.push(...emit(child, `${indent}  `));
       out.push(`${indent}}${child.presence ? " : null" : ""},`);
     }
@@ -1843,7 +1838,7 @@ function presenceSwitch(g: FlutterPresenceGroup): string {
 /** The Flutter input widget for one field (a single build-children element). */
 function fieldWidget(f: FlutterFormField): string {
   // A translated label is a runtime call, so nothing it feeds can be `const`.
-  const label = f.labelExpr ?? `'${dartStr(f.label)}'`;
+  const label = f.labelExpr ?? `${dartStringLit(f.label)}`;
   const kw = f.labelExpr ? "" : "const ";
   const decoration = `${kw}InputDecoration(labelText: ${label})`;
   switch (f.kind) {
@@ -1858,7 +1853,7 @@ function fieldWidget(f: FlutterFormField): string {
       const items = (f.enumValues ?? [])
         .map(
           (v) =>
-            `DropdownMenuItem(value: '${dartStr(v)}', child: Text(${f.optionExprs?.[v] ?? `'${dartStr(v)}'`}))`,
+            `DropdownMenuItem(value: ${dartStringLit(v)}, child: Text(${f.optionExprs?.[v] ?? `${dartStringLit(v)}`}))`,
         )
         .join(", ");
       const itemsConst = f.optionExprs ? "" : "const ";
@@ -1931,9 +1926,11 @@ function fieldWidget(f: FlutterFormField): string {
       const vals = arrayValuesId(f.wireName);
       const values = f.enumValues ?? [];
       const items = values
-        .map((v) => `DropdownMenuItem(value: '${dartStr(v)}', child: Text('${dartStr(v)}'))`)
+        .map(
+          (v) => `DropdownMenuItem(value: ${dartStringLit(v)}, child: Text(${dartStringLit(v)}))`,
+        )
         .join(", ");
-      const seed = values.length > 0 ? `'${dartStr(values[0]!)}'` : "''";
+      const seed = values.length > 0 ? `${dartStringLit(values[0]!)}` : "''";
       const row =
         `Expanded(child: DropdownButtonFormField<String>(initialValue: entry.value, isExpanded: true, ` +
         `decoration: const InputDecoration(isDense: true), items: const [${items}], ` +
@@ -1951,7 +1948,7 @@ function fieldWidget(f: FlutterFormField): string {
       const vals = arrayValuesId(f.wireName);
       const opts = optionsId(f.wireName);
       const tile =
-        `CheckboxListTile(key: ValueKey('${dartStr(f.jsonKey)}-option-\${o['id']}'), dense: true, controlAffinity: ListTileControlAffinity.leading, ` +
+        `CheckboxListTile(key: ValueKey('${dartStringBody(f.jsonKey)}-option-\${o['id']}'), dense: true, controlAffinity: ListTileControlAffinity.leading, ` +
         `title: Text((o['display'] ?? o['id'] ?? '').toString()), value: ${vals}.contains(o['id']), ` +
         `onChanged: (v) => setState(() { if (v == true) { if (!${vals}.contains(o['id'])) ${vals}.add(o['id'] as String); } else { ${vals}.remove(o['id']); } }))`;
       return (
@@ -2015,7 +2012,7 @@ function objectCellWidget(
   wireName: string,
 ): string {
   const slot = `row[${i}]`;
-  const lbl = sf.labelExpr ?? `'${dartStr(sf.label)}'`;
+  const lbl = sf.labelExpr ?? `${dartStringLit(sf.label)}`;
   switch (sf.kind) {
     case "bool":
       return (
@@ -2028,7 +2025,7 @@ function objectCellWidget(
       const items = (sf.enumValues ?? [])
         .map(
           (v) =>
-            `DropdownMenuItem(value: '${dartStr(v)}', child: Text(${sf.optionExprs?.[v] ?? `'${dartStr(v)}'`}))`,
+            `DropdownMenuItem(value: ${dartStringLit(v)}, child: Text(${sf.optionExprs?.[v] ?? `${dartStringLit(v)}`}))`,
         )
         .join(", ");
       const itemsConst = sf.optionExprs ? "" : "const ";
@@ -2078,7 +2075,7 @@ function newObjectCell(sf: NonNullable<FlutterFormField["objectFields"]>[number]
     case "bool":
       return "false";
     case "enum":
-      return sf.zeroText ? `'${dartStr(sf.zeroText)}'` : "null";
+      return sf.zeroText ? `${dartStringLit(sf.zeroText)}` : "null";
     case "datetime":
     case "fk-select":
       return "null";
@@ -2094,7 +2091,7 @@ function fileRequiredMessage(f: FlutterFormField): string {
   const english = chromeMessage(name);
   return f.translateMessages === true
     ? dartTranslate(chromeKey(name), english)
-    : `'${dartStr(english)}'`;
+    : `${dartStringLit(english)}`;
 }
 
 /** The required-file guards for a form's `file` inputs.  A `file` input is not a
@@ -2125,7 +2122,7 @@ function serverKey(f: FlutterFormField): string {
 /** The slot under a field where its rejected submit's message renders — a
  *  collection-`if`, so a field with no server error adds no widget. */
 function serverFieldError(f: FlutterFormField): string {
-  const key = `'${dartStr(serverKey(f))}'`;
+  const key = `${dartStringLit(serverKey(f))}`;
   return (
     `if (_server?.fields[${key}] != null) Padding(padding: const EdgeInsets.only(bottom: 8), ` +
     `child: Text(_server!.fields[${key}]!.text, style: TextStyle(color: Theme.of(context).colorScheme.error))),`
@@ -2336,7 +2333,7 @@ function invalidateCall(spec: FlutterFormSpec, invalidates: boolean): string[] {
   return [
     spec.invalidatesAllReads
       ? "        invalidateReads(context);"
-      : `        invalidateReads(context, '${dartStr(spec.aggregate)}');`,
+      : `        invalidateReads(context, ${dartStringLit(spec.aggregate)});`,
   ];
 }
 
@@ -2369,7 +2366,7 @@ function destroySubmitMethod(spec: FlutterFormSpec, invalidates: boolean): strin
 
 /** The submit button element for a form's build children. */
 function submitButton(spec: FlutterFormSpec): string {
-  const label = spec.submitExpr ?? `'${dartStr(spec.submitLabel)}'`;
+  const label = spec.submitExpr ?? `${dartStringLit(spec.submitLabel)}`;
   const kw = spec.submitExpr ? "" : "const ";
   const style = spec.destructive
     ? "style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error, foregroundColor: Theme.of(context).colorScheme.onError), "
@@ -2461,7 +2458,7 @@ export function renderFormWidget(spec: FlutterFormSpec, invalidates = false): st
     // The last rejected submit, and the field keys this form renders a slot for.
     stateMembers.push("  ServerErrors? _server;");
     stateMembers.push(
-      `  static const _serverFields = <String>[${spec.fields.map((f) => `'${dartStr(serverKey(f))}'`).join(", ")}];`,
+      `  static const _serverFields = <String>[${spec.fields.map((f) => `${dartStringLit(serverKey(f))}`).join(", ")}];`,
     );
   }
 

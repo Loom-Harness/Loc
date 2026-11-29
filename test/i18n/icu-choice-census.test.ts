@@ -12,7 +12,7 @@
 // notice a dropped branch.
 
 import { describe, expect, it } from "vitest";
-import { dartStringLit } from "../../src/generator/flutter/i18n.js";
+import { dartStringLit } from "../../src/generator/flutter/dart-string.js";
 import { allPlatforms } from "../../src/platform/registry.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 

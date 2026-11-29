@@ -44,7 +44,7 @@ import { AUTH_GATE_CHROME, authGateMessage, chromeKey } from "../_walker/i18n-ch
 import { flutterHttpImport } from "./api-client.js";
 import { DART_LEAVES } from "./dart-expr.js";
 import { type DartRecord, renderDartModel } from "./dart-model-emit.js";
-import { dartStringLit } from "./i18n.js";
+import { dartStringLit } from "./dart-string.js";
 
 /** The `user { }` claim shape a session projects to. */
 interface ClaimShape {
@@ -214,7 +214,7 @@ export function renderFlutterGate(e: ExprIR, userVar: string): string {
       if (e.refKind === "current-user") return userVar;
       // An enum-typed claim compares against the member's wire value — the bare
       // member name string (`role == Admin` → `currentUser.role == 'Admin'`).
-      if (e.refKind === "enum-value") return dartGateString(e.name);
+      if (e.refKind === "enum-value") return dartStringLit(e.name);
       throw new Error(
         `flutter UI gate: reference '${e.name}' (${e.refKind}) is not evaluable client-side — ` +
           `a gate may only touch currentUser and constants.`,
@@ -283,15 +283,10 @@ export function opActionGate(gates: readonly ExprIR[] | undefined): string | nul
   }
 }
 
-/** A Dart single-quoted string literal for a gate leaf. */
-function dartGateString(value: string): string {
-  return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\$/g, "\\$")}'`;
-}
-
 function renderGateLiteral(lit: string, value: string): string {
   switch (lit) {
     case "string":
-      return dartGateString(value);
+      return dartStringLit(value);
     case "bool":
       // Dart bool literals are lowercase `true`/`false` — same spelling.
       return value;

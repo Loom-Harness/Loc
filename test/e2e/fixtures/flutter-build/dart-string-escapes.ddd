@@ -1,0 +1,34 @@
+// Dart string escaping on the Flutter frontend.  Authored text that reaches a
+// single-quoted Dart literal carries every character a literal cannot hold raw:
+// the quote, the backslash, `$` (Dart interpolates `$name` and `${…}`), a tab
+// and a line break.  The page gate compares a claim against such a literal and
+// the invariant's pattern carries both quote styles, which forces the escaped
+// (not raw) regex form.  `flutter analyze` is the gate: an unescaped character
+// ends the literal early or interpolates a name that is not in scope.
+system Escapes {
+  user { id: string  role: string }
+  subdomain Notes {
+    context Notes {
+      aggregate Note with crudish {
+        title: string
+        invariant title.matches("^[^'\"$]*$")
+        derived display: string = title
+      }
+      repository Notes for Note { }
+    }
+  }
+  api NotesApi from Notes
+  storage db { type: postgres }
+  resource noteState { for: Notes, kind: state, use: db }
+  ui App with scaffold(subdomains: [Notes]) {
+    api Notes: NotesApi
+    page Vault {
+      route: "/vault"
+      title: "Vault"
+      requires currentUser.role == "it's $role ${x}\\\t\nend"
+      body: Text { "it's $5 ${x} \\ done" }
+    }
+  }
+  deployable api { platform: node, contexts: [Notes], dataSources: [noteState], serves: NotesApi, port: 3000, auth: required }
+  deployable app { platform: flutter, targets: api, ui: App { Notes: api }, port: 3006, auth: ui }
+}

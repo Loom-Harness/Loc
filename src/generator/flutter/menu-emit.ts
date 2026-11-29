@@ -37,7 +37,7 @@ import {
 } from "../_frontend/menu-emitter.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { renderFlutterGate } from "./auth-gate.js";
-import { dartStringLit } from "./i18n.js";
+import { dartStringLit } from "./dart-string.js";
 
 /** The widget every page's `AppBar(bottom: …)` mounts for an explicit menu. */
 const FLUTTER_NAV_MENU_WIDGET = "LoomNavMenu";

@@ -70,6 +70,7 @@ import {
 } from "./component-emit.js";
 import { dartMember } from "./dart-member.js";
 import { renderDartModels } from "./dart-model-emit.js";
+import { dartStringLit } from "./dart-string.js";
 import { flutterTarget } from "./flutter-target.js";
 import { FORM_TEXT_DART_PATH, flutterFormTextModule } from "./form-text.js";
 import {
@@ -84,7 +85,6 @@ import {
 import { hideShadowedRiverpodNames } from "./framework-collision.js";
 import {
   callsI18nRuntime,
-  dartStringLit,
   flutterI18nEnabled,
   flutterLocaleSwitchable,
   renderFlutterI18nModule,
@@ -1131,7 +1131,7 @@ function appBarTitle(
 ): string {
   if (titleDart !== undefined) return `Text(${titleDart})`;
   if (nameDart !== undefined) return `Text(${nameDart})`;
-  return `const Text('${escapeDart(pageName)}')`;
+  return `const Text(${dartStringLit(pageName)})`;
 }
 
 /** The `AppBar(actions: …)` argument that mounts the language picker, or "". */
@@ -1766,7 +1766,7 @@ function renderMainWithRoutes(
     // Notifier; nested in App.build (not around runApp) so `runApp(const App())`
     // stays const-clean.
     `    return ProviderScope(child: ${appWrapOpen(boot)}${localeWrapOpen(boot)}MaterialApp(`,
-    `      title: '${escapeDart(title)}',`,
+    `      title: ${dartStringLit(title)},`,
     "      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),",
     ...localeAppArgs(boot),
     authGateBuilder(boot),
@@ -1825,11 +1825,11 @@ function generateRouteFn(pages: readonly RenderedPage[]): string[] {
     const conds = [
       `segments.length == ${segs.length}`,
       ...segs.flatMap((seg, i) =>
-        seg.startsWith(":") ? [] : [`segments[${i}] == '${escapeDart(seg)}'`],
+        seg.startsWith(":") ? [] : [`segments[${i}] == ${dartStringLit(seg)}`],
       ),
     ];
     const caps = segs.flatMap((seg, i) =>
-      seg.startsWith(":") ? [`'${escapeDart(seg.slice(1))}': segments[${i}]`] : [],
+      seg.startsWith(":") ? [`${dartStringLit(seg.slice(1))}: segments[${i}]`] : [],
     );
     return [
       `  if (${conds.join(" && ")}) {`,
@@ -2211,7 +2211,7 @@ function renderMain(title: string, boot: AppBoot = NO_BOOT): string {
     "  @override",
     "  Widget build(BuildContext context) {",
     `    return ProviderScope(child: ${appWrapOpen(boot)}${localeWrapOpen(boot)}MaterialApp(`,
-    `      title: '${escapeDart(title)}',`,
+    `      title: ${dartStringLit(title)},`,
     "      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),",
     ...localeAppArgs(boot),
     authGateBuilder(boot),
@@ -2235,7 +2235,7 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('${escapeDart(title)}')),
+      appBar: AppBar(title: const Text(${dartStringLit(title)})),
       body: ListView(
         children: [
 ${tiles}
@@ -2245,11 +2245,6 @@ ${tiles}
   }
 }
 `;
-}
-
-/** Escape a bare identifier/title for embedding in a single-quoted Dart string. */
-function escapeDart(text: string): string {
-  return text.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\$/g, "\\$");
 }
 
 /** Escape a title for HTML text/attribute context (web/index.html). */

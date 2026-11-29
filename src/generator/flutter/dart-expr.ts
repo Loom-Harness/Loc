@@ -20,6 +20,7 @@ import { intrinsicFor, intrinsicKey } from "../../util/intrinsics.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
 import { sortByKey } from "../_expr/js-collection-ops.js";
 import { MONEY_WIRE_SCALE, MONEY_WIRE_ZERO } from "../money-scale.js";
+import { dartStringLit } from "./dart-string.js";
 
 /** The constructor parameter a component widget's `Slot { }` reads, and the one
  *  a call site fills with the children it passed.  `child` is Flutter's own name
@@ -27,17 +28,9 @@ import { MONEY_WIRE_SCALE, MONEY_WIRE_ZERO } from "../money-scale.js";
  *  the way a hand-written one would. */
 export const FLUTTER_CHILD_PARAM = "child";
 
-/** Dart single-quoted string literal.  Escapes the backslash, the quote, and
- *  `$` (Dart's string-interpolation sigil), plus the two structural whitespace
- *  escapes.  The order matters: the backslash must be escaped first. */
-export function dartString(value: string): string {
-  return `'${value
-    .replace(/\\/g, "\\\\")
-    .replace(/'/g, "\\'")
-    .replace(/\$/g, "\\$")
-    .replace(/\n/g, "\\n")
-    .replace(/\t/g, "\\t")}'`;
-}
+/** Dart single-quoted string literal — the generator's one Dart string
+ *  funnel (`dart-string.ts`), under the name the expression leaves use. */
+export const dartString = dartStringLit;
 
 /** A `money` LITERAL as Dart source — a string literal carrying the wire's own
  *  digits (M-T1.21), never a numeric one.

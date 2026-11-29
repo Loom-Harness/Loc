@@ -265,7 +265,7 @@ function exprReadsBinding(e: ExprIR, bind: string): boolean {
 function renderDartToastMessage(e: ExprIR, bind: string): string {
   switch (e.kind) {
     case "literal":
-      return e.lit === "string" ? dartString(e.value) : `'${e.value}'`;
+      return dartString(e.value);
     case "ref":
       if (e.name === bind) return "payload.toString()";
       throw new Error(

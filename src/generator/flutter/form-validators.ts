@@ -3,7 +3,7 @@ import type { SingleFieldPattern } from "../../ir/util/invariant-classify.js";
 import { clientLimitChecks } from "../_frontend/error-codes.js";
 import { namedRuleText } from "../_i18n/rule-text.js";
 import { singleFieldMessage, takeSingleFieldChain } from "../zod-refine.js";
-import { dartStringLit } from "./i18n.js";
+import { dartStringLit } from "./dart-string.js";
 
 // ---------------------------------------------------------------------------
 // Flutter form-validator derivation — the Dart twin of
@@ -55,11 +55,6 @@ export interface FlutterFieldRule {
   params: Readonly<Record<string, number>>;
 }
 
-/** Dart string-literal escaping for a validator message (single-quoted). */
-function dartStr(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\$/g, "\\$");
-}
-
 /** A Dart `RegExp(...)` construction for a JS-compatible regex source.
  *
  *  Prefers a RAW string (`r'…'`) — backslashes and `$` are literal there, which
@@ -74,7 +69,7 @@ export function dartRegexLiteral(pattern: string): string {
   const hasDouble = pattern.includes('"');
   if (!hasNewline && !hasSingle) return `RegExp(r'${pattern}')`;
   if (!hasNewline && !hasDouble) return `RegExp(r"${pattern}")`;
-  return `RegExp('${dartStr(pattern).replace(/\n/g, "\\n").replace(/\r/g, "\\r")}')`;
+  return `RegExp(${dartStringLit(pattern)})`;
 }
 
 /** The Dart rules one recognised single-field pattern implies. */

@@ -500,6 +500,23 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter build web --release
 
+      # DART STRING ESCAPES — authored text carrying a quote, a backslash, `$`,
+      # a tab and a line break reaches single-quoted Dart literals (a page
+      # gate's claim comparison, a page Text, an invariant's pattern).  An
+      # unescaped character ends the literal early or interpolates a name not
+      # in scope, which `flutter analyze` reports as an error.
+      - name: Generate the dart-string-escapes app
+        run: node bin/cli.js generate system test/e2e/fixtures/flutter-build/dart-string-escapes.ddd -o ci-flutter-escapes/out
+      - name: Locate the dart-string-escapes project
+        id: escproj
+        run: echo "dir=$(dirname "$(find ci-flutter-escapes/out -name pubspec.yaml | head -1)")" >> "$GITHUB_OUTPUT"
+      - name: flutter analyze + build web (dart string escapes)
+        working-directory: ${{ steps.escproj.outputs.dir }}
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter build web --release
+
       # APP-SHELL PARITY — `auth: ui` + realtime SSE + the `persist:` store
       # ladder + `ProvenanceInfo`, the four features that all land in the SAME
       # place: `main.dart`'s root and the per-page shell.  They compose (the

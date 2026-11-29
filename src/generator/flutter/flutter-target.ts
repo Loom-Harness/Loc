@@ -68,6 +68,7 @@ import {
   renderDartIntrinsic,
 } from "./dart-expr.js";
 import { dartComponentMember, dartMember } from "./dart-member.js";
+import { dartStringBody, dartStringLit } from "./dart-string.js";
 import {
   canProbeProviderName,
   createFormWidgetName,
@@ -77,7 +78,6 @@ import {
   opFormTakesRecord,
   workflowFormWidgetName,
 } from "./forms-emit.js";
-import { dartStringLit } from "./i18n.js";
 import { FLUTTER_INVALIDATE_MARKER } from "./reads-emit.js";
 import { storeProviderName } from "./store-names.js";
 
@@ -1252,15 +1252,13 @@ export const flutterTarget: WalkerTarget = {
   // Feliz.
   renderStyleAttr: () => "",
   // Raw text for a Dart single-quoted string body (the pack wraps it in
-  // `Text('…')`): escape the backslash, the quote, `$`, and the newline.
-  escapeText: (text: string) =>
-    text.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\$/g, "\\$").replace(/\n/g, "\\n"),
+  // `Text('…')`).
+  escapeText: dartStringBody,
   // Flutter has no separate HTML-attribute syntax — a widget property takes
   // the same Dart string-literal body `escapeText` renders (`$` is Dart's
   // interpolation sigil, escaped above) — so the attribute-position twin
   // (Wave 2 packet 2.2) is the same rule.
-  escapeAttr: (text: string) =>
-    text.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\$/g, "\\$").replace(/\n/g, "\\n"),
+  escapeAttr: dartStringBody,
 
   // --- Handler seams — Dart closures ---------------------------------------
   // A button's `onPressed:` binds a `VoidCallback`.  The expression form is an
