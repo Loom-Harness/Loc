@@ -44,8 +44,6 @@ const swap = (backend: string): Waiver => ({
 
 /** `file` → its waiver for the `composer` rule. */
 const WAIVERS: Readonly<Record<string, Waiver>> = {
-  "src/generator/dotnet/emit/dapper-scope.ts": swap(".NET"),
-  "src/generator/dotnet/emit/efcore.ts": swap(".NET"),
   "src/generator/java/capability-filter.ts": swap("Java"),
   "src/generator/python/read-scope-builder.ts": swap("Python"),
   "src/generator/python/repository-builder.ts": swap("Python"),
@@ -53,7 +51,7 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
 };
 
 /** The waiver count may only fall: a swap deletes its waiver and lowers this. */
-const WAIVER_CEILING = 6;
+const WAIVER_CEILING = 4;
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
