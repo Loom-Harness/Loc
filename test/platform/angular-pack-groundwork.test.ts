@@ -40,6 +40,9 @@ describe("angular pack format groundwork", () => {
     // `Chart` stays an honest `loom.target-unsupported#chart` gap here rather
     // than a required template angular would fail to load without.
     tsx.delete("primitive-chart");
+    // `primitive-dropdown` is refused here (`loom.target-unsupported#dropdown`)
+    // until this target renders the menu button; delete this line when it does.
+    tsx.delete("primitive-dropdown");
     const angularRendersInline = (name: string): boolean =>
       name === "primitive-form-of" ||
       name === "primitive-modal" ||
