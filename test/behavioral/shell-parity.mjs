@@ -111,3 +111,30 @@ export function judgeShell(target, actual, golden, today, waivers = WAIVERS) {
   }
   return { ok: false, problem: `${target}: landmark tree differs from the golden.\ngolden:\n${golden}\nactual:\n${actual}` };
 }
+
+/** The showcase every target renders: the signed-in customer CRUD frontend of
+ *  `oidc-login-ui.ddd` (a `__FRONTEND__` / `__FRAMEWORK__` fixture). */
+export const SHOWCASE = "oidc-login-ui.ddd";
+
+/** The LiveView form of the showcase: `platform: elixir` is fullstack, so the ui
+ *  rides the Phoenix deployable and authenticates through the dev stub (no OIDC
+ *  provider, no test block). */
+export function heexShowcase(source) {
+  const noAuth = source.slice(source.indexOf("system ")).replace(/  auth \{[\s\S]*?\n  \}\n/, "");
+  const noTest = noAuth.slice(0, noAuth.indexOf("  test e2e")).trimEnd();
+  const ui = noTest
+    .replace("{ __FRAMEWORK__ }", "{\n    api C: SalesApi\n  }")
+    .replace(/  deployable api \{[\s\S]*$/, "");
+  return `${ui}
+  deployable phoenixApp {
+    platform: elixir
+    contexts: [Customers]
+    dataSources: [customerState]
+    serves: SalesApi
+    ui: Shop { C: phoenixApp }
+    port: 4000
+    auth: required
+  }
+}
+`;
+}

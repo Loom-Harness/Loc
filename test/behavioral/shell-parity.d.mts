@@ -12,3 +12,5 @@ export function judgeShell(
   today: string,
   waivers?: Waiver[],
 ): { ok: true; note: string } | { ok: false; problem: string };
+export const SHOWCASE: string;
+export function heexShowcase(source: string): string;

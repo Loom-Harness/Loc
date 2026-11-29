@@ -5,7 +5,7 @@
 //   FLUTTER=/path/to/flutter                    SDK override (default: `flutter` on PATH)
 //   LOOM_SHELL_PARITY_OUT=<dir>                 keep the per-target snapshots + timings there
 //
-// Per target: generate the showcase (../e2e/fixtures/shell-parity/shell.ddd) →
+// Per target: generate the showcase (oidc-login-ui.ddd) →
 // build the frontend with ITS OWN toolchain (the same build recipes as
 // run-ui.mjs / run-ui-flutter.mjs / run-heex-ui.mjs) → serve the bundle →
 // open it in headless Chromium signed in (the session probe and every data read
@@ -26,12 +26,12 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { chromiumLaunchOptions } from "./browser-fallback.mjs";
 import { applyFrontend } from "./frontend-fixture.mjs";
-import { judgeShell, normalizeAriaSnapshot, SHELL_TARGETS, WAIVERS } from "./shell-parity.mjs";
+import { judgeShell, normalizeAriaSnapshot, SHELL_TARGETS, SHOWCASE, WAIVERS } from "./shell-parity.mjs";
 import { buildFrontend, findDistRoot } from "./ui-stack.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const REPO = resolve(HERE, "..", "..");
-const FIXTURE = join(REPO, "test/e2e/fixtures/shell-parity");
+const FIXTURE = join(HERE, "shell-parity");
 const FLUTTER = process.env.FLUTTER || "flutter";
 const OUT = process.env.LOOM_SHELL_PARITY_OUT;
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf", ".wasm": "application/wasm", ".map": "application/json" };
@@ -117,7 +117,7 @@ function runHeex(outDir) {
 async function runTarget(browser, target, work) {
   if (target === "heex") return runHeex(outDir);
   const dddPath = join(work, `${target}.ddd`);
-  writeFileSync(dddPath, applyFrontend(readFileSync(join(FIXTURE, "shell.ddd"), "utf8"), target));
+  writeFileSync(dddPath, applyFrontend(readFileSync(join(HERE, SHOWCASE), "utf8"), target));
   const genDir = join(work, `gen-${target}`);
   execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", dddPath, "-o", genDir], { stdio: "pipe" });
   const { dist, buildMs } = await build(target, genDir);

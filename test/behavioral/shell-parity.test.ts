@@ -3,12 +3,16 @@
 // pins the rules they judge by.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { judgeShell, normalizeAriaSnapshot, SHELL_TARGETS, WAIVERS } from "./shell-parity.mjs";
+import {
+  heexShowcase,
+  judgeShell,
+  normalizeAriaSnapshot,
+  SHELL_TARGETS,
+  SHOWCASE,
+  WAIVERS,
+} from "./shell-parity.mjs";
 
-const GOLDEN = readFileSync(
-  new URL("../e2e/fixtures/shell-parity/shell.landmarks.txt", import.meta.url),
-  "utf8",
-);
+const GOLDEN = readFileSync(new URL("shell-parity/shell.landmarks.txt", import.meta.url), "utf8");
 const TODAY = "2026-11-29";
 
 describe("normalizeAriaSnapshot", () => {
@@ -36,6 +40,19 @@ describe("normalizeAriaSnapshot", () => {
 
   it("reads a sign-in control", () => {
     expect(normalizeAriaSnapshot('- main:\n  - link "Sign in"')).toBe("main\n  control sign-in\n");
+  });
+});
+
+describe("heexShowcase", () => {
+  it("is the showcase with the ui on a dev-stub Phoenix deployable", () => {
+    const src = readFileSync(new URL(`../behavioral/${SHOWCASE}`, import.meta.url), "utf8");
+    const heex = heexShowcase(src);
+    expect(heex).toContain("platform: elixir");
+    expect(heex).toContain("ui: Shop { C: phoenixApp }");
+    expect(heex).toContain("api C: SalesApi");
+    for (const gone of ["__FRAMEWORK__", "__FRONTEND__", "oidc", "test e2e", "deployable api"]) {
+      expect(heex).not.toContain(gone);
+    }
   });
 });
 

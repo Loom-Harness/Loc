@@ -3,7 +3,7 @@ name: Shell parity e2e
 # The frontend shell parity gate (owner ruling 354): one accessibility-landmark
 # snapshot of the generated app shell per target — React, Vue, Svelte, Angular,
 # Feliz, Flutter, Phoenix LiveView — all compared to ONE golden
-# (test/e2e/fixtures/shell-parity/shell.landmarks.txt).  `banner` / `navigation`
+# (test/behavioral/shell-parity/shell.landmarks.txt).  `banner` / `navigation`
 # / `main` and the sign-in / sign-out control are what count; ids, wrappers and
 # names are normalised away (test/behavioral/shell-parity.mjs).  A target that
 # differs today carries an explicit, dated, typed waiver in that file, so the

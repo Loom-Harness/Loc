@@ -80,6 +80,7 @@ on:
       - "Generated Svelte e2e"
       - "Generated Vue build"
       - "Generated Vue e2e"
+      - "Shell parity e2e"
       - "Generated a11y (axe-core)"
       - "Generated size + boot budget"
       - "SAST over generated auth + tenancy"

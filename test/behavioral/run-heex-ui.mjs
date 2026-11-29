@@ -71,11 +71,13 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { playwrightFallbackArgs } from "./browser-fallback.mjs";
+import { heexShowcase, SHOWCASE } from "./shell-parity.mjs";
 import { mixDepsGetShell, mixLocalInstallShell } from "./mix-retry.mjs";
 import { stopServer, waitForPort } from "./proc.mjs";
 import { outcomesFromPlaywrightJson } from "./ui-stack.mjs";
@@ -86,6 +88,12 @@ const REPO = resolve(HERE, "..", "..");
 // round-trip; `i18n` boots the translated-locale fixture and reads the French
 // text off the rendered DOM (`heex-i18n/heex-i18n.pw.ts`, a `fr` translator tree
 // beside the fixture).
+function shellShowcasePath() {
+  mkdirSync(join(HERE, ".work-heex-shell"), { recursive: true });
+  const out = join(HERE, ".work-heex-shell", "shell-heex.ddd");
+  writeFileSync(out, heexShowcase(readFileSync(join(HERE, SHOWCASE), "utf8")));
+  return out;
+}
 // A third case, `shell`, boots the shell-parity showcase and dumps the rendered
 // page's ARIA snapshot for the parity gate (run-shell-parity.mjs reads it).
 const CASE = process.argv[2] === "i18n" ? "i18n" : process.argv[2] === "shell" ? "shell" : "ui";
@@ -94,7 +102,7 @@ const DDD =
   CASE === "i18n"
     ? join(HERE, "heex-i18n", "heex-i18n.ddd")
     : CASE === "shell"
-      ? join(HERE, "..", "e2e", "fixtures", "shell-parity", "shell-heex.ddd")
+      ? shellShowcasePath()
       : join(HERE, "heex-ui.ddd");
 const ROUNDTRIP_SPEC =
   CASE === "i18n"
