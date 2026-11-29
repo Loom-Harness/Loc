@@ -67,14 +67,14 @@ system AdmittedTypeNames {
         row: Row?
         lineRow: LineRow?
         all: All?
-        contains lines: Line[]
-        entity Line { label: string }
       }
       repository Orders for Order { }
 
       aggregate WaitForDatabaseAsync with crudish {
         label: string
         startedAt: datetime
+        contains lines: Line[]
+        entity Line { label: string }
       }
       repository Waits for WaitForDatabaseAsync { }
 
