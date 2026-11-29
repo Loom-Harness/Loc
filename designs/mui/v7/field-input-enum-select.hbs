@@ -7,7 +7,7 @@
               <Select {{#if labelExpr}}label={ {{{labelExpr}}} }{{else}}label="{{label}}"{{/if}} data-testid="{{testId}}" value={field.value as string ?? ""} onChange={(e) => field.onChange(e.target.value)}>
                 { ({{{enumValuesJson}}}).map((v) => <MenuItem key={v} value={v}>{{#if enumLabelFn}}{ ({{{enumLabelFn}}})(v) }{{else}}{v}{{/if}}</MenuItem>) }
               </Select>
-              {fieldState.error && <FormHelperText>{fieldState.error.message}</FormHelperText>}
+              {fieldState.error && <FormHelperText>{{expr errorExpr}}</FormHelperText>}
             </FormControl>
           )}
         />
