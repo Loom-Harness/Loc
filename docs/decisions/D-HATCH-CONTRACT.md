@@ -60,4 +60,9 @@ changes.
 The facts live once in `src/ir/plan/handler-hatch.ts` (`handlerHatch`); every
 backend's hand-written-handler wrapper renders them.
 
-**Enforced by:** `test/ir/plan/handler-hatch.test.ts`; `test/system/workflow-plan-census.test.ts` (`hatch-wrapper`: every backend's wrapper reads `handlerHatch`; `isolation`: no backend reads a body's `.isolation` by property, element or destructuring — the plan's unit-of-work step carries the answer as `transaction`)
+Every backend's wrapper reads `handlerHatch` (the census's `hatch-wrapper`
+rule), and no backend reads a body's `.isolation` by property, element or
+destructuring (its `isolation` rule): the plan's unit-of-work step carries the
+answer as `transaction`.
+
+**Enforced by:** `test/ir/plan/handler-hatch.test.ts`, `test/system/workflow-plan-census.test.ts`
