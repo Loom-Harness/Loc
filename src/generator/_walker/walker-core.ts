@@ -94,7 +94,14 @@ import { emitUserComponent } from "./primitives/controls.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
 import { describeReceiver, positionalArgs } from "./shared/args.js";
-import type { ChildSlot, DataBinding, RenderPosition, WalkerTarget, WalkScope } from "./target.js";
+import type {
+  ChildSlot,
+  DataBinding,
+  InterpolationAbsence,
+  RenderPosition,
+  WalkerTarget,
+  WalkScope,
+} from "./target.js";
 import {
   emptyWalkerModel,
   type WalkerAggregate,
@@ -1177,8 +1184,13 @@ export function walk(
       // `provableStringType` is `undefined` for a member (its resolved
       // type is unreliable for untyped scaffold accessors), so a
       // text-coercing target keeps its cast — safe today, and the site
-      // widens to the real type once accessors are typed.
-      return ctx.target.renderInterpolation(emitExpr(expr, ctx), provableStringType(expr));
+      // widens to the real type once accessors are typed.  A member declared
+      // optional may be absent, which every target renders as empty text.
+      return ctx.target.renderInterpolation(
+        emitExpr(expr, ctx),
+        provableStringType(expr),
+        interpolationAbsence(expr),
+      );
     case "method-call":
       // An intrinsic call in markup-child position — `KeyValueRow { "Note",
       // note.toUpper() }`.  Identical in kind to `member` above: a VALUE
@@ -2901,6 +2913,18 @@ export function firstPositionalContent(
   return renderTextContent(first, ctx);
 }
 
+/** Why a member read may be absent: its own declared type is optional
+ *  (`"value"`), or a receiver on its access path is (`"path"`). */
+function interpolationAbsence(
+  expr: Extract<ExprIR, { kind: "member" }>,
+): InterpolationAbsence | undefined {
+  if (expr.memberType.kind === "optional") return "value";
+  for (let r: ExprIR = expr.receiver; r.kind === "member"; r = r.receiver) {
+    if (r.memberType.kind === "optional") return "path";
+  }
+  return expr.receiverType.kind === "optional" ? "path" : undefined;
+}
+
 export function renderTextContent(expr: ExprIR, ctx: WalkContext): string | undefined {
   const overridden = ctx.target.renderTextContentOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
@@ -2982,8 +3006,13 @@ export function renderTextContent(expr: ExprIR, ctx: WalkContext): string | unde
   }
   // A structurally-provable string (a bare literal, a Yes/No conditional of
   // string literals) lets a text-coercing target (Feliz) drop a redundant cast;
-  // `undefined` — including every member/ref read — means "coerce".
-  return ctx.target.renderInterpolation(emitExpr(expr, ctx), provableStringType(expr));
+  // `undefined` — including every member/ref read — means "coerce".  A member
+  // declared optional may be absent, which every target renders as empty text.
+  return ctx.target.renderInterpolation(
+    emitExpr(expr, ctx),
+    provableStringType(expr),
+    expr.kind === "member" ? interpolationAbsence(expr) : undefined,
+  );
 }
 
 // The page-file shell (renderCustomLayoutPage, the form-wiring renderers,
