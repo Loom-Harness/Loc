@@ -428,6 +428,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
 
+  "src/generator/_workflow/stmt-target.ts#unrendered": {
+    guardedBy: ["loom.target-unsupported"],
+    note: "A workflow `send` / `step` is refused on every backend by the capability table (`stmt:send@workflow-body`, `#workflow-send-unrendered`) before generation.",
+  },
   "src/generator/angular/api-module.ts#responseRows": {
     invariant:
       "The contract carries a declared response record for every aggregate and part an Angular api module emits: the module is emitted only for a `clientAggregates` aggregate (one with a response record), and an exposed context declares one per aggregate and part; the workflows module asks only for aggregates with a record.",

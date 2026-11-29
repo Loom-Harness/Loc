@@ -11,7 +11,9 @@ import type {
   OnDecl,
   QueryHandler,
   Repository,
+  SendRhs,
   Statement,
+  TypeRef,
   Workflow,
   WorkflowCreateDecl,
 } from "../../language/generated/ast.js";
@@ -39,6 +41,8 @@ import {
   isRepository,
   isRequiresStmt,
   isReturnStmt,
+  isSendStmt,
+  isStepStmt,
   isWorkflow,
   isWorkflowCreateDecl,
 } from "../../language/generated/ast.js";
@@ -98,6 +102,7 @@ import {
   lowerFunction,
   plural,
 } from "./lower-members.js";
+import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
 import { matchStmtHasElse } from "./lower-stmt.js";
 import {
   cstText,
@@ -830,6 +835,25 @@ function withBodyNames(env: Env, body: readonly Statement[]): Env {
   return { ...env, bodyNames: names };
 }
 
+/** `send <Record> { … }`, bare or bound by a `let` (`binder`). */
+function loweredSend(
+  rhs: SendRhs,
+  binder: { name: string; type?: TypeRef } | undefined,
+  env: Env,
+): LoweredWorkflowStmt {
+  const result = lowerSendResult(rhs, binder, env);
+  return {
+    stmt: {
+      kind: "send",
+      context: sendContext(rhs, env)?.name ?? "",
+      record: rhs.target.record,
+      fields: lowerSendFields(rhs, env),
+      ...(result ? { result } : {}),
+    },
+    envAfter: result ? withLocal(env, result.name, "let", result.type) : env,
+  };
+}
+
 function lowerWorkflowStatementInner(
   stmt: Statement,
   env: Env,
@@ -858,6 +882,42 @@ function lowerWorkflowStatementInner(
         source: cstText(stmt.expr),
       },
       envAfter: env,
+    };
+  }
+  if (isSendStmt(stmt)) return loweredSend(stmt.rhs, undefined, env);
+  if (isStepStmt(stmt)) {
+    // A step is not a scope: a name its sends bind is read after it and by its
+    // `undo` body.
+    const body = lowerWorkflowStatements(
+      stmt.body,
+      env,
+      aggsByName,
+      reposByName,
+      repoForAgg,
+      saveResolver,
+    );
+    const undo = stmt.hasUndo
+      ? lowerWorkflowStatements(
+          stmt.undo,
+          body.envAfter,
+          aggsByName,
+          reposByName,
+          repoForAgg,
+          saveResolver,
+        ).statements
+      : undefined;
+    return {
+      stmt: {
+        kind: "step",
+        name: stmt.name,
+        body: body.statements,
+        compensation: undo
+          ? { kind: "undo", body: undo }
+          : stmt.final
+            ? { kind: "final" }
+            : { kind: "none" },
+      },
+      envAfter: body.envAfter,
     };
   }
   if (isNotFoundStmt(stmt)) {
@@ -1174,6 +1234,14 @@ function lowerWorkflowStatementInner(
       envAfter: env,
     };
   }
+  // `let r = send <Record> { … }` — the bound send, one `let`-led rule with
+  // the plain `let` (grammar `LetStmt`).
+  if (isLetStmt(stmt) && stmt.send)
+    return loweredSend(
+      stmt.send,
+      { name: stmt.name, ...(stmt.type ? { type: stmt.type } : {}) },
+      env,
+    );
   if (isLetStmt(stmt)) {
     const expr = stmt.expr;
     // `ignoring` filter-bypass clause (named-filter-bypass.md §11) — only a
