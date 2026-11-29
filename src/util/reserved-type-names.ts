@@ -32,7 +32,8 @@
 //     `LOOM_RESERVED_NAMES_PROOF=1`) generates one model per entry with the
 //     refusal ignored and requires it to break the build of every target the
 //     entry lists, and compiles every admitted name as a value object, an
-//     aggregate, an event and an enum on each backend.
+//     aggregate, an event and an enum on each backend (and as an entity part
+//     on .NET, which it builds on EF Core and on Dapper).
 //
 // The table names only types: it applies to the declarations that become a
 // generated type (aggregate, entity, valueobject, enum, event, the payload
@@ -51,6 +52,9 @@ export interface ReservedTypeBinding {
   /** What binds the name there — the global, or the generated type, module or
    *  member — spelled fully qualified. */
   readonly binder: string;
+  /** The one persistence adapter whose generated code binds the name, when
+   *  the target's others do not (the compile proof builds each adapter). */
+  readonly persistence?: "dapper";
 }
 
 /** Parked work behind an `import-style` entry: the emitter fix that frees the
@@ -72,7 +76,11 @@ export interface ReservedTypeName {
   readonly deferral?: ReservedDeferral;
 }
 
-const n = (target: ReservedTypeTarget, binder: string): ReservedTypeBinding => ({ target, binder });
+const n = (
+  target: ReservedTypeTarget,
+  binder: string,
+  persistence?: "dapper",
+): ReservedTypeBinding => (persistence ? { target, binder, persistence } : { target, binder });
 
 const tsGlobal = (name: string): ReservedTypeName => ({
   name,
@@ -183,12 +191,13 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
   tsGlobal("Symbol"),
   domainModule("ValueObjects", undefined, "app/domain/value_objects.py"),
   {
-    name: "WaitForDatabaseAsync",
+    name: "__Row",
     category: "generated",
     bindings: [
       n(
         "dotnet",
-        "the top-level local function Program.WaitForDatabaseAsync (DOTNET_RUNTIME.waitForDatabase), which every unit of the project sees (CS8801)",
+        "the nested row class __Row (DOTNET_RUNTIME.rowClass) of every Dapper repository, which hides a type of that name inside it",
+        "dapper",
       ),
     ],
   },

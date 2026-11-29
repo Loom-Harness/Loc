@@ -17,11 +17,22 @@
 //     TypeScript lib and Node globals, python builtins — that the emitters'
 //     source mentions at all;
 //   - the names each target's generated runtime declares for itself, from the
-//     symbol plan's tables (`src/generator/_symbols/runtime-names/<target>.ts`).
-//     They are the only .NET names read here: the .NET units repair a clash
-//     with a BCL or a generated project type by `global::` qualification and
-//     the ambient aliasing, so what is left to classify on .NET is the names
-//     its runtime chooses.
+//     symbol plan's tables (`src/generator/_symbols/runtime-names/<target>.ts`),
+//     and on .NET the methods every repository declares
+//     (`CS_REPOSITORY_BUILTIN_METHODS`).  Those are the only .NET names read
+//     here: the .NET units repair a clash with a BCL or a generated project
+//     type by `global::` qualification and the ambient aliasing, and a domain
+//     type named like a method of the unit's class by `global::` on its static
+//     member accesses (`layerClashAliases`), so what is left to classify on
+//     .NET is the names its runtime chooses.
+//
+// A runtime name may start with `_` (the Dapper row class `__Row`): Loom
+// admits a type name of that spelling, so it is read like any other.  The
+// Program.cs locals (`listenPort`, `appEnv`, `builder`, the
+// `WaitForDatabaseAsync` local function) are not classified as type names at
+// all: every statement of Program.cs sits in one block, so none of them is a
+// top-level local in scope in the project's other units
+// (`test/system/reserved-type-names.test.ts` pins the block).
 //
 // The result over-approximates (a word in an emitter's own TypeScript counts
 // too): every derived name is then either in the reserved table or in the
@@ -36,6 +47,7 @@ import {
   JAVA_FRAMEWORK_PACKAGES,
   JAVA_LANG_TYPES,
 } from "../../src/generator/_symbols/ambient-java.js";
+import { CS_REPOSITORY_BUILTIN_METHODS } from "../../src/generator/dotnet/find-method-name.js";
 
 export type BoundTarget = "node" | "java" | "python" | "elixir" | "dotnet";
 
@@ -193,7 +205,7 @@ export function tsGlobalNames(): Set<string> {
 export type BoundNames = Map<string, Set<string>>;
 
 function addTo(map: BoundNames, name: string, binder: string): void {
-  if (!/^[A-Z][A-Za-z0-9_]*$/.test(name)) return;
+  if (!/^_*[A-Z][A-Za-z0-9_]*$/.test(name)) return;
   let s = map.get(name);
   if (!s) {
     s = new Set();
@@ -380,9 +392,12 @@ export function deriveBoundNames(): Record<BoundTarget, BoundNames> {
     const target = runtimeTarget[f];
     if (!target) throw new Error(`runtime-names/${f}: map it to a bound target`);
     const text = fs.readFileSync(path.join(runtimeDir, f), "utf8");
-    for (const m of text.matchAll(/"([A-Z][A-Za-z0-9_]*)"/g)) {
+    for (const m of text.matchAll(/"(_*[A-Z][A-Za-z0-9_]*)"/g)) {
       addTo(out[target], m[1]!, `${m[1]} (runtime name, runtime-names/${f})`);
     }
+  }
+  for (const m of CS_REPOSITORY_BUILTIN_METHODS) {
+    addTo(out.dotnet, m, `<Agg>Repository.${m} (repository method)`);
   }
   return out;
 }
