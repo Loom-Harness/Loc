@@ -94,7 +94,6 @@ export const MODULE_LOCAL_ALLOWANCE: Readonly<Record<string, number>> = {
   "src/ir/lower/lower-test.ts": 1,
   "src/ir/types/queries.ts": 2,
   "src/ir/util/changeset-invariant-carrier.ts": 1,
-  "src/ir/util/collection-op-site.ts": 1,
   "src/ir/util/component-children.ts": 1,
   "src/ir/util/databases.ts": 2,
   "src/ir/util/domain-service-tier.ts": 1,
