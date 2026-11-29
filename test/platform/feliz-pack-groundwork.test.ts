@@ -45,6 +45,9 @@ describe("feliz pack format groundwork", () => {
     // own charting library, and no feliz pack ships a chart template — `Chart`
     // stays an honest `loom.target-unsupported#chart` gap here.
     tsx.delete("primitive-chart");
+    // `primitive-dropdown` is refused here (`loom.target-unsupported#dropdown`)
+    // until this target renders the menu button; delete this line when it does.
+    tsx.delete("primitive-dropdown");
     for (const name of tsx) {
       // The TSX form-pipeline surface has no procedural analogue: Feliz builds
       // form inputs inline via the walker seams, so none of the field-input-* /

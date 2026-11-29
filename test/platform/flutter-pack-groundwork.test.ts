@@ -37,6 +37,9 @@ describe("flutter pack format groundwork", () => {
     // own charting library, and no flutter pack ships a chart template — `Chart`
     // stays an honest `loom.target-unsupported#chart` gap here.
     tsx.delete("primitive-chart");
+    // `primitive-dropdown` is refused here (`loom.target-unsupported#dropdown`)
+    // until this target renders the menu button; delete this line when it does.
+    tsx.delete("primitive-dropdown");
     for (const name of tsx) {
       // Flutter builds with `flutter build`, so it ships a Dart `pubspec`
       // instead of the Vite/npm world's package-json / vite-config / tsconfig
