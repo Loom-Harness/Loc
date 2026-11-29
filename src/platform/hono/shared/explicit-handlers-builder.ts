@@ -824,8 +824,15 @@ function dispatchFunction(
     `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? "EntityManager" : `NodePgDatabase<typeof ${TT.schema}>`}`,
     `${/\bevents\b/.test(text) ? "events" : "_events"}: DomainEventDispatcher`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
-    ...(usesUser ? [`currentUser?: import("../auth/user-types").User`] : []),
+    ...(usesUser ? [`__currentUser?: import("../auth/user-types").User`] : []),
   ];
+  // The caller passes the request's user, absent on an anonymous call.  The
+  // body reads it as the route that owned it did: bound as the user type (a
+  // gate over `currentUser.<claim>` type-checks), with a mask's
+  // `currentUser ?? null` still seeing an absent one.
+  if (usesUser) {
+    body.unshift(`  const currentUser = __currentUser as import("../auth/user-types").User;`);
+  }
   return {
     context,
     record,

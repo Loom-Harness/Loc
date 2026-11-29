@@ -143,10 +143,15 @@ const ALLOWLIST = new Set<string>([
   // below caught it as stale on its first run.  The hand-authored member is
   // indeed absent, but `scaffoldHandlers` SYNTHESISES a `queryHandler` into the
   // expanded model, and this gate measures the BUILT model (macros run), so the
-  // kind is covered.  `Route` / `HandlerRef` left the same way once showcase.ddd's
-  // single-row reads went through `scaffoldGetApi`, which synthesises the
-  // `route` binding.  `CommandHandler` genuinely is not, and stays.
+  // kind is covered.  `Route` / `RecordRef` are covered the same way:
+  // showcase.ddd's single-row reads go through `scaffoldGetApi`, which
+  // synthesises a `route … send <Record>`.  `CommandHandler` genuinely is not,
+  // and stays.
   "CommandHandler",
+  // The `route … -> Ctx.Handler` form.  Every route showcase.ddd builds sends
+  // a record, and the `->` form is being retired in favour of `send`; covered
+  // on all five backends by test/fixtures/corpus/handler-triad.ddd.
+  "HandlerRef",
   // The VALUE form of a variant `match` (`let t = match r { Order o => …, … }`).
   // Its showcase witness matched a union FIND's result, and union finds are
   // gone; the remaining union value in a domain body is an `or`-returning
@@ -177,12 +182,9 @@ const ALLOWLIST = new Set<string>([
   // gate expression, so it adds no node any target renders; covered on all
   // five backends by test/fixtures/corpus/can-permission-query.ddd.
   "CanExpr",
-  // A route that `send`s its request record.  Excluded for the reason the
-  // explicit transport layer is (above); covered on all five backends by
-  // test/fixtures/corpus/send-routes.ddd.  Its binding block is refused until
-  // the `bytes` type lands (`loom.route-send-binding-unsupported`, #6367);
-  // parse coverage lives in test/language/send-route.test.ts.
-  "RecordRef",
+  // A `send` route's binding block (`{ payload: raw body }`).  Refused until
+  // the `bytes` type lands (`loom.route-send-binding-unsupported`); parse
+  // coverage lives in test/language/send-route.test.ts.
   "RouteBind",
   // A `channelSource` is a warning (`loom.channelsource-unbound`) until a
   // deployable lists it under `channels:`, which provisions a broker and an

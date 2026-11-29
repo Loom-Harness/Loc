@@ -45,9 +45,12 @@ describe("vanilla Phoenix — single-row read absence → 404", () => {
     // The handler answers the miss as the not-found error, carrying the token.
     const handler = file(files, "/handlers/get_item_by_items_by_sku.ex");
     expect(handler).toContain('{:error, {:not_found, "not_found"}}');
-    // The routes controller routes the handler's result through `respond/2`…
+    // The routes controller sends the query record to the context's dispatch
+    // entry and routes its result through `respond/2`…
     const ctrl = file(files, "/controllers/catalog_api_routes_controller.ex");
-    expect(ctrl).toContain("respond(conn, D.Catalog.Handlers.GetItemByItemsBySku.run(params))");
+    expect(ctrl).toContain(
+      "respond(conn, D.Catalog.Dispatch.get_item_by_items_by_sku_query(params))",
+    );
     // …whose not-found clause is the shared 404 producer, `detail` passed through.
     expect(ctrl).toMatch(
       /def respond\(conn, \{:error, \{:not_found, detail\}\}\),\s+do: ProblemDetails\.problem_response\(conn, 404, "Not Found", detail, "problem\.not-found"\)/,
