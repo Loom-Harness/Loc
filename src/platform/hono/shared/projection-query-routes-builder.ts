@@ -27,8 +27,8 @@ import {
   wireProjectionValue,
 } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
-import { readDiscriminator, readScopeFor } from "../../../ir/enrich/read-scope.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
+import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -935,7 +935,7 @@ function directSourceTable(
   // The `kind` scope is the read-scope discriminator, the one every repository
   // read of the same aggregate is scoped by.
   const agg = projectionSourceAggregate(p, ctx);
-  const kind = agg ? readDiscriminator(readScopeFor(agg, ctx.aggregates)) : undefined;
+  const kind = agg ? rowScopeDiscriminator(agg, ctx.aggregates) : undefined;
   return { table: N.stem(plural(tableOwner)), kind };
 }
 

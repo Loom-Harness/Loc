@@ -9,8 +9,8 @@
 // discriminator is the entity class's own (`discriminatorColumn` +
 // `discriminatorMap`), so `find(CarRow)` is scoped to `kind = 'Car'` by the ORM.
 //
-// The restrictions come from `readScopeFor` (src/ir/enrich/read-scope.ts),
-// which every backend renders from.  Each is named by its provenance:
+// The restrictions come from the row-scope plan fact, per restriction
+// (`rowScopeRestrictions`, src/ir/plan/row-scope.ts).  Each is named by its provenance:
 //
 //   - a capability's filter (`softDeletable`, `tenantOwned`) takes the
 //     capability's name, so `ignoring X` is `{ filters: { X: false } }`;
@@ -30,8 +30,8 @@
 import {
   type ReadBypass,
   type ReadRestriction,
-  readScopeFor,
-} from "../../../ir/enrich/read-scope.js";
+  rowScopeRestrictions,
+} from "../../../ir/plan/row-scope.js";
 import type { EnrichedAggregateIR } from "../../../ir/types/loom-ir.js";
 import {
   discriminatorValue,
@@ -97,7 +97,7 @@ export function mikroSchemaFilters(
   host: EnrichedAggregateIR,
   pool: readonly EnrichedAggregateIR[],
 ): MikroSchemaFilter[] {
-  const scope = readScopeFor(host, pool);
+  const scope = rowScopeRestrictions(host, pool);
   const filters = new Map<string, MikroSchemaFilter>();
   const slot = (r: ReadRestriction): MikroSchemaFilter => {
     const name = filterName(r);

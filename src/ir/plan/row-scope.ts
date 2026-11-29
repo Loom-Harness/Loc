@@ -1,6 +1,55 @@
 // The row-level authorization fact: `rowScope`, `composeRowScope`,
-// `authzTruth`, `systemAdmits`.  Backends read it here; the implementation is
-// in `src/ir/util/row-scope.ts`, which enrichment also uses to store the
-// composite it renders.
+// `authzTruth`, `systemAdmits`, and the per-restriction form a reader renders
+// (`rowScopeRestrictions`, `rowScopeDiscriminator`).  Backends read it here;
+// the composition is in `src/ir/util/row-scope.ts`, which enrichment also uses
+// to store the composite it renders, and the per-restriction derivation is in
+// `src/ir/enrich/read-scope.ts`.
+//
+// A reader that renders the scope as ONE predicate takes
+// `composeRowScope(rowScope(…))`.  A reader whose target applies restrictions
+// one at a time — a named ORM filter per capability, so `ignoring X` can switch
+// one off, or a TPH root hosting each subtype's own restrictions behind its
+// discriminator — takes `rowScopeRestrictions`: the same scope, split at the
+// `contextFilters` boundaries, its tenancy restriction being the composite
+// above.  `rowScopeDiscriminator` is the TPH `kind` a read is scoped by and a
+// write stamps.  No emitter calls `readScopeFor` itself
+// (`test/system/row-scope-census.test.ts`).
 
+import {
+  type ReadBypass,
+  type ReadScope,
+  readDiscriminator,
+  readScopeFor,
+} from "../enrich/read-scope.js";
+import type { AggregateIR } from "../types/loom-ir.js";
+import type { AggPool } from "../util/inheritance.js";
+
+export {
+  type GuardedReadRestriction,
+  type ReadBypass,
+  type ReadRestriction,
+  type ReadRestrictionKind,
+  type ReadScope,
+  readDiscriminator,
+  readFilterRestrictions,
+} from "../enrich/read-scope.js";
 export * from "../util/row-scope.js";
+
+/** The restrictions one read of `agg` (resolved within its context's aggregate
+ *  `pool`) applies, in application order, with the read's `ignoring` clause
+ *  applied: the TPH discriminator, then every filter root-most ancestor first.
+ *  For a TPH root, `subtypeRestrictions` carries each concrete's own
+ *  restrictions, root-hosted and discriminator-guarded. */
+export function rowScopeRestrictions(
+  agg: AggregateIR,
+  pool: AggPool,
+  opts: { ignoring?: ReadBypass } = {},
+): ReadScope {
+  return readScopeFor(agg, pool, opts);
+}
+
+/** The TPH discriminator a read of `agg` is scoped by and a write of it stamps,
+ *  or undefined when `agg` has a table of its own. */
+export function rowScopeDiscriminator(agg: AggregateIR, pool: AggPool): string | undefined {
+  return readDiscriminator(readScopeFor(agg, pool));
+}

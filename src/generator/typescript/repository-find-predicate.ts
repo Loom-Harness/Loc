@@ -5,23 +5,22 @@
 //     (eq / ne / gt / … / and / or / not), or null for shapes Drizzle
 //     can't represent in plain SQL (the validator rejects those).
 //   - the read-restriction helpers (the `kind` scope and the filters of the
-//     read-scope fact, `src/ir/enrich/read-scope.ts`) that lower onto every
+//     row-scope plan fact, `src/ir/plan/row-scope.ts`) that lower onto every
 //     root read, plus the combinator that AND-s a
 //     filter predicate into an existing read predicate.
 //
 // Pure leaf — the find method builders depend on these, never the reverse.
 
+import { type ReadOrderTerm, readOrderFor } from "../../ir/enrich/read-scope.js";
+import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
+import { clientSortTieBreak } from "../../ir/plan/index.js";
 import {
   type ReadBypass,
-  type ReadOrderTerm,
   type ReadScope,
   readDiscriminator,
   readFilterRestrictions,
-  readOrderFor,
-  readScopeFor,
-} from "../../ir/enrich/read-scope.js";
-import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
-import { clientSortTieBreak } from "../../ir/plan/index.js";
+  rowScopeRestrictions,
+} from "../../ir/plan/row-scope.js";
 import type {
   BoundedContextIR,
   CriterionIR,
@@ -711,7 +710,8 @@ export function lowerToDrizzle(
 }
 
 // ---------------------------------------------------------------------------
-// Read restrictions — the read-scope fact (`src/ir/enrich/read-scope.ts`).
+// Read restrictions — the row-scope plan fact, per restriction
+// (`rowScopeRestrictions`, `src/ir/plan/row-scope.ts`).
 //
 // EF Core installs these once via `HasQueryFilter` and applies them to
 // every query automatically.  Drizzle has no global query filter, so the
@@ -728,18 +728,18 @@ export function lowerToDrizzle(
 // ---------------------------------------------------------------------------
 
 /** A read's `ignoring` stance (`ignoring <Cap>` / `ignoring *`), as carried on
- *  `FindIR` / the repo-run stmt / a projection query.  The read-scope fact
- *  (`src/ir/enrich/read-scope.ts`) decides which restrictions it drops. */
+ *  `FindIR` / the repo-run stmt / a projection query.  The row-scope plan fact
+ *  (`rowScopeRestrictions`) decides which restrictions it drops. */
 export type FilterBypass = ReadBypass;
 
-/** The read-scope fact for one read of `agg` — the single source every drizzle
+/** The row-scope restrictions of one read of `agg` — the single source every drizzle
  *  read site takes its `kind` scope and its filters from. */
 function drizzleReadScope(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   bypass?: FilterBypass,
 ): ReadScope {
-  return readScopeFor(agg, ctx.aggregates, { ignoring: bypass });
+  return rowScopeRestrictions(agg, ctx.aggregates, { ignoring: bypass });
 }
 
 /** The predicate-carrying restrictions of one read of `agg` (the `kind` scope
