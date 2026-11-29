@@ -107,6 +107,10 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Anchor: { body: `Anchor { "anchorText", to: "/x" }`, witness: "anchorText" },
   Image: { body: `Image { src: "/logo.png", alt: "LogoAlt" }`, witness: "/logo.png" },
   Avatar: { body: `Avatar { alt: "AvatarAlt" }`, witness: "AvatarAlt" },
+  Dropdown: {
+    body: `Dropdown { trigger: Text { "DropTrigger" }, label: "Account", Text { "DropItem" } }`,
+    witness: "DropItem",
+  },
   // `Slot` is only legal inside a component body; the probe renders the
   // component WITH children, which is what a Slot has to place.
   Slot: { body: `Framed { Text { "slotted" } }`, witness: "slotted" },
@@ -244,6 +248,27 @@ const CELLS: readonly Cell[] = [
 
 /** primitive → the cells that REFUSE it, and the code they refuse with. */
 const REFUSED: Readonly<Record<string, { cells: readonly string[]; code: string }>> = {
+  // Each frontend's packs land the menu button in their own change.
+  Dropdown: {
+    cells: [
+      "react/mantine",
+      "react/shadcn",
+      "react/mui",
+      "react/chakra",
+      "vue/vuetify",
+      "vue/shadcnVue",
+      "svelte/shadcnSvelte",
+      "svelte/flowbite",
+      "angular/angularMaterial",
+      "angular/primeng",
+      "angular/spartanNg",
+      "feliz",
+      "flutter",
+      "heex/coreComponents",
+      "heex/daisyui",
+    ],
+    code: "loom.target-unsupported",
+  },
   DataGrid: {
     cells: ["flutter", "heex/coreComponents", "heex/daisyui"],
     code: "loom.target-unsupported",

@@ -60,6 +60,7 @@ import {
   emitSlot,
   emitStat,
 } from "./primitives/display.js";
+import { emitDropdown } from "./primitives/dropdown.js";
 import { emitFileLink } from "./primitives/file-link.js";
 import { emitFor } from "./primitives/for.js";
 import {
@@ -361,6 +362,14 @@ export const WALKER_PRIMITIVES: Record<string, PrimitiveDef> = {
     admissibleInSource: true,
     tsx: emitImage,
     a11y: { needsAlt: true },
+  },
+  // A menu button: the trigger opens a `role="menu"` of the items, named by
+  // `label:`, with keyboard open/close and focus return (`primitives/dropdown.ts`).
+  Dropdown: {
+    group: "layout",
+    admissibleInSource: true,
+    tsx: emitDropdown,
+    a11y: { role: "menu", needsName: true },
   },
   Avatar: {
     group: "layout",

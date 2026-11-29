@@ -8,6 +8,7 @@ export {
   checkBindableInputArgs,
   checkBuilderCallType,
   checkConstructionFields,
+  checkDropdownShape,
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
   checkFileUploadBinding,

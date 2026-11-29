@@ -1441,6 +1441,11 @@ export interface WalkerTarget {
    *  doesn't ship. */
   renderOperationForm?(call: ExprIR, ctx: WalkContext, depth: number): string | null;
   renderModal?(call: ExprIR, ctx: WalkContext, depth: number): string | null;
+  /** OPTIONAL — whole-primitive override for `Dropdown { … }`.  The shared
+   *  `emitDropdown` delegates here first; a target whose menu cannot be a
+   *  `primitive-dropdown` template call (LiveView's function component) renders
+   *  it whole.  `null` falls through to the shared renderer. */
+  renderDropdown?(call: ExprIR, ctx: WalkContext, depth: number): string | null;
 
   /** OPTIONAL — the boolean expression that DISABLES a `when`-gated operation's
    *  trigger, given the page-scope local bound to its `can_<op>` probe query

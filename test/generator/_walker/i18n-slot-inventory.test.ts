@@ -116,6 +116,7 @@ const SLOT_EMITTERS: Readonly<Record<string, readonly string[]>> = {
   buttonAria: ["controls.ts"],
   cardTitle: ["layout.ts"],
   toolbarAria: ["layout.ts"],
+  dropdownAria: ["dropdown.ts"],
   modalTitle: ["forms.ts"],
   iconLabel: ["icon.ts"],
   codeBlockTitle: ["code-block.ts"],

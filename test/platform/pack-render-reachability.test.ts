@@ -342,7 +342,8 @@ describe("pack-render reachability — static", () => {
     expect(unguarded).toContain("field-input-string");
     expect(unguarded).toContain("field-input-valueobject");
     // …and the guarded arm is found, not folded into the unguarded set.
-    expect([...guarded]).toEqual(["primitive-modal-controlled"]);
+    // `primitive-dropdown` is probed while frontends roll the menu button out.
+    expect([...guarded].sort()).toEqual(["primitive-dropdown", "primitive-modal-controlled"]);
     expect(unguarded.has("primitive-modal-controlled")).toBe(false);
   });
 

@@ -101,6 +101,11 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
         select tier = c.tier, spend = sum(c.spend)
       }`,
     ),
+  "primitive:Dropdown@body": (fw) =>
+    uiWitness(
+      fw,
+      `Stack { Dropdown { trigger: Avatar { decorative: true }, label: "Account", Text { "Profile" } } }`,
+    ),
   "primitive:Money-locale-format@body": (fw) =>
     uiWitness(
       fw,

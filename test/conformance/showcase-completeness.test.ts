@@ -291,6 +291,11 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   // `test/generator/react/projection-read-grouped.test.ts`).  Remove when the
   // pack backfill lands and `primitive-chart` joins REQUIRED_PRIMITIVES.
   "Chart",
+  // Dropdown — refused on every frontend (`loom.target-unsupported#dropdown`)
+  // until each target's packs render the menu button, so the cross-frontend
+  // fixture can't carry one.  Covered by `test/language/dropdown-shape.test.ts`
+  // and the driven-primitive census.  Remove when every frontend renders it.
+  "Dropdown",
 ]);
 
 describe("conformance: showcase.ddd completeness", () => {

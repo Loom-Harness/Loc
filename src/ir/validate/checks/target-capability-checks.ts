@@ -59,6 +59,7 @@ import { bodyUsesMoneyLocaleFormat } from "../../util/money-locale-format.js";
 import { contextReadsOrgAncestors, registryContextName } from "../../util/org-context.js";
 import { findValueObjectInScope } from "../../util/reachable-types.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../../util/write-scope-guards.js";
 import {
@@ -103,6 +104,10 @@ export const UI_DETECTORS: Readonly<Record<RefusableUiConstruct, UiDetector>> = 
   "primitive:Chart@body": (ui) =>
     uiBodies(ui)
       .filter((b) => bodyUsesChart(b.body))
+      .map((b) => ({ what: b.what, source: `${ui.name}/${b.what}`, origin: b.origin })),
+  "primitive:Dropdown@body": (ui) =>
+    uiBodies(ui)
+      .filter((b) => bodyUsesPrimitive(b.body, "Dropdown"))
       .map((b) => ({ what: b.what, source: `${ui.name}/${b.what}`, origin: b.origin })),
   "primitive:Money-locale-format@body": (ui) =>
     uiBodies(ui)
@@ -643,6 +648,13 @@ function refuse(
       refused(
         diags,
         diagMessage("loom.target-unsupported#chart", { what: use.what, dName, target: t }),
+        use,
+      );
+      return;
+    case "dropdown":
+      refused(
+        diags,
+        diagMessage("loom.target-unsupported#dropdown", { what: use.what, dName, target: t }),
         use,
       );
       return;
