@@ -195,6 +195,13 @@ export const SPECS = {
   // `rows => …` lambda).  Modal pairs a `trigger:` node with its body child.
   QueryView: { kind: "container", named: [{ key: "of", kind: "expr" }], namedChildren: ["loading", "error", "empty", "data"] },
   Modal: { kind: "container", namedChildren: ["trigger"] },
+  // `Dropdown { trigger: <markup>, label: "…", <items…>, empty?: <markup> }` —
+  // the items are its children; trigger and empty are markup slot children.
+  Dropdown: {
+    kind: "container",
+    named: [{ key: "label", kind: "string" }],
+    namedChildren: ["trigger", "empty"],
+  },
   // `For { each: <coll>, <item> => <markup>, empty?: <markup> }` — the item
   // renderer is a positional lambda, so it rides the ordinary positional-child
   // path (a `Lambda` node holding its body); `empty:` is a markup slot child.
