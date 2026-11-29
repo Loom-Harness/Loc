@@ -27,7 +27,6 @@ import {
   wireProjectionValue,
 } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
-import { readDiscriminator, readScopeFor } from "../../../ir/enrich/read-scope.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
 import type {
   EnrichedAggregateIR,
@@ -41,7 +40,7 @@ import {
   isQueryTimeProjection,
   queryProjectionUsesCurrentUser,
 } from "../../../ir/types/loom-ir.js";
-import { projectionSourceTable } from "../../../ir/util/inheritance.js";
+import { discriminatorValue, projectionSourceTable } from "../../../ir/util/inheritance.js";
 import {
   type AggregateSelect,
   aggregateCoercion,
@@ -932,10 +931,10 @@ function directSourceTable(
   if (sourceKind === "workflow" || sourceKind === "projection")
     return { table: N.stem(plural(source)) };
   const { tableOwner } = projectionSourceTable(source, ctx.aggregates);
-  // The `kind` scope is the read-scope discriminator, the one every repository
+  // The `kind` scope is the inheritance discriminator, the one every repository
   // read of the same aggregate is scoped by.
   const agg = projectionSourceAggregate(p, ctx);
-  const kind = agg ? readDiscriminator(readScopeFor(agg, ctx.aggregates)) : undefined;
+  const kind = agg ? discriminatorValue(agg, ctx.aggregates) : undefined;
   return { table: N.stem(plural(tableOwner)), kind };
 }
 

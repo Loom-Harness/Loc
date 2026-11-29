@@ -6,7 +6,6 @@
 // findById / findManyByIds / findQueryMethod live in
 // repository-find-builder.ts.
 
-import { readDiscriminator, readScopeFor } from "../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import type {
   BoundedContextIR,
@@ -16,7 +15,7 @@ import type {
   FieldIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
-import { tableOwnerName } from "../../ir/util/inheritance.js";
+import { discriminatorValue, tableOwnerName } from "../../ir/util/inheritance.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import {
@@ -382,9 +381,8 @@ function rootEntries(
 ): { fieldName: string; expr: string }[] {
   // TPH: stamp the `kind` discriminator so the shared-table row records which
   // concrete it is (null for non-TPH aggregates → entry omitted).  The value is
-  // the read-scope discriminator, so a row is stamped with exactly the `kind`
-  // every read of it is scoped by.
-  const kind = readDiscriminator(readScopeFor(agg, ctx.aggregates));
+  // the inheritance discriminator, the same `kind` every read of it is scoped by.
+  const kind = discriminatorValue(agg, ctx.aggregates);
   return [
     { fieldName: "id", expr: `${varExpr}.id as string` },
     ...(kind ? [{ fieldName: "kind", expr: JSON.stringify(kind) }] : []),
