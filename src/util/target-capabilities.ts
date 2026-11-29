@@ -768,7 +768,8 @@ const JAVA_BACKEND: TargetCapabilityTable = {
 
 const REACT_UI: UiTable = {
   frameworks: ["react"],
-  constructs: JS_FRONTEND_UI,
+  // All four React packs render the menu button through their library's own menu.
+  constructs: { ...JS_FRONTEND_UI, "primitive:Dropdown@body": SUPPORTED },
   scopes: ["props:typescript", "forms:shared-local-scope"],
 };
 

@@ -30,6 +30,9 @@ describe("svelte pack format groundwork", () => {
     // own charting library, and no svelte pack ships a chart template — `Chart`
     // stays an honest `loom.target-unsupported#chart` gap here.
     tsx.delete("primitive-chart");
+    // `primitive-dropdown` is refused here (`loom.target-unsupported#dropdown`)
+    // until this target renders the menu button; delete this line when it does.
+    tsx.delete("primitive-dropdown");
     for (const name of tsx) {
       expect(svelte.has(name), `svelte set missing tsx-required "${name}"`).toBe(true);
     }
