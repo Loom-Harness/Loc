@@ -51,7 +51,13 @@ import {
 } from "../_walker/i18n-emit.js";
 import { opGateFor } from "../_walker/op-gate.js";
 import { emitActionThen } from "../_walker/primitives/controls.js";
-import type { ApiCallSite, RenderPosition, StateRef, WalkerTarget } from "../_walker/target.js";
+import type {
+  ApiCallSite,
+  InterpolationAbsence,
+  RenderPosition,
+  StateRef,
+  WalkerTarget,
+} from "../_walker/target.js";
 import type { WalkContext } from "../_walker/walker-core.js";
 import { emitExpr, provenanceLineageRead, testidAttr, walk } from "../_walker/walker-core.js";
 import type { WalkerAggregate, WalkerOperation } from "../_walker/walker-model.js";
@@ -1183,8 +1189,14 @@ export const flutterTarget: WalkerTarget = {
   // Child-position interpolation → a `Text(…)` widget.  A provably-string value
   // is passed straight; anything else is coerced via Dart string interpolation
   // (`Text('${expr}')`), which stringifies any type.
-  renderInterpolation: (jsExpr: string, exprType?: TypeIR) =>
-    isStringType(exprType) ? `Text(${jsExpr})` : `Text('\${${jsExpr}}')`,
+  // An optional value, or a read through an optional receiver (`x?.y`), is
+  // nullable in Dart: `null` renders as empty text, never as the word `null`.
+  renderInterpolation: (jsExpr: string, exprType?: TypeIR, absent?: InterpolationAbsence) =>
+    absent
+      ? `Text('\${${jsExpr} ?? ''}')`
+      : isStringType(exprType)
+        ? `Text(${jsExpr})`
+        : `Text('\${${jsExpr}}')`,
   // A dynamic attribute → a named widget argument (leading space, camelCased
   // name so a hyphenated source attr stays a legal Dart identifier).
   renderAttrBinding: (name: string, jsExpr: string) => ` ${dartIdent(name)}: ${jsExpr}`,

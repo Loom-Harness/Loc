@@ -1071,8 +1071,11 @@ EnumDecl:
         values+=EnumValue (','? values+=EnumValue)* ','?
     '}';
 
+// `step` / `undo` / `final` are soft keywords (the workflow step syntax), and
+// a target's reserved words are legal enum values here (`final` is one on Java
+// and Dart), so they stay admissible as value names.
 EnumValue:
-    name=ID;
+    name=(ID | 'step' | 'undo' | 'final');
 
 ValueObject:
     'valueobject' name=ID '{'
@@ -2102,7 +2105,7 @@ FunctionDecl:
 // `{ allowed }`.  Distinct from `requires` (auth, 403) and `precondition`
 // (argument validation inside the body, 400).
 Operation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send') '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (params+=Parameter (',' params+=Parameter)*)? ')'
         CallableSigModifiers (':' returnType=TypeRef)? CallableGates '{'
         body+=Statement*
     '}';
@@ -2235,7 +2238,8 @@ SoftKeywordsExceptSort returns string:
       | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'urlStyle' | 'use' | 'user'
       | 'valueobject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
-      | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web';
+      | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
+      | 'step' | 'undo' | 'final';
 
 // LooseName — admissible identifiers in name positions that need to
 // accept Loom keywords as ordinary names.  Used by `Parameter.name`
@@ -2370,6 +2374,14 @@ Statement:
   // `navigate(…)`) rather than yield a value.  Keyword-led, so no ambiguity
   // with `AssignOrCallStmt` (which starts with a NameRef).
   | MatchStmt
+  // `send` / `step` FIRST among the name-led forms: `send`, `step` and
+  // `let` all start other statements too (`step := 1` assigns a property
+  // named `step`; `let x = …` binds an expression), and only these rules
+  // continue with a record name (`send X {`) or a step name and a block
+  // (`step pay {`).  A workflow body sends; the validators refuse them
+  // anywhere else.
+  | SendStmt
+  | StepStmt
   | AssignOrCallStmt;
 
 // The effect-form match.  Distinct from the value-yielding `MatchExpr`
@@ -2482,8 +2494,43 @@ RequiresStmt:
 // `event.amount`.
 // `let x = e` takes the expression's type; `let x: T = e` declares it, and the
 // value is checked against (and a bare literal promoted to) `T`.
+// `let x = <expr>` and `let r = send <Record> { … }` are ONE rule: both start
+// with `let`, and two alternatives that do cannot be told apart by lookahead —
+// the parser then reports every failed `let` right-hand side at the `let`
+// itself instead of naming what an expression may start with.  `send` carries
+// the bound-send right-hand side (see `SendStmt`); exactly one of `expr` /
+// `send` is present.
 LetStmt:
-    'let' name=(ID | CommonSoftKeywords) (':' type=TypeRef)? '=' expr=Expression;
+    'let' name=(ID | CommonSoftKeywords) (':' type=TypeRef)? '=' (send=SendRhs | expr=Expression);
+
+// `send <Record> { field: value, … }` — a workflow sends a command or a query
+// to the record's one handler.  `let r = send …` binds the handler's declared
+// result.  The record is bare (a record of the sending workflow's own
+// context) or context-qualified (`send Billing.ChargeAccount { … }`).  A
+// statement, not an expression: a send is a step of the workflow, never a
+// value inside a larger expression.
+SendStmt:
+    rhs=SendRhs;
+
+// The right-hand side of a send: `send <Record> { … }`.  Shared by the bare
+// statement form and the `let`-bound form, so both carry the same node.
+SendRhs:
+    'send' target=SendTarget '{'
+        (fields+=EmitField (',' fields+=EmitField)* ','?)?
+    '}';
+
+SendTarget:
+    (context=[BoundedContext:ID] '.')? record=ID;
+
+// `step <name> { send … } undo { send … }` / `step <name> { … } final` — a
+// named group of sends that commits as one transaction.  A step that anything
+// able to fail follows carries `undo { … }` (its compensation) or `final`
+// (it is never undone); the validators say when.  There is no one-line form:
+// every undoable step has a name the logs and the failure answer show.
+StepStmt:
+    'step' name=(ID | CommonSoftKeywords) '{'
+        body+=Statement*
+    '}' (final?='final' | hasUndo?='undo' '{' undo+=Statement* '}')?;
 
 EmitStmt:
     'emit' event=[EventDecl:ID] '{'
@@ -2848,7 +2895,9 @@ MemberName returns string:
 // block reuses the existing `Statement` rule so all of `let`, `:=`, `+=`,
 // `-=`, calls, and `emit` are admissible inside.
 Lambda:
-    param=ID '=>' (
+    // `step` / `undo` / `final` are soft keywords: a parameter may still be
+    // named one (`final => final > 0`).
+    param=(ID | 'step' | 'undo' | 'final') '=>' (
         body=Expression
       | '{' stmts+=Statement* '}'
     );
@@ -2894,7 +2943,7 @@ ExistsExpr:
 // `can` is soft (see `SoftKeywordsExceptSort`): it starts this form only when a
 // name, a `.` and an operation call follow.
 CanExpr:
-    'can' receiver=NameRef '.' op=(ID | 'write' | 'exists' | 'send') '(' (args+=Expression (',' args+=Expression)*)? ')';
+    'can' receiver=NameRef '.' op=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (args+=Expression (',' args+=Expression)*)? ')';
 
 // String interpolation — a backtick-delimited template with `{expr}` holes,
 // e.g. `Order {id} for {customer.name}`.  It lowers to plain string

@@ -102,7 +102,12 @@ const REGISTERED: Ratchet[] = [
     // 19 -> 20: +CanExpr — a permission query lowers to the operation's own
     // gate expression, so it adds nothing a target renders; it is covered on
     // all five backends by corpus/can-permission-query.
-    max: 20,
+    //
+    // 20 -> 24: +SendRhs, +SendStmt, +SendTarget, +StepStmt — a workflow
+    // `send` / `step` is refused on every backend until its workflow emitter
+    // renders the step (#6231, open), and showcase.ddd must generate on all
+    // five; the language half is covered by test/ir/workflow-send.test.ts.
+    max: 24,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

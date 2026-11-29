@@ -554,6 +554,42 @@ ${opts.ctxTest ?? ""}
 ${opts.e2e ?? ""}
 }`;
 
+/** Two contexts: `Ordering`'s workflow `Place` sends `body` from its create;
+ *  `Billing` is hosted by the same deployable, or by its own when `remote`. */
+const sendModel = (body: string, remote = false): string => `
+system S {
+  subdomain M {
+    context Ordering {
+      command Reserve { qty: int }
+      command Release { qty: int }
+      command Audit { qty: int }
+      error OutOfStock { left: int }
+      payload Reserved { left: int }
+      commandHandler ReserveHandler(cmd: Reserve): Reserved or OutOfStock {
+        return Reserved { left: cmd.qty }
+      }
+      commandHandler ReleaseHandler(cmd: Release) { }
+      commandHandler AuditOne(cmd: Audit) { }
+      commandHandler AuditTwo(cmd: Audit) { }
+      workflow Place {
+        n: int
+        create(qty: int) {
+          ${body}
+        }
+      }
+    }
+    context Billing {
+      command Charge { amount: int }
+      commandHandler ChargeHandler(cmd: Charge) { }
+    }
+  }
+  storage pg { type: postgres }
+  resource os { for: Ordering, kind: state, use: pg }
+  resource bs { for: Billing, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Ordering${remote ? "" : ", Billing"}], dataSources: [os${remote ? "" : ", bs"}], port: 3000 }
+  ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001 }" : ""}
+}`;
+
 const FIRING_FIXTURES: Record<string, string> = {
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
   // a FIELD READ to name a key.  A bare let-bound name supplies none — and in
@@ -5245,6 +5281,23 @@ system S {
     workflow W {
       create(n: string) { let batch = Orders.all(Nope()) }
     }`),
+  // A workflow `send` / `step` (D-WORKFLOW-STEPS).  Each fixture is the
+  // `sendModel` system with one defect in the create body or the topology.
+  "loom.workflow-send-handler": sendModel(`step a { send Audit { qty: 1 } } final`),
+  "loom.workflow-send-outbox-unsupported": sendModel(`send Billing.Charge { amount: 1 }`, true),
+  "loom.workflow-send-placement": sendModel(`send Release { qty: 1 }`).replace(
+    "commandHandler ReleaseHandler(cmd: Release) { }",
+    "commandHandler ReleaseHandler(cmd: Release) { send Audit { qty: 1 } }",
+  ),
+  "loom.workflow-send-record": sendModel(`step a { send Nope { } } final`),
+  "loom.workflow-send-result-unmatched": sendModel(
+    `step a { let r = send Reserve { qty: 1 } } final`,
+  ),
+  "loom.workflow-step-cross-storage": sendModel(
+    `step bill { send Billing.Charge { amount: 1 } } final`,
+    true,
+  ),
+  "loom.workflow-step-undo-required": sendModel(`step a { send Release { qty: 1 } }`),
   // The read twin: the create reads state the workflow keeps no row for.
   "loom.workflow-uncorrelated-state-read":
     repoOnly(`    aggregate Order with crudish { name: string }

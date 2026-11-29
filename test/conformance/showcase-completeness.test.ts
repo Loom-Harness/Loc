@@ -74,6 +74,15 @@ const UNION_SUPERTYPES = new Set<string>([...abstractSupertypes(), ...REFERENCE_
  * as the first guard runs reveal genuinely uncoverable kinds.
  */
 const ALLOWLIST = new Set<string>([
+  // A workflow `send` / `step` (D-WORKFLOW-STEPS) is refused on every backend
+  // (`loom.target-unsupported#workflow-send-unrendered`) until each workflow
+  // emitter renders it, and showcase.ddd must generate on all five.  The
+  // language half is covered by test/ir/workflow-send.test.ts and the firing
+  // census; the entries leave when the backends render the step.
+  "SendRhs",
+  "SendStmt",
+  "SendTarget",
+  "StepStmt",
   // No stdlib macro declares an `int` parameter, and macros cannot be defined
   // in `.ddd` source — so this macro-argument kind is unreachable from ANY
   // `.ddd` fixture.  Unreachable by construction, not a coverage gap.

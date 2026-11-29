@@ -107,6 +107,14 @@ export {
   readLadder,
   readLadderGates,
 } from "./gate-ladder.js";
+export {
+  type HandlerHatch,
+  type HatchContextSurface,
+  type HatchGateIR,
+  type HatchRequest,
+  type HatchStep,
+  handlerHatch,
+} from "./handler-hatch.js";
 export { lookupOp } from "./operation-lookup.js";
 export {
   assignsFoldKey,
@@ -211,6 +219,20 @@ export {
   observableWorkflows,
   stateRowWorkflows,
 } from "./workflow-sets.js";
+export {
+  type SendDelivery,
+  type SendIR,
+  type StepBlockIR,
+  type StepMode,
+  type StoreReason,
+  sendDelivery,
+  sendPrincipal,
+  sendsIn,
+  stepStores,
+  stepsNeedingCompensation,
+  type WorkflowStep,
+  workflowSteps,
+} from "./workflow-steps.js";
 export {
   esStarterSharesEvent,
   type SubscriptionHandler,
