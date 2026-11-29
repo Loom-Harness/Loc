@@ -69,7 +69,8 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //   isolation   a call to `resolveWorkflowIsolation` — the per-backend choice
 //               of when a dataSource's `isolationLevel:` applies — or a read
 //               of a body's `.isolation` in a generator or a platform
-//               package — a backend resolving a body's level itself.
+//               package (by property, element or destructuring) — a backend
+//               resolving a body's level itself.
 //               → use `bodyIsolation`.
 //   implicit-tx a `||` over `.transactional` and a `bodyWriteScopeGuards(…)`
 //               or `commandCreateEntryResult(…)` call — a body that runs in a
@@ -849,9 +850,15 @@ function scan(file: string): Violation[] {
       out.push({ rule: "isolation", where: at(n), text: n.getText(sf) });
     }
     if (
-      ts.isPropertyAccessExpression(n) &&
-      n.name.text === "isolation" &&
-      (rel.startsWith("src/generator/") || rel.startsWith("src/platform/"))
+      (rel.startsWith("src/generator/") || rel.startsWith("src/platform/")) &&
+      ((ts.isPropertyAccessExpression(n) && n.name.text === "isolation") ||
+        (ts.isElementAccessExpression(n) &&
+          ts.isStringLiteralLike(n.argumentExpression) &&
+          n.argumentExpression.text === "isolation") ||
+        // A destructured read (`const { isolation } = body`) is the same read.
+        (ts.isBindingElement(n) &&
+          ts.isObjectBindingPattern(n.parent) &&
+          (n.propertyName ?? n.name).getText(sf) === "isolation"))
     ) {
       out.push({ rule: "isolation", where: at(n), text: n.getText(sf) });
     }

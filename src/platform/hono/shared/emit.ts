@@ -937,6 +937,9 @@ export function generateTypeScriptForContexts(
   const sourcemap = options.sourcemap;
   const out = new TsOutputMap("platform/hono/shared/emit");
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
+  // A hand-written handler's plan reads the host to decide whether the caller
+  // is on its `ctx`.
+  const hatchHost = { deployable: system.deployable, sys: system.sys };
   // OIDC turnkey auth (D-AUTH-OIDC): present when the system declares an
   // `auth { oidc { … } }` block AND this deployable opts in.  Drives the
   // generated verifier + `/auth/*` handshake + the `jose` dep, replacing
@@ -1235,7 +1238,7 @@ export function generateTypeScriptForContexts(
       contexts,
       resourceSourceTypes,
       usingMikro,
-      authRequired,
+      hatchHost,
     );
     if (!dispatch) continue;
     out.set(dispatch.path, dispatch.content);
@@ -1257,7 +1260,7 @@ export function generateTypeScriptForContexts(
       contexts,
       resourceSourceTypes,
       usingMikro,
-      authRequired,
+      hatchHost,
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);
@@ -1398,7 +1401,7 @@ export function generateTypeScriptForContexts(
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
-    emitExternHandlerImpls(ctx, out, authRequired);
+    emitExternHandlerImpls(ctx, out, hatchHost);
     for (const agg of ctx.aggregates) {
       // A TPH abstract base owns the shared table (emitted in db/schema.ts)
       // but is never instantiated — no domain module, repository, routes, or

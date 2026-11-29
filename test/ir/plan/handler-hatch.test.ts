@@ -6,7 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import { handlerHatch } from "../../../src/ir/plan/index.js";
+import { type HatchHost, handlerHatch } from "../../../src/ir/plan/index.js";
+import type { DeployableIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const SRC = `
@@ -39,12 +40,12 @@ async function load() {
 describe("handlerHatch", () => {
   it("is undefined for a handler with a DSL body", async () => {
     const { ctx, cmd } = await load();
-    expect(handlerHatch(cmd("Touch"), ctx)).toBeUndefined();
+    expect(handlerHatch(cmd("Touch"), ctx, undefined)).toBeUndefined();
   });
 
   it("a hand-written command handler: gates, then its unit of work, the call, commit, events", async () => {
     const { ctx, cmd } = await load();
-    const hatch = handlerHatch(cmd("PlaceOrder"), ctx)!;
+    const hatch = handlerHatch(cmd("PlaceOrder"), ctx, undefined)!;
     expect(hatch.owner).toBe("C.PlaceOrder");
     expect(hatch.role).toBe("command");
     expect(hatch.steps.map((s) => s.kind)).toEqual([
@@ -57,7 +58,7 @@ describe("handlerHatch", () => {
     expect(hatch.steps[0]).toEqual({ kind: "gates", gates: [] });
     expect(hatch.steps[1]).toEqual({
       kind: "unit-of-work",
-      isolation: { holdsTransaction: true },
+      transaction: { holdsTransaction: true },
     });
     expect(hatch.unimplemented).toEqual({ status: 501 });
     expect(hatch.record?.record).toBe("Place");
@@ -66,7 +67,7 @@ describe("handlerHatch", () => {
 
   it("a handler declaring plain parameters receives them as one object", async () => {
     const { ctx, cmd } = await load();
-    const hatch = handlerHatch(cmd("Bump"), ctx)!;
+    const hatch = handlerHatch(cmd("Bump"), ctx, undefined)!;
     expect(hatch.request.kind).toBe("params");
     expect(hatch.request.kind === "params" && hatch.request.params.map((p) => p.name)).toEqual([
       "n",
@@ -76,20 +77,33 @@ describe("handlerHatch", () => {
 
   it("a hand-written query handler holds no transaction", async () => {
     const { ctx, qry } = await load();
-    const hatch = handlerHatch(qry("GetQuote"), ctx)!;
+    const hatch = handlerHatch(qry("GetQuote"), ctx, undefined)!;
     expect(hatch.role).toBe("query");
     expect(hatch.steps[1]).toEqual({
       kind: "unit-of-work",
-      isolation: { holdsTransaction: false },
+      transaction: { holdsTransaction: false },
     });
   });
 
-  it("ctx reaches the context's own repositories, its own events and the caller", async () => {
+  it("ctx reaches the context's own repositories and its own events", async () => {
     const { ctx, cmd } = await load();
-    expect(handlerHatch(cmd("PlaceOrder"), ctx)!.ctx).toEqual({
+    expect(handlerHatch(cmd("PlaceOrder"), ctx, undefined)!.ctx).toEqual({
       repositories: [{ repoName: "Orders", aggName: "Order" }],
       events: ["Placed"],
-      principal: true,
+      principal: false,
     });
+  });
+
+  it("the caller is on ctx exactly when the hosting deployable requires sign-in", async () => {
+    const { ctx, cmd } = await load();
+    const h = cmd("PlaceOrder");
+    const user = {} as NonNullable<SystemIR["user"]>;
+    const host = (required: boolean, withUser: boolean): HatchHost => ({
+      deployable: { auth: { required } } as unknown as DeployableIR,
+      sys: { user: withUser ? user : undefined },
+    });
+    expect(handlerHatch(h, ctx, host(true, true))!.ctx.principal).toBe(true);
+    expect(handlerHatch(h, ctx, host(true, false))!.ctx.principal).toBe(false);
+    expect(handlerHatch(h, ctx, host(false, true))!.ctx.principal).toBe(false);
   });
 });

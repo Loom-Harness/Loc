@@ -194,7 +194,7 @@ export interface EntrySurfaceArgs {
 /** The deployable requires sign-in: every backend installs its authentication
  *  middleware exactly when it is `auth: required` and the system declares a
  *  `user`. */
-function requiresSignIn(d: DeployableIR, sys: Pick<SystemIR, "user">): boolean {
+export function requiresSignIn(d: DeployableIR, sys: Pick<SystemIR, "user">): boolean {
   return !!(d.auth?.required && sys.user);
 }
 

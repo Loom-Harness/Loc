@@ -37,13 +37,11 @@ export interface HatchWrapperEnv {
   /** Whether the handler declares a return type (the call's value is answered). */
   readonly hasReturn: boolean;
   readonly usingMikro: boolean;
-  /** Whether the route binds a principal, so `currentUser` is on `ctx`. */
-  readonly hasUser: boolean;
 }
 
 /** The wrapper's statements at route-body indent (4), ending with the answer.
  *  `db`, `events`, the request locals and (with a user) `currentUser` are in
- *  scope; the route and the `dispatch<Record>` entry both host it. */
+ *  scope (the caller exactly when the plan puts it on `ctx`); the route and the `dispatch<Record>` entry both host it. */
 export function renderHatchWrapper(
   hatch: HandlerHatch,
   ctx: BoundedContextIR,
@@ -60,8 +58,7 @@ export function renderHatchWrapper(
         break;
       }
       case "unit-of-work": {
-        const { isolation } = step;
-        inTx = isolation.holdsTransaction;
+        inTx = step.transaction.holdsTransaction;
         out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
         if (inTx) out.push(`    const __deferred = deferredDispatcher(events);`);
         break;
@@ -128,7 +125,7 @@ function callLines(
     `${pad}    emit: (event) => {`,
     `${pad}      workflowEvents.push(event);`,
     `${pad}    },`,
-    ...(env.hasUser ? [`${pad}    currentUser,`] : []),
+    ...(hatch.ctx.principal ? [`${pad}    currentUser,`] : []),
     `${pad}  });`,
   ];
   return [
@@ -152,8 +149,8 @@ export function renderHatchContract(
   h: Handler,
   hatch: HandlerHatch,
   ctx: BoundedContextIR,
-  hasUser: boolean,
 ): { decl: string; requestType: string } {
+  const hasUser = hatch.ctx.principal;
   const repos = hatch.ctx.repositories.map(
     (r) =>
       `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(tsNamed(`~/db/repositories/${DOMAIN_NAMES.ts.stem(r.aggName)}-repository`, `${r.aggName}Repository`))}`,

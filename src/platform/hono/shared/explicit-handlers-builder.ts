@@ -2,7 +2,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
-import { handlerHatch } from "../../../ir/plan/handler-hatch.js";
+import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
   handlerNeedsCurrentUser,
@@ -381,8 +381,9 @@ function emitRouteHandler(
   usingMikro: boolean,
   /** Receives the `dispatch<Record>` entry this handler's body becomes. */
   dispatchSink: DispatchBlock[] = [],
-  /** The deployable requires auth (a `user` is declared): a hand-written handler's `ctx` carries `currentUser`. */
-  hasUser = false,
+  /** The hosting deployable: the hand-written handler's plan reads it to
+   *  decide whether the caller is on `ctx`. */
+  hatchHost: HatchHost | undefined = undefined,
 ): string[] {
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
@@ -566,13 +567,12 @@ function emitRouteHandler(
   // the return shape, so it serialises as-is.  The one catcher of a declared
   // record is that record's `dispatch<Record>` entry, and the route calls it.
   if (h.extern) {
-    const hatch = handlerHatch(h, ctx)!;
+    const hatch = handlerHatch(h, ctx, hatchHost)!;
     const wrapper = renderHatchWrapper(hatch, ctx, {
       implFn: externImplRef(h.name),
       paramExprs,
       hasReturn,
       usingMikro,
-      hasUser,
     });
     const only = materialised.length === 1 ? materialised[0] : undefined;
     const record = only?.kind === "record" ? h.params[0]!.type : undefined;
@@ -591,7 +591,7 @@ function emitRouteHandler(
         out.push(`    return httpCtx.body(null, 204);`);
       }
     } else {
-      if (hasUser) {
+      if (hatch.ctx.principal) {
         out.push(
           `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
         );
@@ -974,8 +974,9 @@ export function buildExplicitRoutesFile(
   /** `persistence: mikroorm` — the router's `db` is an `EntityManager`, whose
    *  transaction seam is `transactional`, not drizzle's `transaction`. */
   usingMikro = false,
-  /** The deployable requires auth (a `user` is declared): a hand-written handler's `ctx` carries `currentUser`. */
-  hasUser = false,
+  /** The hosting deployable: the hand-written handler's plan reads it to
+   *  decide whether the caller is on `ctx`. */
+  hatchHost: HatchHost | undefined = undefined,
 ): string | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
   const routeBlocks: string[][] = [];
@@ -1062,7 +1063,7 @@ export function buildExplicitRoutesFile(
         );
       }
     }
-    routeBlocks.push(emitRouteHandler(apiName, r, h, ctx, usingMikro, dispatchBlocks, hasUser));
+    routeBlocks.push(emitRouteHandler(apiName, r, h, ctx, usingMikro, dispatchBlocks, hatchHost));
   }
   if (routeBlocks.length === 0) return undefined;
 
@@ -1337,7 +1338,7 @@ function dispatchedHandlers(ctx: EnrichedBoundedContextIR): Handler[] {
 function contextDispatchBlocks(
   ctx: EnrichedBoundedContextIR,
   usingMikro: boolean,
-  hasUser: boolean,
+  hatchHost: HatchHost | undefined,
 ): { handler: Handler; block: DispatchBlock }[] {
   return dispatchedHandlers(ctx).map((h) => {
     const sink: DispatchBlock[] = [];
@@ -1355,7 +1356,7 @@ function contextDispatchBlocks(
       ctx,
       usingMikro,
       sink,
-      hasUser,
+      hatchHost,
     );
     const block = sink[0];
     if (sink.length !== 1 || block?.record !== dispatchedRecord(ctx, h.name)?.record) {
@@ -1373,9 +1374,9 @@ export function buildContextDispatchFile(
   contexts: readonly EnrichedBoundedContextIR[],
   resourceSourceTypes: Map<string, string>,
   usingMikro: boolean,
-  hasUser = false,
+  hatchHost: HatchHost | undefined = undefined,
 ): { path: string; content: string; entries: DispatchBlock[] } | undefined {
-  const blocks = contextDispatchBlocks(ctx, usingMikro, hasUser);
+  const blocks = contextDispatchBlocks(ctx, usingMikro, hatchHost);
   if (blocks.length === 0) return undefined;
   const resourceHelperByModule = new Map<string, Set<string>>();
   const apiHelpers = new Set<string>();
@@ -1614,11 +1615,11 @@ function handlerBodyImports(
 function renderExternHandlerImpl(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
-  hasUser: boolean,
+  hatchHost: HatchHost | undefined,
 ): string {
   const fn = externImplFn(h.name);
-  const hatch = handlerHatch(h, ctx)!;
-  const contract = renderHatchContract(h, hatch, ctx, hasUser);
+  const hatch = handlerHatch(h, ctx, hatchHost)!;
+  const contract = renderHatchContract(h, hatch, ctx);
   const ret = h.returnType ? renderTsType(h.returnType) : "void";
   const sig = `export async function ${fn}(request: ${contract.requestType}, ctx: ${hatchCtxName(h)}): Promise<${ret}>`;
   const kind = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR)
@@ -1670,13 +1671,13 @@ ${sig} {
 export function emitExternHandlerImpls(
   ctx: EnrichedBoundedContextIR,
   out: Map<string, string>,
-  hasUser = false,
+  hatchHost: HatchHost | undefined = undefined,
 ): void {
   for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
     if (!h.extern) continue;
     out.set(
       externImplFilePath(h.name),
-      hatchStub(renderExternHandlerImpl(h, ctx, hasUser), `${ctx.name}.${h.name}`),
+      hatchStub(renderExternHandlerImpl(h, ctx, hatchHost), `${ctx.name}.${h.name}`),
     );
   }
 }

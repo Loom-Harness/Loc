@@ -114,7 +114,7 @@ describe("node hand-written handler wrapper", () => {
     const { model } = await parseString(SRC, { validate: false });
     const ctx = enrichLoomModel(lowerModel(model)).systems[0]!.subdomains[0]!.contexts[0]!;
     const h = ctx.commandHandlers.find((x) => x.name === "PlaceOrder")!;
-    const hatch = handlerHatch(h, ctx)!;
+    const hatch = handlerHatch(h, ctx, undefined)!;
     const gate: HatchGateIR = {
       kind: "requires",
       expr: { kind: "literal", lit: "bool", value: "false" },
@@ -129,7 +129,6 @@ describe("node hand-written handler wrapper", () => {
       paramExprs: new Map([["cmd", "cmd"]]),
       hasReturn: true,
       usingMikro: false,
-      hasUser: false,
     });
     const text = spellMarkers(lines.join("\n"));
     const gateAt = text.indexOf('throw new ForbiddenError("Forbidden: role check")');
@@ -144,7 +143,6 @@ describe("node hand-written handler wrapper", () => {
       paramExprs: new Map([["cmd", "cmd"]]),
       hasReturn: true,
       usingMikro: false,
-      hasUser: false,
     }).join("\n");
     expect(plain).not.toContain("ForbiddenError");
   });
