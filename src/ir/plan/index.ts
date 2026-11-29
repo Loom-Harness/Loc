@@ -107,6 +107,14 @@ export {
   readLadder,
   readLadderGates,
 } from "./gate-ladder.js";
+export {
+  type HandlerHatch,
+  type HatchContextSurface,
+  type HatchGateIR,
+  type HatchRequest,
+  type HatchStep,
+  handlerHatch,
+} from "./handler-hatch.js";
 export { lookupOp } from "./operation-lookup.js";
 export {
   assignsFoldKey,
