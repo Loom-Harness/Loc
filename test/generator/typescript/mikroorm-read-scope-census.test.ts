@@ -1,5 +1,6 @@
-// The node/MikroORM read paths take every read restriction from ONE IR fact —
-// `readScopeFor` (`src/ir/enrich/read-scope.ts`) — and declare it ONCE, on the
+// The node/MikroORM read paths take every read restriction from ONE plan fact —
+// the row scope, per restriction (`rowScopeRestrictions`,
+// `src/ir/plan/row-scope.ts`) — and declare it ONCE, on the
 // entity schemas, as named default filters (`mikroorm-schema-filters.ts`).
 // MikroORM then applies it to every `find` / `findOne` / `count` /
 // `nativeUpdate` / `nativeDelete`, and scopes a TPH concrete's queries to its
@@ -7,9 +8,13 @@
 // The guarantee that none does — and that none forgets one — is a census:
 //
 //   1. SOURCE census — no MikroORM emitter reads the raw `contextFilters*`
-//      arrays, calls `readScopeFor`, or spells a `{ kind: … }` conjunct, except
-//      the one schema-filter renderer; `discriminatorValue` is read only where
-//      a discriminator is DECLARED or STAMPED (the map, the insert payload).
+//      arrays, derives the read scope outside the plan fact (`readScopeFor` —
+//      the rule `test/system/row-scope-census.test.ts` holds over every
+//      emitter), renders the per-restriction list, or spells a `{ kind: … }`
+//      conjunct, except the one schema-filter renderer; `discriminatorValue`
+//      is read only where a discriminator is DECLARED or STAMPED (the map, the
+//      insert payload).  A read site that needs the `kind` it is scoped by
+//      takes `rowScopeDiscriminator` from the plan fact.
 //   2. EMISSION census — over fixtures that exercise TPH, TPC, embedded,
 //      tenancy, `ignoring` and a TPH-sourced projection, no generated read or
 //      native write names `kind`, the tenant scope or the soft-delete scope, and a TPH
@@ -54,8 +59,12 @@ const RENDERER = `${EMIT}/mikroorm-schema-filters.ts`;
 const FORBIDDEN: { what: string; re: RegExp; allow?: readonly string[] }[] = [
   { what: "a raw read of the filter arrays", re: /\.contextFilter(s|Origins|Refs)\b/ },
   {
-    what: "a second derivation of the read scope",
-    re: /\b(readScopeFor|allContextFilterEntries)\s*\(/,
+    what: "a derivation of the read scope outside the row-scope plan fact",
+    re: /\breadScopeFor\s*\(/,
+  },
+  {
+    what: "a second rendering of the per-restriction read scope",
+    re: /\b(rowScopeRestrictions|allContextFilterEntries)\s*\(/,
     // The projection routes file is shared with the drizzle arm, which spells
     // its scope in SQL; its mikro arm is covered by the emission census.
     allow: [RENDERER, PROJECTION_ROUTES],

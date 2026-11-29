@@ -6,8 +6,8 @@
 // findById / findManyByIds / findQueryMethod live in
 // repository-find-builder.ts.
 
-import { readDiscriminator, readScopeFor } from "../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { rowScopeDiscriminator } from "../../ir/plan/row-scope.js";
 import type {
   BoundedContextIR,
   EnrichedAggregateIR,
@@ -384,7 +384,7 @@ function rootEntries(
   // concrete it is (null for non-TPH aggregates → entry omitted).  The value is
   // the read-scope discriminator, so a row is stamped with exactly the `kind`
   // every read of it is scoped by.
-  const kind = readDiscriminator(readScopeFor(agg, ctx.aggregates));
+  const kind = rowScopeDiscriminator(agg, ctx.aggregates);
   return [
     { fieldName: "id", expr: `${varExpr}.id as string` },
     ...(kind ? [{ fieldName: "kind", expr: JSON.stringify(kind) }] : []),

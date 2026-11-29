@@ -7,10 +7,11 @@
 // differently is a row one of them leaks.  Two rules, over every file under
 // `src/generator/` and `src/platform/`:
 //
-//   composer — a call of `readScopeFor(…)`: the per-restriction list a backend
-//              ANDs together itself.  The backends' readers swap onto
-//              `rowScope` one packet at a time; each reader still on it is a
-//              DEFERRED waiver that expires.
+//   composer — a call of `readScopeFor(…)`: the read restrictions derived
+//              outside the plan fact.  A reader that needs them one at a time
+//              takes `rowScopeRestrictions` / `rowScopeDiscriminator` from the
+//              plan fact instead.  The backends' readers swap one packet at a
+//              time; each reader still on it is a DEFERRED waiver that expires.
 //   inputs   — a read of the composition's inputs (`policyRowRules`,
 //              `policyReadLevels`, `policyWriteLevels`, `policyDenies`,
 //              `tenancyFloor`).  No waiver: an emitter has no business with
@@ -37,16 +38,12 @@ const MAX_DEFERRAL_DAYS = 180;
 type Waiver = { deferred: string; reviewUntil: string };
 
 const swap = (backend: string): Waiver => ({
-  deferred: `the ${backend} row-scope packet (#6360) renders \`rowScope\` here instead of composing the read restrictions itself`,
+  deferred: `the ${backend} row-scope packet (#6360) reads \`rowScope\` / \`rowScopeRestrictions\` here instead of deriving the read restrictions itself`,
   reviewUntil: "2027-02-28",
 });
 
 /** `file` → its waiver for the `composer` rule. */
 const WAIVERS: Readonly<Record<string, Waiver>> = {
-  "src/generator/typescript/repository-find-predicate.ts": swap("node"),
-  "src/generator/typescript/repository-save-builder.ts": swap("node"),
-  "src/generator/typescript/emit/mikroorm-schema-filters.ts": swap("node"),
-  "src/platform/hono/shared/projection-query-routes-builder.ts": swap("node"),
   "src/generator/dotnet/emit/dapper-scope.ts": swap(".NET"),
   "src/generator/dotnet/emit/efcore.ts": swap(".NET"),
   "src/generator/java/capability-filter.ts": swap("Java"),
@@ -56,7 +53,7 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
 };
 
 /** The waiver count may only fall: a swap deletes its waiver and lowers this. */
-const WAIVER_CEILING = 10;
+const WAIVER_CEILING = 6;
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -99,7 +96,7 @@ describe("row-scope census: emitters render rowScope, never compose it", () => {
     const offenders = FILES.filter((f) => COMPOSER.test(code(f)) && !Object.hasOwn(WAIVERS, f));
     expect(
       offenders,
-      "render `composeRowScope(rowScope(…))` (src/ir/plan/row-scope.ts) instead of composing the read restrictions",
+      "render `composeRowScope(rowScope(…))` or `rowScopeRestrictions(…)` (src/ir/plan/row-scope.ts) instead of deriving the read restrictions",
     ).toEqual([]);
   });
 
