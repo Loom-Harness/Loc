@@ -42,6 +42,47 @@
 // where a pack puts the id on a wrapper, the probe reaches the input inside it.
 
 /** Seed one provider and one policy over the api; returns the policy as stored. */
+/** A policy create body: every field set, `region` included unless the caller
+ *  overrides it. */
+function policyBody(providerId, overrides = {}) {
+  return {
+    holder: "Ada",
+    region: "North",
+    priority: 3,
+    rate: 1.5,
+    premium: "120.00",
+    active: true,
+    startsOn: "2026-01-02",
+    reviewAt: "2026-03-04T05:06:00Z",
+    schedule: null,
+    usage: "Commercial",
+    provider: providerId,
+    backup: null,
+    limit: { amount: "5000.00", note: "cap" },
+    vehicle: null,
+    tags: ["a", "b"],
+    perils: ["Fire"],
+    alternates: [],
+    riders: [{ code: "R1", premium: 2.5, peril: "Flood", insurer: providerId, waived: true }],
+    ...overrides,
+  };
+}
+
+/** A policy whose optional `region` is absent, for the detail-page check. */
+export async function seedPolicyWithoutRegion(base) {
+  const post = async (path, body) => {
+    const r = await fetch(`${base}/api${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(`seed failed: POST ${path} → ${r.status} ${await r.text()}`);
+    return r.json();
+  };
+  const provider = await post("/providers", { name: "Absent Region Towing" });
+  return (await post("/policies", policyBody(provider.id, { region: null }))).id;
+}
+
 export async function seedFormSpec(base) {
   const post = async (path, body) => {
     const r = await fetch(`${base}/api${path}`, {
@@ -59,26 +100,7 @@ export async function seedFormSpec(base) {
   for (let i = 2; i <= 25; i++) {
     lastProvider = await post("/providers", { name: `Provider ${String(i).padStart(2, "0")}` });
   }
-  const created = await post("/policies", {
-    holder: "Ada",
-    region: "North",
-    priority: 3,
-    rate: 1.5,
-    premium: "120.00",
-    active: true,
-    startsOn: "2026-01-02",
-    reviewAt: "2026-03-04T05:06:00Z",
-    schedule: null,
-    usage: "Commercial",
-    provider: provider.id,
-    backup: null,
-    limit: { amount: "5000.00", note: "cap" },
-    vehicle: null,
-    tags: ["a", "b"],
-    perils: ["Fire"],
-    alternates: [],
-    riders: [{ code: "R1", premium: 2.5, peril: "Flood", insurer: provider.id, waived: true }],
-  });
+  const created = await post("/policies", policyBody(provider.id));
   return { ...(await readPolicy(base, created.id)), lastProviderId: lastProvider.id };
 }
 
@@ -217,6 +239,23 @@ export function judgeStaysOnRecord(page, id) {
   return path === `/policies/${id}`
     ? []
     : [`after the update the page left the record: ${path}`];
+}
+
+/** An absent optional field shows as empty text on the detail page, never as
+ *  the word `undefined` or `null` (`region` was cleared by the update).  The
+ *  page is reloaded so it shows the stored record. */
+export async function judgeAbsentShowsEmpty(page, origin, id) {
+  await page.goto(`${origin}/policies/${id}`);
+  const cell = page.locator('[data-testid="policies-detail-region"]').first();
+  const text = await cell
+    // An empty cell has no size, so it is never "visible": wait for it to exist.
+    .waitFor({ state: "attached", timeout: 20000 })
+    .then(() => cell.textContent())
+    .catch(() => null);
+  if (text === null) return ["absent optional: the detail page shows no region row"];
+  return /\b(?:undefined|null|None)\b/.test(text)
+    ? [`absent optional: the cleared region shows as ${JSON.stringify(text)}`]
+    : [];
 }
 
 /** A fresh create form shows no field error before the user touched anything. */

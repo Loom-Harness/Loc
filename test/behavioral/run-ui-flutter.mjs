@@ -60,6 +60,7 @@ import {
   storedTally,
   judgeUntouchedTally,
   listRows,
+  seedPolicyWithoutRegion,
 } from "./form-spec-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE, moneyCompareExpected } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE, sortOrderExpected } from "./sort-order-ui.mjs";
@@ -263,6 +264,23 @@ const FORM_SPEC_PROBES = [
       const body = bodies[0] ? JSON.parse(bodies[0]) : undefined;
       const why = judgePrefill(shown, body, row);
       if (why.length) throw new Error(why.join("; "));
+    },
+  },
+  {
+    // An absent optional field shows as empty text on the detail page, never
+    // as the word `null` (Dart interpolates a null as "null").
+    name: "an absent optional field shows as empty text on the detail page",
+    route: "#/policies",
+    expect: [],
+    api: "",
+    async drive(page, origin) {
+      const id = await seedPolicyWithoutRegion(origin);
+      await page.goto(`${origin}/#/policies/${id}`);
+      const text = await waitForText(page, ["Region", "Absent Region Towing"], "the policy detail page");
+      if (/\bnull\b/.test(text)) {
+        const at = text.search(/\bnull\b/);
+        throw new Error(`an absent optional field reads as "null": …${JSON.stringify(text.slice(Math.max(0, at - 120), at + 40))}`);
+      }
     },
   },
   {

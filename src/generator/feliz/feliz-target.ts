@@ -32,7 +32,12 @@ import {
 import { opGateFor } from "../_walker/op-gate.js";
 import { emitActionThen } from "../_walker/primitives/controls.js";
 import { namedArgValue, stringNamed } from "../_walker/shared/args.js";
-import type { RenderPosition, StateRef, WalkerTarget } from "../_walker/target.js";
+import type {
+  InterpolationAbsence,
+  RenderPosition,
+  StateRef,
+  WalkerTarget,
+} from "../_walker/target.js";
 import { emitExpr, provenanceLineageRead, type WalkContext, walk } from "../_walker/walker-core.js";
 import type { WalkerHome } from "../_walker/walker-model.js";
 import { opActionGate } from "./auth-gate.js";
@@ -1309,8 +1314,15 @@ export const felizTarget: WalkerTarget = {
   // call site knows is already a `string` (a string literal, a Yes/No ternary
   // of string literals) skips the redundant wrap.  A field read keeps the cast
   // until scaffold accessors carry real types (see `provableStringType`).
-  renderInterpolation: (js: string, exprType?: TypeIR) =>
-    isStringType(exprType) ? `Html.text (${js})` : `Html.text (string (${js}))`,
+  // An optional value is an F# option: `None` renders as empty text, never
+  // as `string None`.  A read through an optional receiver is already a
+  // `match … | None -> ""`, so only the value's own optionality applies here.
+  renderInterpolation: (js: string, exprType?: TypeIR, absent?: InterpolationAbsence) =>
+    absent === "value"
+      ? `Html.text (${js} |> Option.map string |> Option.defaultValue "")`
+      : isStringType(exprType)
+        ? `Html.text (${js})`
+        : `Html.text (string (${js}))`,
   renderAttrBinding: (name: string, js: string) => `prop.custom("${name}", ${js})`,
   // An F# string literal — how a user-visible string reaching the pack as a
   // VALUE (`localizedNamedValue`, D-I18N-ATTR) is spelled with i18n off.
