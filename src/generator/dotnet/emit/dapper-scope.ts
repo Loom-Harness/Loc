@@ -30,10 +30,10 @@
 
 import {
   type ReadBypass,
-  readDiscriminator,
   readFilterRestrictions,
-  readScopeFor,
-} from "../../../ir/enrich/read-scope.js";
+  rowScopeDiscriminator,
+  rowScopeRestrictions,
+} from "../../../ir/plan/row-scope.js";
 import type { EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import type { DocumentFilterTerm } from "./document-cap-filter.js";
 
@@ -125,8 +125,8 @@ export function buildDapperScope(
   renderSql: (e: ExprIR) => string,
 ): DapperScope {
   const className = `${agg.name}Scope`;
-  const full = readScopeFor(agg, pool);
-  const discriminator = readDiscriminator(full);
+  const full = rowScopeRestrictions(agg, pool);
+  const discriminator = rowScopeDiscriminator(agg, pool);
   const kindLiteralSql = discriminator ? `'${discriminator.replace(/'/g, "''")}'` : "";
   const kindSql = discriminator ? `kind = ${kindLiteralSql}` : null;
 
@@ -157,7 +157,7 @@ export function buildDapperScope(
 
   /** The conjuncts a read carrying `bypass` applies, in application order. */
   const conjuncts = (bypass?: DapperBypass): { sqls: string[]; exprs: ExprIR[] } => {
-    const scope = readScopeFor(agg, pool, { ignoring: asReadBypass(bypass) });
+    const scope = rowScopeRestrictions(agg, pool, { ignoring: asReadBypass(bypass) });
     const filters = readFilterRestrictions(scope);
     return {
       sqls: [...(kindSql ? [kindSql] : []), ...filters.map((r) => rendered.get(r.predicate)!)],
@@ -272,7 +272,7 @@ export function documentReadTerms(
   agg: EnrichedAggregateIR,
   pool: readonly EnrichedAggregateIR[],
 ): DocumentFilterTerm[] {
-  return readFilterRestrictions(readScopeFor(agg, pool)).map((r) =>
+  return readFilterRestrictions(rowScopeRestrictions(agg, pool)).map((r) =>
     r.capability !== undefined
       ? { predicate: r.predicate, capability: r.capability }
       : { predicate: r.predicate },
@@ -285,7 +285,7 @@ export function documentReadRestrictions(
   agg: EnrichedAggregateIR,
   pool: readonly EnrichedAggregateIR[],
 ): { predicate: ExprIR; capability?: string }[] {
-  return readFilterRestrictions(readScopeFor(agg, pool)).map((r) => ({
+  return readFilterRestrictions(rowScopeRestrictions(agg, pool)).map((r) => ({
     predicate: r.predicate,
     ...(r.bypassable && r.capability ? { capability: r.capability } : {}),
   }));

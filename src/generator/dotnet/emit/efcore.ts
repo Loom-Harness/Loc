@@ -1,4 +1,4 @@
-import { readFilterRestrictions, readScopeFor } from "../../../ir/enrich/read-scope.js";
+import { readFilterRestrictions, rowScopeRestrictions } from "../../../ir/plan/row-scope.js";
 import { aggregateTableName, partTableName } from "../../../ir/enrich/storage-names.js";
 import { stateRowWorkflows } from "../../../ir/plan/index.js";
 import type {
@@ -862,13 +862,13 @@ interface HostedQueryFilter {
 }
 
 /** Every named query filter `host`'s entity type registers, from the read
- *  fact (`readScopeFor`): its own restrictions, and for a TPH root each
+ *  fact (`rowScopeRestrictions`): its own restrictions, and for a TPH root each
  *  concrete's own restrictions (`subtypeRestrictions`), type-guarded.  A TPH
  *  concrete registers none — EF accepts a filter on the root entity type only.
  *  The discriminator restriction carries no predicate; EF applies it itself. */
 function hostedQueryFilters(host: AggregateIR, pool: AggPool): HostedQueryFilter[] {
   if (isTphConcrete(host, pool)) return [];
-  const scope = readScopeFor(host, pool);
+  const scope = rowScopeRestrictions(host, pool);
   const ownNames = queryFilterNames(host, pool);
   const own = readFilterRestrictions(scope).map((r): HostedQueryFilter => {
     const index = (host.contextFilters ?? []).indexOf(r.predicate);
