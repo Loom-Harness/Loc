@@ -1303,7 +1303,7 @@ export const felizTarget: WalkerTarget = {
   // honest (the reader saw an empty card) nor safe.  `Html.p` renders through
   // the same Feliz DSL every other text node uses.
   renderNotice: (text: string) =>
-    `Html.p [ prop.className "app-unsupported"; prop.text "${text.replace(/"/g, '\\"')}" ]`,
+    `Html.p [ prop.className "app-unsupported"; prop.text ${fsString(text)} ]`,
   // Child-position interpolation → a text node.  `Html.text` takes a `string`,
   // so a non-string value is coerced with F#'s `string` function; a value the
   // call site knows is already a `string` (a string literal, a Yes/No ternary
