@@ -26,8 +26,13 @@ escaped, and shipped models that used a refused name were rewritten.
   alias the framework import (`from fastapi import Request as
   _fastapi_Request`) and keep the model's name bare, the events module
   included; the .NET units write the BCL or project type `global::` and alias
-  the domain type where a namespace takes its name; the Dapper repositories
-  name their row mapper `Create`, a name no domain type can take.
+  the domain type where a namespace takes its name, and spell a domain type
+  named like a method of the unit's class `global::` where it is a static
+  member's receiver (`All.FromStored(…)` inside a Dapper repository that
+  declares `All`); the Dapper repositories name their row mapper `Create`, a
+  name no domain type can take, and read into the nested row classes `__Row`
+  and `__<Part>Row`; every statement of the .NET `Program.cs` sits in one
+  block, so none of its locals is a top-level local the other units see.
 - Every entry carries one of three categories:
   - **language** — a global the target language binds in every module and
     the emitted code calls: the TypeScript `Promise`, `Record`, `Date`,
@@ -39,8 +44,9 @@ escaped, and shipped models that used a refused name were rewritten.
     module declares beside every event (`DomainEvent` on node, python and
     Java; `DomainEventDispatcher` on node and python;
     `NoopDomainEventDispatcher`, `PostCommitDispatcher` on python); the .NET `Id` member and `Create`
-    factory a type of that name cannot hold, and `WaitForDatabaseAsync`, a
-    top-level function of `Program.cs` every unit sees; the Elixir modules
+    factory a type of that name cannot hold, and `__Row`, the nested row
+    class of every Dapper repository (a binding of the Dapper adapter only);
+    the Elixir modules
     `ProblemDetails`, `<Context>.Dispatch` and `FileRef`.
   - **import-style** — a name an emitter still spells bare where it could
     alias it. Such an entry is parked work: it carries a deferral with a
@@ -50,8 +56,11 @@ escaped, and shipped models that used a refused name were rewritten.
     finalizer aliases the class beside a model type `Decimal`, and the shared
     JavaScript helpers take the spelling from their caller.
 - Each entry breaks the build of every target it lists when the refusal is
-  ignored, and builds on every target it does not list, in all four shapes the
-  proof declares (value object, aggregate, emitted event, enum).
+  ignored, and builds on every target it does not list, in all the shapes the
+  proof declares (value object, aggregate, emitted event, enum, and on .NET an
+  entity part). The .NET backend is built once per persistence adapter (EF
+  Core and Dapper); a binding that names the Dapper adapter is proven on the
+  Dapper build and must build on EF Core.
 - `aggregate User` stays legal (owner ruling 413), not a reserved name: node
   spells the auth principal's `User` type through its import symbol, so a
   unit that also binds the aggregate imports the principal under an alias
@@ -62,8 +71,11 @@ escaped, and shipped models that used a refused name were rewritten.
   language owns them, and their own rules refuse or resolve them.
 - It is complete against the emitters: every simple name they can import,
   annotate with, rely on from the language runtime or declare for their own
-  runtime (`src/generator/_symbols/runtime-names/`) is either in the table or
-  admitted, and every admitted name builds as a domain type on every backend.
+  runtime (`src/generator/_symbols/runtime-names/`, and the methods every .NET
+  repository declares) is either in the table or admitted, and every admitted
+  name builds as a domain type on every backend. A lowercase local of the
+  .NET `Program.cs` is not a candidate: Program.cs keeps its statements in
+  one block, which a fast test pins.
 - This does not touch D-TARGET-RESERVED-NAMES: a member, parameter or enum
   value named like a target KEYWORD is still escaped, never refused.
 - A `context` may not be named `permissions` (owner ruling 373): under the
@@ -78,7 +90,7 @@ emitters' bound names (`test/_helpers/generated-bound-names.ts`) and fails on
 an unclassified or stale name; `test/e2e/reserved-type-names-proof.test.ts`
 (`npm run test:reserved-names-proof`) is the mutation proof per entry and the
 build of every admitted name, and of every entry on the targets it does not
-list, in four shapes; `test/fixtures/corpus/admitted-type-names.ddd`
+list, in every shape, with .NET built on EF Core and on Dapper; `test/fixtures/corpus/admitted-type-names.ddd`
 declares the near-miss names on all five compile legs;
 `test/language/validation/reserved-type-names.test.ts` pins the refusal per
 declaration kind.

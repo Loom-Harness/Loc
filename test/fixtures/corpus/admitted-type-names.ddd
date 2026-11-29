@@ -17,6 +17,12 @@
 //     intrinsics, a money collection sum, exact `decimal` arithmetic and a
 //     wire-boundary refine, beside a field of the model's `Decimal`; the node
 //     finalizer imports the library class under an alias wherever both meet.
+//   - `Row`, `LineRow`, `All` — the Dapper repository's names: it reads rows
+//     into `__Row` and `__<Part>Row` (the part `Line` beside `LineRow`), and
+//     spells a domain type named like one of its methods (`All`) `global::`
+//     where the type receives a static member access.
+//   - `WaitForDatabaseAsync` — a local function of the .NET `Program.cs`,
+//     whose statements sit in one block, so no other unit sees it.
 //
 // The holder carries the common field types (datetime, date, decimal, guid,
 // a list) so each unit imports the framework types it ever does.
@@ -33,6 +39,9 @@ system AdmittedTypeNames {
       valueobject Location { city: string }
       valueobject Token { value: string }
       valueobject Decimal { digits: int }
+      valueobject Row { cells: int }
+      valueobject LineRow { width: int }
+      valueobject All { count: int }
       valueobject Quote {
         amount: money
         cap: money
@@ -55,8 +64,19 @@ system AdmittedTypeNames {
         kernel: Kernel?
         location: Location?
         token: Token?
+        row: Row?
+        lineRow: LineRow?
+        all: All?
+        contains lines: Line[]
+        entity Line { label: string }
       }
       repository Orders for Order { }
+
+      aggregate WaitForDatabaseAsync with crudish {
+        label: string
+        startedAt: datetime
+      }
+      repository Waits for WaitForDatabaseAsync { }
 
       aggregate Queue with crudish {
         label: string
