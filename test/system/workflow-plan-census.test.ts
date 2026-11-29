@@ -3,6 +3,7 @@
 // Gate for D-HANDLER-TX (docs/decisions).
 // Gate for D-PARENT-FIRST (docs/decisions).
 // Gate for D-COMMAND-BUS (docs/decisions).
+// Gate for D-HATCH-CONTRACT (docs/decisions).
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
