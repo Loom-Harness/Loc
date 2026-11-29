@@ -55,7 +55,7 @@ system FileStore {
     expect(read.title).toBe("spec.pdf")
     expect(read.doc).toBe(null)
 
-    let found = api.attachments.getAttachmentByTitle("spec.pdf")
+    let found = api.attachments.getAttachmentByTitle({ title: "spec.pdf" })
     expect(found.title).toBe("spec.pdf")
 
     let listed = api.attachments.all()

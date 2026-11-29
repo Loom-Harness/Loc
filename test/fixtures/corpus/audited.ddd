@@ -95,7 +95,7 @@ system AuditingSystem {
     expect(read.reference).toBe("R1")
     expect(read.status).toBe(3)
     // The declared find over the column the audited create wrote.
-    let byRef = api.ordering.getOrderByReference("R1")
+    let byRef = api.ordering.getOrderByReference({ reference: "R1" })
     expect(byRef.status).toBe(3)
 
     // The LIST route — an ordinary read, and audit writes only on COMMANDS, so
@@ -113,7 +113,7 @@ system AuditingSystem {
     // here; a backend that failed the audit insert fails the delete with it.
     api.orders.destroy(o)
     expect(api.orders.getById(o)).toThrow(404)
-    expect(api.ordering.getOrderByReference("R1")).toThrow(404)
+    expect(api.ordering.getOrderByReference({ reference: "R1" })).toThrow(404)
     let empty = api.orders.all()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
@@ -145,7 +145,7 @@ system AuditingSystem {
     let updated = api.shipments.getById(s)
     expect(updated.code).toBe("SH-3")
     expect(updated.dispatched).toBe(true)
-    let found = api.ordering.getShipmentByCode("SH-3")
+    let found = api.ordering.getShipmentByCode({ code: "SH-3" })
     expect(found.dispatched).toBe(true)
     // The list route on the per-command form: `Shipment` is NOT aggregate-wide
     // audited, so nothing on this read touches `audit_records` at all.
@@ -158,7 +158,7 @@ system AuditingSystem {
     // the one command that removes its own subject.
     api.shipments.destroy(s)
     expect(api.shipments.getById(s)).toThrow(404)
-    expect(api.ordering.getShipmentByCode("SH-3")).toThrow(404)
+    expect(api.ordering.getShipmentByCode({ code: "SH-3" })).toThrow(404)
     let empty = api.shipments.all()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)

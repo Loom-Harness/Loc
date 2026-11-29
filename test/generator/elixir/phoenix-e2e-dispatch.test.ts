@@ -60,7 +60,7 @@ const FIXTURE_SOURCE = `system PhoenixShop {
   }
 
   test e2e "find items by name" against shopBackend {
-    let result = api.store.getItemByName("Gadget")
+    let result = api.store.getItemByName({ name: "Gadget" })
   }
 }
 `;

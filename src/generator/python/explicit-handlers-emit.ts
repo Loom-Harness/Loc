@@ -206,7 +206,9 @@ function renderPyDispatch(h: Handler, rec: PayloadIR, ret: string, usesUser: boo
   return lines(
     `@${pyRef("dataclasses", "dataclass")}(frozen=True)`,
     `class ${rec.name}:`,
-    ...rec.fields.map((f, i) => `    ${fields[i]}: ${renderPyType(f.type)}`),
+    ...(rec.fields.length
+      ? rec.fields.map((f, i) => `    ${fields[i]}: ${renderPyType(f.type)}`)
+      : ["    pass"]),
     "",
     "",
     `async def ${dispatchFn(rec.name)}(${params.join(", ")}) -> ${ret}:`,

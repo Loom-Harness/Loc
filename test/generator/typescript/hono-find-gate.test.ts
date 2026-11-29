@@ -27,13 +27,24 @@ function sys(readClause: string): string {
 `;
 }
 
+/** The route sends its query record to the context's dispatcher, which runs
+ *  the handler body: the gate, then the read.  Returns that body, after
+ *  checking the route mounts the read and hands it the request's user. */
 async function routesFile(readClause: string): Promise<string> {
   const files = await generateSystemFiles(sys(readClause));
-  const path = [...files.keys()].find((k) => k.endsWith("http/api-routes.ts"));
-  expect(path, "api-routes.ts not emitted").toBeDefined();
-  const rf = files.get(path!)!;
-  expect(rf).toContain('path: "/tickets/by_subject",');
-  return rf;
+  const file = (suffix: string): string => {
+    const path = [...files.keys()].find((k) => k.endsWith(suffix));
+    expect(path, `${suffix} not emitted`).toBeDefined();
+    return files.get(path!)!;
+  };
+  const route = file("http/api-routes.ts");
+  expect(route).toContain('path: "/tickets/by_subject",');
+  expect(route).toContain("dispatchGetTicketBySubjectQuery(db, events, query");
+  const dispatch = file("http/tickets-dispatch.ts");
+  if (readClause.includes("currentUser")) {
+    expect(route).toContain('.get("currentUser")');
+  }
+  return dispatch;
 }
 
 describe("Hono single-row read requires gate", () => {
@@ -43,29 +54,30 @@ describe("Hono single-row read requires gate", () => {
       'if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
     const gateIdx = rf.indexOf("throw new ForbiddenError");
-    const queryIdx = rf.indexOf("await tickets.runFindAllByBySubject(s, { limit: 1 })");
+    const queryIdx = rf.indexOf("await tickets.runFindAllByBySubject(query.s, { limit: 1 })");
     expect(gateIdx).toBeGreaterThan(0);
     expect(queryIdx).toBeGreaterThan(gateIdx);
   });
 
   // A routed queryHandler's `requires currentUser…` gate (the one `scaffoldGet`
-  // splices, or a hand-written one) reads `currentUser`, so the route must bind
-  // it from the request context or the project does not type-check.
+  // splices, or a hand-written one) reads `currentUser`, so the route hands the
+  // request's user to the dispatcher, which binds it as the user type before
+  // the gate reads it — or the project does not type-check.
   it("binds currentUser from the request before the gate reads it", async () => {
     const rf = await routesFile('requires currentUser.role == "agent" ');
-    expect(rf).toContain('.get("currentUser")');
+    expect(rf).toContain('const currentUser = __currentUser as import("../auth/user-types").User;');
     expect(rf).toContain(
       'if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
     const gateIdx = rf.indexOf("throw new ForbiddenError");
-    const queryIdx = rf.indexOf("await tickets.runFindAllByBySubject(s, { limit: 1 })");
+    const queryIdx = rf.indexOf("await tickets.runFindAllByBySubject(query.s, { limit: 1 })");
     expect(gateIdx).toBeGreaterThan(0);
     expect(queryIdx).toBeGreaterThan(gateIdx);
   });
 
   it("emits no gate for an ungated read", async () => {
     const rf = await routesFile("");
-    expect(rf).toContain("await tickets.runFindAllByBySubject(s, { limit: 1 })");
+    expect(rf).toContain("await tickets.runFindAllByBySubject(query.s, { limit: 1 })");
     expect(rf).not.toContain("throw new ForbiddenError");
   });
 

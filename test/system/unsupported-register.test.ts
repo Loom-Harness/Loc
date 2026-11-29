@@ -496,8 +496,12 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  row with `Repo.all()` through the aggregate's list read; over a storage
  *  shape whose list read is not paged in SQL it is refused instead.  Drains
  *  with #6349, which completes ruling 299.
+ *
+ *  24 -> 25: `loom.paged-record-unsupported`.  A paged queryHandler taking a
+ *  `command` / `query` record is refused: the paged-run routes bind params
+ *  flat.  Drains with #6644.
  */
-const MAX_OPEN_GAPS = 24;
+const MAX_OPEN_GAPS = 25;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live

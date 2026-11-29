@@ -214,8 +214,18 @@ export function canHandlerName(opName: string, aggName: string): string {
 /** `Can<Op><Agg>Query` — the record a permission query takes (`ship` on
  *  `Order` → `CanShipOrderQuery`), carrying the aggregate's `id`. */
 export function canRecordName(opName: string, aggName: string): string {
-  return `${upperFirst(canHandlerName(opName, aggName))}Query`;
+  return queryRecordName(canHandlerName(opName, aggName));
 }
+
+/** `<Handler>Query` — the record a scaffolded read handler takes
+ *  (`ListOrderByInRegion` → `ListOrderByInRegionQuery`,
+ *  `GetOrderByCode` → `GetOrderByCodeQuery`). */
+export function queryRecordName(handlerName: string): string {
+  return `${upperFirst(handlerName)}Query`;
+}
+
+/** The parameter a scaffolded read handler names its query record by. */
+export const QUERY_PARAM = "query";
 
 /** `/<coll>/{id}/can_<op>` — a permission query's route path. */
 export function canRoutePath(aggName: string, opName: string): string {

@@ -59,7 +59,7 @@ const SYS = `
       expect(api.orders.getById(a)).toThrow(404)
       let left = api.orders.all()
       expect(left.items.length).toBe(1)
-      let open = api.orders.getOrderByStatus("Open")
+      let open = api.orders.getOrderByStatus({ status: "Open" })
       expect(open.code).toBe("B")
     }
   }

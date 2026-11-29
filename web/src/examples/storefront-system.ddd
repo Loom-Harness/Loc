@@ -270,7 +270,7 @@ system StorefrontSystem {
   // route-registration-order bug.
   test e2e "find a customer by its static by_email route" against api {
     let cust = api.customers.create({ name: "Email Lookup", email: "lookup@acme.test" })
-    let found = api.storefront.getCustomerByEmail("lookup@acme.test")
+    let found = api.storefront.getCustomerByEmail({ email: "lookup@acme.test" })
     expect(found.id).toBe(cust.id)
     expect(found.name).toBe("Email Lookup")
 
@@ -286,7 +286,7 @@ system StorefrontSystem {
     // …and the DELETE, on the one customer no wallet or order references.
     api.customers.destroy(cust)
     expect(api.customers.getById(cust)).toThrow(404)
-    expect(api.storefront.getCustomerByEmail("lookup@acme.test")).toThrow(404)
+    expect(api.storefront.getCustomerByEmail({ email: "lookup@acme.test" })).toThrow(404)
     let empty = api.customers.all()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)

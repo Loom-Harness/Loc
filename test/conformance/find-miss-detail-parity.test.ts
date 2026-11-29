@@ -127,11 +127,13 @@ const SITES: Record<string, Site> = {
     raises: ['if (rootRows.length === 0) throw new AggregateNotFoundError("not_found");'],
     forbidden: [SPACE_SPELLING],
   },
+  // The route sends the read's query record to the context's dispatch entry,
+  // which runs the handler body, so the miss is raised there.
   "node `find(C)`": {
     platform: "node",
-    file: "http/ordersApi-routes.ts",
-    anchor: 'path: "/orders/by_status"',
-    end: "app.openapi(",
+    file: "http/c-dispatch.ts",
+    anchor: "export async function dispatchGetOrderByStatusQuery(",
+    end: "\n}",
     raises: ["if (x === null) {", 'throw new AggregateNotFoundError("not_found");'],
     forbidden: [SPACE_SPELLING],
   },
@@ -232,7 +234,7 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
   // service agree, and they agree on the token.
   it("node's repository arm and its route arm spell the one 404 class the one way", async () => {
     const repo = await fileOf("node", "db/repositories/order-repository.ts");
-    const routes = await fileOf("node", "http/ordersApi-routes.ts");
+    const routes = await fileOf("node", "http/c-dispatch.ts");
     expect(repo).toContain('throw new AggregateNotFoundError("not_found");');
     expect(routes).toContain('throw new AggregateNotFoundError("not_found");');
     expect(repo, "node repository spells the token with a space").not.toContain(

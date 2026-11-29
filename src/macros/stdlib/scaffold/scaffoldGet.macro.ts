@@ -5,6 +5,7 @@ import {
   callExpr,
   cloneTypeRef,
   defineMacro,
+  field,
   ifLetStmt,
   letStmt,
   memberAccess,
@@ -12,12 +13,14 @@ import {
   nameRef,
   notFoundStmt,
   param,
+  query,
   queryHandler,
   requiresStmt,
   returnStmt,
   targetFields,
 } from "../../api/index.js";
 import { getHandlerName, getReadSource } from "./_get-shared.js";
+import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
 
 /** Expose a single-row read on the wire — the twin of `scaffoldPaged` for one
  *  row.  The read is a `criterion` (its first match) or a declared `unique (…)`
@@ -103,19 +106,24 @@ export default defineMacro({
     // (`applyHandlerReadGates`), hand-written handlers included.
     const gate = policy?.name ? [requiresStmt(callExpr(policy.name, []))] : [];
 
-    let params: ReturnType<typeof param>[];
+    // The handler takes one query record, `<Handler>Query`, whose fields are
+    // the read's inputs; each reads back as `query.<field>`.
+    const handlerName = getHandlerName(src);
+    const recordName = queryRecordName(handlerName);
+    const fromQuery = (name: string) => memberAccess(nameRef(QUERY_PARAM), name) as Expression;
+    let fields: ReturnType<typeof field>[];
     let read: Statement[];
     if (src.kind === "criterion") {
-      // The criterion's declared params → the handler's, cloned through the
-      // factories so a `Money` / `X id` type keeps its resolved type.
+      // The criterion's declared params → the record's fields, cloned through
+      // the factories so a `Money` / `X id` type keeps its resolved type.
       const critParams = src.criterion.params.filter((p) => p.type != null);
-      params = critParams.map((p) => param(p.name, cloneTypeRef(p.type as TypeRef)));
+      fields = critParams.map((p) => field(p.name, cloneTypeRef(p.type as TypeRef)));
       const lookup = memberAccess(nameRef(repo.name), repoOpVerb("select-one", "criterion"), {
         call: true,
         args: [
           callExpr(
             src.criterion.name,
-            critParams.map((p) => ({ value: nameRef(p.name) as Expression })),
+            critParams.map((p) => ({ value: fromQuery(p.name) })),
           ),
         ],
       });
@@ -125,26 +133,34 @@ export default defineMacro({
         ifLetStmt("x", lookup, [returnStmt(nameRef("x"))], [notFoundStmt(FIND_ABSENT_DETAIL)]),
       ];
     } else {
-      const fields = new Map(targetFields(src.aggregate).map((f) => [f.name, f]));
-      params = src.columns.map((c) => {
-        const f = fields.get(c);
+      const declared = new Map(targetFields(src.aggregate).map((f) => [f.name, f]));
+      fields = src.columns.map((c) => {
+        const f = declared.get(c);
         if (!f || !isProperty(f))
           throw new Error(
             `scaffoldGet(of: ${src.aggName}, key: …): '${c}' is not a field of '${src.aggName}'`,
           );
-        return param(c, cloneTypeRef(f.type));
+        return field(c, cloneTypeRef(f.type));
       });
       read = [
         letStmt(
           "x",
           memberAccess(nameRef(repo.name), repoOpVerb("load-by-key", "key"), {
             call: true,
-            namedArgs: src.columns.map((c) => ({ name: c, value: nameRef(c) })),
+            namedArgs: src.columns.map((c) => ({ name: c, value: fromQuery(c) })),
           }),
         ),
         returnStmt(nameRef("x")),
       ];
     }
-    return [queryHandler(getHandlerName(src), params, namedType(src.aggName), [...gate, ...read])];
+    return [
+      query(recordName, fields),
+      queryHandler(
+        handlerName,
+        [param(QUERY_PARAM, namedType(recordName))],
+        namedType(src.aggName),
+        [...gate, ...read],
+      ),
+    ];
   },
 });

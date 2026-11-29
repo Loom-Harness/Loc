@@ -369,7 +369,7 @@ context Shop with scaffoldGet(of: ByCode, requires: Staff) {
     const unfolded = await unfold(source, "scaffoldGet");
     expect(unfolded).not.toContain("scaffoldGet");
     expect(unfolded).toMatch(
-      /queryHandler GetOrderByCode\(code: string\): Order \{\s*requires Staff\(\)\s*if let x = Orders\.find\(ByCode\(code\)\) \{\s*return x\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
+      /query GetOrderByCodeQuery \{\s*code: string\s*\}\s*queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order \{\s*requires Staff\(\)\s*if let x = Orders\.find\(ByCode\(query\.code\)\) \{\s*return x\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
     );
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -388,7 +388,7 @@ context Shop with scaffoldGet(of: Item, key: "sku") {
     const unfolded = await unfold(source, "scaffoldGet");
     expect(unfolded).not.toContain("scaffoldGet");
     expect(unfolded).toMatch(
-      /queryHandler GetItemBySku\(sku: string\): Item \{\s*let x = Items\.getBy\(sku: sku\)\s*return x\s*\}/,
+      /query GetItemBySkuQuery \{\s*sku: string\s*\}\s*queryHandler GetItemBySku\(query: GetItemBySkuQuery\): Item \{\s*let x = Items\.getBy\(sku: query\.sku\)\s*return x\s*\}/,
     );
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);

@@ -234,8 +234,13 @@ system Ten {
     expect(h).toContain(
       "Context.run_find_all_by_by_code_order(c, limit: 1, current_user: current_user)",
     );
+    // The route sends the query record to the dispatch entry with the actor,
+    // which hands both to the handler.
     expect(fileEndingWith(files, "controllers/orders_api_routes_controller.ex")).toContain(
-      "Handlers.GetOrderByCode.run(params, Map.get(conn.assigns, :current_user))",
+      "Dispatch.get_order_by_code_query(params, Map.get(conn.assigns, :current_user))",
+    );
+    expect(fileEndingWith(files, "orders/dispatch.ex")).toContain(
+      "do: D.Orders.Handlers.GetOrderByCode.run(record, current_user)",
     );
     // The same read as a plain `let` (no `if let`).
     expect(fileEndingWith(files, "handlers/code_taken.ex")).toContain(

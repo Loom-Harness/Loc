@@ -413,6 +413,16 @@ export const messages = {
     `${p.got}. A routed handler's arguments are POSITIONAL, in declared param order — ` +
     `'route ${p.method} "${p.path}"' binds a param by NAME to the matching {token} and sends ` +
     `the rest as the query string (GET / DELETE) or the request body.`,
+  "loom.e2e-routed-handler-arity#record": (p: {
+    slug: unknown;
+    verb: unknown;
+    param: unknown;
+    record: unknown;
+    fields: unknown;
+  }) =>
+    `e2e: 'api.${p.slug}.${p.verb}(…)' takes the record '${p.record}' as '${p.param}', so ` +
+    `pass it as an object literal of its fields (${p.fields}): a bare value has no field ` +
+    `names to bind to the path, the query string or the body.`,
   "loom.e2e-unrouted-verb#ui-verb": (p: { slug: unknown; verb: unknown; known: unknown }) =>
     `ui e2e: 'ui.${p.slug}.${p.verb}(…)' drives no page object — the Playwright harness ` +
     `addresses the New-page create flow, the Detail-page read, and a public operation's ` +

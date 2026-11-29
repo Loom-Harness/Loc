@@ -141,7 +141,7 @@ describe("the e2e api client's request bodies, typed as what the client sends", 
       "__PLATFORM__",
       "node",
     );
-    expect(await typeOfText(src, `api.shop.getOrderByCode("C2").code`)).toBe("p:string");
+    expect(await typeOfText(src, `api.shop.getOrderByCode({ code: "C2" }).code`)).toBe("p:string");
   });
 });
 

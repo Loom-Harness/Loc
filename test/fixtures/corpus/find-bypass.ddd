@@ -144,14 +144,14 @@ system FindBypass {
 
   test e2e "a bypassing read drops exactly the conjuncts it names; the root reads keep both" against d {
     let o = api.orders.create({ code: "O-1", total: "5.00" })
-    expect(api.orders.getOrderByScoped("O-1").code).toBe("O-1")
+    expect(api.orders.getOrderByScoped({ c: "O-1" }).code).toBe("O-1")
     expect(api.orders.getOrderByAnyTenant("O-1").code).toBe("O-1")
     expect(api.orders.getOrderByUnfiltered("O-1").code).toBe("O-1")
     api.orders.update(o, { code: "O-2", total: "6.00" })
     expect(api.orders.getById(o).code).toBe("O-2")
 
     api.orders.softDelete(o)
-    expect(api.orders.getOrderByScoped("O-2")).toThrow(404)
+    expect(api.orders.getOrderByScoped({ c: "O-2" })).toThrow(404)
     // `ignoring tenantOwned` keeps the not-deleted conjunct…
     expect(api.orders.getOrderByAnyTenant("O-2")).toThrow(404)
     // …`ignoring *` drops it…
@@ -170,7 +170,7 @@ system FindBypass {
     let d2 = api.orders.create({ code: "DUP", total: "1.00" })
     let d3 = api.orders.create({ code: "DUP", total: "1.00" })
     api.orders.update(d1, { code: "DUP", total: "1.00" })
-    let first = api.orders.getOrderByScoped("DUP")
+    let first = api.orders.getOrderByScoped({ c: "DUP" })
     expect(api.orders.getOrderByAnyTenant("DUP").id).toBe(first.id)
     expect(api.orders.getOrderByUnfiltered("DUP").id).toBe(first.id)
 

@@ -56,7 +56,9 @@ describe("python criterion-read lowering", () => {
     expect(routes).toContain(
       "async def get_order_by_status_route(status: OrderStatus, session: SessionDep) -> Any:",
     );
-    expect(routes).toContain("await get_order_by_watched_by(session, CustomerId(customerId))");
+    expect(routes).toContain(
+      "await dispatch_get_order_by_watched_by_query(session, GetOrderByWatchedByQuery(customer_id=CustomerId(customerId)))",
+    );
     // A `money` param arrives as a wire string and is branded back to the
     // `Decimal` the handler expects at the wire→domain seam.  `MoneyStr`, not a
     // bare `str`: the annotation is what makes the `Decimal(ceiling)` below
@@ -64,7 +66,9 @@ describe("python criterion-read lowering", () => {
     expect(routes).toContain(
       "async def get_order_by_cheaper_than_route(ceiling: MoneyStr, session: SessionDep) -> Any:",
     );
-    expect(routes).toContain("await get_order_by_cheaper_than(session, Decimal(ceiling))");
+    expect(routes).toContain(
+      "await dispatch_get_order_by_cheaper_than_query(session, GetOrderByCheaperThanQuery(ceiling=Decimal(ceiling)))",
+    );
     // The handler reads the first match and answers 404 on a miss.
     const handler = files.get("api/app/application/get_order_by_cheaper_than.py")!;
     expect(handler).toContain(

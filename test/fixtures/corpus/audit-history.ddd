@@ -182,7 +182,7 @@ system AuditHistorySystem {
     expect(read.reference).toBe("R1")
     expect(read.quantity).toBe(5)
     expect(read.status).toBe(7)
-    let byRef = api.ordering.getOrderByReference("R1")
+    let byRef = api.ordering.getOrderByReference({ reference: "R1" })
     expect(byRef.status).toBe(7)
 
     // The audited RETURNING operation, driven AFTER the assertions above so the

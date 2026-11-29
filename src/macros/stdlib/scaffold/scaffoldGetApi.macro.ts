@@ -1,6 +1,7 @@
 import type { Route } from "../../../language/generated/ast.js";
-import { defineMacro, handlerRef, route } from "../../api/index.js";
+import { defineMacro, sendRoute } from "../../api/index.js";
 import { getHandlerName, getReadSource, getRoutePath } from "./_get-shared.js";
+import { queryRecordName } from "./_handlers-shared.js";
 
 /** Emit the `route` half of the single-row read — the transport twin of
  *  `scaffoldGet`, as `scaffoldPagedApi` is `scaffoldPaged`'s:
@@ -38,7 +39,7 @@ export default defineMacro({
     const ctxName = host?.$type === "BoundedContext" ? host.name : undefined;
     if (!ctxName) return [];
     const out: Route[] = [
-      route("GET", getRoutePath(src), handlerRef(ctxName, getHandlerName(src))),
+      sendRoute("GET", getRoutePath(src), ctxName, queryRecordName(getHandlerName(src))),
     ];
     return out;
   },
