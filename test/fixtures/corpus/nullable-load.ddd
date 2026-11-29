@@ -69,8 +69,8 @@ system NullableLoad {
   test e2e "a nullable load is read behind its guard in every body" against d {
     let o = api.orders.create({ code: "A1", status: "open" })
     expect(api.orders.getById(o).status).toBe("open")
-    expect(api.shop.getOrderByCode("A1").status).toBe("open")
-    expect(api.shop.getOrderByCode("ZZ")).toThrow(404)
+    expect(api.shop.getOrderByCode({ c: "A1" }).status).toBe("open")
+    expect(api.shop.getOrderByCode({ c: "ZZ" })).toThrow(404)
     expect(api.orders.all().total).toBe(1)
 
     expect(api.shop.codeStatus("A1")).toBe("open")

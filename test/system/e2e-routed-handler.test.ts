@@ -217,6 +217,35 @@ describe("e2e routed handlers — the refusals", () => {
     expect(await codesOf(short)).toContain("loom.e2e-routed-handler-arity");
   });
 
+  // A `command` / `query` record param binds field by field, so a bare value
+  // in its place has no field names to bind and would ride under the param's
+  // own name (`?query=SH-3`), reaching nothing.
+  it("refuses a bare value where a record param is expected, and takes the record", async () => {
+    const withRecord = (call: string) =>
+      head(`
+    test e2e "record call" against d {
+      expect(${call}).toBe("SKU-1")
+    }
+`)
+        .replace(
+          "commandHandler Note(sku: string, memo: string): string { return memo }",
+          `commandHandler Note(sku: string, memo: string): string { return memo }
+        query FindSku { sku: string }
+        queryHandler Lookup(q: FindSku): string { return q.sku }`,
+        )
+        .replace(
+          `route POST "/notes/{sku}" -> Sales.Note`,
+          `route POST "/notes/{sku}" -> Sales.Note
+      route GET  "/lookup" send Sales.FindSku`,
+        );
+    const bare = await diagsOf(withRecord(`api.sales.lookup("SKU-1")`));
+    expect(bare).toContainEqual({
+      code: "loom.e2e-routed-handler-arity",
+      message: expect.stringContaining("takes the record 'FindSku' as 'q'"),
+    });
+    expect(await codesOf(withRecord(`api.sales.lookup({ sku: "SKU-1" })`))).toEqual([]);
+  });
+
   it("sends a bodyless method's unbound param on the query string", async () => {
     // `GET /quote` + `queryHandler Quote(sku: string)`: a GET carries no body,
     // so every backend reads `sku` from the query string and the call sends it

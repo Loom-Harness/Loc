@@ -39,8 +39,10 @@ describe("java read route — id-typed query param binds the raw type + wraps (B
     // Raw UUID param — NOT the OrderId wrapper (which has no String converter).
     expect(ctrl).toContain("getShipmentByShipmentsByOrder(@RequestParam UUID order)");
     expect(ctrl).not.toContain("@RequestParam OrderId order");
-    // Wrapped into the id class at the handler call.
-    expect(ctrl).toContain("getShipmentByShipmentsByOrderHandler.handle(new OrderId(order))");
+    // Wrapped into the id class where the query record is built.
+    expect(ctrl).toContain(
+      "fDispatch.getShipmentByShipmentsByOrderQuery(new GetShipmentByShipmentsByOrderQuery(new OrderId(order)))",
+    );
     // The raw type's import rides in.
     expect(ctrl).toContain("import java.util.UUID;");
   });

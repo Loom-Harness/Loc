@@ -28,6 +28,7 @@ import {
   workflowRouteSlug,
   workflowSlugHints,
 } from "../ir/util/e2e-workflow-accessor.js";
+import { isRequestRecordType } from "../ir/util/handler-contracts.js";
 import {
   apisServedBy,
   type RoutedHandlerTarget,
@@ -1036,10 +1037,7 @@ function renderRoutedHandlerCall(
   // path placeholder fills it, the rest ride the query string or the body.
   const values = t.bindings.flatMap((b, i) => {
     const arg = call.args[i] as ExprIR;
-    const isRecord =
-      b.param.type.kind === "entity" &&
-      (b.param.type.declKind === "command" || b.param.type.declKind === "query");
-    if (isRecord && arg.kind === "object") {
+    if (isRequestRecordType(b.param.type) && arg.kind === "object") {
       return arg.fields.map((f) => ({
         name: f.name,
         expr: renderE2EExpr(f.value, ctx),

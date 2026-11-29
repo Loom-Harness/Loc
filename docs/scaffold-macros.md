@@ -252,20 +252,22 @@ api ShopApi with scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku"
 expands to (unfold ejects exactly this):
 
 ```ddd
-queryHandler GetOrderByCode(code: string): Order {
+query GetOrderByCodeQuery { code: string }
+queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order {
   requires Clerks()
-  if let x = Orders.find(ByCode(code)) {
+  if let x = Orders.find(ByCode(query.code)) {
     return x
   } else {
     notFound "not_found"
   }
 }
-queryHandler GetItemBySku(sku: string): Item {
-  let x = Items.getBy(sku: sku)
+query GetItemBySkuQuery { sku: string }
+queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
+  let x = Items.getBy(sku: query.sku)
   return x
 }
-route GET "/orders/by_code" -> Shop.GetOrderByCode   // GET /api/orders/by_code?code=…
-route GET "/items/by_sku" -> Shop.GetItemBySku       // GET /api/items/by_sku?sku=…
+route GET "/orders/by_code" send Shop.GetOrderByCodeQuery   // GET /api/orders/by_code?code=…
+route GET "/items/by_sku" send Shop.GetItemBySkuQuery       // GET /api/items/by_sku?sku=…
 ```
 
 The path is the aggregate's collection route plus the read's snake-cased name

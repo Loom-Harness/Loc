@@ -145,7 +145,7 @@ system MaskedAudit {
 
     // A DECLARED FIND — a third projection site, and the one that returns the
     // row through a repository query rather than the by-id read.
-    let found = api.staff.getEmployeeByName("Ada")
+    let found = api.staff.getEmployeeByName({ name: "Ada" })
     expect(found.nationalId).toBe(null)
     expect(found.badge).toBe(null)
     expect(found.grade).toBe(5)
@@ -153,8 +153,8 @@ system MaskedAudit {
     // A read whose PREDICATE is the masked field would be an existence oracle
     // on it (200 for a right guess, 404 for a wrong one), so it is refused
     // before the query runs — the right guess and the wrong one answer alike.
-    expect(api.staff.getEmployeeByNationalId("NID-1")).toThrow(403)
-    expect(api.staff.getEmployeeByNationalId("NID-WRONG")).toThrow(403)
+    expect(api.staff.getEmployeeByNationalId({ nid: "NID-1" })).toThrow(403)
+    expect(api.staff.getEmployeeByNationalId({ nid: "NID-WRONG" })).toThrow(403)
 
     // The WRITE side inherits the mask too: a caller who cannot read a masked
     // field cannot change it.  The gate is the mask predicate alone, never a

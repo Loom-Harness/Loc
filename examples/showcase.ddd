@@ -933,14 +933,14 @@ system DevPlatform {
     // Find route (nullable single): `byName` returns the created project.
     test e2e "finding a project by name returns it" against honoApi {
         let p = api.projects.create({ name: "Findable", visibility: "Public", active: true, sequence: 2, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z" })
-        let found = api.catalog.getProjectByName("Findable")
+        let found = api.catalog.getProjectByName({ name: "Findable" })
         expect(found.name).toBe("Findable")
     }
 
     // Find route (nullable single): `bySha` on the Delivery module.
     test e2e "finding a build by commit sha returns it" against honoApi {
         let b = api.builds.create({ commitSha: "sha9999", buildState: "Queued", total: 0, startedAt: "2024-01-01T00:00:00Z" })
-        let found = api.builds.getBuildBySha("sha9999")
+        let found = api.builds.getBuildBySha({ commitSha: "sha9999" })
         expect(found.commitSha).toBe("sha9999")
     }
 
@@ -948,7 +948,7 @@ system DevPlatform {
     // beyond its negative-path checks below.
     test e2e "finding an engineer by handle returns it" against honoApi {
         let e = api.engineers.create({ handle: "linus", email: "linus@example.com", level: 7, onCall: true })
-        let found = api.people.getEngineerByHandle("linus")
+        let found = api.people.getEngineerByHandle({ handle: "linus" })
         expect(found.handle).toBe("linus")
     }
 

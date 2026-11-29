@@ -61,21 +61,23 @@ const HAND = (platform: string): string =>
     platform,
     "",
     "",
-    `queryHandler GetOrderByCode(code: string): Order {
+    `query GetOrderByCodeQuery { code: string }
+        queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order {
           requires Staff()
-          if let x = Orders.find(ByCode(code)) {
+          if let x = Orders.find(ByCode(query.code)) {
             return x
           } else {
             notFound "not_found"
           }
         }
-        queryHandler GetItemBySku(sku: string): Item {
-          let x = Items.getBy(sku: sku)
+        query GetItemBySkuQuery { sku: string }
+        queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
+          let x = Items.getBy(sku: query.sku)
           return x
         }`,
     `
-      route GET "/orders/by_code" -> Sales.GetOrderByCode
-      route GET "/items/by_sku" -> Sales.GetItemBySku
+      route GET "/orders/by_code" send Sales.GetOrderByCodeQuery
+      route GET "/items/by_sku" send Sales.GetItemBySkuQuery
     `,
   );
 
@@ -99,17 +101,17 @@ describe("scaffoldGet — the expanded source", () => {
   it("splices the guarded criterion read and the unique-key read", async () => {
     const printed = printStructural((await parsed(MACRO("node"))).ctx);
     expect(printed).toMatch(
-      /queryHandler GetOrderByCode\(code: string\): Order \{\s*requires Staff\(\)\s*if let x = Orders\.find\(ByCode\(code\)\) \{\s*return x\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
+      /queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order \{\s*requires Staff\(\)\s*if let x = Orders\.find\(ByCode\(query\.code\)\) \{\s*return x\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
     );
     expect(printed).toMatch(
-      /queryHandler GetItemBySku\(sku: string\): Item \{\s*let x = Items\.getBy\(sku: sku\)\s*return x\s*\}/,
+      /queryHandler GetItemBySku\(query: GetItemBySkuQuery\): Item \{\s*let x = Items\.getBy\(sku: query\.sku\)\s*return x\s*\}/,
     );
   });
 
   it("mounts each read where a find of the same name had its route", async () => {
     const printed = printStructural((await parsed(MACRO("node"))).api);
-    expect(printed).toContain('route GET "/orders/by_code" -> Sales.GetOrderByCode');
-    expect(printed).toContain('route GET "/items/by_sku" -> Sales.GetItemBySku');
+    expect(printed).toContain('route GET "/orders/by_code" send Sales.GetOrderByCodeQuery');
+    expect(printed).toContain('route GET "/items/by_sku" send Sales.GetItemBySkuQuery');
   });
 });
 
@@ -117,7 +119,7 @@ describe("scaffoldGet — the expanded source", () => {
 const QUERY_BINDING: Record<(typeof BACKENDS)[number], string[]> = {
   node: [
     'request: { query: z.object({ code: z.string().refine((s: string) => !s.includes("\\u0000")) }) }',
-    "const code = __query.code;",
+    "const query = { code: __query.code };",
   ],
   python: ["async def get_order_by_code_route(code: WireStr, session: SessionDep)"],
   java: ['@GetMapping("/api/orders/by_code")', "@RequestParam String code"],
@@ -190,10 +192,12 @@ describe("scaffoldGet — the aggregate's read gate", () => {
   it("leaves the read gate to enrichment: only `requires:` is spliced", async () => {
     const printed = printStructural((await parsed(GATED("node"))).ctx);
     expect(printed).toMatch(
-      /queryHandler GetOrderByCode\(code: string\): Order \{\s*requires Staff\(\)\s*if let x/,
+      /queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order \{\s*requires Staff\(\)\s*if let x/,
     );
     // The ungated aggregate's read carries no gate.
-    expect(printed).toMatch(/queryHandler GetItemBySku\(sku: string\): Item \{\s*let x = Items/);
+    expect(printed).toMatch(
+      /queryHandler GetItemBySku\(query: GetItemBySkuQuery\): Item \{\s*let x = Items/,
+    );
   });
 
   for (const platform of BACKENDS) {

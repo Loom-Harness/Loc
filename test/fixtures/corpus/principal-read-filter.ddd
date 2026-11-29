@@ -131,8 +131,8 @@ system FieldOps {
     // The principal-free find beside it sees BOTH "Boiler" rows.
     expect(api.work.listWorkOrdersByTitle("Boiler").count()).toBe(2)
     // The single-row read reads the same principal.
-    expect(api.work.getWorkOrderByMineTitled("Boiler").technicianUserId).toBe("00000000-0000-0000-0000-000000000000")
-    expect(api.work.getWorkOrderByMineTitled("Pump").done).toBe(true)
+    expect(api.work.getWorkOrderByMineTitled({ t: "Boiler" }).technicianUserId).toBe("00000000-0000-0000-0000-000000000000")
+    expect(api.work.getWorkOrderByMineTitled({ t: "Pump" }).done).toBe(true)
 
     // The caller claims the other technician's row: the operation body writes
     // the principal's id, and every filter follows.

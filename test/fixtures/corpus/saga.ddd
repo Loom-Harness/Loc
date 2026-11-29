@@ -87,7 +87,7 @@ system FulfillmentSaga {
   test e2e "saga cascade creates and tracks a shipment" against d {
     let ord = api.orders.create({ customerId: "c1", status: "Draft" })
     api.orders.place(ord)
-    let ship = api.fulfillment.getShipmentByOrder(ord.id)
+    let ship = api.fulfillment.getShipmentByOrder({ order: ord.id })
     expect(ship.status).toBe("Tracked")
     // The shipment the SAGA created — not a client create — read back through
     // its own by-id route.  Proves the correlation id the workflow persisted

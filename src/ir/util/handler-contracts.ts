@@ -18,6 +18,12 @@ import type { BoundedContextIR, PayloadIR, TypeIR } from "../types/loom-ir.js";
  *  path, or as a scalar body field).  A record param means the
  *  request body (command) / path+query-string (query) deserialises into this
  *  payload's already-emitted DTO, and the handler body reads `param.<field>`. */
+/** Whether a handler parameter's type is a `command` / `query` request
+ *  record, which a route binds field by field. */
+export function isRequestRecordType(type: TypeIR): boolean {
+  return type.kind === "entity" && (type.declKind === "command" || type.declKind === "query");
+}
+
 export function requestRecordFor(type: TypeIR, ctx: BoundedContextIR): PayloadIR | undefined {
   if (type.kind !== "entity" || (type.declKind !== "command" && type.declKind !== "query"))
     return undefined;

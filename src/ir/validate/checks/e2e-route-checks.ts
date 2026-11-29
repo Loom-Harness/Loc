@@ -66,6 +66,7 @@ import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import { declaredResponseFor } from "../../util/declared-response.js";
 import { e2eIfMatchApplies, readE2eCallOptions } from "../../util/e2e-call-options.js";
 import { findWorkflowBySlug } from "../../util/e2e-workflow-accessor.js";
+import { isRequestRecordType, requestRecordFor } from "../../util/handler-contracts.js";
 import { responseWireFor } from "../../util/response-wire.js";
 import {
   apisServedBy,
@@ -170,6 +171,12 @@ type VerbVerdict =
   | { readonly tag: "verb"; readonly aggregate: string; readonly routed: string }
   | { readonly tag: "workflow-run"; readonly workflow: string }
   | { readonly tag: "workflow-instance"; readonly workflow: string }
+  | {
+      readonly tag: "routed-record-arg";
+      readonly param: string;
+      readonly record: string;
+      readonly fields: string;
+    }
   | {
       readonly tag: "routed-arity";
       readonly expected: number;
@@ -281,6 +288,9 @@ function workflowVerbVerdict(call: MagicCall, wf: WorkflowIR): VerbVerdict | nul
  *   • ARITY — arguments bind POSITIONALLY to the declared params.  A wrong
  *     count shifts every later argument into the wrong slot, and on a
  *     path-param route that renders a URL with a literal `undefined` segment.
+ *   • A RECORD AS AN OBJECT — a `command` / `query` record param binds field
+ *     by field, so its argument must be an object literal of those fields; a
+ *     bare value would ride under the param's own name and reach nothing.
  *   • A SENDABLE BODY — a `GET`/`DELETE` route whose handler declares a param
  *     that is not a `{token}` in the path.  Every backend reads that param
  *     from a request BODY; `fetch` cannot send one on those methods, so the
@@ -297,6 +307,16 @@ function routedHandlerVerdict(call: MagicCall, t: RoutedHandlerTarget): VerbVerd
       params: t.bindings.map((b) => b.param.name).join(", ") || "(none)",
       method: t.route.method,
       path: t.route.path,
+    };
+  }
+  for (const [i, b] of t.bindings.entries()) {
+    if (!isRequestRecordType(b.param.type) || call.args[i]?.kind === "object") continue;
+    const rec = requestRecordFor(b.param.type, t.context);
+    return {
+      tag: "routed-record-arg",
+      param: b.param.name,
+      record: rec?.name ?? b.param.name,
+      fields: rec?.fields.map((f) => f.name).join(", ") || "(none)",
     };
   }
   return null;
@@ -464,6 +484,21 @@ function checkApiVerb(
         slug: call.slug,
         verb: call.verb,
         workflow: verdict.workflow,
+      }),
+    });
+    return false;
+  }
+  if (verdict.tag === "routed-record-arg") {
+    diags.push({
+      severity: "error",
+      code: "loom.e2e-routed-handler-arity",
+      source,
+      message: diagMessage("loom.e2e-routed-handler-arity#record", {
+        slug: call.slug,
+        verb: call.verb,
+        param: verdict.param,
+        record: verdict.record,
+        fields: verdict.fields,
       }),
     });
     return false;
