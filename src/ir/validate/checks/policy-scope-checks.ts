@@ -27,7 +27,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
-import { OWN_CREATOR_FIELD } from "../../enrich/policy-scopes.js";
+import { OWN_CREATOR_FIELD } from "../../plan/row-scope.js";
 import type {
   AggregateIR,
   BoundedContextIR,

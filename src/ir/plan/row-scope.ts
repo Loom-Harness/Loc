@@ -1,0 +1,443 @@
+// Row-level authorization: the one composition of who may read or write which
+// rows of an aggregate (`docs/auth.md`, `docs/tenancy.md`).
+//
+//   read  = Base ∧ ((Reach   ∧ Floor) ∨ Shares      ∨ (Reach   ∧ CrossTenantRules))      ∧ ¬Deny
+//   write = Base ∧ ((Reach_w ∧ Floor) ∨ WriteShares ∨ (Reach_w ∧ CrossTenantWriteRules)) ∧ ¬DenyWrite
+//
+//   - Base   — the restrictions every reader applies whoever asks: capability
+//              filters (`softDeletable`) and author `filter`s.
+//   - Floor  — the tenant boundary: `tenantOwned`'s operating-org floor, or the
+//              registry's own-row self-scope.
+//   - Reach  — the caller's level: the union of the `allow <level> on X when …`
+//              arms whose `when` holds.  `local` reaches the whole floor, `own`
+//              the floor's rows the caller created.  With no level rule, and
+//              for a caller no `when` admits, the reach is `local`.
+//   - Shares — row rules (`allow on X as x where …`, the `shareable` unfold's
+//              share rules).  A live share addressed to the caller shows the
+//              row whatever the caller's reach; only `deny` hides it.
+//   - CrossTenantRules — rows reached outside the floor, still through Reach.
+//   - Deny   — `deny [write] on X`.  Deny wins over everything; a denied read
+//              denies writes too.
+//
+// An absent principal claim is UNKNOWN in every authorization predicate:
+// grants, reaches and gates admit only on a TRUE answer, a deny removes unless
+// the answer is FALSE, and only an explicit `== null` / `!= null` asks about
+// absence.  `authzTruth` is that three-valued reading rewritten into the
+// two-valued predicate a backend renders.  A level whose `when` is unknown
+// grants nothing; the caller's other levels still grant.
+//
+// The system principal (a reactor, a timer) reaches everything; its tenant —
+// when it has one — appears only in the Floor.  Every gate it meets reads its
+// claims as absent, so a gate admits it only when it says so through
+// `currentUser.isSystem` (`systemAdmits`).
+//
+// Backends render this fact; none composes an authorization predicate itself
+// (`test/system/row-scope-census.test.ts`).
+
+import { PRINCIPAL_CAUSED_BY, PRINCIPAL_IS_SYSTEM } from "../../util/principal.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ExprIR,
+  PolicyLevel,
+  SystemIR,
+  TypeIR,
+} from "../types/loom-ir.js";
+import {
+  isDenyFilter,
+  TENANCY_SELF_SCOPE_ORIGIN,
+  TENANT_OWNED_CAPABILITY,
+} from "../util/tenant-stance.js";
+import { walkExprDeep } from "../util/walk.js";
+
+/** The creator column `own` compares — `auditable`'s `createdBy`. */
+export const OWN_CREATOR_FIELD = "createdBy";
+
+const BOOL: TypeIR = { kind: "primitive", name: "bool" };
+const USER_SHAPE: TypeIR = { kind: "entity", name: "__User__", declKind: "principal" };
+const TRUE: ExprIR = { kind: "literal", lit: "bool", value: "true" };
+const FALSE: ExprIR = { kind: "literal", lit: "bool", value: "false" };
+
+export type RowAccess = "read" | "write";
+
+/** The `policy {}` inputs a row scope composes — a bounded context's rules. */
+export type RowScopePolicy = Pick<
+  BoundedContextIR,
+  "policyReadLevels" | "policyWriteLevels" | "policyRowRules" | "policyDenies"
+>;
+
+/** One arm of the caller's reach. */
+export interface ReachArm {
+  level: PolicyLevel;
+  /** The caller condition, as a conjunction: the declared `when` (one term),
+   *  or — on the fallback arm — every declared `when`, negated.  Empty when the
+   *  arm admits every caller. */
+  when: readonly ExprIR[];
+  /** The arm no rule declared: `local` for the callers no `when` admits (all
+   *  callers when no level rule exists). */
+  fallback: boolean;
+}
+
+/** Everything a read or write of one aggregate's rows must satisfy. */
+export interface RowScope {
+  target: string;
+  access: RowAccess;
+  /** Base, in `contextFilters` order (root-most ancestor first). */
+  base: readonly ExprIR[];
+  /** The tenant boundary, or undefined for an aggregate outside tenancy. */
+  floor?: ExprIR;
+  /** Where the floor came from: `tenantOwned`, or the registry self-scope. */
+  floorOrigin?: string;
+  /** The caller's reach, one arm per level rule plus the fallback. */
+  reachArms: readonly ReachArm[];
+  /** `this.createdBy == currentUser.id` — the row narrowing `own` adds, or
+   *  undefined when the aggregate has no creator column (phase ⑦ refuses an
+   *  `own` rule there: `loom.policy-own-no-creator`). */
+  ownCreator?: ExprIR;
+  /** Shares (read) / WriteShares (write): rules that admit a row outside the
+   *  caller's reach.  Every `allow [write] on X as x where …` row rule is one. */
+  shares: readonly ExprIR[];
+  /** CrossTenantRules: rows reached outside the floor, through Reach. */
+  crossTenantRules: readonly ExprIR[];
+  /** A `deny` names this access (a `deny` read denies writes too). */
+  deny: boolean;
+}
+
+/** The type of `currentUser.id` — the right side of the `own` comparison. */
+export function principalIdType(sys: Pick<SystemIR, "user"> | undefined): TypeIR {
+  return (
+    sys?.user?.fields.find((f) => f.name === "id")?.type ?? { kind: "primitive", name: "string" }
+  );
+}
+
+/** The index of `agg`'s tenancy restriction in `contextFilters`, if any. */
+export function tenancySlot(agg: Pick<AggregateIR, "contextFilterOrigins">): number | undefined {
+  return [TENANT_OWNED_CAPABILITY, TENANCY_SELF_SCOPE_ORIGIN]
+    .map((o) => agg.contextFilterOrigins.indexOf(o))
+    .find((i) => i >= 0);
+}
+
+/** True when `policy {}` rules can shape `agg`'s scope.  An aggregate in an
+ *  inheritance hierarchy is hosted on its root, and phase ⑦ refuses the rule
+ *  (`loom.policy-scope-inheritance-unsupported`), so its scope is the floor. */
+function policyShapes(agg: AggregateIR): boolean {
+  return !agg.isAbstract && !agg.extendsAggregate;
+}
+
+/** The row scope of `access` to `agg`'s rows under `policy`. */
+export function rowScope(
+  agg: AggregateIR,
+  access: RowAccess,
+  policy: RowScopePolicy,
+  idType: TypeIR,
+): RowScope {
+  const slot = tenancySlot(agg);
+  const floor = slot === undefined ? undefined : (agg.tenancyFloor ?? agg.contextFilters[slot]);
+  const base = agg.contextFilters.filter((f, i) => i !== slot && !isDenyFilter(f));
+  const shaped = floor !== undefined && policyShapes(agg);
+  const levels = shaped
+    ? (access === "read" ? policy.policyReadLevels : policy.policyWriteLevels).filter(
+        (l) => l.aggregate === agg.name,
+      )
+    : [];
+  const shares = shaped
+    ? policy.policyRowRules
+        .filter((r) => r.aggregate === agg.name && r.access === access)
+        .map((r) => r.where)
+    : [];
+  const denies = policy.policyDenies.filter((d) => d.aggregate === agg.name);
+  const declared: ReachArm[] = levels.map((l) => ({
+    level: l.level,
+    when: l.when ? [paren(l.when)] : [],
+    fallback: false,
+  }));
+  const reachArms =
+    declared.length === 0
+      ? [{ level: "local" as const, when: [], fallback: true }]
+      : declared.every((a) => a.when.length > 0)
+        ? [
+            ...declared,
+            {
+              level: "local" as const,
+              when: levels.map((l) => negate(l.when!)),
+              fallback: true,
+            },
+          ]
+        : declared;
+  const creator = agg.fields.find((f) => f.name === OWN_CREATOR_FIELD);
+  return {
+    target: agg.name,
+    access,
+    base,
+    ...(floor !== undefined ? { floor } : {}),
+    ...(slot !== undefined ? { floorOrigin: agg.contextFilterOrigins[slot] } : {}),
+    reachArms,
+    ...(creator ? { ownCreator: ownCreatorTerm(agg.name, creator.type, idType) } : {}),
+    shares,
+    crossTenantRules: [],
+    deny: denies.some((d) => d.access === access || d.access === "read"),
+  };
+}
+
+/** True when the scope differs from the bare floor: a level other than an
+ *  unconditional `local`, a share, or a cross-tenant rule. */
+export function isPolicyShaped(scope: RowScope): boolean {
+  return (
+    scope.shares.length > 0 ||
+    scope.crossTenantRules.length > 0 ||
+    scope.reachArms.some((a) => !a.fallback && (a.level !== "local" || a.when.length > 0))
+  );
+}
+
+export interface ComposeOptions {
+  /** `system`: the reach is everything — the floor alone bounds the rows. */
+  principal?: "caller" | "system";
+}
+
+/** `(Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ CrossTenantRules)` — the tenancy term
+ *  of the law, the conjunct that sits beside Base and ¬Deny.  Undefined for an
+ *  aggregate outside tenancy.  Reach is distributed over its arms, so each arm
+ *  carries the floor: `(when₁ ∧ Floor) ∨ (¬when₁ ∧ Floor) ∨ share₁ ∨ …`. */
+export function composeRowScope(scope: RowScope, opts: ComposeOptions = {}): ExprIR | undefined {
+  const floor = scope.floor;
+  if (floor === undefined) return undefined;
+  const arms: readonly ReachArm[] =
+    opts.principal === "system" ? [{ level: "local", when: [], fallback: true }] : scope.reachArms;
+  const levelTerm = (a: ReachArm): ExprIR =>
+    a.level === "own" && scope.ownCreator ? allOf([floor, scope.ownCreator]) : floor;
+  const reachFloor = anyOf(arms.map((a) => allOf([...a.when, levelTerm(a)])));
+  const terms = [reachFloor, ...scope.shares];
+  if (scope.crossTenantRules.length > 0) {
+    const reach = reachTerm(arms, scope.ownCreator);
+    const across = anyOf(scope.crossTenantRules);
+    terms.push(reach === undefined ? across : allOf([reach, across]));
+  }
+  return anyOf(terms);
+}
+
+/** The caller's reach on its own (no floor), or undefined when some arm
+ *  admits every row the floor holds. */
+function reachTerm(arms: readonly ReachArm[], ownCreator: ExprIR | undefined): ExprIR | undefined {
+  const terms: ExprIR[] = [];
+  for (const a of arms) {
+    const narrow = a.level === "own" && ownCreator ? [ownCreator] : [];
+    const conj = [...a.when, ...narrow];
+    if (conj.length === 0) return undefined;
+    terms.push(allOf(conj));
+  }
+  return anyOf(terms);
+}
+
+// ---------------------------------------------------------------------------
+// Absent claims — `authzTruth`.
+//
+// Read three-valued, a predicate over the principal is TRUE, FALSE or UNKNOWN
+// (it compares a claim the principal lacks).  `admit` asks "definitely true":
+// a grant, reach, gate or mask admits only then.  `deny` asks "not definitely
+// false": a deny removes the row unless its condition is false.  Each answer
+// is an ordinary two-valued predicate: an atom that reads claims c₁…cₙ is
+// guarded by `c₁ != null && … && cₙ != null`, and `!` swaps the two questions.
+// An atom that compares a claim with `null` itself asks about absence and is
+// never guarded.
+// ---------------------------------------------------------------------------
+
+export type AuthzPolarity = "admit" | "deny";
+
+/** `e` rewritten so that an absent claim reads as unknown: under `admit` the
+ *  result holds only where `e` is definitely true, under `deny` wherever `e`
+ *  is not definitely false.  An expression that reads no claim is returned
+ *  unchanged. */
+export function authzTruth(e: ExprIR, polarity: AuthzPolarity): ExprIR {
+  if (claimsOf(e).length === 0) return e;
+  return polarity === "admit" ? truth(e, true) : notExpr(truth(e, false));
+}
+
+/** True when a gate admits the system principal: every claim it reads is
+ *  absent and `currentUser.isSystem` is true, so the gate holds only where it
+ *  admits through `isSystem` (the system principal fails closed). */
+export function systemAdmits(gate: ExprIR): boolean {
+  return foldConst(substituteSystem(authzTruth(gate, "admit"))) === true;
+}
+
+/** Definitely-true (`want`) or definitely-false (`!want`) as a two-valued
+ *  predicate. */
+function truth(e: ExprIR, want: boolean): ExprIR {
+  if (e.kind === "paren") return truth(e.inner, want);
+  if (e.kind === "unary" && e.op === "!") return truth(e.operand, !want);
+  if (e.kind === "binary" && (e.op === "&&" || e.op === "||")) {
+    const conj = (e.op === "&&") === want;
+    const parts = [truth(e.left, want), truth(e.right, want)];
+    return conj ? allOf(parts) : anyOf(parts);
+  }
+  const atom = want ? e : negate(e);
+  const claims = claimsOf(e);
+  if (claims.length === 0 || asksAboutAbsence(e)) return atom;
+  return allOf([...claims.map((c) => present(c)), atom]);
+}
+
+/** Is `n` a claim read — `currentUser.<claim>`, built-ins excluded? */
+function isClaim(n: ExprIR): n is Extract<ExprIR, { kind: "member" }> {
+  return (
+    n.kind === "member" &&
+    n.receiver.kind === "ref" &&
+    n.receiver.refKind === "current-user" &&
+    n.member !== PRINCIPAL_IS_SYSTEM &&
+    n.member !== PRINCIPAL_CAUSED_BY
+  );
+}
+
+/** The distinct claims `e` reads, in first-read order. */
+function claimsOf(e: ExprIR): Extract<ExprIR, { kind: "member" }>[] {
+  const out: Extract<ExprIR, { kind: "member" }>[] = [];
+  const seen = new Set<string>();
+  walkExprDeep(e, (n) => {
+    if (!isClaim(n) || seen.has(n.member)) return;
+    seen.add(n.member);
+    out.push(n);
+  });
+  return out;
+}
+
+/** `x == null` / `x != null` — a comparison that asks whether a value is
+ *  absent, and so is never unknown. */
+function asksAboutAbsence(e: ExprIR): boolean {
+  const isNull = (x: ExprIR) => x.kind === "literal" && x.lit === "null";
+  return (
+    e.kind === "binary" && (e.op === "==" || e.op === "!=") && (isNull(e.left) || isNull(e.right))
+  );
+}
+
+function present(claim: ExprIR): ExprIR {
+  return {
+    kind: "binary",
+    op: "!=",
+    left: claim,
+    right: { kind: "literal", lit: "null", value: "null" },
+    leftType: claim.kind === "member" ? claim.memberType : BOOL,
+    resultType: BOOL,
+  } as ExprIR;
+}
+
+/** The system principal substituted into a rewritten gate: `isSystem` true,
+ *  every presence test false.  Anything else stays as written. */
+function substituteSystem(e: ExprIR): ExprIR {
+  if (e.kind === "paren") return substituteSystem(e.inner);
+  if (e.kind === "unary" && e.op === "!") return notExpr(substituteSystem(e.operand));
+  if (e.kind === "binary" && (e.op === "&&" || e.op === "||")) {
+    return { ...e, left: substituteSystem(e.left), right: substituteSystem(e.right) };
+  }
+  if (e.kind === "member" && isIsSystem(e)) return TRUE;
+  if (e.kind === "binary" && (e.op === "==" || e.op === "!=")) {
+    const sys = [e.left, e.right].find(isIsSystem);
+    const other = sys === e.left ? e.right : e.left;
+    if (sys && other.kind === "literal" && other.lit === "bool") {
+      return (other.value === "true") === (e.op === "==") ? TRUE : FALSE;
+    }
+    if (asksAboutAbsence(e) && claimsOf(e).length > 0) return e.op === "!=" ? FALSE : TRUE;
+  }
+  return e;
+}
+
+function isIsSystem(e: ExprIR): boolean {
+  return (
+    e.kind === "member" &&
+    e.member === PRINCIPAL_IS_SYSTEM &&
+    e.receiver.kind === "ref" &&
+    e.receiver.refKind === "current-user"
+  );
+}
+
+/** Constant-fold the boolean skeleton: true / false where it is decided,
+ *  undefined where it still depends on something. */
+function foldConst(e: ExprIR): boolean | undefined {
+  if (e.kind === "paren") return foldConst(e.inner);
+  if (e.kind === "literal" && e.lit === "bool") return e.value === "true";
+  if (e.kind === "unary" && e.op === "!") {
+    const v = foldConst(e.operand);
+    return v === undefined ? undefined : !v;
+  }
+  if (e.kind === "binary" && (e.op === "&&" || e.op === "||")) {
+    const l = foldConst(e.left);
+    const r = foldConst(e.right);
+    const dominant = e.op === "||";
+    if (l === dominant || r === dominant) return dominant;
+    if (l === !dominant && r === !dominant) return !dominant;
+    return undefined;
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Expression builders.
+// ---------------------------------------------------------------------------
+
+function ownCreatorTerm(aggName: string, creatorType: TypeIR, idType: TypeIR): ExprIR {
+  return {
+    kind: "binary",
+    op: "==",
+    left: {
+      kind: "member",
+      receiver: { kind: "this" },
+      member: OWN_CREATOR_FIELD,
+      receiverType: { kind: "entity", name: aggName, declKind: "aggregate" },
+      memberType: creatorType,
+    },
+    right: {
+      kind: "member",
+      receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: USER_SHAPE },
+      member: "id",
+      receiverType: USER_SHAPE,
+      memberType: idType,
+    },
+    leftType: creatorType,
+    rightType: idType,
+    resultType: BOOL,
+  };
+}
+
+function paren(e: ExprIR): ExprIR {
+  return e.kind === "paren" ? e : { kind: "paren", inner: e };
+}
+
+function join(op: "&&" | "||", terms: readonly ExprIR[]): ExprIR {
+  return terms.map(paren).reduce((left, right) => ({
+    kind: "binary",
+    op,
+    left,
+    right,
+    leftType: BOOL,
+    rightType: BOOL,
+    resultType: BOOL,
+  }));
+}
+
+function allOf(terms: readonly ExprIR[]): ExprIR {
+  return terms.length === 1 ? terms[0]! : join("&&", terms);
+}
+
+function anyOf(terms: readonly ExprIR[]): ExprIR {
+  return terms.length === 1 ? terms[0]! : join("||", terms);
+}
+
+function notExpr(e: ExprIR): ExprIR {
+  if (e.kind === "literal" && e.lit === "bool") return e.value === "true" ? FALSE : TRUE;
+  return { kind: "unary", op: "!", operand: paren(e) };
+}
+
+/** `¬e` pushed down to its leaves, so a negated caller condition stays a
+ *  combination of principal terms: `==` ↔ `!=`, De Morgan over `&&` / `||`,
+ *  `!!e` = `e`.  Any other shape (phase ⑦ refuses it in a `when`) keeps a
+ *  plain `!`. */
+function negate(e: ExprIR): ExprIR {
+  if (e.kind === "paren") return negate(e.inner);
+  if (e.kind === "unary" && e.op === "!") return e.operand;
+  if (e.kind === "literal" && e.lit === "bool")
+    return { ...e, value: e.value === "true" ? "false" : "true" };
+  if (e.kind === "binary") {
+    if (e.op === "==") return { ...e, op: "!=" };
+    if (e.op === "!=") return { ...e, op: "==" };
+    if (e.op === "&&") return anyOf([negate(e.left), negate(e.right)]);
+    if (e.op === "||") return allOf([negate(e.left), negate(e.right)]);
+  }
+  return { kind: "unary", op: "!", operand: paren(e) };
+}

@@ -27,7 +27,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // One block per module, a blank line apart, so parallel slices that lower
   // different rows merge without touching each other's lines.
 
-  "aggregate.ts": 11,
+  "aggregate.ts": 12,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history

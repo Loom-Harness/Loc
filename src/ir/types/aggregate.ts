@@ -77,6 +77,12 @@ export interface AggregateIR extends Sourced {
    *  carve-out (the always-false `buildDenyFilter` sentinel); `undefined`
    *  keeps the mutation seam identical to a read. */
   writeScopeFilter?: ExprIR;
+  /** The tenancy restriction exactly as `tenantOwned` (or the registry
+   *  self-scope) declared it — the Floor of the row-scope law
+   *  (`src/ir/plan/row-scope.ts`).  Set only where enrichment replaced that
+   *  restriction's `contextFilters` slot with the `policy {}` composite, so the
+   *  input the composite was built from stays readable. */
+  tenancyFloor?: ExprIR;
   /** Lifecycle stamping rules contributed by `stamp onCreate { ... }`
    * / `stamp onUpdate { ... }` declarations (hand-written or
    * macro-emitted) on the aggregate, plus any propagated from the
