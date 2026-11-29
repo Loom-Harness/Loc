@@ -740,9 +740,21 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "a rewrite that binds a route gate to an operation call — `this`, the id, a field and a parameter — and recurses into every other kind through `mapExprChildren`, which is exhaustive and never-checked — no child is skipped",
   },
-  "src/ir/enrich/policy-scopes.ts#negate": {
+  "src/ir/util/row-scope.ts#negate": {
     standing:
       "closed rewrite of a policy `when` (principal terms under && / || / !), the shape `loom.policy-when-not-caller-only` admits; any other kind keeps a plain `!` around it, which is still the right meaning — not a traversal",
+  },
+  "src/ir/util/row-scope.ts#truth": {
+    standing:
+      "closed three-valued rewrite over the boolean skeleton (paren / ! / && / ||); every other kind is an atom whose claim reads are found by walkExprDeep, so no child is skipped",
+  },
+  "src/ir/util/row-scope.ts#substituteSystem": {
+    standing:
+      "closed substitution over the boolean skeleton of an `authzTruth` result (paren / ! / && / || and the `isSystem` / presence atoms it builds); any other kind is an atom left as written, which keeps the fold undecided — fail closed",
+  },
+  "src/ir/util/row-scope.ts#foldConst": {
+    standing:
+      "constant fold of the boolean skeleton; any other kind answers undefined (undecided), which `systemAdmits` reads as not admitted — fail closed",
   },
   "src/ir/validate/checks/policy-scope-checks.ts#notCallerOnly": {
     standing:

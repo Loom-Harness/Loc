@@ -1,0 +1,239 @@
+// The row-scope fact (`src/ir/plan/row-scope.ts`): its parts per aggregate and
+// access, the absent-claim rewrite `authzTruth`, `systemAdmits`, and the pin
+// that the composite enrichment stores is the fact's own rendering.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { describe, expect, it } from "vitest";
+import { readScopeFor } from "../../../src/ir/enrich/read-scope.js";
+import {
+  authzTruth,
+  composeRowScope,
+  isPolicyShaped,
+  principalIdType,
+  type RowScopePolicy,
+  rowScope,
+  systemAdmits,
+} from "../../../src/ir/plan/row-scope.js";
+import type {
+  EnrichedBoundedContextIR,
+  EnrichedLoomModel,
+  ExprIR,
+} from "../../../src/ir/types/loom-ir.js";
+import { isDenyFilter } from "../../../src/ir/util/tenant-stance.js";
+import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { CORPUS } from "../../fixtures/corpus/manifest.js";
+
+const CORPUS_DIR = path.resolve(__dirname, "../../fixtures/corpus");
+
+/** A compact infix spelling of a predicate, for readable assertions. */
+function show(e: ExprIR): string {
+  switch (e.kind) {
+    case "paren":
+      return `(${show(e.inner)})`;
+    case "unary":
+      return `${e.op}${show(e.operand)}`;
+    case "binary":
+      return `${show(e.left)} ${e.op} ${show(e.right)}`;
+    case "member":
+      return `${show(e.receiver)}.${e.member}`;
+    case "ref":
+      return e.name;
+    case "this":
+      return "this";
+    case "literal":
+      return e.lit === "string" ? JSON.stringify(e.value) : e.value;
+    default:
+      return `<${e.kind}>`;
+  }
+}
+
+function policyOf(ctx: EnrichedBoundedContextIR): RowScopePolicy {
+  return {
+    policyReadLevels: ctx.policyReadLevels ?? [],
+    policyWriteLevels: ctx.policyWriteLevels ?? [],
+    policyRowRules: ctx.policyRowRules ?? [],
+    policyDenies: ctx.policyDenies ?? [],
+  };
+}
+
+const SRC = `
+system R {
+  user { id: string  tenantId: string  role: string  dept: string? }
+  tenancy by user.tenantId of Org
+  subdomain S {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Note with tenantOwned, auditable, softDeletable, crudish { body: string }
+      aggregate Doc with tenantOwned, crudish { title: string }
+      aggregate Memo with tenantOwned, crudish { text: string }
+      policy {
+        allow local on Note when currentUser.role == "manager"
+        allow own on Note when currentUser.role == "clerk"
+        allow on Doc as d where d.title == currentUser.tenantId
+        allow write on Doc as d where d.title == currentUser.id
+        deny write on Memo
+      }
+    }
+  }
+}
+`;
+
+async function fixture(): Promise<{ loom: EnrichedLoomModel; ctx: EnrichedBoundedContextIR }> {
+  const loom = await buildLoomModel(SRC);
+  const ctx = enrichedContexts(loom).find((c) => c.name === "C")!;
+  return { loom, ctx };
+}
+
+describe("rowScope — the parts of the law", () => {
+  it("splits Note into base, floor, the caller's reach arms and the `own` narrowing", async () => {
+    const { loom, ctx } = await fixture();
+    const note = ctx.aggregates.find((a) => a.name === "Note")!;
+    const s = rowScope(note, "read", policyOf(ctx), principalIdType(loom.systems[0]));
+    expect(s.floor && show(s.floor)).toBe("this.tenantId == currentUser.operatingOrg");
+    expect(s.base.length).toBe(1); // softDeletable
+    expect(s.reachArms.map((a) => [a.level, a.fallback, a.when.map(show)])).toEqual([
+      ["local", false, ['(currentUser.role == "manager")']],
+      ["own", false, ['(currentUser.role == "clerk")']],
+      ["local", true, ['currentUser.role != "manager"', 'currentUser.role != "clerk"']],
+    ]);
+    expect(s.ownCreator && show(s.ownCreator)).toBe("this.createdBy == currentUser.id");
+    expect(s.shares).toEqual([]);
+    expect(s.deny).toBe(false);
+    expect(isPolicyShaped(s)).toBe(true);
+  });
+
+  it("puts a row rule among the shares, outside the reach, per access", async () => {
+    const { loom, ctx } = await fixture();
+    const doc = ctx.aggregates.find((a) => a.name === "Doc")!;
+    const id = principalIdType(loom.systems[0]);
+    const read = rowScope(doc, "read", policyOf(ctx), id);
+    const write = rowScope(doc, "write", policyOf(ctx), id);
+    expect(read.shares.map(show)).toEqual(["this.title == currentUser.tenantId"]);
+    expect(write.shares.map(show)).toEqual(["this.title == currentUser.id"]);
+    expect(read.reachArms).toEqual([{ level: "local", when: [], fallback: true }]);
+    expect(show(composeRowScope(read)!)).toBe(
+      "(this.tenantId == currentUser.operatingOrg) || (this.title == currentUser.tenantId)",
+    );
+  });
+
+  it("marks a write deny on writes only, and a read deny on both", async () => {
+    const { loom, ctx } = await fixture();
+    const memo = ctx.aggregates.find((a) => a.name === "Memo")!;
+    const id = principalIdType(loom.systems[0]);
+    expect(rowScope(memo, "read", policyOf(ctx), id).deny).toBe(false);
+    expect(rowScope(memo, "write", policyOf(ctx), id).deny).toBe(true);
+    const policy = policyOf(ctx);
+    const readDeny = {
+      ...policy,
+      policyDenies: [{ ...policy.policyDenies[0]!, access: "read" as const }],
+    };
+    expect(rowScope(memo, "write", readDeny, id).deny).toBe(true);
+    expect(rowScope(memo, "read", readDeny, id).deny).toBe(true);
+  });
+
+  it("gives the system principal the whole floor: its reach is everything", async () => {
+    const { loom, ctx } = await fixture();
+    const note = ctx.aggregates.find((a) => a.name === "Note")!;
+    const s = rowScope(note, "read", policyOf(ctx), principalIdType(loom.systems[0]));
+    expect(show(composeRowScope(s, { principal: "system" })!)).toBe(
+      "this.tenantId == currentUser.operatingOrg",
+    );
+  });
+
+  it("has no tenancy term for an aggregate outside tenancy", async () => {
+    const { loom, ctx } = await fixture();
+    const org = ctx.aggregates.find((a) => a.name === "Org")!;
+    const s = rowScope(org, "read", policyOf(ctx), principalIdType(loom.systems[0]));
+    // The registry carries its self-scope as the floor; no policy shapes it.
+    expect(isPolicyShaped(s)).toBe(false);
+  });
+});
+
+describe("authzTruth — an absent claim is unknown", () => {
+  const user = { kind: "ref", name: "currentUser", refKind: "current-user" } as ExprIR;
+  const claim = (m: string): ExprIR => ({ kind: "member", receiver: user, member: m }) as ExprIR;
+  const str = (v: string): ExprIR => ({ kind: "literal", lit: "string", value: v });
+  const nul: ExprIR = { kind: "literal", lit: "null", value: "null" };
+  const bin = (op: string, l: ExprIR, r: ExprIR): ExprIR =>
+    ({ kind: "binary", op, left: l, right: r }) as ExprIR;
+  const not = (e: ExprIR): ExprIR => ({ kind: "unary", op: "!", operand: e }) as ExprIR;
+  const roleIs = bin("==", claim("role"), str("clerk"));
+
+  it("admits only on a definitely-true answer", () => {
+    expect(show(authzTruth(roleIs, "admit"))).toBe(
+      '(currentUser.role != null) && (currentUser.role == "clerk")',
+    );
+  });
+
+  it("lets a deny remove unless the answer is definitely false", () => {
+    expect(show(authzTruth(roleIs, "deny"))).toBe(
+      '!((currentUser.role != null) && (currentUser.role != "clerk"))',
+    );
+  });
+
+  it("swaps the questions under `!`", () => {
+    expect(show(authzTruth(not(roleIs), "admit"))).toBe(
+      '(currentUser.role != null) && (currentUser.role != "clerk")',
+    );
+  });
+
+  it("leaves an explicit null comparison and a claim-free predicate alone", () => {
+    const absent = bin("==", claim("dept"), nul);
+    expect(show(authzTruth(absent, "admit"))).toBe("currentUser.dept == null");
+    const isSys = claim("isSystem");
+    expect(authzTruth(isSys, "admit")).toBe(isSys);
+  });
+
+  it("guards each atom of a disjunction by the claims it reads", () => {
+    const e = bin("||", roleIs, bin("==", claim("dept"), str("ops")));
+    expect(show(authzTruth(e, "admit"))).toBe(
+      '((currentUser.role != null) && (currentUser.role == "clerk")) || ((currentUser.dept != null) && (currentUser.dept == "ops"))',
+    );
+  });
+
+  it("systemAdmits: the system principal passes a gate only through `isSystem`", () => {
+    const isSys = claim("isSystem");
+    expect(systemAdmits(roleIs)).toBe(false);
+    expect(systemAdmits(not(roleIs))).toBe(false);
+    expect(systemAdmits(isSys)).toBe(true);
+    expect(systemAdmits(not(isSys))).toBe(false);
+    expect(systemAdmits(bin("||", isSys, roleIs))).toBe(true);
+    expect(systemAdmits(bin("&&", isSys, roleIs))).toBe(false);
+    expect(systemAdmits(bin("==", claim("dept"), nul))).toBe(true);
+  });
+});
+
+describe("the composite enrichment stores is the fact's rendering (corpus)", () => {
+  const ids = CORPUS.map((f) => f.id).filter((id) =>
+    /policy\s*\{|shareable|tenantOwned/.test(
+      fs.readFileSync(path.join(CORPUS_DIR, `${id}.ddd`), "utf8"),
+    ),
+  );
+
+  it("covers the policy fixtures", () => {
+    expect(ids).toEqual(expect.arrayContaining(["policy-row-rules", "shareable", "policy-deny"]));
+  });
+
+  it.each(ids)("%s", async (id) => {
+    const src = fs.readFileSync(path.join(CORPUS_DIR, `${id}.ddd`), "utf8");
+    const loom = await buildLoomModel(src.replaceAll("__PLATFORM__", "node"));
+    const idType = principalIdType(loom.systems[0]);
+    for (const ctx of enrichedContexts(loom)) {
+      const rules = policyOf(ctx);
+      for (const agg of ctx.aggregates) {
+        expect(
+          readScopeFor(agg, ctx.aggregates, { policy: { rules, principalIdType: idType } }),
+        ).toEqual(readScopeFor(agg, ctx.aggregates));
+        if (agg.tenancyFloor === undefined) continue;
+        const write = rowScope(agg, "write", rules, idType);
+        const stored = agg.writeScopeFilter!;
+        if (isDenyFilter(stored)) {
+          expect(write.deny).toBe(true);
+        } else {
+          expect(stored).toEqual(composeRowScope(write));
+        }
+      }
+    }
+  });
+});

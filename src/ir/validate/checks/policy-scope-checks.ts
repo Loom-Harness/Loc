@@ -27,7 +27,6 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
-import { OWN_CREATOR_FIELD } from "../../enrich/policy-scopes.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -36,6 +35,7 @@ import type {
   SystemIR,
 } from "../../types/loom-ir.js";
 import { principalTerm } from "../../util/principal-term.js";
+import { OWN_CREATOR_FIELD } from "../../util/row-scope.js";
 import { hasTenantOwned, TENANCY_SELF_SCOPE_ORIGIN } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";

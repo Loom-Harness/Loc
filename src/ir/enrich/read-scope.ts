@@ -41,6 +41,7 @@ import {
   tpcConcretesOf,
   tphConcretesOf,
 } from "../util/inheritance.js";
+import { composeRowScope, type RowScopePolicy, rowScope } from "../util/row-scope.js";
 import { defaultSortOrder } from "../util/sortable-fields.js";
 import {
   isDenyFilter,
@@ -117,6 +118,11 @@ export interface ReadBypass {
 export interface ReadScopeOptions {
   /** The read's `ignoring` clause; restrictions it names are omitted. */
   ignoring?: ReadBypass;
+  /** The context's `policy {}` rules.  Given, the `tenancy` restriction's
+   *  predicate is composed from the row-scope fact (`rowScope`); omitted, it
+   *  is the composite enrichment stored in `contextFilters`, which is the same
+   *  expression (`test/ir/plan/row-scope.test.ts` holds the two equal). */
+  policy?: { rules: RowScopePolicy; principalIdType: TypeIR };
 }
 
 /** Every restriction one read of an aggregate applies. */
@@ -164,12 +170,20 @@ function lineage(agg: AggregateIR, pool: AggPool): AggregateIR[] {
  *  `contextFilters` entry is declared on the root-most ancestor whose own
  *  (merged) list already reaches index `i` — enrichment puts each ancestor's
  *  filters ahead of its descendants'. */
-function filterRestrictions(agg: AggregateIR, pool: AggPool): ReadRestriction[] {
+function filterRestrictions(
+  agg: AggregateIR,
+  pool: AggPool,
+  policy?: ReadScopeOptions["policy"],
+): ReadRestriction[] {
   const chain = lineage(agg, pool);
-  return (agg.contextFilters ?? []).map((predicate, i): ReadRestriction => {
+  const composed = policy
+    ? composeRowScope(rowScope(agg, "read", policy.rules, policy.principalIdType))
+    : undefined;
+  return (agg.contextFilters ?? []).map((stored, i): ReadRestriction => {
     const origin = agg.contextFilterOrigins?.[i];
-    const host = chain.find((a) => (a.contextFilters?.length ?? 0) > i) ?? agg;
     const tenancy = tenancyStanceOf(origin);
+    const predicate = tenancy && composed ? composed : stored;
+    const host = chain.find((a) => (a.contextFilters?.length ?? 0) > i) ?? agg;
     const kind: ReadRestrictionKind = isDenyFilter(predicate)
       ? "deny"
       : tenancy
@@ -214,13 +228,13 @@ export function readScopeFor(
           },
         ]
       : []),
-    ...filterRestrictions(agg, pool).filter(kept),
+    ...filterRestrictions(agg, pool, opts.policy).filter(kept),
   ];
   const subtypeRestrictions: GuardedReadRestriction[] = isTphBase(agg, pool)
     ? tphConcretesOf(agg, pool).flatMap((concrete) => {
         const hosted = agg.contextFilters?.length ?? 0;
         const d = discriminatorValue(concrete, pool)!;
-        return filterRestrictions(concrete, pool)
+        return filterRestrictions(concrete, pool, opts.policy)
           .slice(hosted)
           .filter(kept)
           .map((restriction) => ({ discriminator: d, restriction }));

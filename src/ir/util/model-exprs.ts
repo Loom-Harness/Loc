@@ -136,6 +136,7 @@ export const SITES = {
     "AggregateIR.invariants",
     "AggregateIR.operations",
     "AggregateIR.parts",
+    "AggregateIR.tenancyFloor",
     "AggregateIR.tests",
     "AggregateIR.writeScopeFilter",
     "ApplyIR.statements",
@@ -485,6 +486,7 @@ function visitAggregate(a: AggregateIR, src: string, v: ExprVisitor) {
     for (const arg of r?.args ?? []) expr(arg, s, "AggregateIR.contextFilterRefs", v);
   }
   expr(a.writeScopeFilter, s, "AggregateIR.writeScopeFilter", v);
+  expr(a.tenancyFloor, s, "AggregateIR.tenancyFloor", v);
   for (const st of a.contextStamps ?? []) {
     for (const as of st.assignments) {
       expr(as.value, `${s}/stamp(${st.event})`, "ContextStampAssignmentIR.value", v);
