@@ -1,0 +1,29 @@
+// Flutter create / update forms over date-typed arrays.  `datetime[]` and
+// `date[]` render as a repeatable date-picker row list (a row nobody picked a
+// day for drops out of the submit); the arrays also prefill from a loaded
+// record.  `flutter analyze` is the compile gate for the emitted widgets.
+system Calendar {
+  subdomain Events {
+    context Events {
+      aggregate Event with crudish {
+        title: string
+        moments: datetime[]
+        days: date[]
+        optionalDays: date[]?
+        operation reschedule(moments: datetime[], days: date[]) {
+          this.moments := moments
+          this.days := days
+        }
+      }
+      repository Events for Event { }
+    }
+  }
+  api EventsApi from Events
+  storage db { type: postgres }
+  resource eventState { for: Events, kind: state, use: db }
+  ui App with scaffold(subdomains: [Events]) {
+    api Events: EventsApi
+  }
+  deployable api { platform: node, contexts: [Events], dataSources: [eventState], serves: EventsApi, port: 3000 }
+  deployable app { platform: flutter, targets: api, ui: App { Events: api }, port: 3006 }
+}

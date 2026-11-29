@@ -138,6 +138,7 @@ export type FlutterInputKind =
   | "scalar-array"
   | "bool-array"
   | "enum-array"
+  | "datetime-array"
   | "object-array";
 
 /** One prepared form field — a scalar input the widget renders + submits. */
@@ -715,7 +716,9 @@ function flutterScalarArrayArm(f: FormFieldSpec, c: FlutterArmCtx): FlutterPrepa
         : { ...common, kind: "scalar-array", elementKind: "text" };
     }
     if (f.elementKind === "bool") return { ...common, kind: "bool-array" };
-    if (f.elementKind === "date" || f.elementKind === "datetime") return undefined;
+    if (f.elementKind === "date" || f.elementKind === "datetime") {
+      return { ...common, kind: "datetime-array", dateOnly: f.elementKind === "date" || undefined };
+    }
     return {
       ...common,
       kind: "scalar-array",
@@ -1357,6 +1360,8 @@ function stateDecls(fields: readonly FlutterFormField[]): string[] {
       out.push(`  final List<bool> ${arrayValuesId(f.wireName)} = [];`);
     } else if (f.kind === "enum-array") {
       out.push(`  final List<String> ${arrayValuesId(f.wireName)} = [];`);
+    } else if (f.kind === "datetime-array") {
+      out.push(`  final List<DateTime?> ${arrayValuesId(f.wireName)} = [];`);
     } else if (f.kind === "object-array") {
       // `dynamic` slots — see `rowsId`: a text cell stores its controller, a
       // bool / enum / datetime cell stores its value.
@@ -1479,6 +1484,11 @@ function recordSeeds(fields: readonly FlutterFormField[]): string[] {
       case "enum-array":
         out.push(
           `      ${arrayValuesId(f.wireName)}.addAll((${v} as List? ?? const []).map((e) => e.toString()));`,
+        );
+        break;
+      case "datetime-array":
+        out.push(
+          `      ${arrayValuesId(f.wireName)}.addAll((${v} as List? ?? const []).map((e) => DateTime.tryParse(e?.toString() ?? '')));`,
         );
         break;
       case "object-array": {
@@ -1687,6 +1697,11 @@ function fieldValueExpr(f: FlutterFormField): string {
     case "enum-array":
     case "fk-multi":
       return `${arrayValuesId(f.wireName)}.toList()`;
+    case "datetime-array":
+      // A row nobody picked a day for drops out, like a blank text row.
+      return `${arrayValuesId(f.wireName)}.whereType<DateTime>().map((d) => ${
+        f.dateOnly ? "d.toIso8601String().substring(0, 10)" : "d.toIso8601String()"
+      }).toList()`;
     case "object-array": {
       const rows = rowsId(f.wireName);
       const entries = (f.objectFields ?? [])
@@ -1916,6 +1931,21 @@ function fieldWidget(f: FlutterFormField): string {
         vals,
         row,
         `${vals}.add(false)`,
+        `${vals}.removeAt(entry.key)`,
+        sentenceText(f.translateMessages === true, sentenceChromeName("addValue", f.jsonKey)),
+      );
+    }
+    case "datetime-array": {
+      // A repeatable DATE-PICKER row list; a new row starts unpicked.
+      const vals = arrayValuesId(f.wireName);
+      const row =
+        `Expanded(child: InkWell(onTap: () async { final picked = await showDatePicker(context: context, initialDate: entry.value ?? DateTime.now(), firstDate: DateTime(2000), lastDate: DateTime(2100)); if (picked != null) setState(() => ${vals}[entry.key] = picked); }, ` +
+        `child: InputDecorator(decoration: const InputDecoration(isDense: true), child: Text(${pickedWire("entry.value", f.dateOnly)} ?? 'Select date'))))`;
+      return arrayEditor(
+        label,
+        vals,
+        row,
+        `${vals}.add(null)`,
         `${vals}.removeAt(entry.key)`,
         sentenceText(f.translateMessages === true, sentenceChromeName("addValue", f.jsonKey)),
       );
