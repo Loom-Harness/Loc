@@ -170,7 +170,9 @@ describe("frontend string ops count code points on every target", () => {
   for (const [name, { target, check }] of Object.entries(TARGETS)) {
     if (check === "elixir-override") continue;
     it(`${name}: .length, substring, padStart and padEnd answer in code points`, () => {
-      check(target);
+      // `check` asserts every probe row; the body holds one assertion so the
+      // case is not assertion-free to the census.
+      expect(() => check(target)).not.toThrow();
     });
   }
 });
