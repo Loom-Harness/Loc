@@ -1015,8 +1015,9 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "loom.unknown-member",
       "loom.frontend-collection-op-unsupported",
       "loom.ui-body-feature-unsupported",
+      "loom.ui-state-init-read",
     ],
-    note: "A method on a typed primitive / list / value-object receiver outside the stdlib is refused target-neutrally (intrinsic-unknown / unknown-member — by the AST typing pass since M-T5.47, and by validateUiBodyRules on an action-body lambda param and a value-object function); the eight unrendered catalogue ops by frontend-collection-op-unsupported; `matches` by the per-target table (string-regex-match). Every remaining member — the intrinsic catalogue, the nine rendered ops, `length` — has an arm (ui-body-vocabulary-census.test.ts generates each).",
+    note: "A method on a typed primitive / list / value-object receiver outside the stdlib is refused target-neutrally (intrinsic-unknown / unknown-member — by the AST typing pass since M-T5.47, and by validateUiBodyRules on an action-body lambda param and a value-object function); the eight unrendered catalogue ops by frontend-collection-op-unsupported; `matches` by the per-target table (string-regex-match). Every remaining member — the intrinsic catalogue, the nine rendered ops, `length` — has an arm (ui-body-vocabulary-census.test.ts generates each). An API read in a `state` initialiser (`it: T? = Shop.T.byId(id)`) never reaches `init`: ui-state-init-read refuses it.",
   },
 
   "src/generator/feliz/realtime.ts#renderFsToastMessage": {

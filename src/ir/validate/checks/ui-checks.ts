@@ -49,6 +49,7 @@ import {
   checkMoneyInTextSlot,
   type MoneySlotCtx,
 } from "./ui-render-slot-checks.js";
+import { checkStateInitReads } from "./ui-state-init-checks.js";
 
 // Re-exported so every name this file exported before the packet-2.6 split is
 // still reachable at its original path — `COMPONENT_DEFERRALS` is read by
@@ -248,6 +249,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         // validated clean and reached the walker's unresolved-receiver
         // backstop, the one arm the emitter's own comment calls unreachable.
         for (const d of page.derived) checkBody(d.expr, ctx, diags);
+        checkStateInitReads(page.state, pageWhere(page), handles, page.origin, diags);
         checkActionBodies(page.actions, ctx, diags);
         checkInstanceEffectRouteId(page, aggNames, apiParamNames, diags);
         checkOpFormRouteId(page, diags);
@@ -330,6 +332,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         };
         checkBody(comp.body, ctx, diags);
         for (const d of comp.derived) checkBody(d.expr, ctx, diags);
+        checkStateInitReads(comp.state, `component '${comp.name}'`, handles, comp.origin, diags);
         checkActionBodies(comp.actions, ctx, diags);
         checkDestroyFormOf(comp, `component '${comp.name}'`, aggByName, diags);
         checkCreateFormOf(comp, `component '${comp.name}'`, aggByName, diags);
@@ -397,6 +400,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       // clean.  Same vocabulary gap, same gate.
       for (const store of ui.stores) {
         checkFrontendCollectionOps(store, `store '${store.name}'`, diags, recordProjections);
+        checkStateInitReads(store.state, `store '${store.name}'`, handles, undefined, diags);
         checkMarkupInCollectionLambda(store, `store '${store.name}'`, diags);
         // A store action body is an action body like a page's: a bare call
         // that resolves to no sibling action, ui function or view effect is an

@@ -209,6 +209,13 @@ export const messages = {
   // vocabulary.  The first three are modelling errors no frontend can render;
   // the fourth is the per-target table (`UI_BODY_FEATURE_RENDERERS`).
   // ----------------------------------------------------------------------
+  "loom.ui-state-init-read": (p: { field: unknown; handle: unknown }) =>
+    `\`state\` field '${p.field}' is initialised from an API read through ` +
+    `\`${p.handle}\`.  A state initialiser is a plain value evaluated before the first render, and no ` +
+    `frontend issues a request from one: the JSX clients read a member of a value that does not exist, and Feliz ` +
+    `writes the API handle into its Elmish \`init\` (an F# build error) or stops codegen.  ` +
+    `Move the read into the body as \`QueryView { of: <the read>, … }\` — its \`data:\` ` +
+    `lambda binds the rows — and give the field a plain initial value.`,
   "loom.ui-assign-not-state": (p: {
     where: unknown;
     uiName: unknown;

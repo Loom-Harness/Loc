@@ -4690,6 +4690,30 @@ system S {
   deployable web { platform: web targets: api ui: WebApp { C: api } port: 3001 }
 }`,
 
+  // A page `state` field seeded from an API read: no frontend issues a request
+  // from a state initialiser, so Feliz writes the handle into `init` and React
+  // writes `undefined.Product.all`.
+  "loom.ui-state-init-read": `
+system S {
+  subdomain Sub { context C {
+    aggregate Product with crudish { name: string }
+    repository Products for Product
+  } }
+  api Api from Sub
+  ui WebApp {
+    api Shop: Api
+    page Shop {
+      route: "/shop"
+      state { rows: Product[] = Shop.Product.all }
+      body: Text { rows.length }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3001 }
+}`,
+
   // `this` in a page action on a walker frontend: no aggregate instance is in
   // scope there.  Without the gate the model reports `0 error(s)` and then the
   // shared walker / Feliz update renderer abort `ddd generate system`.

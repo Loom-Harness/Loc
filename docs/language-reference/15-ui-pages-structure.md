@@ -287,6 +287,7 @@ export default function Counter() {
 | `loom.intrinsic-unknown` / `loom.unknown-member` | a method the stdlib does not define on a `state` / action-param / store value or a row (`s.indexOf(…)`, `xs.reverse()`, `xs.filter(…)` — write `.where(…)`), or a value-object `function` |
 | `loom.ui-find-call-arity` | a find read called with a different number of arguments than the find declares |
 | `loom.unresolved-action-ref` | a bare call in a page, component **or store** action that names no sibling action, ui function or view effect |
+| `loom.ui-state-init-read` | a `state` field (page, component or store) initialised from an API read (`rows: Thing[] = Shop.Thing.all`) — a state initialiser is a plain value; read the data through a `QueryView` |
 
 A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` refuses them where they don't, from one table (`UI_BODY_FEATURE_RENDERERS` in `src/ir/validate/checks/ui-body-vocabulary-checks.ts`). Feliz does not render a block lambda or an action named as a value inside an action, a `match await` nested in an arm / in a store action / beside other statements. Flutter does not render a nested or store-action `match await`. The string regex `.matches(…)` renders on Phoenix LiveView only.
 
