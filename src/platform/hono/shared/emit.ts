@@ -1230,7 +1230,13 @@ export function generateTypeScriptForContexts(
   // The typed command bus: one dispatch module and one bus per hosted context
   // whose request records have a handler.
   for (const ctx of contexts) {
-    const dispatch = buildContextDispatchFile(ctx, contexts, resourceSourceTypes, usingMikro);
+    const dispatch = buildContextDispatchFile(
+      ctx,
+      contexts,
+      resourceSourceTypes,
+      usingMikro,
+      authRequired,
+    );
     if (!dispatch) continue;
     out.set(dispatch.path, dispatch.content);
     const bus = buildContextBusFile(
@@ -1251,6 +1257,7 @@ export function generateTypeScriptForContexts(
       contexts,
       resourceSourceTypes,
       usingMikro,
+      authRequired,
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);
@@ -1391,7 +1398,7 @@ export function generateTypeScriptForContexts(
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
-    emitExternHandlerImpls(ctx, out);
+    emitExternHandlerImpls(ctx, out, authRequired);
     for (const agg of ctx.aggregates) {
       // A TPH abstract base owns the shared table (emitted in db/schema.ts)
       // but is never instantiated — no domain module, repository, routes, or

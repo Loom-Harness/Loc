@@ -167,6 +167,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Services",
     "Set",
     "SourceMapRecorder",
+    "SpanStatusCode",
     "Storage",
     "SyntaxError",
     "Table",
