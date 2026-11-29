@@ -41,8 +41,8 @@ import {
   type GuardedReadRestriction,
   type ReadBypass,
   type ReadRestriction,
-  readScopeFor,
-} from "../../ir/enrich/read-scope.js";
+  rowScopeRestrictions,
+} from "../../ir/plan/row-scope.js";
 import {
   type EnrichedAggregateIR,
   type EnrichedBoundedContextIR,
@@ -103,7 +103,7 @@ function scopeHosts(
       const tphRoot = isTphBase(agg, pool);
       if (agg.isAbstract && !tphRoot) continue;
       if (!tphRoot && !sqlScoped(agg)) continue;
-      const scope = readScopeFor(agg, pool);
+      const scope = rowScopeRestrictions(agg, pool);
       const restrictions = scope.restrictions.filter((r) => r.predicate !== undefined);
       if (restrictions.length === 0 && scope.subtypeRestrictions.length === 0) continue;
       hosts.push({ agg, ctx, restrictions, guarded: scope.subtypeRestrictions });

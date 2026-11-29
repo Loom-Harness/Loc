@@ -1,11 +1,7 @@
 import { carriesFieldMask } from "../../ir/enrich/mask-taint.js";
-import {
-  type ReadOrderTerm,
-  readFilterRestrictions,
-  readScopeFor,
-  readSortFor,
-} from "../../ir/enrich/read-scope.js";
+import { type ReadOrderTerm, readSortFor } from "../../ir/enrich/read-scope.js";
 import { clientSortTieBreak, singleReadOrder } from "../../ir/plan/index.js";
+import { readFilterRestrictions, rowScopeRestrictions } from "../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { absenceProbe } from "../../ir/plan/value-object-columns.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -215,7 +211,7 @@ export function aggHasReadRestrictions(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
 ): boolean {
-  return readFilterRestrictions(readScopeFor(agg, ctx.aggregates)).length > 0;
+  return readFilterRestrictions(rowScopeRestrictions(agg, ctx.aggregates)).length > 0;
 }
 
 /** The by-id read of a root row into `row`.  With read restrictions it is a
