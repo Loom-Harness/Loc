@@ -87,7 +87,7 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
 
 // An `extern` handler is bodyless: the route still wires up, but instead of a
 // rendered load→mutate→save body it calls a scaffold-once, user-owned impl
-// module (`src/application/<kebab>-handler-impl.ts`).
+// module (`src/application/<kebab>-handler-impl.ts`) inside the generated wrapper.
 const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
@@ -116,11 +116,11 @@ describe("hono — extern commandHandler / queryHandler", () => {
     expect(router).toContain(
       'import { placeOrderImpl } from "../application/place-order-handler-impl";',
     );
-    expect(router).toContain("const result = await placeOrderImpl(code);");
-    expect(router).toContain("return httpCtx.json(result as unknown, 200);");
-    expect(router).not.toContain("new OrderRepository(");
+    // Called as `(request, ctx)` inside the generated wrapper (`hatch-wrapper.test.ts`).
+    expect(router).toContain("__result = await placeOrderImpl({ code }, {");
+    expect(router).toContain("return httpCtx.json(__result as unknown, 200);");
     // The extern query dispatches likewise (path-coerced id passed through).
-    expect(router).toContain("const result = await getQuoteImpl(orderId);");
+    expect(router).toContain("__result = await getQuoteImpl({ orderId }, {");
   });
 
   it("emits a scaffold-once impl stub that throws loudly", async () => {
@@ -128,8 +128,9 @@ describe("hono — extern commandHandler / queryHandler", () => {
     const impl = fileEndingWith(m, "application/place-order-handler-impl.ts");
     expect(impl.split("\n")[0]).toContain("This file is yours");
     expect(impl).toContain(
-      "export async function placeOrderImpl(code: string): Promise<Ids.OrderId>",
+      "export async function placeOrderImpl(request: { code: string }, ctx: PlaceOrderCtx): Promise<Ids.OrderId>",
     );
+    expect(impl).toContain("export interface PlaceOrderCtx");
     expect(impl).toContain("throw new NotImplementedError(");
     expect(impl).not.toContain("ExternHandlerError");
     expect(impl).toContain("is not implemented");

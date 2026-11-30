@@ -2,6 +2,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
   handlerNeedsCurrentUser,
@@ -18,6 +19,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
+import { hatchCtxName, renderHatchContract, renderHatchWrapper } from "./hatch-wrapper.js";
 import { projectionWireName } from "./projection-builder.js";
 
 // ---------------------------------------------------------------------------
@@ -186,10 +188,9 @@ const externImplFn = (name: string): string => `${DOMAIN_NAMES.ts.stem(name)}Imp
 /** Emitted impl file path (`out.set` key), rooted at the project src dir. */
 const externImplFilePath = (name: string): string =>
   `application/${handlerKebab(name)}-handler-impl.ts`;
-/** Import specifier from an `http/*-routes.ts` router to the impl module. */
-const externImplModule = (name: string): string =>
-  `../application/${handlerKebab(name)}-handler-impl`;
-
+/** The impl function as a reference whose import derives from its use. */
+const externImplRef = (name: string): string =>
+  ref(tsNamed(`~/application/${handlerKebab(name)}-handler-impl`, externImplFn(name)));
 /** Path-param zod for a wire-coerced route segment.  An id is a guid — a
  *  uuid string, the same `UuidString` the workflow-instance `{id}` param uses;
  *  scalars split numeric/textual. */
@@ -380,6 +381,9 @@ function emitRouteHandler(
   usingMikro: boolean,
   /** Receives the `dispatch<Record>` entry this handler's body becomes. */
   dispatchSink: DispatchBlock[] = [],
+  /** The hosting deployable: the hand-written handler's plan reads it to
+   *  decide whether the caller is on `ctx`. */
+  hatchHost: HatchHost | undefined = undefined,
 ): string[] {
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
@@ -557,18 +561,42 @@ function emitRouteHandler(
       `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
     );
   }
-  // Extern handler: no DSL body — no repos, no workflow statements, no wire
-  // projection.  Delegate to the scaffold-once user impl module (imported by
-  // `buildExplicitRoutesFile`), passing the domain-coerced param locals.  The
-  // impl owns the return shape, so it serialises as-is.
+  // Extern handler: no DSL body — no workflow statements, no wire projection.
+  // The generated wrapper (`handlerHatch`: gates, unit of work, call, commit,
+  // events) runs the scaffold-once user impl as `(request, ctx)`.  The impl owns
+  // the return shape, so it serialises as-is.  The one catcher of a declared
+  // record is that record's `dispatch<Record>` entry, and the route calls it.
   if (h.extern) {
-    const call = `${externImplFn(h.name)}(${h.params.map((p) => DOMAIN_NAMES.ts.binding(p.name)).join(", ")})`;
-    if (hasReturn) {
-      out.push(`    const result = await ${call};`);
-      out.push(`    return httpCtx.json(result as unknown, 200);`);
+    const hatch = handlerHatch(h, ctx, hatchHost)!;
+    const wrapper = renderHatchWrapper(hatch, ctx, {
+      implFn: externImplRef(h.name),
+      paramExprs,
+      hasReturn,
+      usingMikro,
+    });
+    const only = materialised.length === 1 ? materialised[0] : undefined;
+    const record = only?.kind === "record" ? h.params[0]!.type : undefined;
+    if (hatch.record && only?.kind === "record" && record?.kind === "entity") {
+      dispatchSink.push(dispatchFunction(ctx.name, record.name, only, wrapper, usingMikro));
+      const usesUser = wrapper.some((l) => /\bcurrentUser\b/.test(l));
+      const userArg = usesUser
+        ? `, (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser")`
+        : "";
+      const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg})`;
+      if (hasReturn) {
+        out.push(`    const __result = await ${call};`);
+        out.push(`    return httpCtx.json(__result as unknown, 200);`);
+      } else {
+        out.push(`    await ${call};`);
+        out.push(`    return httpCtx.body(null, 204);`);
+      }
     } else {
-      out.push(`    await ${call};`);
-      out.push(`    return httpCtx.body(null, 204);`);
+      if (hatch.ctx.principal) {
+        out.push(
+          `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+        );
+      }
+      out.push(...wrapper);
     }
     out.push(`  },`);
     out.push(`);`);
@@ -953,6 +981,9 @@ export function buildExplicitRoutesFile(
   /** `persistence: mikroorm` — the router's `db` is an `EntityManager`, whose
    *  transaction seam is `transactional`, not drizzle's `transaction`. */
   usingMikro = false,
+  /** The hosting deployable: the hand-written handler's plan reads it to
+   *  decide whether the caller is on `ctx`. */
+  hatchHost: HatchHost | undefined = undefined,
 ): string | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
   const routeBlocks: string[][] = [];
@@ -963,9 +994,6 @@ export function buildExplicitRoutesFile(
   // whose type resolves to a value object / enum is rendered by `zodFor` as a
   // bare `<Name>Schema` reference, so that schema must be declared in-scope.
   const bodySchemaSeeds: TypeIR[] = [];
-  // Extern handlers routed by this api → the scaffold-once impl modules the
-  // router imports (`<camelName>Impl` from `../application/<kebab>-handler-impl`).
-  const externImplImports = new Map<string, string>();
   // Entity-return response schemas (`<Entity>Response`) → the aggregate routes
   // file that exports them (the same import `http/views.ts` uses), so the typed
   // 200 body resolves in-scope without re-declaring the composite schema.
@@ -1020,7 +1048,6 @@ export function buildExplicitRoutesFile(
         responseImports.set(ent.respName, `./${DOMAIN_NAMES.ts.stem(ent.agg)}.routes`);
       }
     }
-    if (h.extern) externImplImports.set(externImplFn(h.name), externImplModule(h.name));
     // An expected-failure result's OpenAPI split: the 200 success arms and each
     // error arm's problem body, declared once per file.
     if (!h.extern && h.returnType?.kind === "union" && entryResult(h)) {
@@ -1043,7 +1070,7 @@ export function buildExplicitRoutesFile(
         );
       }
     }
-    routeBlocks.push(emitRouteHandler(apiName, r, h, ctx, usingMikro, dispatchBlocks));
+    routeBlocks.push(emitRouteHandler(apiName, r, h, ctx, usingMikro, dispatchBlocks, hatchHost));
   }
   if (routeBlocks.length === 0) return undefined;
 
@@ -1287,10 +1314,6 @@ export function buildExplicitRoutesFile(
   for (const [mod, fns] of [...dispatchByModule].sort(([a], [b]) => (a < b ? -1 : 1))) {
     imports.push(`import { ${[...fns].sort().join(", ")} } from "${mod}";`);
   }
-  // Scaffold-once extern impl modules (one per extern handler routed here).
-  for (const [fn, module] of [...externImplImports].sort()) {
-    imports.push(`import { ${fn} } from "${module}";`);
-  }
   // Typed-200 response schemas, imported from their aggregate routes file (the
   // `http/views.ts` pattern).  Guarded by an actual reference so the generated
   // dead-import gate stays clean.
@@ -1310,15 +1333,11 @@ export function buildExplicitRoutesFile(
 }
 
 /** The handlers of `ctx` a record is dispatched to: the ones whose request
- *  record they are the one catcher of, whose body is a plain load → mutate →
- *  save body (an extern, paged or expected-failure handler has no dispatch
- *  entry here). */
+ *  record they are the one catcher of (a paged handler has no dispatch entry). */
 function dispatchedHandlers(ctx: EnrichedBoundedContextIR): Handler[] {
   return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].filter(
     (h) =>
-      !h.extern &&
-      !(h.returnType && pagedReturn(h.returnType)) &&
-      dispatchedRecord(ctx, h.name) !== undefined,
+      !(h.returnType && pagedReturn(h.returnType)) && dispatchedRecord(ctx, h.name) !== undefined,
   );
 }
 
@@ -1326,6 +1345,7 @@ function dispatchedHandlers(ctx: EnrichedBoundedContextIR): Handler[] {
 function contextDispatchBlocks(
   ctx: EnrichedBoundedContextIR,
   usingMikro: boolean,
+  hatchHost: HatchHost | undefined,
 ): { handler: Handler; block: DispatchBlock }[] {
   return dispatchedHandlers(ctx).map((h) => {
     const sink: DispatchBlock[] = [];
@@ -1343,6 +1363,7 @@ function contextDispatchBlocks(
       ctx,
       usingMikro,
       sink,
+      hatchHost,
     );
     const block = sink[0];
     if (sink.length !== 1 || block?.record !== dispatchedRecord(ctx, h.name)?.record) {
@@ -1360,8 +1381,9 @@ export function buildContextDispatchFile(
   contexts: readonly EnrichedBoundedContextIR[],
   resourceSourceTypes: Map<string, string>,
   usingMikro: boolean,
+  hatchHost: HatchHost | undefined = undefined,
 ): { path: string; content: string; entries: DispatchBlock[] } | undefined {
-  const blocks = contextDispatchBlocks(ctx, usingMikro);
+  const blocks = contextDispatchBlocks(ctx, usingMikro, hatchHost);
   if (blocks.length === 0) return undefined;
   const resourceHelperByModule = new Map<string, Set<string>>();
   const apiHelpers = new Set<string>();
@@ -1589,19 +1611,24 @@ function handlerBodyImports(
 }
 
 /** Render one extern handler's scaffold-once impl module.  The generated route
- *  imports `<camelName>Impl` and calls it; this file is the user's — Loom
- *  writes it once (the `loom:scaffold-once` marker on line 1 tells the CLI
- *  writer to PRESERVE it on regen), and the default body throws loudly so a
- *  forgotten implementation answers 501 (the message naming the file goes to the log), not a silent
- *  no-op.  Params are domain-typed (the route coerces wire→domain before the
- *  call); the return type is the user's contract. */
-function renderExternHandlerImpl(h: Handler, ctx: EnrichedBoundedContextIR): string {
+ *  (or its `dispatch<Record>` entry) imports `<camelName>Impl` and calls it as
+ *  `(request, ctx)` inside the wrapper `handlerHatch` describes; this file is
+ *  the user's — Loom writes it once (the `loom:scaffold-once` marker on line 1
+ *  tells the CLI writer to PRESERVE it on regen), and the default body throws
+ *  loudly so a forgotten implementation answers 501 (the message naming the
+ *  file goes to the log), not a silent no-op.  The request is domain-typed (the
+ *  route coerces wire→domain before the call); the return type is the user's
+ *  contract. */
+function renderExternHandlerImpl(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  hatchHost: HatchHost | undefined,
+): string {
   const fn = externImplFn(h.name);
-  const params = h.params
-    .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`)
-    .join(", ");
+  const hatch = handlerHatch(h, ctx, hatchHost)!;
+  const contract = renderHatchContract(h, hatch, ctx);
   const ret = h.returnType ? renderTsType(h.returnType) : "void";
-  const sig = `export async function ${fn}(${params}): Promise<${ret}>`;
+  const sig = `export async function ${fn}(request: ${contract.requestType}, ctx: ${hatchCtxName(h)}): Promise<${ret}>`;
   const kind = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR)
     ? "queryHandler"
     : "commandHandler";
@@ -1610,7 +1637,7 @@ function renderExternHandlerImpl(h: Handler, ctx: EnrichedBoundedContextIR): str
   // the header only imports the domain types the signature actually names.
   // `renderTsType` namespaces ids (`Ids.<Agg>Id`), leaves entities / value
   // objects / enums bare (imported from their own modules).
-  const scan = `${params} ${ret}`.replace(/"(?:\\.|[^"\\])*"/g, '""');
+  const scan = `${contract.requestType} ${ret}`.replace(/"(?:\\.|[^"\\])*"/g, '""');
   const refersTo = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(scan);
   const aggRefs = ctx.aggregates
     .map((a) => a.name)
@@ -1632,8 +1659,12 @@ function renderExternHandlerImpl(h: Handler, ctx: EnrichedBoundedContextIR): str
   return `// This file is yours: it is written only when it is missing, and
 // regeneration never overwrites it, so your implementation survives.
 // Replace the \`throw\` with the extern handler's real logic
-// (the one external-service call this handler wraps).
+// (the one external-service call this handler wraps).  \`ctx\` is what the
+// generated wrapper gives it: the context's repositories inside the handler's
+// unit of work, \`emit\` for its events, and the caller.
 ${imports.join("\n")}
+
+${contract.decl}
 
 ${sig} {
   throw new NotImplementedError(${JSON.stringify(throwMsg)});
@@ -1647,12 +1678,13 @@ ${sig} {
 export function emitExternHandlerImpls(
   ctx: EnrichedBoundedContextIR,
   out: Map<string, string>,
+  hatchHost: HatchHost | undefined = undefined,
 ): void {
   for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
     if (!h.extern) continue;
     out.set(
       externImplFilePath(h.name),
-      hatchStub(renderExternHandlerImpl(h, ctx), `${ctx.name}.${h.name}`),
+      hatchStub(renderExternHandlerImpl(h, ctx, hatchHost), `${ctx.name}.${h.name}`),
     );
   }
 }

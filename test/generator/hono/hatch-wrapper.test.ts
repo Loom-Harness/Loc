@@ -1,0 +1,149 @@
+// D-HATCH-CONTRACT on node: a hand-written (`extern`) handler runs inside the
+// generated wrapper `handlerHatch` describes — gates, the unit of work, the
+// call as `(request, ctx)` inside a log event and a span, commit, events.
+//
+// The 501 an unimplemented body answers is the `extern-handlers` corpus
+// fixture's (booted, on every backend).  The assertions here are for what no
+// booted tier observes while the stub throws: the order and spelling of the
+// wrapper's steps, the call shape, and the gate step (exercised through
+// synthetic IR — a handler cannot declare a gate yet).
+
+import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
+import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
+import { lowerModel } from "../../../src/ir/lower/lower.js";
+import {
+  type HandlerHatch,
+  type HatchGateIR,
+  type HatchStep,
+  handlerHatch,
+} from "../../../src/ir/plan/handler-hatch.js";
+import { renderHatchWrapper } from "../../../src/platform/hono/shared/hatch-wrapper.js";
+import { generateSystemFiles } from "../../_helpers/generate.js";
+import { parseString } from "../../_helpers/parse.js";
+
+const SRC = `
+system S {
+  subdomain M { context C {
+    command Place { code: string }
+    query Quote { sku: string }
+    aggregate Order with crudish { code: string }
+    repository Orders for Order
+    extern commandHandler PlaceOrder(cmd: Place): Order id;
+    extern queryHandler GetQuote(q: Quote): string;
+    extern commandHandler Bump(n: int, note: string);
+  } }
+  api Api from M {
+    route POST "/orders" send C.Place
+    route GET "/quote" send C.Quote
+    route POST "/bump" -> C.Bump
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+}`;
+
+const file = (files: Map<string, string>, re: RegExp): string => {
+  const hit = [...files.entries()].find(([p]) => re.test(p));
+  expect(hit, `no file matching ${re}`).toBeDefined();
+  return hit![1];
+};
+
+describe("node hand-written handler wrapper", () => {
+  it("the one catcher of a record is dispatched through the wrapper", async () => {
+    const files = await generateSystemFiles(SRC);
+    const dispatch = file(files, /http\/c-dispatch\.ts$/);
+    // Both extern catchers of a record get their `dispatch<Record>` entry.
+    expect(dispatch).toMatch(/^export async function dispatchPlace\(/m);
+    expect(dispatch).toMatch(/^export async function dispatchQuote\(/m);
+    expect(dispatch).toContain(
+      'import { placeOrderImpl } from "../application/place-order-handler-impl";',
+    );
+    // The call is `(request, ctx)`: the record local, then the context object
+    // whose repositories sit on the transaction handle and its deferred dispatcher.
+    expect(dispatch).toContain("await placeOrderImpl(cmd, {");
+    expect(dispatch).toContain("orders: new OrderRepository(tx, __deferred)");
+    // The query holds no transaction: its repositories sit on the request handle.
+    expect(dispatch).toContain("orders: new OrderRepository(db, events)");
+    const routes = file(files, /http\/api-routes\.ts$/);
+    expect(routes).toContain("await dispatchPlace(db, events, cmd");
+    // The route imports the dispatch, not the impl of a dispatched handler.
+    expect(routes).not.toContain("import { placeOrderImpl }");
+    expect(routes).toContain('import { bumpImpl } from "../application/bump-handler-impl";');
+  });
+
+  it("orders the steps: unit of work, call, commit, events", async () => {
+    const files = await generateSystemFiles(SRC);
+    const dispatch = file(files, /http\/c-dispatch\.ts$/);
+    const at = (needle: string): number => {
+      const i = dispatch.indexOf(needle);
+      expect(i, `missing ${needle}`).toBeGreaterThan(-1);
+      return i;
+    };
+    const place = dispatch.slice(
+      at("export async function dispatchPlace("),
+      at("export type Quote"),
+    );
+    const order = [
+      "deferredDispatcher(events)",
+      "db.transaction(async (tx) =>",
+      "await placeOrderImpl(cmd, {",
+      "await __deferred.flush();",
+      "await events.dispatch(ev)",
+    ].map((n) => {
+      const i = place.indexOf(n);
+      expect(i, `missing ${n}`).toBeGreaterThan(-1);
+      return i;
+    });
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // A log event and a span, named by the hatch's owner key, around the call.
+    expect(place).toContain('event: "extern_handler_invoked", handler: "C.PlaceOrder"');
+    expect(place).toContain('tracer.startSpan("C.PlaceOrder")');
+  });
+
+  it("a handler declaring plain parameters receives them as one object keyed by name", async () => {
+    const files = await generateSystemFiles(SRC);
+    expect(file(files, /http\/api-routes\.ts$/)).toContain("await bumpImpl({ n, note }, {");
+    const stub = file(files, /application\/bump-handler-impl\.ts$/);
+    expect(stub).toContain("export interface BumpCtx");
+    expect(stub).toContain("request: { n: number; note: string }, ctx: BumpCtx");
+    expect(stub).toContain("throw new NotImplementedError(");
+  });
+
+  it("renders a gate in the plan's gate list before the call", async () => {
+    const { model } = await parseString(SRC, { validate: false });
+    const ctx = enrichLoomModel(lowerModel(model)).systems[0]!.subdomains[0]!.contexts[0]!;
+    const h = ctx.commandHandlers.find((x) => x.name === "PlaceOrder")!;
+    const hatch = handlerHatch(h, ctx, undefined)!;
+    const gate: HatchGateIR = {
+      kind: "requires",
+      expr: { kind: "literal", lit: "bool", value: "false" },
+      source: "role check",
+    };
+    const steps: HatchStep[] = hatch.steps.map((s) =>
+      s.kind === "gates" ? { kind: "gates", gates: [gate] } : s,
+    );
+    const gated: HandlerHatch = { ...hatch, steps };
+    const lines = renderHatchWrapper(gated, ctx, {
+      implFn: "placeOrderImpl",
+      paramExprs: new Map([["cmd", "cmd"]]),
+      hasReturn: true,
+      usingMikro: false,
+    });
+    const text = spellMarkers(lines.join("\n"));
+    const gateAt = text.indexOf('throw new ForbiddenError("Forbidden: role check")');
+    const callAt = text.indexOf("await placeOrderImpl(");
+    expect(gateAt).toBeGreaterThan(-1);
+    expect(gateAt).toBeLessThan(callAt);
+    // Before the unit of work: a denied caller opens no transaction.
+    expect(gateAt).toBeLessThan(text.indexOf("db.transaction("));
+    // The plan's own (empty) gate list renders no gate.
+    const plain = renderHatchWrapper(hatch, ctx, {
+      implFn: "placeOrderImpl",
+      paramExprs: new Map([["cmd", "cmd"]]),
+      hasReturn: true,
+      usingMikro: false,
+    }).join("\n");
+    expect(plain).not.toContain("ForbiddenError");
+  });
+});

@@ -450,7 +450,7 @@ a user-owned impl instead of a DSL-lowered body:
 
 | Backend | Generated dispatch | User-owned impl (hatch file) |
 |---|---|---|
-| Hono | route imports the impl module | `src/application/<kebab>-handler-impl.ts` — `throw new ExternHandlerError(...)` |
+| Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span | `src/application/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented` |
 | .NET | Mediator handler ctor-injects `I<Name>Handler`; Scrutor registers the `[ExternHandler]` impl + a startup verify | `Application/Handlers/<Name>ExternHandler.cs` — `throw new NotImplementedException(...)` |
 | Java | `@Service` handler ctor-injects `<Name>Port` (Spring auto-wires) | `<Name>HandlerImpl.java` — `throw new UnsupportedOperationException(...)` |
 | Python | `app/application/<snake>.py` dispatch imports + calls the impl | `app/application/impl/<snake>_impl.py` — `raise NotImplementedError(...)` |
@@ -459,23 +459,34 @@ a user-owned impl instead of a DSL-lowered body:
 The impl file's path is **deterministic and stable** — a rename would orphan
 your code, so it never changes. The stub **fails loudly** (throws/raises) until
 you fill it in, so a forgotten implementation surfaces as a 500 naming the file,
-never a silent no-op. The generated Hono impl for the example above:
+never a silent no-op (Hono answers 501 `problem.not-implemented`). The generated
+Hono impl for the example above:
 
 ```ts
 // src/application/place-order-handler-impl.ts
 // This file is yours: it is written only when it is missing, and
 // regeneration never overwrites it …
-import { ExternHandlerError } from "../domain/errors";
-import * as Ids from "../domain/ids";
+import { NotImplementedError } from "../domain/errors";
+import type * as Ids from "../domain/ids";
+import type { OrderRepository } from "../db/repositories/order-repository";
+import type * as Events from "../domain/events";
 
-export async function placeOrderImpl(code: string): Promise<Ids.OrderId> {
-  throw new ExternHandlerError(
-    "PlaceOrder",
-    "Ordering",
-    new Error("extern commandHandler 'PlaceOrder' is not implemented — fill in src/application/place-order-handler-impl.ts"),
-  );
+export interface PlaceOrderCtx {
+  repositories: { orders: OrderRepository };
+  emit(event: Events.DomainEvent): void;
+  currentUser?: User; // when the deployable requires auth
+}
+
+export async function placeOrderImpl(request: { code: string }, ctx: PlaceOrderCtx): Promise<Ids.OrderId> {
+  throw new NotImplementedError("extern commandHandler 'PlaceOrder' is not implemented — fill in src/application/place-order-handler-impl.ts");
 }
 ```
+
+`request` is the handler's one declared `command` / `query` record, or the
+declared parameters as one object keyed by name. `ctx.repositories` are the
+context's repositories on the handler's transaction, so tenant scope, row rules
+and audit apply to every write as in a generated body; an error thrown by the
+body rolls the transaction back.
 
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For

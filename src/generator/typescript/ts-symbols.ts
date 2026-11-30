@@ -71,6 +71,8 @@ const TS_SYM = {
   randomUUID: tsNamed("node:crypto", "randomUUID"),
   requestLog: tsNamed("~/obs/als", "requestLog"),
   requestContext: tsNamed("~/obs/als", "requestContext"),
+  tracer: tsNamed("~/obs/tracing", "tracer"),
+  SpanStatusCode: tsNamed("@opentelemetry/api", "SpanStatusCode"),
   auditActor: tsNamed("~/audit/actor", "auditActor"),
   AuditRecordRow: tsNamed("~/db/entities", "AuditRecordRow"),
   sql: tsNamed("drizzle-orm", "sql"),

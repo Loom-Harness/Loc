@@ -1,0 +1,179 @@
+// The generated wrapper around a hand-written (`extern`) command / query
+// handler, rendered from the plan fact `handlerHatch` (D-HATCH-CONTRACT).
+//
+// The plan decides the steps, the request the body receives and the context
+// surface it reaches; this file only spells them in Hono / TypeScript: the
+// `requires` gates through the workflow statement target the bodied handlers
+// use, the unit of work through the same transaction wrapper and deferred
+// event dispatcher, and the call as `(request, ctx)` inside a log event and a
+// span named by the hatch's owner key.
+
+import { refType, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
+import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
+import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
+import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
+import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
+import type { HandlerHatch } from "../../../ir/plan/handler-hatch.js";
+import type {
+  BoundedContextIR,
+  CommandHandlerIR,
+  QueryHandlerIR,
+} from "../../../ir/types/loom-ir.js";
+import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
+import { txWrapperCall } from "./routes-builder.js";
+import { honoWorkflowStmtTarget } from "./workflow-builder.js";
+
+type Handler = CommandHandlerIR | QueryHandlerIR;
+
+/** The context interface the user's impl module declares next to its stub. */
+export const hatchCtxName = (h: Handler): string => `${h.name}Ctx`;
+
+export interface HatchWrapperEnv {
+  /** The user's impl function (`placeOrderImpl`). */
+  readonly implFn: string;
+  /** Parameter name → the local the route bound it to. */
+  readonly paramExprs: ReadonlyMap<string, string>;
+  /** Whether the handler declares a return type (the call's value is answered). */
+  readonly hasReturn: boolean;
+  readonly usingMikro: boolean;
+}
+
+/** The wrapper's statements at route-body indent (4), ending with the answer.
+ *  `db`, `events`, the request locals and (with a user) `currentUser` are in
+ *  scope (the caller exactly when the plan puts it on `ctx`); the route and the `dispatch<Record>` entry both host it. */
+export function renderHatchWrapper(
+  hatch: HandlerHatch,
+  ctx: BoundedContextIR,
+  env: HatchWrapperEnv,
+): string[] {
+  const out: string[] = [];
+  let inTx = false;
+  for (const step of hatch.steps) {
+    switch (step.kind) {
+      case "gates": {
+        if (step.gates.length === 0) break;
+        const target = honoWorkflowStmtTarget(ctx, new Map(env.paramExprs));
+        out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());
+        break;
+      }
+      case "unit-of-work": {
+        inTx = step.transaction.holdsTransaction;
+        out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
+        if (inTx) out.push(`    const __deferred = deferredDispatcher(events);`);
+        break;
+      }
+      case "call": {
+        if (env.hasReturn) out.push(`    let __result: unknown;`);
+        if (inTx) {
+          out.push(`    await ${txWrapperCall(env.usingMikro)}`);
+          out.push(...callLines(hatch, env, "      ", "tx", "__deferred"));
+          out.push(`    });`);
+        } else {
+          out.push(...callLines(hatch, env, "    ", "db", "events"));
+        }
+        break;
+      }
+      case "commit": {
+        // The transaction callback returned: the unit of work has committed,
+        // so the aggregate events its repositories buffered are released.
+        if (inTx) out.push(`    await __deferred.flush();`);
+        break;
+      }
+      case "events": {
+        out.push(`    for (const ev of workflowEvents) await events.dispatch(ev);`);
+        break;
+      }
+      default: {
+        const unreachable: never = step;
+        return unreachable;
+      }
+    }
+  }
+  if (env.hasReturn) out.push(`    return httpCtx.json(__result as unknown, 200);`);
+  else out.push(`    return httpCtx.body(null, 204);`);
+  return out;
+}
+
+/** The hand-written body's first argument: the request record local, or the
+ *  parameters as one object keyed by name. */
+function requestExpr(hatch: HandlerHatch, env: HatchWrapperEnv): string {
+  const local = (name: string): string => env.paramExprs.get(name) ?? DOMAIN_NAMES.ts.binding(name);
+  if (hatch.request.kind === "record") return local(hatch.request.param.name);
+  const fields = hatch.request.params.map((p) =>
+    local(p.name) === p.name ? p.name : `${p.name}: ${local(p.name)}`,
+  );
+  return fields.length === 0 ? "{}" : `{ ${fields.join(", ")} }`;
+}
+
+/** The log event, the span and the call, at `pad`. */
+function callLines(
+  hatch: HandlerHatch,
+  env: HatchWrapperEnv,
+  pad: string,
+  handle: string,
+  dispatcher: string,
+): string[] {
+  const owner = JSON.stringify(hatch.owner);
+  const repos = hatch.ctx.repositories.map(
+    (r) =>
+      `${DOMAIN_NAMES.ts.stem(r.repoName)}: new ${r.aggName}Repository(${handle}, ${dispatcher})`,
+  );
+  const call = [
+    `${pad}  ${env.hasReturn ? "__result = " : ""}await ${env.implFn}(${requestExpr(hatch, env)}, {`,
+    `${pad}    repositories: { ${repos.join(", ")} },`,
+    `${pad}    emit: (event) => {`,
+    `${pad}      workflowEvents.push(event);`,
+    `${pad}    },`,
+    ...(hatch.ctx.principal ? [`${pad}    currentUser,`] : []),
+    `${pad}  });`,
+  ];
+  return [
+    `${pad}${renderHonoStoreLogCall("externHandlerInvoked", `handler: ${owner}`, T.requestLog)}`,
+    `${pad}const __span = ${T.tracer}.startSpan(${owner});`,
+    `${pad}try {`,
+    ...call,
+    `${pad}  __span.setStatus({ code: ${T.SpanStatusCode}.OK });`,
+    `${pad}} catch (err) {`,
+    `${pad}  __span.setStatus({ code: ${T.SpanStatusCode}.ERROR });`,
+    `${pad}  throw err;`,
+    `${pad}} finally {`,
+    `${pad}  __span.end();`,
+    `${pad}}`,
+  ];
+}
+
+/** The `<Handler>Ctx` interface the stub declares, and the type the request
+ *  takes; the names they reference import through their symbols. */
+export function renderHatchContract(
+  h: Handler,
+  hatch: HandlerHatch,
+  ctx: BoundedContextIR,
+): { decl: string; requestType: string } {
+  const hasUser = hatch.ctx.principal;
+  const repos = hatch.ctx.repositories.map(
+    (r) =>
+      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(tsNamed(`~/db/repositories/${DOMAIN_NAMES.ts.stem(r.aggName)}-repository`, `${r.aggName}Repository`))}`,
+  );
+  const decl = [
+    `/** What the hand-written body reaches: this context's repositories (inside the`,
+    ` *  handler's unit of work), \`emit\` for its events${hasUser ? ", and the caller" : ""}. */`,
+    `export interface ${hatchCtxName(h)} {`,
+    repos.length > 0
+      ? `  repositories: { ${repos.join("; ")} };`
+      : `  repositories: Record<string, never>;`,
+    `  emit(event: ${refType(tsNamespace("~/domain/events", "Events"))}.DomainEvent): void;`,
+    ...(hasUser ? [`  currentUser?: ${refType(tsNamed("~/auth/user-types", "User"))};`] : []),
+    `}`,
+  ].join("\n");
+  let requestType: string;
+  if (hatch.request.kind === "record") {
+    const rec = requestRecordFor(hatch.request.param.type, ctx);
+    const fields = (rec?.fields ?? []).map((f) => `${f.name}: ${renderTsType(f.type)}`);
+    requestType = `{ ${fields.join("; ")} }`;
+  } else {
+    const fields = hatch.request.params.map((p) => `${p.name}: ${renderTsType(p.type)}`);
+    requestType = fields.length === 0 ? "Record<string, never>" : `{ ${fields.join("; ")} }`;
+  }
+  return { decl, requestType };
+}

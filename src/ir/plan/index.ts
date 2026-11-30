@@ -111,6 +111,7 @@ export {
   type HandlerHatch,
   type HatchContextSurface,
   type HatchGateIR,
+  type HatchHost,
   type HatchRequest,
   type HatchStep,
   handlerHatch,
