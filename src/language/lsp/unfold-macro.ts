@@ -49,7 +49,6 @@ import {
   type MacroCall,
   type Model,
   type Page,
-  type TypeRef,
   type Ui,
   type WithClause,
 } from "../generated/ast.js";
