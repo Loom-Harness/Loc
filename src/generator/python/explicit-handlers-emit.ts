@@ -40,6 +40,7 @@
 // ---------------------------------------------------------------------------
 
 import { dispatchedRecord } from "../../ir/plan/command-bus.js";
+import { type HatchHost, handlerHatch } from "../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
   handlerNeedsCurrentUser,
@@ -85,7 +86,6 @@ import { hatchStub } from "../../util/hatch.js";
 import { plural, pythonWireIdent, pythonWireNeedsAlias, snake } from "../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../util/repository-contract.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
-import { hasMarkers } from "../_imports/symbol.js";
 import { camelId, DOMAIN_NAMES, opHandler, pythonModuleFnName } from "../_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../_workflow/stmt-target.js";
 import { paramPyType, requestPyType } from "./emit/http-models.js";
@@ -95,6 +95,14 @@ import {
   entryErrorStatusesPy,
   entryResultPyLines,
 } from "./entry-result-emit.js";
+import {
+  hatchCtxModule,
+  hatchCtxName,
+  hatchCtxPath,
+  hatchRequestName,
+  renderHatchCtxModule,
+  renderHatchWrapper,
+} from "./hatch-wrapper.js";
 import { type PyResponseUnion, pyResponseEntries } from "./openapi-responses-py.js";
 import { pyProjectionWire } from "./projections-builder.js";
 import { type PyRenderContext, renderPyExpr, renderPyType } from "./render-expr.js";
@@ -138,8 +146,9 @@ const dispatcherFor = (hasDispatch: boolean): string =>
  *  a `command`/`query` RECORD param (M-T5.10 handler-param rewrite) expands to
  *  its fields (so the record's fields become the flat `def`/`<Handler>Body`
  *  fields, byte-identical to the flat-param form); every other param (a
- *  path-bound id / scalar / value object) passes through.  An extern handler
- *  keeps its raw params — its scaffold-once impl owns the signature. */
+ *  path-bound id / scalar / value object) passes through.  A hand-written
+ *  handler's dispatch takes the same flat fields and builds the request its
+ *  body receives from them. */
 
 /** An explicit-handler route parameter.  Its wire name is the snake_cased
  *  `.ddd` name (the path token / query key the route already publishes); a
@@ -153,7 +162,6 @@ function pyAliasedParam(name: string, type: string, source: "Path" | "Query"): s
 }
 
 function flatHandlerParams(h: Handler, ctx: EnrichedBoundedContextIR): ParamIR[] {
-  if (h.extern) return h.params.map((p) => ({ name: p.name, type: p.type }));
   const out: ParamIR[] = [];
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
@@ -171,13 +179,12 @@ function recordParamNames(h: Handler, ctx: EnrichedBoundedContextIR): Set<string
 }
 
 /** The request record a handler is dispatched through (`dispatchedRecord`,
- *  the bus entry it catches), on a handler with a body and no `paged` carrier.
+ *  the bus entry it catches), on a handler with no `paged` carrier.
  *  A `T or E` handler's dispatch answers the same tagged result the handler does.  The handler module then
  *  also exports the record class and `dispatch_<record>(session, record,
  *  current_user=None)`, and the route calls that, the same entry node's
  *  `dispatch<Record>` is. */
 function dispatchRecord(h: Handler, ctx: EnrichedBoundedContextIR): PayloadIR | undefined {
-  if (h.extern) return undefined;
   if (h.returnType && pagedReturn(h.returnType)) return undefined;
   const entry = dispatchedRecord(ctx, h.name);
   return entry ? ctx.payloads.find((p) => p.name === entry.record) : undefined;
@@ -186,11 +193,29 @@ function dispatchRecord(h: Handler, ctx: EnrichedBoundedContextIR): PayloadIR | 
 const dispatchFn = (record: string): string => `dispatch_${DOMAIN_NAMES.python.stem(record)}`;
 const dispatchFnRef = (h: Handler, record: string): string =>
   pyRef(`app.application.${handlerFn(h.name)}`, dispatchFn(record));
+/** A hand-written handler's record class sits in its context module, which the
+ *  impl imports; a bodied handler's in its own module. */
 const recordClassRef = (h: Handler, record: string): string =>
-  pyRef(`app.application.${handlerFn(h.name)}`, record);
+  pyRef(h.extern ? hatchCtxModule(h) : `app.application.${handlerFn(h.name)}`, record);
 
 /** The record class and `dispatch_<record>` appended to a handler module. */
 function renderPyDispatch(h: Handler, rec: PayloadIR, ret: string, usesUser: boolean): string {
+  return lines(renderPyRecordClass(rec), "", "", renderPyDispatchFn(h, rec, ret, usesUser));
+}
+
+/** The frozen dataclass a record is dispatched as. */
+function renderPyRecordClass(rec: PayloadIR): string {
+  return lines(
+    `@${pyRef("dataclasses", "dataclass")}(frozen=True)`,
+    `class ${rec.name}:`,
+    ...(rec.fields.length
+      ? rec.fields.map((f) => `    ${DOMAIN_NAMES.python.binding(f.name)}: ${renderPyType(f.type)}`)
+      : ["    pass"]),
+  );
+}
+
+/** `dispatch_<record>(session, record, current_user=None)`. */
+function renderPyDispatchFn(h: Handler, rec: PayloadIR, ret: string, usesUser: boolean): string {
   const fields = rec.fields.map((f) => DOMAIN_NAMES.python.binding(f.name));
   const args = [
     "session",
@@ -204,13 +229,6 @@ function renderPyDispatch(h: Handler, rec: PayloadIR, ret: string, usesUser: boo
     ...(usesUser ? [`current_user: ${H.User} | None = None`] : []),
   ];
   return lines(
-    `@${pyRef("dataclasses", "dataclass")}(frozen=True)`,
-    `class ${rec.name}:`,
-    ...(rec.fields.length
-      ? rec.fields.map((f, i) => `    ${fields[i]}: ${renderPyType(f.type)}`)
-      : ["    pass"]),
-    "",
-    "",
     `async def ${dispatchFn(rec.name)}(${params.join(", ")}) -> ${ret}:`,
     usesUser ? "    if current_user is None:" : null,
     usesUser
@@ -233,20 +251,42 @@ const externImplPath = (name: string): string =>
 /** The impl function name (`PlaceOrder` → `place_order_impl`). */
 const externImplFn = (name: string): string => `${DOMAIN_NAMES.python.stem(name)}_impl`;
 
-/** The generated extern DISPATCH module: same `async def <snake>(session, …)`
- *  the router already imports, but its body delegates to the user impl.  For a
- *  void command it awaits without returning; otherwise it returns the impl's
+/** The generated extern DISPATCH module: the same `async def <snake>(session,
+ *  <flat request fields>[, current_user])` a bodied handler is, whose body is
+ *  the wrapper `handlerHatch` describes around the user impl (gates, unit of
+ *  work, the `(request, ctx)` call, commit, events).  It returns the impl's
  *  value verbatim (the impl owns the return contract). */
-function renderPyExternDispatch(h: Handler): string {
+function renderPyExternDispatch(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  hasDispatch: boolean,
+  host: HatchHost | undefined,
+  busSink: PyBusEntry[] | undefined,
+): string {
+  const hatch = handlerHatch(h, ctx, host)!;
   const fnName = handlerFn(h.name);
-  const paramSig = h.params.map(
+  const usesUser = hatch.ctx.principal;
+  const paramSig = flatHandlerParams(h, ctx).map(
     (p) => `${DOMAIN_NAMES.python.binding(p.name)}: ${renderPyType(p.type)}`,
   );
-  const params = [`session: ${H.AsyncSession}`, ...paramSig].join(", ");
+  const params = [
+    `session: ${H.AsyncSession}`,
+    ...paramSig,
+    ...(usesUser ? [`current_user: ${H.User}`] : []),
+  ].join(", ");
   const ret = h.returnType ? renderPyType(h.returnType) : "None";
-  const callArgs = h.params.map((p) => DOMAIN_NAMES.python.binding(p.name)).join(", ");
-  const call = `${externImplRef(h.name)}(${callArgs})`;
-  const bodyLine = h.returnType ? `    return await ${call}` : `    await ${call}`;
+  const body = renderHatchWrapper(h, hatch, ctx, {
+    implFn: externImplRef(h.name),
+    hasReturn: !!h.returnType,
+    dispatcherExpr: dispatcherFor(hasDispatch),
+    rctx: {
+      thisName: "self",
+      recordParamNames: recordParamNames(h, ctx),
+      readPortArgs: pyReadPortResolver(ctx),
+    },
+  });
+  const rec = dispatchRecord(h, ctx);
+  if (rec) busSink?.push({ handler: h, record: rec.name, ret, usesUser });
   return lines(
     `"""${h.name} application handler (extern dispatch).  Auto-generated."""`,
     "",
@@ -254,27 +294,26 @@ function renderPyExternDispatch(h: Handler): string {
     "",
     "",
     `async def ${fnName}(${params}) -> ${ret}:`,
-    bodyLine,
+    body.join("\n"),
+    ...(rec ? ["", "", renderPyDispatchFn(h, rec, ret, usesUser)] : []),
     "",
   );
 }
 
 /** The scaffold-once user impl stub — `app/application/impl/<snake>_impl.py`.
- *  Raises `ExternNotImplementedError` (answered 501) until the user fills it in (marker on line 1 → the CLI writer
- *  preserves it on regen). */
-function renderPyExternImpl(h: Handler, ctx: EnrichedBoundedContextIR): string {
+ *  Takes `(request, ctx)`; raises `ExternNotImplementedError` (answered 501)
+ *  until the user fills it in (marker on line 1 → the CLI writer preserves it
+ *  on regen). */
+function renderPyExternImpl(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  host: HatchHost | undefined,
+): string {
+  const hatch = handlerHatch(h, ctx, host)!;
   const implFn = externImplFn(h.name);
-  const paramSig = h.params.map(
-    (p) => `${DOMAIN_NAMES.python.binding(p.name)}: ${renderPyType(p.type)}`,
-  );
   const ret = h.returnType ? renderPyType(h.returnType) : "None";
-  const kind = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR)
-    ? "queryHandler"
-    : "commandHandler";
+  const kind = hatch.role === "query" ? "queryHandler" : "commandHandler";
   const msg = `extern ${kind} '${h.name}' is not implemented — fill in ${externImplPath(h.name)}`;
-  // The slot only when the signature references an importable name — an
-  // empty slot would leave its blank line behind.
-  const importsSig = hasMarkers(`${paramSig.join(" ")} ${ret}`);
   return lines(
     "# This file is yours: it is written only when it is missing, and",
     "# regeneration never overwrites it, so your implementation survives.",
@@ -282,10 +321,10 @@ function renderPyExternImpl(h: Handler, ctx: EnrichedBoundedContextIR): string {
     '"""Hand-written extern handler implementation."""',
     "",
     "from app.domain.errors import ExternNotImplementedError",
-    ...(importsSig ? [PY_IMPORTS] : []),
+    PY_IMPORTS,
     "",
     "",
-    `async def ${implFn}(${paramSig.join(", ")}) -> ${ret}:`,
+    `async def ${implFn}(request: ${pyRef(hatchCtxModule(h), hatchRequestName(h, hatch))}, ctx: ${pyRef(hatchCtxModule(h), hatchCtxName(h))}) -> ${ret}:`,
     `    raise ExternNotImplementedError(`,
     `        ${JSON.stringify(msg)}`,
     `    )`,
@@ -411,10 +450,11 @@ function renderHandlerModule(
   sys?: SystemIR,
   /** Receives the bus entry of a handler dispatched through its record. */
   busSink?: PyBusEntry[],
+  host?: HatchHost,
 ): string {
-  // Extern handler: no DSL body — the dispatch delegates to the scaffold-once
-  // user impl module (emitted separately in `emitPyExplicitHandlers`).
-  if (h.extern) return renderPyExternDispatch(h);
+  // Extern handler: no DSL body — the dispatch is the wrapper around the
+  // scaffold-once user impl module (emitted separately in `emitPyExplicitHandlers`).
+  if (h.extern) return renderPyExternDispatch(h, ctx, hasDispatch, host, busSink);
   // paged-run queryHandler: a `paged` carrier return can't flow through the
   // generic `wireTypeInfo` projection below, so it takes a dedicated module.
   if (h.returnType && pagedReturn(h.returnType)) {
@@ -669,6 +709,9 @@ export function emitPyExplicitHandlers(
   out: Map<string, string>,
   hasDispatch: boolean,
   sys?: SystemIR,
+  /** The hosting deployable: the hand-written handler's plan reads it to
+   *  decide whether a caller is on its `ctx`. */
+  host?: HatchHost,
 ): void {
   const handlers = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])];
   if (handlers.length === 0) return;
@@ -679,14 +722,17 @@ export function emitPyExplicitHandlers(
   for (const h of handlers) {
     out.set(
       `app/application/${handlerFn(h.name)}.py`,
-      renderHandlerModule(h, ctx, hasDispatch, sys, bus),
+      renderHandlerModule(h, ctx, hasDispatch, sys, bus, host),
     );
-    // Extern: the scaffold-once user impl the dispatch above delegates to.
-    if (h.extern)
+    // Extern: the generated request/context module and the scaffold-once user
+    // impl the dispatch above calls.
+    if (h.extern) {
+      out.set(hatchCtxPath(h), renderHatchCtxModule(h, handlerHatch(h, ctx, host)!, ctx));
       out.set(
         externImplPath(h.name),
-        hatchStub(renderPyExternImpl(h, ctx), `${ctx.name}.${h.name}`),
+        hatchStub(renderPyExternImpl(h, ctx, host), `${ctx.name}.${h.name}`),
       );
+    }
   }
   if (bus.length > 0)
     out.set(`app/application/${DOMAIN_NAMES.python.stem(ctx.name)}_bus.py`, renderPyBus(ctx, bus));
@@ -855,6 +901,8 @@ export function emitPyExplicitRouteRouter(
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
   out: Map<string, string>,
+  /** The hosting deployable: decides whether a hand-written handler takes the caller. */
+  host?: HatchHost,
 ): boolean {
   if (routes.length === 0) return false;
   const byName = new Map<string, EnrichedBoundedContextIR>(contexts.map((c) => [c.name, c]));
@@ -879,7 +927,7 @@ export function emitPyExplicitRouteRouter(
       continue;
     }
 
-    const usesUser = handlerUsesUser(h, ctx);
+    const usesUser = handlerHatch(h, ctx, host)?.ctx.principal ?? handlerUsesUser(h, ctx);
     // An expected-failure result answers its error arms here, at their mapped
     // status (the 4xx rolls the request's transaction back).
     const er = h.extern ? undefined : entryResult(h);

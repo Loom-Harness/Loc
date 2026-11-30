@@ -453,7 +453,7 @@ a user-owned impl instead of a DSL-lowered body:
 | Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span | `src/application/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented` |
 | .NET | Mediator handler ctor-injects `I<Name>Handler`; Scrutor registers the `[ExternHandler]` impl + a startup verify | `Application/Handlers/<Name>ExternHandler.cs` — `throw new NotImplementedException(...)` |
 | Java | `@Service` handler ctor-injects `<Name>Port` (Spring auto-wires) | `<Name>HandlerImpl.java` — `throw new UnsupportedOperationException(...)` |
-| Python | `app/application/<snake>.py` dispatch imports + calls the impl | `app/application/impl/<snake>_impl.py` — `raise NotImplementedError(...)` |
+| Python | `app/application/<snake>.py` (and the record's `dispatch_<record>`) runs the generated wrapper — gates, the request's session as the unit of work, the call as `(request, ctx)`, then the events `ctx.emit` raised — inside a log event and a span; the request class and `<Name>Ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are generated beside it in `app/application/<snake>_ctx.py` | `app/application/impl/<snake>_impl.py` — `async def <snake>_impl(request, ctx)` raising `ExternNotImplementedError`, answered 501 `problem.not-implemented` |
 | Elixir | `run/1` delegates via `Application.get_env` (config-swappable) | `lib/<app>/<ctx>/handlers/<snake>_impl.ex` — `raise "... not implemented"` |
 
 The impl file's path is **deterministic and stable** — a rename would orphan
