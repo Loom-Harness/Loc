@@ -4,8 +4,15 @@ import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
-import type { WorkflowStep } from "../../../ir/plan/workflow-steps.js";
-import type { ExprIR, FieldIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
+import { STEP_PROBLEM_MEMBER, type WorkflowStep } from "../../../ir/plan/workflow-steps.js";
+import { variantTag } from "../../../ir/stdlib/unions.js";
+import type {
+  ExprIR,
+  FieldIR,
+  PayloadIR,
+  TypeIR,
+  WorkflowStmtIR,
+} from "../../../ir/types/loom-ir.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` and `step` → Hono.
@@ -29,9 +36,7 @@ import type { ExprIR, FieldIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.
 // after it fails.  Its sends run as one transaction of their own.
 // ---------------------------------------------------------------------------
 
-/** The member a failed step adds to the failure's problem body; the one spelling
- *  the emitter reads. */
-export const STEP_PROBLEM_MEMBER = "step";
+export { STEP_PROBLEM_MEMBER };
 
 /** The record a send dispatches to: its declared fields and whether its
  *  `dispatch<Record>` takes the caller's user. */
@@ -41,6 +46,34 @@ export interface SentRecord {
   readonly fn: string;
   readonly usesUser: boolean;
   readonly fields: readonly FieldIR[];
+  /** The TypeScript type of the handler's declared result, with each payload
+   *  and error record spelled as its fields (node declares no type for them). */
+  readonly resultTs?: string;
+}
+
+/** `t` as a TypeScript type in which a `payload` / `error` record is its own
+ *  fields, inline: the dispatch answers the record as a plain tagged object. */
+export function structuralResultTs(t: TypeIR, records: readonly PayloadIR[]): string {
+  const own = (v: TypeIR): string | undefined => {
+    if (v.kind !== "entity") return undefined;
+    const rec = records.find((r) => r.name === v.name && !r.variants);
+    return rec
+      ? `{ ${rec.fields.map((f) => `${f.name}: ${structuralResultTs(f.type, records)}`).join("; ")} }`
+      : undefined;
+  };
+  if (t.kind === "union")
+    return `(${t.variants
+      .map((v) => {
+        const tag = JSON.stringify(variantTag(v));
+        if (v.kind === "none") return `{ type: "none" }`;
+        const inline = own(v);
+        if (inline) return `({ type: ${tag} } & ${inline})`;
+        if (v.kind === "entity" || v.kind === "valueobject")
+          return `({ type: ${tag} } & ${renderTsType(v)})`;
+        return `{ type: ${tag}; value: ${renderTsType(v)} }`;
+      })
+      .join(" | ")})`;
+  return own(t) ?? renderTsType(t);
 }
 
 /** A handle and the dispatcher that buffers or delivers its events. */
@@ -139,7 +172,8 @@ export function honoStepLeaves(
       if (s.kind !== "send" || !s.result) return [];
       const name = DOMAIN_NAMES.ts.binding(s.result.name);
       hoisted.add(name);
-      return [`${indent}let ${name}!: ${renderTsType(s.result.type)};`];
+      const resultTs = cx.records.get(`${s.context}.${s.record}`)?.resultTs;
+      return [`${indent}let ${name}!: ${resultTs ?? renderTsType(s.result.type)};`];
     });
 
   /** One transaction on `fresh`: `inner` runs against `{tx, events}`. */
@@ -182,7 +216,7 @@ export function honoStepLeaves(
         : `await ${call}`;
       if (!st.result) return [`${indent}${run};`];
       const name = DOMAIN_NAMES.ts.binding(st.result.name);
-      const value = `(${run}) as unknown as ${renderTsType(st.result.type)}`;
+      const value = `(${run}) as unknown as ${sent.resultTs ?? renderTsType(st.result.type)}`;
       return [
         hoisted.has(name) ? `${indent}${name} = ${value};` : `${indent}const ${name} = ${value};`,
       ];

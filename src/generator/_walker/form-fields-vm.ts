@@ -11,7 +11,6 @@
 // ---------------------------------------------------------------------------
 
 import type { TypeIR } from "../../ir/types/loom-ir.js";
-import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { modelTextKey } from "../../util/model-text-key.js";
 import { humanize } from "../../util/naming.js";
 import {
@@ -141,19 +140,24 @@ function refVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
 }
 
 function valueObjectVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
-  const vo = findValueObjectInScope(c.ctx, f.valueObject!)!;
-  const children = vo.fields.map((vf) =>
+  const children = f.children!.map((cf) =>
     prepareFormFieldVM(
-      `${c.path}.${vf.name}`,
-      vf.type,
+      `${c.path}.${cf.name}`,
+      cf.type,
       c.ctx,
-      `${c.testId}-${vf.name}`,
+      `${c.testId}-${cf.name}`,
       c.aggregatesByName,
       c.model,
-      vo.name,
+      groupLabelOwner(f),
     ),
   );
   return { ...base(c), template: "field-input-valueobject", children };
+}
+
+/** The model type a group's fields are labelled under: a value object is a
+ *  model type; a payload record carries no field text. */
+function groupLabelOwner(f: FormFieldSpec): string | undefined {
+  return f.record === "payload" ? undefined : f.valueObject;
 }
 
 /** A scalar / enum / id array renders the pack's disabled stub: the
@@ -189,7 +193,14 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
   valueObject: valueObjectVM,
   optionalValueObject: (f, c) => ({
     ...valueObjectVM(f, c),
-    optionalGroup: { zeroTs: initialValueTs(unwrapOpt(f.type), c.ctx, false) },
+    optionalGroup: {
+      zeroTs: initialValueTs(
+        unwrapOpt(f.type),
+        c.ctx,
+        false,
+        c.model.formSpecEnv(c.ctx).payloadFields,
+      ),
+    },
   }),
   scalarArray: (f, c) => ({
     ...base(c),
@@ -225,7 +236,6 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
  *  sub-fields carry BARE sub-paths (`sku`) so a `useFieldArray`-style template
  *  splices the runtime index (`items.${index}.sku`). */
 function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
-  const vo = findValueObjectInScope(c.ctx, f.valueObject!)!;
   const leaf = c.path.split(".").pop()!;
   // Row sub-fields carry a BARE sub-path (`sku`, not `items.sku`) so a
   // dynamic-row template splices the runtime index; numeric sub-fields
@@ -239,7 +249,7 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
   // string.  Same contract the flat money field already honours via
   // `Controller` + `Decimal`.
   const NUMERIC = new Set(["field-input-int", "field-input-decimal"]);
-  const rowFields = vo.fields.map((vf) => {
+  const rowFields = f.children!.map((vf) => {
     const vm = prepareFormFieldVM(
       vf.name,
       vf.type,
@@ -247,7 +257,7 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
       `${c.testId}-${vf.name}`,
       c.aggregatesByName,
       c.model,
-      vo.name,
+      groupLabelOwner(f),
     );
     // The row's own error access: the sub-field VM's `errorExpr` was built
     // from its BARE path (`errors.voyage?.message`) and points at nothing,
@@ -265,7 +275,7 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
     ...base(c),
     template: "field-input-array",
     rowFields,
-    elementName: vo.name,
+    elementName: f.valueObject,
     arrayPascal: leaf.charAt(0).toUpperCase() + leaf.slice(1),
     defaultRowJson,
   };

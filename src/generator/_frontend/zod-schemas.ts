@@ -46,7 +46,7 @@ import {
   refineClauseFor,
   takeSingleFieldChain,
 } from "../zod-refine.js";
-import { typeBlankBlocks, typeFormText } from "./form-spec.js";
+import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
 
 // ---------------------------------------------------------------------------
 // Schema emission helpers
@@ -279,13 +279,25 @@ function parsedTextKind(t: TypeIR): FormTextKind | undefined {
   return wireTypeInfo(t, "request").isCollection ? undefined : typeFormText(t);
 }
 
-export function zodForRequest(t: TypeIR): string {
+/** The `<Name>Schema` of a payload record the module declares, if `t` is one. */
+function payloadSchemaName(t: TypeIR, isRecord: (name: string) => boolean): string | undefined {
+  const name = payloadTypeName(t);
+  return name !== undefined && isRecord(name) ? `${name}Schema` : undefined;
+}
+
+/** For a module that declares no payload record's `<Name>Schema`: every
+ *  payload-typed member is `z.unknown()`. */
+export const NO_RECORD_SCHEMAS = (_name: string): boolean => false;
+
+/** The request schema of `t`.  `isRecord` names the `payload` records whose
+ *  `<Name>Schema` the module declares; any other record stays `z.unknown()`. */
+export function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
   const info = wireTypeInfo(t, "request");
   if (info.isNullable) {
     const inner = peelNullable(t);
     const text = parsedTextKind(inner);
     if (text) return formTextZod(text, true);
-    const base = `${zodForRequest(inner)}.nullish()`;
+    const base = `${zodForRequest(inner, isRecord)}.nullish()`;
     // A cleared optional text-like input (a text box, a date, a picker or an
     // enum select left on "") means ABSENT: the form submits `null`, never
     // `""`.  The empty string is tried first, so an id's uuid pattern and an
@@ -298,7 +310,7 @@ export function zodForRequest(t: TypeIR): string {
     const text = parsedTextKind(element);
     // A list of numbers is refused at its field, not at an item no input shows.
     if (text && text !== "money") return `formNumberList(${JSON.stringify(text)})`;
-    return `z.array(${zodForRequest(element)})`;
+    return `z.array(${zodForRequest(element, isRecord)})`;
   }
   switch (info.refKind) {
     case "primitive":
@@ -322,7 +334,7 @@ export function zodForRequest(t: TypeIR): string {
     case "valueObject":
       return `${info.base}Schema`;
     case "entity":
-      return "z.unknown()";
+      return payloadSchemaName(t, isRecord) ?? "z.unknown()";
     case "provenanced":
       // Unreachable by construction: the carrier is stamped onto the RESPONSE
       // wire rows only (`responseWireFor`); a create/update input takes the

@@ -258,7 +258,11 @@ import {
   renderVoTestsFile,
   VO_MERGE_FILTER_PATH,
 } from "./emit.js";
-import { emitExplicitHandlers, emitExplicitRouteController } from "./explicit-handlers-emit.js";
+import {
+  emitExplicitHandlers,
+  emitExplicitRouteController,
+  sentRecordResolver,
+} from "./explicit-handlers-emit.js";
 import {
   buildFindBodies,
   buildRetrievalBodies,
@@ -277,6 +281,7 @@ import { hasAnyWireValidator, renderValidationBehavior } from "./validator-emit.
 import { emitDispatchHandlers, emitWorkflowInstanceReads, emitWorkflows } from "./workflow-emit.js";
 import { emitEventSourcedWorkflowFiles, type OwnerOf } from "./workflow-eventsourced-emit.js";
 import { emitWorkflowStatePersistence } from "./workflow-state-emit.js";
+import { STEPS_HELPER_PATH } from "./workflow-steps-emit.js";
 
 // ---------------------------------------------------------------------------
 // .NET backend entry point.
@@ -540,7 +545,12 @@ function emitProjectFromContexts(
       const svcTests = renderServiceTestsFile(svc, ctx, ns, testPrincipalShape(system.sys));
       if (svcTests) out.set(`Tests/${ns}.Tests/Services/${svc.name}Tests.cs`, svcTests);
     }
-    emitWorkflows(ctx, ns, out, { routePrefix, sys: system.sys, sourcemap });
+    emitWorkflows(ctx, ns, out, {
+      routePrefix,
+      sys: system.sys,
+      sourcemap,
+      sentRecord: sentRecordResolver(contexts, ns, out),
+    });
     // Explicit application layer (unfoldable-api-derivation.md, A1): emit the
     // `commandHandler` / `queryHandler` Mediator records + handlers.  A no-op
     // for a context that declares none.
@@ -667,7 +677,16 @@ function emitProjectFromContexts(
   // channel-routed reactor / event-create, derived over the merged context so
   // a reactor in one hosted context can route off another's channel.
   if (hasSubscriptions) {
-    emitDispatchHandlers(merged, ns, out, system.sys, ownerOf, sourcemap, chPlan.receivesDurable);
+    emitDispatchHandlers(
+      merged,
+      ns,
+      out,
+      system.sys,
+      ownerOf,
+      sourcemap,
+      chPlan.receivesDurable,
+      sentRecordResolver(contexts, ns, out),
+    );
     // Projection fold handlers (one INotificationHandler<TEvent> per fold),
     // derived over the merged context so a fold can route off another hosted
     // context's channel — mirrors the reactor derivation above.
@@ -1062,6 +1081,8 @@ function emitProjectFromContexts(
       // app-wide in enrichment), so any context carries the same map.
       structuralStatuses: contexts[0]?.structuralErrorStatuses,
       aggregateRouteTypes: aggregateRouteTypes(contexts),
+      // A failure inside a named workflow step answers with the step's name.
+      hasSteps: out.has(STEPS_HELPER_PATH),
     }),
   );
   // Shared RFC 6901 pointer helper + the replacement for MVC's built-in

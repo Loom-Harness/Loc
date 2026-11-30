@@ -15,6 +15,7 @@ import scaffoldPaged from "./scaffold/scaffoldPaged.macro.js";
 import scaffoldPagedApi from "./scaffold/scaffoldPagedApi.macro.js";
 import scaffoldSubdomain from "./scaffold/scaffoldSubdomain.macro.js";
 import scaffoldWorkflow from "./scaffold/scaffoldWorkflow.macro.js";
+import shareable from "./shareable/shareable.js";
 import softDelete from "./softDelete/softDelete.macro.js";
 import softDeleteByDefault from "./softDelete/softDeleteByDefault.macro.js";
 
@@ -75,6 +76,8 @@ export function loadStdlibMacros(): void {
   // (`_dashboard-shared.ts`), so a card can't bind a projection this didn't
   // emit — the `scaffoldPaged`/`scaffoldPagedApi` split, applied again.
   registerMacro(scaffoldDashboard);
+  // Row sharing (D-SHARING): emits the share surface as siblings of its host.
+  registerMacro(shareable);
 }
 
 /** Test/harness hook: allow tests that reset the registry to

@@ -16,10 +16,14 @@ import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 import { contractHomes } from "../_walker/walker-model.js";
-import { contractAggregate, type SchemaValueObject } from "./aggregate-model.js";
+import {
+  contractAggregate,
+  type FrontendField,
+  type SchemaValueObject,
+} from "./aggregate-model.js";
 import { dualTypeAliases, typeParsesFormText, zodForResponse } from "./api-module.js";
 import { clientAggregates, clientFinds } from "./contract.js";
-import { typeBlankBlocks, typeFormText } from "./form-spec.js";
+import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
 import { withFormTextImports } from "./form-text-runtime.js";
 import { contractUsesMoney } from "./usage-flags.js";
 import {
@@ -58,6 +62,10 @@ export interface WorkflowsModuleScope {
   /** The aggregate of `context` whose api module exports `<name>Schema`, or
    *  `undefined` when none does. */
   exporterOf: (context: string, kind: "enum" | "valueobject", name: string) => string | undefined;
+  /** The fields of the `payload` record `name` declared in `context` (a
+   *  workflow parameter typed as a payload is a nested object), or `undefined`
+   *  when `name` is no such record. */
+  payloadFields: (context: string, name: string) => readonly FrontendField[] | undefined;
 }
 
 /** {@link WorkflowsModuleScope} over bounded contexts, which also hands out
@@ -96,6 +104,10 @@ export function workflowsModuleScope(
     contextOf,
     typeScope: contextOf,
     exporterOf: (context, kind, name) => findAggregateExporting(contextOf(context), kind, name),
+    payloadFields: (context, name) => {
+      const p = contextOf(context).payloads.find((x) => x.name === name);
+      return p && p.kind === "payload" && !p.variants ? p.fields : undefined;
+    },
   };
 }
 
@@ -116,6 +128,15 @@ export function workflowsModuleScopeOfContract(
       if (!home) throw new Error(`internal: workflow context '${context}' is not served`);
       return home;
     },
+    payloadFields: (context, name) =>
+      contract.wire.records
+        .find((r) => r.name === name && r.kind === "payload" && r.context === context)
+        ?.fields.map((f) => ({
+          name: f.name,
+          type: f.type,
+          optional: f.optional,
+          ...(f.default !== undefined ? { default: f.default } : {}),
+        })),
     exporterOf: (context, kind, name) =>
       clientAggregates(contract, [context]).find((a) => {
         const m = contractAggregate(contract, a.name, clientFinds(contract, a.name, serves));
@@ -184,8 +205,9 @@ export function buildWorkflowsApiModule(
     }
     const base = names.workflow(wf.name);
     lines.push(`export const ${base}Request = z.object({`);
+    const isRecord = (name: string): boolean => !!scope.payloadFields(wf.context, name);
     for (const p of wf.params) {
-      lines.push(`  ${p.name}: ${zodForRequest(p.type)},`);
+      lines.push(`  ${p.name}: ${zodForRequest(p.type, isRecord)},`);
     }
     lines.push(`});`);
     lines.push(`export type ${base}Request = z.infer<typeof ${base}Request>;`);
@@ -332,6 +354,16 @@ export function collectSchemaDeps(
       ensure(context, t.inner);
       return;
     }
+    const record = payloadTypeName(t);
+    if (record !== undefined) {
+      const fields = scope.payloadFields(context, record);
+      if (!fields || resolved.has(record)) return;
+      resolved.add(record);
+      // Declared here, after the schemas its field schemas name.
+      for (const f of fields) ensure(context, f.type);
+      voLocals.push(...emitValueObjectSchema({ name: record, fields, invariants: [] }));
+      return;
+    }
     if (t.kind !== "enum" && t.kind !== "valueobject") return;
     if (resolved.has(t.name)) return;
     resolved.add(t.name);
@@ -375,7 +407,13 @@ export { buildWorkflowPageObject } from "./workflow-page-object.js";
 // helpers
 // ---------------------------------------------------------------------------
 
-function zodForRequest(t: TypeIR): string {
+/** The `<Name>Schema` of a payload record the module declares, if `t` is one. */
+function recordSchemaName(t: TypeIR, isRecord: (name: string) => boolean): string | undefined {
+  const name = payloadTypeName(t);
+  return name !== undefined && isRecord(name) ? `${name}Schema` : undefined;
+}
+
+function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
   switch (t.kind) {
     // biome-ignore lint/suspicious/noFallthroughSwitchClause: inner switch on the primitive name union is exhaustive (every arm returns)
     case "primitive":
@@ -417,12 +455,12 @@ function zodForRequest(t: TypeIR): string {
     case "valueobject":
       return `${t.name}Schema`;
     case "entity":
-      return "z.unknown()";
+      return recordSchemaName(t, isRecord) ?? "z.unknown()";
     case "array":
-      return `z.array(${zodForRequest(t.element)})`;
+      return `z.array(${zodForRequest(t.element, isRecord)})`;
     case "optional": {
       const text = typeFormText(t.inner);
-      return text ? formTextZod(text, true) : `${zodForRequest(t.inner)}.nullish()`;
+      return text ? formTextZod(text, true) : `${zodForRequest(t.inner, isRecord)}.nullish()`;
     }
     case "action":
     case "slot":

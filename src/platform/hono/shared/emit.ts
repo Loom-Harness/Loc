@@ -124,6 +124,7 @@ import {
 } from "../../../ir/enrich/hosting-facts.js";
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
+import { handlerFor } from "../../../ir/plan/command-bus.js";
 import {
   type BoundedContextIR,
   contextUsesMoney,
@@ -224,6 +225,7 @@ import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js"
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord } from "./workflow-builder.js";
+import { structuralResultTs } from "./workflow-steps-builder.js";
 
 /** A value object's invariant refused a value (M-T5.1) — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
@@ -1220,6 +1222,10 @@ export function generateTypeScriptForContexts(
         fn: e.fn,
         usesUser: e.usesUser,
         fields: payload?.fields ?? [],
+        resultTs: (() => {
+          const returnType = handlerFor(ctx, e.record)?.returnType;
+          return returnType ? structuralResultTs(returnType, ctx.payloads) : undefined;
+        })(),
       });
     }
   }

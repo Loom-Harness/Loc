@@ -1,7 +1,7 @@
 // Workflow `send` and `step` (D-WORKFLOW-STEPS): the grammar, the printer,
 // the lowering, the plan facts (`workflowSteps`, `sendDelivery`, `stepStores`,
-// `stepsNeedingCompensation`, `sendPrincipal`) and the validators.  Node
-// renders a send; the other backends refuse it as `loom.target-unsupported`.
+// `stepsNeedingCompensation`, `sendPrincipal`) and the validators.  Node and .NET
+// render a send; the other backends refuse it as `loom.target-unsupported`.
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
@@ -195,17 +195,16 @@ describe("validators", () => {
   const codesFor = async (body: string, opts?: Parameters<typeof model>[1]) =>
     (await load(body, opts)).ir;
 
-  it("accepts a well-formed body on node; a backend that renders no step refuses it", async () => {
-    const node = (await codesFor(BLOCK)).filter((d) => d.severity === "error");
-    expect(node.map((d) => d.code)).toEqual(["loom.handler-duplicate"]);
-    const dotnet = (await codesFor(BLOCK, { platform: "dotnet" })).filter(
+  it("accepts a well-formed body on node and .NET; a backend that renders no step refuses it", async () => {
+    for (const platform of ["node", "dotnet"]) {
+      const ok = (await codesFor(BLOCK, { platform })).filter((d) => d.severity === "error");
+      expect(ok.map((d) => d.code)).toEqual(["loom.handler-duplicate"]);
+    }
+    const java = (await codesFor(BLOCK, { platform: "java" })).filter(
       (d) => d.severity === "error",
     );
-    expect(dotnet.map((d) => d.code)).toEqual([
-      "loom.target-unsupported",
-      "loom.handler-duplicate",
-    ]);
-    expect(dotnet[0]!.message).toContain("can't run a workflow `send` or `step` yet");
+    expect(java.map((d) => d.code)).toEqual(["loom.target-unsupported", "loom.handler-duplicate"]);
+    expect(java[0]!.message).toContain("can't run a workflow `send` or `step` yet");
   });
 
   it("refuses an unknown record, an unknown field and a missing field", async () => {

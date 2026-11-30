@@ -30,13 +30,12 @@
 
 import { AstUtils, type LangiumDocument } from "langium";
 import type { TextEdit } from "vscode-languageserver";
-import type { MacroDefinition, OriginToken } from "../../macros/api/define.js";
+import type { MacroDefinition, MacroFacts, OriginToken } from "../../macros/api/define.js";
 import { _withOrigin } from "../../macros/api/factories.js";
 import { area } from "../../macros/api/ui-factories.js";
 import { resolveMacroArgs } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
-import { shareableMembers } from "../../macros/stdlib/shareable/shareable.js";
 import {
   type Aggregate,
   type Area,
@@ -50,13 +49,31 @@ import {
   type MacroCall,
   type Model,
   type Page,
-  type TypeRef,
   type Ui,
   type WithClause,
 } from "../generated/ast.js";
 import { atColumn, joinDecls, printStructural } from "../print/index.js";
 
 const DEST_PROP = "$destination" as const;
+/** The transient key the expander's `ExpandContext.sibling` sets; the unfold's
+ *  own `sibling` sets the same one. */
+const SIBLING_PROP = "$sibling" as const;
+
+/** The workspace facts the expander hands a macro (`ExpandContext.facts`),
+ *  read off this document's declarations. */
+function factsFor(document: LangiumDocument): MacroFacts {
+  const model = document.parseResult?.value as Model | undefined;
+  const facts: MacroFacts = {};
+  for (const node of model ? AstUtils.streamAllContents(model) : []) {
+    if (isTenancyDecl(node) && node.registry?.$refText)
+      facts.tenancyRegistry = node.registry.$refText;
+    if (isUserBlock(node)) {
+      const id = node.fields.find((f) => f.name === "id");
+      if (id?.type) facts.userIdType = id.type;
+    }
+  }
+  return facts;
+}
 
 /** Result of unfolding a macro call.  Returns the set of text
  * edits needed to apply the unfold, plus a human-readable title
@@ -105,11 +122,27 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
         args: args as never,
         origin,
         invokeMacro,
+        sibling: (node) => {
+          (node as Record<string, unknown>)[SIBLING_PROP] = true;
+          return node;
+        },
+        facts: factsFor(document),
       }),
     );
   } catch {
     return undefined;
   }
+  // A sibling lands in the host aggregate's context, unless the context
+  // already declares that name in source (a second unfold, or a hand-written
+  // override, which the expander keeps over the splice).
+  const siblingHost =
+    isAggregate(host) && isBoundedContext(host.$container) ? host.$container : undefined;
+  const authored = new Set(
+    (siblingHost?.members ?? [])
+      .filter((m) => (m as { $cstNode?: unknown }).$cstNode !== undefined)
+      .map((m) => (m as { name?: string }).name)
+      .filter((n): n is string => typeof n === "string"),
+  );
 
   // Flatten one level, group directly-returned nodes by destination
   // AST node.  `invokeMacro` contributes none, so this map holds only the
@@ -120,7 +153,14 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
     const items = Array.isArray(item) ? item : [item];
     for (const node of items) {
       if (!node || typeof node !== "object") continue;
-      const dest = ((node as Record<string, unknown>)[DEST_PROP] as object) ?? host;
+      const record = node as Record<string, unknown>;
+      let dest = (record[DEST_PROP] as object) ?? host;
+      if (record[SIBLING_PROP] === true) {
+        delete record[SIBLING_PROP];
+        if (!siblingHost) return undefined;
+        if (authored.has((node as { name?: string }).name ?? "")) continue;
+        dest = siblingHost;
+      }
       let bucket = byDest.get(dest);
       if (!bucket) {
         bucket = [];
@@ -153,13 +193,23 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
   // as one replace avoids the comma-collision bug that would happen
   // if we appended `, child` and then separately removed the macro
   // call when it was the sole call in the clause.
-  const hostClauseEdit = buildHostClauseRewriteEdit(
-    document,
-    host,
-    call,
-    invocationsByTarget.get(host) ?? [],
-  );
-  if (hostClauseEdit) edits.push(hostClauseEdit);
+  // A marker macro keeps its `with`: the host's capability tag is what
+  // downstream gates key on, and the authored members win over a re-expansion
+  // by name.  With nothing left to eject there is nothing to offer.
+  if (macro.marker) {
+    if (edits.length === 0) return undefined;
+    const recs = invocationsByTarget.get(host) ?? [];
+    const edit = recs.length > 0 ? buildWithClauseInsertEdit(document, host, recs) : undefined;
+    if (edit) edits.push(edit);
+  } else {
+    const hostClauseEdit = buildHostClauseRewriteEdit(
+      document,
+      host,
+      call,
+      invocationsByTarget.get(host) ?? [],
+    );
+    if (hostClauseEdit) edits.push(hostClauseEdit);
+  }
 
   // Non-host targets (e.g. child aggregates for `softDeleteByDefault`)
   // get their `with child` added via the simpler append path — they
@@ -205,8 +255,6 @@ function unfoldCapability(
   hostKind: "aggregate" | "ui" | "context",
 ): UnfoldResult | undefined {
   if (hostKind === "ui") return undefined;
-  if (call.name === SHAREABLE && hostKind === "aggregate")
-    return unfoldShareable(document, host as Aggregate);
   const cap = resolveCapabilityForUnfold(document, call.name);
   if (!cap) return undefined;
   if (capabilityNameIsReferenced(document, call.name)) return undefined;
@@ -226,43 +274,6 @@ function unfoldCapability(
   const clauseEdit = buildHostClauseRewriteEdit(document, host, call, []);
   if (clauseEdit) edits.push(clauseEdit);
   return { title: `Unfold capability '${call.name}'`, edits };
-}
-
-const SHAREABLE = "shareable";
-
-/** Unfold `with shareable` on `agg`: print what it unfolds to
- *  (`shareableMembers`) into the enclosing context — the share aggregate, its
- *  events, the grantee-kind enum, the two policy functions and the rules.  A
- *  member the source already declares (by name, with source text: a spliced
- *  one has none) is skipped, so a second unfold or a hand-written share is not
- *  duplicated.  The `shareable` marker stays: it is what `allow share on X`
- *  names, and the authored members win over the splice by name. */
-function unfoldShareable(document: LangiumDocument, agg: Aggregate): UnfoldResult | undefined {
-  const ctx = agg.$container;
-  if (!isBoundedContext(ctx)) return undefined;
-  const model = document.parseResult?.value as Model | undefined;
-  let registry: string | undefined;
-  let userIdType: TypeRef | undefined;
-  for (const node of model ? AstUtils.streamAllContents(model) : []) {
-    if (isTenancyDecl(node) && node.registry?.$refText) registry = node.registry.$refText;
-    if (isUserBlock(node)) userIdType = node.fields.find((f) => f.name === "id")?.type;
-  }
-  if (!registry) return undefined;
-  const isShareable = (m: unknown): boolean =>
-    isAggregate(m) && (m.withClause?.calls ?? []).some((c) => c.name === SHAREABLE);
-  const sole = (ctx.members ?? []).filter(isShareable).length === 1;
-  const authored = new Set(
-    (ctx.members ?? [])
-      .filter((m) => (m as { $cstNode?: unknown }).$cstNode !== undefined)
-      .map((m) => (m as { name?: string }).name)
-      .filter((n): n is string => typeof n === "string"),
-  );
-  const members = shareableMembers(agg.name, { registry, userIdType, sole }).filter(
-    (m) => !authored.has((m as { name?: string }).name ?? ""),
-  );
-  if (members.length === 0) return undefined;
-  const edit = buildInsertEdit(document, ctx, members);
-  return edit ? { title: `Unfold capability '${SHAREABLE}'`, edits: [edit] } : undefined;
 }
 
 /** True when any `ignoring <name>` clause in the document is keyed on the

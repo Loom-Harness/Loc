@@ -738,7 +738,7 @@ const METHOD_BODY_ROWS: Pick<
 /** The table for a static-bundle backend: it renders no ui framework. */
 const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerdict>> = {
   "stmt:requires@event-sourced-create": ES_CREATE_REQUIRES_REFUSED,
-  // Node overrides this row; the other backends of this table render no step or send yet.
+  // Node and .NET override this row; the other backends of this table render no step or send yet.
   "stmt:send@workflow-body": refused("workflow-send-unrendered"),
   // No persistence adapter renders the guarded UPDATE / DELETE yet.
   "member:precondition@save": refused("save-precondition-unrendered"),
@@ -775,9 +775,11 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
     // Both persistence adapters guard the UPDATE / DELETE of a relational or
     // embedded row (EF in a lock-and-check statement of the save's own
     // transaction, Dapper in the upsert's conflict `WHERE` and the DELETE's);
-    // a document or event-stream aggregate stays refused through
+    // a document aggregate stays refused through
     // `member:precondition@unrendered-shape`.
     "member:precondition@save": SUPPORTED,
+    // The workflow emitter dispatches a sent record through Mediator and commits each step.
+    "stmt:send@workflow-body": SUPPORTED,
     // The event save and the dispatcher's outbox write are two `SaveChangesAsync`.
     "publish:event-sourced@broker-channel": refused("feature-composition-broken"),
   },

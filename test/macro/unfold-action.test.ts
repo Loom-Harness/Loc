@@ -449,7 +449,7 @@ system S {
       range: { start: pos0, end: pos0 },
       context: { diagnostics: [] },
     })) as CodeAction[];
-    const act = acts.find((a) => a.title.startsWith("Unfold capability"))!;
+    const act = acts.find((a) => a.title.startsWith("Unfold macro"))!;
     const out = applyEdits(source, act.edit?.changes?.[first.document.textDocument.uri] ?? []);
     for (const line of [
       "enum ShareGranteeKind",
@@ -475,7 +475,7 @@ system S {
       range: { start: pos, end: pos },
       context: { diagnostics: [] },
     })) as CodeAction[];
-    expect(actions.find((a) => a.title.startsWith("Unfold capability"))).toBeUndefined();
+    expect(actions.find((a) => a.title.startsWith("Unfold macro"))).toBeUndefined();
   });
 
   it("does not offer unfold when cursor isn't on a macro call", async () => {

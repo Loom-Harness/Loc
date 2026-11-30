@@ -73,7 +73,6 @@ import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
 import { contractRecords } from "./stdlib/scaffold/_contracts-shared.js";
-import { shareableMembers } from "./stdlib/shareable/shareable.js";
 
 // The deep-clone reference rebuilder `copyAstNode` expects — the
 // language Linker's `buildReference`.  A capability's members are cloned
@@ -197,6 +196,10 @@ interface Inventory {
    *  `spliceImplicitApiContracts`). */
   apiSources: Set<string>;
   servedContexts: Set<string>;
+  /** The hosts this pass has already expanded.  A sibling a macro emits is
+   *  expanded when it is spliced, and the first sweep's live AST stream then
+   *  reaches it again; expanding it twice would apply its capabilities twice. */
+  expanded: WeakSet<AstNode>;
 }
 
 function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory {
@@ -213,6 +216,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Capability: new Map(),
     apiSources: new Set(),
     servedContexts: new Set(),
+    expanded: new WeakSet(),
   };
   const scan = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
@@ -286,12 +290,6 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     else if (isBoundedContext(node)) expandHost(node, "context", doc, inv, buildRef);
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
   }
-  // `shareable`: once every aggregate's own `with` clause has spliced (so the
-  // capability marker is recorded), each context holding a shareable
-  // aggregate gets its share members.
-  for (const node of [...AstUtils.streamAllContents(model)]) {
-    if (isBoundedContext(node)) spliceShareables(node, doc, inv, buildRef);
-  }
   // Second sweep: `late` macros (they read the finished aggregate surface of
   // their scope), now that every aggregate's own `with` clause has spliced.
   for (const node of [...AstUtils.streamAllContents(model)]) {
@@ -319,59 +317,6 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   // scaffold emits — otherwise it renders the backend's default first page with
   // no pager and no way to reach the rest.  See `stdlib/auto-paged-table.ts`.
   autoPagePagedTables(model);
-}
-
-/** Splice what `with shareable` unfolds to (`stdlib/shareable/shareable.ts`)
- *  into `ctx`, for every aggregate carrying the `shareable` marker, then expand
- *  the share aggregates it adds (their own `with tenantOwned` and default
- *  versioning).  An authored member of the same name wins (override-by-name),
- *  so an unfolded or hand-written share surface is kept as written. */
-function spliceShareables(
-  ctx: BoundedContext,
-  doc: LangiumDocument,
-  inv: Inventory,
-  buildRef: BuildRef,
-): void {
-  const shareable = (ctx.members ?? []).filter(
-    (m): m is Aggregate =>
-      isAggregate(m) &&
-      ((m as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? []).includes("shareable"),
-  );
-  if (shareable.length === 0) return;
-  if (!inv.tenancyRegistry) {
-    for (const agg of shareable) {
-      recordDiagnostic(doc, {
-        severity: "error",
-        code: "loom.shareable-no-tenancy",
-        message: diagMessage("loom.shareable-no-tenancy", { name: agg.name }),
-        node: agg,
-        property: "name",
-      });
-    }
-    return;
-  }
-  for (const agg of shareable) {
-    const call =
-      agg.withClause?.calls?.find((c) => c.name === "shareable") ??
-      (agg.members ?? []).find((m) => isImplementsDecl(m) && m.cap === "shareable");
-    const origin: OriginToken = {
-      _kind: "macro-origin",
-      macroName: "shareable",
-      callNode: call as MacroCall,
-    };
-    const produced = _withOrigin(origin, () =>
-      shareableMembers(agg.name, {
-        registry: inv.tenancyRegistry!,
-        userIdType: inv.userIdType,
-        sole: shareable.length === 1,
-      }),
-    );
-    const before = new Set(ctx.members);
-    spliceIntoTarget(ctx, produced);
-    for (const m of ctx.members) {
-      if (!before.has(m) && isAggregate(m)) expandHost(m, "aggregate", doc, inv, buildRef);
-    }
-  }
 }
 
 /** The implicit `api X from <Subdomain>` form exposes every aggregate of every
@@ -415,6 +360,8 @@ function expandHost(
   inv: Inventory,
   buildRef: BuildRef,
 ): void {
+  if (inv.expanded.has(host)) return;
+  inv.expanded.add(host);
   const wc = host.withClause;
   if (wc) {
     for (const call of wc.calls ?? []) {
@@ -731,6 +678,10 @@ function expandOneCall(
             node: call,
             property: "name",
           }),
+        error: (code, message) =>
+          recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
+        sibling: markSibling,
+        facts: { tenancyRegistry: inv.tenancyRegistry, userIdType: inv.userIdType },
       }),
     );
   } catch (err) {
@@ -752,11 +703,63 @@ function expandOneCall(
   // one node per event, returned as a tuple) can be spread or
   // returned directly.
   const flat: unknown[] = [];
-  for (const item of produced) {
-    if (Array.isArray(item)) flat.push(...item);
+  const siblings: unknown[] = [];
+  for (const item of produced.flat()) {
+    if (isSibling(item)) siblings.push(item);
     else flat.push(item);
   }
+  // A marker macro records its name the way the same-named capability would,
+  // at the same point in the `with` list, so the tag order is unchanged.
+  if (macro.marker && hostKind === "aggregate") tagCapability(host as Aggregate, name);
   spliceMembers(host, hostKind, flat, call, doc);
+  if (siblings.length > 0) spliceSiblings(host, siblings, call, doc, inv, buildRef);
+}
+
+/** Transient key `ExpandContext.sibling` sets on a node a macro emits beside
+ *  its host rather than into it. */
+const SIBLING_PROP = "$sibling" as const;
+
+function markSibling<N extends object>(node: N): N {
+  (node as Record<string, unknown>)[SIBLING_PROP] = true;
+  return node;
+}
+
+function isSibling(node: unknown): boolean {
+  return (
+    !!node && typeof node === "object" && (node as Record<string, unknown>)[SIBLING_PROP] === true
+  );
+}
+
+/** Splice the siblings an aggregate-hosted macro emitted into the host's
+ *  context (override-by-name: an authored declaration of the same name wins,
+ *  so an unfolded sibling is kept as written), then expand each new aggregate's
+ *  own `with` clause.  A sibling from any other host has nowhere to go and is
+ *  refused like any node that escapes its host. */
+function spliceSiblings(
+  host: Aggregate | Ui | BoundedContext | Api,
+  siblings: unknown[],
+  call: MacroCall,
+  doc: LangiumDocument,
+  inv: Inventory,
+  buildRef: BuildRef,
+): void {
+  for (const s of siblings) delete (s as Record<string, unknown>)[SIBLING_PROP];
+  const ctx = isAggregate(host) ? host.$container : undefined;
+  if (!isBoundedContext(ctx)) {
+    recordDiagnostic(doc, {
+      severity: "error",
+      code: "loom.macro-escapes-host",
+      message: diagMessage("loom.macro-escapes-host#sibling"),
+      node: call,
+      property: "name",
+    });
+    return;
+  }
+  const before = new Set<unknown>(ctx.members);
+  spliceIntoTarget(ctx, siblings);
+  for (const m of ctx.members) {
+    if (!before.has(m) && isAggregate(m)) expandHost(m, "aggregate", doc, inv, buildRef);
+  }
 }
 
 /** Expand a typed-capability reference (`aggregate Order with auditable`, or

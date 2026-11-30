@@ -47,7 +47,10 @@ const ARMS: Record<Frontend, Record<string, unknown>> = {
 };
 
 /** Known stubs, each a tracked gap.  Keyed `<frontend>:<kind>`. */
-const STUBS: Record<string, string> = {};
+const STUBS: Record<string, string> = {
+  "flutter:valueObject":
+    "a payload-typed workflow parameter (`enrolProvider`'s `contact`) is dropped, not grouped",
+};
 
 const FIXTURE = readFileSync("test/behavioral/form-spec-ui.ddd", "utf8");
 
@@ -106,6 +109,11 @@ describe("form-spec census", () => {
     const kindOf = new Map<string, FormFieldKind>();
     for (const agg of bc.aggregates) {
       for (const f of agg.fields) kindOf.set(f.name, formFieldSpec(f, env).kind);
+    }
+    for (const wf of bc.workflows) {
+      for (const c of wf.creates) {
+        for (const p of c.params) kindOf.set(p.name, formFieldSpec(p, env).kind);
+      }
     }
     const seen = new Set<string>();
     for (const fe of FRONTENDS) {

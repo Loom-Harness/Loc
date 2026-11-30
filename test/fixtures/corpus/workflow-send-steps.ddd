@@ -30,6 +30,14 @@ system WorkflowSendSteps {
           bal := bal - n
         }
         operation setLast(v: int) { last := v }
+        operation take(n: int): int or Short {
+          last := n
+          if bal < n {
+            return Short { have: bal }
+          }
+          bal := bal - n
+          return bal
+        }
       }
       repository Accounts for Account { }
 
@@ -59,6 +67,21 @@ system WorkflowSendSteps {
       commandHandler SetLastHandler(cmd: SetLast) {
         let a = Accounts.get(cmd.acct)
         a.setLast(cmd.v)
+      }
+
+      error Short { have: int }
+      error Overdrawn { have: int }
+      payload Taken { left: int }
+      command Take { acct: Account id, n: int }
+      // Answers its expected failure by rolling its own transaction back; inside a
+      // caller's transaction that undoes the handler's part only.
+      commandHandler TakeHandler(cmd: Take): Taken or Overdrawn {
+        let a = Accounts.get(cmd.acct)
+        let r = a.take(cmd.n)
+        match r {
+          int left => { return Taken { left: left } }
+          Short e => { return Overdrawn { have: e.have } }
+        }
       }
 
       query Quote { n: int }
@@ -115,6 +138,19 @@ system WorkflowSendSteps {
         }
       }
 
+      // The handler's expected failure rolls back its own part only; the workflow
+      // matches it and carries on, and its later send commits with the body.
+      workflow Tolerant transactional {
+        create(acct: Account id, n: int) {
+          let r = send Take { acct: acct, n: n }
+          match r {
+            Taken t => { }
+            Overdrawn e => { }
+          }
+          send Credit { acct: acct, n: 1 }
+        }
+      }
+
       workflow Doubled {
         create(acct: Account id, n: int) {
           let r = send Quote { n: n }
@@ -146,7 +182,10 @@ system WorkflowSendSteps {
     }
   }
 
-  api BankApi from Bank
+  api BankApi from Bank {
+    httpStatus Short -> 409
+    httpStatus Overdrawn -> 409
+  }
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
   deployable d {
@@ -189,23 +228,35 @@ system WorkflowSendSteps {
     expect(api.accounts.getById(a).bal).toBe(17)
     expect(api.entries.all().total).toBe(5)
 
+    // A handler's expected failure inside the body's transaction rolls back its
+    // own part only: the workflow carries on and the rest commits.
+    api.tolerant.run({ acct: a.id, n: 1000 })
+    expect(api.accounts.getById(a).bal).toBe(18)
+    expect(api.accounts.getById(a).last).toBe(0)
+    api.tolerant.run({ acct: a.id, n: 3 })
+    expect(api.accounts.getById(a).bal).toBe(16)
+    expect(api.accounts.getById(a).last).toBe(3)
+    expect(api.entries.all().total).toBe(7)
+
     // `let r = send` binds the handler's result.
     api.doubled.run({ acct: a.id, n: 4 })
-    expect(api.accounts.getById(a).bal).toBe(25)
-    expect(api.entries.all().total).toBe(6)
+    expect(api.accounts.getById(a).bal).toBe(24)
+    expect(api.entries.all().total).toBe(8)
 
     // Only the `final` step's write remains; the undos ran newest first.
     expect(api.undoable.run({ acct: a.id, other: b.id })).toThrow(422)
-    expect(api.accounts.getById(a).bal).toBe(25)
+    expect(api.accounts.getById(a).bal).toBe(24)
     expect(api.accounts.getById(a).last).toBe(1)
     expect(api.accounts.getById(b).bal).toBe(1)
-    expect(api.entries.all().total).toBe(9)
+    expect(api.entries.all().total).toBe(11)
 
     // The remaining derived routes.
     let c = api.accounts.create({ name: "c", bal: 0, last: 0 })
     api.accounts.credit(c, { n: 2 })
     api.accounts.debit(c, { n: 1 })
     api.accounts.setLast(c, { v: 7 })
+    expect(api.accounts.take(c, { n: 1 }).value).toBe(0)
+    expect(api.accounts.take(c, { n: 5 })).toThrow(409)
     api.accounts.update(c, { name: "c2", bal: 1, last: 7 })
     expect(api.accounts.all().total).toBe(3)
     let en = api.entries.create({ n: 0 })
