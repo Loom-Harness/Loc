@@ -9,6 +9,7 @@
 
 import { readOrderFor } from "../../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
@@ -34,6 +35,8 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
+import { expectedParam } from "../save-precondition-repo.js";
+import { mikroPreconditionDeleteMethod, mikroPreconditionGuardedWrite } from "./mikroorm-guarded-write.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { admittedTargets, mikroRefAdmissionLines, refAdmissionHelper } from "../ref-admission.js";
@@ -710,6 +713,9 @@ export function renderMikroRepository(
   // the caller's `expectedVersion` (threaded from the route's `If-Match`) falling
   // back to the just-loaded `aggregate.version`.
   const versioned = rowVersionGuarded(agg);
+  // Every scalar the UPDATE of a guarded write sets (the `kind` discriminator
+  // and the id are fixed at insert).
+  const nonVersionEntriesAll = scalarFields.flatMap((f) => projectFieldEntries(f, "aggregate", ctx));
   const nonVersionEntries = scalarFields
     .filter((f) => f.name !== ROW_VERSION_FIELD)
     .flatMap((f) => projectFieldEntries(f, "aggregate", ctx));
@@ -750,6 +756,27 @@ export function renderMikroRepository(
     savedVersionOnUpdate("      "),
     `    }`,
   ];
+
+  // Save-time preconditions own the write of an aggregate that declares any
+  // (the plan fact, `ir/plan/save-preconditions.ts`).  Transitional: the
+  // name-gated `versioned` guard above steps aside on such an aggregate.
+  const guarded = hasSavePreconditions(agg);
+  const guardedSaveLines = guarded
+    ? mikroPreconditionGuardedWrite(agg, {
+        row,
+        tableRow,
+        insertValues: audited ? stampInsertCall(agg, saveProjection) : saveProjection,
+        updateSet: audited
+          ? stampUpdateCall(
+              agg,
+              projectionObject("aggregate", [
+                ...nonVersionEntriesAll,
+                ...provEntries,
+              ]),
+            )
+          : projectionObject("aggregate", [...nonVersionEntriesAll, ...provEntries]),
+      })
+    : [];
 
   const dbg = (find: string, rowsExpr: string) =>
     `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
@@ -910,7 +937,21 @@ export function renderMikroRepository(
     );
 
   const deleteMethod = canonicalDestroy(agg)
-    ? hasChildren
+    ? guarded
+      ? lines(
+          ...mikroPreconditionDeleteMethod(agg, {
+            idType: `${TT.Ids}.${agg.name}Id`,
+            row,
+            cleanup: [
+              ...(agg.associations ?? []).map(
+                (a) =>
+                  `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
+              ),
+              ...(hasContains ? containCascadeDeleteLines(agg, "em", "id as string", "    ", 0) : []),
+            ],
+          }),
+        )
+      : hasChildren
       ? lines(
           `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
           `    const em = this.em.fork({ keepTransactionContext: true });`,
@@ -969,15 +1010,17 @@ export function renderMikroRepository(
     ...assocHydrateBind(agg, ctx, "em", "", "return", "    "),
     `  }`,
     "",
-    versioned
-      ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    guarded
+      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
+      : versioned
+        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
+        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
     ...MIKRO_OUTBOX_DRAIN_LINES,
     versioned && savedVersionDecl("    "),
     ...mikroSaveTxLines([
       // Reference admission first, so a refused reference writes nothing.
       ...mikroRefAdmissionLines(agg, ctx),
-      ...(versioned ? versionedSaveLines : [upsertCall]),
+      ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : [upsertCall]),
       ...(hasAssocs ? assocSaveLines(agg, "em", "    ") : []),
       ...(hasContains ? containSaveLines(agg, ctx, "em", "    ") : []),
       ...mikroValueCollectionSyncLines(

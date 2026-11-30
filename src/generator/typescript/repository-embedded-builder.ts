@@ -21,6 +21,10 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
+import { aggregateIsAudited, stampImportLine, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
+import { hasSavePreconditions } from "../../ir/plan/index.js";
+import { savePreconditionDeleteMethod, savePreconditionGuardedWrite } from "./repository-guarded-write.js";
+import { expectedParam } from "./save-precondition-repo.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import {
@@ -176,6 +180,10 @@ export function buildEmbeddedRepositoryFile(
   // `version`, so the guarded path stamps it explicitly (1 on insert, expected
   // + 1 on the CAS update) — mirroring repository-save-builder.ts.
   const versioned = rowVersionGuarded(agg);
+  const guarded = hasSavePreconditions(agg);
+  // Persist-time lifecycle stamps (`stamp onUpdate { … }`) land on the row a
+  // guarded write sets, so a token a stamp advances moves with the write.
+  const audited = guarded && aggregateIsAudited(agg);
   const emitsDelete = !!canonicalDestroy(agg);
   // A versioned aggregate carries `version` as a projected column entry
   // (`version: aggregate.version`); the guarded path stamps version itself, so
@@ -268,10 +276,23 @@ export function buildEmbeddedRepositoryFile(
     `    });`,
     `  }`,
     "",
-    versioned
-      ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`,
-    ...(versioned
+    guarded
+      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
+      : versioned
+        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
+        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...(guarded
+      ? [
+          `    const rootRow = ${rootRow};`,
+          ...savePreconditionGuardedWrite(agg, {
+            tableName,
+            indent: "    ",
+            insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
+            updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
+            db: "this.db",
+          }),
+        ]
+      : versioned
       ? [
           // CAS-guarded write: expected version from the route's `If-Match`
           // (falling back to the loaded version), a lost race → ConcurrencyError.
@@ -302,12 +323,14 @@ export function buildEmbeddedRepositoryFile(
     // Single-row hard-delete (containments + ref-collections fold into the
     // row's jsonb, so nothing cascades).  Gated on a reachable `destroy`.
     ...(emitsDelete
-      ? [
-          `  async delete(id: ${idVar}): Promise<void> {`,
-          `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
-          `  }`,
-          "",
-        ]
+      ? guarded
+        ? [...savePreconditionDeleteMethod(agg, { idType: idVar, tableName }), ""]
+        : [
+            `  async delete(id: ${idVar}): Promise<void> {`,
+            `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
+            `  }`,
+            "",
+          ]
       : []),
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
@@ -364,6 +387,7 @@ export function buildEmbeddedRepositoryFile(
     `import * as Ids from "../../domain/ids";`,
     tsImportSlot("~/domain/errors", { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
     `import type { DomainEventDispatcher } from "../../domain/events";`,
+    audited && stampImportLine(agg, { update: true }),
     // A principal-referencing WRITE scope binds the ambient accessor in the
     // `getById` pre-guard (a principal read filter lives in the scope helper), so
     // key off the emitted body (F2-ADP-5).

@@ -5,6 +5,7 @@ import type {
   RepositoryIR,
 } from "../../ir/types/loom-ir.js";
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { hasSavePreconditions } from "../../ir/plan/index.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
@@ -32,6 +33,7 @@ import {
 import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predicate.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
+import { savePreconditionDeleteMethod } from "./repository-guarded-write.js";
 import { saveMethod } from "./repository-save-builder.js";
 import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
@@ -325,6 +327,15 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // repo a base id cast to that concrete's branded id, laundering the brand.
   // Non-TPH aggregates get `null` here, so their emission is byte-identical.
   const filter = withKind(`eq(schema.${tableName}.id, id)`, kindPredicate(agg, ctx));
+  if (hasSavePreconditions(agg)) {
+    return lines(
+      ...savePreconditionDeleteMethod(agg, {
+        idType: `${TT.Ids}.${agg.name}Id`,
+        tableName,
+        kindPred: kindPredicate(agg, ctx),
+      }),
+    );
+  }
   return lines(
     `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
     `    await this.db.delete(schema.${tableName}).where(${filter});`,

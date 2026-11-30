@@ -44,8 +44,10 @@ import type { EffectIR } from "../types/effect-ir.js";
 import type { AggregateIR, OperationIR, SavingShape } from "../types/loom-ir.js";
 import type { EffectBodyIR } from "../util/effects.js";
 import { bodyEffects } from "../util/effects.js";
+import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
+import { hasSavePreconditions, savePreconditionTokenField } from "../plan/save-preconditions.js";
 
 /** Which version a write path's save is checked against.
  *
@@ -58,9 +60,10 @@ import { aggregateIsVersioned } from "../util/versioned-capability.js";
 export type ChecksVersion = "if-match" | "handle" | "none";
 
 /** What the expected version guards: the `version` column of a row (any
- *  saving shape — relational, embedded, document), or the next `version` of an
- *  event stream. */
-export type VersionGuard = "row-version" | "stream-version";
+ *  saving shape — relational, embedded, document), the next `version` of an
+ *  event stream, or the `token` field a save-time precondition compares
+ *  against the stored row. */
+export type VersionGuard = "row-version" | "stream-version" | "save-precondition";
 
 /** The store a write lands in: a saving shape, or the event log. */
 export type WriteStore = SavingShape | "eventLog";
@@ -76,7 +79,15 @@ export type UncheckedReason =
 
 /** One write path's concurrency contract. */
 export type VersionCheck =
-  | { checksVersion: Exclude<ChecksVersion, "none">; guard: VersionGuard; store: WriteStore }
+  | {
+      checksVersion: Exclude<ChecksVersion, "none">;
+      guard: VersionGuard;
+      store: WriteStore;
+      /** The field the expected value is read from and compared with: the
+       *  precondition's `token` field.  Absent for the row-version guard (its
+       *  field is the built-in counter) and for a stream. */
+      field?: string;
+    }
   | { checksVersion: "none"; reason: UncheckedReason; store: WriteStore };
 
 /** A write path of an aggregate. */
@@ -96,8 +107,28 @@ function writeStoreFor(agg: AggregateIR): WriteStore {
  *  no version to guard. */
 function saveGuardFor(agg: AggregateIR): VersionGuard | undefined {
   if (aggregateIsEventSourced(agg)) return "stream-version";
+  // Transitional: an aggregate declaring save-time preconditions has its
+  // guarded write owned by the plan fact, so the name-gated `versioned` guard
+  // steps aside on it even while the aggregate still carries the tag.
+  if (hasSavePreconditions(agg)) return "save-precondition";
   if (aggregateIsVersioned(agg)) return "row-version";
   return undefined;
+}
+
+/** The `token` field a save-precondition write carries as `If-Match`, when the
+ *  aggregate's preconditions read one. */
+function preconditionTokenName(agg: AggregateIR): string | undefined {
+  return savePreconditionTokenField(agg)?.name;
+}
+
+/** The contract of a guarded write that carries a client-echoed version: the
+ *  `if-match` tag when the guard has a field to echo, else unchecked. */
+function ifMatchCheck(agg: AggregateIR, guard: VersionGuard, store: WriteStore): VersionCheck {
+  if (guard !== "save-precondition") return { checksVersion: "if-match", guard, store };
+  const field = preconditionTokenName(agg);
+  return field
+    ? { checksVersion: "if-match", guard, store, field }
+    : { checksVersion: "none", reason: "unversioned", store };
 }
 
 /** True when a loaded row's save is a guarded write on its `version` column —
@@ -120,7 +151,8 @@ export function operationVersionCheck(agg: AggregateIR, _op?: OperationIR): Vers
   const store = writeStoreFor(agg);
   const guard = saveGuardFor(agg);
   if (guard === "stream-version") return { checksVersion: "handle", guard, store };
-  if (guard === "row-version") return { checksVersion: "if-match", guard, store };
+  if (guard === "row-version" || guard === "save-precondition")
+    return ifMatchCheck(agg, guard, store);
   return { checksVersion: "none", reason: "unversioned", store };
 }
 
@@ -128,9 +160,18 @@ export function operationVersionCheck(agg: AggregateIR, _op?: OperationIR): Vers
  *  `If-Match` like a named operation; anything else is unchecked. */
 export function destroyVersionCheck(agg: AggregateIR): VersionCheck {
   const store = writeStoreFor(agg);
-  return rowVersionGuarded(agg)
-    ? { checksVersion: "if-match", guard: "row-version", store }
-    : { checksVersion: "none", reason: "destroy", store };
+  const guard = saveGuardFor(agg);
+  if (guard === "row-version" || guard === "save-precondition") {
+    const check = ifMatchCheck(agg, guard, store);
+    if (check.checksVersion !== "none") return check;
+  }
+  return { checksVersion: "none", reason: "destroy", store };
+}
+
+/** The field a write path's expected version is read from and compared with:
+ *  the precondition's `token` field, else the built-in row counter. */
+export function versionCheckField(check: VersionCheck): string {
+  return check.checksVersion !== "none" && check.field ? check.field : ROW_VERSION_FIELD;
 }
 
 /** Every route write path of an aggregate, each with its contract, in
@@ -160,7 +201,8 @@ export function readsIfMatch(check: VersionCheck): boolean {
 /** True when some write path of the aggregate can lose a version check — the
  *  aggregate's routes need the concurrency-conflict (409) arm. */
 export function aggregateCanConflict(agg: AggregateIR): boolean {
-  return saveGuardFor(agg) !== undefined;
+  const guard = saveGuardFor(agg);
+  return guard !== undefined && guard !== "save-precondition";
 }
 
 /** True when some aggregate's route reads `If-Match` — the project needs the

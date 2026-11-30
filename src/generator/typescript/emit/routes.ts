@@ -1,8 +1,10 @@
 import { hasDurableEvents, routedPolymorphicRead } from "../../../ir/plan/index.js";
+import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
   aggregatesHaveUniqueKeys,
+  aggregatesHaveSavePreconditions,
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
@@ -436,6 +438,7 @@ export function renderHttpIndex(
   const rootLadderErrorClasses = [
     "AggregateNotFoundError",
     ...(rootNeedsConcurrency ? ["ConcurrencyError"] : []),
+    ...(aggregatesHaveSavePreconditions(ctx.aggregates) ? ["SavePreconditionError"] : []),
     "DisallowedError",
     "DomainError",
     "ExternHandlerError",
@@ -488,6 +491,7 @@ export function renderHttpIndex(
           "    }",
         ]
       : []),
+    ...savePreconditionArmLines([ctx]),
     `    if (err instanceof ${T.ExternHandlerError}) {`,
     `      ${renderHonoBaseLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
     // RS-28 — sanitized: the operator gets op + aggregate + the inner message on

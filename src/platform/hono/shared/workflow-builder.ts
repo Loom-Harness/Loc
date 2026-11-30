@@ -1,4 +1,5 @@
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
+import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import {
   hasDomainFloorAnswer,
   workflowPreconditionThrowArgs,
@@ -587,6 +588,7 @@ export function buildWorkflowsFile(
       `    if (err instanceof ${T.ConcurrencyError}) return problem(${wfConcurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
     );
   }
+  body.push(...savePreconditionArmLines([ctx]));
   body.push(
     // RS-28 — sanitized; the inner exception reaches the log, not the wire.
     // The aggregate router logs this arm through the catalog
@@ -682,6 +684,7 @@ export function buildWorkflowsFile(
     "ForbiddenError",
     "ExternHandlerError",
     "ConcurrencyError",
+    "SavePreconditionError",
   ].filter(hasSymbolRef);
   const usesEvents = /\bEvents\.\w/.test(bodyStr);
   const usesSchema = /\bschema\.\w/.test(bodyStr) || hasSymbolRef("NodePgDatabase");
