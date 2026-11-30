@@ -1,0 +1,68 @@
+// S17 probe model: tenancy + policy + timer + crossTenant aggregate + events.
+system S17 {
+  user { id: guid  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Organization
+
+  subdomain Core {
+    context Billing {
+      aggregate Invoice with tenantOwned, auditable, crudish {
+        number: string
+        amountDue: int
+        operation bump() { amountDue := amountDue + 1  emit Bumped { invoice: this.id } }
+      }
+      aggregate Plan crossTenant with crudish {
+        code: string
+        operation reprice() { emit PlanRepriced { plan: this.id } }
+      }
+      repository Invoices for Invoice { }
+      repository Plans for Plan { }
+
+      aggregate NightRun crossTenant { at: datetime }
+      event NightTick { run: NightRun id, at: datetime }
+      event Bumped { invoice: Invoice id }
+      event PlanRepriced { plan: Plan id }
+      event Swept { at: datetime }
+
+      criterion Owing of Invoice = this.amountDue > 0
+      criterion AllPlans of Plan = true
+
+      policy {
+        allow own on Invoice when currentUser.role == "clerk"
+        allow local on Invoice when currentUser.role == "boss"
+      }
+
+      // P1 timer reactor: tenant-less body — reads + writes tenant rows
+      workflow nightly transactional {
+        run: NightRun id
+        create(t: NightTick) by t.run {
+          // P1a read without ignoring -> loom.timer-tenant-read expected
+          let owing = Invoices.all(Owing, page: { offset: 0, limit: 10 }) ignoring tenantOwned
+          for o in owing { o.bump() }
+          // P1b create a tenant-owned row in a tenant-less body (row 346)
+          // P1c raise a tenant event in a tenant-less body (row 358 empty tenant)
+          emit Swept { at: t.at }
+          // P1d crossTenant aggregate read (allowed)
+          let ps = Plans.all(AllPlans, page: { offset: 0, limit: 10 })
+          for p in ps { p.reprice() }
+        }
+      }
+    }
+    context Accounts {
+      aggregate Organization with crudish { name: string }
+    }
+  }
+  api BillingApi from Core
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  resource accountsState { for: Accounts, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Billing, Accounts]
+    dataSources: [billingState, accountsState]
+    serves: BillingApi
+    port: 4000
+    auth: required
+  }
+  timerSource nightly { for: NightTick, cron: "0 2 * * *" }
+}

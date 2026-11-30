@@ -1,0 +1,5 @@
+export function invoiceScope(use: ScopeUse = {}): SQL | undefined {
+  return and(
+    drops(use, "tenantOwned") ? undefined : or(or(and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), and(eq(schema.invoices.tenantId, requireCurrentUser().operatingOrg), eq(schema.invoices.createdBy, requireCurrentUser().id))), and((requireCurrentUser().role === "boss" ? sql`true` : sql`false`), eq(schema.invoices.tenantId, requireCurrentUser().operatingOrg))), and(and((requireCurrentUser().role !== "clerk" ? sql`true` : sql`false`), (requireCurrentUser().role !== "boss" ? sql`true` : sql`false`)), eq(schema.invoices.tenantId, requireCurrentUser().operatingOrg))),
+  );
+}

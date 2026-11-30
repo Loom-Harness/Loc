@@ -1,0 +1,48 @@
+{
+  "tickError": null,
+  "events": [
+    {
+      "type": "NightTick",
+      "origin": null
+    },
+    {
+      "type": "Bumped",
+      "origin": {
+        "tenant": "11111111-1111-1111-1111-111111111111",
+        "causedBy": null
+      }
+    },
+    {
+      "type": "Bumped",
+      "origin": {
+        "tenant": "22222222-2222-2222-2222-222222222222",
+        "causedBy": null
+      }
+    },
+    {
+      "type": "PlanRepriced",
+      "origin": null
+    },
+    {
+      "type": "Swept",
+      "origin": null
+    }
+  ],
+  "invoices": [
+    {
+      "number": "I-1",
+      "amount_due": 6,
+      "tenant_id": "11111111-1111-1111-1111-111111111111"
+    },
+    {
+      "number": "I-2",
+      "amount_due": 6,
+      "tenant_id": "22222222-2222-2222-2222-222222222222"
+    },
+    {
+      "number": "N",
+      "amount_due": 0,
+      "tenant_id": ""
+    }
+  ]
+}

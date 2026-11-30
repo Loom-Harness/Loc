@@ -1,0 +1,25 @@
+== s1-level-where.ddd
+/home/user/Loc/spike/models/s1-level-where.ddd:32:32 error: Expecting token of type '}' but found `as`.
+1 error(s), 0 warning(s).
+== s2-ct-read-where.ddd
+/home/user/Loc/spike/models/s2-ct-read-where.ddd:33:9 error: 'allow' is a Loom keyword, so it cannot be used as a name here. Rename it — 'allowRef' or a domain-specific synonym.
+1 error(s), 0 warning(s).
+== s3-ct-write-where.ddd
+/home/user/Loc/spike/models/s3-ct-write-where.ddd:33:9 error: 'allow' is a Loom keyword, so it cannot be used as a name here. Rename it — 'allowRef' or a domain-specific synonym.
+1 error(s), 0 warning(s).
+== s4-ct-rung.ddd
+/home/user/Loc/spike/models/s4-ct-rung.ddd:33:9 error: 'allow' is a Loom keyword, so it cannot be used as a name here. Rename it — 'allowRef' or a domain-specific synonym.
+1 error(s), 0 warning(s).
+== s5-bare-where.ddd
+0 error(s), 2 warning(s).
+== s5b-bare-where-anchored.ddd
+0 error(s), 2 warning(s).
+== s6-event-ct.ddd
+/home/user/Loc/spike/models/s6-event-ct.ddd:22:23 error: Expecting token of type '{' but found `crossTenant`.
+1 error(s), 0 warning(s).
+== s7-as-tenant.ddd
+/home/user/Loc/spike/models/s7-as-tenant.ddd:44:13 error: Expecting token of type '}' but found `as`.
+1 error(s), 0 warning(s).
+== s8-ct-rule-own.ddd
+/home/user/Loc/spike/models/s8-ct-rule-own.ddd:33:9 error: 'allow' is a Loom keyword, so it cannot be used as a name here. Rename it — 'allowRef' or a domain-specific synonym.
+1 error(s), 0 warning(s).
