@@ -15,7 +15,7 @@ import { lookupBuiltinIcon } from "../icons.js";
 import { actionButtonLabel } from "../model-text-sites.js";
 import { opGateFor, opRequiresClientGate } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
-import { renderPrimitive } from "../render-primitive.js";
+import { addImport, renderPrimitive } from "../render-primitive.js";
 import {
   actionHandlerName,
   actionRefArg,
@@ -336,9 +336,9 @@ export function emitAction(
   const thenArg = namedArgValue(call, "then");
   const thenJs = thenArg ? emitActionThen(thenArg, ctx) : undefined;
   const mutateCall = `${localVar}.mutateAsync({})`;
-  const onClick = thenJs
-    ? `() => void ${mutateCall}.then(() => { ${thenJs}; })`
-    : `() => void ${mutateCall}`;
+  // A refused action leaves the page as it was and shows the refusal in a toast.
+  addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+  const onClick = `() => void ${mutateCall}.then(${thenJs ? `() => { ${thenJs}; }` : "undefined"}, showRefusalToast)`;
   const button = renderPrimitive(ctx, "primitive-button", {
     label: actionButtonLabel(ctx, agg, op.name),
     onClick,
@@ -388,6 +388,7 @@ function emitRowAction(
   const thenArg = namedArgValue(call, "then");
   const thenJs = thenArg ? emitActionThen(thenArg, ctx) : undefined;
   const label = actionButtonLabel(ctx, agg, op.name);
+  addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
   if (ctx.target.framework === "react") {
     const child = `${upperFirst(op.name)}${agg.name}RowAction`;
     if (!ctx.actionMutations.some((m) => m.localVar === child)) {
@@ -400,7 +401,7 @@ function emitRowAction(
       const local = lowerFirst(`${op.name}${agg.name}`);
       const button = renderPrimitive(ctx, "primitive-button", {
         label,
-        onClick: `() => void ${local}.mutateAsync({}).then(() => onDone?.())`,
+        onClick: `() => void ${local}.mutateAsync({}).then(() => onDone?.(), showRefusalToast)`,
         hasOnClick: true,
         disabled: undefined,
         hasDisabled: false,
@@ -445,7 +446,7 @@ function emitRowAction(
   const mutate = `${localVar}.mutateAsync({})`;
   return renderPrimitive(ctx, "primitive-button", {
     label,
-    onClick: `() => { ${holder}.current = ${rowId}; void ${mutate}${thenJs ? `.then(() => { ${thenJs}; })` : ""}; }`,
+    onClick: `() => { ${holder}.current = ${rowId}; void ${mutate}.then(${thenJs ? `() => { ${thenJs}; }` : "undefined"}, showRefusalToast); }`,
     hasOnClick: true,
     disabled: undefined,
     hasDisabled: false,

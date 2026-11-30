@@ -164,7 +164,7 @@ system FormSpecUi {
       aggregate Lock {
         label: string
         held: bool
-        count: int = 0
+        count: int managed = 0
         invariant count <= 1
         create() { }
         operation bump() {

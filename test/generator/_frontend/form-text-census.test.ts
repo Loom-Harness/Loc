@@ -92,7 +92,7 @@ const EX_COERCION =
  *  A LiveView ui is hosted by the Elixir backend itself. */
 function fixtureFor(c: Case): string {
   if (c.framework === "phoenixLiveView") {
-    return FIXTURE.replace("{ __FRAMEWORK__ }", "{ api C: CoverApi }")
+    return FIXTURE.replace("    __FRAMEWORK__\n", "")
       .replace(
         "    platform: node\n",
         `    platform: elixir\n    ui: WebApp { C: api }\n    design: ${c.pack}\n`,
@@ -100,7 +100,7 @@ function fixtureFor(c: Case): string {
       .replace(/ {2}deployable webApp \{[\s\S]*?\n {2}\}\n/, "");
   }
   const src = applyFrontend(FIXTURE, c.framework);
-  return c.pack ? src.replace("    ui: WebApp\n", `    ui: WebApp\n    design: ${c.pack}\n`) : src;
+  return c.pack ? src.replace("    ui: WebApp { C: api }\n", `    ui: WebApp { C: api }\n    design: ${c.pack}\n`) : src;
 }
 
 /** The F# module named `name` in `app` (up to the next top-level module). */

@@ -44,7 +44,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     // label therefore render as plain literals, byte-identical to pre-i18n.
     expect(page).toContain(
       'if (window.confirm("Delete this order?")) ' +
-        'void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); });',
+        'void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast);',
     );
     expect(page).toContain(">Delete Order</Button>");
     expect(page).toContain('data-testid="orders-destroy"');

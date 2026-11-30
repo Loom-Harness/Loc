@@ -340,7 +340,7 @@ export async function judgeRefusedButtons(page, origin) {
   await page.waitForTimeout(500);
   await refused("a second bump", `/api/locks/${lock.id}/bump`, "POST", 422, () => bump.click());
   await refused("deleting a held lock", `/api/locks/${lock.id}`, "DELETE", 403, () =>
-    page.getByRole("button", { name: /^delete$/i }).first().click(),
+    page.getByRole("button", { name: /^delete\b/i }).first().click(),
   );
   const after = await fetch(`${origin}/api/locks/${lock.id}`);
   if (!after.ok) why.push(`the refused delete removed the lock (GET → ${after.status})`);

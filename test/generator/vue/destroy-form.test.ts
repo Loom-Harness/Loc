@@ -39,7 +39,7 @@ describe("Vue DestroyForm — hoisted confirm handler", () => {
     // Mutation handle + hoisted handler both live in the script block.
     expect(page).toContain("const deleteOrder = reactive(useDeleteOrder());");
     expect(page).toContain(
-      'const onDeleteOrder = () => { if (window.confirm("Delete this order?")) void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }); };',
+      'const onDeleteOrder = () => { if (window.confirm("Delete this order?")) void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast); };',
     );
     // The button references the hoisted handler — NOT an inline `window.confirm`
     // arrow (Vue templates can't reference `window`).

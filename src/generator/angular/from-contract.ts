@@ -72,6 +72,7 @@ import { ANGULAR_NAV_LABELS, withNavLabelTokens } from "../_frontend/nav-labels.
 import { pageNamesOfContract } from "../_frontend/page-names.js";
 import { emitPageObjectsForUi } from "../_frontend/page-objects-emit.js";
 import { renderRealtimeClient } from "../_frontend/realtime.js";
+import { REFUSAL_TOAST_PATH, refusalToastTs } from "../_frontend/refusal-toast.js";
 import { angularChromeAttr, angularChromeText } from "../_frontend/shell-chrome.js";
 import { buildTableSortHelper } from "../_frontend/table-sort-helper.js";
 import {
@@ -337,6 +338,8 @@ export function generateAngularFromContract(
   // emitted unconditionally, like React's `apply-server-errors.ts`, and
   // localizing each refusal by its code through the app's `t` when i18n is on.
   out.set("src/lib/server-errors.ts", angularServerErrorsTs(i18nEnabled));
+  // The toast a refused delete / action button shows its message in.
+  out.set(REFUSAL_TOAST_PATH, refusalToastTs("./server-errors"));
   // The form text-parse rule every form's parsed controls validate and submit by.
   out.set("src/lib/form-text.ts", formTextModuleTs("angular"));
   // Pack-DECLARED chrome rides the SAME already-enabled gate (see the React

@@ -70,7 +70,7 @@ export function themeCases(): ThemeCase[] {
 export function themedFixture(c: ThemeCase, theme: Partial<Record<ThemeToken, string>>): string {
   let src: string;
   if (c.framework === "phoenixLiveView") {
-    src = FIXTURE.replace("{ __FRAMEWORK__ }", "{ api C: CoverApi }")
+    src = FIXTURE.replace("    __FRAMEWORK__\n", "")
       .replace(
         "    platform: node\n",
         `    platform: elixir\n    ui: WebApp { C: api }\n    design: ${c.pack}\n`,
@@ -78,7 +78,7 @@ export function themedFixture(c: ThemeCase, theme: Partial<Record<ThemeToken, st
       .replace(/ {2}deployable webApp \{[\s\S]*?\n {2}\}\n/, "");
   } else {
     src = applyFrontend(FIXTURE, c.framework);
-    if (c.pack) src = src.replace("    ui: WebApp\n", `    ui: WebApp\n    design: ${c.pack}\n`);
+    if (c.pack) src = src.replace("    ui: WebApp { C: api }\n", `    ui: WebApp { C: api }\n    design: ${c.pack}\n`);
   }
   const block = Object.entries(theme)
     .map(([k, v]) => `    ${k}: "${v}"`)
