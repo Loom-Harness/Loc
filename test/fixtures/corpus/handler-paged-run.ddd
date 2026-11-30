@@ -23,6 +23,14 @@ system HandlerPagedRun {
         let r = Orders.all(InRegion(rgn))
         return r
       }
+      // The same read taking one `query` record: its field rides the query
+      // string beside the paging controls, as the flat param above does, and
+      // the criterion reads it off the record.
+      query ListByRegionQuery { rgn: string }
+      queryHandler ListByRegion(query: ListByRegionQuery): Order paged {
+        let r = Orders.all(InRegion(query.rgn))
+        return r
+      }
       // Every row, paged through the aggregate's own list read — the one the
       // derived `GET /orders` runs.
       queryHandler ListOrders(): Order paged {
@@ -35,6 +43,7 @@ system HandlerPagedRun {
   api SalesApi from Sales {
     route GET "/reports/in_region" -> Ordering.ListInRegion
     route GET "/reports/orders" -> Ordering.ListOrders
+    route GET "/reports/by_region" send Ordering.ListByRegionQuery
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
@@ -59,11 +68,17 @@ system HandlerPagedRun {
     expect(eu.totalPages).toBe(1)
     expect(api.ordering.listInRegion("SA").total).toBe(0)
     expect(api.ordering.listInRegion("SA").items.length).toBe(0)
+    let byRecord = api.ordering.listByRegion({ rgn: "EU" })
+    expect(byRecord.total).toBe(2)
+    expect(byRecord.items.length).toBe(2)
+    expect(byRecord.items.where(o => o.code == "N-1").length).toBe(0)
+    expect(api.ordering.listByRegion({ rgn: "NA" }).total).toBe(1)
 
     // A write the criterion reads moves the row into the match.
     api.orders.update(na, { code: "N-1", region: "EU" })
     expect(api.orders.getById(na).region).toBe("EU")
     expect(api.ordering.listInRegion("EU").total).toBe(3)
+    expect(api.ordering.listByRegion({ rgn: "EU" }).total).toBe(3)
     expect(api.orders.all().total).toBe(3)
     let every = api.ordering.listOrders()
     expect(every.total).toBe(3)

@@ -1,1 +1,0 @@
-A paged queryHandler taking a command / query record binds on no backend's paged-run route

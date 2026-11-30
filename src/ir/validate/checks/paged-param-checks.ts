@@ -2,6 +2,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { snake } from "../../../util/naming.js";
 import { PAGED_QUERY_PARAMS, pagedReturn } from "../../stdlib/generics.js";
 import type { BoundedContextIR } from "../../types/loom-ir.js";
+import { requestRecordFor } from "../../util/handler-contracts.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -68,19 +69,32 @@ export function validatePagedParamNames(ctx: BoundedContextIR, diags: LoomDiagno
   for (const h of ctx.queryHandlers ?? []) {
     if (!pagedReturn(h.returnType)) continue;
     for (const p of h.params) {
-      const key = pagedReservedKey(p.name);
-      if (!key) continue;
-      diags.push({
-        severity: "error",
-        code: "loom.paged-param-reserved",
-        message: diagMessage("loom.paged-param-reserved#query-handler", {
-          name: h.name,
-          param: p.name,
-          key,
-          reserved: PAGED_RESERVED_LIST,
-        }),
-        source: `${ctx.name}/${h.name}`,
-      });
+      // A `query` record param rides the query string field by field, so each
+      // field is a query key of its own.
+      const rec = requestRecordFor(p.type, ctx);
+      for (const name of rec ? rec.fields.map((f) => f.name) : [p.name]) {
+        const key = pagedReservedKey(name);
+        if (!key) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.paged-param-reserved",
+          message: rec
+            ? diagMessage("loom.paged-param-reserved#query-record", {
+                name: h.name,
+                record: rec.name,
+                field: name,
+                key,
+                reserved: PAGED_RESERVED_LIST,
+              })
+            : diagMessage("loom.paged-param-reserved#query-handler", {
+                name: h.name,
+                param: name,
+                key,
+                reserved: PAGED_RESERVED_LIST,
+              }),
+          source: `${ctx.name}/${h.name}`,
+        });
+      }
     }
   }
 }

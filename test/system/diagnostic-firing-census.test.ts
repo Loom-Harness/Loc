@@ -2964,23 +2964,6 @@ system S {
     }
   } }
 }`,
-  // A paged queryHandler taking its input as a `query` record.
-  "loom.paged-record-unsupported": `
-system S {
-  subdomain M { context C {
-    aggregate P with crudish { name: string }
-    repository Ps for P
-    criterion Named(n: string) of P = this.name == n
-    query ListPByNamedQuery { n: string }
-    queryHandler ListPByNamed(query: ListPByNamedQuery): P paged {
-      let r = Ps.all(Named(query.n))
-      return r
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 }
-}`,
   // V2 — a default on a callable site whose lowerer drops it.
   "loom.param-default-unsupported": repoOnly(`    aggregate Thing with crudish { n: int }
     repository Things for Thing

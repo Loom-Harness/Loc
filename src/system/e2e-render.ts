@@ -34,6 +34,7 @@ import {
   type RoutedHandlerTarget,
   resolveRoutedHandler,
   routedHandlerCallHints,
+  routedPagedRun,
   routedParamSource,
 } from "../ir/util/routed-handler.js";
 import { walkExprDeep } from "../ir/util/walk.js";
@@ -1041,7 +1042,7 @@ function renderRoutedHandlerCall(
       return arg.fields.map((f) => ({
         name: f.name,
         expr: renderE2EExpr(f.value, ctx),
-        source: routedParamSource(f.name, t.route, false),
+        source: routedParamSource(f.name, t.route, routedPagedRun(t.handler)),
       }));
     }
     return [{ name: b.param.name, expr: rendered[i] as string, source: b.source }];
