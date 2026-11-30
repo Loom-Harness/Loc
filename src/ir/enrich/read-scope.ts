@@ -97,6 +97,11 @@ export interface ReadRestriction {
   inherited: boolean;
   /** The tenancy stance (`tenancy` restrictions only). */
   tenancy?: TenancyStance;
+  /** The restriction's index in `contextFilters` of the aggregate it was
+   *  derived for (the concrete, for a subtype restriction): the slot an emitter
+   *  keys a per-filter name on, stable under `ignoring`.
+   *  Absent for a discriminator and a projection's floor. */
+  slot?: number;
 }
 
 /** A subtype's restriction hosted on its TPH root, guarded by the subtype's
@@ -201,6 +206,7 @@ function filterRestrictions(
       declaredOn: host.name,
       inherited: host !== agg,
       ...(tenancy ? { tenancy } : {}),
+      slot: i,
     };
   });
 }
