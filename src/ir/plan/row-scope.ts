@@ -1,6 +1,7 @@
 // The row-level authorization fact: `rowScope`, `composeRowScope`,
 // `authzTruth`, `systemAdmits`, and the per-restriction form a reader renders
-// (`rowScopeRestrictions`, `rowScopeDiscriminator`).  Backends read it here;
+// (`rowScopeRestrictions`, `rowScopeDiscriminator`), and the write-access
+// carve-out a command load adds on top of the read (`rowScopeWriteGuard`).  Backends read it here;
 // the composition is in `src/ir/util/row-scope.ts`, which enrichment also uses
 // to store the composite it renders, and the per-restriction derivation is in
 // `src/ir/enrich/read-scope.ts`.
@@ -12,7 +13,8 @@
 // discriminator — takes `rowScopeRestrictions`: the same scope, split at the
 // `contextFilters` boundaries, its tenancy restriction being the composite
 // above.  `rowScopeDiscriminator` is the TPH `kind` a read is scoped by and a
-// write stamps.  No emitter calls `readScopeFor` itself
+// write stamps.  No emitter calls `readScopeFor` itself, nor reads the stored
+// `contextFilters` / `writeScopeFilter` the fact is built from
 // (`test/system/row-scope-census.test.ts`).
 
 import {
@@ -21,8 +23,10 @@ import {
   readDiscriminator,
   readScopeFor,
 } from "../enrich/read-scope.js";
-import type { AggregateIR } from "../types/loom-ir.js";
+import type { AggregateIR, ExprIR } from "../types/loom-ir.js";
+import { exprUsesCurrentUser } from "../types/queries.js";
 import type { AggPool } from "../util/inheritance.js";
+import { isDenyFilter } from "../util/tenant-stance.js";
 
 export {
   type GuardedReadRestriction,
@@ -52,4 +56,28 @@ export function rowScopeRestrictions(
  *  or undefined when `agg` has a table of its own. */
 export function rowScopeDiscriminator(agg: AggregateIR, pool: AggPool): string | undefined {
   return readDiscriminator(readScopeFor(agg, pool));
+}
+
+/** The predicate an INSTANCE mutation's command load must satisfy on top of
+ *  the read scope it already applies. */
+export interface WriteGuard {
+  predicate: ExprIR;
+  /** The write scope admits no row (`policy { deny write on X }`): the guard is
+   *  the constant false, so a command load answers not-found unloaded. */
+  deniesAll: boolean;
+  /** The guard compares a principal claim, so the emitting load needs the
+   *  request principal in scope. */
+  usesPrincipal: boolean;
+}
+
+/** The write-access carve-out on `agg`, or undefined when a write of a row is
+ *  scoped exactly as its read. */
+export function rowScopeWriteGuard(agg: AggregateIR): WriteGuard | undefined {
+  const predicate = agg.writeScopeFilter;
+  if (predicate === undefined) return undefined;
+  return {
+    predicate,
+    deniesAll: isDenyFilter(predicate),
+    usesPrincipal: exprUsesCurrentUser(predicate),
+  };
 }
