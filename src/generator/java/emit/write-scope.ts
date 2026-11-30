@@ -1,5 +1,5 @@
+import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import type { EnrichedAggregateIR } from "../../../ir/types/loom-ir.js";
-import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { desugarAuthzFilterInApp } from "../../_expr/authz-filter-inapp.js";
 import { javaProjectRef } from "../../_imports/java.js";
 import { renderJavaExpr } from "../render-expr.js";
@@ -28,16 +28,15 @@ import { javaNotFoundThrow } from "./common.js";
  *  answer not-found without loading anything (and without emitting the
  *  `if (!(false))` a constant-condition lint would flag). */
 export function writeScopeDeniesAll(agg: EnrichedAggregateIR): boolean {
-  const f = agg.writeScopeFilter;
-  return f !== undefined && f.kind === "authz-filter" && f.filter.kind === "deny";
+  return rowScopeWriteGuard(agg)?.deniesAll === true;
 }
 
 /** True when the in-app write-scope guard reads the request principal, so the
  *  emitting repository must inject `CurrentUserAccessor` even when none of its
  *  READ filters do. */
 export function writeScopeUsesPrincipal(agg: EnrichedAggregateIR): boolean {
-  const f = agg.writeScopeFilter;
-  return f !== undefined && !writeScopeDeniesAll(agg) && exprUsesCurrentUser(f);
+  const guard = rowScopeWriteGuard(agg);
+  return guard !== undefined && !guard.deniesAll && guard.usesPrincipal;
 }
 
 /** The `getById` command-load body for a blob shape, or null when the aggregate
@@ -50,7 +49,8 @@ export function javaBlobWriteGuardLines(
   idClass: string,
   logLine: string,
 ): readonly string[] | null {
-  if (!agg.writeScopeFilter) return null;
+  const guard = rowScopeWriteGuard(agg);
+  if (!guard) return null;
   const notFound = `throw ${javaNotFoundThrow(agg.name)};`;
   if (writeScopeDeniesAll(agg)) {
     return [
@@ -61,12 +61,12 @@ export function javaBlobWriteGuardLines(
       `    }`,
     ];
   }
-  const pred = renderJavaExpr(desugarAuthzFilterInApp(agg.writeScopeFilter, agg.name), {
+  const pred = renderJavaExpr(desugarAuthzFilterInApp(guard.predicate, agg.name), {
     thisName: "rec",
     agg,
     accessorProps: true,
   });
-  const usesPrincipal = writeScopeUsesPrincipal(agg);
+  const usesPrincipal = guard.usesPrincipal;
   return [
     `    @Override`,
     `    public ${javaProjectRef(agg.name)} getById(${idClass} id) {`,
