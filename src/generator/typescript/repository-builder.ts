@@ -1,3 +1,4 @@
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -33,7 +34,7 @@ import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predica
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { saveMethod } from "./repository-save-builder.js";
-import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
+import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -122,7 +123,7 @@ export function buildRepositoryFile(
   // the verifier hook isn't wired yet.
   // A find that threads `currentUser`, OR a `mask unless` field (whose
   // `toWireMasked` takes a `currentUser: User` param), needs the `User` import.
-  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggHasFieldMask(agg);
+  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
   // A principal-referencing capability `filter` (`filter this.tenantId ==
   // currentUser.tenantId`) reads the ambient principal via `requireCurrentUser()`
   // inside every root read's predicate — so the repo imports that accessor
@@ -166,7 +167,7 @@ export function buildRepositoryFile(
   // Response-boundary read masking (`mask unless`): a sibling serializer that
   // redacts masked fields per the caller.  Only for aggregates that declare a
   // mask — a mask-free aggregate emits no `toWireMasked` and stays byte-identical.
-  const toWireMaskedM = aggHasFieldMask(agg) ? toWireMaskedMethod(agg, ctx.payloads) : "";
+  const toWireMaskedM = aggregateWireMasked(agg) ? toWireMaskedMethod(agg, ctx.payloads) : "";
 
   // Render the class body first so the file's imports + `type Tx` can be
   // narrowed to what's actually referenced — keeps the generated header

@@ -28,6 +28,7 @@
 // and applies every concrete's guarded filter.
 
 import type { PolymorphicRead } from "../../ir/enrich/read-scope.js";
+import { findLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   type PolymorphicReadGate,
   polymorphicReadOperations,
@@ -587,7 +588,7 @@ function baseReadHandlerHead(
     `${pad}const currentUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser") ?? null;`,
     ...gates.map(
       (g) =>
-        `${pad}if (!currentUser || !(${renderTsExpr(g.find.requires)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
+        `${pad}if (!currentUser || !(${renderTsExpr(ladderPredicates(findLadder(g.find))[0])})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
     ),
   ];
 }

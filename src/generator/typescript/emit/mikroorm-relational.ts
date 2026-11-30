@@ -9,6 +9,7 @@
 
 import { readOrderFor } from "../../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
@@ -47,7 +48,7 @@ import {
   provColumnEntries,
   valueCollectionRows,
 } from "../repository-save-builder.js";
-import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
+import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { inRowTenant } from "../row-tenant.js";
 import {
   applySavedVersion,
@@ -1013,7 +1014,7 @@ export function renderMikroRepository(
     // the crash-shaped failure of the one feature whose quiet failure is a leak.
     // Invisible until `field-mask` got its first runtime caller (#2468).
     // Mask-free aggregates emit nothing here and stay byte-identical.
-    ...(aggHasFieldMask(agg) ? ["", toWireMaskedMethod(agg, ctx.payloads)] : []),
+    ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx.payloads)] : []),
     `}`,
   );
 

@@ -5,6 +5,7 @@
 // -------------------------------------------------------------------------
 
 import { hasDurableEvents } from "../../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   EnrichedAggregateIR,
@@ -30,7 +31,7 @@ import {
   serializeField,
 } from "../repository-document-builder.js";
 import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
-import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
+import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { eventRowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
@@ -129,13 +130,13 @@ export function renderMikroEventSourcedRepository(
 
   // A find that threads `currentUser`, OR a `mask unless` field — whose
   // `toWireMasked(root, currentUser: User | null)` names `User` in its
-  // signature — needs the `User` import.  The `aggHasFieldMask` half was
+  // signature — needs the `User` import.  The `aggregateWireMasked` half was
   // missing on every MikroORM repository variant while all four emitted
   // `toWireMaskedMethod`, so `mask unless` under `persistence: mikroorm`
   // produced TS2304 "Cannot find name 'User'" (M-T9.29, finding F3).  The
   // relational drizzle builder has always spelled the rule this way —
   // `typescript/repository-builder.ts`.
-  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggHasFieldMask(agg);
+  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
 
   const body = lines(
     `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
@@ -254,7 +255,7 @@ export function renderMikroEventSourcedRepository(
     // the crash-shaped failure of the one feature whose quiet failure is a leak.
     // Invisible until `field-mask` got its first runtime caller (#2468).
     // Mask-free aggregates emit nothing here and stay byte-identical.
-    ...(aggHasFieldMask(agg) ? ["", toWireMaskedMethod(agg, ctx.payloads)] : []),
+    ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx.payloads)] : []),
     "}",
     "",
     "function eventToData(ev: Events.DomainEvent): Record<string, unknown> {",

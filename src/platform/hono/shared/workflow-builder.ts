@@ -71,6 +71,7 @@ import {
   tsNotFoundThrow,
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
+import { instanceLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
   bodyIsolation,
   callsAuditedOp,
@@ -1593,7 +1594,7 @@ function emitInstanceRoutes(
   // evaluate it before touching the store, and the router's existing `onError`
   // already maps `ForbiddenError` to the resolved Forbidden rung — the same arm
   // the COMMAND route's body gate uses.
-  const gate = wf.instanceReadGate;
+  const gate = ladderPredicates(instanceLadder(wf))[0];
   const gateLines = (pad: string): string[] => {
     if (!gate) return [];
     const gl: string[] = [];

@@ -55,7 +55,6 @@ import {
 import { domainServiceNamesInExprs } from "../../../generator/typescript/emit/domain-service.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
-import { aggHasFieldMask } from "../../../generator/typescript/repository-wire-builder.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import {
@@ -81,8 +80,11 @@ import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-pr
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import {
   canOpLadder,
+  createLadder,
   destroyLadder,
+  findLadder,
   ladderGates,
+  ladderPredicates,
   operationLadder,
   probeUndecided,
 } from "../../../ir/plan/gate-ladder.js";
@@ -90,6 +92,7 @@ import {
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
 } from "../../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -151,7 +154,6 @@ import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invar
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
 import {
   callerGates,
-  lifecycleGates,
   lifecycleGatesReadRow,
   lifecycleGatesUseCurrentUser,
   maskWritePresenceParam,
@@ -314,6 +316,7 @@ function emitHistoryRoute(
   const notFoundStatus = wireStatus("not-found", statuses);
   const forbiddenStatus = wireStatus("forbidden", statuses);
   const out: string[] = [];
+  const findGate = ladderPredicates(findLadder(find))[0];
   const aggSlug = routeSegmentFor(agg.name);
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -326,7 +329,7 @@ function emitHistoryRoute(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: z.array(AuditEntryResponse) } } },`,
   );
-  if (find.requires) {
+  if (findGate) {
     out.push(
       `      ${forbiddenStatus}: { description: ${JSON.stringify(reasonPhrase(forbiddenStatus))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
     );
@@ -350,12 +353,12 @@ function emitHistoryRoute(
       `    const currentUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
     );
   }
-  if (find.requires) {
+  if (findGate) {
     // The history read is the derived find `history`, so its 403 `detail` is
     // the declared-find spelling `Forbidden: find <name>` — the same sentence
     // every backend answers for this refusal.
     out.push(
-      `    if (!(${renderTsExpr(find.requires)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
+      `    if (!(${renderTsExpr(findGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
     );
   }
   // Fail-closed principal for the mask pass: unauthenticated → null → every
@@ -384,7 +387,7 @@ function emitHistoryRoute(
 
 /** The `__maskUser` binding line(s) for a masked-aggregate response route. */
 function maskUserBind(agg: AggregateIR, pad: string): string[] {
-  return aggHasFieldMask(agg)
+  return aggregateWireMasked(agg)
     ? [
         `${pad}const __maskUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser") ?? null;`,
       ]
@@ -393,7 +396,7 @@ function maskUserBind(agg: AggregateIR, pad: string): string[] {
 
 /** The response serializer call for one entity var — masked or plain. */
 function wireResp(agg: AggregateIR, repoVar: string, varExpr: string): string {
-  return aggHasFieldMask(agg)
+  return aggregateWireMasked(agg)
     ? `${repoVar}.toWireMasked(${varExpr}, __maskUser)`
     : `${repoVar}.toWire(${varExpr})`;
 }
@@ -1255,14 +1258,15 @@ export function buildRoutesFile(
     // an existing and a missing id alike (no existence oracle); same carrier and
     // `detail` label as the find's own route (`emitFindRoute`).
     const byIdFind = derivedGetById.find;
-    if (byIdFind?.requires) {
+    const byIdGate = ladderPredicates(findLadder(byIdFind))[0];
+    if (byIdFind && byIdGate) {
       if (findGateUsesCurrentUser(byIdFind)) {
         lines.push(
           `      const currentUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
         );
       }
       lines.push(
-        `      if (!(${renderTsExpr(byIdFind.requires)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${byIdFind.name}`)});`,
+        `      if (!(${renderTsExpr(byIdGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${byIdFind.name}`)});`,
       );
     }
     if (cache) {
@@ -1358,7 +1362,11 @@ export function buildRoutesFile(
     lines.push(`    }),`);
     lines.push(`    async (c) => {`);
     lines.push(`      const { id } = c.req.valid("param");`);
-    const destroyGates = lifecycleGates(canonicalDestroy(agg));
+    const destroyLadderChecks = destroyLadder(canonicalDestroy(agg), { readsIfMatch: false });
+    const destroyGates = [
+      ...ladderGates(destroyLadderChecks, "requires"),
+      ...ladderGates(destroyLadderChecks, "row-requires"),
+    ];
     // A `versioned` row's DELETE reads `If-Match` like a named operation
     // (`destroyVersionCheck`): a stale tag is refused before the delete.
     const destroyIfMatch = readsIfMatch(destroyVersionCheck(agg));
@@ -1878,7 +1886,9 @@ function lifecycleGateLines(
   thisName?: string,
   paramExpr?: (name: string) => string | undefined,
 ): string[] {
-  return lifecycleGates(action).flatMap((g) => lifecycleGateLine(g, pad, thisName, paramExpr));
+  return ladderGates(createLadder(action), "requires").flatMap((g) =>
+    lifecycleGateLine(g, pad, thisName, paramExpr),
+  );
 }
 
 /** One lifecycle gate's refusal line. */
@@ -1946,12 +1956,13 @@ function emitCanOpRoute(
   // The probe's ladder (`canOpLadder`): an undecidable gate (one that reads an
   // operation parameter) answers `false` after the load, so a missing row is
   // still 404.
+  const readGate = ladderPredicates(findLadder(readFind))[0];
   const ladder = canOpLadder(op);
   const undecided = probeUndecided(ladder);
   const rowFree = ladderGates(ladder, "requires");
   const rowReading = ladderGates(ladder, "row-requires");
   const needsUser =
-    (readFind?.requires !== undefined && findGateUsesCurrentUser(readFind)) ||
+    (readFind && readGate !== undefined && findGateUsesCurrentUser(readFind)) ||
     gates.some((g) => exprUsesCurrentUser(g.expr));
   const out: string[] = [];
   out.push(`app.openapi(`);
@@ -1973,9 +1984,9 @@ function emitCanOpRoute(
   out.push(`  async (c) => {`);
   out.push(`    const { id } = c.req.valid("param");`);
   if (needsUser) out.push(currentUserBindLine("    "));
-  if (readFind?.requires) {
+  if (readFind && readGate) {
     out.push(
-      `    if (!(${renderTsExpr(readFind.requires)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${readFind.name}`)});`,
+      `    if (!(${renderTsExpr(readGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${readFind.name}`)});`,
     );
   }
   for (const g of rowFree) {
@@ -2528,6 +2539,7 @@ function emitFindRoute(
   emitTrace: boolean,
 ): string[] {
   const aggSlug = routeSegmentFor(agg.name);
+  const findGate = ladderPredicates(findLadder(find))[0];
   const paged = pagedReturn(find.returnType);
   const isList = find.returnType.kind === "array";
   // A union find's 200 body is the SUCCESS variant directly (the aggregate),
@@ -2600,9 +2612,9 @@ function emitFindRoute(
   // `detail` carries the source label (`Forbidden: find <name>`) exactly as the
   // operation gates and the other four backends do; dropping it makes node's
   // read gates the lone bare-`Forbidden` outlier across all five backends.
-  if (find.requires) {
+  if (findGate) {
     out.push(
-      `    if (!(${renderTsExpr(find.requires)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
+      `    if (!(${renderTsExpr(findGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
     );
   }
   const baseArgs = find.params.map((p) => wireToDomainExpr(`params.${p.name}`, p.type, ctx));

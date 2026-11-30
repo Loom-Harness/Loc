@@ -10,6 +10,7 @@ import {
   type ResourceCalls,
   resourceCalls,
 } from "../../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
 import {
   reasonPhrase,
@@ -82,7 +83,6 @@ import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sql
 import { camelId, DOMAIN_NAMES, opHandler } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
-import { aggHasFieldMask } from "../../../generator/typescript/repository-wire-builder.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
 import {
@@ -355,7 +355,7 @@ function emitPagedRunHandler(
     `${wireVar}.dir`,
   ].join(", ");
   out.push(`    const result = await ${repoVar}.${pagedRunFindName(run)}(${callArgs});`);
-  const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggHasFieldMask(a));
+  const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
   out.push(...maskBind(runMasked, "    "));
   out.push(
     `    return httpCtx.json({ ...result, items: result.items.map((__e) => ${wireRespH(runMasked, repoVar, "__e")}) }, 200);`,
@@ -731,7 +731,7 @@ function emitRouteHandler(
     const retMasked =
       !!ret &&
       !!retRepoVar &&
-      !!ctx.aggregates.find((a) => a.name === ret.agg && aggHasFieldMask(a));
+      !!ctx.aggregates.find((a) => a.name === ret.agg && aggregateWireMasked(a));
     out.push(...maskBind(retMasked, "    "));
     // A `T?` entity return answers its miss as the find-absence 404, never a
     // `toWire(null)`: bind the value once, refuse null, project the binding.

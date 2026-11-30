@@ -1,10 +1,3 @@
-// Repository wire builder — domain → wire DTO serializer (`toWire()`).
-//
-// Used by the Hono routes layer to serialize responses; the shape
-// mirrors the .NET <Agg>Response record so the parity check sees
-// identical specs across backends.
-
-import { carriesFieldMask } from "../../ir/enrich/mask-taint.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -13,7 +6,6 @@ import type {
   EntityPartIR,
   PayloadIR,
   TypeIR,
-  WireField,
 } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
@@ -38,27 +30,13 @@ export function toWireMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedConte
   );
 }
 
-/** The read-masked wire fields of an aggregate root (`field: T mask unless
- *  <expr>`, authorization.md §5) — the API-read wire fields whose `maskUnless`
- *  predicate is set.  A contained part's are reached through `responseMaskPlan`. */
-export function maskedWireFields(agg: AggregateIR, payloads: readonly PayloadIR[]): WireField[] {
-  return responseWireFor(payloads, agg).filter((wf) => wf.maskUnless !== undefined);
-}
-
-/** True iff `agg` carries a `mask unless` member on its read wire — on the root
- *  or on a contained part — the gate for emitting `toWireMasked` and routing
- *  responses through it. */
-export function aggHasFieldMask(agg: AggregateIR): boolean {
-  return carriesFieldMask(agg);
-}
-
 /** `toWireMasked(root, currentUser)` — the response serializer for an aggregate
  *  with `mask unless` fields.  Projects the full wire DTO via `toWire`, then
  *  REDACTS each masked field to `null` unless the caller's `currentUser`
  *  satisfies the field's predicate (an unauthenticated `currentUser === null`
  *  always redacts — fail-closed).  Internal (non-response) `toWire` uses are
  *  left unmasked; only response boundaries route through this.  Emitted only
- *  when `aggHasFieldMask(agg)` — a mask-free aggregate stays byte-identical. */
+ *  when `aggregateWireMasked(agg)` — a mask-free aggregate stays byte-identical. */
 export function toWireMaskedMethod(agg: AggregateIR, payloads: readonly PayloadIR[]): string {
   const plan = responseMaskPlan(payloads, agg, agg.parts);
   const body: string[] = [
