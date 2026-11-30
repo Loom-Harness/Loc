@@ -22,6 +22,7 @@ import { savePreconditionsOf, savePreconditionTokenField } from "../../ir/plan/i
 import type { SaveWrite } from "../../ir/plan/save-preconditions.js";
 import type { AggregateIR, ExprIR, FieldIR, SavePreconditionIR } from "../../ir/types/loom-ir.js";
 import { snake } from "../../util/naming.js";
+import { SAVE_PRECONDITION_DEFAULT_ERROR } from "../../util/save-precondition.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { renderSqlScalarExpr } from "../sql-pg-expr.js";
 
@@ -162,7 +163,8 @@ export function failureLines(
   const raise = (error: string): string =>
     `throw new SavePreconditionException(${JSON.stringify(error)}, ${JSON.stringify(agg.name)}, ${idExpr});`;
   const errors = [...new Set(preconditions.map((p) => p.error))];
-  if (errors.length <= 1) return [`${indent}${raise(errors[0] ?? "StaleWrite")}`];
+  if (errors.length <= 1)
+    return [`${indent}${raise(errors[0] ?? SAVE_PRECONDITION_DEFAULT_ERROR)}`];
   const out: string[] = [];
   for (const p of preconditions.slice(0, -1)) {
     const guard = savePreconditionSql(agg, write, host, p);

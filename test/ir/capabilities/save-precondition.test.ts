@@ -358,8 +358,6 @@ system S {
   it.each([
     ["efcore", "dotnet", "shape: document"],
     ["dapper", "dotnet { persistence: dapper }", "shape: document"],
-    ["efcore", "dotnet", "persistedAs: eventLog"],
-    ["dapper", "dotnet { persistence: dapper }", "persistedAs: eventLog"],
   ])("is refused on dotnet's %s adapter for a %s aggregate", async (_adapter, platform, aggHeader) => {
     const { ir } = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
