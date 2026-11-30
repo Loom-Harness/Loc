@@ -40,7 +40,7 @@ const REACHES: Record<string, ReachArm[]> = {
   everyone: [{ level: "local", when: [], fallback: true }],
   ownForAll: [{ level: "own", when: [], fallback: false }],
   oneWhen: [
-    { level: "global", when: [atom("W1")], fallback: false },
+    { level: "local", when: [atom("W1")], fallback: false },
     {
       level: "local",
       when: [{ kind: "unary", op: "!", operand: atom("W1") } as ExprIR],
