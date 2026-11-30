@@ -98,7 +98,7 @@ export interface Env {
   locals: Map<
     string,
     {
-      kind: "param" | "let" | "lambda" | "match-binding" | "row";
+      kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted";
       type: TypeIR;
       /** True when this local holds a repository union-find result — an
        *  absence-shaped runtime value (bare aggregate-or-absent, never the
@@ -246,7 +246,7 @@ export interface ResultGuard {
 export function withLocal(
   env: Env,
   name: string,
-  kind: "param" | "let" | "lambda" | "match-binding" | "row",
+  kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted",
   type: TypeIR,
   opts?: { absenceUnion?: boolean; resultGuard?: ResultGuard },
 ): Env {
@@ -309,6 +309,7 @@ export interface ScopeCandidate {
     | "lambda"
     | "match-binding"
     | "row"
+    | "persisted"
     | "property"
     | "derived"
     | "helper-fn"

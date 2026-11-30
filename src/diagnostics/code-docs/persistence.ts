@@ -36,4 +36,10 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.unique-tpc-not-hierarchy-wide":
     "../inheritance.md#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide",
   "loom.repository-unknown": "10-repositories-and-queries.md#the-repository-verbs",
+  "loom.save-precondition-expr-invalid":
+    "11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard",
+  "loom.save-precondition-token-ambiguous":
+    "11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard",
+  "loom.save-precondition-unknown-error":
+    "11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard",
 };

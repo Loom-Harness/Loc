@@ -95,6 +95,11 @@ export interface AggregateIR extends Sourced {
    * Composes additively — N stamping declarations yield N rule sets
    * concatenated per event. */
   contextStamps: ContextStampIR[];
+  /** Save-time preconditions (`precondition onUpdate|onDelete <expr> [else
+   * <Error>]`), hand-written on the aggregate, spliced from a capability, or
+   * propagated from the enclosing context — inherited first, then own.  Read
+   * through `src/ir/plan/save-preconditions.ts`, never directly by a target. */
+  savePreconditions: SavePreconditionIR[];
   /** Typed capabilities this aggregate implements (via `with <Cap>` /
    * `implements <Cap>`, at aggregate or context scope).  Sorted + deduped at
    * lowering time; empty when the aggregate implements none.  Capability
@@ -204,6 +209,21 @@ export type PersistenceStrategy = "state" | "eventLog";
 export interface ContextStampIR {
   event: "create" | "update";
   assignments: ContextStampAssignmentIR[];
+}
+
+/** A save-time precondition: a predicate the store checks atomically with the
+ * UPDATE (`event: "update"`) or DELETE (`event: "delete"`) of a row.  Inside
+ * `predicate`, a `ref` with `refKind: "persisted"` is the row as stored (typed
+ * as the aggregate's entity, so `persisted.f` is an ordinary member access);
+ * a bare field / `this.f` is the writer's value.  A failed check answers
+ * `error` — the declared `else <Error>`, or the stdlib `StaleWrite`. */
+export interface SavePreconditionIR extends Sourced {
+  event: "update" | "delete";
+  predicate: ExprIR;
+  error: string;
+  /** The capability that contributed this precondition (set when the
+   *  expander spliced it from a `capability`), else undefined. */
+  capabilityOrigin?: string;
 }
 
 export interface ContextStampAssignmentIR {

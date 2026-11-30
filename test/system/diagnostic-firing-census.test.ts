@@ -3753,6 +3753,24 @@ system S {
       invariant skuRequired: sku.length < 64
     }
     repository Items for Item`),
+  // A save-time precondition runs inside the guarded UPDATE, so a method
+  // call has no SQL form there.
+  "loom.save-precondition-expr-invalid": repoOnly(`    aggregate Order with crudish {
+      tags: string[]
+      precondition onUpdate persisted.tags.count() == 0
+    }`),
+  // Two `token` fields compared through `persisted`: a request carries one
+  // `If-Match`.
+  "loom.save-precondition-token-ambiguous": repoOnly(`    aggregate Order with crudish {
+      a: int token = 1
+      b: int token = 1
+      precondition onUpdate persisted.a == a && persisted.b == b
+    }`),
+  // `else` naming an error nothing declares.
+  "loom.save-precondition-unknown-error": repoOnly(`    aggregate Order with crudish {
+      n: int
+      precondition onDelete persisted.n == n else Nope
+    }`),
   "loom.scaffold-aggregate-unserved": `
 system S {
   subdomain Sub { context C with scaffoldHandlers {

@@ -47,6 +47,10 @@ const STDLIB_ERROR_STATUS: Readonly<Record<string, number>> = {
   ConcurrencyConflict: 409, // optimistic-lock / event-store append CAS lost a race
   Disallowed: 409, // a `when` state-gate rejected the operation
   ReferencedInUse: 409, // a still-referenced aggregate can't be deleted (FK RESTRICT, PG 23503)
+  // The default error of a save-time precondition (`precondition onUpdate …`
+  // with no `else`): the guarded UPDATE / DELETE matched no row because the
+  // stored row no longer satisfies the predicate — the writer's view is stale.
+  StaleWrite: 409,
 };
 
 /** The blessed structural-conflict error names (expressible-builtins.md §3).

@@ -1341,6 +1341,16 @@
     "paramName",
     "stateField"
   ],
+  "onDelete": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "onUpdate": [
     "fieldName",
     "fieldNameAfterField",

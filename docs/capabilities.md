@@ -1,7 +1,7 @@
-# Capabilities — `capability`, `filter`, `stamp`, `implements`
+# Capabilities — `capability`, `filter`, `stamp`, `precondition`, `implements`
 
 A **`capability`** is a first-class, pure-mixin declaration — a named
-bundle of **fields + `filter` + `stamp`** that an aggregate opts into
+bundle of **fields + `filter` + `stamp` + save-time `precondition`** that an aggregate opts into
 with `with <Cap>` / `implements <Cap>`.  It is the typed successor to the
 stringly-typed surface (`implements "X"` / `filter for "X"` /
 `stamp for "X"`), which was **removed** — see
@@ -131,18 +131,18 @@ accept the same grammar by `test/generator/if-match-grammar-parity.test.ts`.
 
 ## Surface
 
-`filter` / `stamp` are also usable directly (the building blocks a
-capability body is made of); `implements <Cap>` / `with <Cap>` apply a
-capability:
+`filter` / `stamp` / `precondition onUpdate|onDelete` are also usable
+directly (the building blocks a capability body is made of);
+`implements <Cap>` / `with <Cap>` apply a capability:
 
 | Where | What you write | Effect |
 |---|---|---|
-| Inside a `capability` | `<field>`, `filter <expr>`, `stamp <event> { … }` | Provided to every implementor. |
-| Inside an `aggregate` | `filter <expr>`, `stamp <event> { … }`, `with <Cap>`, `implements <Cap>` | Applies to that aggregate. |
-| Inside a `context` | `filter <expr>`, `stamp <event> { … }`, `with <Cap>`, `implements <Cap>` | `filter`/`stamp` propagate to **every** aggregate in the context; `with`/`implements <Cap>` apply the capability to every aggregate. |
+| Inside a `capability` | `<field>`, `filter <expr>`, `stamp <event> { … }`, `precondition <event> <expr> [else <Error>]` | Provided to every implementor. |
+| Inside an `aggregate` | `filter <expr>`, `stamp <event> { … }`, `precondition <event> <expr> [else <Error>]`, `with <Cap>`, `implements <Cap>` | Applies to that aggregate. |
+| Inside a `context` | `filter <expr>`, `stamp <event> { … }`, `precondition <event> <expr> [else <Error>]`, `with <Cap>`, `implements <Cap>` | `filter`/`stamp`/`precondition` propagate to **every** aggregate in the context; `with`/`implements <Cap>` apply the capability to every aggregate. |
 
-The grammar rules are `Capability`, `FilterDecl`, `StampDecl`, and
-`ImplementsDecl` in `src/language/ddd.langium`.
+The grammar rules are `Capability`, `FilterDecl`, `StampDecl`,
+`SavePrecondition`, and `ImplementsDecl` in `src/language/ddd.langium`.
 
 ## `filter <expr>`
 
@@ -448,10 +448,62 @@ event-sourced aggregate), `loom.stamp-read-before-flush` and, for one elixir
 shape, `loom.stamp-reads-aggregate-unsupported`.  See chapter 11
 ([Validator-gated stamp cases](language-reference/11-capabilities-filters-stamps.md#validator-gated-stamp-cases)).
 
+## `precondition <event> <expr> [else <Error>]` — save-time preconditions
+
+A save-time precondition is a predicate the store checks **atomically with
+the write it guards**.  `onUpdate` guards the row's `UPDATE`, `onDelete` its
+`DELETE`; `onDelete` is a lifecycle event of save-time preconditions only
+(`stamp` keeps `onCreate` / `onUpdate`).
+
+```ddd
+capability optimisticallyConcurrent {
+  rowVersion: int token = 1
+  stamp onUpdate { rowVersion := rowVersion + 1 }
+  precondition onUpdate persisted.rowVersion == rowVersion else StaleWrite
+  precondition onDelete persisted.rowVersion == rowVersion else StaleWrite
+}
+
+aggregate Order with optimisticallyConcurrent {
+  status: Status = Draft
+  precondition onUpdate persisted.status == Draft else AlreadySubmitted
+}
+```
+
+```sql
+UPDATE orders SET …, row_version = row_version + 1
+ WHERE id = $1 AND row_version = $2 AND status = 'Draft'   -- 0 rows → the precondition's error
+DELETE FROM orders WHERE id = $1 AND row_version = $2       -- 0 rows → StaleWrite (409)
+```
+
+- **`persisted`** is the row as it is stored at save time; `persisted.<field>`
+  reads its column.  A bare field (or `this.<field>`) is the writer's value.
+  `persisted` names nothing outside a save-time precondition.
+- **Atomic with the write.**  The predicate renders into the guarded
+  `UPDATE … WHERE` / `DELETE … WHERE`, so no other writer can change the row
+  between the check and the write.  Zero affected rows means the precondition
+  failed.  That is why the predicate may read only `persisted.<field>`, the
+  writer's fields, literals, enum values and the comparison, boolean and
+  arithmetic operators (`loom.save-precondition-expr-invalid`).
+- **`else <Error>`** names the error a failed check answers: a stdlib error or
+  an `error` record in scope (`loom.save-precondition-unknown-error`).  Without
+  `else` it is the stdlib **`StaleWrite`**, which answers **409**; an api
+  retargets it like any error, with `httpStatus StaleWrite -> <code>`.  The
+  in-body `precondition` statement stays a 422 domain check on the loaded
+  aggregate.
+- **The token.**  A `token` field read through `persisted` is the one the write
+  compares against the stored row — the field a request carries as `If-Match`
+  and a read answers as `ETag`.  An aggregate reads at most one
+  (`loom.save-precondition-token-ambiguous`).  Which preconditions guard which
+  write, and which token they compare, is one plan fact
+  (`src/ir/plan/save-preconditions.ts`) every backend reads.
+- A backend whose persistence adapter does not render the guarded write
+  refuses the aggregate with
+  `loom.target-unsupported#save-precondition-unrendered`.
+
 ## `implements <Cap>` / `with <Cap>`
 
 Apply a capability to the host: the expander deep-clones the
-capability's members (fields + `filter` + `stamp`) into the aggregate
+capability's members (fields + `filter` + `stamp` + `precondition`) into the aggregate
 (or, at context scope, into every aggregate in the context).  `with` and
 `implements` are synonyms for this; `with` additionally drives macros.
 
@@ -471,20 +523,21 @@ cross-reference.
 
 At expansion time the typed `with`/`implements <Cap>` is spliced into
 the host (`src/macros/expander.ts`); at lowering time
-(`src/ir/lower/lower-capabilities.ts`) context-level `filter`/`stamp`
-members propagate to every aggregate in the context:
+(`src/ir/lower/lower-capabilities.ts`) context-level `filter`/`stamp`/
+`precondition` members propagate to every aggregate in the context:
 
 | Declaration | Applies to |
 |---|---|
 | `filter <expr>` at context scope | every aggregate in the context |
 | `stamp <event> { … }` at context scope | every aggregate in the context |
+| `precondition <event> <expr>` at context scope | every aggregate in the context |
 | `with <Cap>` / `implements <Cap>` at context scope | the capability is applied to every aggregate in the context |
 | `with <Cap>` / `implements <Cap>` at aggregate scope | the capability is applied to that aggregate |
 | any of the above on an `abstract` base | every concrete that `extends` it, transitively (enrich pass, `src/ir/enrich/inherited-capabilities.ts`) |
 
 A base's capabilities apply to every subtype (D-INHERITED-CAPABILITIES): the
 concrete inherits the base's filters (ancestors' first, then its own), stamps,
-capability tags and `crossTenant` stance, so `ignoring <baseCap>` is valid on a
+save-time preconditions, capability tags and `crossTenant` stance, so `ignoring <baseCap>` is valid on a
 subtype read. A subtype repeating a capability its base applies gets that
 filter once. See [`inheritance.md`](inheritance.md#capabilities-and-inheritance--a-bases-capabilities-apply-to-every-subtype).
 

@@ -39,6 +39,7 @@ import {
 import { PROVENANCE_LINEAGE_FIELD } from "../../util/provenance-carrier.js";
 import { isRepoVerbAt, repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
+import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
@@ -142,6 +143,7 @@ import {
   isRepository,
   isRetrieval,
   isReturnStmt,
+  isSavePrecondition,
   isSlotType,
   isStateBlock,
   isStatement,
@@ -182,6 +184,8 @@ export type BindingKind =
   | "match"
   /** The row an `exists <Agg> as <row> where …` quantifies over. */
   | "row"
+  /** `persisted` in a save-time precondition: the row as stored. */
+  | "persisted"
   | "event-param"
   | "state"
   | "derived"
@@ -286,7 +290,7 @@ export class Elaborator {
   /** What a call TARGET (`a.withdraw(amt)` as a statement) returns: the
    *  called member's type on the last receiver of its chain. */
   readonly lvalueCallResults = new WeakMap<AstNode, Ty>();
-  /** A CONTEXT-level `filter` / `stamp` is one AST that lands on every
+  /** A CONTEXT-level `filter` / `stamp` / save precondition is one AST that lands on every
    *  aggregate of its context (`lowerContext` propagates it), so it has one
    *  typing per host: each is elaborated again with that aggregate as `this`. */
   readonly perHost = new WeakMap<AstNode, Map<Aggregate, Elaborator>>();
@@ -308,7 +312,9 @@ export class Elaborator {
     const inner = this.enterNode(node, scope);
     this.scopes.set(node, inner);
     if (
-      (node.$type === "FilterDecl" || node.$type === "StampDecl") &&
+      (node.$type === "FilterDecl" ||
+        node.$type === "StampDecl" ||
+        node.$type === "SavePrecondition") &&
       isBoundedContext(node.$container) &&
       !scope.frame.owner
     ) {
@@ -510,6 +516,16 @@ export class Elaborator {
     if (isRepository(node)) {
       const agg = node.aggregate?.ref;
       return agg ? scope.child({ owner: agg }) : scope;
+    }
+    // A save-time precondition (`precondition onUpdate persisted.v == v`):
+    // `persisted` is the host aggregate's row as stored.  A context-level one
+    // has no owner on its first visit; each per-host re-visit binds it.
+    if (isSavePrecondition(node)) {
+      const owner = scope.frame.owner;
+      if (!owner || !isAggregate(owner)) return scope;
+      const s = scope.child();
+      s.bind(PERSISTED_NAME, Ty.record({ of: "aggregate", ref: owner }), node, "persisted");
+      return s;
     }
     // A policy row rule (`allow on X as x where …`): `x` is the filtered row of
     // X, which is also the owner bare names resolve against.
