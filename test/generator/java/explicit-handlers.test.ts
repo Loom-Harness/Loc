@@ -132,15 +132,15 @@ describe("java — scaffolded handlers consume command/query record params", () 
 });
 
 describe("java — extern commandHandler / queryHandler", () => {
-  it("the @Service handler ctor-injects the port and delegates", async () => {
+  it("the @Service handler ctor-injects the port and calls it as (request, ctx)", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
     const handler = fileEndingWith(m, "PlaceOrderHandler.java");
     expect(handler).toContain("private final PlaceOrderPort placeOrderPort;");
-    expect(handler).toContain("return placeOrderPort.handle(code);");
+    expect(handler).toContain("return placeOrderPort.handle(request, ctx);");
     // The port interface is generated alongside.
     const port = fileEndingWith(m, "PlaceOrderPort.java");
     expect(port).toContain("public interface PlaceOrderPort {");
-    expect(port).toContain("OrderId handle(String code);");
+    expect(port).toContain("OrderId handle(PlaceOrderInput request, PlaceOrderCtx ctx);");
   });
 
   it("emits a scaffold-once @Service impl that throws", async () => {

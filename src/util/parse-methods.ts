@@ -4,14 +4,14 @@
 // A parse never throws: it returns `T or ParseError`, which the caller must
 // `match`.  Its rules (what text is accepted, what is out of range) are written
 // ONCE, as the Loom-bodied operations of the built-in `TextParser` domain
-// service the macro layer splices into each context that parses
-// (`src/macros/stdlib/parse.ts`), so every backend renders the same decisions.
+// service each context that parses sees (`src/language/builtin-parse.ts`), so
+// every backend renders the same decisions.
 // The service reaches the host conversion through the internal `unchecked*`
 // string intrinsics, which only run after its checks have passed and are
 // refused anywhere else.
 //
-// Pure data, zero dependencies: the macro, the type system, the lowering and
-// the validators all read it.
+// Pure data, zero dependencies: the built-in library, the type system, the
+// lowering and the validators all read it.
 
 /** The built-in domain service holding the parse operations. */
 export const PARSE_SERVICE = "TextParser";
@@ -21,15 +21,6 @@ export const PARSE_ERROR = "ParseError";
 export const PARSE_TARGET = "ParseTarget";
 /** The built-in enum naming why a parse failed. */
 export const PARSE_FAILURE = "ParseFailure";
-
-/** Marks a declaration the macro layer spliced as the built-in parse service
- *  (or one of its records), so a context is spliced once. */
-export const BUILTIN_PARSE_TAG = Symbol.for("loom.builtinParse");
-
-/** Was `node` spliced as one of the built-in parse declarations? */
-export function isBuiltinParseDecl(node: object): boolean {
-  return (node as { [BUILTIN_PARSE_TAG]?: true })[BUILTIN_PARSE_TAG] === true;
-}
 
 export type ParseResultType = "int" | "long" | "decimal" | "date";
 

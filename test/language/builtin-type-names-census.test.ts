@@ -3,15 +3,18 @@
 // language through that list alone, so:
 //   - every keyword of the grammar's `PrimitiveType` rule is a scalar primitive
 //     or a listed built-in type keyword;
-//   - every declaration the toolchain splices (the parse service) is named
-//     from the list;
+//   - every built-in parse declaration a parsing context sees is named from
+//     the list;
 //   - no other source file keeps its own set of reserved built-in names;
 //   - every listed name, declared by an author, is refused with
 //     `loom.parse-error#reserved-name`.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import type { AstNode } from "langium";
 import { describe, expect, it } from "vitest";
+import { contextMembers } from "../../src/language/builtin-parse.js";
+import type { BoundedContext } from "../../src/language/generated/ast.js";
 import {
   BUILTIN_TYPE_KEYWORDS,
   BUILTIN_TYPE_NAMES,
@@ -76,7 +79,7 @@ describe("built-in type names census", () => {
     }
   });
 
-  it("the parse service splices only listed names", async () => {
+  it("the built-in parse declarations a parsing context sees use only listed names", async () => {
     const { model } = await parseString(`
       context C {
         aggregate Row {
@@ -84,12 +87,13 @@ describe("built-in type names census", () => {
           operation read() { let r = text.toInt() }
         }
       }`);
-    const ctx = model.members.find((m) => m.$type === "BoundedContext") as unknown as {
-      members: { name?: string; $cstNode?: unknown }[];
-    };
-    const spliced = ctx.members.filter((m) => m.$cstNode === undefined).map((m) => m.name ?? "");
-    expect(spliced.length).toBeGreaterThan(0);
-    for (const name of spliced) expect(RESERVED_BUILTIN_NAMES.has(name), name).toBe(true);
+    const ctx = model.members.find((m) => m.$type === "BoundedContext") as BoundedContext;
+    const own = new Set<AstNode>(ctx.members);
+    const builtins = contextMembers(ctx)
+      .filter((m) => !own.has(m))
+      .map((m) => (m as { name?: string }).name ?? "");
+    expect(builtins.length).toBeGreaterThan(0);
+    for (const name of builtins) expect(RESERVED_BUILTIN_NAMES.has(name), name).toBe(true);
   });
 
   it("no other source file keeps a set of reserved built-in names", () => {

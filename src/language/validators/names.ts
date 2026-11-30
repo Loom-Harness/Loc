@@ -41,6 +41,7 @@ import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { ORG_CONTEXT_ACCESSOR } from "../../util/principal.js";
 import { DURATION_UNITS } from "../../util/temporal.js";
+import { contextMembers, modelUsesParse, parseLibraryMembers } from "../builtin-parse.js";
 import type { DddServices } from "../ddd-module.js";
 import {
   type BoundedContext,
@@ -120,6 +121,13 @@ function buildNameUniverse(model: Model, services?: DddServices): Set<string> {
       if (root && root !== model) roots.push(root);
     }
   }
+  // The built-in parse declarations a parsing context sees (`builtin-parse.ts`).
+  if (roots.some(modelUsesParse)) {
+    for (const m of parseLibraryMembers()) {
+      collectDeclNames(m, names);
+      for (const node of AstUtils.streamAllContents(m)) collectDeclNames(node, names);
+    }
+  }
   for (const root of roots) {
     collectDeclNames(root, names);
     for (const node of modelContents(root)) collectDeclNames(node, names);
@@ -180,7 +188,7 @@ function scopedCandidates(node: AstNode): Set<string> {
     for (const n of modelContents(root)) collectDeclNames(n, cands);
     // Enum *values* declared context-locally (their `.name` is already
     // collected by the sweep above, but keep the intent explicit).
-    for (const m of ctx?.members ?? []) {
+    for (const m of ctx ? contextMembers(ctx) : []) {
       if (isEnumDecl(m)) for (const v of m.values) cands.add(v.name);
     }
   }
