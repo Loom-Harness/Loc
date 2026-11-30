@@ -8,6 +8,7 @@ import {
   operationLadder,
   probeUndecided,
 } from "../../ir/plan/gate-ladder.js";
+import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -357,7 +358,7 @@ export function buildPyRoutesFile(
  *  write scope is narrower than the read scope), else `get_by_id` (byte-
  *  identical).  Read routes always use `get_by_id`. */
 function cmdLoad(agg: EnrichedAggregateIR): string {
-  return agg.writeScopeFilter ? "get_by_id_for_write" : "get_by_id";
+  return rowScopeWriteGuard(agg) ? "get_by_id_for_write" : "get_by_id";
 }
 
 /** The per-route error-response matrix (openapi-errors.ts) as a

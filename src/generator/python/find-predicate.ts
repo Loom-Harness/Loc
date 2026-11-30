@@ -1,4 +1,9 @@
 import {
+  readFilterRestrictions,
+  rowScopeRestrictions,
+  rowScopeWriteGuard,
+} from "../../ir/plan/row-scope.js";
+import {
   type AssociationIR,
   type EnrichedAggregateIR,
   type EnrichedBoundedContextIR,
@@ -765,16 +770,6 @@ export interface FilterBypass {
   bypassCaps?: string[];
 }
 
-/** True when the capability filter at `contextFilterOrigins[i]` is dropped by
- *  `bypass`: `ignoring *` drops every capability-origin filter; a named
- *  `ignoring <Cap>` drops only the matching origin.  An `undefined` origin
- *  (bare/hand-written filter) is never dropped. */
-function isFilterBypassed(origin: string | undefined, bypass: FilterBypass | undefined): boolean {
-  if (!bypass || origin === undefined) return false;
-  if (bypass.bypassAll) return true;
-  return (bypass.bypassCaps ?? []).includes(origin);
-}
-
 /** Lower an aggregate's `writeScopeFilter` (authorization — the
  *  WRITE-ladder guard) to a single SQLAlchemy predicate, or null when the
  *  aggregate has no write-scope narrowing.  Renders `current_user.<field>`
@@ -784,8 +779,9 @@ export function writeScopePredicate(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
 ): PyPredicate | null {
-  if (!agg.writeScopeFilter) return null;
-  return lowerToSqlAlchemy(agg.writeScopeFilter, agg, ctx, {
+  const guard = rowScopeWriteGuard(agg);
+  if (!guard) return null;
+  return lowerToSqlAlchemy(guard.predicate, agg, ctx, {
     principalAccessor: `${REQUIRE_CURRENT_USER}()`,
   });
 }
@@ -796,7 +792,9 @@ export function writeScopePredicate(
  *  accessor into their root reads (DEBT-02).  The node analogue is
  *  `aggregateUsesPrincipalContextFilter`. */
 export function aggUsesPrincipalContextFilter(agg: EnrichedAggregateIR): boolean {
-  return (agg.contextFilters ?? []).some(exprUsesCurrentUser);
+  return readFilterRestrictions(rowScopeRestrictions(agg, [agg])).some((r) =>
+    exprUsesCurrentUser(r.predicate),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -825,9 +823,7 @@ export function documentCapabilityBody(
   varName: string,
   bypass?: FilterBypass,
 ): { expr: string; usesPrincipal: boolean } | null {
-  const kept = (agg.contextFilters ?? [])
-    .map((predicate, i) => ({ predicate, origin: agg.contextFilterOrigins?.[i] }))
-    .filter((e) => !isFilterBypassed(e.origin, bypass));
+  const kept = readFilterRestrictions(rowScopeRestrictions(agg, [agg], { ignoring: bypass }));
   if (kept.length === 0) return null;
   const expr = kept
     .map(
@@ -855,11 +851,11 @@ export function documentWriteScopeBody(
   agg: EnrichedAggregateIR,
   varName: string,
 ): { expr: string; usesPrincipal: boolean } | null {
-  const f = agg.writeScopeFilter;
-  if (!f) return null;
+  const guard = rowScopeWriteGuard(agg);
+  if (!guard) return null;
   return {
-    expr: renderPyExpr(desugarAuthzFilterInApp(f, agg.name), { thisName: varName }),
-    usesPrincipal: exprUsesCurrentUser(f),
+    expr: renderPyExpr(desugarAuthzFilterInApp(guard.predicate, agg.name), { thisName: varName }),
+    usesPrincipal: guard.usesPrincipal,
   };
 }
 
@@ -867,6 +863,5 @@ export function documentWriteScopeBody(
  *  on X }`) — the in-app form is the constant `False`, so a command load can
  *  answer not-found without loading anything. */
 export function writeScopeDeniesAll(agg: EnrichedAggregateIR): boolean {
-  const f = agg.writeScopeFilter;
-  return f !== undefined && f.kind === "authz-filter" && f.filter.kind === "deny";
+  return rowScopeWriteGuard(agg)?.deniesAll ?? false;
 }

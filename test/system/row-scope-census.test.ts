@@ -58,9 +58,6 @@ const DIRECT_DEFERRAL: Waiver = {
 
 /** `file` → its waiver for the `direct` rule. */
 const DIRECT_WAIVERS: Readonly<Record<string, Waiver>> = {
-  "src/generator/python/find-predicate.ts": DIRECT_DEFERRAL,
-  "src/generator/python/repository-builder.ts": DIRECT_DEFERRAL,
-  "src/generator/python/routes-builder.ts": DIRECT_DEFERRAL,
   "src/generator/elixir/vanilla/api-emit.ts": DIRECT_DEFERRAL,
   "src/generator/elixir/vanilla/capability-filter.ts": DIRECT_DEFERRAL,
   "src/generator/elixir/vanilla/context-emit.ts": DIRECT_DEFERRAL,
@@ -68,7 +65,7 @@ const DIRECT_WAIVERS: Readonly<Record<string, Waiver>> = {
 };
 
 /** The `direct` waiver count may only fall. */
-const DIRECT_WAIVER_CEILING = 7;
+const DIRECT_WAIVER_CEILING = 4;
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];

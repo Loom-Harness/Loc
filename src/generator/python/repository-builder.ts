@@ -1,7 +1,11 @@
 import { carriesFieldMask } from "../../ir/enrich/mask-taint.js";
 import { type ReadOrderTerm, readSortFor } from "../../ir/enrich/read-scope.js";
 import { clientSortTieBreak, singleReadOrder } from "../../ir/plan/index.js";
-import { readFilterRestrictions, rowScopeRestrictions } from "../../ir/plan/row-scope.js";
+import {
+  readFilterRestrictions,
+  rowScopeRestrictions,
+  rowScopeWriteGuard,
+} from "../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { absenceProbe } from "../../ir/plan/value-object-columns.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -269,7 +273,7 @@ export function writeGuardMethod(
   root: string,
   writePred: PyPredicate | null,
 ): (string | null)[] {
-  if (!agg.writeScopeFilter) return [];
+  if (!rowScopeWriteGuard(agg)) return [];
   if (!writePred) return writeGuardInApp(agg);
   return [
     "",
@@ -296,7 +300,7 @@ export function writeGuardMethod(
  *  Empty (byte-identical repo) when the aggregate carries no `writeScopeFilter`;
  *  the routes layer only dispatches here when it is set. */
 export function writeGuardInApp(agg: EnrichedAggregateIR): (string | null)[] {
-  if (!agg.writeScopeFilter) return [];
+  if (!rowScopeWriteGuard(agg)) return [];
   const notFound = `${pyNotFoundRaise(R.AggregateNotFoundError, agg.name, "id")}`;
   const sig = `    async def get_by_id_for_write(self, id: ${pyIdType(agg.name)}) -> ${aggRef(agg)}:`;
   if (writeScopeDeniesAll(agg)) {
