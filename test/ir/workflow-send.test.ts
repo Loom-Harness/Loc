@@ -195,19 +195,11 @@ describe("validators", () => {
   const codesFor = async (body: string, opts?: Parameters<typeof model>[1]) =>
     (await load(body, opts)).ir;
 
-  it("accepts a well-formed body on node, .NET, Java and Elixir; a backend that renders no step refuses it", async () => {
-    for (const platform of ["node", "dotnet", "java", "elixir"]) {
+  it("accepts a well-formed body on every backend", async () => {
+    for (const platform of ["node", "dotnet", "java", "python", "elixir"]) {
       const ok = (await codesFor(BLOCK, { platform })).filter((d) => d.severity === "error");
       expect(ok.map((d) => d.code)).toEqual(["loom.handler-duplicate"]);
     }
-    const python = (await codesFor(BLOCK, { platform: "python" })).filter(
-      (d) => d.severity === "error",
-    );
-    expect(python.map((d) => d.code)).toEqual([
-      "loom.target-unsupported",
-      "loom.handler-duplicate",
-    ]);
-    expect(python[0]!.message).toContain("can't run a workflow `send` or `step` yet");
   });
 
   it("refuses an unknown record, an unknown field and a missing field", async () => {

@@ -1,6 +1,10 @@
 import { type ProjectionQueryParam, projectionQueryParams } from "../../../ir/plan/index.js";
 import { queryProjectionsSourcedFrom } from "../../../ir/plan/route-scope.js";
-import { readFilterRestrictions, rowScopeRestrictions } from "../../../ir/plan/row-scope.js";
+import {
+  hasIgnoring,
+  readFilterRestrictions,
+  rowScopeRestrictions,
+} from "../../../ir/plan/row-scope.js";
 import type {
   AggregateIR,
   EnrichedAggregateIR,
@@ -211,7 +215,7 @@ interface JoinMap {
 function filterBypassOf(p: ProjectionIR): FilterBypass | undefined {
   const q = p.query;
   if (!q) return undefined;
-  if (!q.bypassAll && (q.bypassCaps?.length ?? 0) === 0) return undefined;
+  if (!hasIgnoring(q)) return undefined;
   return { bypassAll: q.bypassAll, bypassCaps: q.bypassCaps };
 }
 

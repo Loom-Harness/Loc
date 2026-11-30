@@ -217,6 +217,38 @@ export function composeRowScope(scope: RowScope, opts: ComposeOptions = {}): Exp
   return anyOf(terms);
 }
 
+/** The tenancy term of the law split into two conjuncts, by distributivity:
+ *
+ *    (Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ Across)
+ *      ≡ (Floor ∨ Across ∨ Shares) ∧ (Reach ∨ Shares)
+ *
+ *  `floor` is the conjunct `ignoring tenantOwned` drops — the floor, with the
+ *  rows the law admits outside it; `reach` is the conjunct no `ignoring`
+ *  drops, undefined when the caller's reach admits every row (always so for
+ *  the system principal, whose reach is everything).  A backend that applies
+ *  the scope as one named filter per part keeps the reach under `ignoring`. */
+export interface RowScopeParts {
+  floor: ExprIR;
+  reach?: ExprIR;
+}
+
+/** `scope`'s tenancy term as its floor and reach conjuncts, or undefined for
+ *  an aggregate outside tenancy.  `floor ∧ reach` is `composeRowScope`. */
+export function rowScopeParts(
+  scope: RowScope,
+  opts: ComposeOptions = {},
+): RowScopeParts | undefined {
+  const floor = scope.floor;
+  if (floor === undefined) return undefined;
+  const arms: readonly ReachArm[] =
+    opts.principal === "system" ? [{ level: "local", when: [], fallback: true }] : scope.reachArms;
+  const reach = reachTerm(arms, scope.ownCreator);
+  return {
+    floor: anyOf([floor, ...scope.crossTenantRules, ...scope.shares]),
+    ...(reach !== undefined ? { reach: anyOf([reach, ...scope.shares]) } : {}),
+  };
+}
+
 /** The caller's reach on its own (no floor), or undefined when some arm
  *  admits every row the floor holds. */
 function reachTerm(arms: readonly ReachArm[], ownCreator: ExprIR | undefined): ExprIR | undefined {

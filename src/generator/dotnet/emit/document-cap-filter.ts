@@ -11,6 +11,7 @@
 // function so a widened document read means the same thing on either.
 // ---------------------------------------------------------------------------
 
+import { hasIgnoring, ignoringDrops } from "../../../ir/plan/row-scope.js";
 import type { EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import { isDenyFilter } from "../../../ir/util/tenant-stance.js";
 import { AMBIENT_CURRENT_USER, renderCsExpr } from "../render-expr.js";
@@ -40,13 +41,8 @@ export function documentFindCapFilter(
   f: DocumentReadBypass,
 ): string {
   if (terms.length === 0) return "";
-  const caps = new Set(f.bypassCaps ?? []);
-  if (!f.bypassAll && caps.size === 0) return ".Where(_CapabilityVisible)";
-  const kept = terms.filter((t) => {
-    if (isDenyFilter(t.predicate) || t.capability === undefined) return true;
-    if (f.bypassAll) return false;
-    return !caps.has(t.capability);
-  });
+  if (!hasIgnoring(f)) return ".Where(_CapabilityVisible)";
+  const kept = terms.filter((t) => isDenyFilter(t.predicate) || !ignoringDrops(t.capability, f));
   if (kept.length === terms.length) return ".Where(_CapabilityVisible)";
   if (kept.length === 0) return "";
   const pred = kept

@@ -49,7 +49,7 @@ import {
   reposNeeded,
   serviceReadPorts,
 } from "../../ir/plan/index.js";
-import { resolveRoute } from "../../ir/plan/route-handler.js";
+import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   CommandHandlerIR,
@@ -61,7 +61,7 @@ import type {
   SystemIR,
 } from "../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../ir/types/wire-types.js";
-import { entryResult } from "../../ir/util/entry-result.js";
+import { entryErrorTags, entryResult } from "../../ir/util/entry-result.js";
 import {
   normalizeHandlerReturn,
   requestRecordFor,
@@ -82,7 +82,7 @@ import {
   routedParamBindings,
   routedParamSource,
 } from "../../ir/util/routed-handler.js";
-import { workflowEmits } from "../../ir/util/walk.js";
+import { walkWorkflowStmtsDeep, workflowEmits } from "../../ir/util/walk.js";
 import { writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { walkExpr } from "../../ir/validate/checks/shared.js";
 import { lines } from "../../util/code-builder.js";
@@ -123,6 +123,12 @@ import {
   repoClassRef,
 } from "./routes-builder.js";
 import { type PySaveLines, pySaveRenderer } from "./stamp-call.js";
+import {
+  busAliasOf,
+  OPEN_SAVEPOINT,
+  type SentRecordResolver,
+  workflowBodies,
+} from "./workflow-steps-emit.js";
 import { pyReadPortResolver, pyWorkflowStmtTarget } from "./workflows-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
@@ -362,6 +368,12 @@ function handlerUsesUser(h: Handler, ctx: EnrichedBoundedContextIR): boolean {
   return handlerNeedsCurrentUser(h, ctx);
 }
 
+/** Whether the handler's bus entry takes the caller: a hand-written handler by
+ *  its hatch's principal, a bodied one by what its body reads. */
+function entryUsesUser(h: Handler, ctx: EnrichedBoundedContextIR, host?: HatchHost): boolean {
+  return handlerHatch(h, ctx, host)?.ctx.principal ?? handlerUsesUser(h, ctx);
+}
+
 /** Recover the synthesized `repo-run` statement of a paged-run queryHandler
  *  (`queryHandler H(...): <Agg> paged { let r = Repo.run(<Criterion>(args));
  *  return r }`) — the shape enrich synthesized the paged FIND for.  Returns the
@@ -459,6 +471,10 @@ function renderHandlerModule(
   /** Receives the bus entry of a handler dispatched through its record. */
   busSink?: PyBusEntry[],
   host?: HatchHost,
+  /** A workflow `send` reaches this handler, so it may run inside a
+   *  transaction its caller holds: an expected-failure answer then rolls back
+   *  to a savepoint taken on entry instead of the whole transaction. */
+  joined = false,
 ): string {
   // Extern handler: no DSL body — the dispatch is the wrapper around the
   // scaffold-once user impl module (emitted separately in `emitPyExplicitHandlers`).
@@ -648,6 +664,11 @@ function renderHandlerModule(
           : `${projectRepoHandle}.${projectWire}(${returnValueExpr})`
         : returnValueExpr
     : null;
+  // An expected-failure answer of a handler a send reaches undoes the
+  // handler's own part and no more: the caller may hold a transaction with
+  // earlier writes.
+  const errorTags = er ? entryErrorTags(er) : [];
+  const savepoint = joined && !!er && h.returnType?.kind === "union" && errorTags.length > 0;
   const returnLines =
     er && h.returnType?.kind === "union"
       ? [
@@ -663,6 +684,14 @@ function renderHandlerModule(
                 [...repos].find(([, a]) => a === agg)?.[0] ?? plural(agg),
               ),
           ),
+          ...(savepoint
+            ? [
+                `    if handler_result["type"] in (${errorTags.map((t) => JSON.stringify(t)).join(", ")},):`,
+                "        await __savepoint.rollback()",
+                "    else:",
+                "        await __savepoint.release()",
+              ]
+            : []),
           "    return handler_result",
         ]
       : returnExpr
@@ -670,6 +699,7 @@ function renderHandlerModule(
         : [];
 
   const bodyLines = [
+    ...(savepoint ? [`    __savepoint = await ${OPEN_SAVEPOINT}(session)`] : []),
     ...repoLines,
     ...emitSinkLines,
     ...stmtLines,
@@ -720,6 +750,8 @@ export function emitPyExplicitHandlers(
   /** The hosting deployable: the hand-written handler's plan reads it to
    *  decide whether a caller is on its `ctx`. */
   host?: HatchHost,
+  /** The handlers a workflow `send` reaches (`sentHandlerNames`). */
+  sentHandlers: ReadonlySet<string> = new Set(),
 ): void {
   const handlers = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])];
   if (handlers.length === 0) return;
@@ -730,7 +762,15 @@ export function emitPyExplicitHandlers(
   for (const h of handlers) {
     out.set(
       `app/application/${handlerFn(h.name)}.py`,
-      renderHandlerModule(h, ctx, hasDispatch, sys, bus, host),
+      renderHandlerModule(
+        h,
+        ctx,
+        hasDispatch,
+        sys,
+        bus,
+        host,
+        sentHandlers.has(`${ctx.name}.${h.name}`),
+      ),
     );
     // Extern: the generated request/context module and the scaffold-once user
     // impl the dispatch above calls.
@@ -744,6 +784,50 @@ export function emitPyExplicitHandlers(
   }
   if (bus.length > 0)
     out.set(`app/application/${DOMAIN_NAMES.python.stem(ctx.name)}_bus.py`, renderPyBus(ctx, bus));
+}
+
+/** The handlers the workflow bodies of `contexts` send to, as
+ *  `<context>.<handler>`. */
+export function sentHandlerNames(
+  contexts: readonly EnrichedBoundedContextIR[],
+): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const ctx of contexts)
+    for (const wf of ctx.workflows)
+      for (const body of workflowBodies(wf))
+        for (const st of body)
+          walkWorkflowStmtsDeep(st, (n) => {
+            if (n.kind !== "send") return;
+            const target = contexts.find((c) => c.name === n.context);
+            const routed = target && sentHandler(target, n.record);
+            if (routed) out.add(`${n.context}.${routed.handler.name}`);
+          });
+  return out;
+}
+
+/** The request a workflow `send` of `<context>.<record>` constructs: the
+ *  record's one handler, the context's bus that runs it and whether the handler
+ *  reads the caller.  Undefined for a record no handler catches, one a workflow
+ *  `create` catches, or a `paged` handler (neither has a request record). */
+export function sentRecordResolver(
+  contexts: readonly EnrichedBoundedContextIR[],
+  host?: HatchHost,
+): SentRecordResolver {
+  return (context, record) => {
+    const ctx = contexts.find((c) => c.name === context);
+    const routed = ctx && sentHandler(ctx, record);
+    const rec = routed && dispatchRecord(routed.handler, ctx);
+    if (!ctx || !routed || !rec) return undefined;
+    const h = routed.handler;
+    return {
+      recordModule: h.extern ? hatchCtxModule(h) : `app.application.${handlerFn(h.name)}`,
+      recordName: rec.name,
+      busModule: `app.application.${DOMAIN_NAMES.python.stem(ctx.name)}_bus`,
+      busAlias: busAliasOf(ctx.name),
+      usesUser: entryUsesUser(h, ctx, host),
+      fields: rec.fields,
+    };
+  };
 }
 
 /** One record dispatched through its handler module's `dispatch_<record>`. */
@@ -928,7 +1012,7 @@ export function emitPyExplicitRouteRouter(
       continue;
     }
 
-    const usesUser = handlerHatch(h, ctx, host)?.ctx.principal ?? handlerUsesUser(h, ctx);
+    const usesUser = entryUsesUser(h, ctx, host);
     // An expected-failure result answers its error arms here, at their mapped
     // status (the 4xx rolls the request's transaction back).
     const er = h.extern ? undefined : entryResult(h);

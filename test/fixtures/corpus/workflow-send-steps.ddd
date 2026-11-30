@@ -144,6 +144,7 @@ system WorkflowSendSteps {
       // matches it and carries on, and its later send commits with the body.
       workflow Tolerant transactional {
         create(acct: Account id, n: int) {
+          send Credit { acct: acct, n: 1 }
           let r = send Take { acct: acct, n: n }
           match r {
             Taken t => { }
@@ -233,24 +234,24 @@ system WorkflowSendSteps {
     // A handler's expected failure inside the body's transaction rolls back its
     // own part only: the workflow carries on and the rest commits.
     api.tolerant.run({ acct: a.id, n: 1000 })
-    expect(api.accounts.getById(a).bal).toBe(18)
+    expect(api.accounts.getById(a).bal).toBe(19)
     expect(api.accounts.getById(a).last).toBe(0)
     api.tolerant.run({ acct: a.id, n: 3 })
-    expect(api.accounts.getById(a).bal).toBe(16)
+    expect(api.accounts.getById(a).bal).toBe(18)
     expect(api.accounts.getById(a).last).toBe(3)
-    expect(api.entries.all().total).toBe(7)
+    expect(api.entries.all().total).toBe(9)
 
     // `let r = send` binds the handler's result.
     api.doubled.run({ acct: a.id, n: 4 })
-    expect(api.accounts.getById(a).bal).toBe(24)
-    expect(api.entries.all().total).toBe(8)
+    expect(api.accounts.getById(a).bal).toBe(26)
+    expect(api.entries.all().total).toBe(10)
 
     // Only the `final` step's write remains; the undos ran newest first.
     expect(api.undoable.run({ acct: a.id, other: b.id })).toThrow(422)
-    expect(api.accounts.getById(a).bal).toBe(24)
+    expect(api.accounts.getById(a).bal).toBe(26)
     expect(api.accounts.getById(a).last).toBe(1)
     expect(api.accounts.getById(b).bal).toBe(1)
-    expect(api.entries.all().total).toBe(11)
+    expect(api.entries.all().total).toBe(13)
 
     // The remaining derived routes.
     let c = api.accounts.create({ name: "c", bal: 0, last: 0 })

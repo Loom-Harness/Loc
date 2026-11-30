@@ -74,21 +74,19 @@ const UNION_SUPERTYPES = new Set<string>([...abstractSupertypes(), ...REFERENCE_
  * as the first guard runs reveal genuinely uncoverable kinds.
  */
 const ALLOWLIST = new Set<string>([
-  // A workflow `send` / `step` (D-WORKFLOW-STEPS) is refused on every backend
-  // (`loom.target-unsupported#workflow-send-unrendered`) until each workflow
-  // emitter renders it, and showcase.ddd must generate on all five.  The
-  // language half is covered by test/ir/workflow-send.test.ts and the firing
-  // census; the entries leave when the backends render the step.
+  // A workflow `send` / `step` (D-WORKFLOW-STEPS) is exercised on every
+  // backend by the corpus fixture workflow-send-steps.ddd and its wire golden;
+  // the language half by test/ir/workflow-send.test.ts and the firing census.
   "SendRhs",
   "SendStmt",
   "SendTarget",
   "StepStmt",
   // A save-time `precondition onUpdate|onDelete` is refused on every backend
-  // (`loom.target-unsupported#save-precondition-unrendered`) until each
-  // backend's guarded write renders it, and showcase.ddd must generate on all
-  // five.  The language half is covered by
-  // test/ir/capabilities/save-precondition.test.ts; the entry leaves when the
-  // backends render it.
+  // but node (`loom.target-unsupported#save-precondition-unrendered`) until
+  // each backend's guarded write renders it, and showcase.ddd must generate on
+  // all five.  The language half is covered by
+  // test/ir/capabilities/save-precondition.test.ts and node's guarded write by
+  // corpus/save-precondition; the entry leaves when every backend renders it.
   "SavePrecondition",
   // No stdlib macro declares an `int` parameter, and macros cannot be defined
   // in `.ddd` source — so this macro-argument kind is unreachable from ANY

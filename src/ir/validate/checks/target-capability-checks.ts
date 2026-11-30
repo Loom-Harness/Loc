@@ -59,7 +59,11 @@ import { aggregatesWithTuple } from "../../util/feature-atoms.js";
 import { bodyUsesMoneyLocaleFormat } from "../../util/money-locale-format.js";
 import { contextReadsOrgAncestors, registryContextName } from "../../util/org-context.js";
 import { findValueObjectInScope } from "../../util/reachable-types.js";
-import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import {
+  aggregateIsEventSourced,
+  isDocumentShaped,
+  resolveDataSourceConfig,
+} from "../../util/resolve-datasource.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../../util/write-scope-guards.js";
@@ -238,25 +242,8 @@ function tenantOwnedReferenceUses(ctx: BoundedContextIR, nonRelational: boolean)
 
 /** Where each backend construct is used, per hosted context. */
 export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetector>> = {
-  // An event-sourced aggregate's precondition is a language error
-  // (`loom.save-precondition-event-sourced`), not a target gap.
-  "member:precondition@save": (ctx) =>
-    ctx.aggregates.flatMap((agg) => {
-      if (aggregateIsEventSourced(agg)) return [];
-      const first = [
-        ...savePreconditionsOf(agg, "update"),
-        ...savePreconditionsOf(agg, "delete"),
-      ][0];
-      if (!first) return [];
-      const event = first.event === "update" ? "onUpdate" : "onDelete";
-      return [
-        {
-          what: `aggregate '${agg.name}': \`precondition ${event}\``,
-          source: `${ctx.name}/aggregate ${agg.name}`,
-          origin: first.origin ?? agg.origin,
-        },
-      ];
-    }),
+  "member:precondition@save": (ctx, sys) => preconditionUses(ctx, sys, false),
+  "member:precondition@unrendered-shape": (ctx, sys) => preconditionUses(ctx, sys, true),
   "stmt:send@workflow-body": (ctx) => {
     const out: ConstructUse[] = [];
     for (const wf of ctx.workflows) {
@@ -537,6 +524,34 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
     }),
 };
 
+/** The aggregates of `ctx` declaring a save-time precondition, as construct
+ *  uses: those saved as a document or an event stream (`unrenderedShape`), or
+ *  every other one. */
+function preconditionUses(
+  ctx: BoundedContextIR,
+  sys: SystemIR,
+  unrenderedShape: boolean,
+): ConstructUse[] {
+  return ctx.aggregates.flatMap((agg) => {
+    const first = [...savePreconditionsOf(agg, "update"), ...savePreconditionsOf(agg, "delete")][0];
+    if (!first) return [];
+    // An event-sourced aggregate's precondition is a language error
+    // (`loom.save-precondition-event-sourced`), not a target gap.
+    if (aggregateIsEventSourced(agg)) return [];
+    const enriched = agg as EnrichedAggregateIR;
+    const unguardable = isDocumentShaped(enriched, resolveDataSourceConfig(enriched, ctx, sys));
+    if (unguardable !== unrenderedShape) return [];
+    const event = first.event === "update" ? "onUpdate" : "onDelete";
+    return [
+      {
+        what: `aggregate '${agg.name}': \`precondition ${event}\``,
+        source: `${ctx.name}/aggregate ${agg.name}`,
+        origin: first.origin ?? agg.origin,
+      },
+    ];
+  });
+}
+
 /** The operation self-calls of one kind, as construct uses. */
 function opSelfCalls(ctx: BoundedContextIR, kind: OpSelfCallHit["kind"]): ConstructUse[] {
   return opSelfCallHits(ctx)
@@ -792,17 +807,6 @@ function refuse(
       refused(
         diags,
         diagMessage("loom.target-unsupported#reference-admission-unrealized", {
-          what: use.what,
-          dName,
-          target: t,
-        }),
-        use,
-      );
-      return;
-    case "workflow-send-unrendered":
-      refused(
-        diags,
-        diagMessage("loom.target-unsupported#workflow-send-unrendered", {
           what: use.what,
           dName,
           target: t,

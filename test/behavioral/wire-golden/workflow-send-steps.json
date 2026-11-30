@@ -327,11 +327,11 @@
       "path": "/api/accounts/{id}",
       "status": 200,
       "body": {
-        "bal": 18,
+        "bal": 19,
         "id": "<volatile:key>",
         "last": 0,
         "name": "a",
-        "rowVersion": 7
+        "rowVersion": 8
       }
     },
     {
@@ -340,11 +340,11 @@
       "path": "/api/accounts/{id}",
       "status": 200,
       "body": {
-        "bal": 18,
+        "bal": 19,
         "id": "<volatile:key>",
         "last": 0,
         "name": "a",
-        "rowVersion": 7
+        "rowVersion": 8
       }
     },
     {
@@ -360,11 +360,11 @@
       "path": "/api/accounts/{id}",
       "status": 200,
       "body": {
-        "bal": 16,
+        "bal": 18,
         "id": "<volatile:key>",
         "last": 3,
         "name": "a",
-        "rowVersion": 9
+        "rowVersion": 11
       }
     },
     {
@@ -373,11 +373,11 @@
       "path": "/api/accounts/{id}",
       "status": 200,
       "body": {
-        "bal": 16,
+        "bal": 18,
         "id": "<volatile:key>",
         "last": 3,
         "name": "a",
-        "rowVersion": 9
+        "rowVersion": 11
       }
     },
     {
@@ -421,11 +421,21 @@
             "id": "<volatile:key>",
             "n": 1,
             "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 7,
+        "total": 9,
         "totalPages": 1
       }
     },
@@ -442,11 +452,11 @@
       "path": "/api/accounts/{id}",
       "status": 200,
       "body": {
-        "bal": 24,
+        "bal": 26,
         "id": "<volatile:key>",
         "last": 3,
         "name": "a",
-        "rowVersion": 10
+        "rowVersion": 12
       }
     },
     {
@@ -493,13 +503,23 @@
           },
           {
             "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
             "n": 8,
             "rowVersion": 1
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 8,
+        "total": 10,
         "totalPages": 1
       }
     },
@@ -524,11 +544,11 @@
       "path": "/api/accounts/{id}",
       "status": 200,
       "body": {
-        "bal": 24,
+        "bal": 26,
         "id": "<volatile:key>",
         "last": 1,
         "name": "a",
-        "rowVersion": 16
+        "rowVersion": 18
       }
     },
     {
@@ -537,11 +557,11 @@
       "path": "/api/accounts/{id}",
       "status": 200,
       "body": {
-        "bal": 24,
+        "bal": 26,
         "id": "<volatile:key>",
         "last": 1,
         "name": "a",
-        "rowVersion": 16
+        "rowVersion": 18
       }
     },
     {
@@ -601,6 +621,16 @@
           },
           {
             "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
             "n": 8,
             "rowVersion": 1
           },
@@ -622,7 +652,7 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 11,
+        "total": 13,
         "totalPages": 1
       }
     },
@@ -699,11 +729,11 @@
       "body": {
         "items": [
           {
-            "bal": 24,
+            "bal": 26,
             "id": "<volatile:key>",
             "last": 1,
             "name": "a",
-            "rowVersion": 16
+            "rowVersion": 18
           },
           {
             "bal": 1,

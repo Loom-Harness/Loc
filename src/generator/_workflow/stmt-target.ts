@@ -41,16 +41,14 @@ import {
 type ByKind<K extends WorkflowStmtIR["kind"]> = Extract<WorkflowStmtIR, { kind: K }>;
 
 /** The statement kinds outside the required leaf tables: a workflow `send` and
- *  a `step` block.  The `sequence` target carries them as optional leaves (a
- *  backend that renders them supplies both) and the `pipeline` target as
- *  required ones.  A `sequence` target that does not render them is refused by
- *  the capability table (`stmt:send@workflow-body`) before generation, so its
- *  dispatcher throws. */
+ *  a `step` block.  The `sequence` target carries them as optional leaves,
+ *  which a backend attaches to the targets of the bodies it renders steps in,
+ *  and the `pipeline` target as required ones. */
 type UnrenderedKind = "send" | "step";
 
 function unrendered(st: ByKind<UnrenderedKind>): never {
   throw new Error(
-    `workflow \`${st.kind}\` reached a backend emitter that does not render it; the capability table refuses it before generation`,
+    `workflow \`${st.kind}\` reached a backend emitter that does not render it; its backend attaches the leaves to every body that holds a send`,
   );
 }
 

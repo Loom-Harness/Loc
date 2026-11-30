@@ -5,20 +5,10 @@
     "node",
     "dotnet",
     "java",
+    "python",
     "vanilla"
   ],
-  "note": "node, dotnet, java and vanilla (elixir) until the other backends render the step: a lone send commits alone, a block is one transaction (a failing send rolls the block back and the answer names the step), a `transactional` workflow joins everything, `let r = send` binds the result, and `undo` / `final` decide what a later failure leaves behind.",
-  "behavioural": {
-    "xfail": {
-      "python": {
-        "//": "The backend's workflow emitter does not render `send` / `step` yet; the capability table refuses the fixture at generation.",
-        "issue": "#6231",
-        "expect": "error",
-        "match": "workflow `send` or `step` yet",
-        "reason": "the backend renders no workflow send or step yet"
-      }
-    }
-  },
+  "note": "a lone send commits alone, a block is one transaction (a failing send rolls the block back and the answer names the step), a `transactional` workflow joins everything (a joined handler's error arm rolls back only its own part), `let r = send` binds the result, and `undo` / `final` decide what a later failure leaves behind.",
   "apiCaller": {
     "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
     "unattributed": [

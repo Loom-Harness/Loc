@@ -128,8 +128,8 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
     // stamps.ddd's deployable has no `auth: required` — a currentUser
     // stamp there has no request-scoped principal to stamp from.
     const principal = SRC.replace(
-      "stamp onCreate { createdAt := now() }",
-      "stamp onCreate { createdAt := now()  createdBy := currentUser }",
+      "stamp onCreate { createdAt := now()  updatedAt := now() }",
+      "stamp onCreate { createdAt := now()  updatedAt := now()  createdBy := currentUser }",
     )
       .replace("createdAt: datetime", "createdAt: datetime\n        createdBy: guid")
       .replace("system ST {", "system ST {\n  user { id: guid  name: string }");

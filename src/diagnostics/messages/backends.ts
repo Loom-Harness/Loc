@@ -146,14 +146,6 @@ export const messages = {
   // carry the stream tenant: it would serve every tenant every stream.
   // A workflow `send` / `step` on a backend whose workflow emitter does not
   // render steps or the command bus dispatch yet.
-  "loom.target-unsupported#workflow-send-unrendered": (p: {
-    what: unknown;
-    dName: unknown;
-    target: unknown;
-  }) =>
-    `${p.what}: deployable '${p.dName}' (backend '${p.target}') can't run a workflow \`send\` or \`step\` yet — its workflow emitter does not dispatch a sent record to its handler or commit a step on its own. Call the aggregate's operation from the workflow body instead until the backend renders it.`,
-  // A save-time precondition on a backend whose persistence adapter does not
-  // render the guarded UPDATE / DELETE.
   "loom.target-unsupported#save-precondition-unrendered": (p: {
     what: unknown;
     dName: unknown;

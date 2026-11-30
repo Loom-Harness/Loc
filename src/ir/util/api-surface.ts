@@ -46,6 +46,7 @@ import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { destroyVersionCheck, readsIfMatch } from "../enrich/version-check.js";
 import { emitsRestDestroy } from "../enrich/wire-projection.js";
+import { savePreconditionsOf } from "../plan/save-preconditions.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import {
   type AggregateIR,
@@ -394,6 +395,11 @@ function operationErrorStatuses(
   if (op.name === "update" && aggregateIsVersioned(agg)) {
     out.add(resolveErrorStatus("ConcurrencyConflict", statuses?.structuralErrorStatuses));
   }
+  // A save-time precondition's `else` error: the guarded UPDATE that matched
+  // no row answers it with the status the context resolves for that name.
+  for (const p of savePreconditionsOf(agg, "update")) {
+    out.add(resolveErrorStatus(p.error, statuses?.errorStatusOverrides));
+  }
   // A union RETURN's error arms (`operation reserve(): Order or OutOfStock`)
   // each declare their resolved status — every backend's returning-operation
   // emitter derives exactly this set from the variants whose name is an
@@ -566,6 +572,10 @@ export function deriveAggregateOperations(
           ...(readsIfMatch(destroyVersionCheck(agg))
             ? [resolveErrorStatus("ConcurrencyConflict", statuses?.structuralErrorStatuses)]
             : []),
+          // The guarded DELETE answers each save-time precondition's error.
+          ...savePreconditionsOf(agg, "delete").map((p) =>
+            resolveErrorStatus(p.error, statuses?.errorStatusOverrides),
+          ),
         ]),
       ].sort((a, b) => a - b),
     );

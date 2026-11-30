@@ -58,7 +58,6 @@ export type TargetRefusalSlug =
   | "feature-composition-broken"
   | "feature-composition-unwitnessed"
   | "reference-admission-unrealized"
-  | "workflow-send-unrendered"
   | "save-precondition-unrendered";
 
 /** A target's verdict on one construct × position. */
@@ -132,6 +131,12 @@ export type BackendConstruct =
    *  aggregate, hand-written, spliced from a capability or propagated from
    *  its context. */
   | "member:precondition@save"
+  /** A save-time precondition on an aggregate whose write no persistence
+   *  adapter guards: a `shape: document` aggregate (one JSON `data` column) or
+   *  an event-sourced one (an append-only stream).  Refused on every backend as
+   *  `save-precondition-unrendered`; the `@save` row covers the other shapes, so
+   *  an aggregate is reported by exactly one of the two. */
+  | "member:precondition@unrendered-shape"
   /** A workflow command or command handler that mutates or deletes a row it
    *  holds (from `Repo.all(…)`, a find, a loop) of an aggregate whose write
    *  scope is narrowed (`deny write`): the
@@ -260,6 +265,7 @@ export const BACKEND_CONSTRUCTS: readonly BackendConstruct[] = [
   "stmt:requires@event-sourced-create",
   "stmt:send@workflow-body",
   "member:precondition@save",
+  "member:precondition@unrendered-shape",
   "effect:mutate-held-row@command-body",
   "capability:tenantOwned@event-sourced",
   "capability:shareable@aggregate",
@@ -731,10 +737,11 @@ const METHOD_BODY_ROWS: Pick<
 /** The table for a static-bundle backend: it renders no ui framework. */
 const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerdict>> = {
   "stmt:requires@event-sourced-create": ES_CREATE_REQUIRES_REFUSED,
-  // Node, .NET and Java override this row; the other backends of this table render no step or send yet.
-  "stmt:send@workflow-body": refused("workflow-send-unrendered"),
+  // Every backend of this table dispatches a sent record to its handler and commits each step.
+  "stmt:send@workflow-body": SUPPORTED,
   // No persistence adapter renders the guarded UPDATE / DELETE yet.
   "member:precondition@save": refused("save-precondition-unrendered"),
+  "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),
   "effect:mutate-held-row@command-body": SUPPORTED,
   // A tenant-scoped event stream is stamped, scoped and carried as event
   // metadata (the node MikroORM event store is refused in `ADAPTER_REFUSALS`).
@@ -748,8 +755,10 @@ const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerd
 const NODE_BACKEND: TargetCapabilityTable = {
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
-    // The workflow emitter dispatches a sent record and commits each step.
-    "stmt:send@workflow-body": SUPPORTED,
+    // Both persistence adapters guard the UPDATE / DELETE of a relational or
+    // embedded row; a document or event-stream aggregate stays refused through
+    // `member:precondition@unrendered-shape`.
+    "member:precondition@save": SUPPORTED,
     // The save inserts the events and then dispatches outside the transaction.
     "publish:event-sourced@broker-channel": refused("feature-composition-broken"),
   },
@@ -760,8 +769,6 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
   backendScopes: ["names:csharp-members"],
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
-    // The workflow emitter dispatches a sent record through Mediator and commits each step.
-    "stmt:send@workflow-body": SUPPORTED,
     // The event save and the dispatcher's outbox write are two `SaveChangesAsync`.
     "publish:event-sourced@broker-channel": refused("feature-composition-broken"),
   },
@@ -774,11 +781,7 @@ const PYTHON_BACKEND: TargetCapabilityTable = {
 };
 
 const JAVA_BACKEND: TargetCapabilityTable = {
-  backend: {
-    ...STATIC_HOST_BACKEND_ROWS,
-    // The workflow emitter dispatches a sent record through the context's bus and commits each step.
-    "stmt:send@workflow-body": SUPPORTED,
-  },
+  backend: STATIC_HOST_BACKEND_ROWS,
   compositions: COMMON_COMPOSITIONS,
 };
 
@@ -873,6 +876,7 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
       "stmt:send@workflow-body": SUPPORTED,
       // No Ecto repository renders the guarded UPDATE / DELETE yet.
       "member:precondition@save": refused("save-precondition-unrendered"),
+      "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),
       "effect:mutate-held-row@command-body": SUPPORTED,
       "capability:tenantOwned@event-sourced": SUPPORTED,
       "capability:shareable@aggregate": SUPPORTED,

@@ -429,8 +429,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
 
   "src/generator/_workflow/stmt-target.ts#unrendered": {
-    guardedBy: ["loom.target-unsupported"],
-    note: "A workflow `send` / `step` is refused on every backend by the capability table (`stmt:send@workflow-body`, `#workflow-send-unrendered`) before generation.",
+    invariant:
+      "Every backend renders workflow `send` / `step` (`stmt:send@workflow-body` is SUPPORTED on all five), and each attaches the optional `send` / `step` leaves to the target of every body that can hold one.",
   },
   "src/generator/angular/api-module.ts#responseRows": {
     invariant:
@@ -1386,6 +1386,16 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     ],
     note: "The renderer covers APPLIER_STMT_KINDS (+ `expression`); validateApplierBodies refuses every other kind in a workflow applier.",
   },
+  "src/generator/python/workflow-steps-emit.ts#sentOf": {
+    deferred:
+      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no request record on Python; no diagnostic refuses it yet.",
+    mission: "#6231",
+    reviewUntil: "2026-12-31",
+  },
+  "src/generator/python/workflow-steps-emit.ts#step": {
+    invariant:
+      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the handler derives the target's plan from that same body.",
+  },
 
   "src/generator/react/from-contract.ts#generateReactFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
@@ -1552,6 +1562,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",
   },
 
+  "src/generator/typescript/save-precondition-sql.ts#refusal": {
+    guardedBy: ["loom.save-precondition-expr-invalid"],
+    note: "A save-time precondition's predicate reads only `persisted.<field>` and the writer's own fields, each a field of the aggregate it guards (src/ir/validate/checks/save-precondition-checks.ts).",
+  },
   "src/generator/vue/from-contract.ts#generateVueFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
     note: "A vue deployable without ui:/hosts: is rejected (verified: parse reports the error).",

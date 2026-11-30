@@ -1,7 +1,11 @@
 import { projectionSourceTableName } from "../../ir/enrich/storage-names.js";
 import { type ProjectionQueryParam, projectionQueryParams } from "../../ir/plan/index.js";
 import { projectionSourceIn } from "../../ir/plan/route-scope.js";
-import { readFilterRestrictions, rowScopeRestrictions } from "../../ir/plan/row-scope.js";
+import {
+  hasIgnoring,
+  readFilterRestrictions,
+  rowScopeRestrictions,
+} from "../../ir/plan/row-scope.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -568,14 +572,12 @@ function efAggregationIgnoreClause(
   const agg = projectionSourceIn(proj, ctx.aggregates);
   if (!agg) return "";
   const q = proj.query!;
-  const bypassAll = q.bypassAll ?? false;
-  const caps = new Set(q.bypassCaps ?? []);
-  if (!bypassAll && caps.size === 0) return "";
+  if (!hasIgnoring(q)) return "";
   // The named filters this read drops: exactly the CAPABILITY filters the
   // clause names (or every one, for `*`) — never the parameterless
   // `IgnoreQueryFilters()`, which would also drop a bare `filter <expr>`.  On a
   // TPH root that includes each subtype's root-hosted filters.
-  const dropped = bypassedFilterNames(agg, ctx.aggregates, { bypassAll, bypassCaps: [...caps] });
+  const dropped = bypassedFilterNames(agg, ctx.aggregates, q);
   if (dropped.length === 0) return "";
   return `.IgnoreQueryFilters([${dropped.map((n) => JSON.stringify(n)).join(", ")}])`;
 }
