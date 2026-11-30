@@ -347,6 +347,70 @@ const FORM_SPEC_PROBES = [
     },
   },
   {
+    // A refused `Action` button (422) and a refused `DestroyForm` (403) each
+    // show the server's message in a toast and leave the lock desk as it was.
+    name: "a refused action or delete button shows a toast and keeps the page",
+    refuses: true,
+    route: "",
+    expect: [],
+    api: "",
+    async drive(page, origin) {
+      const r = await fetch(`${origin}/api/locks`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ label: "Desk lock", held: true }),
+      });
+      if (!r.ok) throw new Error(`seed failed: POST /locks -> ${r.status} ${await r.text()}`);
+      const lock = await r.json();
+      const answers = [];
+      page.on("response", (res) => {
+        const u = new URL(res.url());
+        if (u.pathname.startsWith(`/api/locks/${lock.id}`)) {
+          answers.push({ method: res.request().method(), path: u.pathname, status: res.status() });
+        }
+      });
+      await renderRoute(page, origin, `#/lock-desk/${lock.id}`, ["Desk lock"]);
+      const readToast = () =>
+        page.evaluate(
+          () =>
+            [...document.querySelectorAll("[flt-semantics-identifier='refusal-toast']")]
+              .map((e) => (e.getAttribute("aria-label") ?? e.textContent ?? "").trim())
+              .find((t) => t) ?? "",
+        );
+      const refused = async (what, method, status, label) => {
+        // The previous refusal's toast must be gone, so the one read below is
+        // this refusal's own.
+        for (let i = 0; i < 60 && (await readToast()); i++) await page.waitForTimeout(250);
+        const seen = answers.length;
+        await clickSemantic(page, label);
+        const deadline = Date.now() + 15_000;
+        let hit;
+        while (!(hit = answers.slice(seen).find((a) => a.method === method)) && Date.now() < deadline) {
+          await page.waitForTimeout(250);
+        }
+        if (hit?.status !== status) {
+          throw new Error(`${what}: expected the server to answer ${status}, got ${hit?.status ?? "no request"}`);
+        }
+        let toast = "";
+        for (let i = 0; i < 40 && !toast; i++) {
+          toast = await readToast();
+          if (!toast) await page.waitForTimeout(250);
+        }
+        if (!toast) throw new Error(`${what}: refused with ${status} but no refusal-toast showed a message`);
+        const text = await accessibleText(page);
+        if (!text.includes("Desk lock")) throw new Error(`${what}: the lock desk no longer shows the lock`);
+        await page.waitForTimeout(500);
+      };
+      await clickSemantic(page, "Bump");
+      await page.waitForTimeout(1_000);
+      await refused("a second bump", "POST", 422, "Bump");
+      await refused("deleting a held lock", "DELETE", 403, "Delete Lock");
+      const after = await fetch(`${origin}/api/locks/${lock.id}`);
+      if (!after.ok) throw new Error(`the refused delete removed the lock (GET -> ${after.status})`);
+      if ((await after.json()).count !== 1) throw new Error("the refused bump changed the lock's count");
+    },
+  },
+  {
     // A refusal other than field errors, then a submit that gets no answer: each
     // is ONE message inside the form — the refusal's catalog text, the
     // unreachable sentence — and the form stays on screen.

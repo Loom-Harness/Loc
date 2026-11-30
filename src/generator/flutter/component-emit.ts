@@ -61,6 +61,7 @@ import { FLUTTER_CHILD_PARAM } from "./dart-expr.js";
 import { dartComponentMember } from "./dart-member.js";
 import { dartType } from "./dart-types.js";
 import { flutterComponentTarget, flutterTarget } from "./flutter-target.js";
+import { FLUTTER_REFUSAL_TOAST_MARKER } from "./forms-emit.js";
 import { usesMoney } from "./money-runtime.js";
 import { FLUTTER_NAV_MARKER } from "./nav-runtime.js";
 import { flutterPack, usesIntl, usesMath } from "./pack.js";
@@ -575,6 +576,9 @@ export function renderComponentsFile(
   // `toast(…)` from a component action — the out-of-tree twin of the nav bridge
   // above (`lib/toast.dart`), found by the same marker rule.
   if (blocks.join("\n").includes(FLUTTER_TOAST_MARKER)) imports.push("import 'toast.dart';");
+  // A refused `Action` button's toast lives beside the form message runtime.
+  if (blocks.join("\n").includes(FLUTTER_REFUSAL_TOAST_MARKER))
+    imports.push("import 'forms.dart';");
   if (blocks.join("\n").includes(FLUTTER_REF_LABEL_MARKER))
     imports.push("import 'ref_label.dart';");
   const source = `${lines(
