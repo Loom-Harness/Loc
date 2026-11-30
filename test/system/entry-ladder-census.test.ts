@@ -21,6 +21,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
 
 const SCANNED = ["src/generator", "src/platform"];
@@ -81,8 +82,8 @@ function scan(): Map<string, number> {
 
 describe("entry-ladder census: routes read their gates from the ladder", () => {
   it("readers: no file reads a declaration's gates beyond its deferral", () => {
+    expectReach("emitter files", SCANNED.flatMap(sourceFiles).length, 750);
     const found = scan();
-    expect(found.size, "the detector reaches the emitters").toBeGreaterThan(0);
     const problems: string[] = [];
     for (const [f, n] of found) {
       const allowed = DEFERRED_READS[f] ?? 0;

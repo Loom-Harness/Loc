@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { MaskPointKind } from "../../src/ir/plan/mask-points.js";
+import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
 
 const SCANNED = ["src/generator", "src/platform"];
@@ -120,7 +121,7 @@ function waiverProblem(w: Waiver, today: Date): string {
 describe("mask-point census: the plan decides where masks apply", () => {
   it("single: no emitter decides a mask point itself", () => {
     const files = SCANNED.flatMap(sourceFiles);
-    expect(files.length, "the scan reaches the emitters").toBeGreaterThan(100);
+    expectReach("emitter files", files.length, 750);
     const problems: string[] = [];
     for (const f of files) {
       for (const m of code(f).matchAll(LOCAL_DECISION)) {

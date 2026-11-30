@@ -7,7 +7,7 @@
 // point either redacts or is refused in phase ⑦.  So the paths are listed
 // once, here, per entry (`Entry.maskPoints`), and the one question a reader
 // asks of a path — "does it redact?" — is answered here too
-// (`aggregateWireMasked`, `maskPointApplies`).  A backend renders the redaction;
+// (`aggregateWireMasked`, `responseMaskedFields`).  A backend renders the redaction;
 // it does not decide where it applies
 // (`test/system/mask-point-census.test.ts`).
 //
@@ -25,14 +25,8 @@
 // A value that leaves with no principal (a log line, an exception's text) is
 // the inspect sink, decided per field by `fieldRedactedInInspect`.
 
-import { carriesFieldMask, maskLaunderingEvents } from "../enrich/mask-taint.js";
-import type {
-  BoundedContextIR,
-  EntityPartIR,
-  FieldIR,
-  PayloadIR,
-  WireField,
-} from "../types/loom-ir.js";
+import { carriesFieldMask } from "../enrich/mask-taint.js";
+import type { EntityPartIR, FieldIR, PayloadIR, WireField } from "../types/loom-ir.js";
 import { responseWireFor } from "../util/response-wire.js";
 
 export type MaskPoint =
@@ -70,39 +64,4 @@ export function responseMaskedFields(
   payloads: readonly PayloadIR[],
 ): WireField[] {
   return responseWireFor(payloads, agg).filter((wf) => wf.maskUnless !== undefined);
-}
-
-/** True when the values leaving at `point` can carry a `mask unless` field:
- *  the point must redact (or the path must be refused in phase ⑦). */
-export function maskPointApplies(point: MaskPoint, contexts: readonly BoundedContextIR[]): boolean {
-  const ctx = contexts.find((c) => c.name === point.context);
-  if (!ctx) return false;
-  // An event carries a masked value when some producer's emit reads one.
-  const laundered = (event: string): boolean =>
-    contexts.some((c) => maskLaunderingEvents(c).has(event));
-  switch (point.kind) {
-    case "response":
-    case "history":
-    case "projectionSource":
-    case "projectionJoin": {
-      const agg = ctx.aggregates.find((a) => a.name === point.aggregate);
-      return !!agg && aggregateWireMasked(agg);
-    }
-    case "eventFrame":
-      return laundered(point.event);
-    case "projectionRows":
-      return (
-        (ctx.projections ?? [])
-          .find((p) => p.name === point.projection)
-          ?.handlers.some((h) => laundered(h.event)) ?? false
-      );
-    case "workflowInstance":
-      // An instance row holds what the workflow's steps stored, which can be
-      // read from any aggregate of its context.
-      return ctx.aggregates.some(aggregateWireMasked);
-    default: {
-      const never: never = point;
-      return never;
-    }
-  }
 }
