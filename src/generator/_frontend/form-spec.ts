@@ -1,5 +1,11 @@
 import { type FormTextKind, formTextKindOf } from "../../ir/plan/form-text.js";
-import type { BoundedContextIR, ExprIR, FieldIR, PayloadIR, TypeIR } from "../../ir/types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  ExprIR,
+  FieldIR,
+  PayloadIR,
+  TypeIR,
+} from "../../ir/types/loom-ir.js";
 import { isPagedAllRead } from "../../ir/util/paged-all.js";
 import {
   type AnyTypeScope,
@@ -221,7 +227,7 @@ export function formSpecEnvOf(
 
 /** The fields of the author `payload` record `name` — a union payload, or one
  *  of another payload kind, has none. */
-export function payloadRecordFields(
+function payloadRecordFields(
   payloads: readonly PayloadIR[] | undefined,
   name: string,
 ): readonly FieldIR[] | undefined {
@@ -377,10 +383,7 @@ export function formFieldSpec(
     case "valueObject":
     case "optionalValueObject":
     case "objectArray": {
-      const group = groupRecordOf(
-        inner.kind === "array" ? peel(inner.element).inner : inner,
-        env,
-      );
+      const group = groupRecordOf(inner.kind === "array" ? peel(inner.element).inner : inner, env);
       if (group) {
         spec.valueObject = group.name;
         spec.record = group.record;
