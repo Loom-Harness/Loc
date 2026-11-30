@@ -1,14 +1,13 @@
 // `shareable` (D-SHARING) — what `with shareable` on aggregate X unfolds to,
 // as plain declarations the macro emits as SIBLINGS of X (into X's context):
 //
-//   enum ShareGranteeKind { Org, Subtree, User }        (once per context)
 //   aggregate XShare with tenantOwned { x, granteeKind, org, user, write, revoked,
 //     two grantee invariants, create (emits XShared), operation revoke()
 //     (emits XUnshared); both require
 //     `exists X for write as x where x.id == <x> && x.tenantId == organizationContext.org` }
 //   event XShared / XUnshared
-//   policy GranteeIsMe(s: XShare): bool    — the share is addressed to the caller
-//   policy SharedWithMe(x: X): bool         — X has a live share for the caller
+//   policy XGranteeIsMe(s: XShare): bool    — the share is addressed to the caller
+//   policy XSharedWithMe(x: X): bool         — X has a live share for the caller
 //   policy XSharing { allow read on XShare … ; allow read on X … ; allow write on X … }
 //
 // A share row belongs to the SHARER's org.  It counts only when it sits in
@@ -17,11 +16,16 @@
 // `allow share on X` gate on the share's lifecycle is the policy rule's own
 // (`share-gates.ts`), not source here.
 //
+// Every name is prefixed with X, so two shareable aggregates in one context
+// never emit the same declaration.  The share's `granteeKind` is typed by the
+// stdlib's `ShareGranteeKind` (`src/language/builtin-libraries.ts`), which a
+// context holding a shareable aggregate sees, so no expansion emits it.
+//
 // Every member is an ordinary declaration: a same-named authored one wins
 // (override-by-name), and `unfold` ejects them as editable source.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { isAggregate } from "../../../language/generated/ast.js";
+import { SHARE_GRANTEE_KIND } from "../../../util/builtin-type-names.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
   aggregate,
@@ -33,7 +37,6 @@ import {
   create,
   defineMacro,
   emitStmt,
-  enumDecl,
   eventDecl,
   existsExpr,
   field,
@@ -54,20 +57,14 @@ import {
   selfId,
 } from "../../api/index.js";
 
-/** The grantee-kind enum every share aggregate of a context shares. */
-const SHARE_GRANTEE_KIND = "ShareGranteeKind";
-
-/** The names the unfold gives X's share members.  The policy functions keep
- *  D-SHARING's plain names when X is the context's only shareable aggregate,
- *  and are prefixed with X otherwise (two `GranteeIsMe`s would collide). */
-function shareNames(aggName: string, sole: boolean) {
-  const prefix = sole ? "" : aggName;
+/** The names of X's share members, each prefixed with X. */
+function shareNames(aggName: string) {
   return {
     share: `${aggName}Share`,
     shared: `${aggName}Shared`,
     unshared: `${aggName}Unshared`,
-    granteeIsMe: `${prefix}GranteeIsMe`,
-    sharedWithMe: `${prefix}SharedWithMe`,
+    granteeIsMe: `${aggName}GranteeIsMe`,
+    sharedWithMe: `${aggName}SharedWithMe`,
     policy: `${aggName}Sharing`,
     field: aggName.charAt(0).toLowerCase() + aggName.slice(1),
   };
@@ -78,8 +75,6 @@ interface ShareableOptions {
   registry: string;
   /** The `user { id: … }` type — the grantee user's type. */
   userIdType: TypeRef | undefined;
-  /** True when X is the only shareable aggregate in its context. */
-  sole: boolean;
 }
 
 const kindIs = (row: string, kind: string): Expression =>
@@ -91,7 +86,7 @@ const kindIs = (row: string, kind: string): Expression =>
 
 /** The context members `with shareable` on `aggName` unfolds to. */
 function shareableMembers(aggName: string, opts: ShareableOptions): ContextMember[] {
-  const n = shareNames(aggName, opts.sole);
+  const n = shareNames(aggName);
   const userType = opts.userIdType ? cloneTypeRef(opts.userIdType) : primType("string");
   (userType as { optional: boolean }).optional = true;
   const userParamType = cloneTypeRef(userType);
@@ -259,7 +254,6 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   );
 
   return [
-    enumDecl(SHARE_GRANTEE_KIND, ["Org", "Subtree", "User"]),
     aggregate(n.share, shareMembers, { with: ["tenantOwned"] }),
     eventDecl(n.shared, [field("share", idRef(n.share)), field(n.field, idRef(aggName))]),
     eventDecl(n.unshared, [field("share", idRef(n.share)), field(n.field, idRef(aggName))]),
@@ -288,14 +282,8 @@ export default defineMacro({
       );
       return [];
     }
-    const siblings = (agg.$container as { members?: unknown[] } | undefined)?.members ?? [];
-    const shareableCount = siblings.filter(
-      (m) => isAggregate(m) && (m.withClause?.calls ?? []).some((c) => c.name === "shareable"),
-    ).length;
-    return shareableMembers(agg.name, {
-      registry,
-      userIdType: ctx.facts?.userIdType,
-      sole: shareableCount <= 1,
-    }).map((m) => ctx.sibling!(m));
+    return shareableMembers(agg.name, { registry, userIdType: ctx.facts?.userIdType }).map((m) =>
+      ctx.sibling!(m),
+    );
   },
 });

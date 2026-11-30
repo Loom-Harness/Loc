@@ -1,0 +1,168 @@
+// The built-in libraries: declarations Loom ships as AST held OUTSIDE every
+// user model, each seen by the contexts that use it.
+//
+//   LoomTextParsing  ParseTarget, ParseFailure, ParseError, TextParser
+//                    — seen by a context that calls a parse method
+//                      (`builtin-parse.ts`)
+//   LoomSharing      enum ShareGranteeKind { Org, Subtree, User }
+//                    — seen by a context holding an aggregate `with shareable`
+//                      (the `<X>Share` aggregates that macro emits type their
+//                      `granteeKind` by it)
+//
+// Name resolution (the scope provider, the typing pass's `DeclIndex`, the name
+// gate, and the lowering's context lookups) answers these names for such a
+// context through `contextMembers` / `builtinDecl`, and the lowering emits them
+// into that context's IR after its own members, so every backend renders them
+// through its ordinary emission.  Their names are reserved built-in names
+// (`src/util/builtin-type-names.ts`): an authored declaration of any of them is
+// refused with `loom.parse-error#reserved-name`, so a built-in never competes
+// with a user declaration.
+
+import { type AstNode, AstUtils, type LangiumDocument, URI } from "langium";
+import { mkAst } from "../macros/api/_mk.js";
+import { enumDecl } from "../macros/api/index.js";
+import {
+  RESERVED_BUILTIN_NAMES,
+  SHARE_GRANTEE_KIND,
+  SHARE_GRANTEE_KINDS,
+} from "../util/builtin-type-names.js";
+import { callsParseMethod, parseMembers, wire } from "./builtin-parse.js";
+import {
+  type BoundedContext,
+  isAggregate,
+  isBoundedContext,
+  isEnumDecl,
+  type Model,
+} from "./generated/ast.js";
+
+interface LibrarySpec {
+  /** The name of the context holding the declarations. */
+  readonly name: string;
+  /** The document a declaration's scope description names.  A library is never
+   *  a workspace document, so this is an address, not a file. */
+  readonly document: LangiumDocument;
+  /** The declarations, built fresh. */
+  members(): AstNode[];
+  /** Does `ctx` use the library, and so see its declarations? */
+  usedBy(ctx: BoundedContext): boolean;
+}
+
+const builtinDocument = (path: string): LangiumDocument =>
+  ({ uri: URI.parse(`builtin:///loom/${path}`) }) as LangiumDocument;
+
+/** The `shareable` macro's name, as a context's aggregates spell it. */
+const SHAREABLE = "shareable";
+
+const SPECS: readonly LibrarySpec[] = [
+  {
+    name: "LoomTextParsing",
+    document: builtinDocument("text-parsing.ddd"),
+    members: parseMembers,
+    usedBy: callsParseMethod,
+  },
+  {
+    name: "LoomSharing",
+    document: builtinDocument("sharing.ddd"),
+    members: () => [enumDecl(SHARE_GRANTEE_KIND, SHARE_GRANTEE_KINDS)],
+    usedBy: (ctx) =>
+      (ctx.members ?? []).some(
+        (m) => isAggregate(m) && (m.withClause?.calls ?? []).some((c) => c.name === SHAREABLE),
+      ),
+  },
+];
+
+interface Library {
+  readonly spec: LibrarySpec;
+  readonly ctx: BoundedContext;
+}
+
+let libraries: readonly Library[] | undefined;
+
+/** Every library, built once.  Each sits in a model of its own, so its bodies
+ *  type against each other and nothing else. */
+function allLibraries(): readonly Library[] {
+  if (libraries) return libraries;
+  libraries = SPECS.map((spec) => {
+    const ctx = mkAst<BoundedContext>({
+      $type: "BoundedContext",
+      name: spec.name,
+      members: spec.members() as BoundedContext["members"],
+    });
+    const root = mkAst<Model>({ $type: "Model", members: [ctx] } as never);
+    return { spec, ctx: wire(root).members[0] as BoundedContext };
+  });
+  return libraries;
+}
+
+const usedLibraries = new WeakMap<BoundedContext, readonly Library[]>();
+
+/** The libraries `ctx` sees: the one it is, or the ones it uses. */
+function librariesSeenFrom(ctx: BoundedContext | undefined): readonly Library[] {
+  if (!ctx) return [];
+  const all = allLibraries();
+  const self = all.find((l) => l.ctx === ctx);
+  if (self) return [self];
+  let used = usedLibraries.get(ctx);
+  if (!used) {
+    used = all.filter((l) => l.spec.usedBy(ctx));
+    usedLibraries.set(ctx, used);
+  }
+  return used;
+}
+
+/** The built-in declarations `ctx` sees from the libraries it uses (none for a
+ *  library itself: its declarations are already its members). */
+export function builtinsFor(ctx: BoundedContext | undefined): readonly AstNode[] {
+  if (!ctx || allLibraries().some((l) => l.ctx === ctx)) return [];
+  return librariesSeenFrom(ctx).flatMap((l) => l.ctx.members);
+}
+
+/** `ctx`'s members followed by the built-in declarations it sees — the member
+ *  list every by-name lookup inside a context reads. */
+export function contextMembers(ctx: BoundedContext): readonly AstNode[] {
+  const builtins = builtinsFor(ctx);
+  return builtins.length === 0 ? ctx.members : [...ctx.members, ...builtins];
+}
+
+/** The document a built-in declaration's scope description names. */
+export function builtinDocumentOf(node: AstNode): LangiumDocument | undefined {
+  const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
+  return allLibraries().find((l) => l.ctx === ctx)?.spec.document;
+}
+
+/** The built-in declaration named `name` visible from `from`: from inside its
+ *  library, or from a context that uses the library. */
+export function builtinDecl(name: string, from: AstNode | undefined): AstNode | undefined {
+  if (!RESERVED_BUILTIN_NAMES.has(name)) return undefined;
+  const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
+  for (const lib of librariesSeenFrom(ctx)) {
+    const hit = lib.ctx.members.find((m) => (m as { name?: string }).name === name);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/** The built-in enums declaring a value named `name`, visible from `from`. */
+export function builtinEnumsDeclaring(name: string, from: AstNode | undefined): AstNode[] {
+  const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
+  return librariesSeenFrom(ctx).flatMap((l) =>
+    l.ctx.members.filter((m) => isEnumDecl(m) && m.values.some((v) => v.name === name)),
+  );
+}
+
+/** The declarations of every library some context of `roots` uses, for a check
+ *  that gathers every name the model can resolve. */
+export function builtinsUsedIn(roots: readonly AstNode[]): readonly AstNode[] {
+  const used = new Set<Library>();
+  for (const root of roots) {
+    for (const n of AstUtils.streamAllContents(root)) {
+      if (isBoundedContext(n)) for (const l of librariesSeenFrom(n)) used.add(l);
+    }
+  }
+  return [...used].flatMap((l) => l.ctx.members);
+}
+
+/** Every library's declarations. */
+export function allBuiltinDeclarations(): readonly AstNode[] {
+  return allLibraries().flatMap((l) => l.ctx.members);
+}

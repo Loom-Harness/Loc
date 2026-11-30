@@ -2,12 +2,12 @@
 // itself reserves them: an authored declaration with one of these names fails
 // with `loom.parse-error#reserved-name`, so no author can shadow a built-in and
 // no feature mints its own reserved-name check.  The toolchain's built-in
-// parse declarations (`src/language/builtin-parse.ts`) use them; they live
+// libraries (`src/language/builtin-libraries.ts`) declare them; they live
 // outside every user model, so the refusal never sees them.
 //
 // This is the ONE list.  `test/language/builtin-type-names-census.test.ts`
 // pins the `PrimitiveType` keyword alternation in `ddd.langium` and the
-// built-in parse declarations against it, so a new built-in
+// built-in libraries' declarations against it, so a new built-in
 // name lands here or the census fails.
 //
 // Not this list: the target-language identifiers generated code binds (the
@@ -31,9 +31,26 @@ export const BUILTIN_TYPE_NAMES = [
 /** The built-in type names that are keywords of the `PrimitiveType` rule. */
 export const BUILTIN_TYPE_KEYWORDS = ["File", "AuditEntry"] as const;
 
-/** Built-in declarations that are not types in position: the parse service's
- *  enums and the service itself. */
-export const BUILTIN_DECLARATION_NAMES = ["ParseTarget", "ParseFailure", "TextParser"] as const;
+/** The parse service's enums and the service itself — declarations a context
+ *  that parses text sees. */
+export const PARSE_DECLARATION_NAMES = ["ParseTarget", "ParseFailure", "TextParser"] as const;
+
+/** The grantee-kind enum every `<X>Share` aggregate's `granteeKind` field is
+ *  typed by — seen by a context holding an aggregate `with shareable`. */
+export const SHARE_GRANTEE_KIND = "ShareGranteeKind";
+
+/** `ShareGranteeKind`'s values: an org, an org and every org below it, or one
+ *  user. */
+export const SHARE_GRANTEE_KINDS = ["Org", "Subtree", "User"] as const;
+
+/** The sharing library's declarations. */
+export const SHARING_DECLARATION_NAMES = [SHARE_GRANTEE_KIND] as const;
+
+/** Built-in declarations that are not types in position. */
+export const BUILTIN_DECLARATION_NAMES = [
+  ...PARSE_DECLARATION_NAMES,
+  ...SHARING_DECLARATION_NAMES,
+] as const;
 
 /** Every name only the toolchain may declare. */
 export const RESERVED_BUILTIN_NAMES: ReadonlySet<string> = new Set<string>([

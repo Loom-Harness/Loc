@@ -627,13 +627,12 @@ Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--
 
 ### Sharing — `shareable`
 
-`with shareable` on a `tenantOwned` aggregate X lets its rows be shared beyond their org. `shareable` is a marker macro ([capability vs macro](../capabilities.md#relationship-to-macros)) that emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X with shareable`:
+`with shareable` on a `tenantOwned` aggregate X lets its rows be shared beyond their org. `shareable` is a marker macro ([capability vs macro](../capabilities.md#relationship-to-macros)) that emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X with shareable`, and every name it emits carries X, so two shareable aggregates in one context never collide:
 
-- `enum ShareGranteeKind { Org, Subtree, User }` — once per context;
-- `aggregate XShare with tenantOwned` — the target (`x: X id`), the grantee (`granteeKind`, `org: <Registry> id?`, `user: <user id type>?`), `write: bool`, `revoked: bool`, two grantee invariants, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenantId == organizationContext.org` — the sharer may write the row, in its own org;
-- `policy GranteeIsMe(s: XShare)` — the share is live and addressed to the caller: `Org` matches the operating org, `Subtree` matches when the grantee org is in `organizationContext.ancestors` (so a move re-targets it on the next request), `User` matches `currentUser.id`;
-- `policy SharedWithMe(x: X)` — X has such a share **in X's own org**;
-- `policy XSharing` — a grantee reads the shares addressed to it, reads X where `SharedWithMe`, and writes X where a share with `write` is addressed to it.
+- `aggregate XShare with tenantOwned` — the target (`x: X id`), the grantee (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Org, Subtree, User }`, `org: <Registry> id?`, `user: <user id type>?`), `write: bool`, `revoked: bool`, two grantee invariants, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenantId == organizationContext.org` — the sharer may write the row, in its own org;
+- `policy XGranteeIsMe(s: XShare)` — the share is live and addressed to the caller: `Org` matches the operating org, `Subtree` matches when the grantee org is in `organizationContext.ancestors` (so a move re-targets it on the next request), `User` matches `currentUser.id`;
+- `policy XSharedWithMe(x: X)` — X has such a share **in X's own org**;
+- `policy XSharing` — a grantee reads the shares addressed to it, reads X where `XSharedWithMe`, and writes X where a share with `write` is addressed to it.
 
 A share row belongs to the sharer's org; it counts only when it sits in the shared row's own org, so a share another org writes opens nothing. Shares may cross tenants: a grantee can be any org, subtree or user, including another customer's. A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `!isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection over a shareable aggregate applies the source's tenancy floor, not its share rules — it under-shows a grantee's rows, never leaks one — and one served off the aggregate's host is `loom.share-host-bypass`.
 
