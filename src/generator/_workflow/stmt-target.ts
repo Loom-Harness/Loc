@@ -40,14 +40,16 @@ import {
 
 type ByKind<K extends WorkflowStmtIR["kind"]> = Extract<WorkflowStmtIR, { kind: K }>;
 
-/** The statement kinds no backend renders: a workflow `send` and a `step`
- *  block are refused by `loom.workflow-send-unsupported` before generation, so
- *  the leaf tables carry no member for them and the dispatchers throw. */
+/** The statement kinds outside the required leaf tables: a workflow `send` and
+ *  a `step` block.  The `sequence` target carries them as optional leaves (a
+ *  backend that renders them supplies both); a target that does not, and the
+ *  `pipeline` strategy, are refused by the capability table
+ *  (`stmt:send@workflow-body`) before generation, so the dispatchers throw. */
 type UnrenderedKind = "send" | "step";
 
 function unrendered(st: ByKind<UnrenderedKind>): never {
   throw new Error(
-    `workflow \`${st.kind}\` reached a backend emitter; loom.workflow-send-unsupported refuses it before generation`,
+    `workflow \`${st.kind}\` reached a backend emitter that does not render it; the capability table refuses it before generation`,
   );
 }
 
@@ -114,6 +116,20 @@ export interface WorkflowStmtTarget extends LeafPerKind<string[]> {
    *  SAME error a `getById` miss raises, carrying `notFoundStmtDetail(st)` as
    *  its message, so the route answers the identical ProblemDetails 404. */
   notFound(st: ByKind<"not-found">, indent: string): string[];
+
+  /** `send <Record> { … }` — dispatch the record to its one handler.  Absent
+   *  on a backend that does not render workflow steps. */
+  send?(st: ByKind<"send">, indent: string): string[];
+  /** `step <name> { … } undo { … } | final` — `render` renders a nested
+   *  statement list through this same target (the spine owns the dispatch),
+   *  so the target frames the block's transaction around the body it renders
+   *  with its own scope state set.  Absent on a backend that does not render
+   *  workflow steps. */
+  step?(
+    st: ByKind<"step">,
+    indent: string,
+    render: (stmts: readonly WorkflowStmtIR[], indent: string) => string[],
+  ): string[];
 
   /** The body's write-scope requirement (`ir/util/write-scope-guards.ts`).
    *  When set, the spine renders `guard` for every row a statement mutates or
@@ -353,8 +369,11 @@ function renderWorkflowStmtOwn(
     case "not-found":
       return target.notFound(st, indent);
     case "send":
+      return target.send ? target.send(st, indent) : unrendered(st);
     case "step":
-      return unrendered(st);
+      return target.step
+        ? target.step(st, indent, (stmts, at) => renderWorkflowStmts(stmts, target, at))
+        : unrendered(st);
   }
 }
 
