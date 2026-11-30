@@ -35,6 +35,7 @@ import { OTEL_ENDPOINT_ENV, OTEL_SERVICE_NAME_ENV } from "../../_obs/tracing.js"
 import { DOTNET_RUNTIME } from "../../_symbols/plan.js";
 import { csInstantWire } from "../codec-spelling.js";
 import { CS, CS_NAME } from "../cs-symbols.js";
+import { hatchActivitySource } from "../hatch-wrapper.js";
 import type { SchemaIdOverride } from "../schema-ids.js";
 import { csFixedDetail, csSentence } from "../wire-policy-cs.js";
 import { emitsBaseReader } from "./base-reader.js";
@@ -981,7 +982,13 @@ builder.Services.AddOpenTelemetry()
         System.Environment.GetEnvironmentVariable("${OTEL_SERVICE_NAME_ENV}") ?? "${ns}"))
     .WithTracing(t =>
     {
-        t.AddAspNetCoreInstrumentation();
+        t.AddAspNetCoreInstrumentation();${
+          externHandlers.length > 0
+            ? `
+        // The span each hand-written handler opens around its body.
+        t.AddSource("${hatchActivitySource(ns)}");`
+            : ""
+        }
         var otlpEndpoint = System.Environment.GetEnvironmentVariable("${OTEL_ENDPOINT_ENV}");
         if (!string.IsNullOrWhiteSpace(otlpEndpoint))
         {

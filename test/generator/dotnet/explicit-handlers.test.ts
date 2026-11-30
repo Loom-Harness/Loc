@@ -56,7 +56,10 @@ describe(".NET — extern commandHandler / queryHandler", () => {
     const m = await generateSystemFiles(EXTERN_SRC);
     const handler = fileEndingWith(m, "Application/Handlers/PlaceOrderHandler.cs");
     expect(handler).toContain("private readonly IPlaceOrderHandler _impl;");
-    expect(handler).toContain("return await _impl.Handle(command.Code, cancellationToken);");
+    // The body is called as `(request, ctx)`, the request built from the same
+    // flat fields the Mediator record carries.
+    expect(handler).toContain("new PlaceOrderRequest(command.Code)");
+    expect(handler).toContain("await _impl.Handle(__request, __ctx, cancellationToken);");
   });
 
   it("emits a scaffold-once [ExternHandler] impl that throws", async () => {
