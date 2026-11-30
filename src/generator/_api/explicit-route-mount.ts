@@ -28,20 +28,6 @@ import {
 } from "../../ir/util/api-surface.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 
-/**
- * The `{token}` names in a route path — the params bound from the URL rather
- * than the request body.
- *
- * The .NET, java and python route emitters each still carry a private copy of
- * this three-liner; this is the shared one, and a new consumer takes it from
- * here rather than adding a fourth.
- */
-export function pathParamNames(path: string): Set<string> {
-  const names = new Set<string>();
-  for (const m of path.matchAll(/\{(\w+)\}/g)) names.add(m[1]!);
-  return names;
-}
-
 /** The path an explicit route serves at, absolute from the host root —
  *  `/api/echo/{text}`.  The emitters that render a full absolute path (.NET's
  *  `[Http*]` template, java's `@*Mapping`) take it from here. */
