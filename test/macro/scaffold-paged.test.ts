@@ -57,14 +57,15 @@ const EXPLICIT = `
         }
         repository Orders for Order { }
         criterion InRegion(rgn: string) of Order = region == rgn
-        queryHandler ListOrderByInRegion(rgn: string): Order paged {
-          let r = Orders.all(InRegion(rgn))
+        query ListOrderByInRegionQuery { rgn: string }
+        queryHandler ListOrderByInRegion(query: ListOrderByInRegionQuery): Order paged {
+          let r = Orders.all(InRegion(query.rgn))
           return r
         }
       }
     }
     api SalesApi from Sales {
-      route GET "/orders/projections/in_region" -> Sales.ListOrderByInRegion
+      route GET "/orders/projections/in_region" send Sales.ListOrderByInRegionQuery
     }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
@@ -85,17 +86,17 @@ describe("scaffoldPaged — paged criterion read over run(criterion)", () => {
     expect(errors).toEqual([]);
   });
 
-  it("splices a paged queryHandler `List<Agg>By<Crit>` with the criterion's scalar params", async () => {
+  it("splices a paged queryHandler `List<Agg>By<Crit>` taking a query record of the criterion's params", async () => {
     const ctx = await parsedContext();
     const qh = (ctx.members ?? [])
       .filter(isQueryHandler)
       .find((h) => h.name === "ListOrderByInRegion");
     expect(qh).toBeDefined();
     const handler = qh as QueryHandler;
-    // The criterion's own params ride as PLAIN scalar handler params — no query
-    // record, and `page`/`pageSize` stay route-level.
-    expect(handler.params.map((p) => p.name)).toEqual(["rgn"]);
-    expect(handler.params[0]!.type.base.$type).toBe("PrimitiveType");
+    // The handler takes one query record whose fields are the criterion's own
+    // params; `page`/`pageSize` stay route-level.
+    expect(handler.params.map((p) => p.name)).toEqual(["query"]);
+    expect(handler.params[0]!.type.base.$type).toBe("NamedType");
     // Return type `Order paged` — the aggregate's wire shape with a `paged` ctor.
     expect(handler.returnType.base.$type).toBe("NamedType");
     expect((handler.returnType.base as { target: { $refText: string } }).target.$refText).toBe(
@@ -107,8 +108,11 @@ describe("scaffoldPaged — paged criterion read over run(criterion)", () => {
   it("builds the handler body as `let r = <Repo>.run(<Crit>(args))` + `return r`", async () => {
     const ctx = await parsedContext();
     const printed = printStructural(ctx);
-    expect(printed).toContain("queryHandler ListOrderByInRegion(rgn: string): Order paged");
-    expect(printed).toContain("let r = Orders.all(InRegion(rgn))");
+    expect(printed).toContain("query ListOrderByInRegionQuery {");
+    expect(printed).toContain(
+      "queryHandler ListOrderByInRegion(query: ListOrderByInRegionQuery): Order paged",
+    );
+    expect(printed).toContain("let r = Orders.all(InRegion(query.rgn))");
     expect(printed).toContain("return r");
   });
 
@@ -119,7 +123,7 @@ describe("scaffoldPaged — paged criterion read over run(criterion)", () => {
       .find((a) => a.name === "SalesApi") as Api;
     const printed = printStructural(api);
     expect(printed).toContain(
-      'route GET "/orders/projections/in_region" -> Sales.ListOrderByInRegion',
+      'route GET "/orders/projections/in_region" send Sales.ListOrderByInRegionQuery',
     );
   });
 
@@ -147,7 +151,7 @@ describe("scaffoldPaged — paged criterion read over run(criterion)", () => {
     expect(routes).toBeDefined();
     expect(routes!).toContain('path: "/orders/projections/in_region"');
     // The paged infra supplies page/pageSize/sort/dir as route query params.
-    expect(routes!).toContain("findAllByInRegion(rgn, query.page, query.pageSize");
+    expect(routes!).toContain("findAllByInRegion(query.rgn, __query.page, __query.pageSize");
   });
 });
 
@@ -192,14 +196,15 @@ const HAND_FORM = (platform: string): string =>
     platform,
     "",
     "",
-    `queryHandler ListOrderByTopInRegion(rgn: string): Order paged {
+    `query ListOrderByTopInRegionQuery { rgn: string }
+        queryHandler ListOrderByTopInRegion(query: ListOrderByTopInRegionQuery): Order paged {
           requires Staff()
-          let r = Orders.all(TopInRegion(rgn))
+          let r = Orders.all(TopInRegion(query.rgn))
           return r
         }`,
   ).replace(
     "api SalesApi from Sales { }",
-    'api SalesApi from Sales { route GET "/orders/projections/top_in_region" -> Sales.ListOrderByTopInRegion }',
+    'api SalesApi from Sales { route GET "/orders/projections/top_in_region" send Sales.ListOrderByTopInRegionQuery }',
   );
 
 const BACKENDS = ["node", "python", "java", "dotnet", "elixir"] as const;
@@ -236,7 +241,7 @@ describe("scaffoldPaged — over a retrieval, gated by `requires:`", () => {
       .filter(isBoundedContext)
       .find((c) => c.name === "Sales") as BoundedContext;
     expect(printStructural(ctx)).toMatch(
-      /queryHandler ListOrderByTopInRegion\(rgn: string\): Order paged \{\s*requires Staff\(\)\s*let r = Orders\.all\(TopInRegion\(rgn\)\)\s*return r/,
+      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegionQuery\): Order paged \{\s*requires Staff\(\)\s*let r = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return r/,
     );
   });
 
@@ -244,7 +249,7 @@ describe("scaffoldPaged — over a retrieval, gated by `requires:`", () => {
     const { model } = await parseString(MACRO_FORM("node"), { validate: false });
     const api = [...AstUtils.streamAllContents(model)].filter(isApi)[0] as Api;
     expect(printStructural(api)).toContain(
-      'route GET "/orders/projections/top_in_region" -> Sales.ListOrderByTopInRegion',
+      'route GET "/orders/projections/top_in_region" send Sales.ListOrderByTopInRegionQuery',
     );
   });
 

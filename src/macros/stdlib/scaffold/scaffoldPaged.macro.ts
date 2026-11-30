@@ -1,19 +1,22 @@
 import { isRepository } from "../../../language/generated/ast.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
-import type { BoundedContext, TypeRef } from "../../api/index.js";
+import type { BoundedContext, Expression, TypeRef } from "../../api/index.js";
 import {
   callExpr,
   cloneTypeRef,
   defineMacro,
+  field,
   letStmt,
   memberAccess,
   namedType,
   nameRef,
   param,
+  query,
   queryHandler,
   requiresStmt,
   returnStmt,
 } from "../../api/index.js";
+import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
 import { criterionAggName, type PagedReadSource, pagedHandlerName } from "./_paged-shared.js";
 
 /** Expose a named read as a paged, filtered list read (read-path-architecture.md,
@@ -28,17 +31,20 @@ import { criterionAggName, type PagedReadSource, pagedHandlerName } from "./_pag
  *
  *   ↓ Sales gains
  *
- *   queryHandler ListOrderByTopInRegion(rgn: string): Order paged {
+ *   query ListOrderByTopInRegionQuery { rgn: string }
+ *   queryHandler ListOrderByTopInRegion(query: ListOrderByTopInRegionQuery): Order paged {
  *     requires SalesTeam()
- *     let r = Orders.all(TopInRegion(rgn))
+ *     let r = Orders.all(TopInRegion(query.rgn))
  *     return r
  *   }
  *
  * The handler returns the aggregate's wire shape (`Order paged`); the
  * read-rewire (M-T5.10) AUTO-PROJECTS that to `OrderResponse paged`, so no
- * `response` record is hand-rolled.  The read's own params ride as PLAIN
- * scalar handler params; `page` / `pageSize` / `sort` / `dir` are route-level
- * query params supplied by the paged infra, never handler params.  A
+ * `response` record is hand-rolled.  The handler takes one query record,
+ * `<Handler>Query`, whose fields are the read's own params, each read back as
+ * `query.<field>`; they ride the query string field by field, and `page` /
+ * `pageSize` / `sort` / `dir` are route-level query params supplied by the
+ * paged infra, never record fields.  A
  * retrieval's `sort:` is the page's default order (the route's `sort` defaults
  * to `""`, so an unsorted request gets it).  `requires:` names a parameterless
  * function-form `policy`, spliced as the handler's first body statement — the
@@ -52,7 +58,7 @@ export default defineMacro({
   apiVersion: 1,
   description:
     "Exposes a criterion or retrieval as a paged queryHandler over the read-only port " +
-    "(Repo.all(<read>)) — the read's params become the handler's scalar params, the " +
+    "(Repo.all(<read>)) — the read's params become the fields of its query record, the " +
     "aggregate's wire shape (auto-projected) its paged return; `requires: <Policy>` gates it.",
   params: {
     of: { kind: "ref", of: ["Criterion", "Retrieval"] },
@@ -82,11 +88,14 @@ export default defineMacro({
       );
     }
 
-    // The read's declared params → the handler's params, each cloned through
-    // the factories so a `Money` / `X id` type keeps its resolved type after
-    // splicing (a hand-rolled ref never re-links, silently → `string`).
+    // The read's declared params → the query record's fields, each cloned
+    // through the factories so a `Money` / `X id` type keeps its resolved type
+    // after splicing (a hand-rolled ref never re-links, silently → `string`).
+    const handlerName = pagedHandlerName(aggName, read.name);
+    const recordName = queryRecordName(handlerName);
     const readParams = read.params.filter((p) => p.type != null);
-    const params = readParams.map((p) => param(p.name, cloneTypeRef(p.type as TypeRef)));
+    const fields = readParams.map((p) => field(p.name, cloneTypeRef(p.type as TypeRef)));
+    const fromQuery = (name: string) => memberAccess(nameRef(QUERY_PARAM), name) as Expression;
     const body = [
       // `requires <Policy>()` — the handler's authorization gate, the first
       // body statement (a handler has no header gate).
@@ -101,7 +110,7 @@ export default defineMacro({
           args: [
             callExpr(
               read.name,
-              readParams.map((p) => ({ value: nameRef(p.name) })),
+              readParams.map((p) => ({ value: fromQuery(p.name) })),
             ),
           ],
         }),
@@ -111,9 +120,10 @@ export default defineMacro({
     // Return `<Agg> paged` — the aggregate's wire shape; the read-rewire projects
     // it to `<Agg>Response paged` at the transport boundary.
     return [
+      query(recordName, fields),
       queryHandler(
-        pagedHandlerName(aggName, read.name),
-        params,
+        handlerName,
+        [param(QUERY_PARAM, namedType(recordName))],
         namedType(aggName, { paged: true }),
         body,
       ),

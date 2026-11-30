@@ -443,8 +443,9 @@ context Catalog with scaffoldPaged(of: Named) {
 ```
 == expanded
 ```ddd
-queryHandler ListProductByNamed(needle: string): Product paged {
-  let r = Products.all(Named(needle))
+query ListProductByNamedQuery { needle: string }
+queryHandler ListProductByNamed(query: ListProductByNamedQuery): Product paged {
+  let r = Products.all(Named(query.needle))
   return r
 }
 ```
@@ -466,22 +467,26 @@ api CatalogApi with scaffoldPagedApi(of: Cheapest) from Sales { }
 ```
 == expanded
 ```ddd
-queryHandler ListProductByCheapest(needle: string): Product paged {
+query ListProductByCheapestQuery { needle: string }
+queryHandler ListProductByCheapest(query: ListProductByCheapestQuery): Product paged {
   requires Staff()
-  let r = Products.all(Cheapest(needle))
+  let r = Products.all(Cheapest(query.needle))
   return r
 }
 // on CatalogApi:
-route GET "/products/projections/cheapest" -> Catalog.ListProductByCheapest
+route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQuery
 ```
 == node
 ```ts
-// http/catalogApi-routes.ts — the route's `sort` defaults to "", i.e. the declared order
+// http/catalogApi-routes.ts — the record's fields ride the query string beside the paging
+// controls; the route's `sort` defaults to "", i.e. the declared order
 request: { query: z.object({ needle: z.string(), page: …, pageSize: …, sort: z.string().default(""), dir: z.string().default("asc") }) },
 …
+const __query = httpCtx.req.valid("query");
+const query = { needle: __query.needle };
 if (!(currentUser.role === "staff")) throw new ForbiddenError("Forbidden: Staff()");
 const products = new ProductRepository(db, events);
-const result = await products.pageCheapest(needle, query.page, query.pageSize, query.sort, query.dir);
+const result = await products.pageCheapest(query.needle, __query.page, __query.pageSize, __query.sort, __query.dir);
 
 // db/repositories/product-repository.ts — a whitelisted `sort` wins, else the declared terms + `id`
 const orderBy = Object.hasOwn(sortColumns, sort)
@@ -490,7 +495,7 @@ const orderBy = Object.hasOwn(sortColumns, sort)
 ```
 ::: end
 
-`scaffoldApi(of: <Subdomain>)` and `scaffoldPagedApi(of: <Criterion | Retrieval>)` are the matching **`api`-target** macros — they emit the `route`s (POST for writes, GET for reads; `/projections/<read>` for the paged one) that bind to those handlers. `scaffoldApi`'s routes `send` each handler's record (`route POST "/products/{id}/rename" send Catalog.RenameProductCommand`); `scaffoldPagedApi`'s name the handler:
+`scaffoldApi(of: <Subdomain>)` and `scaffoldPagedApi(of: <Criterion | Retrieval>)` are the matching **`api`-target** macros — they emit the `route`s (POST for writes, GET for reads; `/projections/<read>` for the paged one) that bind to those handlers. Both `send` each handler's record (`route POST "/products/{id}/rename" send Catalog.RenameProductCommand`, `route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQuery`):
 
 ```ddd
 subdomain Sales {
