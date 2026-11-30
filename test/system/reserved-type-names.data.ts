@@ -685,6 +685,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "S3Presigner",
     "S3Resources",
     "SQLRestriction",
+    "SavePreconditionException",
     "Scheduled",
     "ScheduledExecutorService",
     "Schema",

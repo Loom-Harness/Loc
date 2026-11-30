@@ -342,6 +342,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "compilePack refuses a shellFiles key with no template (pack-defects.ts kind shellfile-not-emitted) before a LoadedPack exists, and phase ⑦ reports the same defect.",
   },
 
+  "src/generator/_persistence/save-precondition-sql.ts#refusal": {
+    guardedBy: ["loom.save-precondition-expr-invalid"],
+    note: "A save-time precondition's predicate reads only `persisted.<field>` and the writer's own fields, each a field of the aggregate it guards (src/ir/validate/checks/save-precondition-checks.ts).",
+  },
   "src/generator/_stmt/target.ts#renderStmt": {
     invariant: "Exhaustive `never` default over StmtIR kinds. (src/generator/_stmt/target.ts:221)",
   },
@@ -670,10 +674,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive switch over the closed authz-filter union; the default is a compile-time never. (src/generator/dotnet/render-expr.ts:488-490 (`const _exhaustive: never`))",
   },
 
-  "src/generator/dotnet/save-precondition-sql.ts#refusal": {
-    guardedBy: ["loom.save-precondition-expr-invalid"],
-    note: "A save-time precondition's predicate reads only `persisted.<field>` and the writer's own fields, each a field of the aggregate it guards (src/ir/validate/checks/save-precondition-checks.ts).",
-  },
   "src/generator/dotnet/workflow-emit.ts#historyLet": {
     guardedBy: ["loom.history-read-placement"],
     note: "Only the explicit-handler path passes the history query type, and a history read outside a queryHandler body is refused.",
@@ -1522,10 +1522,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",
   },
 
-  "src/generator/typescript/save-precondition-sql.ts#refusal": {
-    guardedBy: ["loom.save-precondition-expr-invalid"],
-    note: "A save-time precondition's predicate reads only `persisted.<field>` and the writer's own fields, each a field of the aggregate it guards (src/ir/validate/checks/save-precondition-checks.ts).",
-  },
   "src/generator/vue/from-contract.ts#generateVueFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
     note: "A vue deployable without ui:/hosts: is rejected (verified: parse reports the error).",

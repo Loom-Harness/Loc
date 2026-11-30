@@ -41,6 +41,11 @@ import { renderJpqlWhere } from "../render-jpql.js";
 import { sqlRestrictionIdent } from "../sql-ident.js";
 import { renderJavaCacheEvict } from "./by-id-cache.js";
 import { JAVA_FIND_ABSENCE_THROW, javaNotFoundThrow } from "./common.js";
+import {
+  guardHelperLines,
+  guardMethodLines,
+  takesExpectedVersion,
+} from "./jpa-save-precondition.js";
 import { ADMIT_METHOD, hasAdmittedReferences, refAdmissionMethod } from "./ref-admission.js";
 
 const N = DOMAIN_NAMES.java;
@@ -134,6 +139,9 @@ export interface JavaRepoCtx {
   /** The schema the aggregate's table lives in (binding-resolved), for the
    *  native version-counter SQL; absent for the default schema. */
   schema?: string;
+  /** Enums whose Java constants are mangled; the guarded write binds their
+   *  stored spelling through the codec. */
+  mangledEnums?: ReadonlySet<string>;
   /** The aggregate pool, to resolve a TPH concrete's shared table + `kind`. */
   pool?: AggPool;
   /** The context's payloads — the declared `<Agg>Response` record the in-memory
@@ -573,6 +581,13 @@ export function renderJavaRepositoryInterface(
     `@org.jmolecules.ddd.annotation.Repository`,
     `public interface ${agg.name}Repository {`,
     `    ${javaProjectRef(agg.name)} save(${javaProjectRef(agg.name)} aggregate);`,
+    // A write guarded by a `token` the client echoes takes it as `If-Match`.
+    ...(takesExpectedVersion(agg)
+      ? [
+          ``,
+          `    ${javaProjectRef(agg.name)} save(${javaProjectRef(agg.name)} aggregate, Integer expectedVersion);`,
+        ]
+      : []),
     ``,
     `    Optional<${javaProjectRef(agg.name)}> findById(${idClass} id);`,
     ``,
@@ -588,6 +603,9 @@ export function renderJavaRepositoryInterface(
       ? `    ${pagedRef(ctx.basePkg)}<${javaProjectRef(agg.name)}> findAllPaged(int page, int pageSize, String sort, String dir);\n`
       : null,
     `    void delete(${javaProjectRef(agg.name)} aggregate);`,
+    ...(takesExpectedVersion(agg)
+      ? [``, `    void delete(${javaProjectRef(agg.name)} aggregate, Integer expectedVersion);`]
+      : []),
     // Drop a loaded aggregate's unsaved changes, so no later flush writes them.
     // A store that writes only on `save` has nothing to drop, hence the no-op
     // default; the JPA impl detaches the managed entity.
@@ -795,6 +813,14 @@ export function renderJavaRepositoryImpl(
   const provenance = !!ctx.provenance;
   const versioned = rowVersionGuarded(agg);
   const versionField = ROW_VERSION_FIELD;
+  // Save-time preconditions: a lock-and-check statement per guarded write, run
+  // in the write's own transaction ahead of the flush.
+  const guardCtx = { schema: ctx.schema, pool: ctx.pool, mangledEnums: ctx.mangledEnums };
+  const guardUpdate = guardMethodLines(agg, "update", guardCtx);
+  const guardDelete = guardMethodLines(agg, "delete", guardCtx);
+  const guarded = guardUpdate.length > 0 || guardDelete.length > 0;
+  const takesToken = takesExpectedVersion(agg);
+  const expectedArg = takesToken ? "expectedVersion" : "null";
   // Selective bypass: a find / retrieval read that `ignoring`s a capability
   // runs with that capability's Hibernate named filters DISABLED — tenancy's
   // included.  The impl wraps the delegate body with
@@ -802,7 +828,7 @@ export function renderJavaRepositoryImpl(
   // `@SQLRestriction` are untouched.
   const bypassFilters = ctx.bypassFilters ?? new Map<string, readonly string[]>();
   // `discard` detaches through the EntityManager.
-  let needsEntityManager = !!ctx.discards;
+  let needsEntityManager = !!ctx.discards || guarded;
   const wrapBypass = (bypass: FilterBypass | undefined, body: string[]): string[] => {
     const caps = bypassedFilterNames(bypassFilters, bypass);
     if (caps.length === 0) return body;
@@ -992,6 +1018,7 @@ export function renderJavaRepositoryImpl(
     `import ${ctx.basePkg}.config.CatalogLog;`,
     ctx.cache ? `import ${ctx.basePkg}.config.ByIdCaches;` : null,
     `import ${ctx.basePkg}.domain.common.AggregateNotFoundException;`,
+    guarded ? `import ${ctx.basePkg}.domain.common.SavePreconditionException;` : null,
     `import ${ctx.basePkg}.domain.ids.*;`,
     `import ${ctx.basePkg}.domain.enums.*;`,
     ``,
@@ -1008,11 +1035,23 @@ export function renderJavaRepositoryImpl(
     ...ctorAssigns,
     `    }`,
     ``,
-    provenance || versioned ? `    @${TRANSACTIONAL}` : null,
+    ...(takesToken
+      ? [
+          `    @Override`,
+          `    public ${javaRef(ctx.entityPkg, agg.name)} save(${javaProjectRef(agg.name)} aggregate) {`,
+          `        return save(aggregate, null);`,
+          `    }`,
+          ``,
+        ]
+      : []),
+    provenance || versioned || guardUpdate.length > 0 ? `    @${TRANSACTIONAL}` : null,
     `    @Override`,
-    `    public ${javaRef(ctx.entityPkg, agg.name)} save(${javaProjectRef(agg.name)} aggregate) {`,
+    `    public ${javaRef(ctx.entityPkg, agg.name)} save(${javaProjectRef(agg.name)} aggregate${takesToken ? ", Integer expectedVersion" : ""}) {`,
     // Reference admission runs first, so a refused reference leaves the row unwritten.
     admitsReferences ? `        ${ADMIT_METHOD}(aggregate);` : null,
+    // The guard reads the stored row and the writer's values before anything is
+    // flushed, so before a persist-time stamp runs.
+    guardUpdate.length > 0 ? `        _guardUpdate(aggregate, ${expectedArg});` : null,
     // Optimistic concurrency (`versioned`): the counter is COMMAND-driven, not
     // Hibernate-dirtiness-driven (RS-20).  Every persisted command bumps it
     // exactly once — including one that only mutates a contained child, and one
@@ -1142,11 +1181,23 @@ export function renderJavaRepositoryImpl(
           ``,
         ]
       : []),
+    ...(takesToken
+      ? [
+          `    @Override`,
+          `    public void delete(${javaProjectRef(agg.name)} aggregate) {`,
+          `        delete(aggregate, null);`,
+          `    }`,
+          ``,
+        ]
+      : []),
+    guardDelete.length > 0 ? `    @${TRANSACTIONAL}` : null,
     `    @Override`,
-    `    public void delete(${javaProjectRef(agg.name)} aggregate) {`,
+    `    public void delete(${javaProjectRef(agg.name)} aggregate${takesToken ? ", Integer expectedVersion" : ""}) {`,
+    guardDelete.length > 0 ? `        _guardDelete(aggregate, ${expectedArg});` : null,
     `        jpa.delete(aggregate);`,
     ctx.cache ? renderJavaCacheEvict(ctx.cache, "delete", "aggregate.id().value()") : null,
     `    }`,
+    ...(guarded ? [``, ...guardHelperLines(), ...guardUpdate, ...guardDelete] : []),
     // A managed entity is flushed at commit whether or not it was saved, so a
     // dropped change must leave the persistence context.
     ...(ctx.discards

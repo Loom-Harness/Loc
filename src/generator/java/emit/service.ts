@@ -4,6 +4,7 @@ import {
   destroyVersionCheck,
   operationVersionCheck,
   readsIfMatch,
+  type VersionCheck,
 } from "../../../ir/enrich/version-check.js";
 import { createInputFields, isRequiredCreateInput } from "../../../ir/enrich/wire-projection.js";
 import {
@@ -562,10 +563,19 @@ export function renderJavaService(
   // byte-identical.
   const ifMatchParam = (op: OperationIR): string =>
     readsIfMatch(operationVersionCheck(agg, op)) ? ", Integer ifMatch" : "";
+  // A save-time precondition compares the client's tag against the stored row
+  // inside the guarded write itself, so the tag is handed to the repository
+  // instead of being compared with the loaded handle here.
+  const tokenCompared = (check: VersionCheck): boolean =>
+    readsIfMatch(check) && check.checksVersion !== "none" && check.guard === "save-precondition";
   const ifMatchGuardFor = (op: OperationIR): string | null =>
-    readsIfMatch(operationVersionCheck(agg, op))
+    readsIfMatch(operationVersionCheck(agg, op)) && !tokenCompared(operationVersionCheck(agg, op))
       ? `        if (ifMatch != null && aggregate.${ROW_VERSION_FIELD}() != ifMatch) throw new ${javaRef("org.springframework.orm", "ObjectOptimisticLockingFailureException")}(${javaProjectRef(agg.name)}.class, id.value());`
       : null;
+  const saveCall = (op: OperationIR): string =>
+    tokenCompared(operationVersionCheck(agg, op))
+      ? "repository.save(aggregate, ifMatch);"
+      : "repository.save(aggregate);";
   const unionReturnNames = new Set<string>();
   const opLines = agg.operations
     .filter((op) => op.visibility === "public")
@@ -638,7 +648,7 @@ export function renderJavaService(
           ifMatchGuardFor(op),
           whenGateLine(op, opLocals),
           `        aggregate.${DOMAIN_NAMES.java.op(op.name)}(${args});`,
-          `        repository.save(aggregate);`,
+          `        ${saveCall(op)}`,
           `        publishEvents(aggregate);`,
           `    }`,
           ``,
@@ -698,7 +708,7 @@ export function renderJavaService(
           ? `        var result = aggregate.${DOMAIN_NAMES.java.op(op.name)}(${args});`
           : `        aggregate.${DOMAIN_NAMES.java.op(op.name)}(${args});`,
         ...errorGuard,
-        `        repository.save(aggregate);`,
+        `        ${saveCall(op)}`,
         audited ? `        var __after = ${agg.name}Response.from(aggregate);` : null,
         audited ? `        auditRecords.save(new AuditRecord(` : null,
         audited ? `            ${J.UUID}.randomUUID().toString(),` : null,
@@ -770,7 +780,7 @@ export function renderJavaService(
           ),
           // The row's `If-Match` precondition, like a named operation's: a stale
           // tag raises the exception the repository's guarded save raises (409).
-          ...(destroyReadsIfMatch
+          ...(destroyReadsIfMatch && !tokenCompared(destroyVersionCheck(agg))
             ? [
                 `        if (ifMatch != null && aggregate.${ROW_VERSION_FIELD}() != ifMatch) throw new ${javaRef("org.springframework.orm", "ObjectOptimisticLockingFailureException")}(${javaProjectRef(agg.name)}.class, id.value());`,
               ]
@@ -795,7 +805,9 @@ export function renderJavaService(
                 `        CatalogLog.event(${javaLogEvent("auditRecorded")}, "action", "destroy", "target", ${JSON.stringify(agg.name)}, "actor", RequestContext.actorId());`,
               ]
             : []),
-          `        repository.delete(aggregate);`,
+          tokenCompared(destroyVersionCheck(agg))
+            ? `        repository.delete(aggregate, ifMatch);`
+            : `        repository.delete(aggregate);`,
           `    }`,
           ``,
         ]

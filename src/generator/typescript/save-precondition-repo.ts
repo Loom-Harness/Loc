@@ -3,10 +3,10 @@
 // of an existence probe; the shape — the writer's token, the zero-rows
 // failure, which error — is one answer here.
 
-import { savePreconditionsOf, savePreconditionTokenField } from "../../ir/plan/index.js";
+import { savePreconditionTokenField } from "../../ir/plan/index.js";
 import type { SaveWrite } from "../../ir/plan/save-preconditions.js";
 import type { AggregateIR } from "../../ir/types/loom-ir.js";
-import { SAVE_PRECONDITION_DEFAULT_ERROR } from "../../util/save-precondition.js";
+import { saveFailureSteps } from "../_persistence/save-precondition-sql.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import type { SavePreconditionHost, SavePreconditionSql } from "./save-precondition-sql.js";
 import { savePreconditionSql, savePreconditionWriterFields } from "./save-precondition-sql.js";
@@ -55,11 +55,9 @@ export function deleteReadsWriter(agg: AggregateIR): boolean {
   return savePreconditionWriterFields(agg, "delete").length > 0;
 }
 
-/** The lines raised when a guarded write matched no row.  One declared error
- *  throws directly; several probe each precondition against the stored row, in
- *  declaration order, and raise the first that no longer holds (the last when
- *  each holds alone — a concurrent change raced the write).  `holds` spells
- *  `await`-ing an existence probe of one precondition's SQL. */
+/** The lines raised when a guarded write matched no row, one `if (!holds)`
+ *  probe per `saveFailureSteps` step.  `holds` spells `await`-ing an existence
+ *  probe of one precondition's SQL. */
 export function failureLines(
   agg: AggregateIR,
   write: SaveWrite,
@@ -68,18 +66,11 @@ export function failureLines(
   host: Omit<SavePreconditionHost, "token">,
   holds: (guard: SavePreconditionSql) => string,
 ): string[] {
-  const preconditions = savePreconditionsOf(agg, write);
   const raise = (error: string) =>
     `throw new ${T.SavePreconditionError}(${JSON.stringify(error)}, ${JSON.stringify(agg.name)}, ${idExpr});`;
-  const errors = [...new Set(preconditions.map((p) => p.error))];
-  if (errors.length <= 1)
-    return [`${indent}${raise(errors[0] ?? SAVE_PRECONDITION_DEFAULT_ERROR)}`];
-  const out: string[] = [];
-  for (const p of preconditions.slice(0, -1)) {
-    const guard = savePreconditionSql(agg, write, { ...host, token: EXPECTED_LOCAL }, p);
-    if (!guard) continue;
-    out.push(`${indent}if (!(${holds(guard)})) ${raise(p.error)}`);
-  }
-  out.push(`${indent}${raise(preconditions.at(-1)!.error)}`);
-  return out;
+  return saveFailureSteps(agg, write).map((step) => {
+    if (!step.probe) return `${indent}${raise(step.error)}`;
+    const guard = savePreconditionSql(agg, write, { ...host, token: EXPECTED_LOCAL }, step.probe);
+    return `${indent}if (!(${holds(guard!)})) ${raise(step.error)}`;
+  });
 }

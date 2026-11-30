@@ -15,64 +15,48 @@
 //     the client's `If-Match` echo, falling back to the loaded value.
 //
 // One predicate, two spellings: a Drizzle `sql` template and a MikroORM
-// `raw()` fragment.
+// `raw()` fragment.  The shared decisions are
+// `src/generator/_persistence/save-precondition-sql.ts`; this module is the
+// TypeScript leaf of them.
 
-import { savePreconditionsOf, savePreconditionTokenField } from "../../ir/plan/index.js";
 import type { SaveWrite } from "../../ir/plan/save-preconditions.js";
-import type {
-  AggregateIR,
-  ExprIR,
-  FieldIR,
-  SavePreconditionIR,
-  TypeIR,
-} from "../../ir/types/loom-ir.js";
-import { walkExprDeep } from "../../ir/util/walk.js";
+import type { AggregateIR, FieldIR, SavePreconditionIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { snake } from "../../util/naming.js";
+import {
+  type SavePreconditionHost,
+  type SavePreconditionLeaves,
+  type SavePreconditionSql,
+  savePreconditionSql as sharedSql,
+  spellBinds,
+  spellBindsWithText,
+} from "../_persistence/save-precondition-sql.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { qIdent } from "../sql-pg.js";
-import { renderSqlScalarExpr } from "../sql-pg-expr.js";
+
+export {
+  type SavePreconditionHost,
+  type SavePreconditionSql,
+  savePreconditionErrors,
+  savePreconditionWriterFields,
+} from "../_persistence/save-precondition-sql.js";
 
 const N = DOMAIN_NAMES.ts;
-
-/** Marks one bound value in the rendered SQL until a spelling replaces it. */
-const BIND = "\u0000";
-
-/** A predicate rendered to SQL text with `BIND`-delimited bound values. */
-export interface SavePreconditionSql {
-  sql: string;
-  /** The TypeScript expression of each bound value, in order of appearance. */
-  binds: string[];
-}
-
-/** How the host names the pieces of a guarded write. */
-export interface SavePreconditionHost {
-  /** The SQL spelling of a stored column read of `field` (`persisted.<field>`). */
-  stored(field: FieldIR): string;
-  /** The expression naming the writer's instance (`aggregate`, `writer`). */
-  writer: string;
-  /** The local holding the token field's writer value (`expected`). */
-  token: string;
-}
 
 /** The scalar a field's writer value binds as: money / decimal columns are
  *  `numeric`, which the drivers take as text; every other scalar (a datetime
  *  included, a `Date` the driver serialises) binds as itself. */
-function writerBind(f: FieldIR, access: string): string {
-  const t: TypeIR = f.type.kind === "optional" ? f.type.inner : f.type;
-  const optional = f.type.kind === "optional" || f.optional === true;
-  if (t.kind === "primitive" && (t.name === "money" || t.name === "decimal")) {
-    return optional ? `(${access} == null ? null : String(${access}))` : `String(${access})`;
-  }
-  return access;
-}
-
-/** The distinct errors the preconditions of `write` answer, in declaration order. */
-export function savePreconditionErrors(
-  agg: Pick<AggregateIR, "savePreconditions">,
-  write: SaveWrite,
-): string[] {
-  return [...new Set(savePreconditionsOf(agg, write).map((p) => p.error))];
-}
+const LEAVES: SavePreconditionLeaves = {
+  prop: (name) => N.prop(name),
+  stringBind: (value) => JSON.stringify(value),
+  writerBind(f: FieldIR, access: string): string {
+    const t: TypeIR = f.type.kind === "optional" ? f.type.inner : f.type;
+    const optional = f.type.kind === "optional" || f.optional === true;
+    if (t.kind === "primitive" && (t.name === "money" || t.name === "decimal")) {
+      return optional ? `(${access} == null ? null : String(${access}))` : `String(${access})`;
+    }
+    return access;
+  },
+};
 
 /** The `snake_case` column of a root scalar field (relational and embedded
  *  saving shapes). */
@@ -105,46 +89,6 @@ export function storedDocumentField(field: FieldIR): string {
   return read;
 }
 
-/** Render one precondition's predicate against `host`. */
-function renderPredicate(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
-  predicate: ExprIR,
-  host: SavePreconditionHost,
-  binds: string[],
-): string {
-  const tokenName = savePreconditionTokenField(agg)?.name;
-  const bind = (expr: string): string => {
-    binds.push(expr);
-    return `${BIND}${binds.length - 1}${BIND}`;
-  };
-  const writerOf = (name: string): string => {
-    const field = agg.fields.find((f) => f.name === name);
-    if (!field) return refusal(name);
-    const access = name === tokenName ? host.token : `${host.writer}.${N.prop(name)}`;
-    return bind(writerBind(field, access));
-  };
-  const storedOf = (name: string): string => {
-    const field = agg.fields.find((f) => f.name === name);
-    return field ? host.stored(field) : refusal(name);
-  };
-  return renderSqlScalarExpr(predicate, {
-    columnFor: (name) => snake(name),
-    read(e) {
-      if (e.kind === "literal" && e.lit === "string") return bind(JSON.stringify(e.value));
-      if (e.kind === "member" && e.receiver.kind === "ref" && e.receiver.refKind === "persisted") {
-        return storedOf(e.member);
-      }
-      if (e.kind === "member" && e.receiver.kind === "this") return writerOf(e.member);
-      if (e.kind === "ref" && e.refKind === "this-prop") return writerOf(e.name);
-      return undefined;
-    },
-  });
-}
-
-function refusal(name: string): never {
-  throw new Error(`save-time precondition reads '${name}', which is not a field of the aggregate`);
-}
-
 /** The predicate guarding `write` on `agg`: every precondition AND-ed, or null
  *  when the write is unguarded.  `only` renders one precondition alone. */
 export function savePreconditionSql(
@@ -153,11 +97,7 @@ export function savePreconditionSql(
   host: SavePreconditionHost,
   only?: SavePreconditionIR,
 ): SavePreconditionSql | null {
-  const preconditions = only ? [only] : savePreconditionsOf(agg, write);
-  if (preconditions.length === 0) return null;
-  const binds: string[] = [];
-  const parts = preconditions.map((p) => renderPredicate(agg, p.predicate, host, binds));
-  return { sql: parts.length === 1 ? parts[0]! : `(${parts.join(" AND ")})`, binds };
+  return sharedSql(agg, write, host, LEAVES, only);
 }
 
 /** Escape SQL text for the inside of a JavaScript template literal. */
@@ -167,44 +107,16 @@ function templateText(text: string): string {
 
 /** The Drizzle spelling: a `sql` template, each bound value interpolated. */
 export function drizzlePrecondition(g: SavePreconditionSql): string {
-  const body = g.sql
-    .split(BIND)
-    .map((piece, i) => (i % 2 === 1 ? `\${${g.binds[Number(piece)]}}` : templateText(piece)))
-    .join("");
+  const body = spellBindsWithText(g, (i) => `\${${g.binds[i]}}`, templateText);
   return `sql\`${body}\``;
 }
 
 /** The MikroORM spelling: a `raw()` FilterQuery key with `?` placeholders. */
 export function mikroPrecondition(g: SavePreconditionSql): string {
   const order: string[] = [];
-  const text = g.sql
-    .split(BIND)
-    .map((piece, i) => {
-      if (i % 2 === 0) return piece;
-      order.push(g.binds[Number(piece)]!);
-      return "?";
-    })
-    .join("");
+  const text = spellBinds(g, (i) => {
+    order.push(g.binds[i]!);
+    return "?";
+  });
   return `[raw(${JSON.stringify(text)}, [${order.join(", ")}])]: []`;
-}
-
-/** The fields whose WRITER value the preconditions of `write` read (a bare
- *  field or `this.<field>`), in first-read order. */
-export function savePreconditionWriterFields(
-  agg: Pick<AggregateIR, "savePreconditions">,
-  write: SaveWrite,
-): string[] {
-  const out: string[] = [];
-  for (const p of savePreconditionsOf(agg, write)) {
-    walkExprDeep(p.predicate, (e) => {
-      const name =
-        e.kind === "member" && e.receiver.kind === "this"
-          ? e.member
-          : e.kind === "ref" && e.refKind === "this-prop"
-            ? e.name
-            : undefined;
-      if (name !== undefined && !out.includes(name)) out.push(name);
-    });
-  }
-  return out;
 }

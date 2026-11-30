@@ -1,19 +1,14 @@
 {
-  "//": "Node and .NET (EF Core and Dapper) render the guarded UPDATE / DELETE; every other backend refuses a save-time precondition at generate, so each of its legs boots the case as a tracked expected failure until it renders it.",
+  "//": "Node, .NET (EF Core and Dapper) and Java (JPA) render the guarded UPDATE / DELETE; the Python and Elixir backends refuse a save-time precondition at generate, so each of their legs boots the case as a tracked expected failure until it renders it.",
   "title": "a save-time `precondition onUpdate|onDelete persisted.<field> … else <Error>` — the store checks the predicate atomically with the write, and a write that matches no row answers the declared error",
   "doc": "language",
   "backends": [
     "node",
-    "dotnet"
+    "dotnet",
+    "java"
   ],
   "behavioural": {
     "xfail": {
-      "java": {
-        "issue": "#6704",
-        "expect": "error",
-        "match": "loom\\.target-unsupported .*save-time precondition",
-        "reason": "the Java persistence adapter does not render the guarded UPDATE / DELETE yet"
-      },
       "python": {
         "issue": "#6704",
         "expect": "error",
