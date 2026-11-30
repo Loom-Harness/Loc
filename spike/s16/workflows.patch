@@ -1,0 +1,85 @@
+--- workflows.generated.ts	2026-11-30 19:23:18.619853464 +0000
++++ workflows.edited.ts	2026-11-30 19:23:18.617845149 +0000
+@@ -8,7 +8,7 @@
+ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+ import { requestLog } from "../obs/als";
+ import type * as schema from "../db/schema";
+-import { dispatchCredit, dispatchDebit } from "./ledger-dispatch";
++import { startRun, drive, recover, readInstance, ensureRunTable } from "./runs";
+ 
+ const TransferRequest = z.object({
+   acct: UuidString,
+@@ -81,49 +81,12 @@
+       const acct = Ids.AccountId(body.acct);
+       const n = body.n;
+       const fee = body.fee;
+-      const __undos: { step: string; run: () => Promise<void> }[] = [];
+-      try {
+-      await runStep("Transfer", "first", true, true, async () => {
+-        const __stepEvents1 = deferredDispatcher(events);
+-        await db.transaction(async (__stepTx1) => {
+-          await dispatchCredit(__stepTx1, __stepEvents1, { acct: acct, n: n });
+-        });
+-        await __stepEvents1.flush();
+-      });
+-      __undos.push({ step: "first", run: async () => {
+-        const __undoEvents2 = deferredDispatcher(events);
+-        await db.transaction(async (__undoTx2) => {
+-          await dispatchDebit(__undoTx2, __undoEvents2, { acct: acct, n: n });
+-        });
+-        await __undoEvents2.flush();
+-      } });
+-      await runStep("Transfer", "second", true, true, async () => {
+-        const __stepEvents3 = deferredDispatcher(events);
+-        await db.transaction(async (__stepTx3) => {
+-          await dispatchCredit(__stepTx3, __stepEvents3, { acct: acct, n: 100 });
+-        });
+-        await __stepEvents3.flush();
+-      });
+-      __undos.push({ step: "second", run: async () => {
+-        const __undoEvents4 = deferredDispatcher(events);
+-        await db.transaction(async (__undoTx4) => {
+-          await dispatchDebit(__undoTx4, __undoEvents4, { acct: acct, n: 100 });
+-        });
+-        await __undoEvents4.flush();
+-      } });
+-      await runStep("Transfer", "third", true, true, async () => {
+-        const __stepEvents5 = deferredDispatcher(events);
+-        await db.transaction(async (__stepTx5) => {
+-          await dispatchCredit(__stepTx5, __stepEvents5, { acct: acct, n: fee });
+-        });
+-        await __stepEvents5.flush();
+-      });
+-      } catch (err) {
+-        await runUndos("Transfer", __undos);
+-        throw err;
+-      }
+-      requestLog().info({ event: "workflow_completed", workflow: "Transfer" });
+-      return httpCtx.body(null, 204);
++      // SPIKE: `create` runs in the request under a run row (row 402/406).
++      const runId = await startRun(db, "create", { acct, n, fee });
++      const run = await drive(db, events, runId);
++      httpCtx.header("Location", `/api/workflows/transfer/instances/${runId}`);
++      if (run.status === "done") { requestLog().info({ event: "workflow_completed", workflow: "Transfer" }); return httpCtx.body(null, 202); }
++      return httpCtx.body(JSON.stringify({ type: "about:blank", title: "Unprocessable Entity", status: 422, detail: run.failure.problem.message, code: "problem.domain-floor", step: run.failure.step }), 422, { "content-type": "application/problem+json" });
+     },
+   );
+ 
+@@ -147,5 +110,17 @@
+     return problem(500, "Internal Server Error", "internal", "problem.internal", { requestId: trace_id });
+   });
+ 
++  // SPIKE: a background run, as the relay would start for an `on(e)` handler: 202 at once.
++  app.post("/transfer-bg", async (c) => {
++    const b = await c.req.json();
++    const runId = await startRun(db, "on:Started", { acct: b.acct, n: b.n, fee: b.fee }, b.messageId);
++    setImmediate(() => { drive(db, events, runId).catch((e) => console.error("SPIKE drive", e.message)); });
++    return c.body(null, 202, { Location: `/api/workflows/transfer/instances/${runId}` });
++  });
++  app.get("/transfer/instances/:id", async (c) => {
++    const i = await readInstance(db, c.req.param("id"));
++    return i ? c.json(i) : c.body(null, 404);
++  });
++  void ensureRunTable(db).then(() => { void recover(db, events); setInterval(() => void recover(db, events), 500); });
+   return app;
+ }

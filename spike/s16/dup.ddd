@@ -1,0 +1,28 @@
+system Dup {
+  subdomain Bank {
+    context Ledger {
+      aggregate Account with crudish { bal: int
+        operation credit(n: int) { bal := bal + n } }
+      repository Accounts for Account { }
+      command Credit { acct: Account id, n: int }
+      commandHandler CreditHandler(cmd: Credit) {
+        let a = Accounts.get(cmd.acct)
+        a.credit(cmd.n)
+      }
+      workflow Twice {
+        create(acct: Account id) {
+          send Credit { acct: acct, n: 1 }
+          send Credit { acct: acct, n: 2 }
+          if acct != acct {
+            step each { send Credit { acct: acct, n: 9 } } undo { send Credit { acct: acct, n: 0 } }
+          }
+          step tail { send Credit { acct: acct, n: 3 } } final
+        }
+      }
+    }
+  }
+  api BankApi from Bank
+  storage pg { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: pg }
+  deployable d { platform: node contexts: [Ledger] dataSources: [ledgerState] serves: BankApi port: 4000 }
+}

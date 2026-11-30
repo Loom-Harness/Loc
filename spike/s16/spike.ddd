@@ -1,0 +1,65 @@
+system Spike {
+  subdomain Bank {
+    context Ledger {
+      aggregate Account with crudish {
+        name: string
+        bal: int
+        last: int
+        operation credit(n: int) {
+          precondition n >= 0
+          bal := bal + n
+        }
+        operation debit(n: int) {
+          precondition bal >= n
+          bal := bal - n
+        }
+        operation setLast(v: int) { last := v }
+      }
+      repository Accounts for Account { }
+
+      command Credit { acct: Account id, n: int }
+      commandHandler CreditHandler(cmd: Credit) {
+        let a = Accounts.get(cmd.acct)
+        a.credit(cmd.n)
+      }
+      command Debit { acct: Account id, n: int }
+      commandHandler DebitHandler(cmd: Debit) {
+        let a = Accounts.get(cmd.acct)
+        a.debit(cmd.n)
+      }
+      command SetLast { acct: Account id, v: int }
+      commandHandler SetLastHandler(cmd: SetLast) {
+        let a = Accounts.get(cmd.acct)
+        a.setLast(cmd.v)
+      }
+
+      workflow Transfer {
+        create(acct: Account id, n: int, fee: int) {
+          step first {
+            send Credit { acct: acct, n: n }
+          } undo {
+            send Debit { acct: acct, n: n }
+          }
+          step second {
+            send Credit { acct: acct, n: 100 }
+          } undo {
+            send Debit { acct: acct, n: 100 }
+          }
+          step third {
+            send Credit { acct: acct, n: fee }
+          } final
+        }
+      }
+    }
+  }
+  api BankApi from Bank
+  storage pg { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: BankApi
+    port: 4000
+  }
+}
