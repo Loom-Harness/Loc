@@ -2212,15 +2212,15 @@ export class Elaborator {
     for (const item of ms.sort) {
       let t = element;
       for (const seg of item.path.segments) {
-        const step = {
+        const step: MemberSuffix = {
           $type: "MemberSuffix",
-          $container: seg,
+          $container: ms.$container,
           member: seg.name,
           call: false,
           args: [],
           sorted: false,
           sort: [],
-        } as unknown as MemberSuffix;
+        };
         t = this.afterSuffixInner(t, step, scope);
         this.types.set(seg, t);
       }
