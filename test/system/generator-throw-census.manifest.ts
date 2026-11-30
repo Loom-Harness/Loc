@@ -689,7 +689,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/dotnet/workflow-steps-emit.ts#sendOf": {
     deferred:
       "A workflow `send` whose record's one catcher is a workflow `create` has no request type on .NET; no diagnostic refuses it yet.",
-    mission: "#6231",
+    mission: "#6774",
     reviewUntil: "2026-12-31",
   },
   "src/generator/dotnet/workflow-steps-emit.ts#step": {
@@ -977,7 +977,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/elixir/vanilla/workflow-execution-emit.ts#send": {
     deferred:
       "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no bus entry on Elixir; no diagnostic refuses it yet.",
-    mission: "#6231",
+    mission: "#6774",
     reviewUntil: "2026-12-31",
   },
   "src/generator/elixir/vanilla/workflow-execution-emit.ts#step": {
@@ -1268,7 +1268,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/java/emit/workflow-steps.ts#sentOf": {
     deferred:
       "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no request record on Java; no diagnostic refuses it yet.",
-    mission: "#6231",
+    mission: "#6774",
     reviewUntil: "2026-12-31",
   },
   "src/generator/java/emit/workflow-steps.ts#step": {
@@ -1389,7 +1389,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/python/workflow-steps-emit.ts#sentOf": {
     deferred:
       "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no request record on Python; no diagnostic refuses it yet.",
-    mission: "#6231",
+    mission: "#6774",
     reviewUntil: "2026-12-31",
   },
   "src/generator/python/workflow-steps-emit.ts#step": {
@@ -1697,7 +1697,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/workflow-steps-builder.ts#send": {
     deferred:
       "A workflow `send` whose record's one catcher is a workflow `create` or a paged handler has no `dispatch<Record>` entry on node; no diagnostic refuses it yet.",
-    mission: "#6231",
+    mission: "#6774",
     reviewUntil: "2026-12-31",
   },
   "src/platform/hono/shared/workflow-steps-builder.ts#step": {
