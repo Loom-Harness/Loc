@@ -248,6 +248,16 @@ defmodule ${appModule}.PostCommit do
     end
   end
 
+  @doc "The effects queued so far in the open scope; \`rewind/1\` drops what came after."
+  def mark, do: Process.get(@key)
+
+  @doc "Drop the effects queued since \`mark/0\` returned \`queued\`."
+  def rewind(nil), do: :ok
+  def rewind(queued) do
+    Process.put(@key, queued)
+    :ok
+  end
+
   @doc "The domain-event broadcast on the PubSub events topic (SSE / LiveView), post-commit."
   def broadcast(event) do
     run(fn -> Phoenix.PubSub.broadcast(${appModule}.PubSub, "events", event) end)

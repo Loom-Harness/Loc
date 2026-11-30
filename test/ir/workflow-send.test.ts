@@ -195,8 +195,8 @@ describe("validators", () => {
   const codesFor = async (body: string, opts?: Parameters<typeof model>[1]) =>
     (await load(body, opts)).ir;
 
-  it("accepts a well-formed body on node, .NET and Java; a backend that renders no step refuses it", async () => {
-    for (const platform of ["node", "dotnet", "java"]) {
+  it("accepts a well-formed body on node, .NET, Java and Elixir; a backend that renders no step refuses it", async () => {
+    for (const platform of ["node", "dotnet", "java", "elixir"]) {
       const ok = (await codesFor(BLOCK, { platform })).filter((d) => d.severity === "error");
       expect(ok.map((d) => d.code)).toEqual(["loom.handler-duplicate"]);
     }

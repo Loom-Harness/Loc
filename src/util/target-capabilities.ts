@@ -869,8 +869,8 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
     },
     backend: {
       "stmt:requires@event-sourced-create": SUPPORTED,
-      // No workflow pipeline renders a step or a send to the command bus yet.
-      "stmt:send@workflow-body": refused("workflow-send-unrendered"),
+      // The workflow pipeline dispatches a sent record through the context's bus and commits each step.
+      "stmt:send@workflow-body": SUPPORTED,
       // No Ecto repository renders the guarded UPDATE / DELETE yet.
       "member:precondition@save": refused("save-precondition-unrendered"),
       "effect:mutate-held-row@command-body": SUPPORTED,

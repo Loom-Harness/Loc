@@ -974,6 +974,20 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.workflow-unknown-binding", "loom.workflow-unknown-operation"],
     note: "An op-call whose binding is not an own-context aggregate or whose op does not exist on it is an error (verified: an op-call on a foreign-context factory-let -> loom.workflow-unknown-binding).",
   },
+  "src/generator/elixir/vanilla/workflow-execution-emit.ts#send": {
+    deferred:
+      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no bus entry on Elixir; no diagnostic refuses it yet.",
+    mission: "#6231",
+    reviewUntil: "2026-12-31",
+  },
+  "src/generator/elixir/vanilla/workflow-execution-emit.ts#step": {
+    invariant:
+      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the caller derives the target's plan from that same body.",
+  },
+  "src/generator/elixir/vanilla/workflow-execution-emit.ts#stepRendering": {
+    invariant:
+      "Every body that holds a `send` or `step` is given its step plan by the command, reactor and event-sourced emitters, which compute it from `hasSendOrStep` of that body.",
+  },
   "src/generator/feliz/auth-gate.ts#renderFelizGate": {
     guardedBy: ["loom.ui-gate-expr-unsupported", "loom.page-gate-not-client-evaluable"],
     note: "renderFelizGate is only called on page.requires (feliz/from-contract.ts renderPageView / renderRootView; opActionGate catches); pageGateProblem refuses any ref other than current-user/enum-value for every mounted feliz ui.",

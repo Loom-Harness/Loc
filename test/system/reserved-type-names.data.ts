@@ -1045,6 +1045,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "OpenapiController",
     "Paths",
     "PostCommit",
+    "WorkflowSteps",
     "Pricing",
     "ProjectionsController",
     "Provenance",

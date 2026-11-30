@@ -98,6 +98,8 @@ import {
   emitExplicitHandlers,
   emitExplicitRoutesController,
   routesHaveCheckedParams,
+  sentHandlerNames,
+  sentRecordResolver,
 } from "./explicit-handlers-emit.js";
 import { emitVanillaExternModules } from "./extern-emit.js";
 import { emitVanillaFilesController } from "./files-controller-emit.js";
@@ -131,6 +133,7 @@ import {
   type WorkflowControllerGroup,
 } from "./workflow-execution-emit.js";
 import { emitVanillaWorkflowInstances } from "./workflow-instances-emit.js";
+import { contextsHoldSteps, renderWorkflowStepsModule } from "./workflow-steps.js";
 
 export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): Map<string, string> {
   const { contexts, deployable, sys, sourcemap, pack } = args;
@@ -406,6 +409,13 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   const allProjections: VanillaProjectionRef[] = [];
   const allQueryProjections: VanillaQueryProjectionRef[] = [];
   const workflowGroups: WorkflowControllerGroup[] = [];
+  // Workflow `send`: the handlers a body sends to run inside the sender's
+  // transaction, and the request each send constructs.
+  const sentHandlers = sentHandlerNames(contexts);
+  const sentRecords = sentRecordResolver(appModule, contexts, { deployable, sys });
+  if (contextsHoldSteps(contexts)) {
+    out.set(`lib/${appName}/workflow_steps.ex`, renderWorkflowStepsModule(appModule));
+  }
   // The principal id field name a `currentUser` lifecycle stamp resolves to
   // (`current_user.<idKey>`), defaulting to `id` when no `user {}` block —
   // threaded into `renderStampChanges`.
@@ -501,13 +511,22 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
       resourceModules,
       sys,
       sourcemap,
+      sentRecords,
     );
     apiRoutes.push(...wfExec.routes);
     // Explicit application layer (unfoldable-api-derivation.md A2) — one
     // `<App>.<Ctx>.Handlers.<Name>` module per `commandHandler`/`queryHandler`.
     // The transport bindings (`route ... -> <Ctx>.<Handler>`) ride on the served
     // `Api` and are emitted once after the loop (`emitExplicitRoutesController`).
-    emitExplicitHandlers(appModule, ctx, out, resourceModules, sys, { deployable, sys });
+    emitExplicitHandlers(
+      appModule,
+      ctx,
+      out,
+      resourceModules,
+      sys,
+      { deployable, sys },
+      sentHandlers,
+    );
     // Collect this context's command workflows; the single deployable-level
     // `WorkflowsController` aggregating every hosted context is emitted ONCE
     // after the loop (sibling of `emitVanillaViewsController` — one controller
@@ -554,6 +573,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
       wiredForeignChannels,
       chPlan.receivesDurable,
       cached,
+      sentRecords,
     );
     // First-boot seed data (database-seeding.md, M-T6.37) — one
     // `<Ctx>.Seeds` module per context that declares a `seed` block, run at

@@ -21,7 +21,9 @@ system WorkflowSendSteps {
         bal: int
         last: int
         operation credit(n: int) {
-          precondition n >= 0
+          // Reads the row too, so it is a business rule on every backend (not a
+          // field limit the wire rejects) when a workflow or handler calls it.
+          precondition n >= 0 && bal >= 0
           bal := bal + n
           emit Credited { acct: id, n: n }
         }
