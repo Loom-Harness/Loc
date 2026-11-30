@@ -31,11 +31,7 @@ import { javaProjectRef, javaRef } from "../../_imports/java.js";
 import { numericEncode } from "../../_numeric/target.js";
 import { joinReadFieldNames } from "../../_projection/join-read.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import {
-  bypassedFilterNames,
-  bypassFilterNames,
-  type FilterBypass,
-} from "../capability-filter.js";
+import { bypassedFilterNames, bypassFilterNames, type FilterBypass } from "../capability-filter.js";
 import { javaCalendarDateWire, javaInstantWire, javaMoneyWireZero } from "../codec-spelling.js";
 import {
   javaLocals,
