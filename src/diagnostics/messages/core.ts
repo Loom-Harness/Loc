@@ -345,6 +345,9 @@ export const messages = {
     "Macro emitted a node targeting a destination outside the host's subtree.  " +
     "Macros may only modify their host or its descendants (e.g. a context-level macro " +
     "may invoke an aggregate-level macro against an aggregate inside the context).",
+  "loom.macro-escapes-host#sibling":
+    "Macro emitted a sibling declaration, but only an aggregate inside a context has a place " +
+    "for siblings (its context).",
   "loom.scaffold-aggregate-unserved": (p: { agg: unknown; context: unknown; repo: unknown }) =>
     `scaffoldHandlers/scaffoldApi skip aggregate '${p.agg}' in context '${p.context}': it has no ` +
     `repository, so nothing can load it by id and no handlers or routes are emitted for its ` +
