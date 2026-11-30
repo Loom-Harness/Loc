@@ -62,11 +62,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
     );
     if (builtins.length === 0) return scope;
     const descs = builtins.map((n) =>
-      this.descriptions.createDescription(
-        n,
-        (n as unknown as { name: string }).name,
-        PARSE_LIBRARY_DOCUMENT,
-      ),
+      this.descriptions.createDescription(n, this.nameProvider.getName(n), PARSE_LIBRARY_DOCUMENT),
     );
     return this.createScope(descs, scope);
   }
