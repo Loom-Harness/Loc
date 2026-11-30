@@ -1687,7 +1687,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
 // `User`, so `mask unless` × `persistence: mikroorm` failed `tsc` with TS2304
 // "Cannot find name 'User'" on every saving shape.  The drizzle relational
 // builder has always spelled the rule (`typescript/repository-builder.ts` —
-// `findUsesCurrentUser(...) || aggHasFieldMask(agg)`); MikroORM was cloned
+// `findUsesCurrentUser(...) || aggregateWireMasked(agg)`); MikroORM was cloned
 // before the mask half existed and never picked it up.
 //
 // The crossing is why the pairwise corpus exists: `mask unless` has a fixture,

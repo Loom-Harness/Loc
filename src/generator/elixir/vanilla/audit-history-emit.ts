@@ -28,6 +28,7 @@
 // masking passes can never disagree about who the caller is.
 // ---------------------------------------------------------------------------
 
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -307,7 +308,8 @@ export function renderVanillaHistoryAction(
   principal: boolean,
 ): string {
   const aggPascal = upperFirst(agg.name);
-  const gateUsesUser = !!find.requires && exprUsesCurrentUser(find.requires);
+  const readGate = ladderPredicates(findLadder(find))[0];
+  const gateUsesUser = !!readGate && exprUsesCurrentUser(readGate);
   // Bind `current_user` only when something reads it — an unused binding trips
   // `--warnings-as-errors`.
   const cuBind =
@@ -321,7 +323,7 @@ export function renderVanillaHistoryAction(
       {:error, :not_found} ->
         ProblemDetails.not_found_response(conn, "${aggPascal}", id)
     end`;
-  const requiresGate = effectiveGate(find.requires);
+  const requiresGate = effectiveGate(readGate);
   if (!requiresGate) {
     return `  def history(conn, %{"id" => id}) do
 ${cuBind}${inner}

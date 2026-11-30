@@ -226,6 +226,7 @@ public sealed class DomainEventDeferral : IDisposable
     private readonly DomainEventDeferral? _previous;
     private readonly List<(IDomainEventDispatcher Dispatcher, IDomainEvent Event)> _buffered = new();
     private bool _closed;
+    private bool _joined;
 
     private DomainEventDeferral()
     {
@@ -245,12 +246,33 @@ public sealed class DomainEventDeferral : IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>The innermost open scope's transaction is a caller's, not its own:
+    /// the scope hands what it buffered to the enclosing open scope instead of
+    /// dispatching it, so the events go out when the transaction that owns the
+    /// writes commits.  Set by the unit of work when it joins an open transaction.</summary>
+    public static void MarkJoined()
+    {
+        var scope = _current.Value;
+        while (scope is { _closed: true }) scope = scope._previous;
+        if (scope is not null) scope._joined = true;
+    }
+
     /// <summary>Close the scope and dispatch what it buffered, in raise order.</summary>
     public async Task FlushAsync(CancellationToken cancellationToken = default)
     {
         Close();
         var pending = _buffered.ToArray();
         _buffered.Clear();
+        if (_joined)
+        {
+            var parent = _previous;
+            while (parent is { _closed: true }) parent = parent._previous;
+            if (parent is not null)
+            {
+                parent._buffered.AddRange(pending);
+                return;
+            }
+        }
         foreach (var (dispatcher, ev) in pending) await dispatcher.DispatchAsync(ev, cancellationToken);
     }
 

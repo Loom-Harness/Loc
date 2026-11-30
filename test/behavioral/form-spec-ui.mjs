@@ -14,6 +14,9 @@
 //   part tables      a part's value-object fields are columns of its table.
 //   refusals         a refused action button (422) or delete (403) shows a
 //                    toast; the page stays and no crash banner shows.
+//   payload group    a workflow parameter typed as a payload record renders
+//                    one input per field, recursively, and the run receives
+//                    the record.
 //   navigation       an update stays on the record; a workflow whose start
 //                    answers the created record's id opens it; a fresh form
 //                    shows no error before a touch.
@@ -346,6 +349,55 @@ export async function judgeRefusedButtons(page, origin) {
   if (!after.ok) why.push(`the refused delete removed the lock (GET → ${after.status})`);
   else if ((await after.json()).count !== 1) why.push("the refused bump changed the lock's count");
   return why;
+}
+
+/** The frontends whose scaffolded form renders a payload-typed workflow
+ *  parameter as a field group; the payload-group probe runs on these. */
+export const PAYLOAD_GROUP_FRONTENDS = new Set(["react", "vue", "svelte", "angular"]);
+
+/** The provider name `enrolProvider` stores for {@link ENROL_INPUT}: the
+ *  name, the contact's email and its postal city, each from its own input. */
+export const ENROL_INPUT = {
+  name: "Enrolled",
+  email: "ada@example.org",
+  city: "Lyon",
+};
+export const ENROLLED_NAME = `${ENROL_INPUT.name} <${ENROL_INPUT.email}> ${ENROL_INPUT.city}`;
+
+/** What the provider an `enrolProvider` run created must hold: the run read
+ *  each field of the payload parameter `contact`, nested group included. */
+export function judgeEnrolled(provider) {
+  if (provider?.name === ENROLLED_NAME) return [];
+  return [
+    `a payload-typed workflow parameter did not submit as its record: the provider is named ${JSON.stringify(provider?.name)}, not ${JSON.stringify(ENROLLED_NAME)}`,
+  ];
+}
+
+/** A workflow parameter typed as a payload record is a nested field group: one
+ *  input per field of the record, recursively (the `Postal` value object inside
+ *  `ContactInput`), and the run receives the record the inputs held. */
+export async function judgeWorkflowPayloadGroup(page, origin) {
+  await page.goto(`${origin}/workflows/enrol_provider`);
+  const slug = "workflow-enrol_provider-input";
+  for (const [id, value] of [
+    [`${slug}-name`, ENROL_INPUT.name],
+    [`${slug}-contact-email`, ENROL_INPUT.email],
+    [`${slug}-contact-postal-city`, ENROL_INPUT.city],
+  ]) {
+    const input = await inputOf(page, id).catch(() => undefined);
+    if (!input) return [`the enrol_provider form has no input ${id}: a payload parameter is not a field group`];
+    await input.fill(value);
+  }
+  await page.locator('[data-testid="workflow-enrol_provider-submit"]').first().click();
+  for (let i = 0; i < 30; i++) {
+    const m = /\/providers\/([0-9a-f-]{36})$/.exec(new URL(page.url()).pathname);
+    if (m) {
+      const r = await fetch(`${origin}/api/providers/${m[1]}`);
+      return judgeEnrolled(r.ok ? await r.json() : undefined);
+    }
+    await page.waitForTimeout(500);
+  }
+  return [`the enrol_provider run did not open the provider it created (at ${new URL(page.url()).pathname})`];
 }
 
 /** Add a rider row through the Update dialog, filling only its text inputs: the

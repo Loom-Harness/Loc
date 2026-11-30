@@ -36,11 +36,25 @@ export function routeHandlerName(route: RouteIR, ctx: CommandBusContext): string
  *  none there. */
 export function routeHandler(route: RouteIR, ctx: CommandBusContext): RoutedHandler | undefined {
   const name = routeHandlerName(route, ctx);
-  if (name === undefined) return undefined;
+  return name === undefined ? undefined : declaredHandler(name, ctx);
+}
+
+/** The `commandHandler` / `queryHandler` named `name` in `ctx`. */
+function declaredHandler(name: string, ctx: CommandBusContext): RoutedHandler | undefined {
   const cmd = (ctx.commandHandlers ?? []).find((h) => h.name === name);
   if (cmd) return { handler: cmd, kind: "command" };
   const qry = (ctx.queryHandlers ?? []).find((h) => h.name === name);
   return qry ? { handler: qry, kind: "query" } : undefined;
+}
+
+/** The declared handler a workflow `send` of `record` reaches in `ctx`: the
+ *  one `commandHandler` / `queryHandler` catching the record.  Undefined when
+ *  none does, several do, or a workflow `create` does. */
+export function sentHandler(ctx: CommandBusContext, record: string): RoutedHandler | undefined {
+  const caught = handlerFor(ctx, record);
+  return caught && caught.handler.form !== "workflow-create"
+    ? declaredHandler(caught.handler.name, ctx)
+    : undefined;
 }
 
 /** The context a route dispatches into, among `contexts`, with the handler it

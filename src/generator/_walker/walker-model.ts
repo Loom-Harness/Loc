@@ -333,6 +333,10 @@ export function walkerModelOfContract(
     formSpecEnv: (home) => ({
       enumValues: (name) => enumPool(home).find((e) => e.name === name)?.values,
       valueObjectFields: (name) => findValueObjectInScope(home, name)?.fields,
+      payloadFields: (name) =>
+        w.records
+          .find((r) => r.name === name && r.kind === "payload" && r.context === home.name)
+          ?.fields.map(asField),
       hasDisplay: (aggregate) => aggregates.get(aggregate)?.agg.display === true,
       isPaged: isPagedAll,
     }),

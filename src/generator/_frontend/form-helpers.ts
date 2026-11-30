@@ -6,7 +6,14 @@ import {
 } from "../../ir/util/reachable-types.js";
 import { lowerFirst, plural } from "../../util/naming.js";
 import { type DefaultSeedCtx, renderDefaultSeed } from "./default-seed.js";
-import { type FormFieldSpec, type FormSpec, typeFormText } from "./form-spec.js";
+import {
+  type FormFieldSpec,
+  type FormSpec,
+  type FormSpecEnv,
+  isGroupRecordType,
+  payloadTypeName,
+  typeFormText,
+} from "./form-spec.js";
 
 // ---------------------------------------------------------------------------
 // React form helpers — Mantine input rendering on top of `react-hook-form`,
@@ -33,6 +40,22 @@ import { type FormFieldSpec, type FormSpec, typeFormText } from "./form-spec.js"
 //     calls with dot-paths (`register("price.amount")`).
 // ---------------------------------------------------------------------------
 
+/** Resolves a `payload` record's fields; a record type that is a group in a
+ *  form but is no value object (the form-spec env's `payloadFields`). */
+export type PayloadFieldsOf = FormSpecEnv["payloadFields"];
+
+/** The fields of the record `t` groups in a form — a value object's, or a
+ *  `payload` record's — or `undefined` when `t` is neither. */
+function groupFieldsOf(
+  t: TypeIR,
+  ctx: AnyTypeScope,
+  payloadFields: PayloadFieldsOf | undefined,
+): readonly { name: string; type: TypeIR }[] | undefined {
+  if (t.kind === "valueobject") return findValueObjectInScope(ctx, t.name)?.fields;
+  const payload = payloadTypeName(t);
+  return payload === undefined ? undefined : payloadFields?.(payload);
+}
+
 /** The aggregate an `X id` field picks from: its name, and whether it serves
  *  a `display` an option label reads. */
 export interface PickerTarget {
@@ -56,6 +79,7 @@ export function needsController(
   fields: { type: TypeIR }[],
   ctx: AnyTypeScope,
   aggregatesByName: ReadonlyMap<string, PickerTarget>,
+  payloadFields?: PayloadFieldsOf,
 ): boolean {
   const probe = (t: TypeIR): boolean => {
     const inner = unwrapOpt(t);
@@ -77,11 +101,11 @@ export function needsController(
       const target = aggregatesByName.get(inner.targetName);
       return target?.display === true;
     }
-    if (inner.kind === "valueobject") {
-      // An optional value object's opt-in group is a `<Controller>`.
+    if (isGroupRecordType(inner)) {
+      // An optional group's opt-in is a `<Controller>`.
       if (t.kind === "optional") return true;
-      const vo = findValueObjectInScope(ctx, inner.name);
-      return !!vo && vo.fields.some((f) => probe(f.type));
+      const fields = groupFieldsOf(inner, ctx, payloadFields);
+      return !!fields && fields.some((f) => probe(f.type));
     }
     // An object array's ROWS render each sub-field through the same template
     // the field gets at the top level, so a row needs `Controller` exactly when
@@ -91,9 +115,9 @@ export function needsController(
       const el = unwrapOpt(inner.element);
       // A scalar / enum / reference collection is a `<Controller>`-bound
       // collection input (`form-array-input.ts`).
-      if (el.kind !== "valueobject") return true;
-      const vo = findValueObjectInScope(ctx, el.name);
-      return !!vo && vo.fields.some((f) => probe(f.type));
+      if (!isGroupRecordType(el)) return true;
+      const fields = groupFieldsOf(el, ctx, payloadFields);
+      return !!fields && fields.some((f) => probe(f.type));
     }
     return false;
   };
@@ -108,6 +132,7 @@ export function idTargetsInFields<A extends PickerTarget>(
   fields: { type: TypeIR }[],
   ctx: AnyTypeScope,
   aggregatesByName: ReadonlyMap<string, A>,
+  payloadFields?: PayloadFieldsOf,
 ): A[] {
   const seen = new Set<string>();
   const out: A[] = [];
@@ -120,9 +145,9 @@ export function idTargetsInFields<A extends PickerTarget>(
       if (agg) out.push(agg);
       return;
     }
-    if (inner.kind === "valueobject") {
-      const vo = findValueObjectInScope(ctx, inner.name);
-      if (vo) for (const f of vo.fields) visit(f.type);
+    if (isGroupRecordType(inner)) {
+      const fields = groupFieldsOf(inner, ctx, payloadFields);
+      if (fields) for (const f of fields) visit(f.type);
       return;
     }
     if (inner.kind === "array") visit(inner.element);
@@ -151,9 +176,10 @@ export function initialValuesTs(
    *  `FormPrefill.client` fields), by name: each takes the field's zero, its
    *  value when there is nothing to compute. */
   clientSeeds: ReadonlyMap<string, (zero: string) => string> = new Map(),
+  payloadFields?: PayloadFieldsOf,
 ): string {
   const entries = fields.map((f) => {
-    const zero = initialValueTs(f.type, ctx, f.optional);
+    const zero = initialValueTs(f.type, ctx, f.optional, payloadFields);
     const atOpen = clientSeeds.get(f.name);
     if (atOpen) return `${f.name}: ${atOpen(zero)}`;
     // A declared default (`field: T = <expr>`) seeds the input when the
@@ -172,14 +198,19 @@ export function initialValuesTs(
  * form opens on the current values; otherwise a field seeds from its declared
  * default when the client can evaluate it, else its kind's zero.
  */
-export function formSeedTs(spec: FormSpec, ctx: AnyTypeScope, seedCtx: DefaultSeedCtx): string {
+export function formSeedTs(
+  spec: FormSpec,
+  ctx: AnyTypeScope,
+  seedCtx: DefaultSeedCtx,
+  payloadFields?: PayloadFieldsOf,
+): string {
   const entries = spec.fields.map((f) => {
     const fromRecord =
       seedCtx.recordVar !== undefined && f.prefill.from === "record"
-        ? recordSeedTs(f, seedCtx.recordVar, ctx)
+        ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields)
         : null;
     const seed = fromRecord ?? (f.default ? renderDefaultSeed(f.default, seedCtx) : null);
-    return `${f.name}: ${seed ?? zeroSeedTs(f) ?? (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false))}`;
+    return `${f.name}: ${seed ?? zeroSeedTs(f) ?? (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false, payloadFields))}`;
   });
   return `{ ${entries.join(", ")} }`;
 }
@@ -217,7 +248,12 @@ function parsedTextBlank(f: FormFieldSpec): boolean {
  *  the `datetime-local` input's `YYYY-MM-DDTHH:mm`.  An absent optional value
  *  seeds the kind's empty input — `""` for the text-like kinds (the request
  *  schema reads an empty optional input as `null`), the zero otherwise. */
-function recordSeedTs(f: FormFieldSpec, recordVar: string, ctx: AnyTypeScope): string {
+function recordSeedTs(
+  f: FormFieldSpec,
+  recordVar: string,
+  ctx: AnyTypeScope,
+  payloadFields?: PayloadFieldsOf,
+): string {
   const carrier = f.prefill.from === "record" && f.prefill.carrier ? ".value" : "";
   const read = `${recordVar}.${f.name}${carrier}`;
   const textLike =
@@ -242,14 +278,24 @@ function recordSeedTs(f: FormFieldSpec, recordVar: string, ctx: AnyTypeScope): s
   if (f.kind === "optionalValueObject") return `${read} ? { ...${read} } : null`;
   if (!f.optional) return read;
   if (textLike) return `${read} ?? ""`;
-  return `${read} ?? ${initialValueTs(f.type, ctx, false)}`;
+  return `${read} ?? ${initialValueTs(f.type, ctx, false, payloadFields)}`;
 }
 
-export function initialValueTs(t: TypeIR, ctx: AnyTypeScope, optional: boolean): string {
+export function initialValueTs(
+  t: TypeIR,
+  ctx: AnyTypeScope,
+  optional: boolean,
+  payloadFields?: PayloadFieldsOf,
+): string {
   const inner = unwrapOpt(t);
   // An optional value object starts absent: its form group is opt-in
   // (`form-optional-group.ts`), and a zero object would fail its invariants.
-  if ((optional || t.kind === "optional") && inner.kind === "valueobject") return "null";
+  if (
+    (optional || t.kind === "optional") &&
+    (inner.kind === "valueobject" || groupFieldsOf(inner, ctx, payloadFields))
+  ) {
+    return "null";
+  }
   // An optional number or money input starts blank: it holds text, and its
   // request schema reads the blank as `null` (P-UI-6).
   if ((optional || t !== inner) && typeFormText(t) !== undefined) {
@@ -287,11 +333,11 @@ export function initialValueTs(t: TypeIR, ctx: AnyTypeScope, optional: boolean):
     const en = enumPool(ctx).find((e) => e.name === inner.name);
     return en ? JSON.stringify(en.values[0]) : `""`;
   }
-  if (inner.kind === "valueobject") {
-    const vo = findValueObjectInScope(ctx, inner.name);
-    if (!vo) return "{}";
-    const inner2 = vo.fields
-      .map((vf) => `${vf.name}: ${initialValueTs(vf.type, ctx, false)}`)
+  if (isGroupRecordType(inner)) {
+    const fields = groupFieldsOf(inner, ctx, payloadFields);
+    if (!fields) return inner.kind === "entity" ? `""` : "{}";
+    const inner2 = fields
+      .map((vf) => `${vf.name}: ${initialValueTs(vf.type, ctx, false, payloadFields)}`)
       .join(", ");
     return `{ ${inner2} }`;
   }

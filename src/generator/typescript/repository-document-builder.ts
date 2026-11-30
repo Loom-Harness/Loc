@@ -1,4 +1,5 @@
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
@@ -40,7 +41,7 @@ import {
 } from "./repository-find-predicate.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
-import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
+import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
 import {
   applySavedVersion,
@@ -83,7 +84,7 @@ export function buildDocumentRepositoryFile(
   // is a second reason this file needs the import — exactly as on the
   // relational builder (repository-builder.ts).  Masking is a WIRE-PROJECTION
   // concern, independent of the saving shape.
-  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggHasFieldMask(agg);
+  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
   // A principal-referencing (tenancy) capability filter evaluates the request
   // actor IN-APP over the rehydrated document: each read binds
   // `requireCurrentUser()` so the in-app predicate (`currentUser.tenantId`) can
@@ -249,7 +250,7 @@ export function buildDocumentRepositoryFile(
     // method too (pairwise F2 — TS2339 without it).  It projects through
     // `this.toWire(...)`, which the document repository already emits, so the
     // shared builder needs nothing shape-specific.
-    ...(aggHasFieldMask(agg) ? [toWireMaskedMethod(agg, ctx.payloads), ""] : []),
+    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx.payloads), ""] : []),
     `}`,
     "",
     // Document (de)serialisers — module-level so they can recurse into

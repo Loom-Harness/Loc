@@ -71,6 +71,9 @@ function felizSpecEnv(
   return {
     enumValues: (name) => enumsByName.get(name),
     valueObjectFields: (name) => vosByName.get(name),
+    // The form projection carries no payload records: a payload-typed
+    // parameter classifies as a text input here.
+    payloadFields: () => undefined,
     hasDisplay: (aggregate) => idLabels.has(aggregate),
     isPaged: () => false,
   };

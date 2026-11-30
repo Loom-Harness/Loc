@@ -99,6 +99,24 @@ system FormSpecUi {
       }
       repository Policies for Policy { }
 
+      // A workflow parameter typed as a payload record is a nested field
+      // group, recursively: one input per field of `ContactInput`, and of the
+      // `Postal` value object inside it.  The run stores what each input held.
+      valueobject Postal {
+        city: string
+        zip: string?
+      }
+      payload ContactInput {
+        email: string
+        postal: Postal
+      }
+      workflow enrolProvider {
+        create(name: string, contact: ContactInput): Provider id {
+          let provider = Provider.create(name: name + " <" + contact.email + "> " + contact.postal.city)
+          return provider.id
+        }
+      }
+
       // Submitted untouched, a required field is a value: the form posts
       // `{ label: "", count: 0, amount: "0" }` and the server decides.  The
       // form opens with `countedAt` and `countedIn` pre-filled and editable,

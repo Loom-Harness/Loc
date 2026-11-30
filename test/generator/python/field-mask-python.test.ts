@@ -9,13 +9,10 @@ import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
-import {
-  aggHasFieldMask,
-  maskedWireFields,
-  toWireMaskedMethod,
-} from "../../../src/generator/python/repository-builder.js";
+import { toWireMaskedMethod } from "../../../src/generator/python/repository-builder.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
+import { aggregateWireMasked, responseMaskedFields } from "../../../src/ir/plan/mask-points.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -51,10 +48,10 @@ async function ctxAndAgg(): Promise<{ ctx: EnrichedBoundedContextIR; agg: Enrich
 }
 
 describe("mask unless — Python read redaction", () => {
-  it("aggHasFieldMask / maskedWireFields detect the masked field", async () => {
+  it("aggregateWireMasked / responseMaskedFields detect the masked field", async () => {
     const { ctx, agg } = await ctxAndAgg();
-    expect(aggHasFieldMask(agg)).toBe(true);
-    expect(maskedWireFields(agg, ctx.payloads).map((f) => f.name)).toEqual([
+    expect(aggregateWireMasked(agg)).toBe(true);
+    expect(responseMaskedFields(agg, ctx.payloads).map((f) => f.name)).toEqual([
       "salary",
       "homeAddress",
     ]);

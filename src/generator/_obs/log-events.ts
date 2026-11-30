@@ -156,6 +156,12 @@ export const LogEvents = {
   // which is what this event asserts; the response status is carried by the
   // request_end / internal_error line the router already emits).
   workflowFailed: { event: "workflow_failed", level: "error", fields: ["workflow", "error"] },
+  // A workflow step (`step <name> { … }`, or a lone `send`) ran to its end, or
+  // failed.  `step_committed` is logged only for a step that commits on its own
+  // (a step joining the body's transaction commits with the body); `step`
+  // names the block, or the record a lone send dispatches.
+  stepCommitted: { event: "step_committed", level: "info", fields: ["workflow", "step"] },
+  stepFailed: { event: "step_failed", level: "warn", fields: ["workflow", "step", "error"] },
   // An inbound event reached an `on(...)` reactor but no persisted workflow
   // instance existed for its correlation key — the continuation is dropped
   // (channels.md drop+log policy).  `event_type` mirrors `event_dispatched`.
