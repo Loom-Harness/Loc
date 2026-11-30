@@ -1,0 +1,44 @@
+system SpikeSys {
+  subdomain Sales {
+    context Orders {
+      aggregate Order {
+        customerId: string
+        status: string
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id, at: now() }
+        }
+      }
+      repository Orders for Order { }
+      published event OrderPlaced { order: Order id, at: datetime }
+      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work  key: order }
+      projection OrderBook keyed by order {
+        order: Order id
+        status: string
+        on(e: OrderPlaced) { status := "Placed" }
+      }
+    }
+  }
+  subdomain Fulfilment {
+    context Shipping {
+      aggregate Shipment { orderRef: Order id  status: string }
+      repository Shipments for Shipment { }
+      workflow Fulfil {
+        orderId: Order id
+        create(p: OrderPlaced) by p.order {
+          let s = Shipment.create(orderRef: p.order, status: "Pending")
+        }
+      }
+    }
+  }
+  api OrdersApi from Sales
+  storage sales { type: postgres }
+  storage shipping { type: postgres }
+  storage bus { type: rabbitmq }
+  resource ordersState { for: Orders, kind: state, use: sales }
+  resource shippingState { for: Shipping, kind: state, use: shipping }
+  channelSource lifecycleBus { for: Lifecycle, use: bus }
+  deployable salesApi { platform: node contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] serves: OrdersApi port: 4000 }
+  deployable shipApi { platform: node contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 4001 }
+}

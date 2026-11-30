@@ -1,0 +1,379 @@
+{
+  "format": 1,
+  "version": "20261130191931",
+  "parent": null,
+  "module": "Sales",
+  "name": "Initial",
+  "storageName": "sales",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "_inbox",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "consumer",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "event_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "received_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "primaryKey": [
+          "consumer",
+          "event_id"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "_outbox",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "occurred_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "payload",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          },
+          {
+            "name": "dispatched_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "attempts",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "dead_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "_outbox_pending_idx",
+            "table": "_outbox",
+            "columns": [
+              "occurred_at"
+            ],
+            "unique": false,
+            "predicate": "dispatched_at IS NULL AND dead_at IS NULL"
+          }
+        ]
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "order_books",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "order",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "order"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "orders"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "orders",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "capability": "versioned",
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "orders",
+        "savingShape": "relational"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "_inbox",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "consumer",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "event_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "received_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "primaryKey": [
+          "consumer",
+          "event_id"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      },
+      {
+        "name": "_outbox",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "occurred_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "payload",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          },
+          {
+            "name": "dispatched_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "attempts",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "dead_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "_outbox_pending_idx",
+            "table": "_outbox",
+            "columns": [
+              "occurred_at"
+            ],
+            "unique": false,
+            "predicate": "dispatched_at IS NULL AND dead_at IS NULL"
+          }
+        ]
+      },
+      {
+        "name": "order_books",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "order",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "order"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "orders"
+      },
+      {
+        "name": "orders",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "orders",
+        "savingShape": "relational"
+      }
+    ]
+  }
+}

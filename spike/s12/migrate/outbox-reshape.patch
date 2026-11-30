@@ -1,0 +1,17 @@
+--- a/src/system/migrations-builder.ts
++++ b/src/system/migrations-builder.ts
+@@ -515,7 +515,13 @@
+       { name: "occurred_at", type: { kind: "datetime" }, nullable: false, default: "now()" },
+       { name: "type", type: { kind: "text" }, nullable: false },
+       { name: "payload", type: { kind: "json" }, nullable: false },
+-      { name: "dispatched_at", type: { kind: "datetime" }, nullable: true },
++      { name: "message_id", type: { kind: "uuid" }, nullable: false },
++      { name: "kind", type: { kind: "text" }, nullable: false },
++      { name: "destination", type: { kind: "text" }, nullable: false },
++      { name: "order_key", type: { kind: "text" }, nullable: true },
++      { name: "tenant", type: { kind: "text" }, nullable: true },
++      { name: "next_attempt_at", type: { kind: "datetime" }, nullable: false, default: "now()" },
++      { name: "done_at", type: { kind: "datetime" }, nullable: true },
+       { name: "attempts", type: { kind: "int" }, nullable: false, default: "0" },
+       // Set by the relay when a row exhausts its attempts: a dead-lettered row
+       // leaves the poll and is never purged, until an operator replays it.

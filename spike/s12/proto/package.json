@@ -1,0 +1,1 @@
+{ "name": "s12-delivery-proto", "private": true, "type": "module", "dependencies": { "pg": "^8" } }

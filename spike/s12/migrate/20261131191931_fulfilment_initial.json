@@ -1,0 +1,234 @@
+{
+  "format": 1,
+  "version": "20261131191931",
+  "parent": "20261130191931_sales_initial",
+  "module": "Fulfilment",
+  "name": "Initial",
+  "storageName": "shipping",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "_inbox",
+        "ownerModule": "Fulfilment",
+        "columns": [
+          {
+            "name": "consumer",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "event_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "received_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "primaryKey": [
+          "consumer",
+          "event_id"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "fulfils",
+        "ownerModule": "Fulfilment",
+        "columns": [
+          {
+            "name": "order_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "order_id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "shipping"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "shipments",
+        "ownerModule": "Fulfilment",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order_ref",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "capability": "versioned",
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "shipments_order_ref_idx",
+            "table": "shipments",
+            "columns": [
+              "order_ref"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "shipping",
+        "savingShape": "relational"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "_inbox",
+        "ownerModule": "Fulfilment",
+        "columns": [
+          {
+            "name": "consumer",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "event_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "received_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "primaryKey": [
+          "consumer",
+          "event_id"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      },
+      {
+        "name": "fulfils",
+        "ownerModule": "Fulfilment",
+        "columns": [
+          {
+            "name": "order_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "order_id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "shipping"
+      },
+      {
+        "name": "shipments",
+        "ownerModule": "Fulfilment",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order_ref",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "shipments_order_ref_idx",
+            "table": "shipments",
+            "columns": [
+              "order_ref"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "shipping",
+        "savingShape": "relational"
+      }
+    ]
+  }
+}
