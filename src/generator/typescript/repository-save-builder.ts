@@ -7,6 +7,7 @@
 // repository-find-builder.ts.
 
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { hasSavePreconditions } from "../../ir/plan/index.js";
 import { rowScopeDiscriminator } from "../../ir/plan/row-scope.js";
 import type {
   BoundedContextIR,
@@ -34,7 +35,9 @@ import { joinColumnName, joinTableConstName } from "./emit.js";
 import { refAdmissionLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { drizzleKindPredicate } from "./repository-find-predicate.js";
+import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
 import { inRowTenant } from "./row-tenant.js";
+import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
   savedVersionDecl,
@@ -237,6 +240,26 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   // stays a coherent guarded write, not just `update`.  Zero rows affected
   // means another request won the race in between — `ConcurrencyError`,
   // mapped to 409 by the shared `onError` arm.
+  // Save-time preconditions (the plan fact, `ir/plan/save-preconditions.ts`)
+  // own the write of an aggregate that declares any: the UPDATE carries the
+  // predicate in its WHERE, and a write that matches no row raises the declared
+  // error.  Transitional: the name-gated `versioned` guard below steps aside on
+  // such an aggregate.
+  if (hasSavePreconditions(agg)) {
+    return [
+      `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
+      ...savePreconditionGuardedWrite(agg, {
+        tableName,
+        indent: "      ",
+        insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
+        updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
+        kindPred,
+      }),
+      ...containBlocks,
+      ...assocBlocks,
+      ...valueCollectionBlocks,
+    ];
+  }
   if (rowVersionGuarded(agg)) {
     const baseEntries = rootEntries(agg, "aggregate", ctx, new Set([ROW_VERSION_FIELD]));
     const insertRow = projectionObject("aggregate", [
@@ -305,9 +328,10 @@ export function saveMethod(
   // and still get a guarded write (the tx body falls back to
   // `aggregate.version`).  A non-versioned aggregate's signature is
   // byte-identical to before.
-  const saveSig = rowVersionGuarded(agg)
-    ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-    : `  async save(aggregate: ${agg.name}): Promise<void> {`;
+  const saveSig =
+    rowVersionGuarded(agg) || hasSavePreconditions(agg)
+      ? `  async save(aggregate: ${agg.name}${hasSavePreconditions(agg) ? expectedParam(agg) : ", expectedVersion?: number"}): Promise<void> {`
+      : `  async save(aggregate: ${agg.name}): Promise<void> {`;
   // Transactional outbox (docs/channels.md):
   // the pending events are drained BEFORE the write transaction opens so the
   // dispatcher can record the DURABLE ones on the very `tx` handle the

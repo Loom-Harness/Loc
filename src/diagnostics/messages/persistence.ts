@@ -54,11 +54,20 @@ export const messages = {
     "The guarded write learns only that it matched no row, so nothing can fill them. " +
     `Name an error with no fields (\`error ${p.error} {}\`), or drop the \`else\` to answer the ` +
     "stdlib `ConcurrencyConflict` (409).",
-  "loom.save-precondition-event-sourced": (p: { aggregate: unknown; event: unknown }) =>
-    `${p.aggregate}: \`precondition ${p.event}\` guards an UPDATE or DELETE of the stored row, and an ` +
-    "event-sourced aggregate (`persistedAs: eventLog`) has none: it appends events, and its " +
-    "stream version is its concurrency control. Check the condition in the operation body " +
-    "(`precondition <expr>`) instead.",
+  "loom.save-precondition-event-sourced": (p: {
+    aggregate: unknown;
+    event: unknown;
+    capability?: unknown;
+  }) =>
+    (p.capability
+      ? `${p.aggregate}: capability '${p.capability}' brings \`precondition ${p.event}\` to event-sourced aggregate '${p.aggregate}'. `
+      : `${p.aggregate}: \`precondition ${p.event}\` on an event-sourced aggregate. `) +
+    "A save-time precondition guards an UPDATE or DELETE of the stored row, and an event-sourced " +
+    "aggregate (`persistedAs: eventLog`) has none: it appends events, and its stream version is its " +
+    "concurrency control. " +
+    (p.capability
+      ? `Apply '${p.capability}' to the aggregates that keep a stored row (\`aggregate X with ${p.capability}\`) instead of the whole context.`
+      : "Check the condition in the operation body (`precondition <expr>`) instead."),
   "loom.save-precondition-unknown-error": (p: {
     aggregate: unknown;
     event: unknown;

@@ -27,7 +27,9 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //   - `loom.save-precondition-event-sourced` — an event-sourced aggregate
 //     (`persistedAs: eventLog`) appends events and never updates or deletes a
 //     row, so there is no write for the predicate to guard; its stream version
-//     is its concurrency control.  The same on every target.
+//     is its concurrency control.  The same on every target.  When a capability
+//     applied at context scope brought the precondition, the message names it,
+//     so the author applies the capability per aggregate instead.
 // ---------------------------------------------------------------------------
 
 /** The `ExprIR` kinds that render as a SQL scalar or operator.  `member` and
@@ -106,6 +108,7 @@ export function validateSavePreconditions(
         message: diagMessage("loom.save-precondition-event-sourced", {
           aggregate: agg.name,
           event: first.event === "update" ? "onUpdate" : "onDelete",
+          capability: first.capabilityOrigin,
         }),
         source,
         origin: first.origin ?? agg.origin,

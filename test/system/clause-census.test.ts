@@ -131,10 +131,6 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   SendStmt: "a workflow `send` is refused on every backend (`#workflow-send-unrendered`)",
   SendTarget: "a workflow `send` is refused on every backend (`#workflow-send-unrendered`)",
   StepStmt: "a workflow `step` is refused on every backend (`#workflow-send-unrendered`)",
-  // A save-time precondition: every backend refuses it until its persistence
-  // adapter renders the guarded write, and a corpus fixture must generate.
-  SavePrecondition:
-    "a save-time `precondition onUpdate|onDelete` is refused on every backend (`#save-precondition-unrendered`)",
   RouteBind:
     'a `send` route\'s binding block (`{ payload: raw body, signature: header "…" }`) is refused until the `bytes` type lands (#6367)',
 };

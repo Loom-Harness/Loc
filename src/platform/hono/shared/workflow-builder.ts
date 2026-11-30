@@ -64,6 +64,7 @@ import {
 } from "../../../generator/typescript/raw-row-wire.js";
 import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
 import { renderTsStatements } from "../../../generator/typescript/render-stmt.js";
+import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import {
@@ -587,6 +588,7 @@ export function buildWorkflowsFile(
       `    if (err instanceof ${T.ConcurrencyError}) return problem(${wfConcurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
     );
   }
+  body.push(...savePreconditionArmLines([ctx]));
   body.push(
     // RS-28 — sanitized; the inner exception reaches the log, not the wire.
     // The aggregate router logs this arm through the catalog
@@ -682,6 +684,7 @@ export function buildWorkflowsFile(
     "ForbiddenError",
     "ExternHandlerError",
     "ConcurrencyError",
+    "SavePreconditionError",
   ].filter(hasSymbolRef);
   const usesEvents = /\bEvents\.\w/.test(bodyStr);
   const usesSchema = /\bschema\.\w/.test(bodyStr) || hasSymbolRef("NodePgDatabase");

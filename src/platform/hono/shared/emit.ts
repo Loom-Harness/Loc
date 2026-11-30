@@ -140,7 +140,10 @@ import {
 } from "../../../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { OriginRef } from "../../../ir/types/origin.js";
-import { aggregatesNeedConcurrency } from "../../../ir/util/aggregate-flags.js";
+import {
+  aggregatesHaveSavePreconditions,
+  aggregatesNeedConcurrency,
+} from "../../../ir/util/aggregate-flags.js";
 import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
 import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
@@ -376,6 +379,7 @@ function errorsTs(
   emitNotImplemented: boolean,
   emitValueObjectInvariant = false,
   emitDomainFloorCodes = false,
+  emitSavePrecondition = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
@@ -451,6 +455,23 @@ export class ConcurrencyError extends Error {
   constructor(aggregate: string, id: string) {
     super(\`\${aggregate} \${id} ${wireSentence("version-conflict").suffix}\`);
     this.name = "ConcurrencyError";
+  }
+}
+`
+    : ""
+}${
+  emitSavePrecondition
+    ? `/** A save-time precondition failed — raised by the repository's guarded
+ *  write when its \`UPDATE … WHERE\` / \`DELETE … WHERE\` matched no row, so
+ *  the stored row no longer satisfies the declared predicate.  \`error\` is
+ *  the declared error's name; the per-router catch answers it with that
+ *  error's resolved status. */
+export class SavePreconditionError extends Error {
+  readonly error: string;
+  constructor(error: string, aggregate: string, id: string) {
+    super(\`\${aggregate} \${id} failed its save-time precondition (\${error})\`);
+    this.name = "SavePreconditionError";
+    this.error = error;
   }
 }
 `
@@ -1061,7 +1082,13 @@ export function generateTypeScriptForContexts(
   const emitDomainFloorCodes = hasDomainFloorMessages(merged);
   out.set(
     "domain/errors.ts",
-    errorsTs(emitConcurrency, emitNotImplemented, emitVoInvariant, emitDomainFloorCodes),
+    errorsTs(
+      emitConcurrency,
+      emitNotImplemented,
+      emitVoInvariant,
+      emitDomainFloorCodes,
+      aggregatesHaveSavePreconditions(merged.aggregates),
+    ),
   );
   // The server never translates a response: every refusal carries the
   // catalog `code` a client localizes it by, so there is no backend message
