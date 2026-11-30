@@ -2382,14 +2382,14 @@ system FmtPattern {
     }
   } }
 }`,
-  // A parse method called with an argument.
+  // The parse service's internal conversion called from authored code.
   "loom.intrinsic-parse": `
 system ParseName {
   subdomain S { context Sales {
     aggregate Order with crudish {
       qty: int
       raw: string
-      operation read() { let r = raw.toInt(10) }
+      operation read() { let r = raw.uncheckedInt() }
     }
   } }
 }`,
