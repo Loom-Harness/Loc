@@ -220,7 +220,7 @@ import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
-import { buildWorkflowsFile } from "./workflow-builder.js";
+import { buildWorkflowsFile, type SentRecord } from "./workflow-builder.js";
 
 /** A value object's invariant refused a value (M-T5.1) — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
@@ -1177,6 +1177,25 @@ export function generateTypeScriptForContexts(
     const st = storeType.get(r.storageName);
     if (st) resourceSourceTypes.set(r.name, st);
   }
+  // The typed command bus: one dispatch module and one bus per hosted context
+  // whose request records have a handler.  Built ahead of the workflows file,
+  // whose `send` dispatches through these entries.
+  const dispatchFiles = contexts.map((ctx) => ({
+    ctx,
+    dispatch: buildContextDispatchFile(ctx, contexts, resourceSourceTypes, usingMikro, hatchHost),
+  }));
+  const sentRecords = new Map<string, SentRecord>();
+  for (const { ctx, dispatch } of dispatchFiles) {
+    for (const e of dispatch?.entries ?? []) {
+      const payload = ctx.payloads.find((p) => p.name === e.record);
+      sentRecords.set(`${ctx.name}.${e.record}`, {
+        module: `~/http/${dispatchModuleName(ctx.name)}`,
+        fn: e.fn,
+        usesUser: e.usesUser,
+        fields: payload?.fields ?? [],
+      });
+    }
+  }
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
@@ -1195,6 +1214,7 @@ export function generateTypeScriptForContexts(
       resolveWorkflowIsolationLevel,
       chPlan.receivesDurable,
       system.sys,
+      sentRecords,
     );
     out.set("http/workflows.ts", workflowsContent);
     if (sourcemap && workflowOpFragments) {
@@ -1230,16 +1250,7 @@ export function generateTypeScriptForContexts(
   // file per served api whose `route <M> <p> -> <Ctx>.<Handler>` list resolves
   // to a hosted commandHandler / queryHandler.  A no-op (byte-identical) when
   // the deployable serves no api with explicit routes.
-  // The typed command bus: one dispatch module and one bus per hosted context
-  // whose request records have a handler.
-  for (const ctx of contexts) {
-    const dispatch = buildContextDispatchFile(
-      ctx,
-      contexts,
-      resourceSourceTypes,
-      usingMikro,
-      hatchHost,
-    );
+  for (const { ctx, dispatch } of dispatchFiles) {
     if (!dispatch) continue;
     out.set(dispatch.path, dispatch.content);
     const bus = buildContextBusFile(

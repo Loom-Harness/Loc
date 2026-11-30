@@ -64,6 +64,11 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               and collecting its `.target` into a set (`names.add(st.target)`)
 //               — the hand-rolled "which loads does this body dereference" scan.
 //               → use `dereferencedLoads`.
+//   step-mode   a `mode: "own-commit" | "joins"` value built outside the plan,
+//               a `sendDelivery(…)` call outside the validators, or a `.holdsTransaction` /
+//               `.transactional` read in the step renderer — a backend
+//               choosing whether a step joins or commits on its own.
+//               → read the step's `mode` from `workflowSteps`.
 //   durable     `durableEventTypes(…).size` — the hand-spelled "does this
 //               context route events through the outbox" test.
 //               → use `hasDurableEvents`.
@@ -338,7 +343,8 @@ interface Violation {
     | "parent-first"
     | "command-bus"
     | "handler-tx"
-    | "hatch-wrapper";
+    | "hatch-wrapper"
+    | "step-mode";
   where: string;
   text: string;
 }
@@ -780,6 +786,34 @@ function scan(file: string): Violation[] {
     ) {
       out.push({ rule: "durable", where: at(n), text: n.getText(sf) });
     }
+    // step-mode: a backend chooses a step's mode or a send's delivery itself:
+    // it builds a `mode: "own-commit" | "joins"` value, calls `sendDelivery`, or
+    // reads the body's transaction (`.holdsTransaction` / `.transactional`)
+    // inside the step renderer instead of the step's planned `mode`.
+    if (
+      ts.isPropertyAssignment(n) &&
+      ts.isIdentifier(n.name) &&
+      n.name.text === "mode" &&
+      ts.isStringLiteralLike(n.initializer) &&
+      (n.initializer.text === "own-commit" || n.initializer.text === "joins")
+    ) {
+      out.push({ rule: "step-mode", where: at(n), text: n.getText(sf) });
+    }
+    if (
+      ts.isCallExpression(n) &&
+      ts.isIdentifier(n.expression) &&
+      n.expression.text === "sendDelivery" &&
+      !/[\\/]ir[\\/]validate[\\/]/.test(sf.fileName)
+    ) {
+      out.push({ rule: "step-mode", where: at(n), text: n.getText(sf) });
+    }
+    if (
+      /workflow-steps-builder/.test(sf.fileName) &&
+      ts.isPropertyAccessExpression(n) &&
+      (n.name.text === "holdsTransaction" || n.name.text === "transactional")
+    ) {
+      out.push({ rule: "step-mode", where: at(n), text: n.getText(sf) });
+    }
     if (
       (ts.isFunctionDeclaration(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n)) &&
       n.body
@@ -1186,6 +1220,11 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
 
   it("no backend re-scans a body for dereferenced loads (use dereferencedLoads)", () => {
     const hits = violations.filter((v) => v.rule === "deref-loads");
+    expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
+  });
+
+  it("no backend chooses a step's mode or a send's delivery itself (read workflowSteps' mode)", () => {
+    const hits = violations.filter((v) => v.rule === "step-mode");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 

@@ -1646,6 +1646,16 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "The renderer covers APPLIER_STMT_KINDS (+ `expression`); validateApplierBodies refuses every other kind in a workflow applier.",
   },
 
+  "src/platform/hono/shared/workflow-steps-builder.ts#send": {
+    deferred:
+      "A workflow `send` whose record's one catcher is a workflow `create` or a paged handler has no `dispatch<Record>` entry on node; no diagnostic refuses it yet.",
+    mission: "#6231",
+    reviewUntil: "2026-12-31",
+  },
+  "src/platform/hono/shared/workflow-steps-builder.ts#step": {
+    invariant:
+      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the builder derives the target's plan from that same body.",
+  },
   "src/platform/metadata.ts#descriptorFor": {
     guardedBy: ["loom.platform-unknown"],
     note: "checkDeployablePlatform rejects any non-backend platform not in FRONTEND_KEYWORDS; every backend family and frontend keyword resolves in PLATFORM_DESCRIPTORS (checked all 12).",

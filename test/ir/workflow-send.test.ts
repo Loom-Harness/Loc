@@ -1,7 +1,7 @@
 // Workflow `send` and `step` (D-WORKFLOW-STEPS): the grammar, the printer,
 // the lowering, the plan facts (`workflowSteps`, `sendDelivery`, `stepStores`,
-// `stepsNeedingCompensation`, `sendPrincipal`) and the validators.  No backend
-// renders a send yet; each refuses it as `loom.target-unsupported`.
+// `stepsNeedingCompensation`, `sendPrincipal`) and the validators.  Node
+// renders a send; the other backends refuse it as `loom.target-unsupported`.
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
@@ -23,7 +23,10 @@ import { parseString } from "../_helpers/parse.js";
 
 /** A two-context system: `Ordering` sends to its own handlers and to
  *  `Billing`'s.  `billingHost` decides where Billing is hosted. */
-const model = (body: string, opts: { billingHost?: "api" | "billing"; header?: string } = {}) => `
+const model = (
+  body: string,
+  opts: { billingHost?: "api" | "billing"; header?: string; platform?: string } = {},
+) => `
 system S {
   subdomain M {
     context Ordering {
@@ -57,7 +60,7 @@ ${body}
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
   resource bs { for: Billing, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Ordering${opts.billingHost === "billing" ? "" : ", Billing"}], dataSources: [os${opts.billingHost === "billing" ? "" : ", bs"}], port: 3000 }
+  deployable api { platform: ${opts.platform ?? "node"}, contexts: [Ordering${opts.billingHost === "billing" ? "" : ", Billing"}], dataSources: [os${opts.billingHost === "billing" ? "" : ", bs"}], port: 3000 }
 ${opts.billingHost === "billing" ? "  deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001 }" : ""}
 }`;
 
@@ -192,14 +195,17 @@ describe("validators", () => {
   const codesFor = async (body: string, opts?: Parameters<typeof model>[1]) =>
     (await load(body, opts)).ir;
 
-  it("accepts a well-formed body: only the backend refusal remains", async () => {
-    const diags = await codesFor(BLOCK);
-    const errors = diags.filter((d) => d.severity === "error");
-    expect(errors.map((d) => d.code)).toEqual([
+  it("accepts a well-formed body on node; a backend that renders no step refuses it", async () => {
+    const node = (await codesFor(BLOCK)).filter((d) => d.severity === "error");
+    expect(node.map((d) => d.code)).toEqual(["loom.handler-duplicate"]);
+    const dotnet = (await codesFor(BLOCK, { platform: "dotnet" })).filter(
+      (d) => d.severity === "error",
+    );
+    expect(dotnet.map((d) => d.code)).toEqual([
       "loom.target-unsupported",
       "loom.handler-duplicate",
     ]);
-    expect(errors[0]!.message).toContain("can't run a workflow `send` or `step` yet");
+    expect(dotnet[0]!.message).toContain("can't run a workflow `send` or `step` yet");
   });
 
   it("refuses an unknown record, an unknown field and a missing field", async () => {
@@ -248,7 +254,7 @@ describe("validators", () => {
       `          if qty > 1 {\n            step a { let y = qty + 1  send Release { qty: y } } final\n          }\n          send Release { qty: 1 }`,
     );
     const errors = diags.filter((d) => d.severity === "error").map((d) => d.code);
-    expect(errors).toEqual(["loom.target-unsupported", "loom.handler-duplicate"]);
+    expect(errors).toEqual(["loom.handler-duplicate"]);
   });
 
   it("a nested committed step owes undo or final when the enclosing body goes on", async () => {

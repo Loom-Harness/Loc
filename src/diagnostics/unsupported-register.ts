@@ -383,7 +383,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`tenantOwned` event-sourced aggregate on node's mikroorm (`#tenant-owned-event-sourced`, #4686), " +
       "and a reference to a `tenantOwned` target persisted by a non-relational save " +
       "(`#reference-admission-unrealized`, #5565), and a workflow `send` / `step` on every " +
-      "backend (`#workflow-send-unrendered`, #6231)",
+      "backend but node (`#workflow-send-unrendered`, #6231)",
     mission: "#3592",
     verified: true,
   },
