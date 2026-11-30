@@ -84,6 +84,10 @@ import {
 } from "./denial.js";
 import { renderRepoReadScope } from "./read-scope-emit.js";
 import { renderRecordsModule } from "./records-emit.js";
+import {
+  renderSavePreconditionErrorModule,
+  savePreconditionProblemsOf,
+} from "./save-precondition-ex.js";
 import { renderObanConfig } from "./scheduler-emit.js";
 import { renderVanillaSecurityHeaders } from "./security-headers-emit.js";
 import { renderLoomValueObjectModule } from "./value-object-type-emit.js";
@@ -260,6 +264,15 @@ export function emitVanillaShellFiles(
   // field so the controller rescue routes on a FIELD rather than on the
   // message prefix.  Domain layer, not `<App>Web.*`: `function-emit` /
   out.set(`lib/${appName}/guard_error.ex`, renderGuardErrorModule(appModule));
+  // A guarded write that finds its stored row no longer satisfying a save-time
+  // precondition raises this; the fault handler answers it.
+  const savePreconditionDocs = savePreconditionProblemsOf(modelTextContexts);
+  if (savePreconditionDocs.length > 0) {
+    out.set(
+      `lib/${appName}/save_precondition_error.ex`,
+      renderSavePreconditionErrorModule(appModule, savePreconditionDocs),
+    );
+  }
   out.set(`lib/${appName}/not_implemented_error.ex`, renderNotImplementedErrorModule(appModule));
   out.set(
     `lib/${appName}/malformed_if_match_error.ex`,
@@ -457,7 +470,10 @@ export function emitVanillaShellFiles(
   }
   out.set(`lib/${appName}_web/security_headers.ex`, renderVanillaSecurityHeaders(appModule));
   out.set(`lib/${appName}_web/body_parser.ex`, renderVanillaBodyParser(appModule));
-  out.set(`lib/${appName}_web/fault_handler.ex`, renderVanillaFaultHandler(appModule));
+  out.set(
+    `lib/${appName}_web/fault_handler.ex`,
+    renderVanillaFaultHandler(appModule, savePreconditionDocs.length > 0),
+  );
   out.set(
     `lib/${appName}_web/controllers/not_found_controller.ex`,
     renderVanillaNotFoundController(appModule),
@@ -1268,7 +1284,7 @@ end
 `;
 }
 
-function renderVanillaFaultHandler(appModule: string): string {
+function renderVanillaFaultHandler(appModule: string, savePrecondition = false): string {
   // ── the app-global RFC 7807 floor ────────────────────────────────────────
   //
   // The four non-elixir backends install an APP-GLOBAL unhandled-exception
@@ -1384,7 +1400,34 @@ defmodule ${appModule}Web.FaultHandler do
     ProblemDetails.problem_response(conn, ${exStatus("malformed-if-match")}, ${exTitle("malformed-if-match")}, message, ${exCode("malformed-if-match")})
   end
 
-  # An error the server did not model is a SERVER fault, and its
+${
+  savePrecondition
+    ? `  # A guarded write found the stored row no longer satisfying a save-time
+  # \`precondition\`: the declared error's own problem document, at the status
+  # the api's \`httpStatus\` map resolved.
+  defp respond(conn, _status, %${appModule}.SavePreconditionError{error: error}) do
+    {status, type, title, detail, code} = ${appModule}.SavePreconditionError.problem(error)
+    trace_id = conn |> Plug.Conn.get_resp_header("x-request-id") |> List.first("")
+
+    body =
+      Jason.encode!(%{
+        type: type,
+        title: title,
+        status: status,
+        detail: detail,
+        instance: conn.request_path,
+        code: code
+      })
+
+    conn
+    |> Plug.Conn.put_resp_content_type("application/problem+json")
+    |> Plug.Conn.put_resp_header("x-request-id", trace_id)
+    |> Plug.Conn.send_resp(status, body)
+  end
+
+`
+    : ""
+}  # An error the server did not model is a SERVER fault, and its
   # message names modules, SQL text, hosts and connection strings.  The wire
   # gets the one sanitized literal all five backends send; the log line above
   # got the truth.
@@ -1403,7 +1446,15 @@ defmodule ${appModule}Web.FaultHandler do
 
   defp status_for(:error, %${appModule}.NotImplementedError{}), do: ${exStatus("not-implemented")}
   defp status_for(:error, %${appModule}.MalformedIfMatchError{}), do: ${exStatus("malformed-if-match")}
-  defp status_for(:error, %{__exception__: true} = e), do: Plug.Exception.status(e)
+${
+  savePrecondition
+    ? `  defp status_for(:error, %${appModule}.SavePreconditionError{error: error}) do
+    {status, _type, _title, _detail, _code} = ${appModule}.SavePreconditionError.problem(error)
+    status
+  end
+`
+    : ""
+}  defp status_for(:error, %{__exception__: true} = e), do: Plug.Exception.status(e)
   defp status_for(_kind, _reason), do: 500
 end
 `;

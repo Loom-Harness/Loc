@@ -71,6 +71,7 @@ import {
   refCollRepoHelpers,
 } from "./ref-collection-emit.js";
 import { emitsRestDelete } from "./rest-surface.js";
+import { guardsWrite, renderSaveGuards } from "./save-precondition-ex.js";
 import {
   aggregateHasStamps,
   stampPutChanges,
@@ -498,10 +499,18 @@ ${exClientSortLines(agg)}
   // clears its inner non-empty check.  Versioned aggregates only — without a
   // lock there is no change for `force` to carry, so the non-versioned emission
   // stays byte-identical.
-  const updateForce = versioned ? ", force: true" : "";
+  //
+  // A save-time precondition's guard runs from `prepare_changes`, which Ecto
+  // skips for a changeset with no changes unless the write is forced, so a
+  // guarded aggregate forces the write the same way.
+  const guardsUpdate = guardsWrite(agg, "update");
+  const updateForce = versioned || guardsUpdate ? ", force: true" : "";
   /** Same option in the PIPED spelling (`|> Records.update(force: true)`), where
    *  the changeset arrives through the pipe and the opts are the only arg. */
-  const updateForceArg = versioned ? "force: true" : "";
+  const updateForceArg = versioned || guardsUpdate ? "force: true" : "";
+  // The guard reads the writer's values before the persist-time stamps run, so
+  // it sits ahead of them in the pipe.
+  const updateGuard = guardsUpdate ? "\n    |> guard_update()" : "";
   const updateErrTail = versioned ? "Ecto.Changeset.t() | :conflict" : "Ecto.Changeset.t()";
   const updateSpecArgTail = `${hasStamps && stampPrincipal ? ", map() | nil" : ""}${versioned ? ", integer() | nil" : ""}`;
   // RS-18 — the generic update runs a changeset, not the synthesized `operation
@@ -516,7 +525,7 @@ ${exClientSortLines(agg)}
   const updateBody = capturesProv
     ? `${versionOverride}    {changeset, lineages} =
       record${updatePreload}
-      |> ${aggModule}Changeset.${updateChangesetFn}(attrs)${updateStamps}${updatePutAssoc}${admitPipe.replace(/\n {4}/g, "\n      ")}
+      |> ${aggModule}Changeset.${updateChangesetFn}(attrs)${updateGuard.replace(/\n {4}/g, "\n      ")}${updateStamps}${updatePutAssoc}${admitPipe.replace(/\n {4}/g, "\n      ")}
       |> __capture_provenance()
 
     Repo.transaction(fn ->
@@ -531,7 +540,7 @@ ${exClientSortLines(agg)}
       end
     end)${evict}${updateRescue}`
     : `${versionOverride}    record${updatePreload}
-    |> ${aggModule}Changeset.${updateChangesetFn}(attrs)${updateStamps}${updatePutAssoc}${admitPipe}
+    |> ${aggModule}Changeset.${updateChangesetFn}(attrs)${updateGuard}${updateStamps}${updatePutAssoc}${admitPipe}
     |> Records.update(${updateForceArg})${evict}${updateRescue}`;
 
   // The CRUD `delete/1` repository fn is emitted only when the aggregate exposes
@@ -541,11 +550,15 @@ ${exClientSortLines(agg)}
   // on the SAME `emitsRestDelete` predicate the router / controller / context use.
   // The `destroy_<agg>!` LiveView `DestroyForm` seam is a separate `Repo.delete!`
   // on the context module (its own `hasDestroy` gate), so it is unaffected.
+  const guardsDelete = guardsWrite(agg, "delete");
+  const deleteCall = guardsDelete
+    ? "record\n    |> guard_delete()\n    |> Repo.delete()"
+    : "Repo.delete(record)";
   const deleteBlock = emitsRestDelete(agg)
     ? `
   @spec delete(${aggModule}.t()) :: {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t()}
   def delete(%${aggModule}{} = record) do
-    Repo.delete(record)${evict}
+    ${deleteCall}${evict}
   end
 
 `
@@ -601,10 +614,12 @@ ${updateProvHelper}${deleteBlock}  @doc "Persist a pre-built changeset (the name
   def persist_change(%Ecto.Changeset{data: %${aggModule}{}} = changeset) do
 ${
   admitPipe
-    ? `    changeset${admitPipe}${refConstraintPipe(agg, ctx)}\n    |> Records.update(${updateForceArg})${evict}`
-    : `    Records.update(changeset${updateForce})${evict}`
+    ? `    changeset${updateGuard}${admitPipe}${refConstraintPipe(agg, ctx)}\n    |> Records.update(${updateForceArg})${evict}`
+    : guardsUpdate
+      ? `    changeset\n    |> guard_update()\n    |> Records.update(${updateForceArg})${evict}`
+      : `    Records.update(changeset${updateForce})${evict}`
 }${versioned ? persistChangeRescue : ""}
-  end${refAdmissionHelpers(appModule, ctxModule, agg, ctx)}${findBlock}${refHelpers || "\n"}end
+  end${renderSaveGuards(agg, aggModule, appModule)}${refAdmissionHelpers(appModule, ctxModule, agg, ctx)}${findBlock}${refHelpers || "\n"}end
 `,
   );
 }

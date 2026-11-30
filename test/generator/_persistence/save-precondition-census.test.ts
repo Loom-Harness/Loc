@@ -26,6 +26,7 @@ const TARGETS = [
   "src/generator/dotnet/save-precondition-sql.ts",
   "src/generator/java/emit/jpa-save-precondition.ts",
   "src/generator/python/save-precondition.ts",
+  "src/generator/elixir/vanilla/save-precondition-ex.ts",
 ] as const;
 
 function tsFiles(dir: string): string[] {

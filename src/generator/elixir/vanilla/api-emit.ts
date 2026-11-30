@@ -128,7 +128,7 @@ import { stampUsesPrincipal } from "./stamp-emit.js";
 import {
   EXPECTED_VERSION_BIND,
   expectedVersionHelper,
-  RECORD_AT_EXPECTED_VERSION,
+  recordAtExpected,
   savesLockVersion,
 } from "./version-check-ex.js";
 import { renderWireSerialize } from "./wire-serialize.js";
@@ -793,7 +793,7 @@ ${opCuBind}${opReadsIfMatch && !preGate ? EXPECTED_VERSION_BIND : ""}    ${rende
     ${renderPhoenixDomainOperation(appModule, aggPascal, op.name)}
 
     with ${gateClause}${versionClause}{:ok, record} <- ${ctxModule}.${cmdGet}(id${getActor}),
-         {:ok, _updated} <- ${ctxModule}.${opSnake}_${aggSnake}(${opReadsIfMatch ? RECORD_AT_EXPECTED_VERSION : "record"}, attrs${opCallActor}) do
+         {:ok, _updated} <- ${ctxModule}.${opSnake}_${aggSnake}(${opReadsIfMatch ? recordAtExpected(agg) : "record"}, attrs${opCallActor}) do
       send_resp(conn, 204, "")
     else
       {:error, :not_found} ->
@@ -1020,10 +1020,16 @@ ${createCuBind}    case ${ctxModule}.create_${aggSnake}(params${createActor}) do
   // absent or unparseable one leaves the loaded version in place.
   const versionsDestroy = readsIfMatch(destroyVersionCheck(agg));
   const destroyVersionBind = versionsDestroy && !readOnly ? EXPECTED_VERSION_BIND : "";
-  const destroyVersionClause = versionsDestroy
+  // The row-version counter's check runs here, before the delete; a save-time
+  // precondition's token is compared by the guarded delete itself, which reads
+  // the client's tag off the record laid over with it.
+  const destroyChecksRowVersion = versionsDestroy && savesLockVersion(agg);
+  const destroyRecord =
+    versionsDestroy && !destroyChecksRowVersion ? recordAtExpected(agg) : "record";
+  const destroyVersionClause = destroyChecksRowVersion
     ? `\n         :ok <- if(expected_version in [nil, record.${ROW_VERSION_COLUMN}], do: :ok, else: {:error, :conflict}),`
     : "";
-  const destroyConflictClause = versionsDestroy
+  const destroyConflictClause = destroyChecksRowVersion
     ? `
 
       {:error, :conflict} ->
@@ -1047,7 +1053,7 @@ ${auditRecordCall({
   indent: "             ",
 })}
 
-             case ${ctxModule}.delete_${aggSnake}(record${destroyActor}) do
+             case ${ctxModule}.delete_${aggSnake}(${destroyRecord}${destroyActor}) do
                {:ok, deleted} -> deleted
                {:error, %Ecto.Changeset{} = changeset} -> ${appModule}.Repo.rollback(changeset)${
                  destroyGated
@@ -1068,7 +1074,7 @@ ${auditRecordCall({
   end`
       : `  def delete(conn, %{"id" => id}) do
 ${cuBind}${destroyCuBind}${destroyVersionBind}    with ${destroyPreGate}{:ok, record} <- ${ctxModule}.${cmdGet}(id${getActor}),${destroyVersionClause}
-         {:ok, _} <- ${ctxModule}.delete_${aggSnake}(record${destroyActor}) do
+         {:ok, _} <- ${ctxModule}.delete_${aggSnake}(${destroyRecord}${destroyActor}) do
       send_resp(conn, 204, "")
     else
       {:error, :not_found} ->
@@ -1092,8 +1098,12 @@ ${cuBind}${destroyCuBind}${destroyVersionBind}    with ${destroyPreGate}{:ok, re
   const versionsUpdate =
     updateOpIR !== undefined && readsIfMatch(operationVersionCheck(agg, updateOpIR));
   const versionBind = versionsUpdate ? EXPECTED_VERSION_BIND : "";
-  const versionCallArg = versionsUpdate ? ", expected_version" : "";
-  const conflictClause = versionsUpdate
+  // A save-time precondition's token rides the record laid over with the tag, not
+  // an `expected_version` argument of the update seam.
+  const updateChecksRowVersion = versionsUpdate && savesLockVersion(agg);
+  const versionCallArg = updateChecksRowVersion ? ", expected_version" : "";
+  const updateRecord = versionsUpdate && !updateChecksRowVersion ? recordAtExpected(agg) : "record";
+  const conflictClause = updateChecksRowVersion
     ? `
 
       {:error, :conflict} ->
@@ -1135,7 +1145,7 @@ ${cuBind}${destroyCuBind}${destroyVersionBind}    with ${destroyPreGate}{:ok, re
     attrs = Map.drop(params, ["id"])
 ${cuBind}${updateCuBind}${versionBind}
     with ${updatePreGate}{:ok, record} <- ${ctxModule}.${cmdGet}(id${getActor}),
-         {:ok, _updated} <- ${ctxModule}.update_${aggSnake}(record, attrs${updateActor}${versionCallArg}) do
+         {:ok, _updated} <- ${ctxModule}.update_${aggSnake}(${updateRecord}, attrs${updateActor}${versionCallArg}) do
       send_resp(conn, 204, "")
     else
       {:error, :not_found} ->

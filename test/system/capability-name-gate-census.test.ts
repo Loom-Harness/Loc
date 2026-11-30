@@ -84,11 +84,6 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
   "src/generator/dotnet/emit/efcore.ts#renderConfiguration#aggregateIsVersioned": versioned(
     "The EF concurrency-token mapping",
   ),
-  "src/generator/elixir/vanilla/changeset-emit.ts#aggregateNeedsUpdateChangeset#aggregateIsVersioned":
-    versioned("The Ecto update changeset"),
-  "src/generator/elixir/vanilla/changeset-emit.ts#renderChangeset#aggregateIsVersioned": versioned(
-    "The Ecto optimistic_lock",
-  ),
   "src/generator/java/emit/entity.ts#renderJavaEntity#aggregateIsVersioned":
     versioned("The JPA @Version column"),
   "src/generator/java/emit/entity.ts#renderJavaAbstractBaseEntity#aggregateIsVersioned": versioned(

@@ -1061,6 +1061,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "RequestContext",
     "Router",
     "Row",
+    "SavePreconditionError",
     "SecurityHeaders",
     "SpaController",
     "Span",

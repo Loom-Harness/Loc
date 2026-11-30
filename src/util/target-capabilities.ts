@@ -895,8 +895,11 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
       "stmt:requires@event-sourced-create": SUPPORTED,
       // No workflow pipeline renders a step or a send to the command bus yet.
       "stmt:send@workflow-body": refused("workflow-send-unrendered"),
-      // No Ecto repository renders the guarded UPDATE / DELETE yet.
-      "member:precondition@save": refused("save-precondition-unrendered"),
+      // The Ecto repository guards the UPDATE / DELETE of a table-backed row with
+      // a lock-and-check statement of the write's own transaction; a document or
+      // event-stream aggregate stays refused through
+      // `member:precondition@unrendered-shape`.
+      "member:precondition@save": SUPPORTED,
       "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),
       "effect:mutate-held-row@command-body": SUPPORTED,
       "capability:tenantOwned@event-sourced": SUPPORTED,
