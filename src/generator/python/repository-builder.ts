@@ -1,6 +1,6 @@
-import { carriesFieldMask } from "../../ir/enrich/mask-taint.js";
 import { type ReadOrderTerm, readSortFor } from "../../ir/enrich/read-scope.js";
 import { clientSortTieBreak, singleReadOrder } from "../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import {
   readFilterRestrictions,
   rowScopeRestrictions,
@@ -26,7 +26,6 @@ import {
   type RepositoryIR,
   type RetrievalIR,
   type TypeIR,
-  type WireField,
 } from "../../ir/types/loom-ir.js";
 import { findRaisesNotFound } from "../../ir/util/key-lookup.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
@@ -437,7 +436,7 @@ export function buildPyRepositoryFile(
     ...parts.flatMap((p) => ["", partHydrateMethod(p, agg, ctx)]),
     "",
     toWireMethod(agg, ctx),
-    aggHasFieldMask(agg) ? ["", toWireMaskedMethod(agg, ctx.payloads)] : null,
+    aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx.payloads)] : null,
     ...parts.flatMap((p) => ["", partWireMethod(p, agg, ctx)]),
     aggHasAuditedTarget(agg) ? ["", recordAuditMethod()] : null,
     // Entity history (docs/audit.md) — the read over `audit_records`, gated on
@@ -2005,32 +2004,13 @@ export function toWireMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedConte
   );
 }
 
-/** The read-masked wire fields of an aggregate (`field: T mask unless <expr>`,
- *  authorization.md §5) — the API-read wire fields whose `maskUnless` predicate
- *  is set: each masked field, plus every `derived` the visibility taint
- *  (`src/ir/enrich/mask-taint.ts`) marks as computed from one.  Empty when the
- *  aggregate declares no field mask. */
-export function maskedWireFields(
-  agg: EnrichedAggregateIR,
-  payloads: readonly PayloadIR[],
-): WireField[] {
-  return responseWireFor(payloads, agg).filter((wf) => wf.maskUnless !== undefined);
-}
-
-/** True iff `agg` carries a `mask unless` member on its read wire — on the root
- *  or on a contained part — the gate for emitting `to_wire_masked` and routing
- *  responses through it. */
-export function aggHasFieldMask(agg: EnrichedAggregateIR): boolean {
-  return carriesFieldMask(agg);
-}
-
 /** `to_wire_masked(root)` — the response serializer for an aggregate with
  *  `mask unless` fields.  Projects the full wire dict via `to_wire`, then
  *  REDACTS each masked field to `None` unless the ambient principal satisfies
  *  the field's predicate (an unauthenticated `current_user() is None` always
  *  redacts — fail-closed).  Internal (non-response) `to_wire` uses stay
  *  unmasked; only response boundaries route through this.  Emitted only when
- *  `aggHasFieldMask(agg)` — a mask-free aggregate stays byte-identical. */
+ *  `aggregateWireMasked(agg)` — a mask-free aggregate stays byte-identical. */
 export function toWireMaskedMethod(
   agg: EnrichedAggregateIR,
   payloads: readonly PayloadIR[],
