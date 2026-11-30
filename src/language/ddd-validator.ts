@@ -86,6 +86,7 @@ import {
   checkRecordTypeCalls,
   checkRepoKeyLookups,
   checkRepoVerbs,
+  checkReservedBuiltinNames,
   checkReservedTypeNames,
   checkSeeds,
   checkSelfType,
@@ -320,6 +321,7 @@ export class DddValidator {
     // create / destroy param names; enum values.  Without it a duplicate
     // silently replaces / retypes the first.
     guard("duplicate-names", model, () => checkDuplicateNames(model, accept));
+    guard("reserved-builtin-names", model, () => checkReservedBuiltinNames(model, accept));
     // A domain type named like a name the generated code binds (`Page`,
     // `Promise`, FastAPI's `Request`, …) is refused on every target
     // (`loom.reserved-type-name`, src/util/reserved-type-names.ts).

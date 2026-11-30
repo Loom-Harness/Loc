@@ -91,18 +91,15 @@ describe("text parse methods", () => {
     "domainService TextParser { operation f(): int { return 1 } }",
   ]) {
     it(`reserve the built-in name in \`${decl.split(" {")[0]}\``, async () => {
-      const found = await diags(wrap("", decl), "loom.intrinsic-parse");
+      const found = await diags(wrap("", decl), "loom.parse-error");
       expect(found).toHaveLength(1);
-      expect(found[0]).toContain("is a built-in name");
+      expect(found[0]).toContain("is a Loom keyword");
     });
   }
 
   it("leave the spliced declarations themselves unflagged", async () => {
     expect(
-      await diags(
-        wrap(`operation read(raw: string) { let r = raw.toLong() }`),
-        "loom.intrinsic-parse",
-      ),
+      await diags(wrap(`operation read(raw: string) { let r = raw.toLong() }`), "loom.parse-error"),
     ).toEqual([]);
   });
 });

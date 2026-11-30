@@ -23,21 +23,13 @@ export const PARSE_TARGET = "ParseTarget";
 export const PARSE_FAILURE = "ParseFailure";
 
 /** Marks a declaration the macro layer spliced as the built-in parse service
- *  (or one of its records), so the reserved-name check passes it. */
+ *  (or one of its records), so a context is spliced once. */
 export const BUILTIN_PARSE_TAG = Symbol.for("loom.builtinParse");
 
 /** Was `node` spliced as one of the built-in parse declarations? */
 export function isBuiltinParseDecl(node: object): boolean {
   return (node as { [BUILTIN_PARSE_TAG]?: true })[BUILTIN_PARSE_TAG] === true;
 }
-
-/** The names only the built-in declarations may use. */
-export const PARSE_RESERVED_NAMES: ReadonlySet<string> = new Set([
-  PARSE_SERVICE,
-  PARSE_ERROR,
-  PARSE_TARGET,
-  PARSE_FAILURE,
-]);
 
 export type ParseResultType = "int" | "long" | "decimal" | "date";
 
