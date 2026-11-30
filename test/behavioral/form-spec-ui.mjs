@@ -285,7 +285,7 @@ export async function judgeWorkflowOpensResult(page, origin) {
 
 /** The frontends whose scaffolded form renders a payload-typed workflow
  *  parameter as a field group; the payload-group probe runs on these. */
-export const PAYLOAD_GROUP_FRONTENDS = new Set(["react", "vue", "svelte", "angular"]);
+export const PAYLOAD_GROUP_FRONTENDS = new Set(["react", "vue", "svelte", "angular", "feliz"]);
 
 /** The provider name `enrolProvider` stores for {@link ENROL_INPUT}: the
  *  name, the contact's email and its postal city, each from its own input. */
