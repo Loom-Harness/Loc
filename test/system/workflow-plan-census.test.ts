@@ -197,8 +197,7 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //   hatch-wrapper  each backend's hand-written-handler wrapper
 //               (`HATCH_READERS`) must read `handlerHatch(…)`: the wrapper's
 //               steps, its `(request, ctx)` call and its context surface are
-//               the plan's, not a backend's own.  Node, Python, .NET and Java so far; the
-//               other backends join as they render the wrapper.
+//               the plan's, not a backend's own.  All five backends.
 //
 // READERS.  The two facts above are also checked from the other side: each
 // backend's workflow envelope (`POST_BODY_READERS`) must read
@@ -362,6 +361,7 @@ const HATCH_READERS: readonly string[] = [
   "src/generator/python/explicit-handlers-emit.ts",
   "src/generator/dotnet/explicit-handlers-emit.ts",
   "src/generator/java/explicit-handlers-emit.ts",
+  "src/generator/elixir/vanilla/explicit-handlers-emit.ts",
 ];
 
 /** The shared statement spine: the one place that places a created
