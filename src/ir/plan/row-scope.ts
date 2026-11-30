@@ -30,6 +30,8 @@ import { isDenyFilter } from "../util/tenant-stance.js";
 
 export {
   type GuardedReadRestriction,
+  hasIgnoring,
+  ignoringDrops,
   type ReadBypass,
   type ReadRestriction,
   type ReadRestrictionKind,

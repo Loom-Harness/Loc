@@ -5,13 +5,17 @@
 system Stamped {
   capability auditable {
     createdAt: datetime, updatedAt: datetime
-    stamp onCreate { createdAt := now() }
+    stamp onCreate { createdAt := now()  updatedAt := now() }
     stamp onUpdate { updatedAt := now() }
   }
   subdomain D {
     context Shop {
       aggregate Order with crudish {
         code: string
+        // Written by an `onUpdate`-only stamp: the factory seeds it, an insert
+        // never runs the stamp, each update bumps it by one.
+        edits: int = 0
+        stamp onUpdate { edits := edits + 1 }
         implements auditable
       }
       repository Orders for Order { }
@@ -32,6 +36,7 @@ system Stamped {
     let o = api.orders.create({ code: "S1" })
     let read = api.orders.getById(o)
     expect(read.code).toBe("S1")
+    expect(read.edits).toBe(0)
 
     // The `stamp onUpdate` half of the capability, which nothing drove: only
     // `onCreate` had ever fired at runtime, because the canonical `update` —
@@ -43,6 +48,7 @@ system Stamped {
     api.orders.update(o, { code: "S2" })
     let updated = api.orders.getById(o)
     expect(updated.code).toBe("S2")
+    expect(updated.edits).toBe(1)
 
     // The LIST route carries the stamp columns too.  `createdAt`/`updatedAt`
     // are capability-contributed fields, not declared ones, so they reach the

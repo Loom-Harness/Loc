@@ -9,9 +9,8 @@
 // actor as `current_user.<idKey>` (the actor is the `conn.assigns.current_user`
 // map the Auth plug populated, threaded through `create_<agg>`/`update_<agg>`).
 //
-// `onUpdate` stamps run on BOTH insert and update (so a
-// NOT-NULL `updated_at`/`updated_by` audit column is populated on the initial
-// insert, created == updated), while `onCreate` stamps run on insert only.
+// `onCreate` stamps run on insert only and `onUpdate` stamps on update only
+// (`stampEventsFor`); a stamp meant for both is written as two blocks.
 //
 // Threading: a principal-referencing stamp needs `current_user` in scope at the
 // repository `insert`/`update` site, so the context delegate + controller add a
@@ -126,10 +125,9 @@ function renderStampValue(
 }
 
 /** The `Ecto.Changeset.put_change` pipe lines for the given lifecycle event(s),
- *  one per stamp assignment, at the requested indent.  `onUpdate` assignments
- *  are included on `insert` too, so the
- *  caller passes `["create", "update"]` at an insert site and `["update"]` at an
- *  update site.  Returns "" when no matching stamp exists. */
+ *  one per stamp assignment, at the requested indent.  The caller passes
+ *  `stampEventsFor("insert")` at an insert site and `stampEventsFor("update")`
+ *  at an update site.  Returns "" when no matching stamp exists. */
 export function stampPutChanges(
   agg: AggregateIR,
   events: readonly ("create" | "update")[],
