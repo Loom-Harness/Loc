@@ -1161,8 +1161,8 @@ function routedOperation(
   const h = routeHandler(route, ctx)?.handler;
   if (!h) return undefined;
   const paged = !!h.returnType && !!pagedReturn(h.returnType);
-  const params = paged || h.extern ? h.params : flatRoutedParams(h.params, ctx);
-  const source = (name: string) => routedParamSource(name, route, false);
+  const params = h.extern ? h.params : flatRoutedParams(h.params, ctx);
+  const source = (name: string) => routedParamSource(name, route, paged && !h.extern);
   const required = (t: TypeIR) => (wireTypeInfo(t, "request").isNullable ? "false" : "true");
   const parameters = params
     .filter((p) => source(p.name) !== "body" || paged)

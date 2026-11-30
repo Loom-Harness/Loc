@@ -749,6 +749,9 @@ function renderMember(recv: string, e: MemberExpr, ctx: RenderCtx): string {
     e.receiver.refKind === "param" &&
     ctx.recordParams?.has(e.receiver.name)
   ) {
+    // A route action that reads the field off Phoenix's `params` renames it.
+    const renamed = ctx.paramRenames?.[e.member];
+    if (renamed) return renamed;
     return escapeElixirIdent(snake(e.member));
   }
   // PRINCIPAL CLAIM INSIDE AN ECTO QUERY (`ctx.filterArgs`).  `current_user` is

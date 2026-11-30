@@ -50,6 +50,7 @@ import { type EntryResult, entryResult } from "../../../ir/util/entry-result.js"
 import { requestRecordFor, routedAbsenceAnswers404 } from "../../../ir/util/handler-contracts.js";
 import {
   type PagedRunStmt,
+  pagedRunArgs,
   pagedRunFindName,
   pagedRunGates,
   pagedRunGatesUseCurrentUser,
@@ -57,7 +58,11 @@ import {
   pagedRunSortDefault,
   requirePagedRunStmt,
 } from "../../../ir/util/paged-run.js";
-import { isPagedRun, routedParamSource } from "../../../ir/util/routed-handler.js";
+import {
+  isPagedRun,
+  routedParamBindings,
+  routedParamSource,
+} from "../../../ir/util/routed-handler.js";
 import {
   walkExprDeep,
   walkWorkflowStmtExprsDeep,
@@ -809,7 +814,28 @@ export function emitExplicitRoutesController(
       // Each criterion param is read coerced to its declared type (checked
       // first, below) — the paged FIND over a document carrier filters in
       // memory, where `6 >= "6"` is silently false.
-      const critArgs = handler.params.map((p) => findParamRead(p));
+      // A `query` record param binds field by field (`routedParamBindings`), so
+      // the criterion's `query.rgn` reads the bound field off `params`.
+      const slotReads = Object.fromEntries(
+        routedParamBindings(r, handler, ctx)
+          .flatMap((b) => b.slots)
+          .map((s) => [s.name, findParamRead(s)]),
+      );
+      const records = recordParamNames(handler, ctx);
+      const critArgs =
+        records.size === 0
+          ? handler.params.map((p) => findParamRead(p))
+          : pagedRunArgs(run).map((a) =>
+              renderExpr(a, {
+                thisName: "record",
+                contextModule: `${appModule}.${N.type(ctx.name)}`,
+                recordParams: records,
+                paramRenames: {
+                  ...Object.fromEntries(handler.params.map((p) => [p.name, findParamRead(p)])),
+                  ...slotReads,
+                },
+              }),
+            );
       // The paged FIND takes the trailing `current_user` when its read is
       // principal-scoped (the same predicate as its context defdelegate); a
       // call that leaves it at the `nil` default scopes to no rows.
