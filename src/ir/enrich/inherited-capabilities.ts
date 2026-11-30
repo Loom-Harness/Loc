@@ -25,8 +25,10 @@
 // not applied twice and the prefix invariant above holds.  Stamps carry no
 // capability origin, so they dedupe per assignment: an own assignment to a
 // field the inherited rules already stamp on the same event is dropped.
+// Save-time preconditions travel the same way (a concrete's UPDATE / DELETE is
+// its base's), deduped by capability origin like the filters.
 
-import type { AggregateIR, ContextStampIR, ExprIR } from "../types/loom-ir.js";
+import type { AggregateIR, ContextStampIR, ExprIR, SavePreconditionIR } from "../types/loom-ir.js";
 
 type FilterEntry = {
   predicate: ExprIR;
@@ -58,7 +60,19 @@ function mergeStamps(
   return [...inherited, ...ownKept];
 }
 
-/** Copy every abstract ancestor's filters, stamps, capability tags and
+function mergeSavePreconditions(
+  inherited: readonly SavePreconditionIR[],
+  own: readonly SavePreconditionIR[],
+): SavePreconditionIR[] {
+  const caps = new Set(inherited.map((p) => p.capabilityOrigin).filter((o) => o != null));
+  return [
+    ...inherited,
+    ...own.filter((p) => p.capabilityOrigin == null || !caps.has(p.capabilityOrigin)),
+  ];
+}
+
+/** Copy every abstract ancestor's filters, stamps, save-time preconditions,
+ *  capability tags and
  *  `crossTenant` stance onto each
  *  aggregate that `extends` it, resolved within one context's aggregate list.
  *  Aggregates with no ancestor carrying any of them are returned unchanged (same
@@ -81,10 +95,12 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
     const inherited = filterEntries(base);
     const baseCaps = base.capabilities ?? [];
     const baseStamps = base.contextStamps ?? [];
+    const basePreconditions = base.savePreconditions ?? [];
     if (
       inherited.length === 0 &&
       baseCaps.length === 0 &&
       baseStamps.length === 0 &&
+      basePreconditions.length === 0 &&
       !base.crossTenant
     ) {
       merged.set(a.name, a);
@@ -101,6 +117,7 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
       contextFilterRefs: filters.map((f) => f.ref),
       contextFilterOrigins: filters.map((f) => f.origin),
       contextStamps: stamps,
+      savePreconditions: mergeSavePreconditions(basePreconditions, a.savePreconditions ?? []),
       capabilities: caps,
       crossTenant: a.crossTenant || base.crossTenant,
     };

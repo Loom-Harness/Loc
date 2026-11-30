@@ -751,6 +751,9 @@ system M {
         }
       }`,
     ),
+  // A context-level save-time precondition, guarding every aggregate's update.
+  "member:precondition@save": (platform) =>
+    ledgerWitness(platform, `precondition onUpdate persisted.balance == balance`),
   // A routed workflow `create` answering `T or E`.
   "return:expected-failure@entry-point": (platform) =>
     ledgerWitness(

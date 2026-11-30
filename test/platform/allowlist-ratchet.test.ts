@@ -107,7 +107,12 @@ const REGISTERED: Ratchet[] = [
     // `send` / `step` is refused on every backend until its workflow emitter
     // renders the step (#6231, open), and showcase.ddd must generate on all
     // five; the language half is covered by test/ir/workflow-send.test.ts.
-    max: 24,
+    //
+    // 24 -> 25: +SavePrecondition — a save-time `precondition onUpdate|onDelete`
+    // is refused on every backend until its guarded write renders it (#6704,
+    // open), and showcase.ddd must generate on all five; the language half is
+    // covered by test/ir/capabilities/save-precondition.test.ts.
+    max: 25,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

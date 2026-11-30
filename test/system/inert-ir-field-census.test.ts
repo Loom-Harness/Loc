@@ -58,6 +58,8 @@ const NO_READER_ALLOWED: Readonly<Record<string, string>> = {
     "consumed in the IR by `omittableCreateInputs` (src/ir/enrich/wire-projection.ts), which every backend's create request DTO reads, and by the create-call and e2e-route validators; the OpenAPI create-request `required` lists apply the same `isRequiredCreateInput` rule to the declared record through `createRequestRequiredNames`",
   awaited:
     "consumed in the IR by `checkMissingEffectMarker` (src/ir/validate/checks/ui-action-body-checks.ts): an awaited call is the handled form of a mutating command; the walkers read the awaited operation off the `variant-match` subject",
+  capabilityOrigin:
+    "consumed in the IR by `inheritBaseCapabilities` (src/ir/enrich/inherited-capabilities.ts): a concrete re-applying its base's capability inherits that capability's save-time preconditions once; no target needs the origin to render the guard",
   sensitivity:
     "consumed in the IR by `fieldRedactedInInspect` (src/ir/enrich/mask-taint.ts): `synthesizeInspect` redacts the leaf for every target, and Phoenix's Inspect-impl gate calls the same predicate",
   foldTenantClaim:

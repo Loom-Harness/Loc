@@ -13,10 +13,11 @@
 export const CAPABILITIES_TAG = "$loomCapabilities" as const;
 
 // Per-member capability-origin annotation.  When the expander splices a
-// capability's `filter` member into an aggregate, it stashes the source
-// capability's name under this hidden property on the cloned `FilterDecl`
-// node; lowering reads it to populate `AggregateIR.contextFilterOrigins`
-// (index-aligned with `contextFilters`).  This is the provenance the
+// capability's `filter` or save-time `precondition` member into an aggregate,
+// it stashes the source capability's name under this hidden property on the
+// cloned `FilterDecl` / `SavePrecondition` node; lowering reads it to populate
+// `AggregateIR.contextFilterOrigins` (index-aligned with `contextFilters`) and
+// `SavePreconditionIR.capabilityOrigin`.  This is the provenance the
 // `ignoring <Cap>` bypass surface resolves against — a filter knows which
 // capability contributed it.  Same `$`-prefixed transient discipline as
 // CAPABILITIES_TAG (kept out of `copyAstNode` clones / Langium reflection);

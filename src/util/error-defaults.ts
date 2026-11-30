@@ -44,7 +44,10 @@ const STDLIB_ERROR_STATUS: Readonly<Record<string, number>> = {
   // response and the OpenAPI declaration. Absent an override, the resolved value
   // is 409 → byte-identical output.
   UniquenessConflict: 409, // a `unique (...)` invariant tripped (PG 23505)
-  ConcurrencyConflict: 409, // optimistic-lock / event-store append CAS lost a race
+  // An optimistic-lock / event-store append CAS lost a race, and the default
+  // error of a save-time precondition with no `else`: the guarded UPDATE /
+  // DELETE matched no row because the stored row no longer satisfies it.
+  ConcurrencyConflict: 409,
   Disallowed: 409, // a `when` state-gate rejected the operation
   ReferencedInUse: 409, // a still-referenced aggregate can't be deleted (FK RESTRICT, PG 23503)
 };

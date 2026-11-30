@@ -277,6 +277,35 @@ system D {
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
+  it("unfolds a capability carrying save-time preconditions into re-parsing source", async () => {
+    const source = `
+capability optimisticallyConcurrent {
+  lockVersion: int token = 1
+  stamp onUpdate { lockVersion := lockVersion + 1 }
+  precondition onUpdate persisted.lockVersion == lockVersion else ConcurrencyConflict
+  precondition onDelete persisted.lockVersion == lockVersion
+}
+context Sales {
+  aggregate Order with optimisticallyConcurrent {
+    subject: string
+  }
+  repository Orders for Order { }
+}
+`;
+    const unfolded = await unfold(
+      source,
+      "optimisticallyConcurrent {\n    subject",
+      "Unfold capability",
+    );
+    expect(unfolded).not.toMatch(/with optimisticallyConcurrent/);
+    expect(unfolded).toMatch(
+      /precondition onUpdate persisted\.lockVersion == lockVersion else ConcurrencyConflict/,
+    );
+    expect(unfolded).toMatch(/precondition onDelete persisted\.lockVersion == lockVersion\n/);
+    const reparse = await validate(unfolded);
+    expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
+  });
+
   it("unfolds `with softDeletable` (capability path) and keeps sibling macro calls", async () => {
     const source = `
 context Sales {
