@@ -345,7 +345,19 @@ carries the per-shape detail.
 Declares lifecycle assignments to run on every create or update of
 the host aggregate.  `<event>` is `onCreate` or `onUpdate`; the body
 is the same `AssignOrCallStmt*` shape as an `operation` body, with
-`this` in scope.
+`this` in scope.  `onCreate` stamps apply on insert only and `onUpdate`
+stamps apply on update only, on every backend.  A field that must be
+filled on both events is assigned in two blocks:
+
+```ddd
+stamp onCreate { createdAt := now()  updatedAt := now() }
+stamp onUpdate { updatedAt := now() }
+```
+
+A non-optional `updatedAt`-style column is filled on insert only by the
+`onCreate` assignment; an `onUpdate`-only target (an edit counter, a
+`touchedAt: datetime?`) keeps its declared default or stays absent on a
+fresh row.
 
 ```ddd
 aggregate Order {
@@ -355,6 +367,7 @@ aggregate Order {
 
   stamp onCreate {
     createdAt := now()
+    updatedAt := now()
   }
   stamp onUpdate {
     updatedAt := now()
@@ -433,9 +446,7 @@ Read surfaces (responses, views, detail/list pages) keep the field —
   renders to `DateTime.utc_now()`, and a `currentUser` value resolves to the
   principal id read off the threaded `current_user` map (`current_user.<idKey>`,
   nil-safe) — the controller pulls it from `conn.assigns.current_user` (the Auth
-  plug populates it) and threads it on the write call.  `onCreate`
-  stamps apply on insert only and `onUpdate` stamps apply on BOTH insert and
-  update, so a NOT-NULL `updated_*` audit column is filled on the initial insert.
+  plug populates it) and threads it on the write call.
   The audit `createdAt`/`updatedAt` become real Ecto schema fields, and the managed `createdBy`/`updatedBy` are excluded
   from the changeset cast.  See `src/generator/elixir/vanilla/stamp-emit.ts`.
 

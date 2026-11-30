@@ -9,7 +9,7 @@ system PS {
   user { id: guid  name: string }
   subdomain D {
     context Shop {
-      stamp onCreate { createdAt := now()  createdBy := currentUser }
+      stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now() }
       stamp onUpdate { updatedAt := now() }
       aggregate Order with crudish {
         code: string

@@ -39,7 +39,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
     expect(events).toEqual(["create", "update"]);
     const createRule = agg.contextStamps!.find((s) => s.event === "create")!;
     const createFields = createRule.assignments.map((a) => a.field).sort();
-    expect(createFields).toEqual(["createdAt", "createdBy"]);
+    expect(createFields).toEqual(["createdAt", "createdBy", "updatedAt", "updatedBy"]);
     const updateRule = agg.contextStamps!.find((s) => s.event === "update")!;
     const updateFields = updateRule.assignments.map((a) => a.field).sort();
     expect(updateFields).toEqual(["updatedAt", "updatedBy"]);

@@ -19,7 +19,7 @@ system Shop {
     createdAt: datetime managed
     touchedAt: datetime managed
     filter this.tenantId == currentUser.tenantId   // every read scoped to the caller's tenant
-    stamp onCreate { createdAt := now() }           // stamped at persist time
+    stamp onCreate { createdAt := now()  touchedAt := now() }   // stamped at persist time
     stamp onUpdate { touchedAt := now() }
   }
 
@@ -112,11 +112,11 @@ query = from(record in Api.Sales.Order, where: (record.region == ^r) and (not re
 
 ## `stamp onCreate|onUpdate { … }` — lifecycle assignments
 
-`stamp <event> { <assign>* }` runs assignments on every create (`onCreate`) or update (`onUpdate`) of the host. The body is the same statement shape as an `operation` body, with `this` in scope; `now()` and `currentUser` (bare, or a claim `currentUser.tenantId`) resolve normally. The `createdAt := now()` / `touchedAt := now()` stamps from §[`capability`](#capability--a-typed-mixin) land at each backend's persistence boundary — the aggregate class stays pure:
+`stamp <event> { <assign>* }` runs assignments on every create (`onCreate`, insert only) or update (`onUpdate`, update only) of the host; a field that must be filled on both is assigned in both blocks (`stamp onCreate { updatedAt := now() }` and `stamp onUpdate { updatedAt := now() }`). The body is the same statement shape as an `operation` body, with `this` in scope; `now()` and `currentUser` (bare, or a claim `currentUser.tenantId`) resolve normally. The `createdAt := now()` / `touchedAt := now()` stamps from §[`capability`](#capability--a-typed-mixin) land at each backend's persistence boundary — the aggregate class stays pure:
 
 ::: tabs backend
 == node
-Persist-time, in the Drizzle upsert: `db/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. The insert branch stamps the create **and** update fields; the update branch overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient `ctx.actorId`; a save outside a request scope (seed / system) is left unstamped:
+Persist-time, in the Drizzle upsert: `db/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. The insert branch stamps the create fields; the update branch overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient `ctx.actorId`; a save outside a request scope (seed / system) is left unstamped:
 ```ts
 // db/audit-stamp.ts
 export function stampInsertOrder<T extends Record<string, unknown>>(row: T): T {
@@ -133,15 +133,16 @@ export function stampUpdateOrder<T extends Record<string, unknown>>(row: T): Par
 // db/repositories/order-repository.ts:  tx.insert(schema.orders).values(stampInsertOrder({ … }))  /  tx.update(schema.orders).set(stampUpdateOrder({ … }))
 ```
 == dotnet
-A `SaveChangesInterceptor` (`AuditableInterceptor`) on the `DbContext`, one switch arm per stamping aggregate, keyed on `entry.State` (`onUpdate` also fires on `Added`, so a NOT-NULL `touched_at` is filled on create). `now()` → `DateTime.UtcNow`:
+A `SaveChangesInterceptor` (`AuditableInterceptor`) on the `DbContext`, one switch arm per stamping aggregate, keyed on `entry.State` (`onCreate` fires on `Added`, `onUpdate` on `Modified`). `now()` → `DateTime.UtcNow`:
 ```csharp
 // Infrastructure/Persistence/AuditableInterceptor.cs
 case Order e:
     if (entry.State == EntityState.Added)
     {
         ctx.Entry(e).Property(x => x.CreatedAt).CurrentValue = DateTime.UtcNow;
+        ctx.Entry(e).Property(x => x.TouchedAt).CurrentValue = DateTime.UtcNow;
     }
-    if (entry.State == EntityState.Added || entry.State == EntityState.Modified)
+    if (entry.State == EntityState.Modified)
     {
         ctx.Entry(e).Property(x => x.TouchedAt).CurrentValue = DateTime.UtcNow;
     }
@@ -162,16 +163,17 @@ A `_stamp_on_create` / `_stamp_on_update` method on the aggregate, called by the
 # app/domain/order.py
 def _stamp_on_create(self) -> None:
     self._created_at = datetime.now(UTC)
+    self._touched_at = datetime.now(UTC)
 def _stamp_on_update(self) -> None:
     self._touched_at = datetime.now(UTC)
 # app/http/order_routes.py:  created._stamp_on_create()  …  found._stamp_on_update()
 ```
 == elixir
-`Ecto.Changeset.put_change` in the repository's `insert` / `update` (the insert also applies the `onUpdate` stamps); a principal stamp reads the threaded `current_user`:
+`Ecto.Changeset.put_change` in the repository's `insert` / `update` (insert applies the `onCreate` stamps, update the `onUpdate` stamps); a principal stamp reads the threaded `current_user`:
 ```elixir
 # lib/api/sales/order_repository.ex
 |> Ecto.Changeset.put_change(:created_at, DateTime.utc_now() |> DateTime.truncate(:second))
-|> Ecto.Changeset.put_change(:touched_at, DateTime.utc_now() |> DateTime.truncate(:second))
+|> Ecto.Changeset.put_change(:touched_at, DateTime.utc_now() |> DateTime.truncate(:second))  # insert: both onCreate assignments
 ```
 ::: end
 
@@ -275,7 +277,7 @@ Five capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — us
 
 | Capability | Fields it contributes | Filter / stamps |
 |---|---|---|
-| **`auditable`** | `createdAt` / `updatedAt` (`managed datetime`), `createdBy` / `updatedBy` (`managed User id` — the principal-id type; prelude-only, a hand-written `User id` does not resolve, and the columns emit as `string`) | `stamp onCreate { createdAt := now()  createdBy := currentUser }`, `stamp onUpdate { updatedAt := now()  updatedBy := currentUser }` |
+| **`auditable`** | `createdAt` / `updatedAt` (`managed datetime`), `createdBy` / `updatedBy` (`managed User id` — the principal-id type; prelude-only, a hand-written `User id` does not resolve, and the columns emit as `string`) | `stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now()  updatedBy := currentUser }`, `stamp onUpdate { updatedAt := now()  updatedBy := currentUser }` |
 | **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`managed datetime?`) | `filter !this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `with softDeletable, softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
 | **`tenantOwned`** | `tenantId` (`internal string`) — the only column tenancy adds to a row | `stamp onCreate { tenantId := currentUser.<claim> }`, `filter this.tenantId == currentUser.<claim>` — the principal side is rebound to the system's `tenancy by user.<claim>` declaration in enrichment; without one it is `loom.tenant-owned-without-tenancy`, and a non-`string` claim is `loom.tenant-owned-claim-type` ([`../tenancy.md`](../tenancy.md)) |
 | **`tenantRegistry`** | `parent: Self id?` (`immutable`) | none — the tree field of the registry aggregate named by `tenancy by … of <Registry>`, used to manage sub-tenants (it takes no part in a data read); the registry is self-scoped, never `tenantOwned` (`loom.tenant-registry-without-tenancy` outside a `tenancy by` system) |
@@ -335,9 +337,11 @@ case Item e:
     if (entry.State == EntityState.Added)
     {
         ctx.Entry(e).Property(x => x.CreatedAt).CurrentValue = DateTime.UtcNow;
+        ctx.Entry(e).Property(x => x.UpdatedAt).CurrentValue = DateTime.UtcNow;
         ctx.Entry(e).Property(x => x.CreatedBy).CurrentValue = RequestContext.Current!.CurrentUser!.Id;
+        // … UpdatedBy
     }
-    if (entry.State == EntityState.Added || entry.State == EntityState.Modified)
+    if (entry.State == EntityState.Modified)
     {
         ctx.Entry(e).Property(x => x.UpdatedAt).CurrentValue = DateTime.UtcNow;
         // … UpdatedBy
@@ -361,7 +365,7 @@ def _stamp_on_update(self, current_user: User) -> None: …
 ```
 == elixir
 ```elixir
-# lib/api/inventory/item_repository.ex — insert applies both stamp sets
+# lib/api/inventory/item_repository.ex — insert applies the onCreate stamps
 |> Ecto.Changeset.put_change(:created_at, DateTime.utc_now() |> DateTime.truncate(:second))
 |> Ecto.Changeset.put_change(:created_by, current_user && current_user.id)
 |> Ecto.Changeset.put_change(:updated_at, DateTime.utc_now() |> DateTime.truncate(:second))
