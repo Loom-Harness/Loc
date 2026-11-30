@@ -808,7 +808,7 @@ function scan(file: string): Violation[] {
       out.push({ rule: "step-mode", where: at(n), text: n.getText(sf) });
     }
     if (
-      /workflow-steps-builder/.test(sf.fileName) &&
+      /workflow-steps-(builder|emit)/.test(sf.fileName) &&
       ts.isPropertyAccessExpression(n) &&
       (n.name.text === "holdsTransaction" || n.name.text === "transactional")
     ) {

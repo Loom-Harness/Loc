@@ -44,7 +44,7 @@ import {
   handlerScope,
   reposNeeded,
 } from "../../ir/plan/index.js";
-import { resolveRoute } from "../../ir/plan/route-handler.js";
+import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   CommandHandlerIR,
@@ -133,6 +133,7 @@ import {
   workflowInstanceReadsClass,
   workflowReadingServiceCallResolver,
 } from "./workflow-emit.js";
+import type { SentRecordResolver } from "./workflow-steps-emit.js";
 
 const INDENT = "        ";
 
@@ -953,6 +954,43 @@ export function emitExplicitHandlers(
       renderHandlerClass(slice.typed, ns, ctx, agg, "Query", resourceClasses, usingDapper),
     );
   }
+}
+
+/** The request a workflow `send` of `<context>.<record>` constructs: the
+ *  record's one handler, its Mediator request type and the constructor's
+ *  parameters.  Undefined for a record no handler catches, or one a workflow
+ *  `create` catches (it has no request type of its own). */
+export function sentRecordResolver(
+  contexts: readonly EnrichedBoundedContextIR[],
+  ns: string,
+  out: ReadonlyMap<string, string>,
+): SentRecordResolver {
+  return (context, record) => {
+    const ctx = contexts.find((c) => c.name === context);
+    const routed = ctx && sentHandler(ctx, record);
+    if (!ctx || !routed) return undefined;
+    const kind = routed.kind === "command" ? "Command" : "Query";
+    const h: Handler = routed.handler;
+    const fields = ctx.payloads.find((p) => p.name === record)?.fields ?? [];
+    const params = flatHandlerParams(h, ctx);
+    if (h.extern) {
+      return {
+        type: `global::${EXTERN_HANDLERS_NS(ns)}.${DOMAIN_NAMES.csharp.type(h.name)}${kind}`,
+        params,
+        fields,
+      };
+    }
+    const slice = handlerSlice(h, ctx, ns, kind, out);
+    const paged = kind === "Query" && h.returnType !== undefined && pagedReturn(h.returnType);
+    const home = paged
+      ? `${ns}.Application.${plural(pagedRunStmt(h, ctx).aggName)}.Queries`
+      : handlerHome(ns, primaryAgg(h), kind).ns;
+    return {
+      type: `global::${home}.${DOMAIN_NAMES.csharp.type(slice.typed.name)}${kind}`,
+      params,
+      fields,
+    };
+  };
 }
 
 /** Where a (non-extern) handler's record + handler class live, and the
