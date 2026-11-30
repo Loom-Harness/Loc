@@ -382,8 +382,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "each lifted by a corpus fixture that runs the pair on that backend (#4028), and so is a " +
       "`tenantOwned` event-sourced aggregate on node's mikroorm (`#tenant-owned-event-sourced`, #4686), " +
       "and a reference to a `tenantOwned` target persisted by a non-relational save " +
-      "(`#reference-admission-unrealized`, #5565), and a workflow `send` / `step` on every " +
-      "backend but node, .NET and Java (`#workflow-send-unrendered`, #6231), and a save-time precondition on every " +
+      "(`#reference-admission-unrealized`, #5565), and a workflow `send` / `step` on " +
+      "elixir (`#workflow-send-unrendered`, #6231), and a save-time precondition on every " +
       "backend (`#save-precondition-unrendered`, #6704)",
     mission: "#3592",
     verified: true,
