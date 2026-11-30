@@ -29,13 +29,16 @@ const SCANNED = ["src/generator", "src/platform"];
 const DECLARED_GATES =
   /\blifecycleGates\s*\(|\binstanceReadGate\b|\b[A-Za-z]*[Ff]ind\??\.requires\b|\bquery\??\.requires\b/g;
 
-/** The deferral every count below shares: these readers render the same
- *  gates the ladder names, from the declaration; moving one is a reader
- *  change, held with the behaviour half of the authorization piece. */
+/** The deferral both counts below share: each renders a destroy's gates in
+ *  source order from `lifecycleGates`, where `destroyLadder` puts the
+ *  row-independent gates before the row-reading ones.  A destroy whose
+ *  row-reading gate comes first in source refuses in a different order from
+ *  the ladder, so moving the reader changes behaviour: it is the held half of
+ *  the authorization piece. */
 const DEFERRAL = {
   deferred:
-    "reads a route's gates from the declaration; the ladder for its kind names the same gates " +
-    "at the same rung",
+    "renders a destroy's gates in source order, not in `destroyLadder` order (row-independent " +
+    "first)",
   reviewUntil: "2027-03-31",
   blockedBy: "#6568",
 };
@@ -46,35 +49,7 @@ const MAX_DEFERRAL_DAYS = 180;
 /** `file` → how many declared-gate reads it still makes. */
 const DEFERRED_READS: Readonly<Record<string, number>> = {
   "src/generator/dotnet/cqrs/commands.ts": 1,
-  "src/generator/dotnet/cqrs/controller.ts": 2,
-  "src/generator/dotnet/cqrs/queries.ts": 10,
-  "src/generator/dotnet/emit/base-reader.ts": 2,
-  "src/generator/dotnet/projection-emit.ts": 1,
-  "src/generator/dotnet/workflow-emit.ts": 1,
-  "src/generator/elixir/lifecycle-seam.ts": 2,
-  "src/generator/elixir/liveview-emit.ts": 8,
-  "src/generator/elixir/vanilla/api-emit.ts": 5,
-  "src/generator/elixir/vanilla/audit-history-emit.ts": 3,
-  "src/generator/elixir/vanilla/context-emit.ts": 4,
-  "src/generator/elixir/vanilla/eventsourced-emit.ts": 1,
-  "src/generator/elixir/vanilla/openapi-emit.ts": 1,
-  "src/generator/elixir/vanilla/projections-emit.ts": 1,
-  "src/generator/elixir/vanilla/query-projections-emit.ts": 1,
-  "src/generator/elixir/vanilla/workflow-instances-emit.ts": 1,
-  "src/generator/java/emit/api.ts": 3,
-  "src/generator/java/emit/audit-history.ts": 3,
-  "src/generator/java/emit/base-read.ts": 2,
-  "src/generator/java/emit/projection-reads.ts": 2,
-  "src/generator/java/emit/service.ts": 1,
-  "src/generator/java/emit/workflow-instances.ts": 2,
-  "src/generator/python/base-reader-builder.ts": 2,
-  "src/generator/python/projections-builder.ts": 1,
-  "src/generator/python/routes-builder.ts": 9,
-  "src/generator/python/workflows-builder.ts": 1,
-  "src/generator/typescript/base-reader-builder.ts": 1,
-  "src/platform/hono/shared/projection-builder.ts": 3,
-  "src/platform/hono/shared/routes-builder.ts": 12,
-  "src/platform/hono/shared/workflow-builder.ts": 1,
+  "src/generator/elixir/vanilla/context-emit.ts": 1,
 };
 
 function sourceFiles(dir: string): string[] {
