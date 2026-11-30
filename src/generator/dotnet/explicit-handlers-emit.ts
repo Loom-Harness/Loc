@@ -37,6 +37,7 @@
 // ---------------------------------------------------------------------------
 
 import { dispatchedRecord } from "../../ir/plan/command-bus.js";
+import { type HandlerHatch, type HatchHost, handlerHatch } from "../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
   handlerNeedsCurrentUser,
@@ -104,6 +105,12 @@ import {
   renderEntryUnionFile,
 } from "./entry-result-emit.js";
 import { csFindMethodName } from "./find-method-name.js";
+import {
+  hatchCtxName,
+  hatchRequestName,
+  renderHatchContract,
+  renderHatchHandlerClass,
+} from "./hatch-wrapper.js";
 import { projectionReadsClass, projectionWireMethod } from "./projection-emit.js";
 import {
   API_CLIENT_CLASS,
@@ -731,25 +738,28 @@ ${gateLines.map((l) => `${l}\n`).join("")}        var domain = await ${field}.${
 
 const EXTERN_HANDLERS_NS = (ns: string): string => `${ns}.Application.Handlers`;
 
-/** The port method's C# param list + trailing CancellationToken. */
+/** The port method's C# param list: the request, the context, and the
+ *  cancellation token. */
 function externPortParams(h: Handler): string {
-  return [
-    ...h.params.map((p) => `${renderCsType(p.type)} ${DOMAIN_NAMES.csharp.binding(p.name)}`),
-    "CancellationToken cancellationToken",
-  ].join(", ");
+  return `${hatchRequestName(h)} request, ${hatchCtxName(h)} ctx, CancellationToken cancellationToken`;
 }
 
-/** The `<Name>Command` / `<Name>Query` Mediator record for an extern handler. */
-function renderExternRecord(h: Handler, ns: string, kind: "Command" | "Query"): string {
-  const params = h.params
+/** The `<Name>Command` / `<Name>Query` Mediator record for an extern handler:
+ *  the flat request fields a bodied handler's record carries, plus the
+ *  compile-time bus binding when the record is dispatched. */
+function renderExternRecord(
+  h: Handler,
+  ns: string,
+  ctx: EnrichedBoundedContextIR,
+  kind: "Command" | "Query",
+): string {
+  const recName = `${DOMAIN_NAMES.csharp.type(h.name)}${kind}`;
+  const params = flatHandlerParams(h, ctx)
     .map((p) => `${renderCsType(p.type)} ${DOMAIN_NAMES.csharp.prop(p.name)}`)
     .join(", ");
+  const retCs = h.returnType ? renderCsType(h.returnType) : undefined;
   const iface =
-    kind === "Command"
-      ? h.returnType
-        ? `ICommand<${renderCsType(h.returnType)}>`
-        : "ICommand"
-      : `IQuery<${renderCsType(h.returnType!)}>`;
+    kind === "Command" ? (retCs ? `ICommand<${retCs}>` : "ICommand") : `IQuery<${retCs!}>`;
   return `// Auto-generated.
 using Mediator;
 using ${ns}.Domain.Ids;
@@ -758,67 +768,44 @@ using ${ns}.Domain.Enums;
 
 namespace ${EXTERN_HANDLERS_NS(ns)};
 
-public sealed record ${DOMAIN_NAMES.csharp.type(h.name)}${kind}(${params}) : ${iface};
-`;
+public sealed record ${recName}(${params}) : ${iface};
+${recordBinding(h, ctx, kind, recName, retCs)}`;
 }
 
-/** The generated `I<Name>Handler` port the user impl satisfies. */
-function renderExternPort(h: Handler, ns: string): string {
+/** The generated `I<Name>Handler` port the user impl satisfies, with the
+ *  request, repositories and context types its one method takes. */
+function renderExternPort(
+  h: Handler,
+  hatch: HandlerHatch,
+  ns: string,
+  ctx: EnrichedBoundedContextIR,
+): string {
   const ret = h.returnType ? `ValueTask<${renderCsType(h.returnType)}>` : "ValueTask";
+  const aggUsings = [...new Set(hatch.ctx.repositories.map((r) => r.aggName))]
+    .map((a) => `\nusing ${ns}.Domain.${plural(a)};`)
+    .join("");
   return `// Auto-generated.
+using System;
 using System.Threading;
 using System.Threading.Tasks;
+using ${ns}.Domain.Common;
+using ${ns}.Domain.Events;
 using ${ns}.Domain.Ids;
 using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.Domain.Enums;${aggUsings}${hatch.ctx.principal ? `\nusing ${ns}.Auth;` : ""}
 
 namespace ${EXTERN_HANDLERS_NS(ns)};
 
-/// <summary>Extern-handler contract for ${DOMAIN_NAMES.csharp.type(h.name)} — the one external-service
-/// call this handler wraps.  Implemented by the scaffold-once, user-owned
-/// [ExternHandler] class ${DOMAIN_NAMES.csharp.type(h.name)}ExternHandler (regeneration never overwrites it).
+${renderHatchContract(h, hatch, flatHandlerParams(h, ctx))}
+
+/// <summary>Extern-handler contract for ${DOMAIN_NAMES.csharp.type(h.name)} — the hand-written body,
+/// called as <c>(request, ctx)</c> inside the generated wrapper.  Implemented by the
+/// scaffold-once, user-owned [ExternHandler] class ${DOMAIN_NAMES.csharp.type(h.name)}ExternHandler
+/// (regeneration never overwrites it).
 /// ${HOOK_CONTRACT_NOTE}</summary>
 public interface I${DOMAIN_NAMES.csharp.type(h.name)}Handler
 {
     ${ret} Handle(${externPortParams(h)});
-}
-`;
-}
-
-/** The generated Mediator handler that delegates to the injected port. */
-function renderExternHandlerClass(h: Handler, ns: string, kind: "Command" | "Query"): string {
-  const recName = `${DOMAIN_NAMES.csharp.type(h.name)}${kind}`;
-  const ret = h.returnType ? renderCsType(h.returnType) : "Unit";
-  const iface =
-    kind === "Command"
-      ? `ICommandHandler<${recName}, ${ret}>`
-      : `IQueryHandler<${recName}, ${ret}>`;
-  const args = [
-    ...h.params.map((p) => `command.${DOMAIN_NAMES.csharp.prop(p.name)}`),
-    "cancellationToken",
-  ].join(", ");
-  const body = h.returnType
-    ? `        return await _impl.Handle(${args});`
-    : `        await _impl.Handle(${args});\n        return Unit.Value;`;
-  return `// Auto-generated.
-using System.Threading;
-using System.Threading.Tasks;
-using Mediator;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-
-namespace ${EXTERN_HANDLERS_NS(ns)};
-
-public sealed class ${DOMAIN_NAMES.csharp.type(h.name)}Handler : ${iface}
-{
-    private readonly I${DOMAIN_NAMES.csharp.type(h.name)}Handler _impl;
-    public ${DOMAIN_NAMES.csharp.type(h.name)}Handler(I${DOMAIN_NAMES.csharp.type(h.name)}Handler impl) => _impl = impl;
-
-    public async ValueTask<${ret}> Handle(${recName} command, CancellationToken cancellationToken)
-    {
-${body}
-    }
 }
 `;
 }
@@ -857,28 +844,37 @@ public sealed class ${DOMAIN_NAMES.csharp.type(h.name)}ExternHandler : I${DOMAIN
 /** Emit the four `Application/Handlers/` files for an extern handler. */
 function emitExternHandler(
   h: Handler,
-  ctxName: string,
+  ctx: EnrichedBoundedContextIR,
   ns: string,
   kind: "Command" | "Query",
   out: Map<string, string>,
+  host: HatchHost | undefined,
 ): void {
+  const hatch = handlerHatch(h, ctx, host)!;
+  const name = DOMAIN_NAMES.csharp.type(h.name);
+  const params = flatHandlerParams(h, ctx);
+  // The gates render against the Mediator `command`, as a bodied handler's do.
+  const records = recordParamNames(h, ctx);
+  const flatNames = new Set(h.params.filter((p) => !records.has(p.name)).map((p) => p.name));
+  const renderArg = (e: ExprIR): string =>
+    renderExprWithCmdParams(
+      e,
+      flatNames,
+      new Map(),
+      workflowReadingServiceCallResolver(ctx),
+      records,
+    );
+  out.set(`Application/Handlers/${name}${kind}.cs`, renderExternRecord(h, ns, ctx, kind));
+  out.set(`Application/Handlers/I${name}Handler.cs`, renderExternPort(h, hatch, ns, ctx));
   out.set(
-    `Application/Handlers/${DOMAIN_NAMES.csharp.type(h.name)}${kind}.cs`,
-    renderExternRecord(h, ns, kind),
+    `Application/Handlers/${name}Handler.cs`,
+    renderHatchHandlerClass(h, hatch, ctx, { ns, params, renderArg }, kind, EXTERN_HANDLERS_NS(ns)),
   );
   out.set(
-    `Application/Handlers/I${DOMAIN_NAMES.csharp.type(h.name)}Handler.cs`,
-    renderExternPort(h, ns),
-  );
-  out.set(
-    `Application/Handlers/${DOMAIN_NAMES.csharp.type(h.name)}Handler.cs`,
-    renderExternHandlerClass(h, ns, kind),
-  );
-  out.set(
-    `Application/Handlers/${DOMAIN_NAMES.csharp.type(h.name)}ExternHandler.cs`,
+    `Application/Handlers/${name}ExternHandler.cs`,
     hatchStub(
-      renderExternImpl(h, ns, kind === "Command" ? "commandHandler" : "queryHandler"),
-      `${ctxName}.${h.name}`,
+      renderExternImpl(h, ns, hatch.role === "query" ? "queryHandler" : "commandHandler"),
+      `${ctx.name}.${h.name}`,
     ),
   );
 }
@@ -894,11 +890,14 @@ export function emitExplicitHandlers(
    *  byte-identical. */
   sys?: SystemIR,
   usingDapper = false,
+  /** The hosting deployable: decides whether a hand-written handler's `ctx`
+   *  carries the caller. */
+  host?: HatchHost,
 ): void {
   const resourceClasses = buildResourceClasses(sys);
   for (const h of ctx.commandHandlers ?? []) {
     if (h.extern) {
-      emitExternHandler(h, ctx.name, ns, "Command", out);
+      emitExternHandler(h, ctx, ns, "Command", out, host);
       continue;
     }
     emitEntryUnion(h, ctx, ns, out);
@@ -913,7 +912,7 @@ export function emitExplicitHandlers(
   }
   for (const h of ctx.queryHandlers ?? []) {
     if (h.extern) {
-      emitExternHandler(h, ctx.name, ns, "Query", out);
+      emitExternHandler(h, ctx, ns, "Query", out, host);
       continue;
     }
     const slice = handlerSlice(h, ctx, ns, "Query", out);
@@ -1207,11 +1206,12 @@ export function emitExplicitRouteController(
     // and a simple type would silently bind from the query string instead.)
     // A `command`/`query` record param FLATTENS into its fields (the Mediator
     // record + `[FromBody]` body carry the flat fields, byte-identical to the
-    // flat-param form); extern handlers keep their raw params (their impl owns
-    // the signature).  Then split on the route `{token}`s as before.
+    // flat-param form), extern handlers included (their impl receives the
+    // request record built from the same fields).  Then split on the route
+    // `{token}`s as before.
     // On a bodyless method (GET / DELETE) the unbound params ride the query
     // string instead (`routedParamSource`), each a `[FromQuery]` action param.
-    const effParams = h.extern ? h.params : flatHandlerParams(h, ctx);
+    const effParams = flatHandlerParams(h, ctx);
     const source = (p: ParamIR) => routedParamSource(p.name, r, false);
     const urlParams = effParams.filter((p) => source(p) !== "body");
     const bodyParams = effParams.filter((p) => source(p) === "body");

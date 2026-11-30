@@ -23,13 +23,13 @@ import { answersEntryResults } from "../../../ir/util/entry-result.js";
 // ---------------------------------------------------------------------------
 
 /** True when the deployable's routed handlers need the unit of work: every
- *  command handler with a body runs in one transaction
+ *  command handler, hand-written or with a body, runs in one transaction
  *  (`bodyIsolation`), and a handler answering an expected failure
  *  rolls one back. */
 export function handlersUseUnitOfWork(ctx: BoundedContextIR): boolean {
   return (
     (ctx.commandHandlers ?? []).some(
-      (h) => !h.extern && bodyIsolation(handlerScope(h, "command")).holdsTransaction,
+      (h) => bodyIsolation(handlerScope(h, "command")).holdsTransaction,
     ) || answersEntryResults(ctx)
   );
 }
