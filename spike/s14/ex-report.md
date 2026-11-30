@@ -1,0 +1,34 @@
+**Spike S14 (Elixir/Phoenix): context-first output by hand (no branch, no PR).** RAN = executed in scratch; READ = from code or issue text.
+
+**Model.** `examples/acme.ddd` with `deployable api` switched dotnet → elixir (3 contexts, app `Api`, 282 files). **The model has no LiveView ui** (its ui is a separate react deployable), so no LiveView/HEEx was covered. Toolchain: `sandbox-bootstrap.sh elixir` (Elixir 1.18.4/OTP 27), Postgres 16 local. Layout per ruling 208: units `published/domain/db/handlers` inside `Api.<Context>`, web per context, no subdomain level.
+
+**Tree (RAN; mechanical rename script + file moves, 63 files moved, 15 added).**
+```
+lib/api/  application.ex repo.ex release.ex repo/records.ex            host
+  platform/{telemetry,request_context,log_formatter,post_commit}.ex     Api.Platform.*
+  shared_kernel/{guard_error,malformed_if_match_error,not_implemented_error}.ex ; lib/loom/*  (Loom.Datetime/ValueObject)
+  orders.ex (facade Api.Orders)  orders/{domain/{order,order_line,order_changeset}, db/{order_repository,retrievals/*},
+         published/order_confirmed, handlers/{workflows/place_order,list_orders_by_customer}}
+  products.ex products/{domain/{product,money,..},db/..}   customers.ex customers/{domain,db}
+lib/api_web/  router.ex endpoint.ex  {orders,products,customers}/*_controller + schemas   platform/{problem_details,fault_handler,health,...}
+```
+Renames: `Api.Orders.Order → Api.Orders.Domain.Order`, `…OrderRepository → …Db.OrderRepository`, `Events.OrderConfirmed → Published.OrderConfirmed`, `Workflows.PlaceOrder → Handlers.Workflows.PlaceOrder`, `ApiWeb.OrderController → ApiWeb.Orders.OrderController`, `ApiWeb.Api.Schemas.X → ApiWeb.<Ctx>.Schemas.X`, `Api.Telemetry → Api.Platform.Telemetry`. The router scope became one `scope "/api", ApiWeb.<Ctx>` per context (a bare `NotFoundController` inside a scope is prefixed by the scope alias, so the catch-all needs its own un-aliased scope).
+
+**Compile / boot / e2e.** Baseline: `mix compile --warnings-as-errors` OK (50 s cold, 75 files) (RAN). Restructured: `--warnings-as-errors` OK in dev and test; `mix ecto.migrate` and `mix phx.server` on Postgres 16 (`/health` ok); generated `e2e/Acme.e2e.test.ts` **5/5** (all three endpoints at this app); `mix test` 8/8 (RAN). NOT run: Docker release build, `Api.Release` path, HEEx.
+
+**Boundary (RAN, `{:boundary, "~> 0.12"}`, compilers `[:boundary]`).** With per-unit boundaries (`Domain` deps `[SharedKernel, Loom]`, `Db`, `Handlers`, facade, `ApiWeb.<Ctx>`) the compiler reports **3 real violations today**, all one generated construct: `ApiWeb.Orders.SalesApiRoutesController` `serialize/1` has a clause per aggregate of **every** context in the deployable (`%Api.Products.Domain.Product{}`, `%Api.Orders.Domain.Order{}`, `%Api.Customers.Domain.Customer{}`, lines 77–79). That is rule 519 broken by the handler-result serializer (`vanilla/controller-serialize.ts`, READ). Everything else was config noise from my declarations (below).
+Mutations (revert by file copy): `Order` calling `Api.Orders.Db.OrderRepository` fires ("Api.Orders.Domain to Api.Orders.Db not allowed", 526); `PlaceOrder` calling `Api.Products.Db.ProductRepository` and `Api.Products.list_products()` fires both (519); `apply(Module.concat(...))` does **not** fire. Domain→`Api.Platform` was not separately verified (a bare module atom is not a reference).
+
+**Boundary pitfalls the emitter must design around (RAN).** (1) A child boundary may depend only on siblings, its parent or an ancestor's deps; the facade (parent) cannot list its children, and web code cannot list a nested `Api.Orders.Handlers`, so units that web or siblings call must be `top_level?: true`. (2) Nested ApiWeb boundaries need explicit `ApiWeb` dep for `use ApiWeb`. (3) `exports:` takes module names relative to the boundary; `Schemas` (a namespace) is "unknown module": list each schema module. (4) Cycles: `ApiWeb.Platform` references `ApiWeb.Router` (fault handler) and `ApiWeb.Api.CatalogApiSpec` (openapi controller), and the router lists platform controllers. Those modules are host, not platform; keep them out of the platform boundary. I stopped with the cycle warnings unresolved, so `--warnings-as-errors` currently fails on them and the 3 real violations.
+Not catchable by `boundary`: dynamic dispatch; whether a cross-context facade call is **named in the model** (needs the census); the sibling read port.
+
+**Violations in today's flat output (READ + the run above).** Events/value objects/structs of every context sit in one namespace per aggregate, so the serializer reaches all; `Api.*` top level mixes platform (`Telemetry`, `RequestContext`, `PostCommit`, `LogFormatter`), kernel errors and host; `ApiWeb.Api.Schemas` is one namespace holding every context's schemas plus `Money` (a Products VO) and `ProblemDetails`; `ApiWeb` router is one scope; `@type` refs `Api.Types.id()` where no `Api.Types` module exists (dangling remote type). Repo is single and `Api.Repo.Records` references no context (clean).
+
+**Emitter touch points (READ).** `src/generator/elixir/vanilla/index.ts` (file set), `adapters/by-feature-layout.ts` (the one place with path conventions; becomes the single layout), `vanilla/context-emit.ts` (facade, `defdelegate` targets), `schema-emit.ts`, `changeset-emit.ts`, `repository-emit.ts`, `retrieval-emit.ts`, `events-emit.ts`, `domain-core-emit.ts` (domain/db/published names), `explicit-handlers-emit.ts` + `workflow-execution-emit.ts` (handlers), `controller-serialize.ts` (**per-context clauses only**), `openapi-emit.ts` (`<App>Web.Api.Schemas` namespace, schemas per context, host spec), `api-emit.ts` + `shell-emit.ts` (router scopes, controller names), `shell/web.ts`, `shell/config.ts`, `shell/project.ts` (mix.exs `boundary` dep and compiler), `telemetry-emit.ts`, `vanilla/shell-emit.ts` (platform namespace), `index.ts` `Api.Application` children.
+
+**Plan facts #5379 must expose.** Same eight as the Python comment (#5384), plus: (9) per context the *set of aggregate structs a handler result may carry*, so the serializer emits only that context's clauses; (10) the web-side module per context (controller, schema namespace) and host-only modules (router, endpoint, spec); (11) the platform vs host split for modules that reference the router/spec.
+
+**Suggested PR order (each ≤ 1 day).** 1. plan facts + census (elixir waiver). 2. `controller-serialize`: per-context clauses (fixes the only real 519 hit, no renames). 3. platform/kernel/host namespaces (`Api.Platform.*`, `Api.SharedKernel.*`) and moves. 4. `Domain`/`Db`/`Published`/`Handlers` unit renames + facade `defdelegate` targets. 5. web per context: controllers, schemas, router scopes, spec in host. 6. generated `use Boundary` declarations + `boundary` dep, `--warnings-as-errors` in the compile tier. 7. #5380 per-context migration paths.
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
