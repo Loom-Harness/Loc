@@ -14,6 +14,10 @@
 //                                  a step that commits on its own and that
 //                                  anything able to fail follows carries
 //                                  `undo { … }` or `final`.
+//   loom.workflow-step-duplicate
+//                                  two `step` blocks of one workflow share a
+//                                  name: the logs and a failure answer name a
+//                                  step, so a name is unique in its workflow.
 //   loom.workflow-step-cross-storage
 //                                  a scope declared as one transaction (a step,
 //                                  a `transactional` workflow) reaches one
@@ -80,6 +84,7 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
     for (const h of [...ctx.commandHandlers, ...(ctx.queryHandlers ?? [])])
       refuseInHandler(`${ctx.name}/${h.name}`, h.name, h.statements, diags);
     for (const wf of ctx.workflows) {
+      checkStepNames(wf, `${ctx.name}/${wf.name}`, diags);
       for (const body of workflowBodies(wf)) {
         const where = `${ctx.name}/${wf.name}`;
         const owner = `workflow '${wf.name}' ${body.label}`;
@@ -101,6 +106,28 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
       }
     }
   }
+}
+
+/** A `step` block's name is unique across every body of its workflow: the
+ *  logs and a failure answer ("failed at step `pay`") name the step. */
+function checkStepNames(wf: WorkflowIR, where: string, diags: LoomDiagnostic[]): void {
+  const seen = new Set<string>();
+  for (const body of workflowBodies(wf))
+    for (const step of workflowSteps(body.statements, body.oneTransaction)) {
+      if (step.kind !== "block") continue;
+      if (seen.has(step.name))
+        diags.push({
+          severity: "error",
+          code: "loom.workflow-step-duplicate",
+          message: diagMessage("loom.workflow-step-duplicate", {
+            workflow: wf.name,
+            step: step.name,
+          }),
+          source: where,
+          origin: step.stmt.origin ?? wf.origin,
+        });
+      seen.add(step.name);
+    }
 }
 
 /** Only a workflow sends (ruling 135): a handler changes aggregates itself. */

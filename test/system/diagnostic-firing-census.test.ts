@@ -5314,6 +5314,9 @@ system S {
     `step bill { send Billing.Charge { amount: 1 } } final`,
     true,
   ),
+  "loom.workflow-step-duplicate": sendModel(
+    `step a { send Release { qty: 1 } } final\n          step a { send Release { qty: 2 } } final`,
+  ),
   "loom.workflow-step-undo-required": sendModel(`step a { send Release { qty: 1 } }`),
   // The read twin: the create reads state the workflow keeps no row for.
   "loom.workflow-uncorrelated-state-read":
