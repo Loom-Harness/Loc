@@ -47,7 +47,7 @@ import {
   namesBound,
   reposNeeded,
 } from "../../ir/plan/index.js";
-import { resolveRoute } from "../../ir/plan/route-handler.js";
+import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   CommandHandlerIR,
@@ -121,12 +121,14 @@ import { domainToWire, JAVA_PRIMITIVES, javaIdValueType } from "./emit/wire.js";
 import {
   boundLocal,
   domainServiceUnionPkgOf,
+  javaPublishDrained,
   javaWorkflowStmtTarget,
   repoField,
   withLetLocals,
   workflowBodyDerefNames,
 } from "./emit/workflow.js";
 import { JAVA_INSTANCE_READS_FIELD, javaInstanceReadsClass } from "./emit/workflow-instances.js";
+import { type SentRecordResolver, workflowBodies } from "./emit/workflow-steps.js";
 import {
   externDomainImports,
   javaHatchCtxName,
@@ -148,6 +150,7 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 const APP_EVENT_PUBLISHER = "org.springframework.context.ApplicationEventPublisher";
 const EVENT_PUBLISHER = "eventPublisher";
 
+const ENTITY_MANAGER = javaRef("jakarta.persistence", "EntityManager");
 const JSON_MAPPER = javaRef("tools.jackson.databind.json", "JsonMapper");
 const JSON_PROPERTY = javaRef("com.fasterxml.jackson.annotation", "JsonProperty");
 
@@ -381,6 +384,26 @@ function renderPagedRunHandlerClass(
   );
 }
 
+/** The Java type `handle(...)` answers: the wire union of an expected-failure
+ *  result, a projection's response, the built-record map, the normalized return
+ *  type, or `void`.  A scaffolded read DECLARES a `<Agg>Response` return, but
+ *  the body still produces the domain entity (the controller projects at the
+ *  boundary), so the type rides `normalizeHandlerReturn`; a hand-written
+ *  handler answers its declared return type. */
+function handlerResultJava(h: Handler, ctx: EnrichedBoundedContextIR): string {
+  if (h.extern) return h.returnType ? renderJavaType(h.returnType) : "void";
+  const er = entryResult(h);
+  const projRet = projectionReturnOf(h);
+  const internalRet = normalizeHandlerReturn(h.returnType, ctx);
+  if (er && h.returnType?.kind === "union") return entryUnionJava(h.returnType);
+  if (projRet) {
+    const row = `${DOMAIN_NAMES.java.type(projRet.name)}Response`;
+    return projRet.many ? `${javaRef("java.util", "List")}<${row}>` : row;
+  }
+  if (returnsBuiltRecord(internalRet)) return `${javaRef("java.util", "Map")}<String, Object>`;
+  return internalRet ? renderJavaType(internalRet) : "void";
+}
+
 /** Render one `commandHandler` / `queryHandler` as a `@Service` bean. */
 function renderHandlerClass(
   h: Handler,
@@ -399,6 +422,10 @@ function renderHandlerClass(
   /** The package each aggregate's `<Agg>Service` lands in — a history read
    *  injects the service to call its `history<Agg>`. */
   servicePkgOf?: (agg: string) => string,
+  /** A workflow `send` reaches this handler, so it may run inside a
+   *  transaction its caller holds: an expected-failure answer then rolls back
+   *  to a savepoint taken on entry instead of the whole transaction. */
+  joined = false,
 ): string {
   const handlerName = `${h.name}Handler`;
   // A history read (`let h = Orders.history(id)`) calls the aggregate
@@ -435,6 +462,10 @@ function renderHandlerClass(
   // event sink.  The bean is `@Transactional`, so AFTER_COMMIT reactors run
   // once the command commits and a rollback discards the events.
   const hasEmit = workflowEmits(h.statements).length > 0;
+  const savepoint = joined && !!entryResult(h) && h.returnType?.kind === "union";
+  // A handler a send reaches announces what its saves drained: the sender's
+  // transaction delivers the events to their `AFTER_COMMIT` listeners.
+  const publishes = joined && (h.savesAtExit.length > 0 || hasEmit);
 
   // The (flattened) params are `handle(...)`'s own parameters, in a method
   // whose body dereferences the injected repository / service fields — a param
@@ -449,7 +480,7 @@ function renderHandlerClass(
     ...calledServices.reading,
     ...calledServices.pure,
     ...(usesUser ? ["currentUser", "currentUserAccessor"] : []),
-    ...(hasEmit ? [EVENT_PUBLISHER] : []),
+    ...(hasEmit || publishes ? [EVENT_PUBLISHER] : []),
   ]);
   const locals = javaLocals(
     flat.map((p) => p.name),
@@ -482,15 +513,30 @@ function renderHandlerClass(
       hasEmit ? "__events" : undefined,
       collectUnionFindLets(h.statements),
       undefined,
-      undefined,
+      publishes ? EVENT_PUBLISHER : undefined,
       writeScopeContext(h.statements, ctx),
     ),
     "        ",
   ).flat();
+  // The drained events of the exit saves; an expected-failure answer rolls the
+  // handler back, so it publishes none of them.
+  const drainLines = publishes
+    ? h.savesAtExit.map(
+        (s) =>
+          `        ${javaPublishDrained(
+            boundLocal(renderCtx, s.name),
+            EVENT_PUBLISHER,
+            ctx.aggregates.find((a) => a.name === s.aggName),
+            undefined,
+          )}`,
+      )
+    : [];
+  const answersFailure = savepoint;
   const saveLines = [
     ...h.savesAtExit.map(
       (s) => `        ${repoField(s.aggName)}.save(${boundLocal(renderCtx, s.name)});`,
     ),
+    ...(answersFailure ? [] : drainLines),
     ...(hasEmit
       ? [
           `        for (var __ev : __events) {`,
@@ -528,7 +574,12 @@ function renderHandlerClass(
         repoField,
       ),
       `        if (${entryErrorTestJava(er, h.returnType, "handlerResult")}) {`,
-      `            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();`,
+      savepoint
+        ? `            TxSavepoint.rollback(entityManager, __savepoint);`
+        : `            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();`,
+      ...(answersFailure && drainLines.length > 0
+        ? [`        } else {`, ...drainLines.map((l) => `    ${l}`)]
+        : []),
       `        }`,
       `        return handlerResult;`,
     );
@@ -546,32 +597,17 @@ function renderHandlerClass(
     returnLines.push(`        return ${renderJavaExpr(h.returnValue, renderCtx)};`);
   }
 
-  // A scaffolded read DECLARES a `<Agg>Response` return, but the handler body
-  // still produces the domain entity (the controller projects at the boundary),
-  // so the internal `handle(...)` signature types on the entity —
-  // `normalizeHandlerReturn` maps `OrderResponse`/`OrderResponse[]` back to
-  // `Order`/`Order[]` (an id / scalar / plain-entity / void return passes
-  // through unchanged, keeping the flat-param handlers byte-identical).
-  const internalRet = normalizeHandlerReturn(h.returnType, ctx);
-  const retType =
-    er && h.returnType?.kind === "union"
-      ? entryUnionJava(h.returnType)
-      : projRet
-        ? projRet.many
-          ? `${javaRef("java.util", "List")}<${DOMAIN_NAMES.java.type(projRet.name)}Response>`
-          : `${DOMAIN_NAMES.java.type(projRet.name)}Response`
-        : returnsBuiltRecord(internalRet)
-          ? `${javaRef("java.util", "Map")}<String, Object>`
-          : internalRet
-            ? renderJavaType(internalRet)
-            : "void";
+  const retType = handlerResultJava(h, ctx);
   const params = flat.map((p) => `${renderJavaType(p.type)} ${localOf(locals, p.name)}`).join(", ");
 
   const fields = [
     ...repoAggs.map((a) => `    private final ${a}Repository ${repoField(a)};`),
     ...calledServices.reading.map((s) => `    private final ${s} ${DOMAIN_NAMES.java.stem(s)};`),
     ...(usesUser ? ["    private final CurrentUserAccessor currentUserAccessor;"] : []),
-    ...(hasEmit ? [`    private final ${APP_EVENT_PUBLISHER} ${EVENT_PUBLISHER};`] : []),
+    ...(hasEmit || publishes
+      ? [`    private final ${APP_EVENT_PUBLISHER} ${EVENT_PUBLISHER};`]
+      : []),
+    ...(savepoint ? [`    private final ${ENTITY_MANAGER} entityManager;`] : []),
     ...[...historyAggs].map((a) => `    private final ${a}Service ${javaHistoryServiceField(a)};`),
     ...(readsInstances ? [`    private final ${instanceReads} ${JAVA_INSTANCE_READS_FIELD};`] : []),
     ...(readsProjections
@@ -582,7 +618,8 @@ function renderHandlerClass(
     ...repoAggs.map((a) => `${a}Repository ${repoField(a)}`),
     ...calledServices.reading.map((s) => `${s} ${DOMAIN_NAMES.java.stem(s)}`),
     ...(usesUser ? ["CurrentUserAccessor currentUserAccessor"] : []),
-    ...(hasEmit ? [`${APP_EVENT_PUBLISHER} ${EVENT_PUBLISHER}`] : []),
+    ...(hasEmit || publishes ? [`${APP_EVENT_PUBLISHER} ${EVENT_PUBLISHER}`] : []),
+    ...(savepoint ? [`${ENTITY_MANAGER} entityManager`] : []),
     ...[...historyAggs].map((a) => `${a}Service ${javaHistoryServiceField(a)}`),
     ...(readsInstances ? [`${instanceReads} ${JAVA_INSTANCE_READS_FIELD}`] : []),
     ...(readsProjections
@@ -595,7 +632,8 @@ function renderHandlerClass(
       (s) => `        this.${DOMAIN_NAMES.java.stem(s)} = ${DOMAIN_NAMES.java.stem(s)};`,
     ),
     ...(usesUser ? ["        this.currentUserAccessor = currentUserAccessor;"] : []),
-    ...(hasEmit ? [`        this.${EVENT_PUBLISHER} = ${EVENT_PUBLISHER};`] : []),
+    ...(hasEmit || publishes ? [`        this.${EVENT_PUBLISHER} = ${EVENT_PUBLISHER};`] : []),
+    ...(savepoint ? [`        this.entityManager = entityManager;`] : []),
     ...[...historyAggs].map(
       (a) => `        this.${javaHistoryServiceField(a)} = ${javaHistoryServiceField(a)};`,
     ),
@@ -671,6 +709,7 @@ function renderHandlerClass(
       .sort()
       .map((a) => `import ${servicePkgOf!(a)}.${a}Service;`),
     usesUser ? `import ${basePkg}.auth.CurrentUserAccessor;` : null,
+    savepoint ? `import ${basePkg}.config.TxSavepoint;` : null,
     `import ${basePkg}.domain.common.*;`,
     `import ${basePkg}.domain.enums.*;`,
     hasEmit ? `import ${basePkg}.domain.events.*;` : null,
@@ -686,6 +725,7 @@ function renderHandlerClass(
     ...ctor,
     `    public ${retType} handle(${params}) {`,
     usesUser ? `        var currentUser = currentUserAccessor.user();` : null,
+    savepoint ? `        var __savepoint = TxSavepoint.open(entityManager);` : null,
     ...eventsDecl,
     ...bodyLines,
     ...saveLines,
@@ -715,6 +755,8 @@ export function emitExplicitHandlers(
   /** The hosting deployable: the hand-written handler's plan reads it to decide
    *  whether the caller is on `ctx`. */
   hatchHost?: HatchHost,
+  /** The handlers a workflow `send` reaches (`sentHandlerNames`). */
+  sentHandlers: ReadonlySet<string> = new Set(),
 ): { name: string; content: string }[] {
   const files: { name: string; content: string }[] = [];
   const pushHandler = (h: Handler, kind: "command" | "query"): void => {
@@ -794,6 +836,7 @@ export function emitExplicitHandlers(
         resources,
         domainServicePkg,
         servicePkgOf,
+        sentHandlers.has(`${ctx.name}.${h.name}`),
       ),
     });
   };
@@ -801,6 +844,49 @@ export function emitExplicitHandlers(
   for (const h of ctx.queryHandlers ?? []) pushHandler(h, "query");
   files.push(...javaDispatchFiles(ctx, basePkg, appPkg, files));
   return files;
+}
+
+/** The handlers the workflow bodies of `contexts` send to, as
+ *  `<context>.<handler>`. */
+export function sentHandlerNames(
+  contexts: readonly EnrichedBoundedContextIR[],
+): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const ctx of contexts)
+    for (const wf of ctx.workflows) {
+      for (const body of workflowBodies(wf))
+        for (const st of body)
+          walkWorkflowStmtsDeep(st, (n) => {
+            if (n.kind !== "send") return;
+            const target = contexts.find((c) => c.name === n.context);
+            const routed = target && sentHandler(target, n.record);
+            if (routed) out.add(`${n.context}.${routed.handler.name}`);
+          });
+    }
+  return out;
+}
+
+/** The request a workflow `send` of `<context>.<record>` constructs: the
+ *  record's one handler, the context's bus that runs it, and the type it
+ *  answers.  Undefined for a record no handler catches, one a workflow
+ *  `create` catches, or a `paged` handler (neither has a request record). */
+export function sentRecordResolver(
+  contexts: readonly EnrichedBoundedContextIR[],
+): SentRecordResolver {
+  return (context, record) => {
+    const ctx = contexts.find((c) => c.name === context);
+    const routed = ctx && sentHandler(ctx, record);
+    const rec = routed && javaDispatchRecord(routed.handler, ctx);
+    if (!ctx || !routed || !rec) return undefined;
+    const bus = javaBusClass(ctx.name);
+    return {
+      record: rec.name,
+      fields: rec.fields,
+      bus,
+      busField: DOMAIN_NAMES.java.stem(bus),
+      result: handlerResultJava(routed.handler, ctx),
+    };
+  };
 }
 
 /** The handler a record is dispatched through on java (`dispatchedRecord`,

@@ -1251,6 +1251,16 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Only correlationWorkflows (correlationField set) reach this, and lowering derives correlationField from a member of stateFields. (src/generator/java/emit/workflow-state.ts:37-39; src/ir/lower/lower-workflow.ts:151-152)",
   },
 
+  "src/generator/java/emit/workflow-steps.ts#sentOf": {
+    deferred:
+      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no request record on Java; no diagnostic refuses it yet.",
+    mission: "#6231",
+    reviewUntil: "2026-12-31",
+  },
+  "src/generator/java/emit/workflow-steps.ts#step": {
+    invariant:
+      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the handler derives the target's plan from that same body.",
+  },
   "src/generator/java/emit/workflow.ts#factoryLet": {
     guardedBy: ["loom.workflow-create-unknown-aggregate"],
     note: "Every workflow factory-let naming an aggregate outside the context's aggregates is rejected by the IR validator.",

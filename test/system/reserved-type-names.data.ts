@@ -771,6 +771,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "TransactionSynchronizationManager",
     "TransactionTemplate",
     "Transactional",
+    "TxSavepoint",
     "TransactionalEventListener",
     "Transient",
     "Transport",
