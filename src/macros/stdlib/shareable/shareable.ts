@@ -1,5 +1,5 @@
 // `shareable` (D-SHARING) — what `with shareable` on aggregate X unfolds to,
-// as plain context members the expander splices into X's context:
+// as plain declarations the macro emits as SIBLINGS of X (into X's context):
 //
 //   enum ShareGranteeKind { Org, Subtree, User }        (once per context)
 //   aggregate XShare with tenantOwned { x, granteeKind, org, user, write, revoked,
@@ -20,6 +20,8 @@
 // Every member is an ordinary declaration: a same-named authored one wins
 // (override-by-name), and `unfold` ejects them as editable source.
 
+import { diagMessage } from "../../../diagnostics/messages.js";
+import { isAggregate } from "../../../language/generated/ast.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
   aggregate,
@@ -29,6 +31,7 @@ import {
   callExpr,
   cloneTypeRef,
   create,
+  defineMacro,
   emitStmt,
   enumDecl,
   eventDecl,
@@ -70,7 +73,7 @@ function shareNames(aggName: string, sole: boolean) {
   };
 }
 
-export interface ShareableOptions {
+interface ShareableOptions {
   /** The tenancy registry (`tenancy by … of <Registry>`) — the grantee org's type. */
   registry: string;
   /** The `user { id: … }` type — the grantee user's type. */
@@ -87,7 +90,7 @@ const kindIs = (row: string, kind: string): Expression =>
   );
 
 /** The context members `with shareable` on `aggName` unfolds to. */
-export function shareableMembers(aggName: string, opts: ShareableOptions): ContextMember[] {
+function shareableMembers(aggName: string, opts: ShareableOptions): ContextMember[] {
   const n = shareNames(aggName, opts.sole);
   const userType = opts.userIdType ? cloneTypeRef(opts.userIdType) : primType("string");
   (userType as { optional: boolean }).optional = true;
@@ -265,3 +268,34 @@ export function shareableMembers(aggName: string, opts: ShareableOptions): Conte
     rules,
   ];
 }
+
+/** `aggregate X with shareable`: emits X's share surface beside X.  A marker:
+ *  X keeps the `shareable` tag that `allow share on X`, the share gates and
+ *  the target-capability rows key on.  Without a `tenancy by` there is no
+ *  grantee org, so it is refused (`loom.shareable-no-tenancy`). */
+export default defineMacro({
+  name: "shareable",
+  target: "aggregate",
+  marker: true,
+  description: "Row sharing (D-SHARING): emits the share aggregate, its events and policies.",
+  expand: (ctx) => {
+    const agg = ctx.target;
+    const registry = ctx.facts?.tenancyRegistry;
+    if (!registry) {
+      ctx.error?.(
+        "loom.shareable-no-tenancy",
+        diagMessage("loom.shareable-no-tenancy", { name: agg.name }),
+      );
+      return [];
+    }
+    const siblings = (agg.$container as { members?: unknown[] } | undefined)?.members ?? [];
+    const shareableCount = siblings.filter(
+      (m) => isAggregate(m) && (m.withClause?.calls ?? []).some((c) => c.name === "shareable"),
+    ).length;
+    return shareableMembers(agg.name, {
+      registry,
+      userIdType: ctx.facts?.userIdType,
+      sole: shareableCount <= 1,
+    }).map((m) => ctx.sibling!(m));
+  },
+});
