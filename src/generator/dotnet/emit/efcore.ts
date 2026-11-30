@@ -820,12 +820,13 @@ export function queryFilterNames(agg: AggregateIR, pool: AggPool): string[] {
   const rootHosted = rootHostedFilterCount(agg, pool);
   const rootNames = rootHosted > 0 ? queryFilterNames(rootBaseOf(agg, pool), pool) : [];
   const seen = new Set<string>();
-  return (agg.contextFilters ?? []).map((predicate, i) => {
+  return readFilterRestrictions(rowScopeRestrictions(agg, pool)).map((restriction) => {
+    const i = restriction.slot!;
     if (i < rootHosted) {
       seen.add(rootNames[i]!);
       return rootNames[i]!;
     }
-    let name = `${prefix}${queryFilterName(predicate, agg.contextFilterRefs?.[i], i)}`;
+    let name = `${prefix}${queryFilterName(restriction.predicate, restriction.criterionRef, i)}`;
     if (seen.has(name)) {
       let n = 2;
       while (seen.has(`${name}${n}`)) n++;
@@ -856,6 +857,9 @@ interface HostedQueryFilter {
    *  `owner.contextFilters` — what `ignoring` resolves against. */
   owner: AggregateIR;
   index: number;
+  /** The capability that contributed the filter, the target of an
+   *  `ignoring <Cap>`; absent for a bare filter. */
+  capability?: string;
   /** The concrete CLR type the filter is guarded to, for a TPH concrete's own
    *  filter hosted on its root. */
   guard?: string;
@@ -871,17 +875,31 @@ function hostedQueryFilters(host: AggregateIR, pool: AggPool): HostedQueryFilter
   const scope = rowScopeRestrictions(host, pool);
   const ownNames = queryFilterNames(host, pool);
   const own = readFilterRestrictions(scope).map((r): HostedQueryFilter => {
-    const index = (host.contextFilters ?? []).indexOf(r.predicate);
-    return { name: ownNames[index]!, predicate: r.predicate, owner: host, index };
+    const index = r.slot!;
+    return {
+      name: ownNames[index]!,
+      predicate: r.predicate,
+      owner: host,
+      index,
+      ...(r.capability !== undefined ? { capability: r.capability } : {}),
+    };
   });
   const concretes = isTphBase(host, pool) ? tphConcretesOf(host, pool) : [];
   const subtype = scope.subtypeRestrictions.flatMap((g): HostedQueryFilter[] => {
     const owner = concretes.find((c) => discriminatorValue(c, pool) === g.discriminator);
     const predicate = g.restriction.predicate;
     if (!owner || !predicate) return [];
-    const index = (owner.contextFilters ?? []).indexOf(predicate);
+    const index = g.restriction.slot!;
+    const capability = g.restriction.capability;
     return [
-      { name: queryFilterNames(owner, pool)[index]!, predicate, owner, index, guard: owner.name },
+      {
+        name: queryFilterNames(owner, pool)[index]!,
+        predicate,
+        owner,
+        index,
+        ...(capability !== undefined ? { capability } : {}),
+        guard: owner.name,
+      },
     ];
   });
   return [...own, ...subtype];
@@ -923,11 +941,12 @@ function staticQueryFilterLines(agg: AggregateIR, pool: AggPool): string[] {
 function readQueryFilters(agg: AggregateIR, pool: AggPool): HostedQueryFilter[] {
   if (!isTphConcrete(agg, pool)) return hostedQueryFilters(agg, pool);
   const names = queryFilterNames(agg, pool);
-  return (agg.contextFilters ?? []).map((predicate, index) => ({
-    name: names[index]!,
-    predicate,
+  return readFilterRestrictions(rowScopeRestrictions(agg, pool)).map((r) => ({
+    name: names[r.slot!]!,
+    predicate: r.predicate,
     owner: agg,
-    index,
+    index: r.slot!,
+    ...(r.capability !== undefined ? { capability: r.capability } : {}),
   }));
 }
 
@@ -936,7 +955,7 @@ function readQueryFilters(agg: AggregateIR, pool: AggPool): HostedQueryFilter[] 
  *  always-false sentinel is a carve-out (deny-wins) — an authored `ignoring *`
  *  must not lift it, or a read-denied aggregate serves every row. */
 function isBypassable(h: HostedQueryFilter): boolean {
-  return h.owner.contextFilterOrigins?.[h.index] != null && !isDenyFilter(h.predicate);
+  return h.capability != null && !isDenyFilter(h.predicate);
 }
 
 /** Does a read of this aggregate carry a query filter no `ignoring` clause may
@@ -969,11 +988,7 @@ export function bypassedFilterNames(
   return [
     ...new Set(
       readQueryFilters(agg, pool)
-        .filter(
-          (h) =>
-            isBypassable(h) &&
-            (bypass.bypassAll || caps.has(h.owner.contextFilterOrigins![h.index]!)),
-        )
+        .filter((h) => isBypassable(h) && (bypass.bypassAll || caps.has(h.capability!)))
         .map((h) => h.name),
     ),
   ];

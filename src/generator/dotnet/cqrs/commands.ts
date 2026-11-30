@@ -4,6 +4,7 @@ import {
   readsIfMatch,
 } from "../../../ir/enrich/version-check.js";
 import { destroyLadder, ladderGates, operationLadder } from "../../../ir/plan/gate-ladder.js";
+import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import { unionInstanceName } from "../../../ir/stdlib/unions.js";
 import type {
   AggregateIR,
@@ -208,7 +209,7 @@ function gateUsings(op: AggregateIR["operations"][number], ns: string): string[]
  *  (authorization), else the ordinary `GetByIdAsync` (byte-
  *  identical).  Query (read) handlers always use `GetByIdAsync`. */
 function writeCmdLoad(agg: AggregateIR): string {
-  return agg.writeScopeFilter ? "GetByIdForWriteAsync" : "GetByIdAsync";
+  return rowScopeWriteGuard(agg) ? "GetByIdForWriteAsync" : "GetByIdAsync";
 }
 
 export function emitCreateCommandAndHandler(

@@ -6,6 +6,7 @@ import {
   foldedEventNames,
   singleReadOrder,
 } from "../../../ir/plan/index.js";
+import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import {
@@ -1915,11 +1916,12 @@ export function renderDapperRepository(
    *  helper is one private static on the class, and computing it from a subset
    *  is how a find whose predicate is the only self-scope one ends up calling a
    *  method the class never declares (CS0103). */
+  const writeGuard = rowScopeWriteGuard(agg);
   const needsClaimGuid = claimGuidHelperLines(
     collectFilterPrincipalRefs(
       [
         ...capabilityFilters,
-        ...(agg.writeScopeFilter ? [agg.writeScopeFilter] : []),
+        ...(writeGuard ? [writeGuard.predicate] : []),
         ...[...admissionScopes.values()].flatMap((s) => s.declaredExprs),
         ...(repo?.finds ?? []).flatMap((f) => (f.filter ? [f.filter] : [])),
         ...retrievals.flatMap((r) => (r.where ? [r.where] : [])),
@@ -1942,10 +1944,10 @@ export function renderDapperRepository(
   // Principal claims bind from the ambient accessor (re-read per call), and the
   // param set is the UNION of the read filter's and the write scope's claims —
   // a scope claim the read filter never mentions must still be bound.
-  const writeScopeSql = agg.writeScopeFilter
+  const writeScopeSql = writeGuard
     ? (() => {
         try {
-          return whereToSql(agg.writeScopeFilter, sqlCtx);
+          return whereToSql(writeGuard.predicate, sqlCtx);
         } catch {
           throw new Error(
             `dapper: write-scope filter on '${agg.name}' is outside the Dapper SQL subset; ` +
@@ -1957,7 +1959,7 @@ export function renderDapperRepository(
   const writePrincFields = principalFields(
     dedupPrincipalRefs([
       ...filterPrincipalRefs,
-      ...collectFilterPrincipalRefs(agg.writeScopeFilter ? [agg.writeScopeFilter] : [], pool),
+      ...collectFilterPrincipalRefs(writeGuard ? [writeGuard.predicate] : [], pool),
     ]),
     AMBIENT_CURRENT_USER,
   );
@@ -2715,7 +2717,8 @@ export function renderDapperDocumentRepository(
         `    private static bool _CapabilityVisible(${agg.name} x) => ${capPredicate};`,
       ]
     : [];
-  const writeScopeMethod = agg.writeScopeFilter
+  const writeGuard = rowScopeWriteGuard(agg);
+  const writeScopeMethod = writeGuard
     ? [
         "",
         `    public async Task<${agg.name}?> GetByIdForWriteAsync(${agg.name}Id id, CancellationToken cancellationToken = default)`,
@@ -2726,7 +2729,7 @@ export function renderDapperDocumentRepository(
         "    }",
         "",
         `    private static bool _WriteScopeAllows(${agg.name} x) => ${renderCsExpr(
-          agg.writeScopeFilter,
+          writeGuard.predicate,
           { thisName: "x", agg, currentUserExpr: AMBIENT_CURRENT_USER },
         )};`,
       ]
@@ -3040,7 +3043,8 @@ export function renderDapperEventSourcedRepository(
   // predicate in-app.  Without it, a narrowed write ladder (or `policy { deny
   // write on X }`) on an event-sourced aggregate failed CS0535: the port
   // declares `GetByIdForWriteAsync` whenever `agg.writeScopeFilter` is set.
-  const writeScopeMethod = agg.writeScopeFilter
+  const writeGuard = rowScopeWriteGuard(agg);
+  const writeScopeMethod = writeGuard
     ? [
         "",
         `    public async Task<${agg.name}?> GetByIdForWriteAsync(${agg.name}Id id, CancellationToken cancellationToken = default)`,
@@ -3051,7 +3055,7 @@ export function renderDapperEventSourcedRepository(
         "    }",
         "",
         `    private static bool _WriteScopeAllows(${agg.name} x) => ${renderCsExpr(
-          agg.writeScopeFilter,
+          writeGuard.predicate,
           { thisName: "x", agg, currentUserExpr: AMBIENT_CURRENT_USER },
         )};`,
       ]

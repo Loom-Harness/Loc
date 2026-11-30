@@ -1,6 +1,11 @@
 import { streamTenancyFor } from "../../../ir/enrich/stream-tenancy.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import { clientSortTieBreak, domainFindShape, foldedEventNames } from "../../../ir/plan/index.js";
+import {
+  readFilterRestrictions,
+  rowScopeRestrictions,
+  rowScopeWriteGuard,
+} from "../../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
@@ -144,7 +149,7 @@ export function renderRepositoryInterface(
       // Command-load path (authorization): a write-scope-narrowed
       // GetById the mutation handlers load through.  Only when the aggregate's
       // write scope is narrower than its read scope.
-      ...(agg.writeScopeFilter
+      ...(rowScopeWriteGuard(agg)
         ? [
             `    Task<${agg.name}?> GetByIdForWriteAsync(${idClass} id, CancellationToken cancellationToken = default);`,
           ]
@@ -439,8 +444,11 @@ export function renderRepositoryImpl(
   // names never appear on the domain PORT; the adapter owns the mapping).  One
   // `(capability, filterName)` pair per named filter that has a capability
   // origin (a base filter with no origin can only be dropped via `bypass.All`).
+  const writeGuard = rowScopeWriteGuard(agg);
   const filterNames = queryFilterNames(agg, pool);
-  const filterOrigins = agg.contextFilterOrigins ?? [];
+  const filterOrigins = readFilterRestrictions(rowScopeRestrictions(agg, pool)).map(
+    (r) => r.capability,
+  );
   const bypassPairs = filterNames
     .map((filter, i) => ({ cap: filterOrigins[i], filter }))
     .filter((p): p is { cap: string; filter: string } => p.cap != null);
@@ -587,12 +595,12 @@ export function renderRepositoryImpl(
       // leak).  Principal via the ambient accessor (re-read per call, so no
       // stale-plan pitfall of a static EF query filter).  Emitted only when the
       // aggregate carries a `writeScopeFilter`.
-      ...(agg.writeScopeFilter
+      ...(writeGuard
         ? [
             `    public async Task<${agg.name}?> GetByIdForWriteAsync(${idClass} id, CancellationToken cancellationToken = default)`,
             "    {",
             `        var inScope = await _db.${readSet}.AnyAsync(x => x.Id == id && (${renderCsExpr(
-              agg.writeScopeFilter,
+              writeGuard.predicate,
               { thisName: "x", currentUserExpr: AMBIENT_CURRENT_USER, agg, efQuery: true },
             )}), cancellationToken);`,
             "        if (!inScope) return null;",
@@ -965,6 +973,8 @@ export function renderDocumentRepositoryImpl(
     /** Context retrievals over this aggregate — each a `Run<Name>Async`
      *  answered in memory (`inMemoryRunMethodLines`). */
     retrievals?: readonly RetrievalIR[];
+    /** The context's aggregates — the pool the read scope resolves in. */
+    pool?: AggPool;
   },
 ): string {
   // A type named `Task` reached through this file's `using <ns>.Domain.<Plural>;`
@@ -1006,16 +1016,18 @@ export function renderDocumentRepositoryImpl(
   // while a method body `=> false;` is clean.  Principal claims resolve through
   // the ambient accessor, re-read per call, exactly like the reified retrieval
   // spec and the Dapper adapter's non-EF reads.
-  const docFilterTerms = (agg.contextFilters ?? []).map((predicate, i) => {
-    const capability = agg.contextFilterOrigins?.[i];
-    return capability != null ? { predicate, capability } : { predicate };
-  });
+  const readRestrictions = readFilterRestrictions(rowScopeRestrictions(agg, options?.pool ?? []));
+  const docFilterTerms = readRestrictions.map((r) =>
+    r.capability !== undefined
+      ? { predicate: r.predicate, capability: r.capability }
+      : { predicate: r.predicate },
+  );
   const capPredicate =
-    (agg.contextFilters ?? []).length > 0
-      ? (agg.contextFilters ?? [])
+    readRestrictions.length > 0
+      ? readRestrictions
           .map(
-            (p) =>
-              `(${renderCsExpr(p, { thisName: "x", agg, currentUserExpr: AMBIENT_CURRENT_USER })})`,
+            (r) =>
+              `(${renderCsExpr(r.predicate, { thisName: "x", agg, currentUserExpr: AMBIENT_CURRENT_USER })})`,
           )
           .join(" && ")
       : null;
@@ -1035,7 +1047,8 @@ export function renderDocumentRepositoryImpl(
   // it, a `policy { allow … }` on a document aggregate failed CS0535: the
   // interface declares `GetByIdForWriteAsync` and the document impl had no
   // implementation (#2527's follow-up 2).
-  const writeScopeMethod = agg.writeScopeFilter
+  const writeGuard = rowScopeWriteGuard(agg);
+  const writeScopeMethod = writeGuard
     ? [
         "",
         `    public async Task<${agg.name}?> GetByIdForWriteAsync(${idClass} id, CancellationToken cancellationToken = default)`,
@@ -1046,7 +1059,7 @@ export function renderDocumentRepositoryImpl(
         "    }",
         "",
         `    private static bool _WriteScopeAllows(${agg.name} x) => ${renderCsExpr(
-          agg.writeScopeFilter,
+          writeGuard.predicate,
           { thisName: "x", agg, currentUserExpr: AMBIENT_CURRENT_USER },
         )};`,
       ]
@@ -1105,14 +1118,15 @@ export function renderDocumentRepositoryImpl(
   // Criterion reads (`Run<Name>Async`): the port declares one per retrieval
   // whatever the saving shape, so the blob answers it in-app over a RAW load,
   // re-applying each capability restriction the call-site bypass keeps.
-  const origins = agg.contextFilterOrigins ?? [];
   const docRunLines = inMemoryRunMethodLines(agg, options?.retrievals ?? [], {
     loadAll: (ct) => [
       `var __all = (await _db.${setName}.OrderBy(__d => __d.Id).ToListAsync(${ct})).Select(__d => ${deser});`,
     ],
-    capFilters: (agg.contextFilters ?? []).map((predicate, i) => ({
-      predicate,
-      ...(origins[i] != null && !isDenyFilter(predicate) ? { capability: origins[i] } : {}),
+    capFilters: readRestrictions.map((r) => ({
+      predicate: r.predicate,
+      ...(r.capability !== undefined && !isDenyFilter(r.predicate)
+        ? { capability: r.capability }
+        : {}),
     })),
   });
   const extraUsings = (options?.extraUsings ?? []).map((n) => `using ${n};`);
@@ -1404,7 +1418,8 @@ export function renderEventSourcedRepositoryImpl(
   // That is the SHAPE-axis twin of F2's TARGET-axis partial fix — one more
   // instance of a fix being marked closed when it lands on the first shape or
   // target it was reported against.
-  const writeScopeMethod = agg.writeScopeFilter
+  const writeGuard = rowScopeWriteGuard(agg);
+  const writeScopeMethod = writeGuard
     ? [
         "",
         `    public async Task<${agg.name}?> GetByIdForWriteAsync(${idClass} id, CancellationToken cancellationToken = default)`,
@@ -1415,7 +1430,7 @@ export function renderEventSourcedRepositoryImpl(
         "    }",
         "",
         `    private static bool _WriteScopeAllows(${agg.name} x) => ${renderCsExpr(
-          agg.writeScopeFilter,
+          writeGuard.predicate,
           { thisName: "x", agg, currentUserExpr: AMBIENT_CURRENT_USER },
         )};`,
       ]
