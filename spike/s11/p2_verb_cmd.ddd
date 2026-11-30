@@ -1,0 +1,16 @@
+system P {
+  subdomain Sales {
+    context Sales {
+      aggregate Order { code: string  create(code: string) { this.code := code } }
+      repository Orders for Order { }
+      command Charge { code: string }
+      commandHandler ChargeH(cmd: Charge) { pay.post("/charges", { code: cmd.code }) }
+    }
+  }
+  api SalesApi from Sales { route POST "/charge" send Sales.Charge }
+  storage pg { type: postgres }
+  storage payApi { type: restApi, config: { baseUrl: "http://pay:9000" } }
+  resource st { for: Sales, kind: state, use: pg }
+  resource pay { for: Sales, kind: api, use: payApi }
+  deployable d { platform: node  contexts: [Sales]  dataSources: [st, pay]  serves: SalesApi  port: 4000 }
+}

@@ -1,0 +1,16 @@
+system S {
+  subdomain Sales {
+    context Sales {
+      aggregate Order { code: string }
+      repository Orders for Order { }
+      command PlaceOrder { code: string }
+      extern commandHandler H(cmd: PlaceOrder): Order id { requires true }
+    }
+  }
+  api SalesApi from Sales {
+    route POST "/orders" send Sales.PlaceOrder
+  }
+  storage pg { type: postgres }
+  resource st { for: Sales, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 4000 }
+}

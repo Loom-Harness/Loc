@@ -1,0 +1,23 @@
+system ExtSys {
+  subdomain Sales {
+    context Sales {
+      aggregate Order { code: string  create(code: string) { this.code := code } }
+      repository Orders for Order { }
+      event OrderPlaced { order: Order id }
+      command PlaceOrder { code: string }
+      error Rejected { }
+      commandHandler PlaceOrderHandler(cmd: PlaceOrder): Order id or Rejected { let o = Order.create(cmd.code)
+ return o.id }
+      query GetQuote { sku: string }
+      queryHandler GetQuoteHandler(q: GetQuote) extern: string;
+    }
+  }
+  api SalesApi from Sales {
+    httpStatus Rejected -> 422
+    route POST "/orders" send Sales.PlaceOrder
+    route GET "/quotes/{sku}" send Sales.GetQuote
+  }
+  storage pg { type: postgres }
+  resource st { for: Sales, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 4000 }
+}

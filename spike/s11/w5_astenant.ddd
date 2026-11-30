@@ -1,0 +1,18 @@
+system W {
+  user { id: string  role: string }
+  subdomain Pay {
+    context Billing {
+      aggregate Account { stripeAccount: string }
+      repository Accounts for Account { }
+      command StripeEvent { payload: string  signature: string }
+      commandHandler OnStripe(cmd: StripeEvent) { requires true
+        as tenant o { let a = 1 } }
+    }
+  }
+  api PayApi from Pay {
+    route POST "/hooks/stripe" send Billing.StripeEvent
+  }
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Billing]  dataSources: [st]  serves: PayApi  port: 4000  auth: required }
+}

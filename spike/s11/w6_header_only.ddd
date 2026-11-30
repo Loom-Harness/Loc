@@ -1,0 +1,17 @@
+system W {
+  user { id: string  role: string }
+  subdomain Pay {
+    context Billing {
+      aggregate Account { stripeAccount: string }
+      repository Accounts for Account { }
+      command Ping { sig: string }
+      commandHandler OnPing(cmd: Ping) { requires true }
+    }
+  }
+  api PayApi from Pay {
+    route POST "/hooks/ping" send Billing.Ping { sig: header "X-Sig" }
+  }
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Billing]  dataSources: [st]  serves: PayApi  port: 4000  auth: required }
+}
