@@ -62,8 +62,13 @@ export function renderHonoBaseLogCall(eventKey: LogEventKey, fieldsJs = ""): str
  *  out of ALS (falls back to `baseLogger` outside a request).  Emit a
  *  matching `import { requestLog } from "<path>/obs/als"` at the file's
  *  top. */
-export function renderHonoStoreLogCall(eventKey: LogEventKey, fieldsJs = ""): string {
+export function renderHonoStoreLogCall(
+  eventKey: LogEventKey,
+  fieldsJs = "",
+  /** The spelling of `requestLog` (an import-deriving reference, or the bare name). */
+  requestLog = "requestLog",
+): string {
   const e = LogEvents[eventKey];
   const tail = fieldsJs ? `, ${fieldsJs}` : "";
-  return `requestLog().${e.level}({ event: "${e.event}"${tail} });`;
+  return `${requestLog}().${e.level}({ event: "${e.event}"${tail} });`;
 }

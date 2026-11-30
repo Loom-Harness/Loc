@@ -11,15 +11,26 @@ request and one context object, `(record, ctx)`. The request is the handler's
 one declared `command` / `query` record; a handler that declares other
 parameters receives them as one object keyed by name.
 
-`ctx` reaches:
+`ctx` has exactly three members, spelled in each backend's casing:
 
-- the owning context's repositories, so tenant scope, row rules, invariants
-  and audit apply to every write exactly as they do in a generated body;
-- `ctx.emit`, which raises the owning context's own events;
-- the caller: the `currentUser` slice of the request context (`D-CTX-SHAPE`).
+- `repositories` — the owning context's repositories, one per repository,
+  keyed by the repository's name and constructed on the handler's unit of
+  work, so tenant scope, row rules, invariants and audit apply to every write
+  exactly as they do in a generated body. They sit under one key, not beside
+  `emit`, so a repository name can never shadow another member;
+- `emit(event)` — raises the owning context's own events; the wrapper
+  buffers them and dispatches them after commit;
+- `currentUser` — the caller (`D-CTX-SHAPE`), present exactly when the
+  hosting deployable requires sign-in (`auth: required` and the system
+  declares a `user`, `requiresSignIn`). Without sign-in no caller is
+  resolved, so there is none to copy and the member is absent from the type,
+  not null. The plan decides this (`ctx.principal`); no backend does.
 
-It does not reach raw database access, another context's repositories,
-command sends, the HTTP response, the DI container or workflow state.
+It does not reach raw database access (the repositories are the only handle
+on the unit of work), another context's repositories, command sends (no bus
+or mediator), the HTTP response (the wrapper answers from the body's return),
+the DI container (`ctx` is a plain value built per call, never the service
+provider) or workflow state.
 
 The generated wrapper runs, in order:
 
@@ -49,4 +60,9 @@ changes.
 The facts live once in `src/ir/plan/handler-hatch.ts` (`handlerHatch`); every
 backend's hand-written-handler wrapper renders them.
 
-**Enforced by:** `test/ir/plan/handler-hatch.test.ts`
+Every backend's wrapper reads `handlerHatch` (the census's `hatch-wrapper`
+rule), and no backend reads a body's `.isolation` by property, element or
+destructuring (its `isolation` rule): the plan's unit-of-work step carries the
+answer as `transaction`.
+
+**Enforced by:** `test/ir/plan/handler-hatch.test.ts`, `test/system/workflow-plan-census.test.ts`

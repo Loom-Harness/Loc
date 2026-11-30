@@ -3,6 +3,7 @@
 // Gate for D-HANDLER-TX (docs/decisions).
 // Gate for D-PARENT-FIRST (docs/decisions).
 // Gate for D-COMMAND-BUS (docs/decisions).
+// Gate for D-HATCH-CONTRACT (docs/decisions).
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,7 +70,8 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //   isolation   a call to `resolveWorkflowIsolation` — the per-backend choice
 //               of when a dataSource's `isolationLevel:` applies — or a read
 //               of a body's `.isolation` in a generator or a platform
-//               package — a backend resolving a body's level itself.
+//               package (by property, element or destructuring) — a backend
+//               resolving a body's level itself.
 //               → use `bodyIsolation`.
 //   implicit-tx a `||` over `.transactional` and a `bodyWriteScopeGuards(…)`
 //               or `commandCreateEntryResult(…)` call — a body that runs in a
@@ -191,6 +193,12 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               handler's own role: a command handler is one transaction on every backend,
 //               whatever its body holds.  A call with a literal argument
 //               answers a constant and does not count as reading it.
+//
+//   hatch-wrapper  each backend's hand-written-handler wrapper
+//               (`HATCH_READERS`) must read `handlerHatch(…)`: the wrapper's
+//               steps, its `(request, ctx)` call and its context surface are
+//               the plan's, not a backend's own.  Node first; the other
+//               backends join as they render the wrapper.
 //
 // READERS.  The two facts above are also checked from the other side: each
 // backend's workflow envelope (`POST_BODY_READERS`) must read
@@ -330,7 +338,8 @@ interface Violation {
     | "reaction-tx"
     | "parent-first"
     | "command-bus"
-    | "handler-tx";
+    | "handler-tx"
+    | "hatch-wrapper";
   where: string;
   text: string;
 }
@@ -345,6 +354,10 @@ const HANDLER_READERS: readonly string[] = [
   "src/generator/python/explicit-handlers-emit.ts",
   "src/generator/elixir/vanilla/explicit-handlers-emit.ts",
 ];
+
+/** Each backend's hand-written (`extern`) handler emitter: it reads the plan's
+ *  `handlerHatch(h, ctx)` and renders the wrapper from it. */
+const HATCH_READERS: readonly string[] = ["src/platform/hono/shared/explicit-handlers-builder.ts"];
 
 /** The shared statement spine: the one place that places a created
  *  aggregate's save ahead of the loop or branch whose rows reference it. */
@@ -838,9 +851,15 @@ function scan(file: string): Violation[] {
       out.push({ rule: "isolation", where: at(n), text: n.getText(sf) });
     }
     if (
-      ts.isPropertyAccessExpression(n) &&
-      n.name.text === "isolation" &&
-      (rel.startsWith("src/generator/") || rel.startsWith("src/platform/"))
+      (rel.startsWith("src/generator/") || rel.startsWith("src/platform/")) &&
+      ((ts.isPropertyAccessExpression(n) && n.name.text === "isolation") ||
+        (ts.isElementAccessExpression(n) &&
+          ts.isStringLiteralLike(n.argumentExpression) &&
+          n.argumentExpression.text === "isolation") ||
+        // A destructured read (`const { isolation } = body`) is the same read.
+        (ts.isBindingElement(n) &&
+          ts.isObjectBindingPattern(n.parent) &&
+          (n.propertyName ?? n.name).getText(sf) === "isolation"))
     ) {
       out.push({ rule: "isolation", where: at(n), text: n.getText(sf) });
     }
@@ -1110,6 +1129,13 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
       where: rel,
       text: "never calls bodyIsolation(handlerScope(…)) with the handler's role",
     })),
+    ...HATCH_READERS.filter(
+      (rel) => !/\bhandlerHatch\(/.test(fs.readFileSync(path.join(repoRoot, rel), "utf8")),
+    ).map((rel) => ({
+      rule: "hatch-wrapper" as const,
+      where: rel,
+      text: "never calls handlerHatch(…) to render the hand-written handler's wrapper",
+    })),
   ];
   const waived = (v: Violation): boolean => Object.hasOwn(WAIVERS, waiverKey(v));
   const violations = found.filter((v) => !waived(v));
@@ -1292,6 +1318,11 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
 
   it("every command handler runs in one transaction on every backend (use bodyIsolation)", () => {
     const hits = violations.filter((v) => v.rule === "handler-tx");
+    expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
+  });
+
+  it("every hand-written handler wrapper renders the plan's handlerHatch", () => {
+    const hits = violations.filter((v) => v.rule === "hatch-wrapper");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 });

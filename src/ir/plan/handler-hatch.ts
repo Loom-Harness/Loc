@@ -41,11 +41,14 @@
 import type {
   BoundedContextIR,
   CommandHandlerIR,
+  DeployableIR,
   ParamIR,
   QueryHandlerIR,
+  SystemIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { dispatchedRecord, type HandlerBinding } from "./command-bus.js";
+import { requiresSignIn } from "./entry-surface.js";
 import { type BodyIsolation, bodyIsolation, handlerScope } from "./workflow-transaction.js";
 
 /** A gate the wrapper checks before the call: the same `requires` statement a
@@ -55,7 +58,7 @@ export type HatchGateIR = Extract<WorkflowStmtIR, { kind: "requires" }>;
 /** One step of the wrapper, in the order it runs. */
 export type HatchStep =
   | { readonly kind: "gates"; readonly gates: readonly HatchGateIR[] }
-  | { readonly kind: "unit-of-work"; readonly isolation: BodyIsolation }
+  | { readonly kind: "unit-of-work"; readonly transaction: BodyIsolation }
   | { readonly kind: "call" }
   | { readonly kind: "commit" }
   | { readonly kind: "events" };
@@ -66,8 +69,10 @@ export interface HatchContextSurface {
   readonly repositories: readonly { readonly repoName: string; readonly aggName: string }[];
   /** The events `ctx.emit` may raise: the owning context's own. */
   readonly events: readonly string[];
-  /** True: the caller is on `ctx`. */
-  readonly principal: true;
+  /** The caller is on `ctx` exactly when the hosting deployable requires
+   *  sign-in (`requiresSignIn`): without it no caller is resolved, so there is
+   *  no principal to copy. */
+  readonly principal: boolean;
 }
 
 /** What the hand-written body receives as its first argument: the handler's
@@ -93,11 +98,19 @@ export interface HandlerHatch {
   readonly unimplemented: { readonly status: 501 };
 }
 
+/** The deployable hosting the handler, which decides whether a caller is
+ *  resolved; `undefined` when the handler is emitted with no host (no caller). */
+export interface HatchHost {
+  readonly deployable: DeployableIR;
+  readonly sys: Pick<SystemIR, "user">;
+}
+
 /** The contract of `h` in `ctx`, or `undefined` when `h` is not hand-written.
  *  `gates` is empty until a handler can declare one. */
 export function handlerHatch(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
+  host: HatchHost | undefined,
 ): HandlerHatch | undefined {
   if (!h.extern) return undefined;
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
@@ -116,7 +129,7 @@ export function handlerHatch(
     ...(record ? { record } : {}),
     steps: [
       { kind: "gates", gates },
-      { kind: "unit-of-work", isolation: bodyIsolation(handlerScope(h, role), ctx) },
+      { kind: "unit-of-work", transaction: bodyIsolation(handlerScope(h, role), ctx) },
       { kind: "call" },
       { kind: "commit" },
       { kind: "events" },
@@ -124,7 +137,7 @@ export function handlerHatch(
     ctx: {
       repositories: ctx.repositories.map((r) => ({ repoName: r.name, aggName: r.aggregateName })),
       events: ctx.events.map((e) => e.name),
-      principal: true,
+      principal: host !== undefined && requiresSignIn(host.deployable, host.sys),
     },
     unimplemented: { status: 501 },
   };

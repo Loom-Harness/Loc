@@ -121,6 +121,10 @@ export const LogEvents = {
   authTokenRejected: { event: "auth_token_rejected", level: "debug", fields: ["reason"] },
 
   // ─── domain — info (business narrative) ──────────────────────────────
+  // A hand-written (`extern`) handler's body is about to run, inside the
+  // wrapper that owns its transaction (`handlerHatch`); `handler` is the
+  // hatch's owner key (`Ctx.Handler`), also the span's name.
+  externHandlerInvoked: { event: "extern_handler_invoked", level: "info", fields: ["handler"] },
   aggregateCreated: { event: "aggregate_created", level: "info", fields: ["aggregate", "id"] },
   operationInvoked: {
     event: "operation_invoked",
