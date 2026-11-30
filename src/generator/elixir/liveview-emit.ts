@@ -94,6 +94,7 @@ import {
   vanillaHistoryMapperTakesPrincipal,
 } from "./vanilla/audit-history-emit.js";
 import { renderGateCondition, updateSeamGates } from "./vanilla/gate.js";
+import { isReturningOperation } from "./vanilla/operation-returns-emit.js";
 import { isRelationalRowAgg, servesRefLabel, servesRefLabels } from "./vanilla/ref-label.js";
 import { stampUsesPrincipal, stampUsesPrincipalFor } from "./vanilla/stamp-emit.js";
 import { workflowThreadsActor } from "./vanilla/workflow-execution-emit.js";
@@ -865,17 +866,62 @@ function buildActionHandlers(
         : sentenceChromeName("actionSucceeded", b.opName ?? b.op),
       i18nEnabled,
     );
+    // A refusal (a gate, a state conflict, an invariant or precondition, a
+    // missing row) is a toast: an error flash carrying the same message a
+    // refused form shows.  The page stays where it is — no `then:` navigation,
+    // no crash.
+    const toast = (msg: string): string => `{:noreply, put_flash(socket, :error, ${msg})}`;
+    const guardErrorModule = `${ctxModule?.slice(0, ctxModule.lastIndexOf("."))}.GuardError`;
+    const rescueArms = [
+      "  rescue",
+      `    error in [${guardErrorModule}, RuntimeError] ->`,
+      `      ${toast("Exception.message(error)")}`,
+      "",
+      "    _error in Ecto.NoResultsError ->",
+      `      ${toast(refusalText("not-found", i18nEnabled))}`,
+      "",
+      "    _error ->",
+      `      ${toast(refusalText("internal", i18nEnabled))}`,
+    ];
+    const returning = op ? isReturningOperation(op) : false;
     const body = b.byId
       ? [
           ...(destroyUsesUser ? ["    current_user = Map.get(socket.assigns, :current_user)"] : []),
           `    ${ctxModule}.${b.eventName}!(id${destroyUsesUser ? ", current_user" : ""})`,
           `    {:noreply, socket |> put_flash(:info, ${flash})${navPipe}}`,
+          ...rescueArms,
         ]
-      : [
-          `    record = ${ctxModule}.get_${aggSnake}_for_write!(id${loadActorArg})`,
-          `    ${ctxModule}.${b.eventName}!(record${actorArg})`,
-          `    {:noreply, socket |> put_flash(:info, ${flash})${navPipe}}`,
-        ];
+      : returning
+        ? [
+            `    record = ${ctxModule}.get_${aggSnake}_for_write!(id${loadActorArg})`,
+            `    ${ctxModule}.${b.eventName}!(record${actorArg})`,
+            `    {:noreply, socket |> put_flash(:info, ${flash})${navPipe}}`,
+            ...rescueArms,
+          ]
+        : [
+            `    record = ${ctxModule}.get_${aggSnake}_for_write!(id${loadActorArg})`,
+            "",
+            `    case ${ctxModule}.${b.op}_${aggSnake}(record, %{}${actorArg}) do`,
+            "      {:ok, _result} ->",
+            `        {:noreply, socket |> put_flash(:info, ${flash})${navPipe}}`,
+            "",
+            "      {:error, %Ecto.Changeset{errors: [{_field, {message, _opts}} | _]}} ->",
+            `        ${toast("message")}`,
+            "",
+            "      {:error, {:forbidden, _detail}} ->",
+            `        ${toast(refusalText("forbidden", i18nEnabled))}`,
+            "",
+            "      {:error, {_kind, detail}} when is_binary(detail) ->",
+            `        ${toast("detail")}`,
+            "",
+            "      {:error, {_kind, %{detail: detail}}} when is_binary(detail) ->",
+            `        ${toast("detail")}`,
+            "",
+            "      {:error, _reason} ->",
+            `        ${toast(refusalText("internal", i18nEnabled))}`,
+            "    end",
+            ...rescueArms,
+          ];
     return {
       name: b.eventName,
       paramsPattern: `%{"id" => id}`,
@@ -2224,7 +2270,7 @@ ${blankOptionalVoLine(aggregatesByName.get(fb.name))}
 
 /** The Elixir expression of a refusal class's sentence: the catalog lookup in
  *  a translatable page, the source-language text otherwise. */
-function refusalText(cls: "forbidden" | "internal", i18n: boolean): string {
+function refusalText(cls: "forbidden" | "internal" | "not-found", i18n: boolean): string {
   const code = wireCode(cls);
   return i18n
     ? pgettextCall(code, wireErrorMessage(code))

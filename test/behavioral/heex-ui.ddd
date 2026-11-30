@@ -155,6 +155,25 @@ system HeexUiSystem {
       repository Ledgers for Ledger { }
       policy { deny write on Ledger }
 
+      // A refused button submit is a toast, not a crash: `bump` breaks the
+      // invariant on its second run, and `held` refuses the delete.  Neither
+      // gate reads the record before the click, so both buttons stay enabled
+      // and the server answers.
+      aggregate Lock {
+        label: string
+        held: bool
+        count: int managed = 0
+        invariant count <= 1
+        create() { }
+        operation bump() {
+          count := count + 1
+        }
+        destroy {
+          requires !held
+        }
+      }
+      repository Locks for Lock { }
+
       // A field named like a collection op: on a record, `.count` reads the
       // field.  Rendered as `Enum.count(@record)`, every read page of the
       // aggregate raised `Protocol.UndefinedError` (500).
@@ -214,6 +233,20 @@ system HeexUiSystem {
         data: ledger => Stack {
           Text { ledger.tally, testid: "ledger-tally" },
           Action { ledger.bump }
+        }
+      }
+    }
+
+    page LockDesk(id: Lock id) {
+      route: "/lock-desk/:id"
+      title: "Lock desk"
+      body: QueryView {
+        of: C.Lock.byId(id),
+        single: true,
+        data: lock => Stack {
+          Text { lock.label, testid: "lock-label" },
+          Action { lock.bump },
+          DestroyForm { of: Lock }
         }
       }
     }

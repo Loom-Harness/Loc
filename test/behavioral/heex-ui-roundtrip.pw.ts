@@ -249,3 +249,45 @@ test("a create form opens pre-filled from the clock and the session and stores w
   // `auditable` stamps the creator from the LiveView's session principal.
   expect(row.createdBy, "the stored createdBy is the session principal").toBe(DEV_PRINCIPAL);
 });
+
+// A refused button submit is a toast: the second `bump` breaks the invariant
+// and a held record refuses its delete.  Each shows the refusal in
+// `refusal-toast`, the page stays on the record, and the record is unchanged.
+test("a refused Action or DestroyForm shows a toast and leaves the page and record alone", async ({
+  page,
+}) => {
+  const created = await page.request.post("/api/locks", {
+    data: { label: "Vault", held: true },
+  });
+  expect(created.status()).toBe(201);
+  const id = (await created.json()).id as string;
+  const desk = `/lock-desk/${id}`;
+  const toast = page.getByTestId("refusal-toast");
+  const count = async (): Promise<number> =>
+    (await (await page.request.get(`/api/locks/${id}`)).json()).count;
+
+  await page.goto(desk);
+  await expect(page.getByTestId("lock-label")).toHaveText("Vault");
+
+  // The first bump is admitted: no refusal.
+  await page.getByRole("button", { name: /bump/i }).click();
+  await expect.poll(count).toBe(1);
+  await expect(toast).toHaveCount(0);
+
+  // The second bump breaks `count <= 1`.
+  await page.getByRole("button", { name: /bump/i }).click();
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveAttribute("role", "alert");
+  expect((await toast.textContent())?.trim().length ?? 0).toBeGreaterThan(0);
+  await expect(page).toHaveURL(new RegExp(`${desk}$`));
+  expect(await count()).toBe(1);
+
+  // Deleting the held record is refused.
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: /delete/i }).click();
+  await expect(toast).toBeVisible();
+  expect((await toast.textContent())?.trim().length ?? 0).toBeGreaterThan(0);
+  await expect(page).toHaveURL(new RegExp(`${desk}$`));
+  await expect(page.getByTestId("lock-label")).toHaveText("Vault");
+  expect((await page.request.get(`/api/locks/${id}`)).status()).toBe(200);
+});
