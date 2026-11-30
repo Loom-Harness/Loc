@@ -21,6 +21,7 @@
 //                                collection; every backend's test renderer
 //                                calls the unfiltered list read);
 //   - loom.repo-sort-placement — a `sort:` slot anywhere but `all(<Criterion>)`
+//                                or an in-memory `sortBy`
 //                                (a retrieval carries its own `sort:`);
 //   - loom.repository-unknown  — a repository verb on a name that is no
 //                                repository: an undeclared name, or (outside a
@@ -183,6 +184,10 @@ function checkCall(
   }
 }
 
+/** The in-memory multi-key sort (`xs.sortBy(sort: [a, b desc])`) takes the
+ *  same `sort:` items as a repository `all`. */
+const IN_MEMORY_SORT = "sortBy";
+
 export function checkRepoVerbs(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (isPostfixChain(node)) {
@@ -190,7 +195,7 @@ export function checkRepoVerbs(model: Model, accept: ValidationAcceptor): void {
       if (!isNameRef(node.head) || !s || !isMemberSuffix(s) || !s.call) {
         // `sort:` on any member call other than a repository's.
         for (const x of node.suffixes)
-          if (isMemberSuffix(x) && x.sorted)
+          if (isMemberSuffix(x) && x.sorted && x.member !== IN_MEMORY_SORT)
             accept(
               "error",
               diagMessage("loom.repo-sort-placement", { receiver: "", verb: x.member }),
@@ -202,7 +207,7 @@ export function checkRepoVerbs(model: Model, accept: ValidationAcceptor): void {
       const ctx = isRepoReceiver(receiver, node);
       if (!ctx) {
         reportNotARepository(node, receiver, s, accept);
-        if (s.sorted)
+        if (s.sorted && s.member !== IN_MEMORY_SORT)
           accept("error", diagMessage("loom.repo-sort-placement", { receiver, verb: s.member }), {
             node: s,
             property: "sorted",

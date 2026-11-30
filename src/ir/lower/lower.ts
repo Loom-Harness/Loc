@@ -1,4 +1,5 @@
 import { type AstNode, AstUtils } from "langium";
+import { contextMembers } from "../../language/builtin-parse.js";
 import type {
   Aggregate,
   Api,
@@ -1440,7 +1441,9 @@ function lowerContext(
   // references inside a context-level filter resolve later when the
   // expression is rendered with a per-aggregate lambda binder.
   const ctxCaps = collectContextLevelCapabilities(ctx);
-  for (const m of ctx.members) {
+  // The built-in parse declarations a parsing context sees lower after its own
+  // members, into its own IR (`builtin-parse.ts`).
+  for (const m of contextMembers(ctx)) {
     if (isEnumDecl(m)) enums.push(lowerEnum(m));
     else if (isValueObject(m)) valueObjects.push(lowerValueObject(m, env));
     else if (isEventDecl(m)) events.push(lowerEvent(m));

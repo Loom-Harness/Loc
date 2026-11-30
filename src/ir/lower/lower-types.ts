@@ -1,5 +1,6 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
+import { contextMembers } from "../../language/builtin-parse.js";
 import type {
   Aggregate,
   BoundedContext,
@@ -341,7 +342,7 @@ export function inScopeNames(env: Env): ScopeCandidate[] {
     }
   }
   if (env.ctx) {
-    for (const m of env.ctx.members) {
+    for (const m of contextMembers(env.ctx)) {
       if (isEnumDecl(m)) for (const v of m.values) add(v.name, "enum-value");
     }
   }
@@ -420,7 +421,7 @@ export function setAmbientDeclIndex(index: AmbientDeclIndex): void {
  *  then the project-global ambient index (cross-context). */
 export function findDomainServiceByName(env: Env, name: string): DomainService | undefined {
   if (env.ctx) {
-    for (const m of env.ctx.members) {
+    for (const m of contextMembers(env.ctx)) {
       if (isDomainService(m) && m.name === name) return m;
     }
   }
@@ -620,7 +621,7 @@ export function findWorkflowByName(env: Env, name: string): Workflow | undefined
  *  left `ref` undefined. */
 export function findEnumByName(env: Env, name: string): EnumDecl | undefined {
   if (env.ctx) {
-    for (const m of env.ctx.members) {
+    for (const m of contextMembers(env.ctx)) {
       if (isEnumDecl(m) && m.name === name) return m;
     }
   }
@@ -680,7 +681,7 @@ export function findEventByName(env: Env, name: string): EventDecl | undefined {
  *  flat field set through this lookup. */
 export function findPayloadByName(env: Env, name: string): PayloadDecl | undefined {
   if (env.ctx) {
-    for (const m of env.ctx.members) {
+    for (const m of contextMembers(env.ctx)) {
       if (isPayloadDecl(m) && m.name === name) return m;
     }
   }

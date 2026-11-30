@@ -1065,7 +1065,7 @@ A workflow changes aggregates by **sending** a `command` record to the one handl
 
 `step <name> { … }` groups sends that commit together, in one transaction, at its closing brace. A send outside any step is a step of its own and commits alone. In a `transactional` workflow every step joins the body's one transaction instead.
 
-A step that commits on its own, and that anything able to fail follows (a later statement, or the workflow's own state write), says what undoes it: `undo { send … }`, or `final` when it is never undone (`loom.workflow-step-undo-required`). There is no one-line form: every undoable step has a name, which the logs and a failure answer show.
+A step that commits on its own, and that anything able to fail follows (a later statement, or the workflow's own state write), says what undoes it: `undo { send … }`, or `final` when it is never undone (`loom.workflow-step-undo-required`). There is no one-line form: every undoable step has a name, which the logs and a failure answer show. Two `step` blocks of one workflow never share a name (`loom.workflow-step-duplicate`).
 
 ```ddd
 workflow PlaceOrder {

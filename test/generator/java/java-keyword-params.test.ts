@@ -162,13 +162,18 @@ describe("java — reserved-word param / binding names: declaration and use agre
     );
     expect(c).toContain("bumpRHandler.handle(new OrderId(case_), body.final_())");
     expect(c).toContain('record BumpRBody(@JsonProperty("final") int final_) {}');
-    expect(c).toContain("chargeHandler.handle(body.case_(), body.do_())");
+    expect(c).toContain("chargeHandler.handle(new ChargeInput(body.case_(), body.do_()))");
   });
 
   it("extern handler port / impl / dispatch signatures mangle", async () => {
-    expect(await file(SOURCE, "ChargePort.java")).toContain("int handle(int case_, String do_);");
+    expect(await file(SOURCE, "ChargeInput.java")).toContain(
+      "public record ChargeInput(int case_, String do_) {}",
+    );
+    expect(await file(SOURCE, "ChargePort.java")).toContain(
+      "int handle(ChargeInput request, ChargeCtx ctx);",
+    );
     expect(await file(SOURCE, "ChargeHandlerImpl.java")).toContain(
-      "public int handle(int case_, String do_) {",
+      "public int handle(ChargeInput request, ChargeCtx ctx) {",
     );
   });
 

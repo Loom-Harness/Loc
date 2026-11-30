@@ -279,6 +279,30 @@ describe("save-time precondition — validation", () => {
     expect(d?.message).toContain("else Nope");
   });
 
+  it("names the capability when a context-level application reaches an event-sourced aggregate", async () => {
+    const parsed = await parseString(`
+system S {
+  capability guarded {
+    lockVersion: int token = 0
+    precondition onUpdate persisted.lockVersion == lockVersion
+  }
+  subdomain D { context Ledger with guarded {
+    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account
+  } }
+}`);
+    const ir = validateLoomModel(enrichLoomModel(lowerModel(parsed.model)));
+    const d = ir.find((x) => x.code === "loom.save-precondition-event-sourced");
+    expect(d?.message).toContain("capability 'guarded'");
+    expect(d?.message).toContain("aggregate 'Account'");
+    expect(d?.message).toContain("precondition onUpdate");
+  });
+
   it("refuses an `else` error that declares fields", async () => {
     const { ir, codes } = await load({
       ctxExtra: "error Stale { reason: string }",
