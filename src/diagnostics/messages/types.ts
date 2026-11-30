@@ -427,11 +427,6 @@ export const messages = {
   "loom.intrinsic-parse#internal": (p: { member: unknown }) =>
     `'.${p.member}()' is internal to the built-in parse service and throws on text it has not ` +
     `checked — parse with the matching \`to…()\` method and \`match\` its result instead.`,
-  "loom.intrinsic-parse#reserved-name": (p: { name: unknown }) =>
-    `'${p.name}' is a built-in name of the text parse methods (\`s.toInt()\`, \`s.toLong()\`, ` +
-    `\`s.toDecimal()\`, \`s.toDate()\`): a parse answers with the built-in \`ParseError\` record, ` +
-    `whose \`expected\` is a \`ParseTarget\` and whose \`reason\` is a \`ParseFailure\`, through the ` +
-    `built-in \`TextParser\` service. Rename your declaration.`,
   "loom.intrinsic-unknown": (p: { name: unknown; member: unknown; known: unknown }) =>
     `'${p.name}' has no intrinsic '.${p.member}()'${p.known}.`,
   "loom.nullable-receiver": (p: { member: unknown; recv: unknown }) =>

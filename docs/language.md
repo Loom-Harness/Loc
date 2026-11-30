@@ -64,6 +64,16 @@ in a name position reports `'File' is a Loom keyword, so it cannot be used as
 a name here`; the wording says "here" because the bar is positional, not
 global.
 
+The names Loom ships as built-in types and declarations are reserved by the
+language itself, from one list (`src/util/builtin-type-names.ts`): the types
+`File`, `AuditEntry`, `bytes`, `ParseError`, `EventMeta`, and the parse
+service's declarations `ParseTarget`, `ParseFailure`, `TextParser`.  An
+authored declaration with one of them (`valueobject EventMeta { … }`) fails
+with the same `loom.parse-error#reserved-name` diagnostic.  `Done`,
+`Rejected` and `Exhausted` are not on it: they are soft keywords, meaningful
+only as the arms of a `match` on a `send`.  The full set is in
+[`stdlib.md`](stdlib.md#reserved-built-in-names).
+
 Everything else that acts as a keyword *somewhere* is a **soft keyword** —
 reserved only where its own rule begins, and admitted as an ordinary
 identifier elsewhere.  The grammar factors the shared set into one rule,

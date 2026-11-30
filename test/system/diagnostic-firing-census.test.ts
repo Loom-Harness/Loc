@@ -2382,12 +2382,15 @@ system FmtPattern {
     }
   } }
 }`,
-  // The built-in parse declarations' names are reserved.
+  // A parse method called with an argument.
   "loom.intrinsic-parse": `
 system ParseName {
   subdomain S { context Sales {
-    error ParseError { input: string }
-    aggregate Order with crudish { qty: int }
+    aggregate Order with crudish {
+      qty: int
+      raw: string
+      operation read() { let r = raw.toInt(10) }
+    }
   } }
 }`,
   "loom.invariant-guard-not-bool": orderTypes("invariant total > 0 when total"),

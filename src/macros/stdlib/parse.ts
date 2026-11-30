@@ -26,8 +26,9 @@
 //     Text outside a range fails `OutOfRange`.
 //
 // Each op ends with an internal `unchecked*` conversion, which only ever sees
-// text the checks above accepted.  The names are reserved: an authored
-// declaration of any of them is refused (`loom.intrinsic-parse#reserved-name`).
+// text the checks above accepted.  The names are reserved built-in names
+// (`src/util/builtin-type-names.ts`): an authored declaration of any of them is
+// refused with `loom.parse-error#reserved-name`.
 
 import { type AstNode, AstUtils } from "langium";
 import {
