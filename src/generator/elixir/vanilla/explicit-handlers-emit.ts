@@ -27,6 +27,7 @@
 // ---------------------------------------------------------------------------
 
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
+import { type HandlerHatch, type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
   handlerNeedsCurrentUser,
@@ -92,6 +93,12 @@ import {
   renderEntryOutcome,
   renderEntryResponders,
 } from "./entry-result-emit.js";
+import {
+  hatchGates,
+  hatchModules,
+  renderHatchHandlerModule,
+  renderHatchPortModule,
+} from "./hatch-wrapper.js";
 import type { ElixirHelperUses } from "./helper-uses.js";
 import { opHasWhenGate, renderProblemVariantHelper } from "./operation-returns-emit.js";
 import {
@@ -199,17 +206,19 @@ function collectRecordFieldsInStmt(
 function handlerDestructure(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
+  stmts: WorkflowStmtIR[] = h.statements,
+  returnValue: ExprIR | undefined = h.returnValue,
 ): { entries: Destructure[]; records: Set<string> } {
   const records = recordParamNames(h, ctx);
   // Non-record (id/scalar) params referenced anywhere in the body/return.  This
   // set also contains record param NAMES (their member receiver is a param ref),
   // but those are handled via the flattened field path below, not as scalars.
   const scalarRefs = new Set<string>();
-  for (const n of refsRead(h.statements, [h.returnValue], "param")) scalarRefs.add(n);
+  for (const n of refsRead(stmts, [returnValue], "param")) scalarRefs.add(n);
   // Record-param field accesses (`cmd.<field>`) → which fields to destructure.
   const fieldRefs = new Map<string, Set<string>>();
-  for (const st of h.statements) collectRecordFieldsInStmt(st, records, fieldRefs);
-  collectRecordFieldAccess(h.returnValue, records, fieldRefs);
+  for (const st of stmts) collectRecordFieldsInStmt(st, records, fieldRefs);
+  collectRecordFieldAccess(returnValue, records, fieldRefs);
 
   const entries: Destructure[] = [];
   const seen = new Set<string>();
@@ -278,50 +287,17 @@ function assembleHandlerBody(
 const appAtom = (appModule: string): string =>
   appModule.replace(/([A-Z])/g, (_, c, i) => (i ? "_" : "") + c.toLowerCase());
 
-/** The extern dispatch module — `<App>.<Ctx>.Handlers.<Name>` — whose `run/1`
- *  delegates to the scaffold-once user impl (`<Name>Impl`), resolved through
- *  `Application.get_env` so a test/prod config can swap the implementation.  No
- *  DSL body is rendered (extern is bodyless). */
-function renderExternDispatchModule(
-  h: Handler,
-  kindLabel: "Command handler" | "Query handler",
-  appModule: string,
-  ctx: EnrichedBoundedContextIR,
-): string {
-  const contextModuleFq = `${appModule}.${N.type(ctx.name)}`;
-  const moduleName = `${contextModuleFq}.Handlers.${N.type(h.name)}`;
-  const implModule = `${moduleName}Impl`;
-  return `# Auto-generated.
-defmodule ${moduleName} do
-  @moduledoc """
-  ${kindLabel} \`${h.name}\` — plain Elixir (application layer, extern).
-
-  This handler is \`extern\`: it has no DSL body.  \`run/1\` delegates to the
-  scaffold-once, user-owned \`${implModule}\` (yours — regeneration never
-  overwrites it).  Override the implementation via config if needed:
-
-      config :${appAtom(appModule)}, ${moduleName}, MyApp.SomeOtherImpl
-  """
-
-  @spec run(map()) :: {:ok, term()} | {:error, term()}
-  def run(params) when is_map(params) do
-    Application.get_env(:${appAtom(appModule)}, __MODULE__, ${implModule}).run(params)
-  end
-end
-`;
-}
-
 /** The scaffold-once user impl module — `<App>.<Ctx>.Handlers.<Name>Impl` —
- *  that raises `NotImplementedError` (answered 501) until filled in (marker on line 1 → CLI writer preserves
- *  it on regen). */
+ *  implementing the generated port.  It raises `NotImplementedError` (answered
+ *  501) until filled in (marker on line 1 → CLI writer preserves it on regen). */
 function renderExternImplModule(
   h: Handler,
+  hatch: HandlerHatch,
   kindLabel: "commandHandler" | "queryHandler",
   appModule: string,
   ctx: EnrichedBoundedContextIR,
 ): string {
-  const contextModuleFq = `${appModule}.${N.type(ctx.name)}`;
-  const moduleName = `${contextModuleFq}.Handlers.${N.type(h.name)}Impl`;
+  const mods = hatchModules(appModule, ctx, h);
   const appSnake = appAtom(appModule);
   const ctxSnake = N.stem(ctx.name);
   const fileRel = `lib/${appSnake}/${ctxSnake}/handlers/${N.stem(h.name)}_impl.ex`;
@@ -329,21 +305,49 @@ function renderExternImplModule(
 # regeneration never overwrites it, so your implementation survives.
 # Replace the \`raise\` with the extern handler's real logic (the one
 # external-service call this handler wraps).
-defmodule ${moduleName} do
+defmodule ${mods.impl} do
   @moduledoc """
-  Hand-written implementation for the extern ${kindLabel} \`${h.name}\`.  Receives
-  the string-keyed request \`params\` map; return \`{:ok, result}\` or
-  \`{:error, reason}\`.
+  Hand-written implementation for the extern ${kindLabel} \`${h.name}\`.
+  \`handle/2\` receives the request and \`ctx\` the generated wrapper builds:
+  the context's repositories inside the handler's unit of work, \`emit\` for its
+  events${hatch.ctx.principal ? ", and the caller as `current_user`" : ""}.  Return \`{:ok, result}\` or \`{:error, reason}\`.
   """
 
-  @spec run(map()) :: {:ok, term()} | {:error, term()}
-  def run(params) when is_map(params) do
-    _ = params
+  @behaviour ${mods.port}
+
+  @impl true
+  def handle(request, ctx) do
+    _ = {request, ctx}
     raise ${appModule}.NotImplementedError,
           "extern ${kindLabel} \`${h.name}\` is not implemented — fill in ${fileRel}"
   end
 end
 `;
+}
+
+/** The wrapper module of a hand-written handler (`handlerHatch`).  Its gates
+ *  read the request through the same flattened locals a bodied handler's
+ *  statements do. */
+function renderExternHandlerModule(
+  h: Handler,
+  hatch: HandlerHatch,
+  kindLabel: "Command handler" | "Query handler",
+  appModule: string,
+  ctx: EnrichedBoundedContextIR,
+  resourceModules: Map<string, string>,
+): string {
+  const contextModuleFq = `${appModule}.${N.type(ctx.name)}`;
+  const { entries, records } = handlerDestructure(h, ctx, hatchGates(hatch), undefined);
+  return renderHatchHandlerModule(h, hatch, ctx, kindLabel, {
+    appModule,
+    locals: entries,
+    renderCtx: {
+      thisName: "record",
+      contextModule: contextModuleFq,
+      resourceModules,
+      recordParams: records,
+    },
+  });
 }
 
 /** Render one handler module — `<App>.<Ctx>.Handlers.<Name>` exposing `run/1`. */
@@ -354,9 +358,10 @@ function renderHandlerModule(
   ctx: EnrichedBoundedContextIR,
   resourceModules: Map<string, string>,
   sys?: SystemIR,
+  hatchHost?: HatchHost,
 ): string {
-  // Extern handler: bodyless — the dispatch delegates to the scaffold-once impl.
-  if (h.extern) return renderExternDispatchModule(h, kindLabel, appModule, ctx);
+  const hatch = handlerHatch(h, ctx, hatchHost);
+  if (hatch) return renderExternHandlerModule(h, hatch, kindLabel, appModule, ctx, resourceModules);
   const ctxModule = N.type(ctx.name);
   const contextModuleFq = `${appModule}.${ctxModule}`;
   const moduleName = `${contextModuleFq}.Handlers.${N.type(h.name)}`;
@@ -488,7 +493,7 @@ defmodule ${moduleName} do
 ${contextAlias}
 
 ${
-  handlerTakesActor(h, ctx)
+  handlerTakesActor(h, ctx, undefined)
     ? `  @spec run(map(), term()) :: {:ok, term()} | {:error, term()}
   def run(params, current_user \\\\ nil) when is_map(params) do`
     : `  @spec run(map()) :: {:ok, term()} | {:error, term()}
@@ -503,7 +508,14 @@ end
 /** Does the handler need the request actor — a body that reads `currentUser`
  *  (a `requires` gate or an expression), or a principal-filtered `Repo.run`
  *  read?  Then its `run` takes `current_user` and the route passes it. */
-function handlerTakesActor(h: Handler, ctx: EnrichedBoundedContextIR): boolean {
+function handlerTakesActor(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  hatchHost: HatchHost | undefined,
+): boolean {
+  // A hand-written handler's caller is on its `ctx` exactly when the plan says.
+  const hatch = handlerHatch(h, ctx, hatchHost);
+  if (hatch) return hatch.ctx.principal;
   return (
     handlerNeedsCurrentUser(h, ctx) ||
     handlerThreadsActor(h, ctx) ||
@@ -538,26 +550,36 @@ export function emitExplicitHandlers(
   out: Map<string, string>,
   resourceModules: Map<string, string> = new Map(),
   sys?: SystemIR,
+  /** The hosting deployable: a hand-written handler's plan reads it to decide
+   *  whether the caller is on `ctx`. */
+  hatchHost?: HatchHost,
 ): void {
   const ctxSnake = N.stem(ctx.name);
   const appSnake = appModule.replace(/([A-Z])/g, (_, c, i) => (i ? "_" : "") + c.toLowerCase());
   const emit = (h: Handler, kind: "Command handler" | "Query handler"): void => {
     out.set(
       `lib/${appSnake}/${ctxSnake}/handlers/${N.stem(h.name)}.ex`,
-      renderHandlerModule(h, kind, appModule, ctx, resourceModules, sys),
+      renderHandlerModule(h, kind, appModule, ctx, resourceModules, sys, hatchHost),
     );
-    // Extern: the scaffold-once user impl the dispatch above delegates to.
-    if (h.extern) {
+    // Hand-written: the generated port behaviour, and the scaffold-once user
+    // impl the wrapper calls through it.
+    const hatch = handlerHatch(h, ctx, hatchHost);
+    if (hatch) {
+      out.set(
+        `lib/${appSnake}/${ctxSnake}/handlers/${N.stem(h.name)}_port.ex`,
+        renderHatchPortModule(h, hatch, ctx, appModule),
+      );
       out.set(
         `lib/${appSnake}/${ctxSnake}/handlers/${N.stem(h.name)}_impl.ex`,
         hatchStub(
           renderExternImplModule(
             h,
+            hatch,
             kind === "Command handler" ? "commandHandler" : "queryHandler",
             appModule,
             ctx,
           ),
-          `${ctx.name}.${h.name}`,
+          hatch.owner,
         ),
       );
     }
@@ -578,7 +600,7 @@ export function emitExplicitHandlers(
   if (dispatched.length > 0) {
     const ctxMod = `${appModule}.${N.type(ctx.name)}`;
     const fns = dispatched.map(({ h, record }) => {
-      const takesActor = handlerTakesActor(h, ctx);
+      const takesActor = handlerTakesActor(h, ctx, hatchHost);
       const user = takesActor ? "current_user" : "_current_user";
       const args = takesActor ? "record, current_user" : "record";
       return `  @spec ${elixirDispatchFn(record)}(map(), term()) :: {:ok, term()} | {:error, term()}
@@ -629,11 +651,10 @@ end
 }
 
 /** The record a handler is dispatched through on elixir (`dispatchedRecord`,
- *  the bus entry it catches), on a handler with a body and no `paged` carrier.
+ *  the bus entry it catches), on a handler with no `paged` carrier.
  *  A `T or E` handler's dispatch answers the same tagged result its `run`
  *  does. */
 function elixirDispatchRecord(h: Handler, ctx: EnrichedBoundedContextIR): string | undefined {
-  if (h.extern) return undefined;
   if (h.returnType && pagedReturn(h.returnType)) return undefined;
   return dispatchedRecord(ctx, h.name)?.record;
 }
@@ -756,6 +777,7 @@ export function emitExplicitRoutesController(
   out: Map<string, string>,
   uses: ElixirHelperUses,
   sys?: SystemIR,
+  hatchHost?: HatchHost,
 ): ApiRoute[] {
   if (routes.length === 0) return [];
   const byName = new Map<string, EnrichedBoundedContextIR>(contexts.map((c) => [c.name, c]));
@@ -927,7 +949,7 @@ ${pagingElseArm("ProblemDetails", "    ")}
         strictIngressFields(slots.filter((f) => !routeTokens.has(f.name))),
       );
     }
-    const runArgs = handlerTakesActor(handler, ctx)
+    const runArgs = handlerTakesActor(handler, ctx, hatchHost)
       ? "params, Map.get(conn.assigns, :current_user)"
       : "params";
     const entry = handler.extern ? undefined : entryResult(handler);

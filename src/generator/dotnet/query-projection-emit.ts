@@ -1,5 +1,6 @@
 import { projectionSourceTableName } from "../../ir/enrich/storage-names.js";
 import { type ProjectionQueryParam, projectionQueryParams } from "../../ir/plan/index.js";
+import { projectionSourceIn } from "../../ir/plan/route-scope.js";
 import {
   hasIgnoring,
   readFilterRestrictions,
@@ -531,7 +532,7 @@ function paramLocals(proj: ProjectionIR, ctx: BoundedContextIR): string {
  *  none of this.  A raw-table source (workflow saga state / folded `<Proj>Row`)
  *  has no source aggregate and so contributes nothing. */
 function aggregationCapabilityFilters(proj: ProjectionIR, ctx: EnrichedBoundedContextIR): ExprIR[] {
-  const agg = ctx.aggregates.find((a) => a.name === proj.query?.source);
+  const agg = projectionSourceIn(proj, ctx.aggregates);
   if (!agg) return [];
   const q = proj.query!;
   const bypassAll = q.bypassAll ?? false;
@@ -568,7 +569,7 @@ function efAggregationIgnoreClause(
   usingDapper: boolean,
 ): string {
   if (usingDapper) return "";
-  const agg = ctx.aggregates.find((a) => a.name === proj.query?.source);
+  const agg = projectionSourceIn(proj, ctx.aggregates);
   if (!agg) return "";
   const q = proj.query!;
   if (!hasIgnoring(q)) return "";

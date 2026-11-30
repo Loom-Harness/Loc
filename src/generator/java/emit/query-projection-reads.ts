@@ -1,4 +1,5 @@
 import { type ProjectionQueryParam, projectionQueryParams } from "../../../ir/plan/index.js";
+import { queryProjectionsSourcedFrom } from "../../../ir/plan/route-scope.js";
 import {
   hasIgnoring,
   readFilterRestrictions,
@@ -155,30 +156,20 @@ export function queryProjectionFindsFor(
   bypassAll?: boolean;
   bypassCaps?: string[];
 }[] {
-  const hosts = contexts.includes(ctx) ? contexts : [ctx, ...contexts];
-  return hosts
-    .flatMap((host) =>
-      (host.projections ?? []).filter(
-        (p) =>
-          isQueryTimeProjection(p) &&
-          p.query?.source === aggName &&
-          projectionSourceContext(p, host, contexts) === ctx,
-      ),
-    )
-    .map((p) => ({
-      name: sourceFindName(p.name),
-      // The projection's own parameters — its inlined `where` names them, so a
-      // parameterless read emitted `@Query("… = :o")` with no `@Param`, which
-      // compiles and then fails at Spring context startup.
-      params: projectionQueryParams(p, ctx).map(({ name, type }) => ({ name, type })),
-      returnType: {
-        kind: "array" as const,
-        element: { kind: "entity" as const, name: aggName, declKind: "aggregate" as const },
-      },
-      ...(p.query?.filter ? { filter: p.query.filter } : {}),
-      ...(p.query?.bypassAll ? { bypassAll: true } : {}),
-      ...(p.query?.bypassCaps ? { bypassCaps: p.query.bypassCaps } : {}),
-    }));
+  return queryProjectionsSourcedFrom(aggName, ctx, contexts).map((p) => ({
+    name: sourceFindName(p.name),
+    // The projection's own parameters — its inlined `where` names them, so a
+    // parameterless read emitted `@Query("… = :o")` with no `@Param`, which
+    // compiles and then fails at Spring context startup.
+    params: projectionQueryParams(p, ctx).map(({ name, type }) => ({ name, type })),
+    returnType: {
+      kind: "array" as const,
+      element: { kind: "entity" as const, name: aggName, declKind: "aggregate" as const },
+    },
+    ...(p.query?.filter ? { filter: p.query.filter } : {}),
+    ...(p.query?.bypassAll ? { bypassAll: true } : {}),
+    ...(p.query?.bypassCaps ? { bypassCaps: p.query.bypassCaps } : {}),
+  }));
 }
 
 export interface QueryProjectionCtx {

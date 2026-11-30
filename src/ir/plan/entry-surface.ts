@@ -34,6 +34,7 @@ import type {
   ExprIR,
   SystemIR,
   TimerCadenceIR,
+  WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
@@ -50,6 +51,15 @@ import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import { contextOperations } from "./repo-polymorphic.js";
 import { resolveRoute } from "./route-handler.js";
+import {
+  aggregateRouteTargets,
+  bodyTargets,
+  type EntryRows,
+  fileHolderTargets,
+  projectionReadTargets,
+  type RowScopeTarget,
+  workflowInstanceTarget,
+} from "./route-scope.js";
 
 /** Which surface an entry belongs to.
  *
@@ -61,53 +71,53 @@ import { resolveRoute } from "./route-handler.js";
  *  - `internal` — a non-HTTP entry: nothing outside the deployable calls it. */
 export type EntryRole = "api" | "infrastructure" | "internal";
 
-/** Every entry kind a deployable can have, with its role and how it is
- *  reached.  `EntryKind` is this table's key set, so a kind exists only with
+/** Every entry kind a deployable can have, with its role, how it is reached
+ *  and whether it names row-scope targets (`route-scope.ts`).  `EntryKind` is this table's key set, so a kind exists only with
  *  its row, and the census checks every row is reached: a gateway's kinds on
  *  a gateway, every other kind on every backend. */
 export const ENTRY_KINDS = {
   // HTTP — the api surface.
-  create: { role: "api", via: "http" },
-  getById: { role: "api", via: "http" },
-  destroy: { role: "api", via: "http" },
-  operation: { role: "api", via: "http" },
-  gateProbe: { role: "api", via: "http" },
-  find: { role: "api", via: "http" },
-  history: { role: "api", via: "http" },
-  workflowStart: { role: "api", via: "http" },
-  workflowInstances: { role: "api", via: "http" },
-  workflowInstance: { role: "api", via: "http" },
-  projectionList: { role: "api", via: "http" },
-  projectionGet: { role: "api", via: "http" },
-  queryProjection: { role: "api", via: "http" },
-  explicitRoute: { role: "api", via: "http" },
+  create: { role: "api", via: "http", rows: "always" },
+  getById: { role: "api", via: "http", rows: "always" },
+  destroy: { role: "api", via: "http", rows: "always" },
+  operation: { role: "api", via: "http", rows: "always" },
+  gateProbe: { role: "api", via: "http", rows: "always" },
+  find: { role: "api", via: "http", rows: "always" },
+  history: { role: "api", via: "http", rows: "always" },
+  workflowStart: { role: "api", via: "http", rows: "body" },
+  workflowInstances: { role: "api", via: "http", rows: "always" },
+  workflowInstance: { role: "api", via: "http", rows: "always" },
+  projectionList: { role: "api", via: "http", rows: "always" },
+  projectionGet: { role: "api", via: "http", rows: "always" },
+  queryProjection: { role: "api", via: "http", rows: "always" },
+  explicitRoute: { role: "api", via: "http", rows: "body" },
   // HTTP — infrastructure.
-  health: { role: "infrastructure", via: "http" },
-  ready: { role: "infrastructure", via: "http" },
-  metrics: { role: "infrastructure", via: "http" },
-  openapi: { role: "infrastructure", via: "http" },
-  testReset: { role: "infrastructure", via: "http" },
-  authMe: { role: "infrastructure", via: "http" },
-  authLogin: { role: "infrastructure", via: "http" },
-  authCallback: { role: "infrastructure", via: "http" },
-  authRefresh: { role: "infrastructure", via: "http" },
-  authLogout: { role: "infrastructure", via: "http" },
-  fileUpload: { role: "infrastructure", via: "http" },
-  fileDownload: { role: "infrastructure", via: "http" },
-  realtimeEvents: { role: "infrastructure", via: "http" },
-  uiHost: { role: "infrastructure", via: "http" },
+  health: { role: "infrastructure", via: "http", rows: "none" },
+  ready: { role: "infrastructure", via: "http", rows: "none" },
+  metrics: { role: "infrastructure", via: "http", rows: "none" },
+  openapi: { role: "infrastructure", via: "http", rows: "none" },
+  testReset: { role: "infrastructure", via: "http", rows: "none" },
+  authMe: { role: "infrastructure", via: "http", rows: "none" },
+  authLogin: { role: "infrastructure", via: "http", rows: "none" },
+  authCallback: { role: "infrastructure", via: "http", rows: "none" },
+  authRefresh: { role: "infrastructure", via: "http", rows: "none" },
+  authLogout: { role: "infrastructure", via: "http", rows: "none" },
+  fileUpload: { role: "infrastructure", via: "http", rows: "none" },
+  fileDownload: { role: "infrastructure", via: "http", rows: "always" },
+  realtimeEvents: { role: "infrastructure", via: "http", rows: "none" },
+  uiHost: { role: "infrastructure", via: "http", rows: "none" },
   // HTTP — a gateway's own, under its reserved prefix.
-  gatewayHealth: { role: "infrastructure", via: "http" },
-  gatewayApps: { role: "infrastructure", via: "http" },
+  gatewayHealth: { role: "infrastructure", via: "http", rows: "none" },
+  gatewayApps: { role: "infrastructure", via: "http", rows: "none" },
   // Non-HTTP.
-  reactor: { role: "internal", via: "event" },
-  workflowEventStart: { role: "internal", via: "event" },
-  projectionFold: { role: "internal", via: "event" },
-  timer: { role: "internal", via: "schedule" },
-  brokerConsumer: { role: "internal", via: "channel" },
-  outboxRelay: { role: "internal", via: "boot" },
-  inboxPurge: { role: "internal", via: "boot" },
-} as const satisfies Record<string, { role: EntryRole; via: EntryTrigger["via"] }>;
+  reactor: { role: "internal", via: "event", rows: "body" },
+  workflowEventStart: { role: "internal", via: "event", rows: "body" },
+  projectionFold: { role: "internal", via: "event", rows: "none" },
+  timer: { role: "internal", via: "schedule", rows: "none" },
+  brokerConsumer: { role: "internal", via: "channel", rows: "none" },
+  outboxRelay: { role: "internal", via: "boot", rows: "none" },
+  inboxPurge: { role: "internal", via: "boot", rows: "none" },
+} as const satisfies Record<string, { role: EntryRole; via: EntryTrigger["via"]; rows: EntryRows }>;
 
 export type EntryKind = keyof typeof ENTRY_KINDS;
 
@@ -175,6 +185,9 @@ export interface Entry {
    *  source order.  Empty for an ungated entry. */
   readonly gates: readonly ExprIR[];
   readonly owner: EntryOwner;
+  /** The rows the entry reads or writes, each the target of one `rowScope`
+   *  call; empty for a kind whose `rows` is `none`. */
+  readonly rowScopes: readonly RowScopeTarget[];
 }
 
 export interface EntrySurface {
@@ -211,7 +224,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     kind: EntryKind,
     method: HttpMethod,
     path: string,
-    rest: Partial<Pick<Entry, "principal" | "tenancy" | "gates" | "owner">> = {},
+    rest: Partial<Pick<Entry, "principal" | "tenancy" | "gates" | "owner" | "rowScopes">> = {},
   ): void => {
     entries.push({
       kind,
@@ -221,6 +234,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       tenancy: rest.tenancy ?? "none",
       gates: rest.gates ?? [],
       owner: rest.owner ?? {},
+      rowScopes: rest.rowScopes ?? [],
     });
   };
 
@@ -253,6 +267,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       tenancy: "none",
       gates: [],
       owner: {},
+      rowScopes: [],
     });
   }
 
@@ -260,7 +275,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   // deployable binds.  They sit at the root, outside the api base.
   if (servesFiles(d, contexts, sys)) {
     http("fileUpload", "post", "/files");
-    http("fileDownload", "get", "/files/{key}");
+    http("fileDownload", "get", "/files/{key}", { rowScopes: fileHolderTargets(contexts) });
   }
 
   for (const ctx of contexts) {
@@ -272,6 +287,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         tenancy: agg && tenancyOn ? classifyTenantStance(agg, sys) : "none",
         gates: operationEntryGates(op, agg),
         owner: { context, aggregate: op.aggregate },
+        rowScopes: aggregateRouteTargets(context, op.aggregate, routeShape(op.kind)),
       });
     }
     for (const agg of ctx.aggregates) {
@@ -282,6 +298,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
         gates: repo.historyFind.requires ? [repo.historyFind.requires] : [],
         owner: { context, aggregate: agg.name },
+        rowScopes: aggregateRouteTargets(context, agg.name, "read"),
       });
     }
 
@@ -293,19 +310,28 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           tenancy: callerTenant,
           gates: workflowGates(wf.statements),
           owner,
+          rowScopes: bodyTargets(
+            ctx,
+            contexts,
+            commandCreates(wf).map((c) => c.statements),
+            commandCreates(wf).flatMap((c) => c.savesAtExit),
+          ),
         });
       }
       if (wf.instanceWireShape) {
         const gates = wf.instanceReadGate ? [wf.instanceReadGate] : [];
+        const rowScopes = [workflowInstanceTarget(context, wf.name)];
         http("workflowInstances", "get", `${base}/instances`, {
           tenancy: callerTenant,
           gates,
           owner,
+          rowScopes,
         });
         http("workflowInstance", "get", `${base}/instances/{id}`, {
           tenancy: callerTenant,
           gates,
           owner,
+          rowScopes,
         });
       }
     }
@@ -314,11 +340,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       const base = `${API_BASE_PATH}/projections/${snake(p.name)}`;
       const owner = { context, projection: p.name };
       const gates = p.query?.requires ? [p.query.requires] : [];
+      const read = {
+        tenancy: callerTenant,
+        gates,
+        owner,
+        rowScopes: projectionReadTargets(p, ctx, contexts),
+      };
       if (isMaterializedProjection(p)) {
-        http("projectionList", "get", base, { tenancy: callerTenant, gates, owner });
-        http("projectionGet", "get", `${base}/{key}`, { tenancy: callerTenant, gates, owner });
+        http("projectionList", "get", base, read);
+        http("projectionGet", "get", `${base}/{key}`, read);
       } else if (isQueryTimeProjection(p)) {
-        http("queryProjection", "get", base, { tenancy: callerTenant, gates, owner });
+        http("queryProjection", "get", base, read);
       }
     }
 
@@ -346,6 +378,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           tenancy: callerTenant,
           gates: workflowGates(handler.statements),
           owner: { context: ctx.name, api: api.name, handler: handler.name },
+          rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
         },
       );
     }
@@ -359,6 +392,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     trigger: EntryTrigger,
     owner: EntryOwner,
     tenancy = eventTenant,
+    rowScopes: readonly RowScopeTarget[] = [],
   ) =>
     entries.push({
       kind,
@@ -368,6 +402,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       tenancy,
       gates: [],
       owner,
+      rowScopes,
     });
   for (const sub of plan.subscriptions) {
     const ctx = contexts.find(
@@ -379,10 +414,27 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     if (sub.projection) {
       internal("projectionFold", trigger, { context: ctx?.name, projection: sub.projection });
     } else {
-      internal(sub.trigger === "on" ? "reactor" : "workflowEventStart", trigger, {
-        context: ctx?.name,
-        workflow: sub.workflow,
-      });
+      const wf = ctx?.workflows.find((w) => w.name === sub.workflow);
+      const reactor = sub.trigger === "on";
+      const bodies = !wf
+        ? []
+        : reactor
+          ? wf.subscriptions.filter((o) => o.event === sub.event)
+          : wf.creates.filter((c) => c.triggerKind === "event" && c.eventRef === sub.event);
+      internal(
+        reactor ? "reactor" : "workflowEventStart",
+        trigger,
+        { context: ctx?.name, workflow: sub.workflow },
+        eventTenant,
+        ctx
+          ? bodyTargets(
+              ctx,
+              contexts,
+              bodies.map((b) => b.statements),
+              bodies.flatMap((b) => b.savesAtExit),
+            )
+          : [],
+      );
     }
   }
   for (const timer of ownedTimers(d, sys)) {
@@ -419,6 +471,7 @@ function gatewaySurface(d: DeployableIR): EntrySurface {
     tenancy: "none",
     gates: [],
     owner: {},
+    rowScopes: [],
   });
   const entries = [entry("gatewayHealth", GATEWAY_HEALTH_PATH)];
   if (d.apps !== undefined) entries.push(entry("gatewayApps", GATEWAY_APPS_PATH));
@@ -472,6 +525,17 @@ function operationEntryGates(op: ApiOperationIR, agg: AggregateIR | undefined): 
   if (op.kind === "destroy" && agg) return lifecycleGates(canonicalDestroy(agg)).map((g) => g.expr);
   if (op.find?.requires) return [op.find.requires];
   return [];
+}
+
+/** The row-scope shape of a derived aggregate route. */
+function routeShape(kind: ApiOperationIR["kind"]): "read" | "create" | "mutation" {
+  if (kind === "create") return "create";
+  return kind === "operation" || kind === "destroy" || kind === "gateProbe" ? "mutation" : "read";
+}
+
+/** A workflow's command-triggered starts: the bodies its start route runs. */
+function commandCreates(wf: WorkflowIR) {
+  return wf.creates.filter((c) => c.triggerKind === "command");
 }
 
 /** Every `requires` a handler or workflow body evaluates, in source order. */
