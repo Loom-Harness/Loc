@@ -746,18 +746,22 @@ context Catalog {
   aggregate Category with tenantOwned, shareable { name: string }
 }
 ```
+The unfold adds, beside `Category` (abridged — the share aggregate's grantee
+fields, invariants, `create` and `revoke()` and the `CategorySharing` rules are
+elided):
+
 ```ddd
-// unfold of `shareable`, beside Category (abridged):
 aggregate CategoryShare with tenantOwned {
   category: Category id
   granteeKind: ShareGranteeKind
-  …
+  write: bool
+  revoked: bool = false
 }
 event CategoryShared { share: CategoryShare id  category: Category id }
 event CategoryUnshared { share: CategoryShare id  category: Category id }
-policy CategoryGranteeIsMe(s: CategoryShare): bool = …
-policy CategorySharedWithMe(x: Category): bool = …
-policy CategorySharing { … }
+policy CategoryGranteeIsMe(s: CategoryShare): bool = !s.revoked
+policy CategorySharedWithMe(x: Category): bool =
+  exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```
 
 `unfold` keeps the `with shareable` (the tag stays) and prints only what the
