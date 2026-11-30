@@ -1,0 +1,90 @@
+// First-class multi-tenancy (docs/tenancy.md): `tenancy by user.<claim> of
+// <Registry>` + the `tenantOwned` prelude capability (tenant column + claim
+// stamp + tenant read filter) + `crossTenant` stance marker.  The registry
+// (`Organization`) is named-and-verified only — no marker, no generated
+// behavior.  Sibling of tenancy-filter.ddd, which hand-writes the same
+// filter/stamp the capability provides.
+system TenantOwned {
+  user { id: guid  tenantId: string }
+
+  tenancy by user.tenantId of Organization
+
+  subdomain Core {
+    context Billing {
+      payload Settled { note: string }
+      payload Deferred { reason: string }
+      aggregate Invoice with tenantOwned, crudish {
+        number: string
+        amountDue: int
+        // Returning operations load the row through the tenant scope like
+        // `getById`/`update` do: one answers a union, one a scalar.
+        operation defer(reason: string): Settled or Deferred {
+          return Deferred { reason: reason }
+        }
+        operation owed(): int {
+          return this.amountDue
+        }
+      }
+      aggregate Plan crossTenant with crudish {
+        code: string
+        monthlyPrice: int
+      }
+      repository Invoices for Invoice { }
+      // Request-supplied references (docs/tenancy.md → "Reference
+      // admission"): every `X id` that enters through a create, an update, an
+      // operation parameter or a workflow parameter resolves in the target's
+      // scope.  `Invoice` is tenant-owned, so only an invoice of the caller's
+      // operating tenant is admitted; `Plan` is `crossTenant`, so any plan is.
+      // A foreign tenant's invoice answers exactly like a missing one.
+      aggregate Payment with tenantOwned, crudish {
+        invoice: Invoice id
+        plan: Plan id?
+        amount: int
+        operation relink(to: Invoice id) { invoice := to }
+      }
+      repository Payments for Payment { }
+      workflow payInvoice {
+        create(inv: Invoice id, amt: int) {
+          let p = Payment.create(invoice: inv, amount: amt)
+        }
+      }
+      aggregate Doc with tenantOwned, crudish {
+        title: string
+        scan: File?
+      }
+      workflow Review {
+        invId: Invoice id
+        create(inv: Invoice id, amt: int) by inv {
+          let p = Payment.create(invoice: inv, amount: amt)
+        }
+      }
+      criterion InvoicesByNumber(n: string) of Invoice = this.number == n
+      queryHandler ListInvoicesByNumber(n: string): Invoice[] {
+        let r = Invoices.all(InvoicesByNumber(n))
+        return r
+      }
+    }
+    context Accounts {
+      aggregate Organization with crudish {
+        name: string
+      }
+    }
+  }
+  api BillingApi from Core {
+    route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
+  }
+  storage primary { type: postgres }
+  storage uploads { type: localDisk }
+  resource billingFiles { for: Billing, kind: objectStore, use: uploads }
+  resource billingState { for: Billing, kind: state, use: primary }
+  resource accountsState { for: Accounts, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Billing, Accounts]
+    dataSources: [billingState, accountsState, billingFiles]
+    serves: BillingApi
+    port: 4000
+    auth: required
+  }
+
+}

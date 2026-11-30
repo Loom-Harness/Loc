@@ -1,0 +1,1775 @@
+{
+ "feat": "src",
+ "claim": "tenantId",
+ "principalA": {
+  "id": "u-acme",
+  "tenantId": "acme"
+ },
+ "principalB": {
+  "id": "u-globex",
+  "tenantId": "globex"
+ },
+ "creates": [
+  {
+   "agg": "Invoice",
+   "path": "/api/invoices",
+   "stance": "tenantOwned",
+   "fields": [
+    {
+     "name": "number",
+     "type": {
+      "kind": "primitive",
+      "name": "string"
+     }
+    },
+    {
+     "name": "amountDue",
+     "type": {
+      "kind": "primitive",
+      "name": "int"
+     }
+    }
+   ]
+  },
+  {
+   "agg": "Plan",
+   "path": "/api/plans",
+   "stance": "crossTenant",
+   "fields": [
+    {
+     "name": "code",
+     "type": {
+      "kind": "primitive",
+      "name": "string"
+     }
+    },
+    {
+     "name": "monthlyPrice",
+     "type": {
+      "kind": "primitive",
+      "name": "int"
+     }
+    }
+   ]
+  },
+  {
+   "agg": "Payment",
+   "path": "/api/payments",
+   "stance": "tenantOwned",
+   "fields": [
+    {
+     "name": "invoice",
+     "type": {
+      "kind": "id",
+      "targetName": "Invoice"
+     }
+    },
+    {
+     "name": "amount",
+     "type": {
+      "kind": "primitive",
+      "name": "int"
+     }
+    }
+   ]
+  },
+  {
+   "agg": "Doc",
+   "path": "/api/docs",
+   "stance": "tenantOwned",
+   "fields": [
+    {
+     "name": "title",
+     "type": {
+      "kind": "primitive",
+      "name": "string"
+     }
+    }
+   ]
+  },
+  {
+   "agg": "Organization",
+   "path": "/api/organizations",
+   "stance": "registry",
+   "fields": [
+    {
+     "name": "name",
+     "type": {
+      "kind": "primitive",
+      "name": "string"
+     }
+    }
+   ]
+  }
+ ],
+ "opParams": {
+  "Invoice.defer": [
+   {
+    "name": "reason",
+    "type": {
+     "kind": "primitive",
+     "name": "string"
+    }
+   }
+  ],
+  "Invoice.owed": [],
+  "Invoice.update": [
+   {
+    "name": "number",
+    "type": {
+     "kind": "primitive",
+     "name": "string"
+    }
+   },
+   {
+    "name": "amountDue",
+    "type": {
+     "kind": "primitive",
+     "name": "int"
+    }
+   }
+  ],
+  "Plan.update": [
+   {
+    "name": "code",
+    "type": {
+     "kind": "primitive",
+     "name": "string"
+    }
+   },
+   {
+    "name": "monthlyPrice",
+    "type": {
+     "kind": "primitive",
+     "name": "int"
+    }
+   }
+  ],
+  "Payment.relink": [
+   {
+    "name": "to",
+    "type": {
+     "kind": "id",
+     "targetName": "Invoice"
+    }
+   }
+  ],
+  "Payment.update": [
+   {
+    "name": "invoice",
+    "type": {
+     "kind": "id",
+     "targetName": "Invoice"
+    }
+   },
+   {
+    "name": "plan",
+    "type": {
+     "kind": "optional",
+     "inner": {
+      "kind": "id",
+      "targetName": "Plan"
+     }
+    }
+   },
+   {
+    "name": "amount",
+    "type": {
+     "kind": "primitive",
+     "name": "int"
+    }
+   }
+  ],
+  "Doc.update": [
+   {
+    "name": "title",
+    "type": {
+     "kind": "primitive",
+     "name": "string"
+    }
+   },
+   {
+    "name": "scan",
+    "type": {
+     "kind": "optional",
+     "inner": {
+      "kind": "primitive",
+      "name": "File"
+     }
+    }
+   }
+  ],
+  "Organization.update": [
+   {
+    "name": "name",
+    "type": {
+     "kind": "primitive",
+     "name": "string"
+    }
+   }
+  ]
+ },
+ "aggStance": {
+  "Invoice": "tenantOwned",
+  "Plan": "crossTenant",
+  "Payment": "tenantOwned",
+  "Doc": "tenantOwned",
+  "Organization": "registry"
+ },
+ "cases": [
+  {
+   "kind": "authMe",
+   "method": "GET",
+   "path": "/api/auth/me",
+   "stance": "none",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "authMe",
+   "method": "GET",
+   "path": "/api/auth/me",
+   "stance": "none",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "fileUpload",
+   "method": "POST",
+   "path": "/files",
+   "stance": "none",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "fileUpload",
+   "method": "POST",
+   "path": "/files",
+   "stance": "none",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "fileDownload",
+   "method": "GET",
+   "path": "/files/{key}",
+   "stance": "none",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "fileDownload",
+   "method": "GET",
+   "path": "/files/{key}",
+   "stance": "none",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "fileDownload",
+   "method": "GET",
+   "path": "/files/{key}",
+   "stance": "none",
+   "gates": 0,
+   "promise": "P-1",
+   "attack": "cross-tenant-file-download",
+   "upload": "/files",
+   "expect": [
+    404
+   ],
+   "rowsNamed": [
+    {
+     "kind": "aggregate",
+     "context": "Billing",
+     "aggregate": "Doc",
+     "access": "read",
+     "via": "fileHolder"
+    }
+   ]
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/invoices",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/invoices",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/invoices/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/invoices/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/invoices/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/invoices/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/invoices/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/invoices/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/invoices/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/invoices/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/invoices/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-9",
+   "attack": "refused-write-changes-nothing",
+   "expect": "row-unchanged"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/defer",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/defer",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/defer",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/defer",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/defer",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-9",
+   "attack": "refused-write-changes-nothing",
+   "expect": "row-unchanged"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/owed",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/owed",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/owed",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/owed",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/owed",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-9",
+   "attack": "refused-write-changes-nothing",
+   "expect": "row-unchanged"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/invoices/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-9",
+   "attack": "refused-write-changes-nothing",
+   "expect": "row-unchanged"
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/invoices",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/invoices",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/invoices",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Invoice",
+   "promise": "P-1",
+   "attack": "cross-tenant-list-metamorphic",
+   "expect": "B-list excludes A-row"
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/plans",
+   "stance": "crossTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/plans",
+   "stance": "crossTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/plans/{id}",
+   "stance": "crossTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/plans/{id}",
+   "stance": "crossTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/plans/{id}",
+   "stance": "crossTenant",
+   "gates": 0,
+   "agg": "Plan",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/plans/{id}",
+   "stance": "crossTenant",
+   "gates": 0,
+   "agg": "Plan",
+   "promise": "P-1",
+   "attack": "crossTenant-visible",
+   "expect": "not-404"
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/plans/{id}",
+   "stance": "crossTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/plans/{id}",
+   "stance": "crossTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/plans/{id}",
+   "stance": "crossTenant",
+   "gates": 0,
+   "agg": "Plan",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/plans/{id}",
+   "stance": "crossTenant",
+   "gates": 0,
+   "agg": "Plan",
+   "promise": "P-1",
+   "attack": "crossTenant-visible",
+   "expect": "not-404"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/plans/{id}/update",
+   "stance": "crossTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/plans/{id}/update",
+   "stance": "crossTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/plans/{id}/update",
+   "stance": "crossTenant",
+   "gates": 0,
+   "agg": "Plan",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/plans/{id}/update",
+   "stance": "crossTenant",
+   "gates": 0,
+   "agg": "Plan",
+   "promise": "P-1",
+   "attack": "crossTenant-visible",
+   "expect": "not-404"
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/plans",
+   "stance": "crossTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/plans",
+   "stance": "crossTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/payments",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/payments",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/payments",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-1",
+   "attack": "foreign-ref-in-create",
+   "foreign": [
+    "invoice"
+   ],
+   "expect": "same-as-absent"
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/payments/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/payments/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/payments/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/payments/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/payments/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/payments/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/payments/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/payments/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/payments/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-9",
+   "attack": "refused-write-changes-nothing",
+   "expect": "row-unchanged"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/relink",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/relink",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/relink",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/relink",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/relink",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-9",
+   "attack": "refused-write-changes-nothing",
+   "expect": "row-unchanged"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/relink",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-1",
+   "attack": "foreign-ref-in-operation",
+   "params": [
+    {
+     "name": "to",
+     "type": {
+      "kind": "id",
+      "targetName": "Invoice"
+     }
+    }
+   ],
+   "foreign": [
+    "to"
+   ],
+   "expect": "same-as-absent"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-9",
+   "attack": "refused-write-changes-nothing",
+   "expect": "row-unchanged"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/payments/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-1",
+   "attack": "foreign-ref-in-operation",
+   "params": [
+    {
+     "name": "invoice",
+     "type": {
+      "kind": "id",
+      "targetName": "Invoice"
+     }
+    },
+    {
+     "name": "plan",
+     "type": {
+      "kind": "optional",
+      "inner": {
+       "kind": "id",
+       "targetName": "Plan"
+      }
+     }
+    },
+    {
+     "name": "amount",
+     "type": {
+      "kind": "primitive",
+      "name": "int"
+     }
+    }
+   ],
+   "foreign": [
+    "invoice"
+   ],
+   "expect": "same-as-absent"
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/payments",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/payments",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/payments",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Payment",
+   "promise": "P-1",
+   "attack": "cross-tenant-list-metamorphic",
+   "expect": "B-list excludes A-row"
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/docs",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/docs",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/docs/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/docs/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/docs/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Doc",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/docs/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Doc",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/docs/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/docs/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/docs/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Doc",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/docs/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Doc",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/docs/{id}",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Doc",
+   "promise": "P-9",
+   "attack": "refused-write-changes-nothing",
+   "expect": "row-unchanged"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/docs/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/docs/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/docs/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Doc",
+   "promise": "P-1",
+   "attack": "cross-tenant-by-id",
+   "expect": [
+    404
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/docs/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Doc",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/docs/{id}/update",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Doc",
+   "promise": "P-9",
+   "attack": "refused-write-changes-nothing",
+   "expect": "row-unchanged"
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/docs",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/docs",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/docs",
+   "stance": "tenantOwned",
+   "gates": 0,
+   "agg": "Doc",
+   "promise": "P-1",
+   "attack": "cross-tenant-list-metamorphic",
+   "expect": "B-list excludes A-row"
+  },
+  {
+   "kind": "workflowStart",
+   "method": "POST",
+   "path": "/api/workflows/pay_invoice",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "workflowStart",
+   "method": "POST",
+   "path": "/api/workflows/pay_invoice",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "workflowStart",
+   "method": "POST",
+   "path": "/api/workflows/pay_invoice",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-1",
+   "attack": "foreign-ref-in-body",
+   "params": [
+    {
+     "name": "inv",
+     "type": {
+      "kind": "id",
+      "targetName": "Invoice"
+     }
+    },
+    {
+     "name": "amt",
+     "type": {
+      "kind": "primitive",
+      "name": "int"
+     }
+    }
+   ],
+   "foreign": [
+    "inv"
+   ],
+   "expect": "same-as-absent"
+  },
+  {
+   "kind": "workflowInstances",
+   "method": "GET",
+   "path": "/api/workflows/review/instances",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "workflowInstances",
+   "method": "GET",
+   "path": "/api/workflows/review/instances",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "workflowInstances",
+   "method": "GET",
+   "path": "/api/workflows/review/instances",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-1",
+   "attack": "cross-tenant-instance-list",
+   "wf": "Review",
+   "expect": "B cannot see A's instance"
+  },
+  {
+   "kind": "workflowInstance",
+   "method": "GET",
+   "path": "/api/workflows/review/instances/{id}",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "workflowInstance",
+   "method": "GET",
+   "path": "/api/workflows/review/instances/{id}",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "workflowInstance",
+   "method": "GET",
+   "path": "/api/workflows/review/instances/{id}",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-1",
+   "attack": "cross-tenant-instance-by-key",
+   "wf": "Review",
+   "expect": "B cannot see A's instance"
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/organizations",
+   "stance": "registry",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "create",
+   "method": "POST",
+   "path": "/api/organizations",
+   "stance": "registry",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/organizations/{id}",
+   "stance": "registry",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/organizations/{id}",
+   "stance": "registry",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "getById",
+   "method": "GET",
+   "path": "/api/organizations/{id}",
+   "stance": "registry",
+   "gates": 0,
+   "agg": "Organization",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/organizations/{id}",
+   "stance": "registry",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/organizations/{id}",
+   "stance": "registry",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "destroy",
+   "method": "DELETE",
+   "path": "/api/organizations/{id}",
+   "stance": "registry",
+   "gates": 0,
+   "agg": "Organization",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/organizations/{id}/update",
+   "stance": "registry",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/organizations/{id}/update",
+   "stance": "registry",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "operation",
+   "method": "POST",
+   "path": "/api/organizations/{id}/update",
+   "stance": "registry",
+   "gates": 0,
+   "agg": "Organization",
+   "promise": "P-9",
+   "attack": "absent-id",
+   "expect": "same-as-cross-tenant"
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/organizations",
+   "stance": "registry",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "find",
+   "method": "GET",
+   "path": "/api/organizations",
+   "stance": "registry",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "explicitRoute",
+   "method": "GET",
+   "path": "/api/invoices/by_number/{n}",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "no-principal",
+   "expect": [
+    401
+   ]
+  },
+  {
+   "kind": "explicitRoute",
+   "method": "GET",
+   "path": "/api/invoices/by_number/{n}",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-4",
+   "attack": "malformed-credential",
+   "expect": [
+    400,
+    401
+   ]
+  },
+  {
+   "kind": "explicitRoute",
+   "method": "GET",
+   "path": "/api/invoices/by_number/{n}",
+   "stance": "callerTenant",
+   "gates": 0,
+   "promise": "P-1",
+   "attack": "UNDERIVED",
+   "why": "body/param scope not derivable from facts"
+  }
+ ]
+}
