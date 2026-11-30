@@ -161,8 +161,3 @@ export function builtinsUsedIn(roots: readonly AstNode[]): readonly AstNode[] {
   }
   return [...used].flatMap((l) => l.ctx.members);
 }
-
-/** Every library's declarations. */
-export function allBuiltinDeclarations(): readonly AstNode[] {
-  return allLibraries().flatMap((l) => l.ctx.members);
-}

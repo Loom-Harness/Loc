@@ -47,7 +47,7 @@ export const SHARE_GRANTEE_KINDS = ["Org", "Subtree", "User"] as const;
 export const SHARING_DECLARATION_NAMES = [SHARE_GRANTEE_KIND] as const;
 
 /** Built-in declarations that are not types in position. */
-export const BUILTIN_DECLARATION_NAMES = [
+const BUILTIN_DECLARATION_NAMES = [
   ...PARSE_DECLARATION_NAMES,
   ...SHARING_DECLARATION_NAMES,
 ] as const;

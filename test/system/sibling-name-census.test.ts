@@ -18,6 +18,7 @@ import { _withOrigin } from "../../src/macros/api/factories.js";
 import { resolveMacroArgs } from "../../src/macros/expander.js";
 import { allMacros } from "../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
+import { expectReach } from "../_helpers/census-reach.js";
 import { parseString } from "../_helpers/parse.js";
 
 loadStdlibMacros();
@@ -61,32 +62,47 @@ function siblingNames(host: Aggregate, call: MacroCall, facts: MacroFacts): stri
   return names;
 }
 
-/** Every name two expansions in `source`'s context both emit. */
-async function collisions(source: string, macro: string): Promise<string[]> {
+/** Every name two expansions in `source`'s context both emit, and how many
+ *  sibling names the expansions emitted in all. */
+async function collisions(
+  source: string,
+  macro: string,
+): Promise<{ collisions: string[]; emitted: number }> {
   const { model } = await parseString(source);
   const facts: MacroFacts = { tenancyRegistry: "Org" };
   const byName = new Map<string, string[]>();
+  let emitted = 0;
   for (const host of AstUtils.streamAllContents(model).filter(isAggregate)) {
     for (const call of host.withClause?.calls ?? []) {
       if (call.name !== macro) continue;
-      for (const name of new Set(siblingNames(host, call, facts))) {
+      const names = new Set(siblingNames(host, call, facts));
+      emitted += names.size;
+      for (const name of names) {
         byName.set(name, [...(byName.get(name) ?? []), host.name]);
       }
     }
   }
-  return [...byName].filter(([, hosts]) => hosts.length > 1).map(([n, h]) => `${n} (${h})`);
+  return {
+    collisions: [...byName].filter(([, hosts]) => hosts.length > 1).map(([n, h]) => `${n} (${h})`),
+    emitted,
+  };
 }
 
 describe("sibling-name census — no two expansions in one context emit the same name", () => {
   const aggregateMacros = allMacros().filter((m) => m.target === "aggregate");
 
-  it("probes a non-trivial set, including a sibling-emitting macro", () => {
+  it("probes a non-trivial set, including a sibling-emitting macro", async () => {
+    expectReach("aggregate macros", aggregateMacros.length, 3);
     expect(aggregateMacros.map((m) => m.name)).toContain("shareable");
+    // Both `shareable` expansions reach the recorder: six siblings each (the
+    // share aggregate, two events, two policy functions, the rules).
+    const { emitted } = await collisions(probe("shareable"), "shareable");
+    expectReach("siblings two `shareable` expansions emit", emitted, 12);
   });
 
   for (const macro of aggregateMacros) {
     it(`\`with ${macro.name}\` on two aggregates of one context`, async () => {
-      expect(await collisions(probe(macro.name), macro.name)).toEqual([]);
+      expect((await collisions(probe(macro.name), macro.name)).collisions).toEqual([]);
     });
   }
 });
