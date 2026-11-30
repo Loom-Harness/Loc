@@ -72,17 +72,6 @@ export function aggregateRouteTargets(
   return [aggregate(context, agg, "read", "route"), aggregate(context, agg, "write", "route")];
 }
 
-/** The source aggregate a query-time projection's read applies the row scope
- *  of, and its home context: undefined for a workflow / projection source, a
- *  source whose home context is not among `contexts`, or no source. */
-export function projectionSourceTarget<C extends Ctx>(
-  p: ProjectionIR,
-  host: C,
-  contexts: readonly C[],
-): { agg: C["aggregates"][number]; ctx: C } | undefined {
-  return projectionSourceAggregate(p, host, contexts);
-}
-
 /** The rows a read of projection `p` (hosted in `host`) goes through: a
  *  folded projection's own rows, the `from` source aggregate, and every
  *  joined aggregate. */
@@ -95,7 +84,7 @@ export function projectionReadTargets<C extends Ctx>(
   if (isMaterializedProjection(p)) {
     out.push({ kind: "projectionRows", context: host.name, projection: p.name });
   }
-  const source = projectionSourceTarget(p, host, contexts);
+  const source = projectionSourceAggregate(p, host, contexts);
   if (source) out.push(aggregate(source.ctx.name, source.agg.name, "read", "projectionSource"));
   for (const j of p.query?.joins ?? []) {
     const home = homeOf(j.aggregate, host, contexts);
