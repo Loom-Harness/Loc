@@ -42,6 +42,7 @@ import {
   emitEnumSchema,
   emitObjectWithRefines,
   emitValueObjectSchema,
+  NO_RECORD_SCHEMAS,
   preconditionsAsInvariants,
   provenancedZod,
   zodForRequest,
@@ -119,7 +120,7 @@ const WIRE_PRIMITIVES: PrimitiveName[] = [
 describe("zodForRequest / zodForResponse — where the two wire sides diverge", () => {
   it("diverges on the parsed-text kinds and File, and agrees on every other", () => {
     const diverging = WIRE_PRIMITIVES.filter(
-      (name) => zodForRequest(prim(name)) !== zodForResponse(prim(name), false),
+      (name) => zodForRequest(prim(name), NO_RECORD_SCHEMAS) !== zodForResponse(prim(name), false),
     );
     // Whole-set assertion, not per-row: a form holds a number's or an amount's
     // TEXT, which the request side parses by the form text rule; a response
@@ -129,7 +130,7 @@ describe("zodForRequest / zodForResponse — where the two wire sides diverge", 
 
   it("File: the REQUEST form is the response form plus `.nullable()` (an empty form has no file yet)", () => {
     const response = zodForResponse(prim("File"), false);
-    expect(zodForRequest(prim("File"))).toBe(`${response}.nullable()`);
+    expect(zodForRequest(prim("File"), NO_RECORD_SCHEMAS)).toBe(`${response}.nullable()`);
     // And the response side really is the bare FileRef object — a resolved
     // ref the server always returns.
     expect(response).not.toContain("nullable");
@@ -139,21 +140,21 @@ describe("zodForRequest / zodForResponse — where the two wire sides diverge", 
   it("a parsed-text kind requests through the form text rule and reads the wire value", () => {
     // The request schema parses the typed text (`lib/form-text`, `moneyText`);
     // the response schema reads what the server sent.
-    expect(zodForRequest(prim("money"))).toBe("moneyText");
+    expect(zodForRequest(prim("money"), NO_RECORD_SCHEMAS)).toBe("moneyText");
     expect(zodForResponse(prim("money"), false)).toBe("moneySchema");
-    expect(zodForRequest(prim("int"))).toBe('formNumber("int")');
-    expect(zodForRequest(prim("long"))).toBe('formNumber("long")');
-    expect(zodForRequest(prim("decimal"))).toBe('formNumber("decimal")');
+    expect(zodForRequest(prim("int"), NO_RECORD_SCHEMAS)).toBe('formNumber("int")');
+    expect(zodForRequest(prim("long"), NO_RECORD_SCHEMAS)).toBe('formNumber("long")');
+    expect(zodForRequest(prim("decimal"), NO_RECORD_SCHEMAS)).toBe('formNumber("decimal")');
   });
 
   it("agrees on the numeric / scalar primitives that must match field-for-field", () => {
     for (const name of ["string", "bool", "datetime", "guid", "json"]) {
-      expect(zodForRequest(prim(name as PrimitiveName))).toBe(
+      expect(zodForRequest(prim(name as PrimitiveName), NO_RECORD_SCHEMAS)).toBe(
         zodForResponse(prim(name as PrimitiveName), false),
       );
     }
-    expect(zodForRequest(prim("bool"))).toBe("z.boolean()");
-    expect(zodForRequest(prim("json"))).toBe("z.unknown()");
+    expect(zodForRequest(prim("bool"), NO_RECORD_SCHEMAS)).toBe("z.boolean()");
+    expect(zodForRequest(prim("json"), NO_RECORD_SCHEMAS)).toBe("z.unknown()");
   });
 
   it("id: the request side narrows a reference to the uuid shape, the response side never does", () => {
@@ -161,38 +162,42 @@ describe("zodForRequest / zodForResponse — where the two wire sides diverge", 
     // The dashed-hex shape every backend validates against (UUID_WIRE_PATTERN),
     // NOT `.uuid()` — that also enforced RFC 4122's version/variant nibbles, so
     // the form would have refused ids the server accepts.
-    expect(zodForRequest(guidId)).toBe(`z.string().regex(${UUID_WIRE_REGEX_LITERAL})`);
+    expect(zodForRequest(guidId, NO_RECORD_SCHEMAS)).toBe(
+      `z.string().regex(${UUID_WIRE_REGEX_LITERAL})`,
+    );
     expect(zodForResponse(guidId, false)).toBe("z.string()");
   });
 
   it("entity: opaque on the request side, the named DTO on the response side", () => {
     const ent: TypeIR = { kind: "entity", name: "Line", declKind: "part" };
-    expect(zodForRequest(ent)).toBe("z.unknown()");
+    expect(zodForRequest(ent, NO_RECORD_SCHEMAS)).toBe("z.unknown()");
     expect(zodForResponse(ent, false)).toBe("LineResponse");
   });
 
   it("enum / value object: the same `<Name>Schema` reference on both sides", () => {
     const en: TypeIR = { kind: "enum", name: "Status" };
     const v: TypeIR = { kind: "valueobject", name: "Address" };
-    expect(zodForRequest(en)).toBe("StatusSchema");
+    expect(zodForRequest(en, NO_RECORD_SCHEMAS)).toBe("StatusSchema");
     expect(zodForResponse(en, false)).toBe("StatusSchema");
-    expect(zodForRequest(v)).toBe("AddressSchema");
+    expect(zodForRequest(v, NO_RECORD_SCHEMAS)).toBe("AddressSchema");
     expect(zodForResponse(v, false)).toBe("AddressSchema");
   });
 
   it("wrappers peel identically on both sides — optional → `.nullish()`, array → `z.array(...)`", () => {
     // An optional parsed-text kind reads its blank as absent (P-UI-6).
-    expect(zodForRequest(opt(prim("int")))).toBe('formNumberOpt("int")');
+    expect(zodForRequest(opt(prim("int")), NO_RECORD_SCHEMAS)).toBe('formNumberOpt("int")');
     expect(zodForResponse(prim("int"), true)).toBe("z.number().int().nullish()");
-    expect(zodForRequest(arr(prim("string")))).toBe("z.array(z.string())");
+    expect(zodForRequest(arr(prim("string")), NO_RECORD_SCHEMAS)).toBe("z.array(z.string())");
     expect(zodForResponse(arr(prim("string")), false)).toBe("z.array(z.string())");
     // `T?[]` canonicalises as optional(array(T)).
-    expect(zodForRequest(opt(arr(prim("string"))))).toBe("z.array(z.string()).nullish()");
+    expect(zodForRequest(opt(arr(prim("string"))), NO_RECORD_SCHEMAS)).toBe(
+      "z.array(z.string()).nullish()",
+    );
   });
 
   it("Provenanced<T> is response-only — the request side throws the one shared message", () => {
     const carrier: TypeIR = { kind: "genericInstance", ctor: "provenanced", arg: prim("int") };
-    expect(() => zodForRequest(carrier)).toThrow(PROVENANCED_REQUEST_ERROR);
+    expect(() => zodForRequest(carrier, NO_RECORD_SCHEMAS)).toThrow(PROVENANCED_REQUEST_ERROR);
     expect(zodForResponse(carrier, false)).toBe(provenancedZod("z.number().int()"));
   });
 });
