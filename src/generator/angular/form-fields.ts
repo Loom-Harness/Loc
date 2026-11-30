@@ -18,6 +18,7 @@ import {
   formFieldSpec,
   formRulesSkipBlank,
   formSpecEnvOf,
+  mapPayloadTypes,
   renderFormField,
 } from "../_frontend/form-spec.js";
 import { sentenceChromeName } from "../_walker/i18n-chrome.js";
@@ -225,6 +226,8 @@ function fieldLabelText(
   name: string,
 ): string {
   if (owner === undefined || !implicitModelTextOn(ctx)) return humanize(name);
+  // A payload record is no model type with field text: its fields keep their English.
+  if (ctx.model.formSpecEnv(bc).payloadFields(owner)) return humanize(name);
   const { key, defaultText } = modelTextEntry({
     ctx: ctx.model.modelTextOwner(owner, bc),
     type: owner,
@@ -1153,6 +1156,43 @@ function scopeExpr(scope: FieldScope): string {
   return scope.rel.length > 0 ? `${scope.base}.get('${scope.rel.join(".")}')` : scope.base;
 }
 
+/** The fields and home a form renders from, with every `payload` record a field
+ *  groups presented as a value object: a payload group renders exactly as a
+ *  value-object group (one input per field, recursively), and the group
+ *  machinery below resolves records through the home's value objects.  The
+ *  inputs are returned unchanged when no field groups a payload. */
+function payloadGroupScope<F extends { type: TypeIR }>(
+  fields: readonly F[],
+  bc: WalkerHome,
+  ctx: WalkContext,
+): { fields: readonly F[]; bc: WalkerHome } {
+  const payloadFields = ctx.model.formSpecEnv(bc).payloadFields;
+  const records = new Map<string, ScopeField[]>();
+  const asGroup = (t: TypeIR): TypeIR =>
+    mapPayloadTypes(t, (name) => {
+      const declared = payloadFields(name);
+      if (!declared) return undefined;
+      if (!records.has(name)) {
+        const resolved: ScopeField[] = [];
+        records.set(name, resolved);
+        for (const pf of declared) resolved.push({ ...pf, type: asGroup(pf.type) });
+      }
+      return { kind: "valueobject", name };
+    });
+  const normalized = fields.map((f) => ({ ...f, type: asGroup(f.type) }));
+  if (records.size === 0) return { fields, bc };
+  return {
+    fields: normalized,
+    bc: {
+      ...bc,
+      valueObjects: [
+        ...bc.valueObjects,
+        ...[...records].map(([name, fs]) => ({ name, fields: fs })),
+      ],
+    },
+  };
+}
+
 /** The nested specs a container (group or row) holds, looked up by sub-field name. */
 interface SubContainer {
   groups: readonly AngularFieldGroupSpec[];
@@ -1453,8 +1493,8 @@ function clientSeed(ctx: WalkContext, spec: FormFieldSpec, zero: string): string
  *  and no value object, `flatMarkup`/`flatControls` are byte-identical to the
  *  previous all-flat output. */
 export function partitionAngularFields(
-  fields: readonly { name: string; type: TypeIR; optional?: boolean; default?: ExprIR }[],
-  bc: WalkerHome,
+  inputFields: readonly { name: string; type: TypeIR; optional?: boolean; default?: ExprIR }[],
+  inputHome: WalkerHome,
   ns: string,
   ctx: WalkContext,
   formVar: string,
@@ -1482,6 +1522,7 @@ export function partitionAngularFields(
   /** A flat collection field (the `setListItems` / `toggleListItem` members). */
   hasListField: boolean;
 } {
+  const { fields, bc } = payloadGroupScope(inputFields, inputHome, ctx);
   const isArray = (f: { type: TypeIR }) => arrayVoFields(f.type, bc) !== null;
   const isGroup = (f: { type: TypeIR }) => !isArray(f) && voScalarFields(f.type, bc) !== null;
   const flat = fields.filter((f) => !isArray(f) && !isGroup(f));
