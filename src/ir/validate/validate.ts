@@ -26,6 +26,7 @@ import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
+import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
 import { validateHistoryReads } from "./checks/history-read-checks.js";
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
@@ -441,6 +442,8 @@ export function validateLoomModel(
     // Explicit application-layer handlers (unfoldable-api-derivation.md, Layer 3):
     // queryHandler-read-only + commandHandler-single-aggregate layering contracts.
     validateApplicationHandlers(c, diags);
+    // A `command` / `query` record has at most one handler, sent or not.
+    validateOneHandlerPerRecord(c, diags);
     // A repository read a handler body runs only on some paths, which lowering
     // cannot hoist into a `let` (the workflow bodies get it inside
     // `validateWorkflows`).

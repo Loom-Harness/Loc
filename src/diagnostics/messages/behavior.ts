@@ -83,6 +83,8 @@ export const messages = {
     `extern ${p.kind} '${p.name}' must be bodyless — its implementation is a ` +
     `scaffold-once, user-owned file the generated dispatch calls, not a DSL body. ` +
     `End the declaration with ';', or drop 'extern' to make it a normal handler.`,
+  "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
+    `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
   "loom.handler-missing-body": (p: { kind: unknown; name: unknown }) =>
     `${p.kind} '${p.name}' requires a '{ … }' body. Mark it 'extern' (and end with ';') ` +
     `to hand the implementation to a scaffold-once user-owned file.`,
