@@ -1,21 +1,17 @@
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EntityPartIR,
-  ExprIR,
   FindIR,
   RepositoryIR,
   RetrievalIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
-import {
-  aggregateUsesMoneyDeep,
-  exprUsesCurrentUser,
-  findUsesCurrentUser,
-} from "../../ir/types/loom-ir.js";
+import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { findValueObjectInScope, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
@@ -393,7 +389,7 @@ export function documentCapabilityBody(
   return preds.length > 0 ? preds.join(" && ") : null;
 }
 
-/** The aggregate's `writeScopeFilter` (authorization — the WRITE
+/** The aggregate's write guard (authorization — the WRITE
  *  scope is strictly narrower than the read scope) as an IN-APP boolean over a
  *  rehydrated aggregate bound to `varName`, or null when nothing narrows.
  *
@@ -404,8 +400,9 @@ export function documentCapabilityBody(
  *  `false` literal, which callers should special-case into an unconditional
  *  not-found rather than emitting `if (!(false))`. */
 export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string): string | null {
-  if (!agg.writeScopeFilter) return null;
-  return renderTsExpr(desugarAuthzFilterInApp(agg.writeScopeFilter, agg.name), {
+  const guard = rowScopeWriteGuard(agg);
+  if (!guard) return null;
+  return renderTsExpr(desugarAuthzFilterInApp(guard.predicate, agg.name), {
     thisName: varName,
   });
 }
@@ -414,8 +411,7 @@ export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string
  *  on X }`) — the in-app form is the constant `false`, so a command load can
  *  answer not-found without loading anything. */
 export function writeScopeDeniesAll(agg: EnrichedAggregateIR): boolean {
-  const f = agg.writeScopeFilter;
-  return f !== undefined && f.kind === "authz-filter" && f.filter.kind === "deny";
+  return rowScopeWriteGuard(agg)?.deniesAll === true;
 }
 
 /** The `getById` body lines for a BLOB shape (`shape: document`, event-sourced
@@ -440,7 +436,7 @@ export function blobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): reado
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && exprUsesCurrentUser(agg.writeScopeFilter as ExprIR)
+    pred && rowScopeWriteGuard(agg)?.usesPrincipal
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [
