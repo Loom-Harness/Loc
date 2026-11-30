@@ -15,6 +15,8 @@
 // moves ONLY on a collision, so every model whose params miss the local set
 // emits byte-identically.
 
+import { hasIgnoring } from "../../ir/plan/row-scope.js";
+
 /** A namer for one method scope: `local(base)` is `base` unless a parameter is
  *  spelled that way, in which case it gains a `__` prefix until it is free of
  *  both the parameters and `scopeLocals` (the method's other own locals, so a
@@ -68,8 +70,9 @@ export function csFilterBypassArg(
   paramName: string,
   stance: { bypassAll?: boolean; bypassCaps?: readonly string[] },
 ): string | undefined {
-  if (stance.bypassAll) return `${paramName}: FilterBypass.BypassAll()`;
-  const caps = stance.bypassCaps ?? [];
-  if (caps.length === 0) return undefined;
-  return `${paramName}: FilterBypass.Bypass(${caps.map((c) => JSON.stringify(c)).join(", ")})`;
+  if (!hasIgnoring(stance)) return undefined;
+  const caps = (stance.bypassCaps ?? []).map((c) => JSON.stringify(c)).join(", ");
+  return stance.bypassAll
+    ? `${paramName}: FilterBypass.BypassAll()`
+    : `${paramName}: FilterBypass.Bypass(${caps})`;
 }

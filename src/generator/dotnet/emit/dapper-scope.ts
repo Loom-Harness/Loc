@@ -29,6 +29,7 @@
 // pins that.
 
 import {
+  hasIgnoring,
   type ReadBypass,
   readFilterRestrictions,
   rowScopeDiscriminator,
@@ -146,9 +147,9 @@ export function buildDapperScope(
   });
 
   const bypassKey = (bypass?: DapperBypass): string => {
-    if (bypass?.bypassAll) return "All";
-    const caps = [...new Set(bypass?.bypassCaps ?? [])].sort();
-    return caps.length > 0 ? `_${caps.join("_")}` : "";
+    if (!hasIgnoring(bypass)) return "";
+    const named = bypass?.bypassCaps ?? [];
+    return bypass?.bypassAll ? "All" : `_${[...new Set(named)].sort().join("_")}`;
   };
   const memberFor = (bypass?: DapperBypass): string =>
     `Where${bypassKey(bypass) ? `Ignoring${bypassKey(bypass)}` : ""}`;
