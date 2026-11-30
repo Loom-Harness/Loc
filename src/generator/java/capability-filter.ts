@@ -41,6 +41,8 @@
 
 import { exprReadsPrincipal } from "../../ir/enrich/read-scope.js";
 import {
+  hasIgnoring,
+  ignoringDrops,
   type ReadRestriction,
   readFilterRestrictions,
   rowScopeRestrictions,
@@ -70,15 +72,6 @@ import {
 export interface FilterBypass {
   bypassAll?: boolean;
   bypassCaps?: string[];
-}
-
-/** True when the capability named `cap` is dropped by `bypass`
- *  (`ignoring *` drops every capability filter; a named `ignoring <Cap>`
- *  drops only the matching capability). */
-export function bypassDrops(cap: string, bypass: FilterBypass | undefined): boolean {
-  if (!bypass) return false;
-  if (bypass.bypassAll) return true;
-  return (bypass.bypassCaps ?? []).includes(cap);
 }
 
 /** The distinct NON-PRINCIPAL capability names that contribute a filter to
@@ -115,7 +108,7 @@ function bypassesForAggregate(
   for (const repo of ctx.repositories) {
     if (repo.aggregateName !== agg.name) continue;
     for (const f of repo.finds) {
-      if (f.bypassAll || (f.bypassCaps?.length ?? 0) > 0) {
+      if (hasIgnoring(f)) {
         bypasses.push({ bypassAll: f.bypassAll, bypassCaps: f.bypassCaps });
       }
     }
@@ -131,7 +124,7 @@ function bypassesForAggregate(
       const q = p.query;
       if (!isQueryTimeProjection(p) || q?.source !== agg.name) continue;
       if (projectionSourceContext(p, host, hosts) !== ctx) continue;
-      if (q.bypassAll || (q.bypassCaps?.length ?? 0) > 0) {
+      if (hasIgnoring(q)) {
         bypasses.push({ bypassAll: q.bypassAll, bypassCaps: q.bypassCaps });
       }
     }
@@ -157,7 +150,7 @@ export function promotedCapabilities(
   const origins = nonPrincipalCapabilityOrigins(agg, ctx.aggregates);
   if (origins.length === 0) return [];
   const bypasses = bypassesForAggregate(agg, ctx, hosted);
-  return origins.filter((cap) => bypasses.some((b) => bypassDrops(cap, b)));
+  return origins.filter((cap) => bypasses.some((b) => ignoringDrops(cap, b)));
 }
 
 /** The `ignoring` stance per retrieval of `aggName` — the shared
@@ -440,5 +433,5 @@ export function bypassedFilterNames(
   bypass: FilterBypass | undefined,
 ): string[] {
   if (names.size === 0 || !bypass) return [];
-  return [...names].flatMap(([cap, ns]) => (bypassDrops(cap, bypass) ? [...ns] : []));
+  return [...names].flatMap(([cap, ns]) => (ignoringDrops(cap, bypass) ? [...ns] : []));
 }

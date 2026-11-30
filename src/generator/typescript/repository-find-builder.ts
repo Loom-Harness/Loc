@@ -14,6 +14,7 @@
 // module stays the single import surface the sibling repository builders
 // already reference.
 
+import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
@@ -83,7 +84,7 @@ export function readFilterPred(
   filterPred: string | null,
   bypass: FilterBypass | undefined,
 ): string | null {
-  if (!bypass || (!bypass.bypassAll && (bypass.bypassCaps ?? []).length === 0)) return filterPred;
+  if (!hasIgnoring(bypass)) return filterPred;
   return contextFilterPredicate(agg, ctx, bypass);
 }
 

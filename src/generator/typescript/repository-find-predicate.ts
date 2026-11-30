@@ -15,6 +15,7 @@ import { type ReadOrderTerm, readOrderFor } from "../../ir/enrich/read-scope.js"
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
 import { clientSortTieBreak } from "../../ir/plan/index.js";
 import {
+  hasIgnoring,
   type ReadBypass,
   type ReadScope,
   readDiscriminator,
@@ -819,10 +820,9 @@ export function drizzleScopeCall(
   if (!applies) return null;
   const fn = drizzleScopeFnName(agg);
   if (use.write) return `${fn}({ write: true })`;
-  const b = use.ignoring;
-  if (b?.bypassAll) return `${fn}({ ignoring: "*" })`;
-  const caps = [...new Set(b?.bypassCaps ?? [])];
-  return caps.length > 0 ? `${fn}({ ignoring: ${JSON.stringify(caps)} })` : `${fn}()`;
+  return hasIgnoring(use.ignoring)
+    ? `${fn}({ ignoring: ${ignoringArg(use.ignoring)} })`
+    : `${fn}()`;
 }
 
 /** The import of `agg`'s scope helper into a repository file, derived from the
@@ -931,9 +931,13 @@ export function drizzleStreamScopeCall(
   const kept = streamTenancyFor(agg, ctx.aggregates, { ignoring })?.restrictions ?? [];
   if (kept.length === 0) return "undefined";
   const fn = drizzleStreamScopeRef(agg);
-  return ignoring && (ignoring.bypassAll || (ignoring.bypassCaps?.length ?? 0) > 0)
-    ? `${fn}({ ignoring: ${ignoring.bypassAll ? '"*"' : JSON.stringify([...new Set(ignoring.bypassCaps)])} })`
-    : `${fn}()`;
+  return hasIgnoring(ignoring) ? `${fn}({ ignoring: ${ignoringArg(ignoring)} })` : `${fn}()`;
+}
+
+/** The `ignoring` argument a scope helper takes: `"*"`, or the capability list. */
+function ignoringArg(b: FilterBypass | undefined): string {
+  const caps = b?.bypassCaps ?? [];
+  return b?.bypassAll ? '"*"' : JSON.stringify([...new Set(caps)]);
 }
 
 /** A reference to `agg`'s stream-scope helper from its repository: the marker

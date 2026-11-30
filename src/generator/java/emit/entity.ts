@@ -235,6 +235,21 @@ export interface JavaEntityOptions {
   opFragments?: OpFragment[];
 }
 
+/** The lifecycle events each stamped field is written by. */
+function stampEventsByField(agg: {
+  contextStamps?: ContextStampIR[];
+}): Map<string, { create: boolean; update: boolean }> {
+  const out = new Map<string, { create: boolean; update: boolean }>();
+  for (const rule of agg.contextStamps ?? []) {
+    for (const a of rule.assignments) {
+      const e = out.get(a.field) ?? { create: false, update: false };
+      e[rule.event] = true;
+      out.set(a.field, e);
+    }
+  }
+  return out;
+}
+
 /** The Spring Data auditing annotation a stamp value can ride, or `null` when
  *  the value needs an explicit lifecycle hook.  Only the two values Spring's
  *  AuditingEntityListener actually produces qualify: a bare `now()` (its clock →
@@ -242,8 +257,18 @@ export interface JavaEntityOptions {
  *  AuditorAware<UUID> actor → @CreatedBy/@LastModifiedBy).  Anything else — a
  *  claim read (`currentUser.tenantId`), or a computed value such as
  *  `now() + hours(slaHours())` — would be silently replaced by the listener's
- *  value, so it is evaluated in `_stampOnCreate` / `_stampOnUpdate` instead. */
-function auditAnnotationOf(value: ExprIR, createEvent: boolean): string | null {
+ *  value, so it is evaluated in `_stampOnCreate` / `_stampOnUpdate` instead.
+ *
+ *  The listener's @LastModified* annotations fire on insert too, so an
+ *  `onUpdate` value rides them only when the field also has an `onCreate`
+ *  stamp; an `onUpdate`-only field is evaluated in `_stampOnUpdate`. */
+function auditAnnotationOf(
+  value: ExprIR,
+  event: "create" | "update",
+  fieldEvents: { create: boolean },
+): string | null {
+  if (event === "update" && !fieldEvents.create) return null;
+  const createEvent = event === "create";
   if (value.kind === "literal" && value.lit === "now") {
     return createEvent ? "CreatedDate" : "LastModifiedDate";
   }
@@ -268,10 +293,11 @@ export function hookStampsFor(
   agg: { contextStamps?: ContextStampIR[] },
   event: "create" | "update",
 ): { field: string; value: ExprIR }[] {
+  const byField = stampEventsByField(agg);
   return (agg.contextStamps ?? [])
     .filter((r) => r.event === event)
     .flatMap((r) => r.assignments)
-    .filter((a) => auditAnnotationOf(a.value, event === "create") === null)
+    .filter((a) => auditAnnotationOf(a.value, event, byField.get(a.field)!) === null)
     .map((a) => ({ field: a.field, value: a.value }));
 }
 
@@ -392,20 +418,22 @@ export function renderJavaEntity(
   // @CreatedDate either — the listener would overwrite it with the bare clock —
   // so it joins the same hooks, evaluated against `this` (the entity being
   // persisted) and independent of the principal.
-  const auditAnnotationFor = new Map<string, { annotation: string; createEvent: boolean }>();
-  const claimStampColumnFor = new Map<string, { createEvent: boolean }>();
-  const claimStamps: { field: string; value: ExprIR; createEvent: boolean }[] = [];
+  // A column is `updatable = false` only when no `onUpdate` stamp writes it.
+  const auditAnnotationFor = new Map<string, { annotation: string; updatable: boolean }>();
+  const claimStampColumnFor = new Map<string, { updatable: boolean }>();
+  const claimStamps: { field: string; value: ExprIR; event: "create" | "update" }[] = [];
   if (isRoot && isAgg(entity)) {
+    const fieldEvents = stampEventsByField(entity);
     for (const rule of entity.contextStamps ?? []) {
-      const createEvent = rule.event === "create";
       for (const a of rule.assignments) {
-        const annotation = auditAnnotationOf(a.value, createEvent);
+        const events = fieldEvents.get(a.field)!;
+        const annotation = auditAnnotationOf(a.value, rule.event, events);
         if (annotation === null) {
-          claimStampColumnFor.set(a.field, { createEvent });
-          claimStamps.push({ field: a.field, value: a.value, createEvent });
+          claimStampColumnFor.set(a.field, { updatable: events.update });
+          claimStamps.push({ field: a.field, value: a.value, event: rule.event });
           continue;
         }
-        auditAnnotationFor.set(a.field, { annotation, createEvent });
+        auditAnnotationFor.set(a.field, { annotation, updatable: events.update });
       }
     }
   }
@@ -441,7 +469,7 @@ export function renderJavaEntity(
       fieldLines.push(`    @${javaRef("org.springframework.data.annotation", audit.annotation)}`);
       if (persistence) {
         fieldLines.push(
-          `    @${JPA("Column")}(name = "${hbIdent(snake(f.name))}"${audit.createEvent ? ", updatable = false" : ""})`,
+          `    @${JPA("Column")}(name = "${hbIdent(snake(f.name))}"${audit.updatable ? "" : ", updatable = false"})`,
         );
       }
       fieldLines.push(`    ${renderJavaType(f.type)} ${DOMAIN_NAMES.java.binding(f.name)};`);
@@ -455,7 +483,7 @@ export function renderJavaEntity(
       // INSERT — same column semantics as the annotation path).
       if (persistence) {
         fieldLines.push(
-          `    @${JPA("Column")}(name = "${hbIdent(snake(f.name))}"${claimColumn.createEvent ? ", updatable = false" : ""})`,
+          `    @${JPA("Column")}(name = "${hbIdent(snake(f.name))}"${claimColumn.updatable ? "" : ", updatable = false"})`,
         );
       }
       fieldLines.push(`    ${renderJavaType(f.type)} ${DOMAIN_NAMES.java.binding(f.name)};`);
@@ -1200,15 +1228,18 @@ export function renderJavaEntity(
           : []),
       ];
     };
-    claimStampHookLines.push(
-      ...(plainStampHooks ? [] : [`    @${JPA("PrePersist")}`]),
-      // An event stream's repository stamps a new stream across packages.
-      `    ${eventSourced ? "public " : ""}void _stampOnCreate() {`,
-      ...hookBody(claimStamps, "create"),
-      `    }`,
-      ``,
-    );
-    const updateStamps = claimStamps.filter((s) => !s.createEvent);
+    const createStamps = claimStamps.filter((s) => s.event === "create");
+    if (createStamps.length > 0) {
+      claimStampHookLines.push(
+        ...(plainStampHooks ? [] : [`    @${JPA("PrePersist")}`]),
+        // An event stream's repository stamps a new stream across packages.
+        `    ${eventSourced ? "public " : ""}void _stampOnCreate() {`,
+        ...hookBody(createStamps, "create"),
+        `    }`,
+        ``,
+      );
+    }
+    const updateStamps = claimStamps.filter((s) => s.event === "update");
     if (updateStamps.length > 0) {
       claimStampHookLines.push(
         ...(plainStampHooks ? [] : [`    @${JPA("PreUpdate")}`]),

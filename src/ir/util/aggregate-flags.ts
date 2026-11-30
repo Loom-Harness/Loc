@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 
 import { emitsRestDestroy } from "../enrich/wire-projection.js";
+import { hasSavePreconditions } from "../plan/save-preconditions.js";
 import type { AggregateIR, TypeIR } from "../types/loom-ir.js";
 import { aggregateIsEventSourced } from "./resolve-datasource.js";
 import { aggregateIsVersioned } from "./versioned-capability.js";
@@ -25,6 +26,12 @@ import { aggregateIsVersioned } from "./versioned-capability.js";
  *  class + 409 arm on this; a project with neither stays byte-identical. */
 export function aggregatesNeedConcurrency(aggregates: readonly AggregateIR[]): boolean {
   return aggregates.some((a) => aggregateIsVersioned(a) || aggregateIsEventSourced(a));
+}
+
+/** True when some aggregate declares a save-time precondition — gates the
+ *  error class its failed guarded write raises and the arm that answers it. */
+export function aggregatesHaveSavePreconditions(aggregates: readonly AggregateIR[]): boolean {
+  return aggregates.some((a) => hasSavePreconditions(a));
 }
 
 /** True when some aggregate declares a `unique` key — gates each backend's

@@ -28,6 +28,7 @@ import {
 } from "../../../generator/_persistence/pg-sqlstate.js";
 import {
   camelId,
+  DOMAIN_NAMES,
   opCreate,
   opDestroy,
   opFind,
@@ -56,6 +57,7 @@ import { domainServiceNamesInExprs } from "../../../generator/typescript/emit/do
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { aggHasFieldMask } from "../../../generator/typescript/repository-wire-builder.js";
+import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import {
@@ -76,6 +78,7 @@ import {
   operationVersionCheck,
   readsIfMatch,
   type VersionCheck,
+  versionCheckField,
 } from "../../../ir/enrich/version-check.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
@@ -87,6 +90,7 @@ import {
   probeUndecided,
 } from "../../../ir/plan/gate-ladder.js";
 import {
+  hasSavePreconditions,
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
 } from "../../../ir/plan/index.js";
@@ -204,6 +208,8 @@ import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/targe
 /** Marker line standing in for the `./problem-details` import until the router
  *  body is assembled — the named list depends on what the body references (see
  *  the patch at the bottom of `renderAggregateRoutes`). */
+const N = DOMAIN_NAMES.ts;
+
 const PROBLEM_IMPORT_PLACEHOLDER = "/* __LOOM_PROBLEM_IMPORT__ */";
 
 /** Marker line standing in for the `decimal.js` default import until the router
@@ -624,6 +630,7 @@ export function buildRoutesFile(
     "ForbiddenError",
     "ExternHandlerError",
     ...(aggregateCanConflict(agg) ? ["ConcurrencyError"] : []),
+    ...(hasSavePreconditions(agg) ? ["SavePreconditionError"] : []),
     ...(hasExternOp ? ["NotImplementedError"] : []),
   ];
   lines.push(`import { ${errorNames.join(", ")} } from "../domain/errors";`);
@@ -1296,7 +1303,9 @@ export function buildRoutesFile(
     // four backends, in one change.
     const sendsETag = readsIfMatch(operationVersionCheck(agg));
     if (sendsETag) {
-      lines.push(`      c.header("etag", versionETag(found.${ROW_VERSION_FIELD}));`);
+      lines.push(
+        `      c.header("etag", versionETag(found.${N.prop(versionCheckField(operationVersionCheck(agg)))}));`,
+      );
     }
     if (cache) {
       lines.push(`      const out = ${wireResp(agg, "repo", "found")};`);
@@ -1310,7 +1319,9 @@ export function buildRoutesFile(
           cache,
           "id",
           "out",
-          sendsETag ? `versionETag(found.${ROW_VERSION_FIELD})` : "null",
+          sendsETag
+            ? `versionETag(found.${N.prop(versionCheckField(operationVersionCheck(agg)))})`
+            : "null",
           "      ",
         ),
       );
@@ -1439,11 +1450,13 @@ export function buildRoutesFile(
       lines.push(
         `          ${renderHonoLogCall("auditRecorded", `action: "destroy", target: "${agg.name}", actor`)}`,
       );
-      lines.push(`          await repoTx.delete(${T.Ids}.${agg.name}Id(id));`);
+      lines.push(
+        `          await repoTx.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`,
+      );
       lines.push(`        });`);
       lines.push(`        await __deferred.flush();`);
     } else {
-      lines.push(`        await repo.delete(${T.Ids}.${agg.name}Id(id));`);
+      lines.push(`        await repo.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`);
     }
     lines.push(`      } catch (err) {`);
     // The row is still referenced.  Map to a 409 problem locally so the shared
@@ -1690,6 +1703,7 @@ export function buildRoutesFile(
     );
     lines.push(`    }`);
   }
+  lines.push(...savePreconditionArmLines([{ ...ctx, aggregates: [agg] }]));
   // An `extern` operation whose scaffold-once body is still the generated stub.
   // RFC 9110 §15.6.2: the route exists and the request was well-formed — the
   // implementation is ABSENT, which is 501, not a 500 server fault.  The
@@ -2010,7 +2024,7 @@ function expectedVersionLines(check: VersionCheck, pad: string, loadedVar = "agg
   if (!readsIfMatch(check)) return [];
   return [
     `${pad}const ifMatch = c.req.header("if-match");`,
-    `${pad}const expectedVersion = parseIfMatch(ifMatch, ${loadedVar}.${ROW_VERSION_FIELD});`,
+    `${pad}const expectedVersion = parseIfMatch(ifMatch, ${loadedVar}.${N.prop(versionCheckField(check))});`,
   ];
 }
 
@@ -2019,10 +2033,25 @@ function expectedVersionLines(check: VersionCheck, pad: string, loadedVar = "agg
  *  row just loaded as `loadedVar`, else the same `ConcurrencyError` a stale save
  *  raises (409). */
 function destroyIfMatchLines(agg: AggregateIR, loadedVar: string, pad: string): string[] {
+  const check = destroyVersionCheck(agg);
+  // A save-time precondition guards the DELETE itself, so the echo travels to
+  // the repository and no in-memory comparison runs here.
+  if (check.checksVersion !== "none" && check.guard === "save-precondition") {
+    return expectedVersionLines(check, pad, loadedVar);
+  }
   return [
-    ...expectedVersionLines(destroyVersionCheck(agg), pad, loadedVar),
+    ...expectedVersionLines(check, pad, loadedVar),
     `${pad}if (expectedVersion !== ${loadedVar}.${ROW_VERSION_FIELD}) throw new ${T.ConcurrencyError}("${agg.name}", id);`,
   ];
+}
+
+/** The `, expectedVersion` argument of `repo.delete` when a save-time
+ *  precondition compares the client's `If-Match` echo against the stored row. */
+function deleteExpectedArg(agg: AggregateIR): string {
+  const check = destroyVersionCheck(agg);
+  return check.checksVersion !== "none" && check.guard === "save-precondition"
+    ? ", expectedVersion"
+    : "";
 }
 
 /** The route's save of the loaded `aggregate`, passing the expected version

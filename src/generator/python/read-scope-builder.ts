@@ -39,6 +39,7 @@
 
 import {
   type GuardedReadRestriction,
+  hasIgnoring,
   type ReadBypass,
   type ReadRestriction,
   rowScopeRestrictions,
@@ -71,10 +72,9 @@ export const PY_INSTALL_READ_SCOPE = pyRef("app.db.read_scope", "install_read_sc
 /** The `.execution_options(ignoring=…)` suffix a read with an `ignoring`
  *  clause carries, or "" when it carries none. */
 export function pyIgnoringOption(bypass: ReadBypass | undefined): string {
-  if (!bypass) return "";
-  if (bypass.bypassAll) return `.execution_options(${PY_IGNORING_OPTION}=frozenset({"*"}))`;
-  const caps = [...new Set(bypass.bypassCaps ?? [])];
-  if (caps.length === 0) return "";
+  if (!bypass || !hasIgnoring(bypass)) return "";
+  const named = bypass.bypassCaps ?? [];
+  const caps = bypass.bypassAll ? ["*"] : [...new Set(named)];
   return `.execution_options(${PY_IGNORING_OPTION}=frozenset({${caps.map((c) => JSON.stringify(c)).join(", ")}}))`;
 }
 

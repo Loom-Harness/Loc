@@ -1,15 +1,28 @@
 import type { ContextStampIR } from "../types/loom-ir.js";
 
-/** Every field any lifecycle stamp writes — `onCreate` AND `onUpdate`.
- *
- *  Both events count, and the `onUpdate` half is not laxity: `auditable`
- *  stamps `createdAt`/`createdBy` onCreate and `updatedAt`/`updatedBy`
- *  onUpdate, and the backends apply the stamp set at PERSIST time, so the
- *  very first insert writes the update columns too.  Keying on
- *  `event === "create"` alone would reject every `with auditable` aggregate in
- *  the repo. */
+/** A persist the lifecycle stamps run on. */
+export type StampPersist = "insert" | "update";
+
+/** The stamp events one persist applies — THE decision every backend reads.
+ *  An INSERT applies `stamp onCreate` only; an UPDATE applies `stamp onUpdate`
+ *  only.  A stamp meant for both is written as two blocks (`auditable`'s
+ *  `updatedAt` is assigned in `onCreate` and again in `onUpdate`). */
+export function stampEventsFor(persist: StampPersist): readonly ContextStampIR["event"][] {
+  return persist === "insert" ? ["create"] : ["update"];
+}
+
+/** Every field a lifecycle stamp writes on INSERT — the `onCreate` targets.
+ *  The factory leaves them to the stamp, so a create input need not supply
+ *  them and a server-owned column carrying one is not unconstructible.  An
+ *  `onUpdate` target is not here: a fresh row does not run that stamp, so the
+ *  field needs its own default, optionality or an `onCreate` assignment. */
 export function stampedFields(agg: {
   contextStamps?: readonly ContextStampIR[];
 }): ReadonlySet<string> {
-  return new Set((agg.contextStamps ?? []).flatMap((s) => s.assignments.map((a) => a.field)));
+  const events = stampEventsFor("insert");
+  return new Set(
+    (agg.contextStamps ?? [])
+      .filter((s) => events.includes(s.event))
+      .flatMap((s) => s.assignments.map((a) => a.field)),
+  );
 }

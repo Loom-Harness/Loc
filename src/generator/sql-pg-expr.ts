@@ -53,11 +53,17 @@ export interface SqlExprContext {
    *  snake-cased), or undefined when the field has no single scalar column
    *  (unknown name, value-object field, containment, …). */
   columnFor(fieldName: string): string | undefined;
+  /** Renders the leaves a host binds itself — a read of the stored row, a
+   *  value bound as a statement parameter — ahead of the default arms.
+   *  Returns undefined to leave the node to the default rendering. */
+  read?(e: ExprIR): string | undefined;
 }
 
 /** Render an admitted expression to Postgres scalar SQL.  Throws on a kind
  *  `sqlRenderableExpr` rejects — callers validate first. */
 export function renderSqlScalarExpr(e: ExprIR, ctx: SqlExprContext): string {
+  const hosted = ctx.read?.(e);
+  if (hosted !== undefined) return hosted;
   switch (e.kind) {
     case "literal":
       switch (e.lit) {

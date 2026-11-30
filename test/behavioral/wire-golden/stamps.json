@@ -19,6 +19,7 @@
       "body": {
         "code": "S1",
         "createdAt": "<timestamp>",
+        "edits": 0,
         "id": "<volatile:key>",
         "rowVersion": 1,
         "updatedAt": "<timestamp>"
@@ -39,6 +40,7 @@
       "body": {
         "code": "S2",
         "createdAt": "<timestamp>",
+        "edits": 1,
         "id": "<volatile:key>",
         "rowVersion": 2,
         "updatedAt": "<timestamp>"
@@ -54,6 +56,7 @@
           {
             "code": "S2",
             "createdAt": "<timestamp>",
+            "edits": 1,
             "id": "<volatile:key>",
             "rowVersion": 2,
             "updatedAt": "<timestamp>"
