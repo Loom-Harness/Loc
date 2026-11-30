@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import { declaredCreateParamNames } from "../../../ir/enrich/wire-projection.js";
+import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -920,7 +921,7 @@ ${destroyBangBody}
         ? `\n
   @doc "Load a ${aggPascal} through the command load (its write scope) or raise (LiveView Action seam)."
   def get_${aggSnake}_for_write!(id${principal ? ", current_user" : ""}) do
-    case ${agg.writeScopeFilter ? `get_${aggSnake}_for_write` : `get_${aggSnake}`}(id${principal ? ", current_user" : ""}) do
+    case ${rowScopeWriteGuard(agg) ? `get_${aggSnake}_for_write` : `get_${aggSnake}`}(id${principal ? ", current_user" : ""}) do
       {:ok, record} -> record
       {:error, _} -> raise Ecto.NoResultsError, queryable: ${facadeMod}.${aggPascal}
     end
@@ -1223,7 +1224,7 @@ ${
     return `  # ${aggPascal}
   defdelegate list_${aggSnake}s(${listDelegateArgs}), to: ${repoMod}, as: :list${history}
   defdelegate get_${aggSnake}(id${actorArg}), to: ${repoMod}, as: :find_by_id${
-    agg.writeScopeFilter
+    rowScopeWriteGuard(agg)
       ? `\n  defdelegate get_${aggSnake}_for_write(id${actorArg}), to: ${repoMod}, as: :find_by_id_for_write`
       : ""
   }

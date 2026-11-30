@@ -20,17 +20,17 @@
 // ---------------------------------------------------------------------------
 
 import { exprReadsPrincipal } from "../../../ir/enrich/read-scope.js";
+import {
+  readFilterRestrictions,
+  rowScopeRestrictions,
+  rowScopeWriteGuard,
+} from "../../../ir/plan/row-scope.js";
 import type { AggregateIR, ExprIR, RepositoryIR } from "../../../ir/types/loom-ir.js";
 import {
   aggregateUsesPrincipalContextFilter,
   exprUsesCurrentUser,
 } from "../../../ir/types/loom-ir.js";
-import {
-  guidFromStringSelfScope,
-  isDenyFilter,
-  TENANCY_SELF_SCOPE_ORIGIN,
-  TENANT_OWNED_CAPABILITY,
-} from "../../../ir/util/tenant-stance.js";
+import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { desugarAuthzFilterInApp } from "../../_expr/authz-filter-inapp.js";
 import { type RenderCtx, renderExpr, renderGuidClaimSelfScopeEcto } from "../render-expr.js";
@@ -69,9 +69,10 @@ export function quantifiesOver(
 ): boolean {
   const over = (t: { kind: string; name?: string }): boolean =>
     t.kind === "entity" && t.name === agg.name;
+  const guard = rowScopeWriteGuard(agg);
   const exprs: ExprIR[] = [
-    ...(agg.contextFilters ?? []),
-    ...(agg.writeScopeFilter ? [agg.writeScopeFilter] : []),
+    ...readFilterRestrictions(rowScopeRestrictions(agg, [agg])).map((r) => r.predicate),
+    ...(guard ? [guard.predicate] : []),
     ...(ctx.criteria ?? []).filter((c) => over(c.targetType)).map((c) => c.body),
     ...(ctx.retrievals ?? []).filter((r) => over(r.targetType)).map((r) => r.where),
     ...(ctx.repositories ?? [])
@@ -160,15 +161,6 @@ export interface FilterBypass {
   bypassCaps?: string[];
 }
 
-/** True when the capability filter at origin index `i` is dropped by `bypass`
- *  (`ignoring *` drops every capability-origin filter; a named `ignoring <Cap>`
- *  drops only the matching origin; an `undefined` origin is never dropped). */
-function isFilterBypassed(origin: string | undefined, bypass: FilterBypass | undefined): boolean {
-  if (!bypass || origin === undefined) return false;
-  if (bypass.bypassAll) return true;
-  return (bypass.bypassCaps ?? []).includes(origin);
-}
-
 /** The aggregate's `writeScopeFilter` (authorization — the WRITE
  *  ladder) as a single Ecto `where:` predicate, or null when the aggregate has
  *  no write-scope narrowing.  Rendered exactly like a principal capability read
@@ -180,7 +172,8 @@ export function vanillaWriteScopeFilter(
   /** The context's aggregates — resolves an `exists` quantifier in the scope. */
   pool: readonly AggregateIR[] = [],
 ): string | null {
-  if (!agg.writeScopeFilter) return null;
+  const guard = rowScopeWriteGuard(agg);
+  if (!guard) return null;
   // See `vanillaCapabilityFilter`: rendered into an Ecto `where:`, so money/
   // decimal/datetime must use the native-query form (`filterArgs: true`).
   const ctx: RenderCtx = {
@@ -189,18 +182,16 @@ export function vanillaWriteScopeFilter(
     filterArgs: true,
     pool,
   };
-  const write = renderPrincipalFilter(agg.writeScopeFilter, ctx);
+  const write = renderPrincipalFilter(guard.predicate, ctx);
   // The write load swaps the read restrictions for the write scope
   // (`skip_filters: :all`), but a writable row is a readable one on every
   // backend: a policy-composed tenant scope (row rules, `own`, `when`) is
   // ANDed back in.  Without a policy rule it equals the floor the write scope
   // already holds, and the deny sentinel needs nothing more.
-  const slot = agg.contextFilterOrigins.findIndex(
-    (o) => o === TENANT_OWNED_CAPABILITY || o === TENANCY_SELF_SCOPE_ORIGIN,
-  );
-  const read = slot >= 0 ? agg.contextFilters[slot] : undefined;
-  if (!read || isDenyFilter(agg.writeScopeFilter) || sameExpr(read, agg.writeScopeFilter))
-    return write;
+  const read = readFilterRestrictions(
+    rowScopeRestrictions(agg, pool.length > 0 ? pool : [agg]),
+  ).find((r) => r.tenancy !== undefined)?.predicate;
+  if (!read || guard.deniesAll || sameExpr(read, guard.predicate)) return write;
   return `(${renderPrincipalFilter(read, ctx)}) and (${write})`;
 }
 
@@ -314,8 +305,8 @@ export function vanillaDocCapabilityFilter(
   rowVar: string,
   opts?: { actor?: boolean; bypass?: FilterBypass },
 ): string | null {
-  const preds = (agg.contextFilters ?? [])
-    .filter((_, i) => !isFilterBypassed(agg.contextFilterOrigins?.[i], opts?.bypass))
+  const preds = readFilterRestrictions(rowScopeRestrictions(agg, [agg], { ignoring: opts?.bypass }))
+    .map((r) => r.predicate)
     .filter((p) => opts?.actor || !exprUsesCurrentUser(p));
   if (preds.length === 0) return null;
   const rendered = preds.map((p) => renderDocPredicate(p, agg, contextModule, rowVar));
@@ -331,7 +322,8 @@ export function vanillaDocWriteScopeFilter(
   contextModule: string,
   rowVar: string,
 ): string | null {
-  if (!agg.writeScopeFilter) return null;
-  const body = renderDocPredicate(agg.writeScopeFilter, agg, contextModule, rowVar);
-  return exprUsesCurrentUser(agg.writeScopeFilter) ? `current_user != nil and (${body})` : body;
+  const guard = rowScopeWriteGuard(agg);
+  if (!guard) return null;
+  const body = renderDocPredicate(guard.predicate, agg, contextModule, rowVar);
+  return guard.usesPrincipal ? `current_user != nil and (${body})` : body;
 }

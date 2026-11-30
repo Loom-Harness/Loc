@@ -42,6 +42,7 @@
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { isRequiredUpdateInput } from "../../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
+import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -59,7 +60,6 @@ import type {
   SystemIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
-import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import { singleFieldConstraints } from "../../../ir/util/invariant-classify.js";
 import { aggregateHasMergePatchUpdate } from "../../../ir/util/merge-patch.js";
@@ -603,8 +603,7 @@ export function renderDocRepository(
   // set, regardless of saving shape, so the document repository must define the
   // `find_by_id_for_write` it delegates to.
   const writeScope = vanillaDocWriteScopeFilter(agg, contextModule, "row");
-  const writeScopeUsesPrincipal =
-    agg.writeScopeFilter !== undefined && exprUsesCurrentUser(agg.writeScopeFilter);
+  const writeScopeUsesPrincipal = rowScopeWriteGuard(agg)?.usesPrincipal === true;
   // A `deny` carve-out renders as a call to the `__denied?/1` helper (see
   // `DOC_DENY_HELPER`); emit that helper exactly when some predicate uses it,
   // so a repository without a deny stays byte-identical.

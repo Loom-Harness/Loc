@@ -51,21 +51,11 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {};
 /** The waiver count may only fall: a swap deletes its waiver and lowers this. */
 const WAIVER_CEILING = 0;
 
-const DIRECT_DEFERRAL: Waiver = {
-  deferred: "reads the stored filter fields; moves onto the plan fact in its backend's swap",
-  reviewUntil: "2027-01-31",
-};
-
 /** `file` → its waiver for the `direct` rule. */
-const DIRECT_WAIVERS: Readonly<Record<string, Waiver>> = {
-  "src/generator/elixir/vanilla/api-emit.ts": DIRECT_DEFERRAL,
-  "src/generator/elixir/vanilla/capability-filter.ts": DIRECT_DEFERRAL,
-  "src/generator/elixir/vanilla/context-emit.ts": DIRECT_DEFERRAL,
-  "src/generator/elixir/vanilla/document-emit.ts": DIRECT_DEFERRAL,
-};
+const DIRECT_WAIVERS: Readonly<Record<string, Waiver>> = {};
 
 /** The `direct` waiver count may only fall. */
-const DIRECT_WAIVER_CEILING = 4;
+const DIRECT_WAIVER_CEILING = 0;
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
