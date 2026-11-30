@@ -31,6 +31,7 @@ import {
   type StreamTenancy,
   streamTenancyFor,
 } from "../../../ir/enrich/stream-tenancy.js";
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import { eventLogTable, foldedEventNames } from "../../../ir/plan/index.js";
 import {
   PAGED_DEFAULT_PAGE,
@@ -853,7 +854,7 @@ export function renderEsController(
   // (`api-emit.ts`) renders.
   const repo = (ctx.repositories ?? []).find((r) => r.aggregateName === agg.name);
   const gatedReadAction = (head: string, body: string, find: FindIR | undefined): string => {
-    const gate = effectiveGate(find?.requires);
+    const gate = effectiveGate(ladderPredicates(findLadder(find))[0]);
     if (!gate) return `${head}\n${body}\n  end`;
     const cuBind = exprUsesCurrentUser(gate)
       ? "    current_user = Map.get(conn.assigns, :current_user)\n"

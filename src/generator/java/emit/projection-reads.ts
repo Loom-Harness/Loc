@@ -1,4 +1,5 @@
 import { foldFloorTerms, foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
+import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import { foldRowSeeds } from "../../../ir/plan/index.js";
 import type {
   EnrichedBoundedContextIR,
@@ -129,11 +130,11 @@ function renderProjectionsController(
   // controller-wide decisions.
   let anyGateUsesUser = false;
   for (const proj of folded) {
-    const g = proj.query?.requires;
+    const g = ladderPredicates(projectionLadder(proj))[0];
     if (g && exprUsesCurrentUser(g)) anyGateUsesUser = true;
   }
   const gateLines = (proj: ProjectionIR): string[] => {
-    const g = proj.query?.requires;
+    const g = ladderPredicates(projectionLadder(proj))[0];
     if (!g) return [];
     const gl: string[] = [];
     if (exprUsesCurrentUser(g)) gl.push(`        var currentUser = currentUserAccessor.user();`);

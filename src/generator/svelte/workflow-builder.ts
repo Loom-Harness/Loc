@@ -77,8 +77,9 @@ export function buildWorkflowsApiModule(
     }
     const base = names.workflow(wf.name);
     lines.push(`export const ${base}Request = z.object({`);
+    const isRecord = (name: string): boolean => !!scope.payloadFields(wf.context, name);
     for (const p of wf.params) {
-      lines.push(`  ${p.name}: ${zodForRequest(p.type)},`);
+      lines.push(`  ${p.name}: ${zodForRequest(p.type, isRecord)},`);
     }
     lines.push(`});`);
     lines.push(`export type ${base}Request = z.infer<typeof ${base}Request>;`);

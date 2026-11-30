@@ -3,6 +3,7 @@ import {
   streamTenancyFor,
 } from "../../ir/enrich/stream-tenancy.js";
 import { hasDurableEvents } from "../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   EnrichedAggregateIR,
@@ -38,7 +39,7 @@ import {
 } from "./repository-find-predicate.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
-import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
+import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -77,7 +78,7 @@ export function buildEventSourcedRepositoryFile(
   const streamType = agg.name;
   // `toWireMasked(root, currentUser: User | null)` NAMES `User` — the mask is
   // a second reason this file needs the import, as on the relational builder.
-  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggHasFieldMask(agg);
+  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
 
   // Every event type that can appear in this aggregate's stream — the
   // events its appliers fold.  Looked up in the context for field types.
@@ -303,7 +304,7 @@ export function buildEventSourcedRepositoryFile(
     // `repo.toWireMasked(row, __maskUser)` for every masked aggregate,
     // event-sourced ones included: the mask applies to the FOLDED state's wire
     // projection, not to the stream (pairwise F2).
-    ...(aggHasFieldMask(agg) ? [toWireMaskedMethod(agg, ctx.payloads), ""] : []),
+    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx.payloads), ""] : []),
     `}`,
     "",
     // Stream (de)serialisers — module-level switch over the event types

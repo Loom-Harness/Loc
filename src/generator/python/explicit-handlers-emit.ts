@@ -49,6 +49,7 @@ import {
   reposNeeded,
   serviceReadPorts,
 } from "../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
@@ -110,7 +111,6 @@ import {
 import { type PyResponseUnion, pyResponseEntries } from "./openapi-responses-py.js";
 import { pyProjectionWire } from "./projections-builder.js";
 import { type PyRenderContext, renderPyExpr, renderPyType } from "./render-expr.js";
-import { aggHasFieldMask } from "./repository-builder.js";
 import { resourceImportLines } from "./resource-clients.js";
 import {
   PY_HTTP as H,
@@ -410,7 +410,7 @@ function renderPagedRunHandlerModule(
   // §5) — the paged run's items are a RESPONSE boundary, so route through
   // `to_wire_masked` when the run's aggregate declares a `mask unless` field.
   const runAgg = ctx.aggregates.find((a) => a.name === run.aggName);
-  const runWire = runAgg && aggHasFieldMask(runAgg) ? "to_wire_masked" : "to_wire";
+  const runWire = runAgg && aggregateWireMasked(runAgg) ? "to_wire_masked" : "to_wire";
   // The handler's `requires` gates (`scaffoldPaged(requires:)` splices one) —
   // a 403 before the repo is touched; a gate reading `currentUser` takes the
   // actor as a trailing param the route binds.
@@ -552,7 +552,7 @@ function renderHandlerModule(
     if (info.refKind === "entity" && ctx.aggregates.some((a) => a.name === info.base)) {
       projectIsCollection = info.isCollection;
       const projAgg = ctx.aggregates.find((a) => a.name === info.base);
-      if (projAgg && aggHasFieldMask(projAgg)) projectWire = "to_wire_masked";
+      if (projAgg && aggregateWireMasked(projAgg)) projectWire = "to_wire_masked";
       for (const [repo, agg] of repos) {
         if (agg === info.base) {
           projectRepoHandle = DOMAIN_NAMES.python.binding(repo);

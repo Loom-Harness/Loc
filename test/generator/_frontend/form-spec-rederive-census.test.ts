@@ -72,7 +72,7 @@ const CLASSIFICATION = new RegExp(
 /** Files allowed some classification sites, each at exactly its count.  Every
  *  entry is tracked work: the JS frontends' remaining sites are #5601. */
 const CEILINGS: Record<string, number> = {
-  "src/generator/_frontend/form-helpers.ts": 25,
+  "src/generator/_frontend/form-helpers.ts": 23,
   // The request-schema emitters read the model only for `typeBlankBlocks`;
   // their sites are the wire type dispatch of a zod schema.
   "src/generator/_frontend/workflows-module.ts": 11,

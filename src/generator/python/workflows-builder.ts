@@ -1,4 +1,5 @@
 import { foldTenancyFor } from "../../ir/enrich/fold-tenancy.js";
+import { instanceLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   bodyIsolation,
   isReadAfter,
@@ -735,7 +736,7 @@ function instanceRoutes(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): string {
   // store is touched, on BOTH routes.  Declared through the shared status
   // table so a remapped `Forbidden` rung moves the handler and the published
   // response set together.
-  const gate = wf.instanceReadGate;
+  const gate = ladderPredicates(instanceLadder(wf))[0];
   const gateUsesUser = !!gate && exprUsesCurrentUser(gate);
   const userParam = gateUsesUser ? `${PY_REQUEST_PARAM}, ` : "";
   const gateLines: LinesPart = gate

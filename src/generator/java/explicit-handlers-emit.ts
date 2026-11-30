@@ -37,7 +37,6 @@
 // v1 scope: full response-DTO projection rides with the contract-scaffold layer.
 // ---------------------------------------------------------------------------
 
-import { carriesFieldMask } from "../../ir/enrich/mask-taint.js";
 import { dispatchedRecord } from "../../ir/plan/command-bus.js";
 import { type HandlerHatch, type HatchHost, handlerHatch } from "../../ir/plan/handler-hatch.js";
 import {
@@ -47,6 +46,7 @@ import {
   namesBound,
   reposNeeded,
 } from "../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
@@ -1125,7 +1125,7 @@ function emitPagedRunAction(
   responsePkgs.add(responsePkgOf(agg));
   // A masked aggregate redacts its paged items fail-closed (authorization.md §5).
   const runAgg = ctx.aggregates.find((a) => a.name === agg);
-  const runFrom = runAgg && carriesFieldMask(runAgg) ? "fromMasked" : "from";
+  const runFrom = runAgg && aggregateWireMasked(runAgg) ? "fromMasked" : "from";
   // Each wire slot is one action parameter: a flat param, or a field of a
   // `query` record param (the handler bean takes the record flattened, so the
   // fields are passed through in slot order).  Path tokens stay `@PathVariable`;
@@ -1200,7 +1200,7 @@ function projectReturn(
   // through the redacting `fromMasked` mapper — including one masked only on a
   // contained part, whose `fromMasked` the root's maps the containment through.
   const projectedAgg = ctx.aggregates.find((a) => a.name === info.base);
-  const masked = projectedAgg ? carriesFieldMask(projectedAgg) : false;
+  const masked = projectedAgg ? aggregateWireMasked(projectedAgg) : false;
   const from = masked ? "fromMasked" : "from";
   if (retType.kind === "entity") return `${info.base}Response.${from}(result)`;
   // A bare (non-optional) entity gets the clean factory call; optional /

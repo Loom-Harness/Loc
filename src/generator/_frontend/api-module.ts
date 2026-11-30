@@ -36,6 +36,7 @@ import {
   emitObjectWithRefines,
   emitValueObjectSchema,
   isOptionalRequest,
+  NO_RECORD_SCHEMAS,
   provenancedZod,
   zodForRequest,
 } from "./zod-schemas.js";
@@ -188,7 +189,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         `Create${agg.name}Request`,
         requiredFields.map((f) => ({
           name: f.name,
-          base: zodForRequest(f.type),
+          base: zodForRequest(f.type, NO_RECORD_SCHEMAS),
           optional: isOptionalRequest(f.type),
         })),
         createInvariants,
@@ -223,8 +224,8 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
           name: p.name,
           optional: optional.has(p.name) || isOptionalRequest(p.type),
           base: optional.has(p.name)
-            ? `${zodForRequest(p.type)}.optional()`
-            : zodForRequest(p.type),
+            ? `${zodForRequest(p.type, NO_RECORD_SCHEMAS)}.optional()`
+            : zodForRequest(p.type, NO_RECORD_SCHEMAS),
         })),
         // The refine renderer reads `expr` / `guard` / `message`; the rule's
         // `.ddd` text is not part of the contract.
@@ -249,7 +250,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       if (find.name === "all" && !pagedReturn(find.returnType)) continue;
       lines.push(`export const ${upperFirst(find.name)}Query = z.object({`);
       for (const p of find.params) {
-        lines.push(`  ${p.name}: ${zodForRequest(p.type)},`);
+        lines.push(`  ${p.name}: ${zodForRequest(p.type, NO_RECORD_SCHEMAS)},`);
       }
       // A paged find gains 1-based `page`/`pageSize` + server-side `sort`/`dir`
       // controls (P3b / M-T2.6).  `sort`/`dir` are plain strings (bound directly

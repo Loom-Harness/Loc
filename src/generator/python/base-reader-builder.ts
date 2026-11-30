@@ -1,4 +1,5 @@
 import { type PolymorphicRead, polymorphicReadFor } from "../../ir/enrich/read-scope.js";
+import { findLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   polymorphicReadMasked,
   polymorphicReadOperations,
@@ -289,11 +290,13 @@ export function buildPyBaseRoutesFile(
     ops.find((o) => o.kind === kind)?.errorStatuses.includes(forbiddenStatus)
       ? [pyProblemResponseEntry(forbiddenStatus, H.ProblemDetails)]
       : [];
-  const gateUsesUser = gates.some((g) => exprUsesCurrentUser(g.find.requires));
+  const gateUsesUser = gates.some((g) =>
+    exprUsesCurrentUser(ladderPredicates(findLadder(g.find))[0]),
+  );
   const gateLines = (): (string | null)[] => [
     gateUsesUser ? PY_USER_BIND : null,
     ...gates.flatMap((g) => [
-      `    if ${renderPyNegatedGuard(g.find.requires)}:`,
+      `    if ${renderPyNegatedGuard(ladderPredicates(findLadder(g.find))[0])}:`,
       `        raise ${PY.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)})`,
     ]),
   ];

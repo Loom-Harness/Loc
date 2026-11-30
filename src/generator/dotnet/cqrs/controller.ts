@@ -1,5 +1,6 @@
 import { operationVersionCheck, readsIfMatch } from "../../../ir/enrich/version-check.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import { unionInstanceName } from "../../../ir/stdlib/unions.js";
 import type {
@@ -277,7 +278,9 @@ export function emitController(
       // than riding the `exposedFinds` loop.  `guarded` is the gate the find
       // inherited from the aggregate's list read — declared so the action's
       // OpenAPI 403 matches what the handler can actually throw.
-      historyAction: repo?.historyFind ? { guarded: !!repo.historyFind.requires } : undefined,
+      historyAction: repo?.historyFind
+        ? { guarded: ladderPredicates(findLadder(repo.historyFind)).length > 0 }
+        : undefined,
       // The create validator's existence is decided by the RECORD's field set,
       // so probe `requiredFields` — the very list `emitRequestDtos` builds the
       // record from (the event-sourced `create` action's params when the
@@ -386,7 +389,7 @@ export function emitController(
             ),
             ...(paged ? ["page", "pageSize", "sort", "dir"] : []),
           ].join(", "),
-          guarded: find.requires !== undefined,
+          guarded: ladderPredicates(findLadder(find)).length > 0,
           returnShape: (paged
             ? "paged"
             : isUnion

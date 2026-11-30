@@ -1,4 +1,4 @@
-import { carriesFieldMask } from "../../ir/enrich/mask-taint.js";
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   AggregateIR,
   EnrichedAggregateIR,
@@ -956,7 +956,7 @@ export function entityExposesProvenance(ent: { fields: FieldIR[] }): boolean {
  */
 export function projectionNamesDomainCommon(agg: EnrichedAggregateIR): boolean {
   return (
-    carriesFieldMask(agg) ||
+    aggregateWireMasked(agg) ||
     entityExposesProvenance(agg) ||
     agg.parts.some((p) => entityExposesProvenance(p))
   );
