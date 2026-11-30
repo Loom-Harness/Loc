@@ -1,5 +1,5 @@
 import { type FormTextKind, formTextKindOf } from "../../ir/plan/form-text.js";
-import type { BoundedContextIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, FieldIR, PayloadIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { isPagedAllRead } from "../../ir/util/paged-all.js";
 import {
   type AnyTypeScope,
@@ -11,7 +11,15 @@ import { clientPrefillDefault } from "./client-prefill.js";
 /** The closed set of input shapes a scaffolded form renders.  Optionality is a
  *  separate axis ({@link FormFieldSpec.optional}) except where it changes the
  *  input itself: an optional value object is an opt-in group and an optional
- *  reference is a clearable picker, so those are kinds of their own. */
+ *  reference is a clearable picker, so those are kinds of their own.
+ *
+ *  A kind names an input SHAPE, not a declared type: `valueObject`,
+ *  `optionalValueObject` and `objectArray` are the nested field group (one
+ *  input per field of a record, recursively) whether the record is a value
+ *  object or a `payload` (a workflow `create` parameter typed as a payload is
+ *  a group, never one text input).  A group's fields are its
+ *  {@link FormFieldSpec.children}; a target renders them from there rather
+ *  than looking the record up by name. */
 export const FORM_FIELD_KINDS = [
   "string",
   "int",
@@ -117,9 +125,13 @@ export interface FormFieldSpec {
   enumValues?: readonly string[];
   /** `ref` / `optionalRef` / `refArray`: the option source. */
   picker?: FormPickerSource;
-  /** `valueObject` / `optionalValueObject` / `objectArray`: the value object's
-   *  name and its fields (row fields for an array, paths relative to the row). */
+  /** `valueObject` / `optionalValueObject` / `objectArray`: the grouped
+   *  record's name and its fields (row fields for an array, paths relative to
+   *  the row).  `record` says what the name declares: a `valueobject`, or a
+   *  `payload` record — whose name is no value object's, so a target never
+   *  resolves it as one. */
   valueObject?: string;
+  record?: "valueobject" | "payload";
   children?: FormFieldSpec[];
   /** `scalarArray`: the element's scalar kind. */
   elementKind?: FormScalarKind;
@@ -182,6 +194,10 @@ export interface FormSpecEnv {
   valueObjectFields(
     name: string,
   ): readonly { name: string; type: TypeIR; optional?: boolean; default?: ExprIR }[] | undefined;
+  /** The fields of a resolvable `payload` record (not a union). */
+  payloadFields(
+    name: string,
+  ): readonly { name: string; type: TypeIR; optional?: boolean; default?: ExprIR }[] | undefined;
   /** The referenced aggregate declares `derived display`. */
   hasDisplay(aggregate: string): boolean;
   /** The aggregate's list read is a paged envelope. */
@@ -190,16 +206,49 @@ export interface FormSpecEnv {
 
 /** The env for forms over `ctx`'s types. */
 export function formSpecEnvOf(
-  ctx: AnyTypeScope,
+  ctx: AnyTypeScope & { readonly payloads?: readonly PayloadIR[] },
   hasDisplay: (aggregate: string) => boolean,
   bcByAggregate?: ReadonlyMap<string, BoundedContextIR>,
 ): FormSpecEnv {
   return {
     enumValues: (name) => enumPool(ctx).find((e) => e.name === name)?.values,
     valueObjectFields: (name) => findValueObjectInScope(ctx, name)?.fields,
+    payloadFields: (name) => payloadRecordFields(ctx.payloads, name),
     hasDisplay,
     isPaged: (aggregate) => isPagedAllRead(aggregate, bcByAggregate),
   };
+}
+
+/** The fields of the author `payload` record `name` — a union payload, or one
+ *  of another payload kind, has none. */
+export function payloadRecordFields(
+  payloads: readonly PayloadIR[] | undefined,
+  name: string,
+): readonly FieldIR[] | undefined {
+  const p = payloads?.find((x) => x.name === name);
+  return p && p.kind === "payload" && !p.variants ? p.fields : undefined;
+}
+
+/** The record a type groups as a nested field group, if any. */
+function groupRecordOf(
+  t: TypeIR,
+  env: FormSpecEnv,
+):
+  | {
+      name: string;
+      record: "valueobject" | "payload";
+      fields: NonNullable<ReturnType<FormSpecEnv["valueObjectFields"]>>;
+    }
+  | undefined {
+  if (t.kind === "valueobject") {
+    const fields = env.valueObjectFields(t.name);
+    return fields ? { name: t.name, record: "valueobject", fields } : undefined;
+  }
+  if (t.kind === "entity" && t.declKind === "payload") {
+    const fields = env.payloadFields(t.name);
+    return fields ? { name: t.name, record: "payload", fields } : undefined;
+  }
+  return undefined;
 }
 
 function peel(t: TypeIR): { inner: TypeIR; optional: boolean } {
@@ -245,11 +294,12 @@ function formFieldKindOf(t: TypeIR, env: FormSpecEnv, optional = false): FormFie
     case "enum":
       return env.enumValues(inner.name) ? "enum" : "string";
     case "valueobject":
-      if (!env.valueObjectFields(inner.name)) return "string";
+    case "entity":
+      if (!groupRecordOf(inner, env)) return "string";
       return opt ? "optionalValueObject" : "valueObject";
     case "array": {
       const el = peel(inner.element).inner;
-      if (el.kind === "valueobject" && env.valueObjectFields(el.name)) return "objectArray";
+      if (groupRecordOf(el, env)) return "objectArray";
       if (el.kind === "enum" && env.enumValues(el.name)) return "enumArray";
       if (el.kind === "id") return "refArray";
       if (el.kind === "primitive" && scalarKindOf(el.name) !== "file") return "scalarArray";
@@ -327,16 +377,14 @@ export function formFieldSpec(
     case "valueObject":
     case "optionalValueObject":
     case "objectArray": {
-      const voName =
-        inner.kind === "valueobject"
-          ? inner.name
-          : inner.kind === "array"
-            ? (peel(inner.element).inner as { name?: string }).name
-            : undefined;
-      const voFields = voName ? env.valueObjectFields(voName) : undefined;
-      if (voName && voFields) {
-        spec.valueObject = voName;
-        spec.children = voFields.map((vf) =>
+      const group = groupRecordOf(
+        inner.kind === "array" ? peel(inner.element).inner : inner,
+        env,
+      );
+      if (group) {
+        spec.valueObject = group.name;
+        spec.record = group.record;
+        spec.children = group.fields.map((vf) =>
           formFieldSpec(
             { name: vf.name, type: vf.type, optional: vf.optional, default: vf.default },
             env,
@@ -433,6 +481,7 @@ export function formRulesSkipBlank(f: FormFieldSpec): boolean {
 const BARE_ENV: FormSpecEnv = {
   enumValues: () => undefined,
   valueObjectFields: () => undefined,
+  payloadFields: () => undefined,
   hasDisplay: () => false,
   isPaged: () => false,
 };
