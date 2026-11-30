@@ -1,0 +1,157 @@
+// Mask-point census: where `mask unless` applies is decided once, in the plan.
+//
+// `entrySurface` gives each entry the places a value it answers with leaves
+// the service (`Entry.maskPoints`, `src/ir/plan/mask-points.ts`); that every
+// `always` entry names one and every `none` entry names none is checked by the
+// sweep in `route-scope-census.test.ts`.  This file holds the readers:
+//
+//   single    no emitter decides whether a path redacts: it asks the plan
+//             (`aggregateWireMasked`, `responseMaskedFields`), never
+//             `carriesFieldMask` or a local wrapper over it, and never
+//             re-filters a response wire on `maskUnless` itself.
+//   rendered  every mask-point kind has, in `RENDERERS`, the emitter files that
+//             redact it on the five backends, or a dated deferral naming the
+//             issue that owns the gap.  A deferral expires.
+//
+// The comparison is on comment-stripped text, so prose never counts.
+
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import type { MaskPointKind } from "../../src/ir/plan/mask-points.js";
+import { expectReach } from "../_helpers/census-reach.js";
+import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
+
+const SCANNED = ["src/generator", "src/platform"];
+
+/** A deferral may not be parked further out than this. */
+const MAX_DEFERRAL_DAYS = 180;
+
+type Waiver = { deferred: string; reviewUntil: string; blockedBy: string };
+
+/** A mask decision taken outside the plan. */
+const LOCAL_DECISION =
+  /\bcarriesFieldMask\b|\baggHasFieldMask\b|\.filter\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\1\.maskUnless\b/g;
+
+/** Every mask-point kind, with the files redacting it or the deferral that
+ *  owns its gap.  A deferral marks a path that leaves the service with no
+ *  runtime mask: phase ⑦ refuses the masked cases
+ *  (`loom.field-mask-projection-source`, `loom.field-mask-event-channel`). */
+const RENDERERS: Readonly<Record<MaskPointKind, { readers: readonly string[] } | Waiver>> = {
+  response: {
+    readers: [
+      "src/generator/typescript/repository-wire-builder.ts",
+      "src/generator/dotnet/dto-mapping.ts",
+      "src/generator/elixir/vanilla/wire-serialize.ts",
+      "src/generator/python/repository-builder.ts",
+      "src/generator/java/emit/dto.ts",
+    ],
+  },
+  history: {
+    readers: [
+      "src/generator/typescript/emit/audit-history.ts",
+      "src/generator/dotnet/emit/audit-history.ts",
+      "src/generator/elixir/vanilla/audit-history-emit.ts",
+      "src/generator/python/emit/audit-history.ts",
+      "src/generator/java/emit/audit-history.ts",
+    ],
+  },
+  projectionSource: {
+    deferred:
+      "a query-time projection's source rows go out with no mask; phase ⑦ refuses a masked one",
+    reviewUntil: "2027-03-31",
+    blockedBy: "#6568",
+  },
+  projectionJoin: {
+    deferred: "a joined source's masks come from `gatheredRead`; phase ⑦ refuses a masked join",
+    reviewUntil: "2027-03-31",
+    blockedBy: "#6550",
+  },
+  projectionRows: {
+    deferred: "a folded projection's rows go out with no mask; phase ⑦ refuses a laundering fold",
+    reviewUntil: "2027-03-31",
+    blockedBy: "#6568",
+  },
+  workflowInstance: {
+    deferred: "a workflow's instance rows go out with no mask",
+    reviewUntil: "2027-03-31",
+    blockedBy: "#6568",
+  },
+  eventFrame: {
+    deferred: "live-event frames relay the event with no mask; phase ⑦ refuses a masked one",
+    reviewUntil: "2027-03-31",
+    blockedBy: "#6568",
+  },
+};
+
+/** What a `response` / `history` renderer must read: the redaction plan of
+ *  the record it serializes. */
+const REDACTS = /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b/;
+
+function sourceFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...sourceFiles(rel));
+    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
+  }
+  return out;
+}
+
+/** The file's text with comments blanked, so prose is not code. */
+function code(rel: string): string {
+  return fs
+    .readFileSync(path.join(REPO_ROOT, rel), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+}
+
+function waiverProblem(w: Waiver, today: Date): string {
+  if (w.deferred.trim() === "") return "a deferral needs a reason";
+  if (!/^#\d+$/.test(w.blockedBy)) return `blockedBy "${w.blockedBy}" is not an issue`;
+  const due = Date.parse(`${w.reviewUntil}T23:59:59Z`);
+  if (Number.isNaN(due)) return `reviewUntil "${w.reviewUntil}" is not a date`;
+  if (due < today.getTime()) return `the deferral expired on ${w.reviewUntil}`;
+  if ((due - today.getTime()) / 86_400_000 > MAX_DEFERRAL_DAYS) {
+    return `reviewUntil ${w.reviewUntil} is past the ${MAX_DEFERRAL_DAYS}-day cap`;
+  }
+  return "";
+}
+
+describe("mask-point census: the plan decides where masks apply", () => {
+  it("single: no emitter decides a mask point itself", () => {
+    const files = SCANNED.flatMap(sourceFiles);
+    expectReach("emitter files", files.length, 750);
+    const problems: string[] = [];
+    for (const f of files) {
+      for (const m of code(f).matchAll(LOCAL_DECISION)) {
+        problems.push(
+          `${f}: \`${m[0]}\` decides a mask point — ask the plan (\`aggregateWireMasked\`, ` +
+            "`responseMaskedFields`)",
+        );
+      }
+    }
+    expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("rendered: every mask-point kind has a renderer on five backends or a live deferral", () => {
+    const today = new Date();
+    const problems: string[] = [];
+    for (const [kind, r] of Object.entries(RENDERERS) as [
+      MaskPointKind,
+      (typeof RENDERERS)[MaskPointKind],
+    ][]) {
+      if ("deferred" in r) {
+        const p = waiverProblem(r, today);
+        if (p) problems.push(`${kind}: ${p}`);
+        continue;
+      }
+      if (r.readers.length !== 5) problems.push(`${kind}: ${r.readers.length} readers, not five`);
+      for (const f of r.readers) {
+        if (!fs.existsSync(path.join(REPO_ROOT, f))) problems.push(`${kind}: ${f} does not exist`);
+        else if (!REDACTS.test(code(f))) problems.push(`${kind}: ${f} renders no redaction`);
+      }
+    }
+    expect(problems, problems.join("\n")).toEqual([]);
+  });
+});

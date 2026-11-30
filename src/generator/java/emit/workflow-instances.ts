@@ -1,3 +1,4 @@
+import { instanceLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
   eventSourcedWorkflows,
   observableWorkflows,
@@ -151,11 +152,11 @@ function renderInstancesController(
   // controller-wide decisions — the same shape the projections controller uses.
   let anyGateUsesUser = false;
   for (const wf of workflows) {
-    const g = wf.instanceReadGate;
+    const g = ladderPredicates(instanceLadder(wf))[0];
     if (g && exprUsesCurrentUser(g)) anyGateUsesUser = true;
   }
   const gateLines = (wf: WorkflowIR): string[] => {
-    const g = wf.instanceReadGate;
+    const g = ladderPredicates(instanceLadder(wf))[0];
     if (!g) return [];
     const gl: string[] = [];
     if (exprUsesCurrentUser(g)) gl.push(`        var currentUser = currentUserAccessor.user();`);
