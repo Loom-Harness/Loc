@@ -7,7 +7,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { parseFormatPattern, TIME_FIELDS } from "../../util/format-pattern.js";
 import { intrinsicMatcherSig, isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicMinArity, intrinsicsForReceiver } from "../../util/intrinsics.js";
-import { isBuiltinParseDecl, parseMethod } from "../../util/parse-methods.js";
+import { parseMethod } from "../../util/parse-methods.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../../util/principal.js";
 import {
   isValueObjectEqualsIntrinsic,
@@ -444,6 +444,7 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
           // any further suffix would cascade off the unresolved access.
           break;
         }
+        if (ms.call && ms.sorted && ms.member === "sortBy") checkSortKeys(ms, recvType, accept);
       }
       recvType = suffixType(suffix);
     }
@@ -462,6 +463,45 @@ const AVG_NUMERIC_PRIMITIVES: ReadonlySet<string> = new Set(["int", "long", "dec
  *   • `loom.collection-op-in-ui` — like the other reducing collection ops
  *     (`min`/`max`/`sortBy`/…), `avg` has no renderable page-body form.
  *  Fail-open on an `unknown` λ-body (an upstream checker already reported it). */
+/** The key paths of an in-memory multi-key sort (`xs.sortBy(sort: [a.b])`)
+ *  are member reads over the element, so an absent member is refused as it is
+ *  in `x => x.a.b`. */
+function checkSortKeys(ms: MemberSuffix, recvType: Ty, accept: ValidationAcceptor): void {
+  const list = recvType.kind === "optional" ? recvType.inner : recvType;
+  if (list.kind !== "array") return;
+  for (const item of ms.sort) {
+    let t: Ty = list.element;
+    for (const seg of item.path.segments) {
+      const prim = absentPrimitiveMember(t, seg.name);
+      if (prim) {
+        const known = prim.known.length
+          ? ` Available on '${prim.prim}': ${prim.known.join(", ")}.`
+          : "";
+        accept(
+          "error",
+          diagMessage("loom.unknown-primitive-member", {
+            member: seg.name,
+            prim: prim.prim,
+            known,
+          }),
+          { node: seg, property: "name", code: "loom.unknown-primitive-member" },
+        );
+        break;
+      }
+      const record = absentRecordMember(t, seg.name);
+      if (record) {
+        accept("error", diagMessage("loom.unknown-member", { member: seg.name, record }), {
+          node: seg,
+          property: "name",
+          code: "loom.unknown-member",
+        });
+        break;
+      }
+      t = typingFor(seg).synthAt(seg) ?? T.unknown;
+    }
+  }
+}
+
 export function checkAvgProjection(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isPostfixChain(node)) continue;
@@ -575,13 +615,6 @@ function checkValueObjectEquals(
  *  receiver is `checkNullableReceivers`' site (`loom.nullable-receiver`, one
  *  rule for every member); its arity and arguments are not judged here too,
  *  so the site carries one diagnostic. */
-/** Is `node` inside the built-in parse service the macro layer spliced? */
-function insideBuiltinParse(node: AstNode): boolean {
-  for (let c: AstNode | undefined = node; c; c = c.$container)
-    if (isBuiltinParseDecl(c)) return true;
-  return false;
-}
-
 export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isPostfixChain(node)) continue;
@@ -629,7 +662,7 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
           }
           break;
         }
-        if (sig?.internal && !insideBuiltinParse(ms)) {
+        if (sig?.internal) {
           accept("error", diagMessage("loom.intrinsic-parse#internal", { member: ms.member }), {
             node: ms,
             property: "member",

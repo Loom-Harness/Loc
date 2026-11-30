@@ -259,12 +259,15 @@ system Shop {
 }
 `;
 describe("elixir — extern commandHandler / queryHandler", () => {
-  it("the dispatch module delegates to the scaffold-once impl via config", async () => {
+  it("the wrapper calls the scaffold-once impl through the generated port, config-swappable", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
-    const dispatch = fileEndingWith(m, "lib/api/ordering/handlers/place_order.ex");
-    expect(dispatch).toContain(
-      "Application.get_env(:api, __MODULE__, Api.Ordering.Handlers.PlaceOrderImpl).run(params)",
+    const wrapper = fileEndingWith(m, "lib/api/ordering/handlers/place_order.ex");
+    expect(wrapper).toContain(
+      "defp handler_impl, do: Application.get_env(:api, __MODULE__, Api.Ordering.Handlers.PlaceOrderImpl)",
     );
+    expect(wrapper).toContain("handler_impl().handle(request, ctx)");
+    const port = fileEndingWith(m, "lib/api/ordering/handlers/place_order_port.ex");
+    expect(port).toContain("defmodule Api.Ordering.Handlers.PlaceOrderPort do");
   });
 
   it("emits a scaffold-once impl module that raises", async () => {
