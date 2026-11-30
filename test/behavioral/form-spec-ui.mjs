@@ -282,10 +282,6 @@ export async function judgeWorkflowOpensResult(page, origin) {
   return [`the workflow run did not open the provider it created (at ${new URL(page.url()).pathname})`];
 }
 
-/** The frontends whose refused action button or delete shows a toast; the
- *  refusal probe runs on these. */
-export const REFUSAL_TOAST_FRONTENDS = new Set(["react", "vue", "svelte", "angular", "feliz"]);
-
 /** A refused form-less submit shows a toast and leaves the page as it was.
  *  `Lock.bump` breaks its invariant on the second run (422) and a held lock
  *  refuses its delete (403): after each, the `refusal-toast` shows a message,
