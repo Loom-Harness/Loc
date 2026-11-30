@@ -1,6 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 {{{chromeImport "../i18n"}}}{{#if i18nEnabled}}import { getLocale } from "../i18n";
-{{/if}}import { Text, Tooltip, Code, Group, Menu, Stack, UnstyledButton } from "@mantine/core";
+{{/if}}import { Text, Tooltip, Code, Group, Menu, NavLink as MantineNavLink, Stack, UnstyledButton } from "@mantine/core";
+import { Link as RouterLink, useLocation } from "react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -168,3 +169,11 @@ export function MenuButton({
 }
 
 {{{moneySource}}}
+
+/** SPIKE S18: a frame menu link.  Active on its own route and below it (`exact`
+ *  narrows to equality), the rule the scaffolded sidebar uses. */
+export function NavItem({ to, label, exact, testId }: { to: string; label: string; exact?: boolean; testId?: string }) {
+  const { pathname } = useLocation();
+  const active = exact ? pathname === to : pathname === to || pathname.startsWith(`${to}/`);
+  return <MantineNavLink component={RouterLink} to={to} label={label} active={active} aria-current={active ? "page" : undefined} data-testid={testId} />;
+}

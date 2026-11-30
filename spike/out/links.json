@@ -1,0 +1,457 @@
+[
+ [
+  "examples/svelte-shop.ddd",
+  136,
+  "Anchor",
+  "/customers",
+  "no page with that route"
+ ],
+ [
+  "examples/acme-order-explicit.ddd",
+  59,
+  "Anchor",
+  "/",
+  "no page with that route"
+ ],
+ [
+  "examples/acme-order-explicit.ddd",
+  64,
+  "Button",
+  "/orders/new",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "examples/acme-order-explicit.ddd",
+  101,
+  "Anchor",
+  "/",
+  "no page with that route"
+ ],
+ [
+  "examples/acme-order-explicit.ddd",
+  102,
+  "Anchor",
+  "/orders",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "examples/showcase.ddd",
+  545,
+  "Anchor",
+  "/",
+  "no page with that route"
+ ],
+ [
+  "examples/showcase.ddd",
+  550,
+  "Button",
+  "/projects/new",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "examples/showcase.ddd",
+  582,
+  "Anchor",
+  "/",
+  "no page with that route"
+ ],
+ [
+  "examples/showcase.ddd",
+  583,
+  "Anchor",
+  "/projects",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "examples/showcase.ddd",
+  674,
+  "Anchor",
+  "/docs",
+  "no page with that route"
+ ],
+ [
+  "examples/showcase.ddd",
+  675,
+  "Button",
+  "/projects",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "web/src/examples/provenance-masks-system.ddd",
+  186,
+  "Anchor",
+  "/employees/",
+  "dynamic concat -> Area.Page(arg)"
+ ],
+ [
+  "web/src/examples/provenance-masks-system.ddd",
+  237,
+  "Anchor",
+  "/departments/",
+  "dynamic concat -> Area.Page(arg)"
+ ],
+ [
+  "web/src/examples/provenance-masks-system.ddd",
+  254,
+  "Anchor",
+  "/employees/",
+  "dynamic concat -> Area.Page(arg)"
+ ],
+ [
+  "web/src/examples/provenance-masks-system.ddd",
+  258,
+  "Anchor",
+  "/employees/",
+  "dynamic concat -> Area.Page(arg)"
+ ],
+ [
+  "web/src/examples/provenance-masks-system.ddd",
+  268,
+  "Anchor",
+  "/employees/",
+  "dynamic concat -> Area.Page(arg)"
+ ],
+ [
+  "web/src/examples/extern-showcase.ddd",
+  83,
+  "Anchor",
+  "/",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "web/src/examples/extern-showcase.ddd",
+  83,
+  "Button",
+  "/orders/new",
+  "no page with that route"
+ ],
+ [
+  "web/src/examples/expression-showcase.ddd",
+  313,
+  "Anchor",
+  "/catalog/",
+  "dynamic concat -> Area.Page(arg)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  67,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/language.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  68,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/generators.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  69,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/technical.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  70,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/observability.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  71,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/tools.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  72,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  111,
+  "Anchor",
+  "#vision",
+  "fragment (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  112,
+  "Anchor",
+  "#pipeline",
+  "fragment (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  113,
+  "Anchor",
+  "#platforms",
+  "fragment (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  114,
+  "Anchor",
+  "#cli",
+  "fragment (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  120,
+  "Button",
+  "https://github.com/Loom-Harness/loc",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  133,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/language.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  134,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/generators.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  135,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/technical.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  136,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/observability.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  137,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/tools.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  138,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  199,
+  "Button",
+  "/app",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  200,
+  "Button",
+  "#cli",
+  "fragment (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  201,
+  "Button",
+  "https://github.com/Loom-Harness/loc",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  202,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/language.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  465,
+  "Button",
+  "/app",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  466,
+  "Button",
+  "https://github.com/Loom-Harness/loc",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  467,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/language.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  468,
+  "Anchor",
+  "https://github.com/Loom-Harness/loc/blob/main/docs/generators.md",
+  "external (stays string)"
+ ],
+ [
+  "web/src/examples/loom-landing.ddd",
+  492,
+  "Anchor",
+  "/",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "web/src/examples/multifile-landing.ddd",
+  61,
+  "Button",
+  "/",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "web/src/examples/multifile-landing.ddd",
+  62,
+  "Button",
+  "/",
+  "resolves to one page (mechanical)"
+ ],
+ [
+  "web/src/examples/erp/deploy.ddd",
+  49,
+  "CtaRow",
+  "/sales-orders",
+  "no page with that route"
+ ],
+ [
+  "web/src/examples/erp/deploy.ddd",
+  55,
+  "CtaRow",
+  "/stock-items",
+  "no page with that route"
+ ],
+ [
+  "web/src/examples/erp/deploy.ddd",
+  61,
+  "CtaRow",
+  "/purchase-orders",
+  "no page with that route"
+ ],
+ [
+  "web/src/examples/erp/deploy.ddd",
+  67,
+  "CtaRow",
+  "/opportunities",
+  "no page with that route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  81,
+  "Button",
+  "/board",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  82,
+  "Button",
+  "/projects",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  95,
+  "Anchor",
+  "/",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  100,
+  "Button",
+  "/tasks/new",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  130,
+  "Anchor",
+  "/",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  131,
+  "Anchor",
+  "/board",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  173,
+  "Anchor",
+  "/",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  210,
+  "Button",
+  "/board",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  211,
+  "Button",
+  "/projects",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  224,
+  "Anchor",
+  "/",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  229,
+  "Button",
+  "/tasks/new",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  259,
+  "Anchor",
+  "/",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  260,
+  "Anchor",
+  "/board",
+  "ambiguous route"
+ ],
+ [
+  "journey/05-custom.ddd",
+  302,
+  "Anchor",
+  "/",
+  "ambiguous route"
+ ]
+]

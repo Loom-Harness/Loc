@@ -221,6 +221,7 @@ export function lowerUi(
   const notifications: UiNotificationIR[] = [];
   const functions: UiFunctionIR[] = [];
   let menu: MenuBlockIR | undefined;
+  let frame: ExprIR | undefined;
   // Build the ui-wide store index up front so every page/component/store body
   // resolves a dotted `Cart.lines` / `Cart.clear()` ref during lowering (the
   // IR stays fully resolved).  Empty index ⇒ no stores declared.
@@ -312,6 +313,8 @@ export function lowerUi(
       // First menu block wins.  Validator flags a duplicate
       // `menu { ... }` block at ui scope as an error.
       if (!menu) menu = lowerMenuBlock(m);
+    } else if (m.$type === "UiFrame") {
+      frame = lowerExpr(m.value, { locals: new Map(), user, stores: storeIndex, ui: true });
     }
   }
   return {
@@ -321,6 +324,7 @@ export function lowerUi(
     components,
     stores,
     menu,
+    frame,
     apiParams,
     channelParams,
     notifications,

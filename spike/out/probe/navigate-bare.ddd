@@ -1,0 +1,22 @@
+system Probe {
+  user { id: string  role: string }
+  auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") } }
+  subdomain Sales { context Customers {
+    aggregate Customer with crudish { name: string }
+    repository Customers for Customer { } } }
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource customerState { for: Customers, kind: state, use: primary }
+  ui Shop with scaffold(subdomains: [Sales]) { framework: react
+    
+    area Reports {
+      
+      page Revenue { route: "/reports/revenue" title: "Revenue" body: Heading { "Revenue" } }
+    }
+    page About { route: "/about" title: "About"
+      action go() { navigate(Home) }
+      body: Stack { Button { "go", onClick: go } } }
+  }
+  deployable api { platform: node contexts: [Customers] dataSources: [customerState] serves: SalesApi port: 3000 auth: required }
+  deployable web { platform: web targets: api ui: Shop port: 3001 auth: ui }
+}

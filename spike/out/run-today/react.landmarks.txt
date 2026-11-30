@@ -1,0 +1,4 @@
+banner
+  control sign-out
+navigation
+main

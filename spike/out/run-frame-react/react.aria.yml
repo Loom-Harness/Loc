@@ -1,0 +1,21 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- banner:
+  - link "Shell Frame":
+    - /url: /
+  - button "Sign out"
+- navigation "Primary navigation":
+  - group "Sales":
+    - link "Home":
+      - /url: /
+  - group "Help":
+    - link "Revenue":
+      - /url: /reports/revenue
+    - link "About":
+      - /url: /about
+- main:
+  - heading "Welcome" [level=2]
+  - paragraph: Pick a section from the sidebar to start, or jump straight in below.
+  - heading "Customers" [level=4]
+  - link "Open customers →":
+    - /url: /customers

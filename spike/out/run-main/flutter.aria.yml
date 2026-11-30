@@ -1,0 +1,13 @@
+- button "Back"
+- heading "Revenue" [level=2]
+- group:
+  - text: Sales
+  - button "Home"
+  - button "Revenue"
+  - text: Help
+  - button "About"
+  - text: https://example.com/docs Docs
+  - button "Sign out"
+- group:
+  - heading "Revenue report" [level=2]
+  - button "Back home"

@@ -42,6 +42,8 @@ export interface UiIR {
   /** Optional ui-level menu block.  When undefined the sidebar is
    *  derived from each page's `menuMeta` (see spec §11). */
   menu?: MenuBlockIR;
+  /** SPIKE S18: `frame: Frame { … }` — the markup around every routed page. */
+  frame?: ExprIR;
   /** UI api parameters.  Each entry maps a local handle name (used in
    *  page bodies as `<handle>.<aggregate>.<op>`) to an api the system
    *  declares.  Composition is supplied by the deployable that

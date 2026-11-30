@@ -351,6 +351,7 @@ export const uiRule = record<UiIR>("UiIR", {
   menu: record<MenuBlockIR>("MenuBlockIR", {
     sections: list(record<MenuSectionIR>("MenuSectionIR", { label: keep, links: list(menuLink) })),
   }),
+  frame: expr, // SPIKE S18: the frame markup (an ExprIR the walker renders)
   apiParams: list(record<UiApiParamIR>("UiApiParamIR", { name: keep, apiName: keep })),
   channelParams: list(
     record<UiChannelParamIR>("UiChannelParamIR", {

@@ -54,6 +54,8 @@ import {
   workflowsModuleScopeOfContract,
 } from "../_frontend/workflows-module.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
+import type { LoadedPack } from "../_packs/loader.js";
+import { walkBodyToTsx } from "./body-walker.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
@@ -482,6 +484,9 @@ export function generateReactFromContract(
   );
   const namedLayouts = layoutPrep.namedLayouts;
   const layoutImports = layoutPrep.extraImports;
+  // SPIKE S18: `frame: Frame { … }` — walk the frame markup once, like a
+  // named layout's slots, with the ui's page routes in scope for `NavLink`.
+  const frameJsx = ui.frame ? walkFrameToTsx(ui, pack) : undefined;
 
   // App.tsx's per-aggregate / -workflow route block emits
   // imports for scaffold-derived page files (`./pages/<plural>/list`,
@@ -547,7 +552,7 @@ export function generateReactFromContract(
   );
   out.set(
     "src/App.tsx",
-    renderAppShell(
+    spliceFrame(renderAppShell(
       scaffoldedAggregates.map((a) => ({ name: a.name, creatable: creatable.has(a.name) })),
       scaffoldedWorkflows,
       host.system,
@@ -577,7 +582,7 @@ export function generateReactFromContract(
       // refuses.
       ui.pages,
       localeSwitchable,
-    ),
+    ), frameJsx),
   );
   // The gateway's apps, when a page or layout renders `Apps {}`.
   if ([...out.values()].some((c) => c.includes('lib/apps"'))) {
@@ -781,3 +786,42 @@ function staticTitleOf(page: PageIR | undefined): string | undefined {
 
 // smokeSpec moved to src/generator/_frontend/smoke-spec.ts (shared
 // with the Svelte + Vue frontends — it drives routes, not framework code).
+
+// SPIKE S18 helpers -----------------------------------------------------------
+function walkFrameToTsx(ui: UiIR, pack: LoadedPack): { tsx: string; componentImports: string[] } {
+  const pageRoutes = new Map<string, string>();
+  for (const page of ui.pages) if (page.route) pageRoutes.set(page.name, page.route);
+  const userComponents = new Map(ui.components.map((c) => [c.name, c.params] as const));
+  const r = walkBodyToTsx(
+    ui.frame!,
+    pack,
+    new Set(),
+    new Set(),
+    userComponents,
+    [],
+    new Map(),
+    undefined,
+    new Map(),
+    new Map(),
+    pageRoutes,
+  );
+  const componentImports = [...r.usedUserComponents].sort().map((n) => `import ${n} from "./components/${n}";`);
+  return { tsx: r.tsx, componentImports };
+}
+
+/** Replace the scaffolded `AppShellLayout` body with the walked frame. */
+function spliceFrame(appTsx: string, frame: { tsx: string; componentImports: string[] } | undefined): string {
+  if (!frame) return appTsx;
+  const frameJsx = frame.tsx;
+  appTsx = appTsx.replace('import React from "react";\n', `import React from "react";\n${frame.componentImports.map((l) => `${l}\n`).join("")}`);
+  const start = appTsx.indexOf("function AppShellLayout() {");
+  const end = appTsx.indexOf("\n}\n", start);
+  const fn = [
+    "function AppShellLayout() {",
+    "  return (",
+    `    ${frameJsx}`,
+    "  );",
+    "}",
+  ].join("\n");
+  return appTsx.slice(0, start) + fn + appTsx.slice(end + 2);
+}

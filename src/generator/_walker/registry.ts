@@ -61,6 +61,7 @@ import {
   emitStat,
 } from "./primitives/display.js";
 import { emitDropdown } from "./primitives/dropdown.js";
+import { emitFrame, emitNav, emitNavLink, emitNavSection } from "./primitives/frame.js";
 import { emitFileLink } from "./primitives/file-link.js";
 import { emitFor } from "./primitives/for.js";
 import {
@@ -365,6 +366,11 @@ export const WALKER_PRIMITIVES: Record<string, PrimitiveDef> = {
   },
   // A menu button: the trigger opens a `role="menu"` of the items, named by
   // `label:`, with keyboard open/close and focus return (`primitives/dropdown.ts`).
+  // SPIKE S18: the frame and its menus (`primitives/frame.ts`).
+  Frame: { group: "layout", admissibleInSource: true, tsx: emitFrame, a11y: {} },
+  Nav: { group: "layout", admissibleInSource: true, tsx: emitNav, a11y: { role: "navigation" } },
+  NavSection: { group: "layout", admissibleInSource: true, tsx: emitNavSection, a11y: {} },
+  NavLink: { group: "layout", admissibleInSource: true, tsx: emitNavLink, a11y: {} },
   Dropdown: {
     group: "layout",
     admissibleInSource: true,

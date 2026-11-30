@@ -1,0 +1,24 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- banner:
+  - link "Shell Today":
+    - /url: /
+    - heading "Shell Today" [level=4]
+  - button "Sign out"
+- navigation "Primary navigation":
+  - text: Sales
+  - link "Home":
+    - /url: /
+  - link "Revenue":
+    - /url: /reports/revenue
+  - text: Help
+  - link "About":
+    - /url: /about
+  - link "Docs":
+    - /url: https://example.com/docs
+- main:
+  - heading "Welcome" [level=2]
+  - paragraph: Pick a section from the sidebar to start, or jump straight in below.
+  - heading "Customers" [level=4]
+  - link "Open customers →":
+    - /url: /customers

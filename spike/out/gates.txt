@@ -1,0 +1,8 @@
+# RAN: npx vitest run <12 gate files> on the prototype branch — 11 failures, the obligations a real Frame/Nav PR carries:
+pack-render-reachability: tsx / vue / svelte / angular — every reachable pack template available (or exempted)   [4: one per JS framework; Frame/Nav templates missing in the other 14 pack cells]
+showcase-completeness: AST-node-kind coverage (UiFrame) + walker-primitive coverage (Frame/Nav/NavSection/NavLink not in showcase.ddd)
+child-slot-ratchet: unregistered "children" opt-in (Nav/NavSection)
+i18n-slot-inventory: primitive module neither localizes nor states why (NavSection label, NavLink label, Nav aria-label)
+primitive-census: probe table must cover every walker primitive
+primitive-slot-contract: slot cap / container reason per primitive
+print-completeness: printStructural handles UiFrame (the .ddd printer / unfold)

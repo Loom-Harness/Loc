@@ -1,0 +1,62 @@
+// S18 RUN model (today's syntax): multi-page ui with an explicit `menu {}`,
+// a hand-written page with page-level menu metadata, a nested area, a named
+// `layout` with header/footer on one page, a string link and a typed navigate.
+// `feliz` / `` are filled per target like the parity showcase.
+system ShellToday {
+  user { id: string  role: string }
+  auth {
+    enforcement: opt
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
+    sessions: cookie
+    claims: { role: "realm_access.roles" }
+  }
+  layout Backoffice { header { Heading { "Acme Back Office" } } main footer { Text { "Confidential" } } }
+  subdomain Sales {
+    context Customers {
+      aggregate Customer with crudish {
+        name: string
+        derived display: string = name
+      }
+      repository Customers for Customer { }
+    }
+  }
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource customerState { for: Customers, kind: state, use: primary }
+  ui Shop with scaffold(subdomains: [Sales]) { 
+    area Reports {
+      page Revenue {
+        route: "/reports/revenue"
+        title: "Revenue"
+        layout: Backoffice
+        body: Stack { Heading { "Revenue report", level: 1 }, Anchor { "Back home", to: "/" } }
+        menu { section: "Reports", label: "Revenue", order: 1 }
+      }
+    }
+    page About {
+      route: "/about"
+      title: "About"
+      action goHome() { navigate(Home) }
+      body: Stack { Heading { "About", level: 1 }, Button { "Home", onClick: goHome } }
+    }
+    menu {
+      section "Sales" { link Home, link Revenue }
+      section "Help" { link About, link "Docs" -> "https://example.com/docs" }
+    }
+  }
+  deployable api {
+    platform: node
+    contexts: [Customers]
+    dataSources: [customerState]
+    serves: SalesApi
+    port: 3000
+    auth: required
+  }
+  deployable web {
+    platform: feliz
+    targets: api
+    ui: Shop
+    port: 3001
+    auth: ui
+  }
+}

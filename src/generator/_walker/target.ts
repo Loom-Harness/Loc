@@ -1446,6 +1446,8 @@ export interface WalkerTarget {
    *  `primitive-dropdown` template call (LiveView's function component) renders
    *  it whole.  `null` falls through to the shared renderer. */
   renderDropdown?(call: ExprIR, ctx: WalkContext, depth: number): string | null;
+  /** SPIKE S18: where the routed page renders inside a `Frame`. */
+  renderOutlet?(): string;
 
   /** OPTIONAL — the boolean expression that DISABLES a `when`-gated operation's
    *  trigger, given the page-scope local bound to its `can_<op>` probe query

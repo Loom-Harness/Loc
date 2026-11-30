@@ -1,0 +1,15 @@
+<AppShell header=\{{ height: 56 }}{{#if hasNav}} navbar=\{{ width: 240, breakpoint: "sm" }}{{/if}} padding="md">
+{{indent}}  <a href="#main-content" className="app-skip-link">Skip to content</a>
+{{#if hasBanner}}{{indent}}  <AppShell.Header component="header">
+{{indent}}    <Group h="100%" px="md" justify="space-between">
+{{indent}}      <Group gap="sm">{{{bannerStart}}}</Group>
+{{#if bannerCenter}}{{indent}}      <Group gap="sm">{{{bannerCenter}}}</Group>
+{{/if}}{{indent}}      <Group gap="sm">{{{bannerEnd}}}</Group>
+{{indent}}    </Group>
+{{indent}}  </AppShell.Header>
+{{/if}}{{#if hasNav}}{{indent}}  <AppShell.Navbar p="md" component="div">{{{navBlock}}}</AppShell.Navbar>
+{{/if}}{{indent}}  <AppShell.Main id="main-content" style=\{{ minWidth: 0 }}>
+{{indent}}    <AppErrorBoundary><React.Suspense fallback={<RouteLoading />}>{{{outlet}}}</React.Suspense></AppErrorBoundary>
+{{indent}}  </AppShell.Main>
+{{#if hasFooter}}{{indent}}  <footer>{{{footerBlock}}}</footer>
+{{/if}}{{indent}}</AppShell>

@@ -1,0 +1,33 @@
+## shipped (examples web/src/examples journey)
+layout X { (decl)                     4
+layout: X (page/ui prop)              7
+  of which layout: none/default       3
+menu { (ui block)                     4
+menu { section: (page meta)           4
+to: "…" (string link)              64
+  of which external http(s)          18
+navigate("…") (string)              0
+navigate(Page) (bare ref)             2
+link "x" -> "url" (menu ext)          2
+## tests (test)
+layout X { (decl)                     1
+layout: X (page/ui prop)              1
+  of which layout: none/default       0
+menu { (ui block)                     6
+menu { section: (page meta)           0
+to: "…" (string link)              24
+  of which external http(s)           0
+navigate("…") (string)              0
+navigate(Page) (bare ref)             0
+link "x" -> "url" (menu ext)          0
+## docs (docs)
+layout X { (decl)                     0
+layout: X (page/ui prop)              0
+  of which layout: none/default       0
+menu { (ui block)                     0
+menu { section: (page meta)           0
+to: "…" (string link)               0
+  of which external http(s)           0
+navigate("…") (string)              0
+navigate(Page) (bare ref)             0
+link "x" -> "url" (menu ext)          0

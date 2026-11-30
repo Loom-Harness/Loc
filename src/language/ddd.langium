@@ -541,7 +541,13 @@ UiName returns string:
     ID | 'web';
 
 UiMember:
-    UiApiParam | UiChannelParam | UiNotification | UiFunction | Page | Component | Store | Area | MenuBlock;
+    UiApiParam | UiChannelParam | UiNotification | UiFunction | Page | Component | Store | Area | MenuBlock | UiFrame;
+
+// SPIKE S18 (prototype, not ruled grammar placement): `frame: Frame { … }`
+// on a ui — the markup around every routed page.  `frame` is a soft slot
+// keyword here only.
+UiFrame:
+    'frame' ':' value=Expression;
 
 // Shared client-side state container — a top-level `ui` member, sibling to
 // `page` / `component`.  Holds named `state {}` + named `action`s, reused

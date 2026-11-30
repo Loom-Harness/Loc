@@ -32,6 +32,10 @@
     "primitive-group": "primitive-group.hbs",
     "primitive-toolbar": "primitive-toolbar.hbs",
     "primitive-dropdown": "primitive-dropdown.hbs",
+    "primitive-frame": "primitive-frame.hbs",
+    "primitive-nav": "primitive-nav.hbs",
+    "primitive-nav-section": "primitive-nav-section.hbs",
+    "primitive-nav-link": "primitive-nav-link.hbs",
     "primitive-grid": "primitive-grid.hbs",
     "primitive-container": "primitive-container.hbs",
     "primitive-empty": "primitive-empty.hbs",
@@ -118,6 +122,18 @@
       {
         "from": "@mantine/core",
         "named": ["Group"]
+      }
+    ],
+    "primitive-nav": [
+      {
+        "from": "@mantine/core",
+        "named": ["Stack"]
+      }
+    ],
+    "primitive-nav-link": [
+      {
+        "from": "../lib/format",
+        "named": ["NavItem"]
       }
     ],
     "primitive-dropdown": [

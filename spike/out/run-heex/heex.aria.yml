@@ -1,0 +1,29 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Primary navigation":
+  - navigation:
+    - list:
+      - listitem:
+        - heading "Sales" [level=3]
+        - list:
+          - listitem:
+            - link "Home":
+              - /url: /
+          - listitem:
+            - link "Revenue":
+              - /url: /reports/revenue
+      - listitem:
+        - heading "Help" [level=3]
+        - list:
+          - listitem:
+            - link "About":
+              - /url: /about
+          - listitem:
+            - link "Docs":
+              - /url: https://example.com/docs
+- main:
+  - heading "Welcome" [level=2]
+  - paragraph: Pick a section from the sidebar to start, or jump straight in below.
+  - heading "Customers" [level=4]
+  - link "Open customers →":
+    - /url: /customers

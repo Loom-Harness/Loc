@@ -1,0 +1,66 @@
+// S18 prototype model (NEW syntax, React only): `frame:` on the ui with the
+// `Frame` / `Nav` / `NavSection` / `NavLink` primitives.  Sign-out is
+// written as plain markup with today's `Button` (row 550's
+// `Action { "Sign out", Session.signOut }` does not parse yet).
+system ShellFrame {
+  user { id: string  role: string }
+  auth {
+    enforcement: opt
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
+    sessions: cookie
+    claims: { role: "realm_access.roles" }
+  }
+  subdomain Sales {
+    context Customers {
+      aggregate Customer with crudish {
+        name: string
+        derived display: string = name
+      }
+      repository Customers for Customer { }
+    }
+  }
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource customerState { for: Customers, kind: state, use: primary }
+  ui Shop with scaffold(subdomains: [Sales]) { __FRAMEWORK__
+    frame: Frame {
+      banner: { start: Brand {}, end: SignOutButton {} },
+      nav: MainNav {}
+    }
+    component Brand() { body: Anchor { "Shell Frame", to: "/" } }
+    component SignOutButton() { body: Button { "Sign out", to: "/auth/logout" } }
+    component MainNav() {
+      body: Nav {
+        NavSection { "Sales", NavLink { Home } },
+        NavSection { "Help", NavLink { Revenue }, NavLink { About } }
+      }
+    }
+    area Reports {
+      page Revenue {
+        route: "/reports/revenue"
+        title: "Revenue"
+        body: Stack { Heading { "Revenue report", level: 1 } }
+      }
+    }
+    page About {
+      route: "/about"
+      title: "About"
+      body: Stack { Heading { "About", level: 1 } }
+    }
+  }
+  deployable api {
+    platform: node
+    contexts: [Customers]
+    dataSources: [customerState]
+    serves: SalesApi
+    port: 3000
+    auth: required
+  }
+  deployable web {
+    platform: __FRONTEND__
+    targets: api
+    ui: Shop
+    port: 3001
+    auth: ui
+  }
+}

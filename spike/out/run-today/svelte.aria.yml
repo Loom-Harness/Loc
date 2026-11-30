@@ -1,0 +1,23 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- banner:
+  - button "Toggle navigation": ☰
+  - text: Shell Today
+  - button "Sign out"
+- navigation "Primary navigation":
+  - paragraph: Sales
+  - link "Home":
+    - /url: /
+  - link "Revenue":
+    - /url: /reports/revenue
+  - paragraph: Help
+  - link "About":
+    - /url: /about
+  - link "Docs":
+    - /url: __external:https://example.com/docs
+- main:
+  - heading "Welcome" [level=2]
+  - paragraph: Pick a section from the sidebar to start, or jump straight in below.
+  - heading "Customers" [level=4]
+  - link "Open customers →":
+    - /url: /customers

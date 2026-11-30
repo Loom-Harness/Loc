@@ -1,0 +1,19 @@
+▶ generating /home/user/Loc-main/test/behavioral/.work-heex-shell/shell-heex.ddd
+▶ building the LiveView assets (app.js + app.css)
+▶ starting postgres
+▶ booting the generated Phoenix app on :4111 (host mix)
+    LiveView answering on http://127.0.0.1:4111
+▶ driving the rendered LiveView in a browser
+    pinning the e2e harness to @playwright/test@1.61.1 (provisioned browser store)
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › heex-shell.spec.ts:10:1 › the shell renders and its ARIA snapshot is captured (382ms)
+
+  1 passed (1.0s)
+
+  ✓ the shell renders and its ARIA snapshot is captured
+
+PASS
+ok   heex: waived landmark-diff (#6669, until 2027-01-31) [build 85s, load→snapshot 0.0s]
+snapshots in /home/user/Loc/spike/out/run-heex

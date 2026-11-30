@@ -566,6 +566,9 @@ export function checkUnresolvedPageRefs(
       // Only calls the walker RENDERS: a stdlib primitive or a declared
       // component.  Anything else is `loom.unknown-page-element`'s business.
       if (!isWalkerPrimitive(e.name) && !names.components.has(e.name)) return;
+      // SPIKE S18: a NavLink's positional is a page reference, resolved by
+      // the walker (the real piece: a typed `page-ref` ExprIR kind, B9).
+      if (e.name === "NavLink") return;
       const slots: Extract<ExprIR, { kind: "ref" }>[] = [];
       e.args.forEach((arg, i) => {
         const argName = e.argNames?.[i];

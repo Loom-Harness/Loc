@@ -1,0 +1,15 @@
+ok   react: matches the golden [build 21s, load→snapshot 2.4s]
+FAIL vue: landmark tree differs from the golden.
+golden:
+banner
+  control sign-out
+navigation
+main
+
+actual:
+banner
+main
+ [build 19s, load→snapshot 2.3s]
+ok   svelte: matches the golden [build 17s, load→snapshot 2.2s]
+ok   angular: waived landmark-diff (#6666, until 2027-01-31) [build 30s, load→snapshot 2.3s]
+snapshots in /home/user/Loc/spike/out/run-today

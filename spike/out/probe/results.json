@@ -1,0 +1,122 @@
+[
+  {
+    "id": "baseline",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  },
+  {
+    "id": "ui-frame",
+    "verdict": "REFUSED",
+    "first": "11:5 error: Expecting token of type '}' but found `frame`."
+  },
+  {
+    "id": "area-frame-none",
+    "verdict": "REFUSED",
+    "first": "13:7 error: Expecting token of type '}' but found `frame`."
+  },
+  {
+    "id": "area-subframe",
+    "verdict": "REFUSED",
+    "first": "13:7 error: Expecting token of type '}' but found `subframe`."
+  },
+  {
+    "id": "area-frame-extern",
+    "verdict": "REFUSED",
+    "first": "13:7 error: Expecting token of type '}' but found `frame`."
+  },
+  {
+    "id": "component-short",
+    "verdict": "REFUSED",
+    "first": "11:23 error: Expecting token of type '}' but found `=`."
+  },
+  {
+    "id": "component-body",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  },
+  {
+    "id": "nav-primitive",
+    "verdict": "REFUSED",
+    "first": "18:21 error: Unknown builder type 'Nav'. Expected a ValueObject, EntityPart, user-defined component, or stdlib walker primitive (e.g., Stack, CreateForm, Card)."
+  },
+  {
+    "id": "navlink-dotted",
+    "verdict": "REFUSED",
+    "first": "18:21 error: Unknown builder type 'NavLink'. Expected a ValueObject, EntityPart, user-defined component, or stdlib walker primitive (e.g., Stack, CreateForm, Card)."
+  },
+  {
+    "id": "anchor-typed-ref",
+    "verdict": "?",
+    "first": ""
+  },
+  {
+    "id": "anchor-typed-args",
+    "verdict": "?",
+    "first": ""
+  },
+  {
+    "id": "anchor-string",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  },
+  {
+    "id": "navigate-bare",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  },
+  {
+    "id": "navigate-dotted",
+    "verdict": "?",
+    "first": ""
+  },
+  {
+    "id": "navigate-string",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  },
+  {
+    "id": "navigate-bogus",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  },
+  {
+    "id": "signout-action",
+    "verdict": "?",
+    "first": ""
+  },
+  {
+    "id": "dropdown-react",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  },
+  {
+    "id": "orgswitch",
+    "verdict": "REFUSED",
+    "first": "18:21 error: Unknown builder type 'OrgSwitch'. Expected a ValueObject, EntityPart, user-defined component, or stdlib walker primitive (e.g., Stack, CreateForm, Card)."
+  },
+  {
+    "id": "localeswitcher",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  },
+  {
+    "id": "apps",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  },
+  {
+    "id": "frame-in-body",
+    "verdict": "REFUSED",
+    "first": "18:21 error: Unknown builder type 'Frame'. Expected a ValueObject, EntityPart, user-defined component, or stdlib walker primitive (e.g., Stack, CreateForm, Card)."
+  },
+  {
+    "id": "page-layout-none",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  },
+  {
+    "id": "menu-meta",
+    "verdict": "PARSES+VALIDATES",
+    "first": ""
+  }
+]

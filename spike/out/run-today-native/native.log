@@ -1,0 +1,11 @@
+FAIL feliz: differs from its waived state (#6667).
+waived:
+main
+
+actual:
+navigation
+main
+ [build 40s, load→snapshot 2.3s]
+flutter: could not produce a snapshot: Command failed: node /home/user/Loc/bin/cli.js generate system /tmp/loom-shell-parity-KDumZC/flutter.ddd -o /tmp/loom-shell-parity-KDumZC/gen-flutter
+FAIL flutter: produced no landmark snapshot and has no cannot-produce waiver
+snapshots in /home/user/Loc/spike/out/run-today-native

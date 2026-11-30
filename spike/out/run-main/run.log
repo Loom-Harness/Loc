@@ -1,0 +1,19 @@
+FAIL vue: landmark tree differs from the golden.
+golden:
+banner
+  control sign-out
+navigation
+main
+
+actual:
+banner
+main
+ [build 21s, load→snapshot 2.2s]
+FAIL flutter: differs from its waived state (#6668).
+waived:
+banner
+
+actual:
+control sign-out
+ [build 89s, load→snapshot 3.5s]
+snapshots in /home/user/Loc/spike/out/run-main
