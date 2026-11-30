@@ -20,6 +20,7 @@ import type {
   BoundedContext,
   ContextMember,
   Route,
+  TypeRef,
   Ui,
   UiMember,
 } from "../../language/generated/ast.js";
@@ -142,6 +143,31 @@ export interface ExpandContext<P extends ParamSpec, T extends MacroTarget> {
    * that deliberately skips part of its scope.  Absent when the host drives
    * `expand` outside the expander (e.g. the unfold code action). */
   warn?: (code: `loom.${string}`, message: string) => void;
+  /** Report a `loom.*` error against the `with` call — for a macro that cannot
+   * expand in this model (e.g. a precondition the model does not meet).  The
+   * call's `loom.*` code still needs a catalog entry.  Absent outside the
+   * expander. */
+  error?: (code: `loom.${string}`, message: string) => void;
+  /** Mark `node` as a SIBLING of the host: the expander splices it next to the
+   * host (into the host aggregate's context) instead of into the host's own
+   * members, and expands any `with` clause it carries.  Only an aggregate host
+   * inside a context emits siblings; elsewhere the node is refused with
+   * `loom.macro-escapes-host`.  A sibling is named per host (prefixed with the
+   * host's name), so two expansions never emit the same declaration.  Returns
+   * `node`, so a macro can write `ctx.sibling(aggregate(…))` inline. */
+  sibling?: <N extends object>(node: N) => N;
+  /** Workspace facts a macro may read to decide what to emit.  The expander
+   * reads them off the model's declarations (macro expansion runs before
+   * linking, so these are the WRITTEN names). */
+  facts?: MacroFacts;
+}
+
+/** Workspace facts available to `expand` through `ExpandContext.facts`. */
+export interface MacroFacts {
+  /** The `tenancy by … of <Registry>` aggregate's written name. */
+  tenancyRegistry?: string;
+  /** The `user { id: <T> }` field's type. */
+  userIdType?: TypeRef;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these
@@ -170,10 +196,17 @@ export interface MacroDefinition<
    * than contribute to it — document order would otherwise show them a
    * context's aggregates before those are expanded. */
   late?: boolean;
+  /** The host keeps the macro's name as a capability tag (the annotation
+   * lowering's `collectCapabilities` reads), as a same-named prelude
+   * capability would record it.  For a macro that REPLACES a marker
+   * capability: without it, the macro shadows the capability and the tag that
+   * downstream gates key on is lost. */
+  marker?: boolean;
   /** The expansion function.  Returns the list of members to
-   * splice into the host.  Members MUST be constructed via the
-   * factories so they carry origin metadata. */
-  expand(ctx: ExpandContext<P, T>): MemberTypeOf[T][];
+   * splice into the host, plus any siblings marked with `ctx.sibling`.
+   * Members MUST be constructed via the factories so they carry origin
+   * metadata. */
+  expand(ctx: ExpandContext<P, T>): (MemberTypeOf[T] | ContextMember)[];
 }
 
 /** Identity function with type inference — the canonical entry
