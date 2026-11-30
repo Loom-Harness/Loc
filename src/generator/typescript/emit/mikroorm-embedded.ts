@@ -50,9 +50,11 @@ import {
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
+  hasUpdateOnlyStamps,
   stampImportLine,
   stampInsertCall,
   stampUpdateCall,
+  stampUpsertCall,
 } from "./audit-stamp.js";
 import { mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
@@ -167,7 +169,14 @@ export function renderMikroEmbeddedRepository(
 
   const audited = aggregateIsAudited(agg);
   const upsertCall = audited
-    ? `    await em.upsert(${row}, ${stampInsertCall(agg, "rootRow")});`
+    ? [
+        ...(hasUpdateOnlyStamps(agg)
+          ? [
+              `    const existed = (await em.count(${row}, { id: aggregate.id as string }, { filters: false })) > 0;`,
+            ]
+          : []),
+        `    await em.upsert(${row}, ${stampUpsertCall(agg, "rootRow", "existed")});`,
+      ].join("\n")
     : `    await em.upsert(${row}, rootRow);`;
 
   // Versioned optimistic-concurrency save (M-T3.4, default-on via `crudish`) —

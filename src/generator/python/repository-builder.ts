@@ -2,6 +2,7 @@ import { carriesFieldMask } from "../../ir/enrich/mask-taint.js";
 import { type ReadOrderTerm, readSortFor } from "../../ir/enrich/read-scope.js";
 import { clientSortTieBreak, singleReadOrder } from "../../ir/plan/index.js";
 import {
+  hasIgnoring,
   readFilterRestrictions,
   rowScopeRestrictions,
   rowScopeWriteGuard,
@@ -479,11 +480,7 @@ function pyClientSortColumn(root: string, attr: string, agg: EnrichedAggregateIR
  *  `find(id) ignoring …` / `findBy(…) ignoring …`) — derived in enrichment,
  *  never route-exposed, called from workflow / handler / service bodies. */
 function isWidenedRowRead(find: FindIR): boolean {
-  return (
-    !!find.synthesized &&
-    find.returnType.kind === "optional" &&
-    (!!find.bypassAll || (find.bypassCaps?.length ?? 0) > 0)
-  );
+  return !!find.synthesized && find.returnType.kind === "optional" && hasIgnoring(find);
 }
 
 /** One repository method per user-declared find.  A `where` clause

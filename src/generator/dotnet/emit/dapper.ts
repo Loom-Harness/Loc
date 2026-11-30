@@ -76,6 +76,7 @@ import { type PrincipalTerm, principalTerm } from "../../../ir/util/principal-te
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType, refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { defaultSortOrder, sortableFields } from "../../../ir/util/sortable-fields.js";
+import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import { eventsCarryRowTenant, guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
@@ -1735,35 +1736,48 @@ export function renderDapperRepository(
   // `contextStamps`).  EF applies these via SaveChangesInterceptor (writing the
   // stamped column through EF metadata, so the entity's `{ get; private set; }`
   // is honoured).  The Dapper repository can't mutate those private setters, so
-  // it computes each stamp value into a local and BINDS it as the column's
-  // upsert parameter (reaching both the INSERT VALUES and the ON CONFLICT SET):
-  //   - onCreate assignments are INSERT-only — bound as the column parameter and
-  //     EXCLUDED from the ON CONFLICT UPDATE SET, so an existing row keeps its
-  //     original value.
-  //   - onUpdate assignments are bound on both INSERT and UPDATE (EF stamps
-  //     onUpdate at Added too) — the column stays in the SET.
+  // it computes each stamp value into a local and BINDS it as a parameter of
+  // the one upsert statement:
+  //   - an onCreate assignment binds the INSERT value of its column; a column
+  //     only onCreate writes is EXCLUDED from the ON CONFLICT UPDATE SET, so an
+  //     existing row keeps its original value.
+  //   - an onUpdate assignment binds a separate `Upd_<col>` parameter the
+  //     ON CONFLICT UPDATE SET reads; the INSERT value of a column only onUpdate
+  //     writes stays the aggregate's own value.
   // Neither mutates the in-memory aggregate (its stamped fields are private-set;
   // the crudish update handler returns Unit, so no in-memory projection needs it).
   const stampRules = agg.contextStamps ?? [];
   const onCreateStamps = stampRules
-    .filter((r) => r.event === "create")
+    .filter((r) => stampEventsFor("insert").includes(r.event))
     .flatMap((r) => r.assignments);
   const onUpdateStamps = stampRules
-    .filter((r) => r.event === "update")
+    .filter((r) => stampEventsFor("update").includes(r.event))
     .flatMap((r) => r.assignments);
   const onCreateCols = new Set(onCreateStamps.map((a) => snake(a.field)));
   const onUpdateCols = new Set(onUpdateStamps.map((a) => snake(a.field)));
-  const upsertSet = rowCols
-    .filter((c) => c.col !== "id" && !onCreateCols.has(c.col))
-    .map((c) => `${sqlIdent(c.col)} = excluded.${sqlIdent(c.col)}`)
-    .join(", ");
   const createLocal = (col: string): string => `__create_${col}`;
   const updateLocal = (col: string): string => `__stamp_${col}`;
-  const stampParam = (col: string): string | null =>
-    onCreateCols.has(col) ? createLocal(col) : onUpdateCols.has(col) ? updateLocal(col) : null;
-  const saveParams = rowCols
-    .map((c) => `${N.field(c.col)} = ${stampParam(c.col) ?? c.save}`)
+  const updateParam = (col: string): string => `upd_${col}`;
+  /** The ON CONFLICT SET entry of a row column, or null when the update leaves
+   *  the column at its on-disk value. */
+  const setEntry = (c: { col: string; cast: string }): string | null => {
+    if (onUpdateCols.has(c.col)) return `${sqlIdent(c.col)} = @${updateParam(c.col)}${c.cast}`;
+    if (onCreateCols.has(c.col)) return null;
+    return `${sqlIdent(c.col)} = excluded.${sqlIdent(c.col)}`;
+  };
+  const upsertSet = rowCols
+    .filter((c) => c.col !== "id")
+    .map(setEntry)
+    .filter((e): e is string => e !== null)
     .join(", ");
+  const stampParam = (col: string): string | null =>
+    onCreateCols.has(col) ? createLocal(col) : null;
+  const saveParams = [
+    ...rowCols.map((c) => `${N.field(c.col)} = ${stampParam(c.col) ?? c.save}`),
+    ...rowCols
+      .filter((c) => onUpdateCols.has(c.col))
+      .map((c) => `${N.field(updateParam(c.col))} = ${updateLocal(c.col)}`),
+  ].join(", ");
   // A stamp value referencing the request principal resolves through the same
   // ambient accessor the EF AuditableInterceptor uses: `currentUser.<claim>` →
   // `RequestContext.Current!.CurrentUser!.<Claim>` (via `currentUserExpr`), and
@@ -1803,8 +1817,9 @@ export function renderDapperRepository(
   const versioned = rowVersionGuarded(agg);
   const versionCol = ROW_VERSION_COLUMN;
   const upsertSetNoVersion = rowCols
-    .filter((c) => c.col !== "id" && c.col !== versionCol && !onCreateCols.has(c.col))
-    .map((c) => `${sqlIdent(c.col)} = excluded.${sqlIdent(c.col)}`)
+    .filter((c) => c.col !== "id" && c.col !== versionCol)
+    .map(setEntry)
+    .filter((e): e is string => e !== null)
     .join(", ");
   const versionedInsertVals = rowCols
     .map((c) => (c.col === versionCol ? "1" : `@${c.col}${c.cast}`))

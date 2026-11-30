@@ -35,7 +35,8 @@ export function ignoreFiltersClause(
   pool: AggPool,
   bypass: { bypassAll?: boolean; bypassCaps?: string[] },
 ): string {
-  if (bypass.bypassAll && !hasNonBypassableFilter(agg, pool)) return ".IgnoreQueryFilters()";
+  const wildcard = bypass.bypassAll;
+  if (wildcard && !hasNonBypassableFilter(agg, pool)) return ".IgnoreQueryFilters()";
   const names = bypassedFilterNames(agg, pool, bypass);
   if (names.length === 0) return "";
   return `.IgnoreQueryFilters([${names.map((n) => JSON.stringify(n)).join(", ")}])`;
