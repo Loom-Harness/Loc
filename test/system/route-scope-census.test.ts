@@ -11,6 +11,13 @@
 //              a context the deployable hosts.  So a route kind cannot be
 //              born outside the law: its `ENTRY_KINDS` row must state a
 //              stance, and the stance is checked against what it builds.
+//              The same sweep holds the entry's other two stances: its
+//              ladder (`Entry.ladder`) climbs `GATE_ORDER`, starts at
+//              authentication exactly for a signed-in caller, loads when its
+//              ladder kind loads and checks no gate when it is `none`; its
+//              mask points (`Entry.maskPoints`) match the kind's `masks`
+//              stance and resolve (`entry-ladder-census`, `mask-point-census`
+//              hold the readers).
 //   rendered   every target kind has, in `RENDERERS`, the emitter files that
 //              render its scope on the five backends, or a dated deferral
 //              naming the issue that owns the gap.  A deferral expires.
@@ -23,9 +30,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ENTRY_KINDS, type EntryKind, entrySurface } from "../../src/ir/plan/entry-surface.js";
+import {
+  ENTRY_KINDS,
+  type Entry,
+  type EntryKind,
+  entrySurface,
+} from "../../src/ir/plan/entry-surface.js";
+import { rungsOrdered } from "../../src/ir/plan/gate-ladder.js";
 import type { RowScopeTarget, RowScopeVia } from "../../src/ir/plan/route-scope.js";
-import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
+import type { BoundedContextIR, EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/ir.js";
@@ -169,6 +182,56 @@ function sources(): { ddd: string; source: string }[] {
   }));
 }
 
+/** The ladder kinds whose route loads a row (or a projection's rows). */
+const LOADS = new Set(["operation", "destroy", "probe", "read", "projection", "instance"]);
+
+/** An entry's rungs against its kind's ladder stance: they climb
+ *  `GATE_ORDER`, a signed-in caller's start at authentication, a loading
+ *  ladder has its load, and a `none` ladder checks no gate. */
+function ladderProblems(e: Entry, where: string): string[] {
+  const out: string[] = [];
+  const stance = ENTRY_KINDS[e.kind].ladder;
+  if (!rungsOrdered(e.ladder)) {
+    out.push(`${where}: ladder ${e.ladder.map((r) => r.step).join(" → ")} steps back`);
+  }
+  if ((e.principal === "caller") !== (e.ladder[0]?.step === "authn")) {
+    out.push(`${where}: authentication rung does not match the ${e.principal} principal`);
+  }
+  if (LOADS.has(stance) && !e.ladder.some((r) => r.step === "load")) {
+    out.push(`${where}: a \`${stance}\` ladder has no load rung`);
+  }
+  if (stance === "none" && e.ladder.some((r) => r.gate !== undefined)) {
+    out.push(`${where}: a \`none\` ladder checks a gate`);
+  }
+  return out;
+}
+
+/** An entry's mask points against its kind's stance, each resolving to a
+ *  declaration of a context the system declares. */
+function maskProblems(e: Entry, where: string, contexts: readonly BoundedContextIR[]): string[] {
+  const out: string[] = [];
+  const stance = ENTRY_KINDS[e.kind].masks;
+  if (stance === "always" && e.maskPoints.length === 0) {
+    out.push(`${where}: an \`always\` entry names no mask point`);
+  }
+  if (stance === "none" && e.maskPoints.length > 0) {
+    out.push(`${where}: a \`none\` entry names mask points`);
+  }
+  for (const p of e.maskPoints) {
+    const ctx = contexts.find((c) => c.name === p.context);
+    const declared =
+      p.kind === "workflowInstance"
+        ? ctx?.workflows.some((w) => w.name === p.workflow)
+        : p.kind === "projectionRows"
+          ? ctx?.projections?.some((x) => x.name === p.projection)
+          : p.kind === "eventFrame"
+            ? !!ctx
+            : ctx?.aggregates.some((a) => a.name === p.aggregate);
+    if (!declared) out.push(`${where}: mask point ${JSON.stringify(p)} is not a declaration`);
+  }
+  return out;
+}
+
 interface Sweep {
   readonly problems: string[];
   readonly entries: number;
@@ -206,6 +269,7 @@ function sweep(): Promise<Sweep> {
             if (stance === "none" && e.rowScopes.length > 0) {
               problems.push(`${where}: a \`none\` entry names row-scope targets`);
             }
+            problems.push(...ladderProblems(e, where), ...maskProblems(e, where, contexts));
             for (const t of e.rowScopes) {
               keysSeen.add(keyOf(t));
               const ctx = hosted.find((c) => c.name === t.context);

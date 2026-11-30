@@ -280,3 +280,101 @@ export function unitTestGateChecks(
 function typeName(t: TypeIR): string {
   return t.kind === "entity" ? t.name : "";
 }
+
+/** One check a read route renders, at its rung: the route's own read gate
+ *  (a predicate over the principal), then the load through the read scope. */
+export type PredicateCheck = { step: "requires"; pred: ExprIR } | { step: "load" };
+
+function predicateLadder(pred: ExprIR | undefined): PredicateCheck[] {
+  return [...(pred ? [{ step: "requires" as const, pred }] : []), { step: "load" }];
+}
+
+/** The ordered checks a derived read renders (`GET /{id}`, a list or find,
+ *  `GET /{id}/history`): the find's `requires`, then the load. */
+export function findLadder(
+  find: { readonly requires?: ExprIR } | null | undefined,
+): PredicateCheck[] {
+  return predicateLadder(find?.requires);
+}
+
+/** The ordered checks a projection read renders (a folded projection's list
+ *  and get, a query-time projection): its `requires`, then the load. */
+export function projectionLadder(p: {
+  readonly query?: { readonly requires?: ExprIR } | null;
+}): PredicateCheck[] {
+  return predicateLadder(p.query?.requires ?? undefined);
+}
+
+/** The ordered checks a workflow-instance read renders: the workflow's
+ *  instance read gate, then the load. */
+export function instanceLadder(wf: { readonly instanceReadGate?: ExprIR }): PredicateCheck[] {
+  return predicateLadder(wf.instanceReadGate);
+}
+
+/** The read gates a predicate ladder renders before its load, in order. */
+export function ladderPredicates(ladder: readonly PredicateCheck[]): ExprIR[] {
+  return ladder.flatMap((c) => (c.step === "requires" ? [c.pred] : []));
+}
+
+/** The ordered checks a canonical `POST /api/<aggs>` renders: every create
+ *  `requires`, row-independent (there is no row yet), on the `requires` rung.
+ *  A create loads nothing, so it has no `load`, version or `when` rung. */
+export function createLadder(create: OperationIR | null | undefined): GateCheck[] {
+  return lifecycleGates(create).map((gate) => ({ step: "requires" as const, gate }));
+}
+
+/** How an entry kind's refusals are ordered: which ladder its route renders.
+ *
+ *  - `operation` / `destroy` / `probe` / `create` / `read` / `projection` /
+ *    `instance` — the ladder of that name above;
+ *  - `body` — the entry runs a handler or workflow body, whose `requires`
+ *    statements run in the body, on the `domain` rung;
+ *  - `none` — the entry checks only authentication (and a file download its
+ *    key's load). */
+export type LadderKind =
+  | "operation"
+  | "destroy"
+  | "probe"
+  | "create"
+  | "read"
+  | "projection"
+  | "instance"
+  | "body"
+  | "none";
+
+/** A `requires` a handler or workflow body evaluates: it runs in the body,
+ *  after whatever the body loads, on the `domain` rung. */
+export type BodyCheck = { step: "domain"; pred: ExprIR };
+
+/** The checks of a body's `requires` statements, in source order. */
+export function bodyLadder(gates: readonly ExprIR[]): BodyCheck[] {
+  return gates.map((pred) => ({ step: "domain" as const, pred }));
+}
+
+/** A check on any ladder. */
+export type LadderCheck = GateCheck | CanCheck | PredicateCheck | BodyCheck;
+
+/** One rung of an entry's ladder: its step, and the predicate it checks when
+ *  it is a gate. */
+export interface EntryRung {
+  readonly step: GateStep;
+  readonly gate?: ExprIR;
+}
+
+/** A ladder as the rungs an entry carries: authentication first when the
+ *  entry runs as a signed-in caller, then the ladder's checks. */
+export function entryRungs(ladder: readonly LadderCheck[], opts: { authn: boolean }): EntryRung[] {
+  const rungs: EntryRung[] = opts.authn ? [{ step: "authn" }] : [];
+  for (const c of ladder) {
+    if (c.step === "undecided") rungs.push({ step: "row-requires" });
+    else if ("gate" in c) rungs.push({ step: c.step, gate: c.gate.expr });
+    else if ("pred" in c) rungs.push({ step: c.step, gate: c.pred });
+    else rungs.push({ step: c.step });
+  }
+  return rungs;
+}
+
+/** True when `rungs` climb `GATE_ORDER` without stepping back. */
+export function rungsOrdered(rungs: readonly EntryRung[]): boolean {
+  return rungs.every((r, i) => i === 0 || gateRank(rungs[i - 1].step) <= gateRank(r.step));
+}
