@@ -1,4 +1,5 @@
 import { channelPlan, deployableNeedsInbox } from "../../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { migratesAtBoot } from "../../../ir/util/databases.js";
 import { aggregateRouteTypes } from "../../../ir/util/wire-policy.js";
@@ -18,7 +19,6 @@ import { ElixirHelperUses } from "./helper-uses.js";
 // ---------------------------------------------------------------------------
 
 import { deriveEventSubscriptions } from "../../../ir/enrich/enrichments.js";
-import { carriesFieldMask } from "../../../ir/enrich/mask-taint.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { sourceLocaleOf, workflowEmitsCommandRoute } from "../../../ir/types/loom-ir.js";
 import {
@@ -795,7 +795,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
     // dictionary (the REST `serialize/1` reads it to redact fail-closed), and
     // so does an audited one: `Audit.record/2` reads it for the row's `actor`.
     hasFieldMask: contexts.some(
-      (c) => contextHasAuditedTarget(c) || c.aggregates.some(carriesFieldMask),
+      (c) => contextHasAuditedTarget(c) || c.aggregates.some(aggregateWireMasked),
     ),
   });
   for (const [path, content] of authFiles) {
