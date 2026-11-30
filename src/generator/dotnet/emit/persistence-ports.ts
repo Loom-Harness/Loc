@@ -69,7 +69,7 @@ public sealed class EfUnitOfWork : IUnitOfWork
         var open = _db.Database.CurrentTransaction;
         if (open is null) return null;
         DomainEventDeferral.MarkJoined();
-        var savepoint = "loom_sp_" + Guid.NewGuid().ToString("N");
+        var savepoint = "sp_" + Guid.NewGuid().ToString("N");
         await open.CreateSavepointAsync(savepoint, cancellationToken);
         return new EfDomainTransaction(null, _db, savepoint);
     }

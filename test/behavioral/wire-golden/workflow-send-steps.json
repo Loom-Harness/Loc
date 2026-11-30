@@ -659,12 +659,40 @@
     {
       "seq": 38,
       "method": "POST",
+      "path": "/api/accounts/{id}/take",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 0
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/accounts/{id}/take",
+      "status": 409,
+      "body": {
+        "code": "Ledger.Short.message",
+        "detail": "Short",
+        "have": 0,
+        "instance": "/api/accounts/{id}/take",
+        "params": {
+          "have": 0
+        },
+        "status": 409,
+        "title": "Short",
+        "type": "/errors/short"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 39,
+      "seq": 41,
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
@@ -689,7 +717,7 @@
             "id": "<volatile:key>",
             "last": 7,
             "name": "c2",
-            "rowVersion": 5
+            "rowVersion": 6
           }
         ],
         "page": 1,
@@ -699,7 +727,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 42,
       "method": "POST",
       "path": "/api/entries",
       "status": 201,
@@ -708,7 +736,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 43,
       "method": "GET",
       "path": "/api/entries/{id}",
       "status": 200,
@@ -719,30 +747,16 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 44,
       "method": "POST",
       "path": "/api/entries/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 43,
-      "method": "DELETE",
-      "path": "/api/entries/{id}",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 44,
-      "method": "DELETE",
-      "path": "/api/accounts/{id}",
-      "status": 204,
-      "body": ""
-    },
-    {
       "seq": 45,
       "method": "DELETE",
-      "path": "/api/accounts/{id}",
+      "path": "/api/entries/{id}",
       "status": 204,
       "body": ""
     },
@@ -755,6 +769,20 @@
     },
     {
       "seq": 47,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 48,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 49,
       "method": "PATCH",
       "path": "/api/accounts",
       "status": 405,
@@ -768,7 +796,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 50,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -782,7 +810,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 51,
       "method": "POST",
       "path": "/api/accounts",
       "status": 400,
@@ -796,7 +824,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 52,
       "method": "POST",
       "path": "/api/accounts/{id}/credit",
       "status": 422,

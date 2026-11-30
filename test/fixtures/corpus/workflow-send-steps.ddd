@@ -255,6 +255,8 @@ system WorkflowSendSteps {
     api.accounts.credit(c, { n: 2 })
     api.accounts.debit(c, { n: 1 })
     api.accounts.setLast(c, { v: 7 })
+    expect(api.accounts.take(c, { n: 1 }).value).toBe(0)
+    expect(api.accounts.take(c, { n: 5 })).toThrow(409)
     api.accounts.update(c, { name: "c2", bal: 1, last: 7 })
     expect(api.accounts.all().total).toBe(3)
     let en = api.entries.create({ n: 0 })

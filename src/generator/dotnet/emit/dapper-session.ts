@@ -199,7 +199,7 @@ export function renderDapperConnectionLease(ns: string): string {
       "",
       "    public static async Task<IDomainTransaction> JoinAsync(DapperAmbientTransaction owner, CancellationToken cancellationToken)",
       "    {",
-      '        var joined = new DapperJoinedTransaction(owner, "loom_sp_" + Guid.NewGuid().ToString("N"));',
+      '        var joined = new DapperJoinedTransaction(owner, "sp_" + Guid.NewGuid().ToString("N"));',
       '        await joined.ExecuteAsync("SAVEPOINT", cancellationToken);',
       "        return joined;",
       "    }",
