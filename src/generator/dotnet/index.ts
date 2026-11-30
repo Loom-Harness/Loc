@@ -11,6 +11,7 @@ import {
   hasDurableEvents,
   workflowsDedupe,
 } from "../../ir/plan/index.js";
+import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../ir/plan/test-principal.js";
 import { unionInstanceName } from "../../ir/stdlib/unions.js";
 import type {
@@ -1579,7 +1580,8 @@ function emitAggregate(
   collectRetrievalBodyUsings(aggRetrievals, repoImplUsings, ns);
   // The command load renders the write scope too (`GetByIdForWriteAsync`), and
   // an `exists` there names the quantified aggregate's type.
-  if (agg.writeScopeFilter) collectCsExprUsings(agg.writeScopeFilter, repoImplUsings, ns);
+  const writeGuard = rowScopeWriteGuard(agg);
+  if (writeGuard) collectCsExprUsings(writeGuard.predicate, repoImplUsings, ns);
   // A retrieval/find whose `where` is a reified criterion consumes its
   // `Criterion` class's `ToExpression` → needs Domain.Criteria.
   const consumesCriterion =
@@ -1691,6 +1693,7 @@ function emitAggregate(
             extraUsings: [...repoImplUsings].sort(),
             idClass,
             retrievals: aggRetrievals,
+            pool: ctx.aggregates,
           })
         : renderRepositoryImpl(agg, repoWithViews, ns, ctx.aggregates, findBodies, {
             extraUsings: [...repoImplUsings].sort(),

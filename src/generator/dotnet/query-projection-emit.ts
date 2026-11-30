@@ -1,5 +1,6 @@
 import { projectionSourceTableName } from "../../ir/enrich/storage-names.js";
 import { type ProjectionQueryParam, projectionQueryParams } from "../../ir/plan/index.js";
+import { readFilterRestrictions, rowScopeRestrictions } from "../../ir/plan/row-scope.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -531,14 +532,11 @@ function aggregationCapabilityFilters(proj: ProjectionIR, ctx: EnrichedBoundedCo
   const q = proj.query!;
   const bypassAll = q.bypassAll ?? false;
   const bypassCaps = q.bypassCaps ?? [];
-  const origins = agg.contextFilterOrigins ?? [];
   // Only a CAPABILITY-contributed filter is bypassable; a bare/hand-written
-  // one (`undefined` origin) always applies.
-  return (agg.contextFilters ?? []).filter((_, i) => {
-    const origin = origins[i];
-    if (origin === undefined) return true;
-    return !(bypassAll || bypassCaps.includes(origin));
-  });
+  // one always applies.
+  return readFilterRestrictions(
+    rowScopeRestrictions(agg, ctx.aggregates, { ignoring: { bypassAll, bypassCaps } }),
+  ).map((r) => r.predicate);
 }
 
 /** The EF twin of {@link aggregationCapabilityFilters}: the
