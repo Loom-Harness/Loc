@@ -197,7 +197,7 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //   hatch-wrapper  each backend's hand-written-handler wrapper
 //               (`HATCH_READERS`) must read `handlerHatch(…)`: the wrapper's
 //               steps, its `(request, ctx)` call and its context surface are
-//               the plan's, not a backend's own.  Node, Python and .NET so far; the
+//               the plan's, not a backend's own.  Node, Python, .NET and Java so far; the
 //               other backends join as they render the wrapper.
 //
 // READERS.  The two facts above are also checked from the other side: each
@@ -361,6 +361,7 @@ const HATCH_READERS: readonly string[] = [
   "src/platform/hono/shared/explicit-handlers-builder.ts",
   "src/generator/python/explicit-handlers-emit.ts",
   "src/generator/dotnet/explicit-handlers-emit.ts",
+  "src/generator/java/explicit-handlers-emit.ts",
 ];
 
 /** The shared statement spine: the one place that places a created
