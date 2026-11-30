@@ -238,8 +238,11 @@ function tenantOwnedReferenceUses(ctx: BoundedContextIR, nonRelational: boolean)
 
 /** Where each backend construct is used, per hosted context. */
 export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetector>> = {
+  // An event-sourced aggregate's precondition is a language error
+  // (`loom.save-precondition-event-sourced`), not a target gap.
   "member:precondition@save": (ctx) =>
     ctx.aggregates.flatMap((agg) => {
+      if (aggregateIsEventSourced(agg)) return [];
       const first = [
         ...savePreconditionsOf(agg, "update"),
         ...savePreconditionsOf(agg, "delete"),

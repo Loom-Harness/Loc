@@ -9,5 +9,5 @@
 export const PERSISTED_NAME = "persisted";
 
 /** The error a save-time precondition answers when it names none: the stdlib
- *  `StaleWrite` (409 by default, overridable with `httpStatus`). */
-export const SAVE_PRECONDITION_DEFAULT_ERROR = "StaleWrite";
+ *  `ConcurrencyConflict` (409 by default, overridable with `httpStatus`). */
+export const SAVE_PRECONDITION_DEFAULT_ERROR = "ConcurrencyConflict";
