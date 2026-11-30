@@ -995,6 +995,7 @@ function emitProjectFromContexts(
       { classes: resourceEmission.classes, pkg: pkgFor("resource-client") },
       pkgFor("domain-service"),
       (a) => pkgFor("service", a),
+      system ? { deployable: system.deployable, sys: system.sys } : undefined,
     )) {
       place(f.name, "workflow-service", f.content);
     }

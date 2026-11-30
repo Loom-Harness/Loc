@@ -205,12 +205,16 @@ describe("java — explicit route actions: path/query params vs the action's own
 });
 
 describe("java — extern handler param vs the injected port field", () => {
-  it("the generated handler renames the param; port and impl keep the .ddd name", async () => {
+  it("a param named like the port field is a member of the request, so nothing shadows it", async () => {
     const h = await file("ChargeHandler.java");
-    expect(h).toContain("public int handle(int chargePort_) {");
-    expect(h).toContain("return chargePort.handle(chargePort_);");
-    expect(await file("ChargePort.java")).toContain("int handle(int chargePort);");
-    expect(await file("ChargeHandlerImpl.java")).toContain("public int handle(int chargePort) {");
+    expect(h).toContain("public int handle(ChargeInput request) {");
+    expect(h).toContain("return chargePort.handle(request, ctx);");
+    expect(await file("ChargeInput.java")).toContain(
+      "public record ChargeInput(int chargePort) {}",
+    );
+    expect(await file("ChargePort.java")).toContain(
+      "int handle(ChargeInput request, ChargeCtx ctx);",
+    );
   });
 });
 

@@ -39,6 +39,7 @@
 
 import { carriesFieldMask } from "../../ir/enrich/mask-taint.js";
 import { dispatchedRecord } from "../../ir/plan/command-bus.js";
+import { type HandlerHatch, type HatchHost, handlerHatch } from "../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
   handlerNeedsCurrentUser,
@@ -126,6 +127,16 @@ import {
   workflowBodyDerefNames,
 } from "./emit/workflow.js";
 import { JAVA_INSTANCE_READS_FIELD, javaInstanceReadsClass } from "./emit/workflow-instances.js";
+import {
+  externDomainImports,
+  javaHatchCtxName,
+  javaHatchReposName,
+  javaHatchRequestType,
+  renderHatchCtx,
+  renderHatchHandlerClass,
+  renderHatchInput,
+  renderHatchRepositories,
+} from "./hatch-wrapper.js";
 import { isMangled, javaLocals, localOf, movedLocalOrUndefined } from "./java-ident.js";
 import { javaIdRef } from "./java-symbols.js";
 import { type JavaRenderContext, renderJavaExpr, renderJavaType } from "./render-expr.js";
@@ -207,96 +218,22 @@ function handlerRenderCtx(
 
 // --- Extern handler (bodyless) — port + scaffold-once impl bean -------------
 // An `extern` handler has no DSL body: the generated `<Name>Handler` @Service
-// still exists (the controller injects + calls it unchanged), but delegates to
-// a `<Name>Port` the user's scaffold-once `<Name>HandlerImpl` @Service supplies
+// (`./hatch-wrapper.ts`, from the plan fact `handlerHatch`) runs the gates, the
+// unit of work, the commit and the events, and calls a `<Name>Port` as
+// `handle(request, ctx)` — the port the user's scaffold-once `<Name>HandlerImpl` @Service supplies
 // — Spring auto-wires the impl by type (idiomatic DI, no explicit registration).
 // The `<Name>Port` method + `<Name>HandlerImpl` @Override make a signature
 // mismatch a COMPILE error after a regenerate; a missing impl is caught at
 // startup; an unimplemented stub throws loudly at call time.
 
-/** The wildcard domain imports every extern-handler file needs (params /
- *  returns resolve through the domain packages). */
-const externDomainImports = (basePkg: string): string[] => [
-  `import ${basePkg}.domain.common.*;`,
-  `import ${basePkg}.domain.enums.*;`,
-  `import ${basePkg}.domain.ids.*;`,
-  `import ${basePkg}.domain.valueobjects.*;`,
-];
-
-/** The `<retType> handle(<params>)` signature shared by the port, the handler,
- *  and the impl. */
-function externHandleSig(
+/** The `<Name>Port` interface the user impl satisfies (regenerated each run). */
+function renderExternPort(
   h: Handler,
-  /** Collision-renamed param locals (`javaLocals`) — the generated handler's
-   *  own; the port / impl pass none and keep the `.ddd` names (keyword-escaped
-   *  through `jid`, as every name is). */
-  locals?: ReadonlyMap<string, string>,
-): { ret: string; params: string; argNames: string } {
-  const name = (n: string): string => (locals ? localOf(locals, n) : DOMAIN_NAMES.java.binding(n));
-  return {
-    ret: h.returnType ? renderJavaType(h.returnType) : "void",
-    params: h.params.map((p) => `${renderJavaType(p.type)} ${name(p.name)}`).join(", "),
-    argNames: h.params.map((p) => name(p.name)).join(", "),
-  };
-}
-
-/** The generated `<Name>Handler` @Service for an extern handler: injects the
- *  port and delegates.  Return type keys off `returnType` (extern has no
- *  lowered `returnValue`). */
-function renderExternHandlerClass(
-  h: Handler,
-  kind: "command" | "query",
+  hatch: HandlerHatch,
   basePkg: string,
   appPkg: string,
 ): string {
-  const handlerName = `${h.name}Handler`;
-  const portName = `${h.name}Port`;
-  const field = DOMAIN_NAMES.java.stem(portName);
-  // `handle(...)`'s params share the method with the injected port field it
-  // delegates through — a param named `chargePort` shadowed it
-  // (`chargePort.handle(chargePort)` on an `int`).  Only a colliding param
-  // moves; the port / impl signatures keep the (`jid`-escaped) `.ddd` names.
-  const locals = javaLocals(
-    h.params.map((p) => p.name),
-    new Set([field, portName]),
-  );
-  const { ret, params, argNames } = externHandleSig(h, locals);
-  // A command handler is one transaction (`bodyIsolation`); a
-  // query handler reads in a read-only one.
-  const tx = bodyIsolation(handlerScope(h, kind)).holdsTransaction
-    ? "@Transactional"
-    : "@Transactional(readOnly = true)";
-  const call = h.returnType
-    ? `return ${field}.handle(${argNames});`
-    : `${field}.handle(${argNames});`;
-  return lines(
-    `package ${appPkg};`,
-    ``,
-    ...externDomainImports(basePkg),
-    ``,
-    `import org.springframework.stereotype.Service;`,
-    `import org.springframework.transaction.annotation.Transactional;`,
-    ``,
-    `@Service`,
-    tx,
-    `public class ${handlerName} {`,
-    `    private final ${portName} ${field};`,
-    ``,
-    `    public ${handlerName}(${portName} ${field}) {`,
-    `        this.${field} = ${field};`,
-    `    }`,
-    ``,
-    `    public ${ret} handle(${params}) {`,
-    `        ${call}`,
-    `    }`,
-    `}`,
-    ``,
-  );
-}
-
-/** The `<Name>Port` interface the user impl satisfies (regenerated each run). */
-function renderExternPort(h: Handler, basePkg: string, appPkg: string): string {
-  const { ret, params } = externHandleSig(h);
+  const ret = h.returnType ? renderJavaType(h.returnType) : "void";
   return lines(
     `package ${appPkg};`,
     ``,
@@ -307,7 +244,7 @@ function renderExternPort(h: Handler, basePkg: string, appPkg: string): string {
     ` *  \`${h.name}HandlerImpl\` (yours; regeneration never overwrites it).`,
     ` *  ${HOOK_CONTRACT_NOTE} */`,
     `public interface ${h.name}Port {`,
-    `    ${ret} handle(${params});`,
+    `    ${ret} handle(${javaHatchRequestType(h, hatch)} request, ${javaHatchCtxName(h)} ctx);`,
     `}`,
     ``,
   );
@@ -317,16 +254,19 @@ function renderExternPort(h: Handler, basePkg: string, appPkg: string): string {
  *  1 → the CLI writer preserves it).  Throws `NotImplementedException` (answered 501) until filled in. */
 function renderExternImpl(
   h: Handler,
+  hatch: HandlerHatch,
   kind: "commandHandler" | "queryHandler",
   basePkg: string,
   appPkg: string,
 ): string {
-  const { ret, params } = externHandleSig(h);
+  const ret = h.returnType ? renderJavaType(h.returnType) : "void";
   const msg = `extern ${kind} '${h.name}' is not implemented — fill in ${h.name}HandlerImpl.java`;
   return lines(
     `// This file is yours: it is written only when it is missing, and`,
     `// regeneration never overwrites it, so your implementation survives.`,
-    `// Replace the \`throw\` with the extern handler's real logic.`,
+    `// Replace the \`throw\` with the extern handler's real logic.  \`ctx\` is what the`,
+    `// generated wrapper gives it: the context's repositories inside the handler's`,
+    `// unit of work, \`emit\` for its events${hatch.ctx.principal ? ", and the caller" : ""}.`,
     `package ${appPkg};`,
     ``,
     ...externDomainImports(basePkg),
@@ -336,7 +276,7 @@ function renderExternImpl(
     `@Service`,
     `public class ${h.name}HandlerImpl implements ${h.name}Port {`,
     `    @Override`,
-    `    public ${ret} handle(${params}) {`,
+    `    public ${ret} handle(${javaHatchRequestType(h, hatch)} request, ${javaHatchCtxName(h)} ctx) {`,
     `        throw new NotImplementedException(${JSON.stringify(msg)});`,
     `    }`,
     `}`,
@@ -772,21 +712,47 @@ export function emitExplicitHandlers(
   domainServicePkg?: string,
   /** The package each aggregate's `<Agg>Service` lands in. */
   servicePkgOf?: (agg: string) => string,
+  /** The hosting deployable: the hand-written handler's plan reads it to decide
+   *  whether the caller is on `ctx`. */
+  hatchHost?: HatchHost,
 ): { name: string; content: string }[] {
   const files: { name: string; content: string }[] = [];
   const pushHandler = (h: Handler, kind: "command" | "query"): void => {
     if (h.extern) {
-      // Extern: generated port + delegating @Service handler + scaffold-once impl.
-      files.push({ name: `${h.name}Port.java`, content: renderExternPort(h, basePkg, appPkg) });
+      // Extern: the generated wrapper handler (`handlerHatch`), its port and
+      // context value, and the scaffold-once impl.
+      const hatch = handlerHatch(h, ctx, hatchHost)!;
+      files.push({
+        name: `${h.name}Port.java`,
+        content: renderExternPort(h, hatch, basePkg, appPkg),
+      });
       files.push({
         name: `${h.name}Handler.java`,
-        content: renderExternHandlerClass(h, kind, basePkg, appPkg),
+        content: renderHatchHandlerClass(
+          h,
+          hatch,
+          ctx,
+          basePkg,
+          appPkg,
+          handlerRenderCtx(h, ctx, resources?.classes),
+        ),
       });
+      files.push({
+        name: `${javaHatchCtxName(h)}.java`,
+        content: renderHatchCtx(h, hatch, appPkg),
+      });
+      files.push({
+        name: `${javaHatchReposName(h)}.java`,
+        content: renderHatchRepositories(h, hatch, appPkg),
+      });
+      const input = renderHatchInput(h, hatch, flatHandlerParams(h, ctx), basePkg, appPkg);
+      if (input) files.push({ name: `${javaHatchRequestType(h, hatch)}.java`, content: input });
       files.push({
         name: `${h.name}HandlerImpl.java`,
         content: hatchStub(
           renderExternImpl(
             h,
+            hatch,
             kind === "command" ? "commandHandler" : "queryHandler",
             basePkg,
             appPkg,
@@ -842,7 +808,6 @@ export function emitExplicitHandlers(
  *  with the record it takes.  A `T or E` handler's dispatch answers the same
  *  result the handler does. */
 function javaDispatchRecord(h: Handler, ctx: EnrichedBoundedContextIR): PayloadIR | undefined {
-  if (h.extern) return undefined;
   if (h.returnType && pagedReturn(h.returnType)) return undefined;
   const entry = dispatchedRecord(ctx, h.name);
   return entry ? ctx.payloads.find((p) => p.name === entry.record) : undefined;
@@ -911,7 +876,10 @@ function javaDispatchFiles(
     ...entries.map(({ h }) => `        this.${field(h)} = ${field(h)};`),
     `    }`,
     ...entries.flatMap(({ h, rec, ret }) => {
-      const args = rec.fields.map((f) => `record.${DOMAIN_NAMES.java.binding(f.name)}()`);
+      // A hand-written handler takes the record itself.
+      const args = h.extern
+        ? ["record"]
+        : rec.fields.map((f) => `record.${DOMAIN_NAMES.java.binding(f.name)}()`);
       const call = `${field(h)}.handle(${args.join(", ")})`;
       return [
         ``,
@@ -1298,11 +1266,12 @@ export function emitExplicitRouteController(
     // materialise a value object from a URL segment that isn't even in the path.
     // A `command`/`query` record param FLATTENS into its request fields (the
     // body record + call args carry the flat fields, identical to a
-    // hand-written flat-param form); an extern handler keeps its raw
-    // params (its impl owns the signature).  Then split on the route `{token}`s.
+    // hand-written flat-param form), an extern handler included (its impl
+    // receives the request built from the same fields).  Then split on the
+    // route `{token}`s.
     // On a bodyless method (GET / DELETE) the unbound params ride the query
     // string instead (`routedParamSource`), each a `@RequestParam`.
-    const effParams = h.extern ? h.params : flatHandlerParams(h, ctx);
+    const effParams = flatHandlerParams(h, ctx);
     const source = (p: ParamIR) => routedParamSource(p.name, r, false);
     const pathParams = effParams.filter((p) => source(p) !== "body");
     const bodyParams = effParams.filter((p) => source(p) === "body");
@@ -1358,7 +1327,11 @@ export function emitExplicitRouteController(
     const handleArgs = effParams
       .map((p) => pathArg.get(p.name)?.callArg ?? `body.${DOMAIN_NAMES.java.prop(p.name)}()`)
       .join(", ");
-    const callArgs = dispatched ? `new ${dispatched.name}(${handleArgs})` : handleArgs;
+    const callArgs = dispatched
+      ? `new ${dispatched.name}(${handleArgs})`
+      : h.extern
+        ? `new ${javaHatchRequestType(h, handlerHatch(h, ctx, undefined)!)}(${handleArgs})`
+        : handleArgs;
     const handle = dispatched ? javaDispatchMethod(dispatched.name) : "handle";
     // A query always returns; a command returns only with an explicit type.  A
     // scaffolded read declares `<Agg>Response` — normalise to the entity the
