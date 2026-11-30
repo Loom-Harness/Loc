@@ -235,6 +235,26 @@ function payloadRecordFields(
   return p && p.kind === "payload" && !p.variants ? p.fields : undefined;
 }
 
+/** The name of the `payload` record `t` is, or `undefined` for any other type. */
+export function payloadTypeName(t: TypeIR): string | undefined {
+  return t.kind === "entity" && t.declKind === "payload" ? t.name : undefined;
+}
+
+/** Whether `t` names a record a form can group: a value object or a payload. */
+export function isGroupRecordType(t: TypeIR): boolean {
+  return t.kind === "valueobject" || payloadTypeName(t) !== undefined;
+}
+
+/** `t` with every payload record it names (through optional and array
+ *  wrappers) replaced by `replace(name)`; a name `replace` declines stays. */
+export function mapPayloadTypes(t: TypeIR, replace: (name: string) => TypeIR | undefined): TypeIR {
+  const name = payloadTypeName(t);
+  if (name !== undefined) return replace(name) ?? t;
+  if (t.kind === "optional") return { kind: "optional", inner: mapPayloadTypes(t.inner, replace) };
+  if (t.kind === "array") return { kind: "array", element: mapPayloadTypes(t.element, replace) };
+  return t;
+}
+
 /** The record a type groups as a nested field group, if any. */
 function groupRecordOf(
   t: TypeIR,

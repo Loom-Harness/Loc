@@ -504,8 +504,9 @@ function prepareFormFields(
   createInput = false,
 ): PreparedForm {
   const aggregatesByNameMut = new Map(ctx.aggregatesByName);
-  const idTargets = idTargetsInFields(fieldsForHelpers, home, aggregatesByNameMut);
-  const useController = needsController(fieldsForHelpers, home, aggregatesByNameMut);
+  const payloadFields = ctx.model.formSpecEnv(home).payloadFields;
+  const idTargets = idTargetsInFields(fieldsForHelpers, home, aggregatesByNameMut, payloadFields);
+  const useController = needsController(fieldsForHelpers, home, aggregatesByNameMut, payloadFields);
   // A `this.<field>` op-param default seeds as `<seedRecordVar>.<field>` only
   // when the caller passes a record var in scope at the seed site (op forms on
   // record-threading packs); otherwise it falls back to the type-zero seed.
@@ -516,6 +517,7 @@ function prepareFormFields(
       home,
       { recordVar: seedRecordVar },
       createInput ? clientSeedsJs(ctx, home, fieldsForHelpers) : undefined,
+      payloadFields,
     );
   const fieldVMs = fields.map((f) =>
     prepareFormFieldVM(
@@ -1019,7 +1021,7 @@ function emitFormOfOperation(
     testidNamespace,
     seedRecordVar,
     (name) => paramLabelOwner(agg, name),
-    formSeedTs(spec, home, { recordVar: seedRecordVar }),
+    formSeedTs(spec, home, { recordVar: seedRecordVar }, ctx.model.formSpecEnv(home).payloadFields),
   );
   const opLabel = opModelText(ctx, home, agg.name, op.name);
   addImport(
