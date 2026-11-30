@@ -27,6 +27,7 @@ import {
   emitObjectWithRefines,
   emitValueObjectSchema,
   isOptionalRequest,
+  NO_RECORD_SCHEMAS,
   zodForRequest,
   zodForResponseInner,
 } from "../_frontend/zod-schemas.js";
@@ -101,7 +102,7 @@ export function buildSvelteApiModule(
         `Create${agg.name}Request`,
         requiredFields.map((f) => ({
           name: f.name,
-          base: zodForRequest(f.type),
+          base: zodForRequest(f.type, NO_RECORD_SCHEMAS),
           optional: isOptionalRequest(f.type),
         })),
         createInvariants,
@@ -138,8 +139,8 @@ export function buildSvelteApiModule(
           name: p.name,
           optional: optional.has(p.name) || isOptionalRequest(p.type),
           base: optional.has(p.name)
-            ? `${zodForRequest(p.type)}.optional()`
-            : zodForRequest(p.type),
+            ? `${zodForRequest(p.type, NO_RECORD_SCHEMAS)}.optional()`
+            : zodForRequest(p.type, NO_RECORD_SCHEMAS),
         })),
         (op.invariants ?? []).map((inv) => ({ ...inv, source: "" })),
         new Set(body.map((p) => p.name)),
@@ -159,7 +160,7 @@ export function buildSvelteApiModule(
     if (find.name === "all" && !pagedReturn(find.returnType)) continue;
     lines.push(`export const ${upperFirst(find.name)}Query = z.object({`);
     for (const p of find.params) {
-      lines.push(`  ${p.name}: ${zodForRequest(p.type)},`);
+      lines.push(`  ${p.name}: ${zodForRequest(p.type, NO_RECORD_SCHEMAS)},`);
     }
     // A paged find gains 1-based page/pageSize + server-side sort/dir controls;
     // sort/dir are plain strings (the repository whitelists the column).

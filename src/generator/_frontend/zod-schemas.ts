@@ -285,12 +285,13 @@ function payloadSchemaName(t: TypeIR, isRecord: (name: string) => boolean): stri
   return name !== undefined && isRecord(name) ? `${name}Schema` : undefined;
 }
 
+/** For a module that declares no payload record's `<Name>Schema`: every
+ *  payload-typed member is `z.unknown()`. */
+export const NO_RECORD_SCHEMAS = (_name: string): boolean => false;
+
 /** The request schema of `t`.  `isRecord` names the `payload` records whose
  *  `<Name>Schema` the module declares; any other record stays `z.unknown()`. */
-export function zodForRequest(
-  t: TypeIR,
-  isRecord: (name: string) => boolean = () => false,
-): string {
+export function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
   const info = wireTypeInfo(t, "request");
   if (info.isNullable) {
     const inner = peelNullable(t);
