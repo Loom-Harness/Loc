@@ -1,4 +1,5 @@
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
@@ -26,7 +27,6 @@ import { contextEventRowClassName } from "./py-columns.js";
 import { PY, pyIdType, pyVoOrEnum } from "./py-symbols.js";
 import { renderPyExpr } from "./render-expr.js";
 import {
-  aggHasFieldMask,
   aggRef,
   aggregateRetrievals,
   allFindOf,
@@ -289,7 +289,7 @@ export function buildPyEventSourcedRepositoryFile(
     // its saving shape; only the relational builder emitted it.  The shared
     // helper projects through `to_wire`, which `toWireStub` above emits, so an
     // event-sourced aggregate needs nothing shape-specific either.
-    ...(aggHasFieldMask(agg) ? [toWireMaskedMethod(agg, ctx.payloads)] : []),
+    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx.payloads)] : []),
   );
 
   return lines(

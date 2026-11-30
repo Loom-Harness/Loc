@@ -28,6 +28,7 @@
 // This is the read-side analogue the visibility proposal promised.
 // ---------------------------------------------------------------------------
 
+import { instanceLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import { observableWorkflows } from "../../../ir/plan/index.js";
 import type { EnrichedBoundedContextIR, WorkflowIR } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
@@ -149,7 +150,7 @@ function renderInstanceActions(
   // on BOTH actions, mirroring the projection controller's gate.  `current_user`
   // is bound only when the predicate reads it: an unused binding fails
   // `mix compile --warnings-as-errors`.
-  const gate = wf.instanceReadGate;
+  const gate = ladderPredicates(instanceLadder(wf))[0];
   const effGate = effectiveGate(gate);
   const gateExpr = effGate ? renderExpr(effGate, { thisName: "record", contextModule }) : null;
   const cuBind =

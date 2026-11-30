@@ -5,6 +5,7 @@ import {
 } from "../../../ir/enrich/version-check.js";
 import { createInputFields } from "../../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
@@ -252,7 +253,7 @@ export function renderJavaController(
   const gatedFinds = [
     ...declaredFinds(repo).filter((f) => !f.synthesized && f.requires),
     ...(listReadGated ? [listReadGated] : []),
-    ...(historyFind?.requires ? [historyFind] : []),
+    ...(historyFind && ladderPredicates(findLadder(historyFind))[0] ? [historyFind] : []),
   ];
   const anyFindGate = gatedFinds.length > 0;
   const anyFindGateUsesUser = gatedFinds.some((f) => exprUsesCurrentUser(f.requires));
@@ -295,7 +296,9 @@ export function renderJavaController(
       `    public CanResponse can${upperFirst(op.name)}${agg.name}(@PathVariable ${idJava} id) {`,
       // The by-id read's own gate refuses first (403), exactly as `GET /{id}`
       // does; the service then runs the operation's gate ladder (ir/plan/gate-ladder.ts).
-      ...(readGateFind?.requires ? findGateLines(readGateFind) : []),
+      ...(readGateFind && ladderPredicates(findLadder(readGateFind))[0]
+        ? findGateLines(readGateFind)
+        : []),
       `        return new CanResponse(service.can${upperFirst(op.name)}(new ${idClass}(id)));`,
       `    }`,
       ``,
@@ -495,7 +498,9 @@ export function renderJavaController(
           // this read, BEFORE the load (403 for an existing and a missing id
           // alike).  The same gate sits on the list read `all`, so its imports
           // and the principal accessor are wired above.
-          ...(getByIdEntry.find?.requires ? findGateLines(getByIdEntry.find) : []),
+          ...(getByIdEntry.find && ladderPredicates(findLadder(getByIdEntry.find))[0]
+            ? findGateLines(getByIdEntry.find)
+            : []),
           // RS-27 — the service THROWS AggregateNotFoundException on a miss (it
           // never returns null), so the `@RestControllerAdvice` renders the RFC-9457
           // envelope with the `"<Agg> <id> not found"` detail.  Answering

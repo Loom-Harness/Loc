@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../diagnostics/messages.js";
+import { findLadder, ladderPredicates, projectionLadder } from "../../ir/plan/gate-ladder.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -40,7 +41,7 @@ import {
 import { canonicalCreate, canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../ir/util/denial-detail.js";
 import { hostStatefulComponents } from "../../ir/util/heex-component-host-state.js";
-import { lifecycleGates, lifecycleGatesUseCurrentUser } from "../../ir/util/op-gates.js";
+import { lifecycleGatesUseCurrentUser } from "../../ir/util/op-gates.js";
 import {
   classifyPage,
   type PageNameCtx,
@@ -82,6 +83,7 @@ import {
   walkBodyToHeex,
 } from "./heex-walker.js";
 import { chromeExpr, heexI18nEnabled, pgettextCall } from "./i18n.js";
+import { createIsGuarded, destroyIsGuarded } from "./lifecycle-seam.js";
 import { buildPlaywrightPageObject, pageObjectPathFor } from "./page-objects-emit.js";
 import { exprUsesBind, REALTIME_TOPIC, renderMessageExprElixir } from "./realtime-liveview.js";
 import { renderExpr as renderDomainExpr } from "./render-expr.js";
@@ -268,14 +270,15 @@ export function emitLiveViewPages(args: {
     }
     for (const proj of ctx.projections ?? []) {
       if (!isFrontendReadableProjection(proj)) continue;
+      const projGate = ladderPredicates(projectionLadder(proj))[0];
       projectionReads.set(proj.name, {
         module: `${ctxModule}.QueryProjections.${upperFirst(proj.name)}`,
         // The read-side `requires` gate, rendered exactly as the
         // `QueryProjectionsController` action renders it (same expression, same
         // `current_user` local).  Without it the LiveView would serve rows the
         // HTTP route 403s — the same read, authorized on one seam only.
-        gate: proj.query?.requires
-          ? renderDomainExpr(proj.query.requires, {
+        gate: projGate
+          ? renderDomainExpr(projGate, {
               thisName: "record",
               contextModule: ctxModule,
             })
@@ -327,6 +330,7 @@ export function emitLiveViewPages(args: {
       // have one).
       if (aggregateServesHistoryRoute(ctx, agg)) {
         const find = vanillaHistoryFind(ctx, agg)!;
+        const historyGate = ladderPredicates(findLadder(find))[0];
         historyReads.set(agg.name, {
           ctxModule,
           historyModule: `${appModule}.Audit.History`,
@@ -334,13 +338,13 @@ export function emitLiveViewPages(args: {
           targetType: upperFirst(agg.name),
           getFn: `get_${snake(agg.name)}`,
           principal: aggregateUsesPrincipalContextFilter(agg),
-          gate: find.requires
-            ? renderDomainExpr(find.requires, {
+          gate: historyGate
+            ? renderDomainExpr(historyGate, {
                 thisName: "record",
                 contextModule: ctxModule,
               })
             : null,
-          gateUsesUser: !!find.requires && exprUsesCurrentUser(find.requires),
+          gateUsesUser: !!historyGate && exprUsesCurrentUser(historyGate),
           mapperName: vanillaHistoryMapperName(agg),
           // `principalSource: "param"` — a LiveView is its own process, so the
           // controller's ambient `Process.get(:current_principal)` is nil here.
@@ -835,8 +839,7 @@ function buildActionHandlers(
     // would leave it wide open — and the principal has to come from
     // `socket.assigns`, since the LiveView runs in its own process and cannot
     // see the HTTP request's ambient one.
-    const destroyGated =
-      b.byId && lifecycleGates(canonicalDestroy(aggregatesByName.get(b.agg))).length > 0;
+    const destroyGated = b.byId && destroyIsGuarded(aggregatesByName.get(b.agg));
     const destroyUsesUser =
       destroyGated && lifecycleGatesUseCurrentUser(canonicalDestroy(aggregatesByName.get(b.agg)));
     // A `requires currentUser.…` / `currentUser`-reading operation gets a
@@ -2533,7 +2536,7 @@ function renderCreateEventClauses(
   // validates the command, not a state row): a refusal becomes an error flash
   // and the form stays on screen.
   const eventSourced = createAgg?.persistedAs === "eventLog";
-  const gated = lifecycleGates(canonicalCreate(createAgg)).length > 0;
+  const gated = createIsGuarded(createAgg);
   // A principal-valued lifecycle stamp (`auditable`'s `createdBy := currentUser`)
   // is filled at the WRITE seam from the actor the caller threads, and
   // `create_<agg>` carries the trailing actor arg whenever a stamp reads it —

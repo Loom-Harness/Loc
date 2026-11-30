@@ -738,7 +738,7 @@ const METHOD_BODY_ROWS: Pick<
 /** The table for a static-bundle backend: it renders no ui framework. */
 const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerdict>> = {
   "stmt:requires@event-sourced-create": ES_CREATE_REQUIRES_REFUSED,
-  // No workflow emitter renders a step or a send to the command bus yet.
+  // Node overrides this row; the other backends of this table render no step or send yet.
   "stmt:send@workflow-body": refused("workflow-send-unrendered"),
   // No persistence adapter renders the guarded UPDATE / DELETE yet.
   "member:precondition@save": refused("save-precondition-unrendered"),
@@ -756,6 +756,8 @@ const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerd
 const NODE_BACKEND: TargetCapabilityTable = {
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
+    // The workflow emitter dispatches a sent record and commits each step.
+    "stmt:send@workflow-body": SUPPORTED,
     // Both persistence adapters guard the UPDATE / DELETE of a relational or
     // embedded row; a document or event-stream aggregate stays refused through
     // `member:precondition@unrendered-shape`.

@@ -4,6 +4,7 @@
 // -------------------------------------------------------------------------
 
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   EnrichedAggregateIR,
@@ -34,7 +35,7 @@ import {
   pagedReturnType,
 } from "../repository-document-builder.js";
 import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
-import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
+import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { inRowTenant } from "../row-tenant.js";
 import {
   applySavedVersion,
@@ -294,7 +295,7 @@ export function renderMikroDocumentRepository(
     // the crash-shaped failure of the one feature whose quiet failure is a leak.
     // Invisible until `field-mask` got its first runtime caller (#2468).
     // Mask-free aggregates emit nothing here and stay byte-identical.
-    ...(aggHasFieldMask(agg) ? ["", toWireMaskedMethod(agg, ctx.payloads)] : []),
+    ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx.payloads)] : []),
     `}`,
     "",
     // Document (de)serialisers — module-level so they recurse into contained

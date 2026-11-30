@@ -27,6 +27,7 @@
 // slugs ⇒ no route collision).  Every backend emits query-time projections.
 // ---------------------------------------------------------------------------
 
+import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
 import { hasIgnoring } from "../../../ir/plan/row-scope.js";
 import type {
@@ -965,7 +966,7 @@ function renderQueryProjectionAction(
   // before the query runs when the `currentUser`-only predicate fails — the
   // read-side analogue of the aggregate read gate.  Ungated projections stay
   // byte-identical.
-  const projGate = effectiveGate(proj.query?.requires);
+  const projGate = effectiveGate(ladderPredicates(projectionLadder(proj))[0]);
   const gate = projGate
     ? renderExpr(projGate, {
         thisName: "record",

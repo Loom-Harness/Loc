@@ -13,7 +13,6 @@
 // byte-identical to the other backends.
 // ---------------------------------------------------------------------------
 
-import { carriesFieldMask } from "../../../ir/enrich/mask-taint.js";
 import {
   destroyVersionCheck,
   operationVersionCheck,
@@ -22,7 +21,9 @@ import {
 import { createInputFields } from "../../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import { createRequestFields } from "../../../ir/plan/create-request.js";
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import { readLadder, readLadderGates, routedPolymorphicRead } from "../../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
@@ -41,17 +42,9 @@ import {
   relativeOpPath,
   servedOperations,
 } from "../../../ir/util/api-surface.js";
-import {
-  canonicalCreate,
-  canonicalDestroy,
-  emitsRestCreate as sharedEmitsRestCreate,
-} from "../../../ir/util/canonical-lifecycle.js";
+import { emitsRestCreate as sharedEmitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { isMergePatchUpdate, mergePatchFields } from "../../../ir/util/merge-patch.js";
-import {
-  createBodyStatements,
-  isPermissionQueryOp,
-  lifecycleGates,
-} from "../../../ir/util/op-gates.js";
+import { createBodyStatements, isPermissionQueryOp } from "../../../ir/util/op-gates.js";
 import { requiredClaimStamps } from "../../../ir/util/principal-stamp.js";
 import { byIdRouteFind, listReadFind } from "../../../ir/util/read-gates.js";
 import { elixirOpAction, snake, upperFirst } from "../../../util/naming.js";
@@ -62,6 +55,7 @@ import { renderPhoenixDomainOperation, renderPhoenixLogCall } from "../../_obs/r
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import type { ApiRoute } from "../api-emit.js";
 import { opUsesCurrentUser } from "../domain/predicates.js";
+import { createIsGuarded, destroyIsGuarded } from "../lifecycle-seam.js";
 import { renderExpr as renderElixirExpr } from "../render-expr.js";
 import { exCode, exSentence, exStatus, exTitle, strictIngressFields } from "../wire-policy-ex.js";
 import { auditRecordCall, createAuditMeta, destroyAuditMeta } from "./audit-emit.js";
@@ -407,7 +401,9 @@ function renderController(
   // A `mask unless` aggregate emits a redacting `serialize/1` (responses) plus an
   // unmasked `serialize_unmasked/1`; audit before/after snapshots must record the
   // REAL value, so they project through the unmasked one (authorization.md §5).
-  const auditSerialize = carriesFieldMask(agg) ? "serialize_unmasked(record)" : "serialize(record)";
+  const auditSerialize = aggregateWireMasked(agg)
+    ? "serialize_unmasked(record)"
+    : "serialize(record)";
 
   // Reference collections (`X id[]` → `many_to_many`) are projected to id arrays
   // in the wire response: each loaded relationship is mapped to its members'
@@ -454,7 +450,7 @@ function renderController(
     ? `${PAGE_CALL_ARGS.join(", ")}, current_user`
     : `${PAGE_CALL_ARGS.join(", ")}, Map.get(params, "sort", "id"), Map.get(params, "dir", "asc")${listPrincipal ? ", current_user" : ""}`;
   // The LIST read's authorization gate — 403 before the query.
-  const indexGate = effectiveGate(listAllFind?.requires);
+  const indexGate = effectiveGate(ladderPredicates(findLadder(listAllFind))[0]);
   const indexGateUsesUser = !!indexGate && exprUsesCurrentUser(indexGate);
   // `current_user` may already be bound by `cuBind` (principal-scoped reads);
   // bind it here only when the gate is the sole reason it's needed.
@@ -480,7 +476,7 @@ ${pagingElseArm(`${appModule}Web.ProblemDetails`, "    ")}
   // The base's own gate, when it declares one, is checked first.
   const polyGates = readOnly
     ? readLadderGates(readLadder(agg, ctx)).map((g) => ({
-        expr: g.find.requires,
+        expr: ladderPredicates(findLadder(g.find))[0],
         name: g.find.name,
       }))
     : [];
@@ -541,7 +537,7 @@ ${cuBind}${indexCuBind}${indexBody}
   const byIdFind = byIdRouteFind(
     (ctx.repositories ?? []).find((r) => r.aggregateName === agg.name),
   );
-  const showGate = effectiveGate(byIdFind?.requires);
+  const showGate = effectiveGate(ladderPredicates(findLadder(byIdFind))[0]);
   const showCuBind =
     showGate && exprUsesCurrentUser(showGate) && !principal
       ? "    current_user = Map.get(conn.assigns, :current_user)\n"
@@ -630,10 +626,8 @@ ${cuBind}${showBody}
   // missing-claim guard can, since the repository answers with the same tuple.
   // Without the arm the tuple falls through the `case` and raises, turning the
   // refusal back into the 500 it exists to replace.
-  const createGated =
-    lifecycleGates(canonicalCreate(agg)).length > 0 ||
-    requiredClaimStamps(agg, "create").length > 0;
-  const destroyGated = lifecycleGates(canonicalDestroy(agg)).length > 0;
+  const createGated = createIsGuarded(agg) || requiredClaimStamps(agg, "create").length > 0;
+  const destroyGated = destroyIsGuarded(agg);
   const createCuBind =
     stampPrincipal || defaultUsesPrincipal || createGated
       ? `    current_user = Map.get(conn.assigns, :current_user)\n${createParamDefaults}`

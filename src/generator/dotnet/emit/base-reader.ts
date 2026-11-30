@@ -1,4 +1,5 @@
 import { type PolymorphicRead, polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import { polymorphicReadOperations, readLadder, readLadderGates } from "../../../ir/plan/index.js";
 import {
   type AggregateIR,
@@ -234,13 +235,14 @@ export function renderBaseController(
   const gateUsesUser = gates.some((g) => findGateUsesCurrentUser(g.find));
   const gateUsings = new Set<string>();
   if (gateUsesUser) gateUsings.add(`${ns}.Auth`);
-  for (const g of gates) collectCsExprUsings(g.find.requires, gateUsings, ns);
+  for (const g of gates)
+    collectCsExprUsings(ladderPredicates(findLadder(g.find))[0], gateUsings, ns);
   gateUsings.delete(`${ns}.Domain.Common`);
   const gateLines = [
     ...(gateUsesUser ? ["        var currentUser = _currentUser.User;"] : []),
     ...gates.map(
       (g) =>
-        `        if (!(${renderCsGate(g.find.requires)})) throw new ${CS_NAME.ForbiddenException}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
+        `        if (!(${renderCsGate(ladderPredicates(findLadder(g.find))[0])})) throw new ${CS_NAME.ForbiddenException}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
     ),
   ];
   // Each route declares the 403 its derived operation answers.

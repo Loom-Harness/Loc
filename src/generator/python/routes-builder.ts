@@ -7,11 +7,15 @@ import { createInputFields } from "../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../ir/plan/cache.js";
 import {
   canOpLadder,
+  createLadder,
   destroyLadder,
+  findLadder,
   ladderGates,
+  ladderPredicates,
   operationLadder,
   probeUndecided,
 } from "../../ir/plan/gate-ladder.js";
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { hasSavePreconditions } from "../../ir/plan/save-preconditions.js";
 import {
@@ -55,7 +59,6 @@ import { partsChildrenFirst } from "../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../ir/util/denial-detail.js";
 import { isMergePatchUpdate, mergePatchFields } from "../../ir/util/merge-patch.js";
 import {
-  lifecycleGates,
   lifecycleGatesReadRow,
   lifecycleGatesUseCurrentUser,
   maskWritePresenceParam,
@@ -121,7 +124,7 @@ import { PY_NUMERIC } from "./numeric-codec.js";
 import { type PyResponseUnion, pyResponsesKwarg } from "./openapi-responses-py.js";
 import { PY, pyIdType, pyVoOrEnum } from "./py-symbols.js";
 import { renderPyExpr, renderPyNegatedGuard } from "./render-expr.js";
-import { aggHasFieldMask, emittableFinds } from "./repository-builder.js";
+import { emittableFinds } from "./repository-builder.js";
 import { deleteGuardParams } from "./save-precondition.js";
 import { hasStamp, type StampEvent, stampUsesUser } from "./stamp-call.js";
 import { pyConflictRaise, pyErrorVariantReturn } from "./wire-policy-py.js";
@@ -206,7 +209,7 @@ export function repoClassRef(name: string): string {
  *  non-mask projects stay byte-identical.  Internal (audit-snapshot) `to_wire`
  *  uses stay unmasked. */
 function wireResp(agg: EnrichedAggregateIR, varExpr: string): string {
-  return aggHasFieldMask(agg) ? `repo.to_wire_masked(${varExpr})` : `repo.to_wire(${varExpr})`;
+  return aggregateWireMasked(agg) ? `repo.to_wire_masked(${varExpr})` : `repo.to_wire(${varExpr})`;
 }
 
 export function buildPyRoutesFile(
@@ -906,7 +909,7 @@ function byIdRoute(
   // same gate sits on the list read `all`, so its `User` / `ForbiddenError`
   // imports are already in.
   const byIdFind = apiOp.find;
-  const gate = byIdFind?.requires;
+  const gate = ladderPredicates(findLadder(byIdFind))[0];
   const gateUsesUser = !!gate && exprUsesCurrentUser(gate);
   return lines(
     `@router.get("${relativeOpPath(apiOp)}", response_model=${agg.name}Response, operation_id="${camelId(opGetById(agg.name))}"${derivedResponsesKwarg(apiOp)})`,
@@ -964,8 +967,8 @@ function historyRoute(
     // capability filters use.  The mask blocks in the mapper keep the
     // non-raising getter: there, absence means "drop the entry".
     gateUsesUser ? `    current_user_ = ${H.require_current_user}()` : null,
-    find.requires
-      ? `    if ${renderPyNegatedGuard(find.requires, { thisName: "self", currentUserExpr: "current_user_" })}:\n        raise ${PY.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)})`
+    ladderPredicates(findLadder(find))[0]
+      ? `    if ${renderPyNegatedGuard(ladderPredicates(findLadder(find))[0], { thisName: "self", currentUserExpr: "current_user_" })}:\n        raise ${PY.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)})`
       : null,
     // (2) and (3) — the shared reader.
     `    return await ${pyHistoryReaderName(agg)}(repo, ${pyIdType(agg.name)}(id))`,
@@ -1153,7 +1156,9 @@ function lifecycleGate(
 ): string[] {
   // A create gate's parameters are the create-input fields the body carries
   // (`loom.lifecycle-guard-unreadable` admits no other).
-  return lifecycleGates(action).flatMap((g) => lifecycleGateStmt(g, thisName, paramExpr));
+  return ladderGates(createLadder(action), "requires").flatMap((g) =>
+    lifecycleGateStmt(g, thisName, paramExpr),
+  );
 }
 
 /** One lifecycle gate's refusal. */
@@ -1195,7 +1200,7 @@ function canOpRoute(
   readFind: FindIR | undefined,
 ): string {
   const pred = renderPyExpr(op.when as ExprIR, { thisName: "found" });
-  const readGate = readFind?.requires;
+  const readGate = ladderPredicates(findLadder(readFind))[0];
   // The probe's ladder (`canOpLadder`): a gate that reads an operation
   // parameter cannot be decided without a body, so the probe answers `False`
   // for it, after the load so a missing row is still 404.
@@ -1495,15 +1500,17 @@ function _findRoute(
   // A `requires` authorization gate (default-deny) runs before the query and
   // raises ForbiddenError (→ 403) when the predicate fails — the read-side twin
   // of a read `requires` gate.  It needs the principal bound when it reads currentUser.
-  const gateUsesUser = !!find.requires && exprUsesCurrentUser(find.requires);
+  const gateUsesUser =
+    !!ladderPredicates(findLadder(find))[0] &&
+    exprUsesCurrentUser(ladderPredicates(findLadder(find))[0]);
   const needsUser = usesUser || gateUsesUser;
   const userBind = needsUser ? PY_USER_BIND : null;
-  const gateLines: LinesPart = find.requires
+  const gateLines: LinesPart = ladderPredicates(findLadder(find))[0]
     ? [
         // renderPyNegatedGuard so a bare `.contains(...)` membership gate emits
         // `x not in y` rather than `not (x in y)` (ruff E713) — the same helper
         // the operation/workflow/projection `requires` guards use.
-        `    if ${renderPyNegatedGuard(find.requires)}:`,
+        `    if ${renderPyNegatedGuard(ladderPredicates(findLadder(find))[0])}:`,
         `        raise ${PY.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)})`,
       ]
     : null;

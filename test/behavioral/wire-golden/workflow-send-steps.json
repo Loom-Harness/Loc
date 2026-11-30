@@ -1,0 +1,685 @@
+{
+  "case": "workflow-send-steps",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/workflows/lone_then_fail",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/workflows/lone_then_fail",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 5,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 5,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/workflows/lone_fails",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/workflows/lone_fails",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 5,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/workflows/block_ok",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 12,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 5,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 4,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/workflows/block_fails",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/workflows/block_fails",
+        "status": 422,
+        "step": "pay",
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 12,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 5,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 4,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/workflows/tx_fails",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/workflows/tx_fails",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 12,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 5,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 4,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/workflows/tx_ok",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 17,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 6
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 5,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 4,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 2,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/workflows/doubled",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 25,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 7
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 5,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 4,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 2,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 8,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 6,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/workflows/undoable",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/workflows/undoable",
+        "status": 422,
+        "step": "boom",
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 25,
+        "id": "<volatile:key>",
+        "last": 1,
+        "name": "a",
+        "rowVersion": 13
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 25,
+        "id": "<volatile:key>",
+        "last": 1,
+        "name": "a",
+        "rowVersion": 13
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 1,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "b",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 5,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 4,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 2,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 8,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 10,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 20,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 9,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/accounts/{id}/credit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/accounts/{id}/debit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/accounts/{id}/set_last",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/accounts/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bal": 25,
+            "id": "<volatile:key>",
+            "last": 1,
+            "name": "a",
+            "rowVersion": 13
+          },
+          {
+            "bal": 1,
+            "id": "<volatile:key>",
+            "last": 0,
+            "name": "b",
+            "rowVersion": 2
+          },
+          {
+            "bal": 1,
+            "id": "<volatile:key>",
+            "last": 7,
+            "name": "c2",
+            "rowVersion": 5
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/entries",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/entries/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "n": 0,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/entries/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "DELETE",
+      "path": "/api/entries/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 37,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 40,
+      "method": "PATCH",
+      "path": "/api/accounts",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/accounts",
+        "instance": "/api/accounts",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/accounts",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/accounts/{id}/credit",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "n is required",
+            "pointer": "/n"
+          }
+        ],
+        "instance": "/api/accounts/{id}/credit",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

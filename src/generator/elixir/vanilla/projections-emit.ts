@@ -1,5 +1,6 @@
 import { foldFloorTerms, foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
 import { projectionTableName } from "../../../ir/enrich/storage-names.js";
+import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import type {
   EnrichedBoundedContextIR,
   EnumIR,
@@ -223,7 +224,7 @@ function renderProjectionActions(
   // projection action in `query-projections-emit.ts`.  A folded projection is a
   // table of rows a client can GET; being written by folds rather than queried
   // live says nothing about who may read it.  Ungated ⇒ byte-identical.
-  const projGate = effectiveGate(proj.query?.requires);
+  const projGate = effectiveGate(ladderPredicates(projectionLadder(proj))[0]);
   const gateExpr = projGate
     ? renderExpr(projGate, {
         thisName: "record",

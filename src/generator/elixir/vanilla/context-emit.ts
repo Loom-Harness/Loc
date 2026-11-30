@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import { declaredCreateParamNames } from "../../../ir/enrich/wire-projection.js";
+import { createLadder, ladderGates } from "../../../ir/plan/gate-ladder.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import {
   PAGED_DEFAULT_PAGE,
@@ -52,7 +53,7 @@ import { contextHasDispatcher } from "../dispatch-emit.js";
 import { opBodyStmtsDeep, opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
 import { renderReadingServiceContextFns } from "../domain-service-emit.js";
 import { elixirFindFacadeFn } from "../find-facade-name.js";
-import { unguardedName } from "../lifecycle-seam.js";
+import { createIsGuarded, destroyIsGuarded, unguardedName } from "../lifecycle-seam.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { exFieldCode, exFieldMessage, exLit, exValuePrefix } from "../wire-policy-ex.js";
 import { auditRecordCall, wireSnapshot } from "./audit-emit.js";
@@ -1389,8 +1390,8 @@ function contextNeedsGuardEnsure(ctx: BoundedContextIR): boolean {
     // exactly the shape that would otherwise emit `ensure(...)` calls with no
     // `ensure/2` defined (undefined function, not a warning).
     if (
-      lifecycleGates(canonicalCreate(agg)).length > 0 ||
-      lifecycleGates(canonicalDestroy(agg)).length > 0 ||
+      createIsGuarded(agg) ||
+      destroyIsGuarded(agg) ||
       createBodyStatements(agg).some((st) => st.kind === "precondition")
     ) {
       return true;
@@ -2495,7 +2496,7 @@ function renderProbeGateFn(agg: AggregateIR, op: OperationIR, rc: RenderCtx): st
 /** The create arguments a create's `requires` gates read. */
 function createGateParams(action: OperationIR | null | undefined): string[] {
   const names = new Set<string>();
-  for (const g of lifecycleGates(action)) {
+  for (const g of ladderGates(createLadder(action), "requires")) {
     walkExprDeep(g.expr, (x) => {
       if (x.kind === "ref" && x.refKind === "param") names.add(x.name);
     });

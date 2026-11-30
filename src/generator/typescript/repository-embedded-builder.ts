@@ -1,5 +1,6 @@
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions } from "../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
@@ -62,7 +63,7 @@ import {
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { projectFieldEntries } from "./repository-save-builder.js";
-import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
+import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
@@ -135,7 +136,7 @@ export function buildEmbeddedRepositoryFile(
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // `toWireMasked(root, currentUser: User | null)` NAMES `User` — the mask is
   // a second reason this file needs the import, as on the relational builder.
-  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggHasFieldMask(agg);
+  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
 
   // The `drizzle-orm` import is derived from the RENDERED BODY below
   // (`drizzleImportLine`), not from a candidate walk here — see the header of
@@ -347,7 +348,7 @@ export function buildEmbeddedRepositoryFile(
     // `mask unless` response redaction — the routes call
     // `repo.toWireMasked(row, __maskUser)` for every masked aggregate whatever
     // its saving shape (pairwise F2).
-    ...(aggHasFieldMask(agg) ? [toWireMaskedMethod(agg, ctx.payloads), ""] : []),
+    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx.payloads), ""] : []),
     `}`,
     "",
     // Containment (de)serialisers — parts only; the root uses columns.

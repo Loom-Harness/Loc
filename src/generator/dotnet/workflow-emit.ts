@@ -1,5 +1,6 @@
 import { foldTenancyFor } from "../../ir/enrich/fold-tenancy.js";
 import { createInputFields, createOmissionValue } from "../../ir/enrich/wire-projection.js";
+import { instanceLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   auditedOpCallAggregates,
   bodyIsolation,
@@ -2827,7 +2828,7 @@ function renderInstancesController(
     // existing correlation id from an absent one.  `ForbiddenException` maps to
     // the resolved Forbidden rung through the DomainExceptionFilter, the same
     // arm the command route's body gate uses.
-    const gate = wf.instanceReadGate;
+    const gate = ladderPredicates(instanceLadder(wf))[0];
     if (gate) {
       collectCsExprUsings(gate, usings, ns);
       usings.add(`${ns}.Domain.Common`); // ForbiddenException
