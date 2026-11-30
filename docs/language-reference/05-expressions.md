@@ -724,7 +724,7 @@ const q = TextParser.toInt(raw);
 switch (q.type) { case "int": … case "ParseError": … }
 ```
 
-`ParseError`, its two enums and the `TextParser` service are built in: the context that parses gets them, and declaring any of those names yourself is `loom.intrinsic-parse`.
+`ParseError`, its two enums and the `TextParser` service are built in: a context that parses sees them (nothing is added to its source), and declaring any of those names yourself is `loom.intrinsic-parse`.
 
 ```ddd
 error ParseError { input: string  expected: ParseTarget  reason: ParseFailure }

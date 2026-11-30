@@ -1,13 +1,13 @@
 // The names Loom ships as built-in types and declarations.  The language
 // itself reserves them: an authored declaration with one of these names fails
 // with `loom.parse-error#reserved-name`, so no author can shadow a built-in and
-// no feature mints its own reserved-name check.  The toolchain's own splices
-// (the parse service in `src/macros/stdlib/parse.ts`) still declare them,
-// because the refusal reads only authored nodes.
+// no feature mints its own reserved-name check.  The toolchain's built-in
+// parse declarations (`src/language/builtin-parse.ts`) use them; they live
+// outside every user model, so the refusal never sees them.
 //
 // This is the ONE list.  `test/language/builtin-type-names-census.test.ts`
 // pins the `PrimitiveType` keyword alternation in `ddd.langium` and the
-// built-in declarations the macro layer splices against it, so a new built-in
+// built-in parse declarations against it, so a new built-in
 // name lands here or the census fails.
 //
 // Not this list: the target-language identifiers generated code binds (the
