@@ -587,9 +587,8 @@ function renderEntity(
   // the principal id (`current_user.<idAttr>`, threaded from
   // `request.state.current_user`).  Root-only; event-sourced aggregates and
   // principal stamps without auth are gated upstream.
-  // `_stamp_on_create` runs the `onCreate` rules then the `onUpdate` ones
-  // (`stampRules` in `stamp-call.ts`), so every insert site — REST route,
-  // workflow, handler, reactor — writes `updated_*` alongside `created_*`.
+  // `_stamp_on_create` runs the `onCreate` rules only and `_stamp_on_update`
+  // the `onUpdate` rules only (`stampRules` in `stamp-call.ts`).
   const stampRules = (event: StampEvent): ContextStampAssignmentIR[] =>
     e.isRoot ? insertOrUpdateStampRules(e, event) : [];
   const renderStampValue = (value: ExprIR): string =>

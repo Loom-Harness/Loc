@@ -1,6 +1,10 @@
 import { aggregateTableName, partTableName } from "../../../ir/enrich/storage-names.js";
 import { hasSavePreconditions, stateRowWorkflows } from "../../../ir/plan/index.js";
-import { readFilterRestrictions, rowScopeRestrictions } from "../../../ir/plan/row-scope.js";
+import {
+  ignoringDrops,
+  readFilterRestrictions,
+  rowScopeRestrictions,
+} from "../../../ir/plan/row-scope.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -987,11 +991,10 @@ export function bypassedFilterNames(
   pool: AggPool,
   bypass: { bypassAll?: boolean; bypassCaps?: readonly string[] },
 ): string[] {
-  const caps = new Set(bypass.bypassCaps ?? []);
   return [
     ...new Set(
       readQueryFilters(agg, pool)
-        .filter((h) => isBypassable(h) && (bypass.bypassAll || caps.has(h.capability!)))
+        .filter((h) => isBypassable(h) && ignoringDrops(h.capability, bypass))
         .map((h) => h.name),
     ),
   ];

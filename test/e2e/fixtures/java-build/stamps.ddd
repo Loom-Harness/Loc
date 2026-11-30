@@ -1,7 +1,7 @@
 system ST {
   subdomain D {
     context Shop {
-      stamp onCreate { createdAt := now() }
+      stamp onCreate { createdAt := now()  updatedAt := now() }
       stamp onUpdate { updatedAt := now() }
       aggregate Order with crudish {
         code: string

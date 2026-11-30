@@ -60,10 +60,12 @@ import {
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
+  hasUpdateOnlyStamps,
   insertStampEntries,
   stampImportLine,
   stampInsertCall,
   stampUpdateCall,
+  stampUpsertCall,
   updateStampEntries,
 } from "./audit-stamp.js";
 import {
@@ -703,7 +705,14 @@ export function renderMikroRepository(
           createOnly.length > 0
             ? `, { onConflictExcludeFields: [${createOnly.map((f) => JSON.stringify(f)).join(", ")}] }`
             : "";
-        return `    await em.upsert(${row}, ${stampInsertCall(agg, saveProjection)}${opts});`;
+        return [
+          ...(hasUpdateOnlyStamps(agg)
+            ? [
+                `    const existed = (await em.count(${tableRow}, { id: aggregate.id as string }, { filters: false })) > 0;`,
+              ]
+            : []),
+          `    await em.upsert(${row}, ${stampUpsertCall(agg, saveProjection, "existed")}${opts});`,
+        ].join("\n");
       })()
     : `    await em.upsert(${row}, ${saveProjection});`;
 
