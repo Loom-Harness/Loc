@@ -67,6 +67,8 @@ function buildAuditable(): Capability {
       onCreate: [
         { field: "createdAt", value: nowExpr() },
         { field: "createdBy", value: nameRef("currentUser") },
+        { field: "updatedAt", value: nowExpr() },
+        { field: "updatedBy", value: nameRef("currentUser") },
       ],
       onUpdate: [
         { field: "updatedAt", value: nowExpr() },

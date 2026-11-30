@@ -1,0 +1,65 @@
+// A save-time precondition (`precondition onUpdate|onDelete <expr> else <Error>`):
+// the predicate is checked by the store, atomically with the write it guards.
+//
+// `persisted.status` is the row as it is stored NOW, not the instance the
+// request loaded: an order is editable and deletable only while the stored
+// row is still a Draft.  A write that finds it Submitted matches no row and
+// answers the declared error — here mapped to 409 — leaving the row untouched.
+//
+//   - `submit` moves a Draft to Submitted (the guard holds, the write lands);
+//   - a second `submit`, an `update`, and a `destroy` of the now-Submitted
+//     order each answer 409 and change nothing;
+//   - a Draft order is still deletable (the onDelete guard holds).
+system SavePrecondition {
+  subdomain Shop {
+    context Orders {
+      enum Status { Draft, Submitted }
+      error AlreadySubmitted { }
+
+      aggregate Order with crudish {
+        title: string
+        status: Status = Draft
+        precondition onUpdate persisted.status == Draft else AlreadySubmitted
+        precondition onDelete persisted.status == Draft else AlreadySubmitted
+        operation submit() { status := Submitted }
+      }
+      repository Orders for Order { }
+    }
+  }
+  api ShopApi from Shop {
+    httpStatus AlreadySubmitted -> 409
+  }
+  storage pg { type: postgres }
+  resource orderState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [orderState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a write finding the stored row no longer a Draft answers 409 and changes nothing" against d {
+    let o = api.orders.create({ title: "first" })
+    expect(api.orders.getById(o).status).toBe("Draft")
+
+    // The stored row is a Draft, so the guarded write lands.
+    api.orders.update(o, { title: "renamed" })
+    expect(api.orders.getById(o).title).toBe("renamed")
+    api.orders.submit(o)
+    expect(api.orders.getById(o).status).toBe("Submitted")
+
+    // Now Submitted: every further write is refused and the row stands.
+    expect(api.orders.submit(o)).toThrow(409)
+    expect(api.orders.update(o, { title: "lost" })).toThrow(409)
+    expect(api.orders.destroy(o)).toThrow(409)
+    expect(api.orders.getById(o).title).toBe("renamed")
+    expect(api.orders.getById(o).status).toBe("Submitted")
+
+    // A Draft order is still deletable.
+    let d = api.orders.create({ title: "draft" })
+    api.orders.destroy(d)
+    expect(api.orders.getById(d)).toThrow(404)
+    expect(api.orders.all().total).toBe(1)
+  }
+}

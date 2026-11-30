@@ -2,6 +2,7 @@ import { hasDurableEvents, routedPolymorphicRead } from "../../../ir/plan/index.
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
+  aggregatesHaveSavePreconditions,
   aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
@@ -38,6 +39,7 @@ import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
+import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 // The per-aggregate routes file is built procedurally in
@@ -436,6 +438,7 @@ export function renderHttpIndex(
   const rootLadderErrorClasses = [
     "AggregateNotFoundError",
     ...(rootNeedsConcurrency ? ["ConcurrencyError"] : []),
+    ...(aggregatesHaveSavePreconditions(ctx.aggregates) ? ["SavePreconditionError"] : []),
     "DisallowedError",
     "DomainError",
     "ExternHandlerError",
@@ -488,6 +491,7 @@ export function renderHttpIndex(
           "    }",
         ]
       : []),
+    ...savePreconditionArmLines([ctx]),
     `    if (err instanceof ${T.ExternHandlerError}) {`,
     `      ${renderHonoBaseLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
     // RS-28 — sanitized: the operator gets op + aggregate + the inner message on

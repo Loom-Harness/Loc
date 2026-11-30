@@ -10,7 +10,7 @@
 // Deny and bare (capability-less) restrictions are never bypassed — the
 // read-scope fact drops only what an `ignoring` clause names.
 
-import type { ReadBypass } from "../../ir/enrich/read-scope.js";
+import { hasIgnoring, type ReadBypass } from "../../ir/plan/row-scope.js";
 import type { BoundedContextIR } from "../../ir/types/loom-ir.js";
 
 /** The stance per retrieval of `aggName` in `ctx`, for every retrieval a
@@ -22,8 +22,8 @@ export function runBypassesByRetrieval(
   const out = new Map<string, ReadBypass>();
   for (const r of ctx.retrievals ?? []) {
     if (r.targetType.kind !== "entity" || r.targetType.name !== aggName) continue;
-    if (r.bypassAll) out.set(r.name, { bypassAll: true });
-    else if (r.bypassCaps?.length) out.set(r.name, { bypassCaps: [...r.bypassCaps] });
+    if (!hasIgnoring(r)) continue;
+    out.set(r.name, r.bypassAll ? { bypassAll: true } : { bypassCaps: [...(r.bypassCaps ?? [])] });
   }
   return out;
 }

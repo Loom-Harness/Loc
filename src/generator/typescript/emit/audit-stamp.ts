@@ -31,6 +31,7 @@ import type { ContextStampIR, EnrichedAggregateIR, ExprIR } from "../../../ir/ty
 import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { missingClaimMessage, requiredClaimStamps } from "../../../ir/util/principal-stamp.js";
 import { stampsReadAggregate } from "../../../ir/util/stamp-self-read.js";
+import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { tsImportSlot } from "../../_imports/ts.js";
@@ -93,14 +94,13 @@ function entriesFor(
     }));
 }
 
-/** The insert-branch field set: every create-event field plus every
- *  update-event field (a fresh row is both created and current).  Deduped by
- *  field name, update entries winning ties (irrelevant for `auditable`, where
- *  the sets are disjoint). */
+/** The insert-branch field set: the create-event fields only.  Deduped by
+ *  field name. */
 export function insertStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
   const byField = new Map<string, StampEntry>();
-  for (const e of entriesFor(agg.contextStamps, "create")) byField.set(e.field, e);
-  for (const e of entriesFor(agg.contextStamps, "update")) byField.set(e.field, e);
+  for (const ev of stampEventsFor("insert")) {
+    for (const e of entriesFor(agg.contextStamps, ev)) byField.set(e.field, e);
+  }
   return [...byField.values()];
 }
 
@@ -110,12 +110,14 @@ export function insertStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
  *  `@Column(updatable = false)` / EF's create-only switch arm. */
 export function updateStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
   const byField = new Map<string, StampEntry>();
-  for (const e of entriesFor(agg.contextStamps, "update")) byField.set(e.field, e);
+  for (const ev of stampEventsFor("update")) {
+    for (const e of entriesFor(agg.contextStamps, ev)) byField.set(e.field, e);
+  }
   return [...byField.values()];
 }
 
 /** Which upsert branch a helper stamps: the insert branch applies the
- *  create AND update rules, the update branch only the update rules. */
+ *  create rules, the update branch the update rules. */
 type StampBranch = "insert" | "update";
 
 /** True when one of `agg`'s stamp values applied on `branch` reads the
@@ -125,10 +127,7 @@ type StampBranch = "insert" | "update";
  *  takes the instance as a second argument and the save site passes
  *  `aggregate`. */
 function stampReadsAggregate(agg: EnrichedAggregateIR, branch: StampBranch): boolean {
-  return stampsReadAggregate(
-    agg.contextStamps,
-    branch === "insert" ? ["create", "update"] : ["update"],
-  );
+  return stampsReadAggregate(agg.contextStamps, stampEventsFor(branch));
 }
 
 /** `agg`'s insert-stamp helper name in `db/audit-stamp.ts`. */
@@ -148,6 +147,23 @@ function instanceArg(agg: EnrichedAggregateIR, branch: StampBranch): string {
 /** The save-site call stamping a row about to be INSERTed for `agg`. */
 export function stampInsertCall(agg: EnrichedAggregateIR, row: string): string {
   return `${stampInsertFn(agg)}(${row}${instanceArg(agg, "insert")})`;
+}
+
+/** True when an `onUpdate` stamp writes a field no `onCreate` stamp writes: a
+ *  single `em.upsert` payload cannot carry it (the payload is also the INSERT
+ *  row, which must not run the update stamp), so the save probes for the
+ *  existing row first. */
+export function hasUpdateOnlyStamps(agg: EnrichedAggregateIR): boolean {
+  const created = new Set(insertStampEntries(agg).map((e) => e.field));
+  return updateStampEntries(agg).some((e) => !created.has(e.field));
+}
+
+/** The `em.upsert` payload of an audited aggregate: the insert-stamped row,
+ *  overlaid with the update stamps when `existedVar` says the row exists. */
+export function stampUpsertCall(agg: EnrichedAggregateIR, row: string, existedVar: string): string {
+  const insert = stampInsertCall(agg, row);
+  if (!hasUpdateOnlyStamps(agg)) return insert;
+  return `${existedVar} ? { ...${insert}, ...${stampUpdateCall(agg, row)} } : ${insert}`;
 }
 
 /** The save-site call stamping a row about to be UPDATEd for `agg`. */
@@ -171,9 +187,11 @@ export function renderAuditStampHelper(audited: EnrichedAggregateIR[]): string {
   const sections = audited.map((agg) => renderAggregateStamps(agg));
   const anyPrincipal = sections.some((s) => s.needsPrincipal);
   const anyGuard = sections.some((s) => s.needsForbidden);
-  // The insert branch's rules are a superset of the update branch's, so it
-  // alone decides whether the instance type is needed.
-  const instanceTypes = audited.filter((a) => stampReadsAggregate(a, "insert"));
+  // Either branch reading the aggregate needs its instance type: the insert
+  // branch runs the onCreate stamps and the update branch the onUpdate ones.
+  const instanceTypes = audited.filter(
+    (a) => stampReadsAggregate(a, "insert") || stampReadsAggregate(a, "update"),
+  );
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     `import { requestContext } from "../obs/als";`,

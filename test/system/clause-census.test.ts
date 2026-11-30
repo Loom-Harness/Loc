@@ -124,10 +124,6 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   LiteralConnectionSource: "storage `connection: literal(…)` is reserved and not emitted",
   SecretConnectionSource: "storage `connection: secret(…)` is reserved and not emitted",
   ServiceConnectionSource: "storage `connection: service(…)` is reserved and not emitted",
-  // A save-time precondition: every backend refuses it until its persistence
-  // adapter renders the guarded write, and a corpus fixture must generate.
-  SavePrecondition:
-    "a save-time `precondition onUpdate|onDelete` is refused on every backend (`#save-precondition-unrendered`)",
   RouteBind:
     'a `send` route\'s binding block (`{ payload: raw body, signature: header "…" }`) is refused until the `bytes` type lands (#6367)',
 };

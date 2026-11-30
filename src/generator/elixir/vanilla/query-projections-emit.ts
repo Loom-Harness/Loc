@@ -28,6 +28,7 @@
 // ---------------------------------------------------------------------------
 
 import { projectionQueryParams } from "../../../ir/plan/index.js";
+import { hasIgnoring } from "../../../ir/plan/row-scope.js";
 import type {
   AggregateIR,
   EnrichedBoundedContextIR,
@@ -237,10 +238,9 @@ function renderQueryProjectionModule(
   const srcOpts = scopedSource
     ? readOpts({
         principal: "current_user",
-        bypass:
-          query.bypassAll || (query.bypassCaps?.length ?? 0) > 0
-            ? { bypassAll: query.bypassAll, bypassCaps: query.bypassCaps }
-            : undefined,
+        bypass: hasIgnoring(query)
+          ? { bypassAll: query.bypassAll, bypassCaps: query.bypassCaps }
+          : undefined,
       })
     : "";
   // In-app twins of `filter` / `cap` above, over the `record` embed + `row` root.
@@ -251,10 +251,9 @@ function renderQueryProjectionModule(
   const docCap = isDocSource
     ? vanillaDocCapabilityFilter(sourceAgg!, srcModule, "row", {
         actor: principal,
-        bypass:
-          query.bypassAll || (query.bypassCaps?.length ?? 0) > 0
-            ? { bypassAll: query.bypassAll, bypassCaps: query.bypassCaps }
-            : undefined,
+        bypass: hasIgnoring(query)
+          ? { bypassAll: query.bypassAll, bypassCaps: query.bypassCaps }
+          : undefined,
       })
     : null;
   const docWhere =

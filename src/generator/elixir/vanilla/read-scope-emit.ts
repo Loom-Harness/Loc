@@ -30,6 +30,7 @@
 
 import { streamTenancyFor } from "../../../ir/enrich/stream-tenancy.js";
 import {
+  hasIgnoring,
   type ReadBypass,
   type ReadRestriction,
   rowScopeRestrictions,
@@ -193,11 +194,9 @@ ${clauseFns.join("\n\n")}
 /** The `skip_filters:` Repo option an `ignoring` clause lowers to, or null when
  *  the read drops nothing. */
 export function skipFiltersOption(bypass: ReadBypass | undefined): string | null {
-  if (!bypass) return null;
-  if (bypass.bypassAll) return "skip_filters: :all";
-  const caps = bypass.bypassCaps ?? [];
-  if (caps.length === 0) return null;
-  return `skip_filters: [${caps.map((c) => `:${skipFilterKey(c)}`).join(", ")}]`;
+  if (!bypass || !hasIgnoring(bypass)) return null;
+  const keys = (bypass.bypassCaps ?? []).map((c) => `:${skipFilterKey(c)}`);
+  return bypass.bypassAll ? "skip_filters: :all" : `skip_filters: [${keys.join(", ")}]`;
 }
 
 /** The Repo options of one read: the explicit principal (when the read has one

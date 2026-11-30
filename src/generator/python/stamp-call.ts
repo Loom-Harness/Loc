@@ -12,6 +12,7 @@
 
 import type { AggregateIR, WorkflowStmtIR } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { stampEventsFor as irStampEventsFor } from "../../ir/util/stamped-fields.js";
 import { walkWorkflowStmtsDeep } from "../../ir/util/walk.js";
 import { pythonIdent, snake } from "../../util/naming.js";
 import { pyRef } from "../_imports/python.js";
@@ -21,18 +22,14 @@ export type StampEvent = "create" | "update";
 // Entity parts carry no stamps; only a root aggregate declares them.
 type Stamped = Partial<Pick<AggregateIR, "contextStamps">>;
 
-/** The declared stamp events one persist applies.  An INSERT applies the
- *  `onCreate` rules and then the `onUpdate` rules, so a fresh row reads
- *  `updated_at`/`updated_by` == the creator — the same row .NET's
- *  SaveChangesInterceptor and the Hono / Phoenix repository inserts write.
- *  An UPDATE applies `onUpdate` only. */
+/** The declared stamp events one persist applies: an INSERT (`create`) applies
+ *  the `onCreate` rules, an UPDATE the `onUpdate` rules
+ *  (`stampEventsFor` in `src/ir/util/stamped-fields.ts`). */
 export function stampEventsFor(event: StampEvent): readonly StampEvent[] {
-  return event === "create" ? ["create", "update"] : ["update"];
+  return irStampEventsFor(event === "create" ? "insert" : "update");
 }
 
-/** The stamp assignments a persist of `event` applies, in application order
- *  (on insert the `onUpdate` assignments follow the `onCreate` ones, so a
- *  field both write ends with its `onUpdate` value). */
+/** The stamp assignments a persist of `event` applies, in application order. */
 export function stampRules(agg: Stamped, event: StampEvent) {
   return stampEventsFor(event).flatMap((ev) =>
     (agg.contextStamps ?? []).filter((r) => r.event === ev).flatMap((r) => r.assignments),
