@@ -1,0 +1,9 @@
+  ✓ [probe] ORM-mapped columns are all migrated
+  ✗ [api] machinery reads as another tenant against d
+      expected 1 to be 0
+  ✓ [api] aggregate list as another tenant (control) against d
+  ✓ [api] instance by key as another tenant against d
+  ✗ [api] history as another tenant against d
+      The test threw before its assertion completed — Error: GET http://localhost:4000/api/invoices/01a22de9-1038-7647-b252-28092ca75f99/history → 404 : {"type":"about:blank","title":"Not Found","status":404,"detail":"Invoice 01a22de9-1038-7647-b252-28092ca75f99 not found","instance":"/api/invoices/01a22de9-1038-7647-b252-28092ca75f99/history","code":"problem.not-found","params":{"type":"Billing.Invoice"}}
+  ✓ [probe] baseline security headers on every response
+4 passed, 2 failed

@@ -1,0 +1,9 @@
+{"level":"warn","ts":"2026-11-30T19:25:27.825Z","scope_id":"134ab18f-7cda-4cfa-9662-fb4cfea295cd","trace_id":"67085cb0282dd01b0c3d5286c3a425cf","span_id":"7da3520142979d45","event":"client_error","error":"method PATCH is not supported for /api/invoices","status":405}
+{"level":"warn","ts":"2026-11-30T19:25:27.826Z","scope_id":"ada16e58-fea5-45f7-be00-ded57c7e0a1c","trace_id":"95721d261b1a1d2156aee7b1804d7d9b","span_id":"188ef5ae1e9fcf8b","event":"client_error","error":"no route for GET /__loom_no_such_path","status":404}
+{"level":"warn","ts":"2026-11-30T19:25:27.828Z","request_id":"994da3ec-4c9d-40ac-8ad2-7602108e9977","scope_id":"5085edfc-5289-4a45-84bd-01f562cb08a4","actor_id":"admin","trace_id":"00117c01bef7f5bcd26654d9f8545329","span_id":"6020c16d60b47301","event":"client_error","error":"Malformed JSON in request body","status":400}
+  ✓ [probe] ORM-mapped columns are all migrated
+  ✓ [api] built-in read: gated, tenant-scoped, through route and handler against d
+  ✓ [api] built-in read: ungated caller refused against d
+  ✓ [probe] baseline security headers on every response
+  ✗ wire: no golden for case "s20-proto" — every case the tier records is
+4 passed, 0 failed

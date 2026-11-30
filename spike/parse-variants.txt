@@ -1,0 +1,65 @@
+### p1: policy { read Collect requires currentUser.permissions.contains(permissions.opsRead) }
+v-p1.ddd:17:16 loom.policy-unknown-aggregate Billing/policy/read Collect: policy in context 'Billing': `read Collect requires …` names 'Collect', which is not an aggregate in this context.  A read gate covers the reads of an aggregate declared in the same context.
+1 error(s), 1 warning(s).
+### p2: policy { read Billing.Invoice requires currentUser.permissions.contains(permissions.opsRead) }
+v-p2.ddd:17:28 error: Expecting token of type 'requires' but found `.`.
+1 error(s), 0 warning(s).
+### p3: policy { read Invoice requires currentUser.permissions.contains(permissions.opsRead) }
+0 error(s), 1 warning(s).
+OK: v-p3.ddd
+### p4: policy { allow write on Collect as c where currentUser.permissions.contains(permissions.opsRead) }
+v-p4.ddd:6:5 loom.policy-unknown-aggregate Billing/policy: policy in context 'Billing': `allow write on Collect as c where currentUser.permissions.contains(permissions.opsRead)` names 'Collect', which is not an aggregate in this context.  A write rule scopes a tenant-owned aggregate declared in the 
+1 error(s), 1 warning(s).
+### p5: policy { deny on Collect }
+v-p5.ddd:6:5 loom.policy-deny-unknown-aggregate Billing/policy: policy in context 'Billing': `deny on Collect` names 'Collect', which is not an aggregate in this context.  A deny carve-out scopes an aggregate declared in the same context.
+1 error(s), 1 warning(s).
+### p6: policy { read deadLetters requires currentUser.permissions.contains(permissions.opsRead) }
+v-p6.ddd:17:16 loom.policy-unknown-aggregate Billing/policy/read deadLetters: policy in context 'Billing': `read deadLetters requires …` names 'deadLetters', which is not an aggregate in this context.  A read gate covers the reads of an aggregate declared in the same context.
+1 error(s), 1 warning(s).
+### e1: event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog { balance: int
+        create open(amount: int) { emit Deposited { account: id, amount: amount } }
+        apply(e: Deposited) { balance := e.amount } }
+      repository Accounts for Account { }
+      queryHandler AccountEvents(a: Account id): Deposited[] { let e = Accounts.events(a)
+        return e }
+v-e1.ddd:35:3 loom.datasource-binding-missing V/d: Deployable 'd' hosts aggregate 'Billing.Account' (persistedAs: eventLog, needs dataSource kind: eventLog) but lists no matching dataSource. Declare `resource billingEventLog { for: Billing, kind: eventLog, use: <storage> }` and add it to 'd'`s 'data
+v-e1.ddd:18:7 loom.tenancy-stance-unmarked Billing/Account: aggregate 'Account' declares no tenancy stance; add `with tenantOwned` (tenant data) or `crossTenant` (shared data).
+2 error(s), 1 warning(s).
+### h1: queryHandler InvHistory(i: Invoice id): AuditEntry[] { let h = Invoices.history(i)
+        return h }
+0 error(s), 1 warning(s).
+OK: v-h1.ddd
+### w1: queryHandler Running(): Collect paged { let r = Collect.instances()
+        return r }
+v-w1.ddd:17:31 error: Unknown type 'Collect'.  Field types are: bool, date, datetime, decimal, File, guid, int, json, long, money, string — or an enum / valueobject declared in scope; a reference to another aggregate is spelled '<Aggregate> id'.
+1 error(s), 0 warning(s).
+### w2: queryHandler Running(): Collect[] { let r = Collect.instances()
+        return r }
+v-w2.ddd:17:31 error: Unknown type 'Collect'.  Field types are: bool, date, datetime, decimal, File, guid, int, json, long, money, string — or an enum / valueobject declared in scope; a reference to another aggregate is spelled '<Aggregate> id'.
+v-w2.ddd:18:16 error: queryHandler 'Running' returns 'Collect[]' but is declared to return 'unknown[]'.
+2 error(s), 0 warning(s).
+### d4: aggregate DeadLetter with tenantOwned { type: string  payload: json  attempts: int  error: string  deadAt: datetime
+        operation retry() { attempts := 0 }
+        operation discard() { attempts := 0 } }
+
+Suggestions (1):
+v-d4.ddd:17:7 Billing/DeadLetter: No code path can create a 'DeadLetter': it declares no 'create' (and no 'with crudish'), no workflow or commandHandler builds one, and it is not seeded or event-sourced. Its table can only ever be empty, so 'POST' is 405 and every read over it returns nothing. Add a
+0 error(s), 1 warning(s).
+OK: v-d4.ddd
+### r1: storage blobs { type: s3 }
+  resource files { for: Billing, kind: objectStore, use: blobs }
+loom.config-key-required V/storage 'blobs': storage 'blobs': required config key 'bucket' (sourceType 's3') is missing.
+1 error(s), 1 warning(s).
+### e2: event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog with tenantOwned { balance: int
+        create open(amount: int) { emit Deposited { account: id, amount: amount } }
+        apply(e: Deposited) { balance := e.amount } }
+      repository Accounts for Account { }
+      queryHandler AccountEvents(a: Account id): Deposited[] { let e = Accounts.events(a)
+        return e }
+1 error(s), 1 warning(s).
+/home/user/Loc/spike/variants/v-split.ddd:30:3 loom.datasource-multiple-storages V/d2: Deployable 'd2' binds 'billingState2' and 'accountsState' to 'second' and 'primary' — two 'postgres' storages. A deployable has one 'postgres' connection, so the second storage would be ignored. Bind every state, snapshot and eventLog resource of 'd2' to one 'p
+1 error(s), 2 warning(s).
+0 error(s), 2 warning(s).
+OK: v-split.ddd

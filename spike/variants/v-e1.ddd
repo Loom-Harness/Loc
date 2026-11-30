@@ -1,0 +1,43 @@
+system V {
+  user { id: string  tenantId: string  permissions: string[] }
+  tenancy by user.tenantId of Organization
+  subdomain Core {
+    permissions { opsRead, opsRetry }
+    context Billing {
+      aggregate Invoice audited with tenantOwned, crudish {
+        number: string
+        amountDue: int
+      }
+      repository Invoices for Invoice { }
+      workflow Collect {
+        invoiceId: Invoice id
+        status: string
+        create(invoiceId: Invoice id) { status := "Open" }
+      }
+      event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog { balance: int
+        create open(amount: int) { emit Deposited { account: id, amount: amount } }
+        apply(e: Deposited) { balance := e.amount } }
+      repository Accounts for Account { }
+      queryHandler AccountEvents(a: Account id): Deposited[] { let e = Accounts.events(a)
+        return e }
+    }
+    context Accounts {
+      aggregate Organization with crudish { name: string }
+    }
+  }
+  //POLICY
+  api CoreApi from Core
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  resource accountsState { for: Accounts, kind: state, use: primary }
+  //RES
+  deployable d {
+    platform: node
+    contexts: [Billing, Accounts]
+    dataSources: [billingState, accountsState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+  }
+}

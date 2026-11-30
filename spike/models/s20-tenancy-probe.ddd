@@ -1,0 +1,75 @@
+// S20 probe: machinery reads crossed with tenancy (RAN on node, PGlite).
+system S20Probe {
+  user { id: string  tenantId: string }
+  tenancy by user.tenantId of Organization
+
+  subdomain Core {
+    context Billing {
+      aggregate Invoice audited with tenantOwned, crudish {
+        number: string
+        amountDue: int
+        operation bump() { amountDue := amountDue + 1 }
+      }
+      repository Invoices for Invoice { }
+
+      workflow Collect {
+        invoiceId: Invoice id
+        status: string
+        create(invoiceId: Invoice id) { status := "Open" }
+      }
+    }
+    context Accounts {
+      aggregate Organization with crudish { name: string }
+    }
+  }
+  api CoreApi from Core
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  resource accountsState { for: Accounts, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Billing, Accounts]
+    dataSources: [billingState, accountsState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "machinery reads as another tenant" against d {
+    as { tenantId: "acme" }
+    let inv = api.invoices.create({ number: "A-1", amountDue: 10 })
+    api.invoices.bump(inv)
+    api.collect.run({ invoiceId: inv.id })
+    let mine = api.collect.instances()
+    expect(mine.length).toBe(1)
+    let h = api.invoices.history(inv)
+    expect(h.length).toBe(2)
+
+    as { tenantId: "globex" }
+    // workflow instances: list as another tenant
+    let leak = api.collect.instances()
+    expect(leak.length).toBe(0)
+  }
+  test e2e "aggregate list as another tenant (control)" against d {
+    as { tenantId: "acme" }
+    let inv = api.invoices.create({ number: "A-0", amountDue: 10 })
+    as { tenantId: "globex" }
+    let theirs = api.invoices.all()
+    expect(theirs.total).toBe(0)
+  }
+  test e2e "instance by key as another tenant" against d {
+    as { tenantId: "acme" }
+    let inv = api.invoices.create({ number: "A-2", amountDue: 10 })
+    api.collect.run({ invoiceId: inv.id })
+    as { tenantId: "globex" }
+    let one = api.collect.instance(inv)
+    expect(one.status).toBe("Open")
+  }
+  test e2e "history as another tenant" against d {
+    as { tenantId: "acme" }
+    let inv = api.invoices.create({ number: "A-3", amountDue: 10 })
+    as { tenantId: "globex" }
+    let h2 = api.invoices.history(inv)
+    expect(h2.length).toBe(0)
+  }
+}

@@ -1,0 +1,96 @@
+// S20 prototype (source level): the workflow-instances built-in written as the
+// ordinary aggregate `unfold` would print.  RAN on node/PGlite.
+system S20Proto {
+  user { id: string  tenantId: string  permissions: string[] }
+  tenancy by user.tenantId of Organization
+
+  subdomain Core {
+    permissions { opsRead }
+    context Billing {
+      aggregate Invoice with tenantOwned, crudish {
+        number: string
+        derived display: string = number
+      }
+      repository Invoices for Invoice { }
+
+      // ── what a built-in would supply (prototype: written by hand) ──
+      aggregate CollectRun with tenantOwned {
+        invoice: Invoice id
+        status: string = "Open"
+        create(invoice: Invoice id) { }
+      }
+      repository CollectRuns for CollectRun { }
+
+      workflow Collect {
+        invoiceId: Invoice id
+        status: string
+        create(invoiceId: Invoice id) {
+          status := "Open"
+          let r = CollectRun.create(invoice: invoiceId)
+        }
+      }
+
+      policy {
+        read CollectRun requires currentUser.permissions.contains(permissions.opsRead)
+      }
+
+      criterion OpenRuns of CollectRun = status == "Open"
+      queryHandler ListOpenRuns(): CollectRun paged {
+        let r = CollectRuns.all(OpenRuns)
+        return r
+      }
+    }
+    context Accounts {
+      aggregate Organization with crudish { name: string }
+    }
+  }
+  api CoreApi from Core {
+    route GET "/runs/open" -> Billing.ListOpenRuns
+  }
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  resource accountsState { for: Accounts, kind: state, use: primary }
+
+  ui Web {
+    api C: CoreApi
+    page Runs {
+      route: "/runs"
+      body: QueryView {
+        of: C.CollectRun.all,
+        data: rows => Table { rows: rows,
+          Column { "Status", o => Text { o.status } }
+        }
+      }
+    }
+  }
+
+  deployable d {
+    platform: node
+    contexts: [Billing, Accounts]
+    dataSources: [billingState, accountsState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+  }
+  deployable web {
+    platform: web
+    targets: d
+    ui: Web { C: d }
+    port: 4001
+  }
+
+  test e2e "built-in read: gated, tenant-scoped, through route and handler" against d {
+    as { tenantId: "acme", permissions: ["core.opsRead"] }
+    let inv = api.invoices.create({ number: "A-1" })
+    api.collect.run({ invoiceId: inv.id })
+    let mine = api.collectRuns.all()
+    expect(mine.total).toBe(1)
+    as { tenantId: "globex", permissions: ["core.opsRead"] }
+    let theirs = api.collectRuns.all()
+    expect(theirs.total).toBe(0)
+  }
+  test e2e "built-in read: ungated caller refused" against d {
+    as { tenantId: "acme", permissions: [] }
+    expect(api.collectRuns.all()).toThrow()
+  }
+}
