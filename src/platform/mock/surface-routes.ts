@@ -54,7 +54,7 @@ import {
 } from "../../ir/util/paged-run.js";
 import { projectionReadShape } from "../../ir/util/projection-read.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
-import { routedParamSource } from "../../ir/util/routed-handler.js";
+import { routedParamBindings, routedParamSource } from "../../ir/util/routed-handler.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
 import { commandCreateResult, emitsCommandRoute } from "../../ir/util/workflow-command-route.js";
 import { lines } from "../../util/code-builder.js";
@@ -286,9 +286,17 @@ function runCriteria(h: Handler, ctx: EnrichedBoundedContextIR): string | undefi
   pagedRunArgs(run).forEach((arg, i) => {
     const param = read.params[i]?.name;
     const field = param !== undefined ? byParam.get(param) : undefined;
-    if (field !== undefined && arg.kind === "ref")
+    // The input is the request's flat slots: a flat param reads its own key,
+    // a `query` record's field (`query.rgn`) the field's key.
+    const key =
+      arg.kind === "ref"
+        ? arg.name
+        : arg.kind === "member" && arg.receiver.kind === "ref"
+          ? arg.member
+          : undefined;
+    if (field !== undefined && key !== undefined)
       entries.push(
-        `${/^[A-Za-z_$][\w$]*$/.test(field) ? field : JSON.stringify(field)}: input.${arg.name}`,
+        `${/^[A-Za-z_$][\w$]*$/.test(field) ? field : JSON.stringify(field)}: input.${key}`,
       );
   });
   return entries.length > 0 ? `{ ${entries.join(", ")} }` : undefined;
@@ -300,9 +308,10 @@ function pagedRunRoute(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
 ): string[] {
-  const pathNames = new Set([...route.path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!));
-  const pathParams = h.params.filter((p) => pathNames.has(p.name));
-  const queryParams = h.params.filter((p) => !pathNames.has(p.name));
+  // One slot per flat param or per field of a `query` record param.
+  const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
+  const pathParams = slots.filter((s) => s.source === "path");
+  const queryParams = slots.filter((s) => s.source !== "path");
   const run = requirePagedRunStmt(h, ctx.name);
   const req: string[] = [];
   if (pathParams.length > 0) {

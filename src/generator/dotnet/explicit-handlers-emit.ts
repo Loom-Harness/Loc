@@ -66,13 +66,18 @@ import {
 } from "../../ir/util/handler-contracts.js";
 import {
   type PagedRunStmt,
+  pagedRunArgs,
   pagedRunFindName,
   pagedRunGates,
   pagedRunGatesUseCurrentUser,
   pagedRunSortDefault,
   requirePagedRunStmt,
 } from "../../ir/util/paged-run.js";
-import { routedErrorStatuses, routedParamSource } from "../../ir/util/routed-handler.js";
+import {
+  routedErrorStatuses,
+  routedParamBindings,
+  routedParamSource,
+} from "../../ir/util/routed-handler.js";
 import { walkWorkflowStmtsDeep, workflowEmits } from "../../ir/util/walk.js";
 import { writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { rewrite } from "../../util/emission-sink.js";
@@ -117,6 +122,7 @@ import {
   buildResourceClasses,
   csWorkflowStmtTarget,
   renderExprWithCmdParams,
+  rewriteExprRefs,
   workflowInstanceReadsClass,
   workflowReadingServiceCallResolver,
 } from "./workflow-emit.js";
@@ -614,11 +620,13 @@ function pagedRunStmt(h: Handler, ctx: EnrichedBoundedContextIR): PagedRunStmt {
 function renderPagedQueryRecord(
   h: Handler,
   ns: string,
-  _ctx: EnrichedBoundedContextIR,
+  ctx: EnrichedBoundedContextIR,
   agg: string,
 ): string {
   const params = [
-    ...h.params.map((p) => `${renderCsType(p.type)} ${DOMAIN_NAMES.csharp.prop(p.name)}`),
+    ...flatHandlerParams(h, ctx).map(
+      (p) => `${renderCsType(p.type)} ${DOMAIN_NAMES.csharp.prop(p.name)}`,
+    ),
     "int Page",
     "int PageSize",
     "string Sort",
@@ -651,7 +659,23 @@ function renderPagedQueryHandlerClass(
   const run = pagedRunStmt(h, ctx);
   const aggIR = ctx.aggregates.find((a) => a.name === agg)!;
   const field = repoField(run.repoName);
-  const critArgs = h.params.map((p) => `query.${DOMAIN_NAMES.csharp.prop(p.name)}`);
+  // The Query record carries a `query` record param's fields flattened, so the
+  // record ref rewrites to the bare `query` and its `.field` access lands on
+  // `query.Field`; a flat param reads `query.<Param>`.
+  const records = recordParamNames(h, ctx);
+  const flatNames = new Set(h.params.filter((p) => !records.has(p.name)).map((p) => p.name));
+  const queryRef = (n: string): string | undefined =>
+    flatNames.has(n) ? `query.${DOMAIN_NAMES.csharp.prop(n)}` : undefined;
+  const critArgs = pagedRunArgs(run).map((a) =>
+    renderCsExpr(
+      rewriteExprRefs(a, (r) =>
+        r.refKind === "param" && records.has(r.name)
+          ? { ...r, name: "query", refKind: "let" }
+          : undefined,
+      ),
+      { thisName: "this", paramExpr: queryRef },
+    ),
+  );
   const callArgs = [...critArgs, "query.Page", "query.PageSize", "query.Sort", "query.Dir"].join(
     ", ",
   );
@@ -660,12 +684,7 @@ function renderPagedQueryHandlerClass(
   // resolves the actor through the injected accessor.
   const gates = pagedRunGates(h);
   const usesUser = pagedRunGatesUseCurrentUser(h);
-  const paramNames = new Set(h.params.map((p) => p.name));
-  const gateCtx = {
-    thisName: "this",
-    paramExpr: (n: string) =>
-      paramNames.has(n) ? `query.${DOMAIN_NAMES.csharp.prop(n)}` : undefined,
-  };
+  const gateCtx = { thisName: "this", paramExpr: queryRef };
   const extraUsings = new Set<string>();
   for (const g of gates) collectCsExprUsings(g.expr, extraUsings, ns);
   if (usesUser) extraUsings.add(`${ns}.Auth`);
@@ -1052,14 +1071,6 @@ function supersede(out: Map<string, string>, path: string, content: string): voi
   rewrite(out, path, content);
 }
 
-/** The `{token}` names in a route path — the params bound from the URL rather
- *  than the request body. */
-function pathParamNames(path: string): Set<string> {
-  const names = new Set<string>();
-  for (const m of path.matchAll(/\{(\w+)\}/g)) names.add(m[1]);
-  return names;
-}
-
 /** A PATH-bound handler param: the wire-typed action parameter + the
  *  domain-coerced command argument.  id → `Guid`/`long`/`string` route token
  *  wrapped in `new <Agg>Id`; scalar → direct. */
@@ -1168,24 +1179,22 @@ export function emitExplicitRouteController(
     if (!h.extern && h.returnType && pagedReturn(h.returnType)) {
       const run = pagedRunStmt(h, ctx);
       nsUsings.add(`${ns}.Application.${plural(run.aggName)}.Queries`);
-      const pathNames = pathParamNames(r.path);
-      const bind = new Map(
-        h.params.map((p) => [
-          p.name,
-          pathNames.has(p.name) ? pathActionParam(p) : queryActionParam(p, { wire: { ns, ctx } }),
-        ]),
-      );
+      // Each wire slot is one action parameter: a flat param, or a field of a
+      // `query` record param (the Query record carries the record flattened).
+      const slots = routedParamBindings(r, h, ctx).flatMap((b) => b.slots);
+      const bind = slots.map((s) => {
+        const p: ParamIR = { name: s.name, type: s.type };
+        return s.source === "path"
+          ? pathActionParam(p)
+          : queryActionParam(p, { wire: { ns, ctx } });
+      });
       const actionParams = [
-        ...h.params.map((p) => bind.get(p.name)!.actionParam),
+        ...bind.map((b) => b.actionParam),
         ...csPagedQueryParams(pagedRunSortDefault(h, ctx)),
       ].join(", ");
-      const queryArgs = [
-        ...h.params.map((p) => bind.get(p.name)!.commandArg),
-        "page",
-        "pageSize",
-        "sort",
-        "dir",
-      ].join(", ");
+      const queryArgs = [...bind.map((b) => b.commandArg), "page", "pageSize", "sort", "dir"].join(
+        ", ",
+      );
       actions.push(
         `    [HttpGet("${explicitRoutePath(r)}")]\n` +
           routedResponseDecls("    [ProducesResponseType(200)]", r, h, ctx) +

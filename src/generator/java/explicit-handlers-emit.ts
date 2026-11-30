@@ -79,7 +79,11 @@ import {
   pagedRunSortDefault,
   requirePagedRunStmt,
 } from "../../ir/util/paged-run.js";
-import { routedErrorStatuses, routedParamSource } from "../../ir/util/routed-handler.js";
+import {
+  routedErrorStatuses,
+  routedParamBindings,
+  routedParamSource,
+} from "../../ir/util/routed-handler.js";
 import { walkWorkflowStmtsDeep, workflowEmits } from "../../ir/util/walk.js";
 import { writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { lines } from "../../util/code-builder.js";
@@ -999,14 +1003,6 @@ const HTTP_ANNOT: Record<string, string> = {
   DELETE: "DeleteMapping",
 };
 
-/** The `{token}` names in a route path — the params bound from the URL rather
- *  than the request body. */
-function pathParamNames(path: string): Set<string> {
-  const names = new Set<string>();
-  for (const m of path.matchAll(/\{(\w+)\}/g)) names.add(m[1]);
-  return names;
-}
-
 /** Whether a bound param's Java type names a domain enum (bare or optional). */
 function isEnumType(t: TypeIR): boolean {
   return t.kind === "enum" || (t.kind === "optional" && t.inner.kind === "enum");
@@ -1076,32 +1072,28 @@ function emitPagedRunAction(
   // A masked aggregate redacts its paged items fail-closed (authorization.md §5).
   const runAgg = ctx.aggregates.find((a) => a.name === agg);
   const runFrom = runAgg && carriesFieldMask(runAgg) ? "fromMasked" : "from";
-  const pathNames = pathParamNames(r.path);
-  // The bound params share the action with the paging controls, the `result`
-  // local and the injected handler field — a criterion param named `page` /
-  // `sort` / `result` redeclared one.  Only a colliding name moves (its wire
-  // key named explicitly).
+  // Each wire slot is one action parameter: a flat param, or a field of a
+  // `query` record param (the handler bean takes the record flattened, so the
+  // fields are passed through in slot order).  Path tokens stay `@PathVariable`;
+  // every other slot rides the query string beside the paging controls.
+  const slots = routedParamBindings(r, h, ctx).flatMap((b) => b.slots);
+  // The slots share the action with the paging controls, the `result` local
+  // and the injected handler field — a name colliding with one is moved (its
+  // wire key named explicitly).
   const locals = javaLocals(
-    h.params.map((p) => p.name),
+    slots.map((s) => s.name),
     new Set(["page", "pageSize", "sort", "dir", "result", field]),
   );
-  const bind = new Map(
-    h.params.map((p) => {
-      const local = localOf(locals, p.name);
-      return [p.name, pathNames.has(p.name) ? wireActionParam(p, local) : wireQueryParam(p, local)];
-    }),
-  );
+  const bind = slots.map((s) => {
+    const p: ParamIR = { name: s.name, type: s.type };
+    const local = localOf(locals, s.name);
+    return s.source === "path" ? wireActionParam(p, local) : wireQueryParam(p, local);
+  });
   const actionParams = [
-    ...h.params.map((p) => bind.get(p.name)!.actionParam),
+    ...bind.map((b) => b.actionParam),
     ...javaPagedQueryParams(pagedRunSortDefault(h, ctx)),
   ].join(", ");
-  const callArgs = [
-    ...h.params.map((p) => bind.get(p.name)!.callArg),
-    "page",
-    "pageSize",
-    "sort",
-    "dir",
-  ].join(", ");
+  const callArgs = [...bind.map((b) => b.callArg), "page", "pageSize", "sort", "dir"].join(", ");
   return [
     `    @GetMapping("${routePath}")`,
     `    public ResponseEntity<?> ${DOMAIN_NAMES.java.stem(h.name)}(${actionParams}) {`,
@@ -1279,7 +1271,7 @@ export function emitExplicitRouteController(
     // `Paged<Agg>`) and returns the wire-projected `Paged<Agg>Response`.
     if (h.returnType && pagedReturn(h.returnType)) {
       usesPaged = true;
-      if (h.params.some((p) => isEnumType(p.type))) usesEnumParam = true;
+      if (flatHandlerParams(h, ctx).some((p) => isEnumType(p.type))) usesEnumParam = true;
       const paged = emitPagedRunAction(
         r,
         explicitRoutePath(r),

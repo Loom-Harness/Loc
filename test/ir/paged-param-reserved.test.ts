@@ -93,6 +93,18 @@ describe("loom.paged-param-reserved", () => {
     expect(diags[0]!.message).toContain("parameter 'sort'");
   });
 
+  it("refuses a field of a paged queryHandler's query record that is a paging key", async () => {
+    const src = handlerModel("min", "min")
+      .replace(
+        "queryHandler ListRanked(min: int)",
+        "query ListRankedQuery { dir: int }\n      queryHandler ListRanked(query: ListRankedQuery)",
+      )
+      .replace("Things.all(Ranked(min))", "Things.all(Ranked(query.dir))");
+    const diags = await reserved(src);
+    expect(diags).toHaveLength(1);
+    expect(diags[0]!.message).toContain("field 'dir' of its query record 'ListRankedQuery'");
+  });
+
   it("refuses a criterion parameter a paged queryHandler threads into its synthesized find", async () => {
     const diags = await reserved(handlerModel("min", "page"));
     expect(diags).toHaveLength(1);

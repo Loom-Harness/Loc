@@ -1,5 +1,6 @@
 import type { Route } from "../../../language/generated/ast.js";
-import { defineMacro, handlerRef, route } from "../../api/index.js";
+import { defineMacro, sendRoute } from "../../api/index.js";
+import { queryRecordName } from "./_handlers-shared.js";
 import {
   criterionAggName,
   type PagedReadSource,
@@ -15,7 +16,7 @@ import {
  *
  *   ↓ SalesApi gains
  *
- *   route GET "/orders/projections/in_region" -> Sales.ListOrderByInRegion
+ *   route GET "/orders/projections/in_region" send Sales.ListOrderByInRegionQuery
  *
  * The scaffolded read mounts on the aggregate's collection route under the
  * `/projections` namespace (the locked home for scaffolded reads — Phase-3
@@ -31,7 +32,7 @@ export default defineMacro({
   apiVersion: 1,
   description:
     "Emits the GET route (on the aggregate collection route + /projections) that " +
-    "binds to the paged queryHandler scaffoldPaged emits for the named criterion or retrieval.",
+    "sends the query record of the paged queryHandler scaffoldPaged emits for the named criterion or retrieval.",
   params: {
     of: { kind: "ref", of: ["Criterion", "Retrieval"] },
   },
@@ -43,10 +44,11 @@ export default defineMacro({
     const ctx = crit.$container;
     if (!ctx?.name) return [];
     const out: Route[] = [
-      route(
+      sendRoute(
         "GET",
         pagedRoutePath(aggName, crit.name),
-        handlerRef(ctx.name, pagedHandlerName(aggName, crit.name)),
+        ctx.name,
+        queryRecordName(pagedHandlerName(aggName, crit.name)),
       ),
     ];
     return out;

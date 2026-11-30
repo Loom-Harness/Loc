@@ -128,16 +128,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#6349",
   },
   {
-    code: "loom.paged-record-unsupported",
-    kind: "gap",
-    site: "src/ir/validate/checks/projection-backend-checks.ts#validatePagedQueryHandlerShape",
-    what:
-      "a paged queryHandler taking its input as a `command` / `query` record: every backend's " +
-      "paged-run route binds the handler's params flat beside the pagination controls, so the " +
-      "record would reach it unflattened.  Lifting it lets `scaffoldPaged` emit the record shape",
-    mission: "#6644",
-  },
-  {
     code: "loom.projection-read-unsupported",
     kind: "gap",
     site: "src/ir/validate/checks/history-read-checks.ts#validateHistoryReads",

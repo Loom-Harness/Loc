@@ -2391,7 +2391,7 @@ export function csWorkflowStmtTarget(
  *  a list, a match arm, a block-bodied lambda — is reached.  Shared by the
  *  command-param and event-param workflow renderers — both rename a class of
  *  `refKind: "param"` ref before handing the tree to `renderCsExpr`. */
-function rewriteExprRefs(
+export function rewriteExprRefs(
   e: ExprIR,
   onRef: (r: ExprIR & { kind: "ref" }) => ExprIR | undefined,
 ): ExprIR {

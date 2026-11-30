@@ -77,7 +77,11 @@ import {
   pagedRunSortDefault,
   requirePagedRunStmt,
 } from "../../ir/util/paged-run.js";
-import { routedErrorStatuses, routedParamSource } from "../../ir/util/routed-handler.js";
+import {
+  routedErrorStatuses,
+  routedParamBindings,
+  routedParamSource,
+} from "../../ir/util/routed-handler.js";
 import { workflowEmits } from "../../ir/util/walk.js";
 import { writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { walkExpr } from "../../ir/validate/checks/shared.js";
@@ -385,7 +389,9 @@ function renderPagedRunHandlerModule(
   const run = pagedRunStmt(h, ctx);
   const repoVar = DOMAIN_NAMES.python.binding(run.repoName);
   const dispatcherExpr = dispatcherFor(hasDispatch);
-  const rctx: PyRenderContext = { thisName: "self", recordParamNames: new Set() };
+  // A `query` record param flattens to its fields (the handler's signature
+  // carries them as locals), so `query.rgn` resolves to the bare field local.
+  const rctx: PyRenderContext = { thisName: "self", recordParamNames: recordParamNames(h, ctx) };
   const critArgs = pagedRunArgs(run).map((a) => renderPyExpr(a, rctx));
   const callArgs = [...critArgs, "page", "page_size", "sort", "dir"].join(", ");
   // A masked aggregate redacts its response fields fail-closed (authorization.md
@@ -404,7 +410,9 @@ function renderPagedRunHandlerModule(
   ).flat();
   const sigParams = [
     `session: ${H.AsyncSession}`,
-    ...h.params.map((p) => `${DOMAIN_NAMES.python.binding(p.name)}: ${renderPyType(p.type)}`),
+    ...flatHandlerParams(h, ctx).map(
+      (p) => `${DOMAIN_NAMES.python.binding(p.name)}: ${renderPyType(p.type)}`,
+    ),
     ...(usesUser ? [`current_user: ${H.User}`] : []),
     "page: int",
     "page_size: int",
@@ -798,23 +806,16 @@ function snakePath(path: string): string {
   return path.replace(/\{([^}]+)\}/g, (_m, name: string) => `{${snake(name)}}`);
 }
 
-/** The `{token}` names in a route path — the params bound from the URL rather
- *  than the request body (mirrors the .NET `pathParamNames`). */
-function pathParamNames(path: string): Set<string> {
-  const names = new Set<string>();
-  for (const m of path.matchAll(/\{(\w+)\}/g)) names.add(m[1]);
-  return names;
-}
-
 /** Emit the path-op for a paged-run queryHandler route.  A paged read is a GET:
  *  path-bound params (`{token}`) stay URL path params (coerced), the rest ride
  *  the query string, joined by page/pageSize/sort/dir controls (defaulted).
  *  The op calls the paged handler module — which constructs the repo, runs the
  *  synthesized paged FIND, and returns the wire envelope — and returns it. */
 function emitPagedRunRoute(r: RouteIR, h: Handler, ctx: EnrichedBoundedContextIR): string {
-  const pathNames = pathParamNames(r.path);
-  const pathParams = h.params.filter((p) => pathNames.has(p.name));
-  const queryParams = h.params.filter((p) => !pathNames.has(p.name));
+  // One wire slot per flat param or per field of a `query` record param.
+  const slots = routedParamBindings(r, h, ctx).flatMap((b) => b.slots);
+  const pathParams = slots.filter((s) => s.source === "path");
+  const queryParams = slots.filter((s) => s.source !== "path");
   const method = r.method.toLowerCase();
   const path = snakePath(r.path);
   const opId = camelId(opHandler(h.name));
@@ -835,7 +836,7 @@ function emitPagedRunRoute(r: RouteIR, h: Handler, ctx: EnrichedBoundedContextIR
   // pagination controls (pageSize → the handler's snake `page_size`).
   const callArgs = [
     "session",
-    ...h.params.map((p) => pyWireToDomain(DOMAIN_NAMES.python.binding(p.name), p.type, ctx)),
+    ...slots.map((s) => pyWireToDomain(DOMAIN_NAMES.python.binding(s.name), s.type, ctx)),
     ...(usesUser ? ["current_user"] : []),
     "page",
     "pageSize",

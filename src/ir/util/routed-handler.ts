@@ -177,6 +177,37 @@ export interface RoutedRequestSlot {
   readonly source: RoutedParamSource;
 }
 
+/** How one handler param binds from the request: a flat param is one slot;
+ *  a `command` / `query` record param is one slot per field, and the handler
+ *  sees the record rebuilt from them.  `record` names the record then. */
+export interface RoutedParamBinding {
+  readonly param: ParamIR;
+  readonly record?: string;
+  readonly slots: readonly RoutedRequestSlot[];
+}
+
+/** Every handler param of `h` with the wire slots `route` parses for it, in
+ *  declared order.  A paged run reads its non-path slots from the query
+ *  string beside `page` / `pageSize` / `sort` / `dir`.  Every backend's
+ *  explicit-route and paged-run emitter binds by this. */
+export function routedParamBindings(
+  route: RouteIR,
+  h: CommandHandlerIR | QueryHandlerIR,
+  ctx: BoundedContextIR,
+): RoutedParamBinding[] {
+  const paged = routedPagedRun(h);
+  return h.params.map((p) => {
+    const rec = requestRecordFor(p.type, ctx);
+    const fields = rec ? rec.fields.map((f) => ({ name: f.name, type: f.type })) : [p];
+    const slots = fields.map((f) => ({
+      name: f.name,
+      type: f.type,
+      source: routedParamSource(f.name, route, paged),
+    }));
+    return rec ? { param: p, record: rec.name, slots } : { param: p, slots };
+  });
+}
+
 /** Every wire value `route` parses for handler `h`, in declared order.  Empty
  *  for a param-less handler, whose route parses nothing. */
 function routedRequestSlots(
@@ -184,16 +215,7 @@ function routedRequestSlots(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
 ): RoutedRequestSlot[] {
-  const paged = routedPagedRun(h);
-  return h.params.flatMap((p) => {
-    const rec = requestRecordFor(p.type, ctx);
-    const fields = rec ? rec.fields.map((f) => ({ name: f.name, type: f.type })) : [p];
-    return fields.map((f) => ({
-      name: f.name,
-      type: f.type,
-      source: routedParamSource(f.name, route, paged),
-    }));
-  });
+  return routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
 }
 
 /** The paged-run route shape: a DSL-bodied `queryHandler` returning
