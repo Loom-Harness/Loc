@@ -8,11 +8,13 @@
 // DERIVED from the documents of the compilation unit: nobody installs it.
 //
 // Resolution order, written once: the enclosing context, then the same
-// document's root (and its `system`), then any other document of the unit.
+// document's root (and its `system`), then the built-in parse declarations a
+// parsing context sees (`builtin-parse.ts`), then any other document of the unit.
 
 import { type AstNode, AstUtils } from "langium";
 import { lowerFirst, plural, snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
+import { builtinParseDecl, builtinParseEnumsDeclaring } from "../builtin-parse.js";
 import type {
   Aggregate,
   Api,
@@ -198,7 +200,11 @@ export class DeclIndex {
     const all = this.byName.get(name);
     const guard = GUARDS[kind];
     const cands = (all ?? []).filter((n): n is DeclKinds[K] => guard(n));
-    if (cands.length === 0) return this.composedIndex?.find(kind, name, from);
+    if (cands.length === 0) {
+      const builtin = builtinParseDecl(name, from);
+      if (builtin && guard(builtin)) return builtin;
+      return this.composedIndex?.find(kind, name, from);
+    }
     if (cands.length === 1 || !from) return cands[0];
     const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
     if (ctx) {
@@ -295,11 +301,14 @@ export class DeclIndex {
   /** The enums declaring a value named `name`, nearest level first: the
    *  enclosing context's enums shadow the rest as a level. */
   enumsDeclaringValue(name: string, from: AstNode | undefined): EnumDecl[] {
-    const owners = this.enumValueOwners.get(name) ?? [];
+    // A parsing context's built-in enums count as its own.
+    const builtins = builtinParseEnumsDeclaring(name, from).filter(isEnumDecl);
+    const owners = [...(this.enumValueOwners.get(name) ?? []), ...builtins];
     if (owners.length <= 1 || !from) return owners;
     const ctx = AstUtils.getContainerOfType(from, isBoundedContext);
     const local = owners.filter(
-      (e) => ctx && AstUtils.getContainerOfType(e, isBoundedContext) === ctx,
+      (e) =>
+        builtins.includes(e) || (ctx && AstUtils.getContainerOfType(e, isBoundedContext) === ctx),
     );
     if (local.length > 0) return local;
     const ambient = owners.filter((e) => !AstUtils.getContainerOfType(e, isBoundedContext));

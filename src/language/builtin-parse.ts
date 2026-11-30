@@ -1,6 +1,6 @@
-// ALWAYS-ON: the built-in parse service.  A context whose code calls a parse
-// method on a string (`s.toInt()`, `s.toLong()`, `s.toDecimal()`,
-// `s.toDate()`) gets these members, built here as final AST:
+// The built-in parse library.  A context whose code calls a parse method on a
+// string (`s.toInt()`, `s.toLong()`, `s.toDecimal()`, `s.toDate()`) sees these
+// declarations, built once here as AST and held OUTSIDE every user model:
 //
 //   enum ParseTarget { Int, Long, Decimal, Date }
 //   enum ParseFailure { Empty, Malformed, OutOfRange }
@@ -10,9 +10,13 @@
 //     …
 //   }
 //
-// The typing and the lowering route `s.toInt()` to `TextParser.toInt(s)`, so
-// the rules below are the one place a parse decides what text it accepts, and
-// every backend renders them through its ordinary domain-service emission:
+// Name resolution (the typing pass's `DeclIndex`, the name gate, and the
+// lowering's context lookups) answers these names for such a context through
+// `contextMembers` / `builtinParseDecl`, and the lowering emits them into that
+// context's IR after its own members, so every backend renders the rules below
+// through its ordinary domain-service emission.  The typing and the lowering
+// route `s.toInt()` to `TextParser.toInt(s)`, so these are the one place a
+// parse decides what text it accepts:
 //
 //   - the empty string fails `Empty`; anything else that is not exactly the
 //     target's text form fails `Malformed` — no surrounding space, no `+`, no
@@ -27,39 +31,12 @@
 //
 // Each op ends with an internal `unchecked*` conversion, which only ever sees
 // text the checks above accepted.  The names are reserved: an authored
-// declaration of any of them is refused (`loom.intrinsic-parse#reserved-name`).
+// declaration of any of them is refused (`loom.intrinsic-parse#reserved-name`),
+// so a built-in never competes with a user declaration.
 
-import { type AstNode, AstUtils } from "langium";
-import {
-  type BoundedContext,
-  type BuilderCall,
-  type BuilderEntry,
-  type DomainService,
-  type DomainServiceOperation,
-  type Expression,
-  type IfStmt,
-  isBoundedContext,
-  isMemberSuffix,
-  type LetStmt,
-  type Model,
-  type ReturnStmt,
-  type Statement,
-  type UnaryExpr,
-} from "../../language/generated/ast.js";
-import {
-  BUILTIN_PARSE_TAG,
-  isBuiltinParseDecl,
-  PARSE_ERROR,
-  PARSE_FAILURE,
-  PARSE_FAILURES,
-  PARSE_METHODS,
-  PARSE_SERVICE,
-  PARSE_TARGET,
-  type ParseMethod,
-  parseMethod,
-} from "../../util/parse-methods.js";
-import { mkAst } from "../api/_mk.js";
-import { typeAtom } from "../api/factories.js";
+import { type AstNode, AstUtils, type LangiumDocument, URI } from "langium";
+import { mkAst } from "../macros/api/_mk.js";
+import { typeAtom } from "../macros/api/factories.js";
 import {
   binaryExpr,
   enumDecl,
@@ -74,27 +51,111 @@ import {
   paren,
   primType,
   stringLit,
-} from "../api/index.js";
+} from "../macros/api/index.js";
+import {
+  PARSE_ERROR,
+  PARSE_FAILURE,
+  PARSE_FAILURES,
+  PARSE_METHODS,
+  PARSE_RESERVED_NAMES,
+  PARSE_SERVICE,
+  PARSE_TARGET,
+  type ParseMethod,
+  parseMethod,
+} from "../util/parse-methods.js";
+import {
+  type BoundedContext,
+  type BuilderCall,
+  type BuilderEntry,
+  type DomainService,
+  type DomainServiceOperation,
+  type Expression,
+  type IfStmt,
+  isBoundedContext,
+  isEnumDecl,
+  isMemberSuffix,
+  type LetStmt,
+  type Model,
+  type ReturnStmt,
+  type Statement,
+  type UnaryExpr,
+} from "./generated/ast.js";
 
-/** Splice the parse service into every context that calls a parse method. */
-export function spliceParseServices(model: Model): void {
-  for (const ctx of AstUtils.streamAllContents(model).filter(isBoundedContext)) {
-    if (!callsParseMethod(ctx)) continue;
-    if (ctx.members.some((m) => isBuiltinParseDecl(m))) continue;
-    for (const m of parseMembers()) {
-      (m as { [BUILTIN_PARSE_TAG]?: true })[BUILTIN_PARSE_TAG] = true;
-      const members = ctx.members as AstNode[];
-      const mm = m as {
-        $container?: AstNode;
-        $containerProperty?: string;
-        $containerIndex?: number;
-      };
-      mm.$container = ctx;
-      mm.$containerProperty = "members";
-      mm.$containerIndex = members.length;
-      members.push(m);
-    }
+/** The document a built-in declaration's scope description names.  The library
+ *  is never a workspace document, so this is an address, not a file. */
+export const PARSE_LIBRARY_DOCUMENT = {
+  uri: URI.parse("builtin:///loom/text-parsing.ddd"),
+} as LangiumDocument;
+
+let library: BoundedContext | undefined;
+
+/** The context holding the built-in declarations, built once.  It sits in a
+ *  model of its own, so its bodies type against each other and nothing else. */
+function parseLibrary(): BoundedContext {
+  if (library) return library;
+  const ctx = mkAst<BoundedContext>({
+    $type: "BoundedContext",
+    name: "LoomTextParsing",
+    members: parseMembers() as BoundedContext["members"],
+  });
+  const root = mkAst<Model>({ $type: "Model", members: [ctx] } as never);
+  library = wire(root).members[0] as BoundedContext;
+  return library;
+}
+
+const callsParse = new WeakMap<BoundedContext, boolean>();
+
+/** Does `ctx` call a parse method, and so see the built-in declarations? */
+export function usesParse(ctx: BoundedContext): boolean {
+  let v = callsParse.get(ctx);
+  if (v === undefined) {
+    v = callsParseMethod(ctx);
+    callsParse.set(ctx, v);
   }
+  return v;
+}
+
+/** The built-in declarations `ctx` sees: all four when it parses, else none. */
+export function parseBuiltinsFor(ctx: BoundedContext | undefined): readonly AstNode[] {
+  if (!ctx) return [];
+  if (ctx === parseLibrary() || !usesParse(ctx)) return [];
+  return parseLibrary().members;
+}
+
+/** `ctx`'s members followed by the built-in declarations it sees — the member
+ *  list every by-name lookup inside a context reads. */
+export function contextMembers(ctx: BoundedContext): readonly AstNode[] {
+  const builtins = parseBuiltinsFor(ctx);
+  return builtins.length === 0 ? ctx.members : [...ctx.members, ...builtins];
+}
+
+/** The built-in declaration named `name` visible from `from`: from inside the
+ *  library itself, or from a context that parses. */
+export function builtinParseDecl(name: string, from: AstNode | undefined): AstNode | undefined {
+  if (!PARSE_RESERVED_NAMES.has(name)) return undefined;
+  const lib = parseLibrary();
+  const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
+  if (ctx !== lib && !(ctx && usesParse(ctx))) return undefined;
+  return lib.members.find((m) => (m as { name?: string }).name === name);
+}
+
+/** The built-in enums declaring a value named `name`, visible from `from`. */
+export function builtinParseEnumsDeclaring(name: string, from: AstNode | undefined): AstNode[] {
+  const lib = parseLibrary();
+  const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
+  if (ctx !== lib && !(ctx && usesParse(ctx))) return [];
+  return lib.members.filter((m) => isEnumDecl(m) && m.values.some((v) => v.name === name));
+}
+
+/** The built-in declarations themselves, for a check that gathers every name
+ *  a parsing model can resolve. */
+export function parseLibraryMembers(): readonly AstNode[] {
+  return parseLibrary().members;
+}
+
+/** Does any context of `root` call a parse method? */
+export function modelUsesParse(root: AstNode): boolean {
+  return AstUtils.streamAllContents(root).some((n) => isBoundedContext(n) && usesParse(n));
 }
 
 function callsParseMethod(ctx: BoundedContext): boolean {

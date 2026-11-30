@@ -1,5 +1,6 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
+import { contextMembers } from "../../language/builtin-parse.js";
 import { factoryRecordFields } from "../../language/factory-call.js";
 import type {
   Aggregate,
@@ -1223,7 +1224,7 @@ function applySuffixToRecv(
   if (recv.kind === "ref" && recv.refKind === "unknown") {
     const enumName = recv.name;
     const localEnum =
-      env.ctx?.members.some(
+      (env.ctx && contextMembers(env.ctx))?.some(
         (m) => isEnumDecl(m) && m.name === enumName && m.values.some((v) => v.name === ms.member),
       ) ?? false;
     // Membership, not equality: the index carries every root enum declaring
@@ -1316,7 +1317,8 @@ function applySuffixToRecv(
 export function isErrorVariantTag(tag: string, env: Env): boolean {
   let node: { members?: readonly unknown[]; $container?: unknown } | undefined = env.ctx;
   while (node) {
-    if (node.members?.some((m) => isPayloadDecl(m) && m.name === tag && m.kind === "error")) {
+    const members = node === env.ctx && env.ctx ? contextMembers(env.ctx) : node.members;
+    if (members?.some((m) => isPayloadDecl(m) && m.name === tag && m.kind === "error")) {
       return true;
     }
     node = node.$container as { members?: readonly unknown[]; $container?: unknown } | undefined;
@@ -2266,7 +2268,7 @@ function uiEnumOwnersFor(name: string, node: AstNode | undefined): readonly stri
 function enumCandidatesFor(name: string, env: Env, node?: AstNode): readonly string[] {
   if (env.ctx) {
     const local: string[] = [];
-    for (const m of env.ctx.members) {
+    for (const m of contextMembers(env.ctx)) {
       if (isEnumDecl(m) && m.values.some((v) => v.name === name)) local.push(m.name);
     }
     if (local.length > 0) return local;

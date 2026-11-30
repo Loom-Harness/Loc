@@ -7,7 +7,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { parseFormatPattern, TIME_FIELDS } from "../../util/format-pattern.js";
 import { intrinsicMatcherSig, isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicMinArity, intrinsicsForReceiver } from "../../util/intrinsics.js";
-import { isBuiltinParseDecl, parseMethod } from "../../util/parse-methods.js";
+import { parseMethod } from "../../util/parse-methods.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../../util/principal.js";
 import {
   isValueObjectEqualsIntrinsic,
@@ -575,13 +575,6 @@ function checkValueObjectEquals(
  *  receiver is `checkNullableReceivers`' site (`loom.nullable-receiver`, one
  *  rule for every member); its arity and arguments are not judged here too,
  *  so the site carries one diagnostic. */
-/** Is `node` inside the built-in parse service the macro layer spliced? */
-function insideBuiltinParse(node: AstNode): boolean {
-  for (let c: AstNode | undefined = node; c; c = c.$container)
-    if (isBuiltinParseDecl(c)) return true;
-  return false;
-}
-
 export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isPostfixChain(node)) continue;
@@ -629,7 +622,7 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
           }
           break;
         }
-        if (sig?.internal && !insideBuiltinParse(ms)) {
+        if (sig?.internal) {
           accept("error", diagMessage("loom.intrinsic-parse#internal", { member: ms.member }), {
             node: ms,
             property: "member",
