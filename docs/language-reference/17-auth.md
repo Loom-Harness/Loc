@@ -627,7 +627,7 @@ Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--
 
 ### Sharing — `shareable`
 
-`with shareable` on a `tenantOwned` aggregate X lets its rows be shared beyond their org. `shareable` is a member-less capability marker; the macro layer unfolds it ([capability vs macro](../capabilities.md#relationship-to-macros)) to ordinary context members (`unfold` ejects them as editable source, and an authored member of the same name wins):
+`with shareable` on a `tenantOwned` aggregate X lets its rows be shared beyond their org. `shareable` is a marker macro ([capability vs macro](../capabilities.md#relationship-to-macros)) that emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X with shareable`:
 
 - `enum ShareGranteeKind { Org, Subtree, User }` — once per context;
 - `aggregate XShare with tenantOwned` — the target (`x: X id`), the grantee (`granteeKind`, `org: <Registry> id?`, `user: <user id type>?`), `write: bool`, `revoked: bool`, two grantee invariants, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenantId == organizationContext.org` — the sharer may write the row, in its own org;
@@ -664,6 +664,7 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 | A projection on a deployable that does not host the shareable aggregate's context reads it | `loom.share-host-bypass` |
 | `shareable` on an event-sourced or `shape: document` aggregate (its share rules quantify with `exists`) | `loom.exists-unsupported` |
 | `shareable` on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
+| `implements shareable`, or `with shareable` on a context | `loom.unknown-capability` / `loom.macro-target-mismatch` |
 
 ### `read` — who may read an aggregate
 
