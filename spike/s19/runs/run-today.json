@@ -1,0 +1,111 @@
+{
+  "seed": {
+    "c1": 201,
+    "c2": 201
+  },
+  "crossTenantSave": 201,
+  "manager T1": {
+    "directCustomer": {
+      "status": 200,
+      "email": "ada@t1"
+    },
+    "projection": {
+      "status": 200,
+      "body": [
+        {
+          "total": 10,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 11,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 12,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 99,
+          "name": null,
+          "email": null
+        }
+      ]
+    },
+    "queries": [
+      "select \"id\", \"customer\", \"total\", \"tenant_id\", \"row_version\" from \"orders\".\"orders\" where \"orders\".\"orders\".\"tenant_id\" = $1 order by \"orders\".\"orders\".\"id\" asc",
+      "select \"id\", \"name\", \"email\", \"tenant_id\", \"row_version\" from \"customers\".\"customers\" where (\"customers\".\"customers\".\"id\" in ($1, $2, $3, $4) and \"customers\".\"customers\".\"tenant_id\" = $5) order by \"customers\".\"customers\".\"id\" asc"
+    ]
+  },
+  "clerk T1": {
+    "directCustomer": {
+      "status": 200,
+      "email": null
+    },
+    "projection": {
+      "status": 200,
+      "body": [
+        {
+          "total": 10,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 11,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 12,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 99,
+          "name": null,
+          "email": null
+        }
+      ]
+    },
+    "queries": [
+      "select \"id\", \"customer\", \"total\", \"tenant_id\", \"row_version\" from \"orders\".\"orders\" where \"orders\".\"orders\".\"tenant_id\" = $1 order by \"orders\".\"orders\".\"id\" asc",
+      "select \"id\", \"name\", \"email\", \"tenant_id\", \"row_version\" from \"customers\".\"customers\" where (\"customers\".\"customers\".\"id\" in ($1, $2, $3, $4) and \"customers\".\"customers\".\"tenant_id\" = $5) order by \"customers\".\"customers\".\"id\" asc"
+    ]
+  },
+  "intern T1": {
+    "directCustomer": {
+      "status": 403
+    },
+    "projection": {
+      "status": 200,
+      "body": [
+        {
+          "total": 10,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 11,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 12,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 99,
+          "name": null,
+          "email": null
+        }
+      ]
+    },
+    "queries": [
+      "select \"id\", \"customer\", \"total\", \"tenant_id\", \"row_version\" from \"orders\".\"orders\" where \"orders\".\"orders\".\"tenant_id\" = $1 order by \"orders\".\"orders\".\"id\" asc",
+      "select \"id\", \"name\", \"email\", \"tenant_id\", \"row_version\" from \"customers\".\"customers\" where (\"customers\".\"customers\".\"id\" in ($1, $2, $3, $4) and \"customers\".\"customers\".\"tenant_id\" = $5) order by \"customers\".\"customers\".\"id\" asc"
+    ]
+  }
+}

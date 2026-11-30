@@ -1,0 +1,53 @@
+// S19 spike: sibling read, both contexts on TWO storages.
+system SiblingTwo {
+  user { id: guid  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Organization
+
+  subdomain Sales {
+    context Customers {
+      aggregate Customer with tenantOwned, crudish {
+        name: string
+        email: string mask unless currentUser.role == "manager"
+      }
+      repository Customers for Customer
+      policy { read Customer requires currentUser.role != "intern" }
+    }
+
+    context Orders {
+      aggregate Order with tenantOwned, crudish {
+        customer: Customer id
+        total: int
+      }
+      repository Orders for Order
+      projection OrdersWithName {
+        total: int
+        name: string
+        email: string
+        from Order as o
+        join Customer as c on o.customer
+        select total = o.total, name = c.name, email = c.email
+      }
+    }
+
+    context Accounts {
+      aggregate Organization with crudish { name: string }
+    }
+  }
+
+  api SalesApi from Sales
+
+  storage pg { type: postgres }
+  storage pg2 { type: inMemory }
+  resource customersState { for: Customers, kind: state, use: pg2 }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource accountsState { for: Accounts, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Customers, Orders, Accounts]
+    dataSources: [customersState, ordersState, accountsState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+}

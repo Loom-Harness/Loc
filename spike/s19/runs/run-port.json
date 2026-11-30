@@ -1,0 +1,110 @@
+{
+  "seed": {
+    "c1": 201,
+    "c2": 201
+  },
+  "crossTenantSave": 201,
+  "manager T1": {
+    "directCustomer": {
+      "status": 200,
+      "email": "ada@t1"
+    },
+    "projection": {
+      "status": 200,
+      "body": [
+        {
+          "total": 10,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 11,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 12,
+          "name": "Ada",
+          "email": "ada@t1"
+        },
+        {
+          "total": 99,
+          "name": null,
+          "email": null
+        }
+      ]
+    },
+    "queries": [
+      "select \"total\", \"customer\" from \"orders\".\"orders\" where \"orders\".\"orders\".\"tenant_id\" = $1 order by \"orders\".\"orders\".\"id\" asc",
+      "[db2] select \"id\", \"name\", \"email\" from \"customers\".\"customers\" where (\"customers\".\"customers\".\"id\" in ($1, $2) and \"customers\".\"customers\".\"tenant_id\" = $3)"
+    ]
+  },
+  "clerk T1": {
+    "directCustomer": {
+      "status": 200,
+      "email": null
+    },
+    "projection": {
+      "status": 200,
+      "body": [
+        {
+          "total": 10,
+          "name": "Ada",
+          "email": null
+        },
+        {
+          "total": 11,
+          "name": "Ada",
+          "email": null
+        },
+        {
+          "total": 12,
+          "name": "Ada",
+          "email": null
+        },
+        {
+          "total": 99,
+          "name": null,
+          "email": null
+        }
+      ]
+    },
+    "queries": [
+      "select \"total\", \"customer\" from \"orders\".\"orders\" where \"orders\".\"orders\".\"tenant_id\" = $1 order by \"orders\".\"orders\".\"id\" asc",
+      "[db2] select \"id\", \"name\", NULL from \"customers\".\"customers\" where (\"customers\".\"customers\".\"id\" in ($1, $2) and \"customers\".\"customers\".\"tenant_id\" = $3)"
+    ]
+  },
+  "intern T1": {
+    "directCustomer": {
+      "status": 403
+    },
+    "projection": {
+      "status": 200,
+      "body": [
+        {
+          "total": 10,
+          "name": null,
+          "email": null
+        },
+        {
+          "total": 11,
+          "name": null,
+          "email": null
+        },
+        {
+          "total": 12,
+          "name": null,
+          "email": null
+        },
+        {
+          "total": 99,
+          "name": null,
+          "email": null
+        }
+      ]
+    },
+    "queries": [
+      "select \"total\", \"customer\" from \"orders\".\"orders\" where \"orders\".\"orders\".\"tenant_id\" = $1 order by \"orders\".\"orders\".\"id\" asc"
+    ]
+  }
+}

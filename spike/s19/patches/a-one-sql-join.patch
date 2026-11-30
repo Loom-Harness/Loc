@@ -1,0 +1,116 @@
+diff -ruN gen-same/d/db/read-ports/customer-read-port.ts gen-join/d/db/read-ports/customer-read-port.ts
+--- gen-same/d/db/read-ports/customer-read-port.ts	1970-01-01 00:00:00.000000000 +0000
++++ gen-join/d/db/read-ports/customer-read-port.ts	2026-11-30 19:26:09.520857429 +0000
+@@ -0,0 +1,62 @@
++// S19 PROTOTYPE (hand-written): what the producer context `Customers` would
++// generate for its siblings.  ONE place holds Customer's read gate, read scope
++// (tenant floor + row rules) and masks; sibling readers never restate them.
++//
++// Two faces of the same fact:
++//   - `customerJoinPart(user)`: the "contributed expression" (ruling 502) a
++//     same-storage reader splices into its ONE SQL LEFT JOIN (path a, #6551);
++//   - `CustomerReadPort`: a batched by-ids read for a reader on ANOTHER
++//     storage of the same deployable (path b, #6552), plus `visibleIds` for
++//     the foreign-id save check (518).
++import { and, inArray, sql, type SQL } from "drizzle-orm";
++import type { NodePgDatabase } from "drizzle-orm/node-postgres";
++import * as schema from "../schema";
++import { customerScope } from "../read-scopes";
++import type { User } from "../../auth/user-types";
++
++/** The producer's read gate (`policy { read Customer requires … }`), principal-only. */
++export const customerReadGate = (u: User): boolean => u.role !== "intern";
++
++/** Per-field mask predicates (`mask unless …`); a field absent here is unmasked. */
++const customerMasks = { email: (u: User): boolean => u.role === "manager" } as const;
++
++/** What a sibling may splice into its query for `join Customer`.  `undefined`
++ *  when the gate refuses: the reader keeps its rows and the joined fields are
++ *  empty (512). */
++export function customerJoinPart(u: User) {
++  if (!customerReadGate(u)) return undefined;
++  const t = schema.customers;
++  return {
++    table: t,
++    /** Goes INSIDE the LEFT JOIN's ON, so a hidden row joins as null (RS-34). */
++    scope: customerScope() as SQL | undefined,
++    columns: {
++      name: t.name,
++      email: customerMasks.email(u) ? t.email : sql<string | null>`NULL`,
++    },
++  };
++}
++
++export type CustomerReadRow = { id: string; name: string; email: string | null };
++
++/** Path (b): the generated read port.  Batched by ids, one query, gate + scope
++ *  + masks applied inside. */
++export class CustomerReadPort {
++  private readonly db: NodePgDatabase<typeof schema>;
++  constructor(db: NodePgDatabase<typeof schema>) { this.db = db; }
++  async findManyByIds(u: User, ids: readonly string[]): Promise<CustomerReadRow[]> {
++    const part = customerJoinPart(u);
++    if (!part || ids.length === 0) return [];
++    return this.db
++      .select({ id: part.table.id, ...part.columns })
++      .from(part.table)
++      .where(and(inArray(part.table.id, [...ids]), part.scope)) as unknown as Promise<CustomerReadRow[]>;
++  }
++  /** 518: does this id exist FOR THIS CALLER (gate + scope)? */
++  async visibleIds(u: User, ids: readonly string[]): Promise<Set<string>> {
++    if (!customerReadGate(u) || ids.length === 0) return new Set();
++    const t = schema.customers;
++    const rows = await this.db.select({ id: t.id }).from(t).where(and(inArray(t.id, [...ids]), customerScope()));
++    return new Set(rows.map((r) => r.id));
++  }
++}
+diff -ruN gen-same/d/http/query-projections.ts gen-join/d/http/query-projections.ts
+--- gen-same/d/http/query-projections.ts	2026-11-30 19:23:08.542779259 +0000
++++ gen-join/d/http/query-projections.ts	2026-11-30 19:24:39.245357742 +0000
+@@ -5,9 +5,11 @@
+ import { DomainError, AggregateNotFoundError, ForbiddenError, ExternHandlerError } from "../domain/errors";
+ import { type DomainEventDispatcher } from "../domain/events";
+ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+-import type * as schema from "../db/schema";
+-import { CustomerRepository } from "../db/repositories/customer-repository";
+-import { OrderRepository } from "../db/repositories/order-repository";
++import * as schema from "../db/schema";
++import { and, asc, eq, sql } from "drizzle-orm";
++import { orderScope } from "../db/read-scopes";
++import { requireCurrentUser } from "../auth/middleware";
++import { customerJoinPart } from "../db/read-ports/customer-read-port";
+ 
+ const OrdersWithNameRow = z.object({
+   total: z.number().int(),
+@@ -33,18 +35,19 @@
+       },
+     }),
+     async (httpCtx) => {
+-      const repo = new OrderRepository(db, events);
+-      const rows = await repo.ordersWithName();
+-      const customerRepo = new CustomerRepository(db, events);
+-      const customerById = new Map((await customerRepo.findManyByIds(rows.map((r) => r.customer))).map((a) => [a.id as string, a]));
+-      const projected = rows.map((r) => {
+-        const __j0 = customerById.get(r.customer as string);
+-        return {
+-          total: r.total,
+-          name: __j0 === undefined ? null : __j0.name,
+-          email: __j0 === undefined ? null : __j0.email,
+-        };
+-      });
++      // S19 PROTOTYPE path (a): ONE SQL statement.  The reader owns the FROM
++      // and its own scope; the producer contributes the joined columns, its
++      // scope (inside ON) and its gate/masks through `customerJoinPart`.
++      const u = requireCurrentUser();
++      const o = schema.orders;
++      const c = customerJoinPart(u);
++      const rows = c
++        ? await db.select({ total: o.total, name: c.columns.name, email: c.columns.email })
++            .from(o).leftJoin(c.table, and(eq(c.table.id, o.customer), c.scope))
++            .where(orderScope()).orderBy(asc(o.id))
++        : await db.select({ total: o.total, name: sql<string | null>`NULL`, email: sql<string | null>`NULL` })
++            .from(o).where(orderScope()).orderBy(asc(o.id));
++      const projected = rows;
+       return httpCtx.json(projected as z.infer<typeof OrdersWithNameResponse>, 200);
+     },
+   );
