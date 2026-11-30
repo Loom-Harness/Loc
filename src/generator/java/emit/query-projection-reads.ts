@@ -1,4 +1,5 @@
 import { type ProjectionQueryParam, projectionQueryParams } from "../../../ir/plan/index.js";
+import { readFilterRestrictions, rowScopeRestrictions } from "../../../ir/plan/row-scope.js";
 import type {
   AggregateIR,
   EnrichedAggregateIR,
@@ -30,12 +31,7 @@ import { javaProjectRef, javaRef } from "../../_imports/java.js";
 import { numericEncode } from "../../_numeric/target.js";
 import { joinReadFieldNames } from "../../_projection/join-read.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import {
-  bypassDrops,
-  bypassedFilterNames,
-  bypassFilterNames,
-  type FilterBypass,
-} from "../capability-filter.js";
+import { bypassedFilterNames, bypassFilterNames, type FilterBypass } from "../capability-filter.js";
 import { javaCalendarDateWire, javaInstantWire, javaMoneyWireZero } from "../codec-spelling.js";
 import {
   javaLocals,
@@ -278,11 +274,11 @@ function aggregationScope(
   const capWheres: string[] = [];
   const sourceAgg = ctx.aggregates.find((a) => a.name === proj.query!.source);
   const bypass = filterBypassOf(proj);
-  const origins = sourceAgg?.contextFilterOrigins ?? [];
-  for (const [i, pred] of (sourceAgg?.contextFilters ?? []).entries()) {
+  const restrictions = sourceAgg
+    ? readFilterRestrictions(rowScopeRestrictions(sourceAgg, ctx.aggregates, { ignoring: bypass }))
+    : [];
+  for (const { predicate: pred } of restrictions) {
     if (!native || !exprUsesCurrentUser(pred)) continue;
-    const origin = origins[i];
-    if (origin !== undefined && bypassDrops(origin, bypass)) continue;
     capWheres.push(`(${renderJpqlWhere(pred, jpqlCtx)})`);
   }
   // The projection's own `where` is parenthesised only when a capability

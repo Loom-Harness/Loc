@@ -1,5 +1,6 @@
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import { domainFindShape } from "../../../ir/plan/index.js";
+import { readFilterRestrictions, rowScopeRestrictions } from "../../../ir/plan/row-scope.js";
 import type { EnrichedAggregateIR, ExprIR, RepositoryIR } from "../../../ir/types/loom-ir.js";
 import {
   aggregateUsesPrincipalContextFilter,
@@ -74,7 +75,6 @@ export function renderJavaDocumentRepositoryImpl(
   //    became readable through `GET /<plural>` as soon as any OTHER find said
   //    `ignoring softDeletable`), and gave the principal conjunct no per-read
   //    bypass at all.
-  const origins = agg.contextFilterOrigins ?? [];
   // The (predicate, origin) entries.  `principal` marks a predicate that reads
   // the request principal (`filter this.tenantId == currentUser.tenantId`): a
   // document aggregate can't push those to SQL/JPQL (the relational path does
@@ -82,9 +82,12 @@ export function renderJavaDocumentRepositoryImpl(
   // `currentUser` local bound from the injected accessor and a fail-closed null
   // guard (see `capBody`).  A BARE filter (`origin === undefined`) is never
   // bypassable, matching `capability-filter.ts`'s triage rule.
-  const capEntries: { pred: ExprIR; origin: string | undefined; principal: boolean }[] = (
-    agg.contextFilters ?? []
-  ).map((pred, i) => ({ pred, origin: origins[i], principal: exprUsesCurrentUser(pred) }));
+  const capEntries: { pred: ExprIR; origin: string | undefined; principal: boolean }[] =
+    readFilterRestrictions(rowScopeRestrictions(agg, ctx.pool ?? [agg])).map((r) => ({
+      pred: r.predicate,
+      origin: r.capability,
+      principal: exprUsesCurrentUser(r.predicate),
+    }));
   const hasPrincipal = aggregateUsesPrincipalContextFilter(agg);
   // The command load's IN-APP write-scope guard can read the principal
   // even when no READ filter does, and it is the only other user of the

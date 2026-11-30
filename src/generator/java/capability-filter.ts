@@ -44,10 +44,12 @@ import {
   type ReadRestriction,
   readFilterRestrictions,
   rowScopeRestrictions,
+  rowScopeWriteGuard,
 } from "../../ir/plan/row-scope.js";
 import type { AggregateIR, BoundedContextIR, ExprIR } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isQueryTimeProjection } from "../../ir/types/loom-ir.js";
 import {
+  type AggPool,
   isTphBase,
   isTphConcrete,
   tableOwnerName,
@@ -84,19 +86,18 @@ export function bypassDrops(cap: string, bypass: FilterBypass | undefined): bool
  *  and any principal-referencing predicate).  A capability appears once even if
  *  it contributes several filters.  Principal filters are excluded — they ride
  *  the repository's per-query JPQL, not `@SQLRestriction`. */
-function nonPrincipalCapabilityOrigins(agg: AggregateIR): string[] {
+function nonPrincipalCapabilityOrigins(agg: AggregateIR, pool: AggPool): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  const filters = agg.contextFilters ?? [];
-  const origins = agg.contextFilterOrigins ?? [];
-  filters.forEach((pred, i) => {
-    const o = origins[i];
-    if (o == null || exprUsesCurrentUser(pred)) return;
+  for (const { predicate, capability: o } of readFilterRestrictions(
+    rowScopeRestrictions(agg, pool),
+  )) {
+    if (o == null || exprUsesCurrentUser(predicate)) continue;
     if (!seen.has(o)) {
       seen.add(o);
       out.push(o);
     }
-  });
+  }
   return out;
 }
 
@@ -153,7 +154,7 @@ export function promotedCapabilities(
    *  never declared. */
   hosted: readonly BoundedContextIR[] = [ctx],
 ): string[] {
-  const origins = nonPrincipalCapabilityOrigins(agg);
+  const origins = nonPrincipalCapabilityOrigins(agg, ctx.aggregates);
   if (origins.length === 0) return [];
   const bypasses = bypassesForAggregate(agg, ctx, hosted);
   return origins.filter((cap) => bypasses.some((b) => bypassDrops(cap, b)));
@@ -373,13 +374,9 @@ export function restrictionHostFor(
   // The write scope: the host's own, or (TPH root) each concrete's, guarded.
   const writers = tphRoot ? tphConcretesOf(agg, pool) : [agg];
   for (const w of writers) {
-    if (!w.writeScopeFilter) continue;
-    const { condition, params } = renderSqlFilterCondition(
-      w.writeScopeFilter,
-      enumsPkg,
-      pool,
-      schema,
-    );
+    const guard = rowScopeWriteGuard(w);
+    if (!guard) continue;
+    const { condition, params } = renderSqlFilterCondition(guard.predicate, enumsPkg, pool, schema);
     const kind = tphRoot ? w.name : undefined;
     addFilter(`${w.name}${WRITE_SCOPE_SUFFIX}`, undefined, condition, kind, params);
   }
@@ -398,7 +395,7 @@ const WRITE_SCOPE_SUFFIX = "_writeScope";
 /** The non-auto-enabled filter carrying `agg`'s write scope, or undefined
  *  when it has none.  Hosted on the entity (a TPH concrete's on its root). */
 export function writeScopeFilterName(agg: AggregateIR): string | undefined {
-  return agg.writeScopeFilter ? `${agg.name}${WRITE_SCOPE_SUFFIX}` : undefined;
+  return rowScopeWriteGuard(agg) ? `${agg.name}${WRITE_SCOPE_SUFFIX}` : undefined;
 }
 
 /** A subtype's fragments over the shared table, constraining only its rows. */
