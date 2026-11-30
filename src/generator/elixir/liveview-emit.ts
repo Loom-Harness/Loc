@@ -24,6 +24,7 @@ import type {
   DeployableIR,
   EnumIR,
   ExprIR,
+  FieldIR,
   OperationIR,
   PageIR,
   StateFieldIR,
@@ -237,6 +238,9 @@ export function emitLiveViewPages(args: {
   // (`<.inputs_for :let={…}>`) for value-object-typed aggregate
   // fields.  See `renderFieldInputForField` in heex-walker.ts.
   const valueObjectsByName = new Map<string, ValueObjectIR>();
+  // Record-shaped `payload`s by name: the fields a payload-typed workflow
+  // parameter's nested form values are cast by.
+  const payloadFieldsByName = new Map<string, readonly FieldIR[]>();
   // Entity-part name → module-qualified context, so a page-body
   // `new Part { … }` struct literal qualifies as `%<Ctx>.<Part>{…}`
   // (matching the domain emitter).  An aggregate's parts live in its
@@ -351,6 +355,9 @@ export function emitLiveViewPages(args: {
     }
     for (const en of enumPool(ctx)) enumsByName.set(en.name, en);
     for (const vo of ctx.valueObjects) valueObjectsByName.set(vo.name, vo);
+    for (const p of ctx.payloads ?? []) {
+      if (p.kind === "payload" && !p.variants) payloadFieldsByName.set(p.name, p.fields);
+    }
   }
 
   // Whether any page renders a `Chart { … }` — drives the one-per-deployable
@@ -452,6 +459,7 @@ export function emitLiveViewPages(args: {
       contextModuleByAggName,
       workflowModuleByName,
       workflowsTakingActor,
+      wfRecords: { payloads: payloadFieldsByName, valueObjects: valueObjectsByName },
       projectionReads,
       listReadGateByAggName,
       historyReads,
@@ -587,6 +595,8 @@ interface RenderArgs {
    *  cannot dispatch to different modules. */
   workflowModuleByName: ReadonlyMap<string, string>;
   workflowsTakingActor: ReadonlySet<string>;
+  /** The records a payload-typed workflow parameter's form values are cast by. */
+  wfRecords: WfRecords;
   /** Frontend-readable query-time projections, keyed by projection name — the
    *  `run/1` module (and any `requires` gate) a `QueryView { of:
    *  <api>.<Projection> }` load resolves to. */
@@ -1055,6 +1065,7 @@ function renderLiveView(a: RenderArgs): {
       a.workflowsTakingActor,
       formTextModule,
       a.i18nEnabled === true,
+      a.wfRecords,
     ) +
     renderTableControlClauses(
       walked.tableControls,
@@ -2613,6 +2624,7 @@ function renderWorkflowEventClauses(
   workflowsTakingActor: ReadonlySet<string> = new Set(),
   formText = "FormText",
   i18nEnabled = false,
+  records: WfRecords = { payloads: new Map(), valueObjects: new Map() },
 ): string {
   const runs = formBindings.filter((fb) => fb.kind === "workflow");
   if (runs.length === 0) return "";
@@ -2633,13 +2645,14 @@ function renderWorkflowEventClauses(
               // census's rule, and these two ARE Elixir string literals (the
               // wire key the workflow module destructures, and the form field
               // name the browser submits).
-              `      ${elixirString(pp.name)} => ${wfParamValue(pp.type, `Map.get(raw, ${elixirString(snake(pp.name))})`, formText)}`,
+              `      ${elixirString(pp.name)} => ${wfParamValue(pp.type, `Map.get(raw, ${elixirString(snake(pp.name))})`, formText, records)}`,
           )
           .join(",\n")}\n    }`
       : "%{}";
   const coercer = params.some((pp) => !exFormTextKind(pp.type))
     ? wfParamCoercer(
         new Set(params.filter((pp) => !exFormTextKind(pp.type)).map((pp) => wfParamKind(pp.type))),
+        formText,
       )
     : "";
   const wfCase = `case ${wfModule}.run(params${workflowsTakingActor.has(fb.name) ? ", Map.get(socket.assigns, :current_user)" : ""}) do
@@ -2684,20 +2697,57 @@ ${
   end\n${coercer}`;
 }
 
+/** The records a payload-typed workflow parameter's nested form values are cast
+ *  by: record-shaped payloads and value objects, by name. */
+export interface WfRecords {
+  payloads: ReadonlyMap<string, readonly FieldIR[]>;
+  valueObjects: ReadonlyMap<string, ValueObjectIR>;
+}
+
 /** A workflow param read off the submitted map: a parsed field through the
- *  form text rule (already normalized by `FormText.parse/2`), any other through
- *  `__wf_param/2`. */
-function wfParamValue(t: TypeIR, read: string, formText: string): string {
+ *  form text rule (already normalized by `FormText.parse/2`), a payload group
+ *  through `__wf_param/2` with its leaf plan, any other through
+ *  `__wf_param/2` by kind. */
+function wfParamValue(t: TypeIR, read: string, formText: string, records: WfRecords): string {
   const k = exFormTextKind(t);
-  return k
-    ? `${formText}.value(${elixirString(k[0])}, ${read})`
-    : `__wf_param(${read}, :${wfParamKind(t)})`;
+  if (k) return `${formText}.value(${elixirString(k[0])}, ${read})`;
+  const kind = wfParamKind(t);
+  return kind === "group"
+    ? `__wf_param(${read}, {:group, ${wfLeafPlan(t, records)}})`
+    : `__wf_param(${read}, :${kind})`;
+}
+
+/** The cast plan of one nested form value, an Elixir literal: a record is a
+ *  map of submitted key to `{declared key, plan}`; a parsed number or amount is
+ *  `{kind, optional}` (the form text rule's own kind); a flag is
+ *  `{:bool, optional}`; anything else (text, enum, date, id) is `:string`. */
+function wfLeafPlan(t: TypeIR, records: WfRecords): string {
+  const inner = t.kind === "optional" ? t.inner : t;
+  const fields =
+    inner.kind === "entity" && inner.declKind === "payload"
+      ? records.payloads.get(inner.name)
+      : inner.kind === "valueobject"
+        ? records.valueObjects.get(inner.name)?.fields
+        : undefined;
+  if (fields) {
+    const entries = fields.map(
+      (f) =>
+        `${elixirString(snake(f.name))} => {${elixirString(f.name)}, ${wfLeafPlan(f.type, records)}}`,
+    );
+    return `%{${entries.join(", ")}}`;
+  }
+  const k = exFormTextKind(t);
+  if (k) return `{${elixirString(k[0])}, ${k[1]}}`;
+  if (inner.kind === "primitive" && inner.name === "bool")
+    return `{:bool, ${t.kind === "optional"}}`;
+  return ":string";
 }
 
 /** The `__wf_param/2` kind token for a workflow param's declared type — the
  *  coarse buckets a browser form's string needs narrowing into. */
-function wfParamKind(t: TypeIR): "bool" | "string" {
+function wfParamKind(t: TypeIR): "bool" | "string" | "group" {
   const inner = t.kind === "optional" ? t.inner : t;
+  if (inner.kind === "entity" && inner.declKind === "payload") return "group";
   return inner.kind === "primitive" && inner.name === "bool" ? "bool" : "string";
 }
 
@@ -2709,7 +2759,7 @@ function wfParamKind(t: TypeIR): "bool" | "string" {
  *  for an unused kind (`:decimal` on a workflow of int + string params) can
  *  never match and warns "this clause of defp __wf_param/2 is never used" —
  *  fatal under `--warnings-as-errors`. */
-function wfParamCoercer(kinds: ReadonlySet<"bool" | "string">): string {
+function wfParamCoercer(kinds: ReadonlySet<"bool" | "string" | "group">, formText: string): string {
   // Blank-line-separated groups after the `nil`/`""` pair, in the historical
   // order — an all-kinds coercer is byte-identical to the former constant.
   const groups: string[] = [];
@@ -2718,9 +2768,13 @@ function wfParamCoercer(kinds: ReadonlySet<"bool" | "string">): string {
       ...(kinds.has("bool")
         ? ['  defp __wf_param(v, :bool) when is_binary(v), do: v in ["true", "on", "1"]']
         : []),
+      ...(kinds.has("group")
+        ? ["  defp __wf_param(v, {:group, plan}) when is_map(v),", ...WF_GROUP]
+        : []),
       "  defp __wf_param(v, _kind), do: v",
     ].join("\n"),
   );
+  if (kinds.has("group")) groups.push(wfLeafCoercer(formText));
   return `
   # A browser form submits strings; the HTTP route feeds this same \`run/1\`
   # typed JSON.  An aggregate create hides the difference behind Ecto's
@@ -2734,6 +2788,38 @@ function wfParamCoercer(kinds: ReadonlySet<"bool" | "string">): string {
 
 ${groups.join("\n\n")}
 `;
+}
+
+/** A payload group's body: each planned leaf under its declared key. */
+const WF_GROUP = [
+  "    do: Map.new(plan, fn {key, {wire, leaf}} -> {wire, __wf_leaf(Map.get(v, key), leaf)} end)",
+];
+
+/** Casts one leaf of a payload group by its plan: nested records recurse, a
+ *  number or amount goes through the form text rule, a flag is narrowed, the
+ *  rest is text (blank is absent).  A refused number is `nil`, like a
+ *  top-level param's unparseable value. */
+function wfLeafCoercer(formText: string): string {
+  return [
+    "  defp __wf_leaf(x, plan) when is_map(plan), do: __wf_param(x, {:group, plan})",
+    "",
+    "  defp __wf_leaf(x, {:bool, optional}) do",
+    "    case x do",
+    '      v when v in [nil, ""] -> if optional, do: nil, else: false',
+    '      v when is_binary(v) -> v in ["true", "on", "1"]',
+    "      v -> v",
+    "    end",
+    "  end",
+    "",
+    "  defp __wf_leaf(x, {kind, optional}) when is_binary(kind) and (is_binary(x) or is_nil(x)) do",
+    `    case ${formText}.text(kind, optional, x) do`,
+    `      {:ok, t} -> ${formText}.value(kind, t)`,
+    "      {:error, _} -> nil",
+    "    end",
+    "  end",
+    "",
+    "  defp __wf_leaf(x, _plan), do: __wf_param(x, :string)",
+  ].join("\n");
 }
 
 /** One `handle_<field>_progress/3` per `FileUpload` binding.  Referenced by the

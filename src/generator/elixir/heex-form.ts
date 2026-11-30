@@ -20,6 +20,12 @@ import { emitsCommandRoute } from "../../ir/util/workflow-command-route.js";
 import { elixirString, humanize, snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { clientPrefillDefault, clientPrefillSource } from "../_frontend/client-prefill.js";
+import {
+  type FormSpecEnv,
+  formFieldSpec,
+  groupRecordOf,
+  payloadRecordFields,
+} from "../_frontend/form-spec.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { giveUpText } from "../_walker/give-up.js";
 import { sentenceChromeName } from "../_walker/i18n-chrome.js";
@@ -140,18 +146,29 @@ export function renderForm(expr: Extract<ExprIR, { kind: "call" }>, ctx: WalkCon
     // One `<.input>` per workflow param, typed by `renderFieldInputForField`
     // exactly as an aggregate create form's fields are, so HEEx and React ask
     // the user for the same data from the same `.ddd`.
+    const wfEnv = workflowFormSpecEnv(ctx, runsWorkflow.name);
     for (const pparam of runsWorkflow.params) {
+      const paramTestid = testidNs ? `${testidNs}-input-${pparam.name}` : undefined;
+      const modelText = { ctx, home: undefined, owner: runsWorkflow.name };
+      // A `payload`-typed parameter is a nested field group: one input per
+      // field of the record, recursively, submitted as the nested map the run
+      // receives.  The shared form model decides it (`record: "payload"`).
+      const group = payloadGroupOf(pparam, wfEnv);
       inputs.push(
-        `  ${renderFieldInputForField(
-          pparam,
-          "form",
-          ctx.enumsByName,
-          ctx.idOptionsBindings,
-          ctx.valueObjectsByName,
-          "@",
-          testidNs ? `${testidNs}-input-${pparam.name}` : undefined,
-          { ctx, home: undefined, owner: runsWorkflow.name },
-        )}`,
+        `  ${
+          group
+            ? renderPayloadGroup(pparam, group, wfEnv, ctx.enumsByName, paramTestid, modelText)
+            : renderFieldInputForField(
+                pparam,
+                "form",
+                ctx.enumsByName,
+                ctx.idOptionsBindings,
+                ctx.valueObjectsByName,
+                "@",
+                paramTestid,
+                modelText,
+              )
+        }`,
       );
     }
   } else if (ofPascal) {
@@ -377,7 +394,7 @@ export function renderFieldInputForField(
  *  `<field.name>[<path>…][<sub>]` and valued from the field's submitted map, so
  *  it round-trips through `phx-change` exactly as a top-level input does. */
 function renderVoLeafInputs(
-  vo: ValueObjectIR,
+  vo: { name: string; fields: readonly { name: string; type: TypeIR }[] },
   field: string,
   path: readonly string[],
   enumsByName: ReadonlyMap<string, EnumIR> | undefined,
@@ -386,6 +403,12 @@ function renderVoLeafInputs(
   modelText:
     | { ctx: WalkContext; home: BoundedContextIR | undefined; owner: string | undefined }
     | undefined,
+  /** Resolves a nested field's type to the record it groups.  Defaults to the
+   *  value-object registry; a payload group also resolves nested payloads. */
+  groupOf: (
+    t: TypeIR,
+  ) => { name: string; fields: readonly { name: string; type: TypeIR }[] } | undefined = (t) =>
+    t.kind === "valueobject" ? valueObjectsByName.get(t.name) : undefined,
 ): string {
   return vo.fields
     .map((sub) => {
@@ -396,19 +419,18 @@ function renderVoLeafInputs(
       const subTestid = testid ? `${testid}-${sub.name}` : undefined;
       const subText = modelText ? { ...modelText, owner: vo.name } : undefined;
       const subInner = sub.type.kind === "optional" ? sub.type.inner : sub.type;
-      if (subInner.kind === "valueobject") {
-        const nested = valueObjectsByName.get(subInner.name);
-        if (nested)
-          return renderVoLeafInputs(
-            nested,
-            field,
-            subPath,
-            enumsByName,
-            valueObjectsByName,
-            subTestid,
-            subText,
-          );
-      }
+      const nested = groupOf(subInner);
+      if (nested)
+        return renderVoLeafInputs(
+          nested,
+          field,
+          subPath,
+          enumsByName,
+          valueObjectsByName,
+          subTestid,
+          subText,
+          groupOf,
+        );
       const labelCall = subText
         ? fieldLabelCall(subText.ctx, subText.home, subText.owner, sub.name)
         : undefined;
@@ -436,6 +458,58 @@ function renderVoLeafInputs(
       return `<.input name=${name} id=${id} value=${value} type="${inputType}" label=${labelAttr}${inputModeAttr(sub.type)}${tid} />`;
     })
     .join(" ");
+}
+
+/** The form-model env of a workflow's form: the enums and value objects of the
+ *  walk, and the `payload` records of the context that declares the workflow. */
+function workflowFormSpecEnv(ctx: WalkContext, wfName: string): FormSpecEnv {
+  const bc = [...new Set(ctx.bcByAggregate.values())].find((c) =>
+    c.workflows.some((w) => w.name === wfName),
+  );
+  return {
+    enumValues: (name) => ctx.enumsByName.get(name)?.values,
+    valueObjectFields: (name) => ctx.valueObjectsByName.get(name)?.fields,
+    payloadFields: (name) => payloadRecordFields(bc?.payloads, name),
+    hasDisplay: () => false,
+    isPaged: () => false,
+  };
+}
+
+/** The record a workflow parameter groups when the form model classifies it as
+ *  a `payload` record's field group, else `undefined` (a value object keeps its
+ *  own rendering). */
+function payloadGroupOf(
+  f: { name: string; type: TypeIR },
+  env: FormSpecEnv,
+): { name: string; fields: readonly { name: string; type: TypeIR }[] } | undefined {
+  const spec = formFieldSpec(f, env);
+  if (spec.record !== "payload" || spec.kind === "objectArray") return undefined;
+  const inner = f.type.kind === "optional" ? f.type.inner : f.type;
+  return groupRecordOf(inner, env);
+}
+
+/** A payload-typed parameter as a `<fieldset>` of leaf inputs named
+ *  `<form>[<param>][<field>]…`, so the submit carries the nested map. */
+function renderPayloadGroup(
+  f: { name: string; type: TypeIR },
+  group: { name: string; fields: readonly { name: string; type: TypeIR }[] },
+  env: FormSpecEnv,
+  enumsByName: ReadonlyMap<string, EnumIR>,
+  testid: string | undefined,
+  modelText: { ctx: WalkContext; home: BoundedContextIR | undefined; owner: string | undefined },
+): string {
+  const labelCall = fieldLabelCall(modelText.ctx, modelText.home, modelText.owner, f.name);
+  const legend = labelCall ? `<%= ${labelCall} %>` : humanize(f.name);
+  return `<fieldset><legend>${legend}</legend>${renderVoLeafInputs(
+    group,
+    `@form[:${snake(f.name)}]`,
+    [],
+    enumsByName,
+    modelText.ctx.valueObjectsByName,
+    testid,
+    modelText,
+    (t) => groupRecordOf(t, env),
+  )}</fieldset>`;
 }
 
 /** The on-screen keyboard a parsed number or amount input asks for. */

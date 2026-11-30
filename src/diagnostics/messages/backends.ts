@@ -122,6 +122,15 @@ export const messages = {
     `which deployable '${p.dName}' can't serve (frontend '${p.target}'): its read layer does ` +
     `not collect the history read or render 'Timeline'. Host this page on a frontend that does, ` +
     `or read the history through a backend query.`,
+  "loom.target-unsupported#payload-array-workflow-param": (p: {
+    what: unknown;
+    dName: unknown;
+    target: unknown;
+  }) =>
+    `${p.what} takes a list of \`payload\` records, which deployable '${p.dName}' can't ` +
+    `render (frontend '${p.target}'): the form has no row editor, so the list would be one ` +
+    `text input. Take the records as a single \`payload\` that wraps the list, or host this ` +
+    `page on a frontend that renders one input group per row — react, vue, svelte or angular.`,
   "loom.target-unsupported#match-await-standard-op": (p: {
     what: unknown;
     dName: unknown;
