@@ -555,7 +555,13 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   const explicitRouteApis: string[] = [];
   for (const apiName of args.deployable.serves) {
     const api = args.sys.apis.find((a) => a.name === apiName);
-    if (api && emitPyExplicitRouteRouter(api.name, api.routes, args.contexts, out)) {
+    if (
+      api &&
+      emitPyExplicitRouteRouter(api.name, api.routes, args.contexts, out, {
+        deployable: args.deployable,
+        sys: args.sys,
+      })
+    ) {
       explicitRouteApis.push(api.name);
     }
   }
@@ -979,7 +985,11 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // / queryHandler → app/application/<name>.py.  Per-context (handlers live on a
   // context); no-op for a deployable with none.  The served-api routers that
   // call these were emitted before renderMain.
-  for (const ctx of args.contexts) emitPyExplicitHandlers(ctx, out, hasDispatch, args.sys);
+  for (const ctx of args.contexts)
+    emitPyExplicitHandlers(ctx, out, hasDispatch, args.sys, {
+      deployable: args.deployable,
+      sys: args.sys,
+    });
   // LAST — once every module is written, emit the numeric helper module if any
   // of them referenced it (see emit/numeric.ts).
   emitNumericHelpers(out);
