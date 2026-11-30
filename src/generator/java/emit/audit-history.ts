@@ -31,6 +31,7 @@
 // every masked field's entries.
 // ---------------------------------------------------------------------------
 
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -282,12 +283,13 @@ export function renderJavaHistoryRoute(
   idClass: string,
 ): string[] {
   const gate: string[] = [];
-  if (find.requires) {
-    if (exprUsesCurrentUser(find.requires)) {
+  const gate0 = ladderPredicates(findLadder(find))[0];
+  if (gate0) {
+    if (exprUsesCurrentUser(gate0)) {
       gate.push(`        var currentUser = currentUserAccessor.user();`);
     }
     gate.push(
-      `        if (!(${renderJavaExpr(find.requires, { thisName: "this" })})) throw new ForbiddenException(${JSON.stringify(
+      `        if (!(${renderJavaExpr(gate0, { thisName: "this" })})) throw new ForbiddenException(${JSON.stringify(
         "Forbidden: find history",
       )});`,
     );

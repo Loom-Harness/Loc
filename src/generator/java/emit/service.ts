@@ -1,4 +1,3 @@
-import { carriesFieldMask } from "../../../ir/enrich/mask-taint.js";
 import { isTenantScopedStream } from "../../../ir/enrich/stream-tenancy.js";
 import {
   destroyVersionCheck,
@@ -8,12 +7,14 @@ import {
 import { createInputFields, isRequiredCreateInput } from "../../../ir/enrich/wire-projection.js";
 import {
   canOpLadder,
+  createLadder,
   destroyLadder,
   ladderGates,
   operationLadder,
   probeUndecided,
 } from "../../../ir/plan/gate-ladder.js";
 import { domainFindShape } from "../../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -36,7 +37,6 @@ import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import {
   callerGates,
   isPermissionQueryOp,
-  lifecycleGates,
   lifecycleGatesUseCurrentUser,
   maskWritePresenceParam,
   operationBodyUsesCurrentUser,
@@ -166,7 +166,7 @@ export function renderJavaService(
   // A `mask unless` aggregate projects RESPONSE reads through the redacting
   // `fromMasked` mapper (authorization.md §5); audit before/after snapshots keep
   // the unmasked `from`.  Byte-identical (`from`) when no field is masked.
-  const respFrom = carriesFieldMask(agg) ? "fromMasked" : "from";
+  const respFrom = aggregateWireMasked(agg) ? "fromMasked" : "from";
 
   // --- create -----------------------------------------------------------------
   // Event-sourced aggregates are constructible through their `create`
@@ -267,7 +267,7 @@ export function renderJavaService(
   // destroy gate needs the aggregate the service loads.  The controller is a
   // thin dispatch that holds neither.
   const existsReads = existsReadAggregates(agg);
-  const createGates = lifecycleGates(canonicalCreate(agg));
+  const createGates = ladderGates(createLadder(canonicalCreate(agg)), "requires");
   const createGateReadsParams = createGates.some((g) => {
     let reads = false;
     walkExprDeep(g.expr, (x) => {
