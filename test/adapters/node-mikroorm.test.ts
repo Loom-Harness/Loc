@@ -1212,7 +1212,7 @@ describe("mikroorm — persist-time audit stamping", () => {
   api A from S
   subdomain S {
     context O {
-      stamp onCreate { createdAt := now()  createdBy := currentUser }
+      stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now()  updatedBy := currentUser }
       stamp onUpdate { updatedAt := now()  updatedBy := currentUser }
       aggregate Order with crudish {
         customer: string

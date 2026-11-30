@@ -1,6 +1,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
+import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
@@ -1241,6 +1242,7 @@ export function buildExplicitRoutesFile(
       `    if (err instanceof ${T.ConcurrencyError}) return problem(${exConcurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
     );
   }
+  body.push(...savePreconditionArmLines(contexts));
   if (exHasExternHandler) {
     body.push(
       // The stub's message names the file to fill in: log only; the wire gets the
@@ -1563,6 +1565,7 @@ function handlerBodyImports(
     "ExternHandlerError",
     "NotImplementedError",
     "ConcurrencyError",
+    "SavePreconditionError",
   ].filter((name) => new RegExp(`\\b${name}\\b`).test(symbolStr));
   const out: BodyImports = {
     errors: [],

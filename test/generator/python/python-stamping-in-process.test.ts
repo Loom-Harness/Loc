@@ -138,11 +138,10 @@ describe("python — lifecycle stamps on in-process saves", () => {
     expect(d).not.toContain("ambient_principal");
   });
 
-  // An INSERT applies the onCreate rules AND the onUpdate rules, so a fresh row
-  // reads updated_at / updated_by == the creator — the row .NET, Hono and
-  // Phoenix write.  `_stamp_on_create` carries both, so every insert site
-  // (REST route, workflow, handler, reactor) gets them by calling it.
-  it("the create stamp applies the onUpdate rules too", async () => {
+  // An INSERT applies the onCreate rules only and an UPDATE the onUpdate rules
+  // only; `auditable` names `updatedAt` / `updatedBy` in both blocks, so a
+  // fresh row still reads updated_at / updated_by == the creator.
+  it("the create stamp applies the onCreate rules only", async () => {
     const files = await generateSystemFiles(SRC);
     const ticket = files.get("api/app/domain/ticket.py")!;
     expect(ticket).toContain(
@@ -159,12 +158,13 @@ describe("python — lifecycle stamps on in-process saves", () => {
         "        self._updated_by = current_user.id",
       ].join("\n"),
     );
-    // An aggregate whose only stamp is `onUpdate` still stamps its inserts.
-    expect(files.get("api/app/domain/pin.py")!).toContain(
-      "    def _stamp_on_create(self) -> None:\n        self._touched_at = datetime.now(UTC)",
-    );
-    expect(files.get("api/app/dispatch.py")!).toContain(
-      ["    p._stamp_on_create()", "    await pins.save(p)"].join("\n"),
-    );
+    // An aggregate whose only stamp is `onUpdate` has no create stamp: its
+    // inserts are not stamped.
+    const pin = files.get("api/app/domain/pin.py")!;
+    expect(pin).not.toContain("_stamp_on_create");
+    expect(pin).toContain("    def _stamp_on_update(self) -> None:");
+    const dispatch = files.get("api/app/dispatch.py")!;
+    expect(dispatch).not.toContain("p._stamp_on_create()");
+    expect(dispatch).toContain("    await pins.save(p)");
   });
 });

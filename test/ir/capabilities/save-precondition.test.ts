@@ -1,8 +1,9 @@
 // Save-time preconditions (`precondition onUpdate|onDelete <expr> [else
 // <Error>]`): the grammar, the printer, the typing of `persisted`, the
 // lowering onto `AggregateIR.savePreconditions`, the plan facts and the
-// validators.  No backend renders the guarded write yet; each refuses it as
-// `loom.target-unsupported#save-precondition-unrendered`.
+// validators.  Node renders the guarded write of a relational or embedded
+// aggregate; every other backend, and node's document / event-stream shapes,
+// refuse it as `loom.target-unsupported#save-precondition-unrendered`.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
@@ -30,7 +31,13 @@ const CAPABILITY = `capability optimisticallyConcurrent {
 /** A one-context system hosting `Order` on `platform`.  `ctxExtra` lands in
  *  the context, `aggExtra` in the aggregate. */
 const model = (
-  opts: { aggExtra?: string; ctxExtra?: string; with?: string; platform?: string } = {},
+  opts: {
+    aggExtra?: string;
+    aggHeader?: string;
+    ctxExtra?: string;
+    with?: string;
+    platform?: string;
+  } = {},
 ) => `
 system S {
   ${CAPABILITY}
@@ -39,7 +46,7 @@ system S {
       enum Status { Draft, Submitted }
       error AlreadySubmitted { }
       ${opts.ctxExtra ?? ""}
-      aggregate Order {
+      aggregate Order ${opts.aggHeader ?? ""} {
         status: Status = Draft
         lockVersion: int token = 1
         etag: int token = 1
@@ -272,6 +279,30 @@ describe("save-time precondition — validation", () => {
     expect(d?.message).toContain("else Nope");
   });
 
+  it("names the capability when a context-level application reaches an event-sourced aggregate", async () => {
+    const parsed = await parseString(`
+system S {
+  capability guarded {
+    lockVersion: int token = 0
+    precondition onUpdate persisted.lockVersion == lockVersion
+  }
+  subdomain D { context Ledger with guarded {
+    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account
+  } }
+}`);
+    const ir = validateLoomModel(enrichLoomModel(lowerModel(parsed.model)));
+    const d = ir.find((x) => x.code === "loom.save-precondition-event-sourced");
+    expect(d?.message).toContain("capability 'guarded'");
+    expect(d?.message).toContain("aggregate 'Account'");
+    expect(d?.message).toContain("precondition onUpdate");
+  });
+
   it("refuses an `else` error that declares fields", async () => {
     const { ir, codes } = await load({
       ctxExtra: "error Stale { reason: string }",
@@ -314,8 +345,27 @@ system S {
     expect(codes).not.toContain("loom.save-precondition-unknown-error");
   });
 
+  it("is rendered on node for a relational and an embedded aggregate", async () => {
+    const relational = await load({ aggExtra: "precondition onUpdate persisted.n == n" });
+    expect(relational.codes).not.toContain("loom.target-unsupported");
+    const embedded = await load({
+      aggExtra: "precondition onUpdate persisted.n == n",
+      aggHeader: "shape: embedded",
+    });
+    expect(embedded.codes).not.toContain("loom.target-unsupported");
+  });
+
+  it("is refused on node for a document-shaped aggregate", async () => {
+    const { ir } = await load({
+      aggExtra: "precondition onUpdate persisted.n == n",
+      aggHeader: "shape: document",
+    });
+    const refused = ir.filter((x) => x.code === "loom.target-unsupported");
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.message).toContain("save-time precondition");
+  });
+
   it.each([
-    "node",
     "dotnet",
     "java",
     "python",

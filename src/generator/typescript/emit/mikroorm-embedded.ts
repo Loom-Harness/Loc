@@ -5,6 +5,7 @@
 // -------------------------------------------------------------------------
 
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
@@ -40,6 +41,7 @@ import { repoPortImportLine, repoPortName } from "../repository-port-builder.js"
 import { projectFieldEntries } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { inRowTenant } from "../row-tenant.js";
+import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
   savedVersionDecl,
@@ -49,13 +51,19 @@ import {
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
+  hasUpdateOnlyStamps,
   stampImportLine,
   stampInsertCall,
   stampUpdateCall,
+  stampUpsertCall,
 } from "./audit-stamp.js";
 import { mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { AMBIENT_PRINCIPAL, mikroFilterOrRefuse, mikroGetByIdLines } from "./mikroorm-filter.js";
+import {
+  mikroPreconditionDeleteMethod,
+  mikroPreconditionGuardedWrite,
+} from "./mikroorm-guarded-write.js";
 import { mikroRetrievalMethod, valueCollFieldsOf } from "./mikroorm-relational.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
 import {
@@ -162,7 +170,14 @@ export function renderMikroEmbeddedRepository(
 
   const audited = aggregateIsAudited(agg);
   const upsertCall = audited
-    ? `    await em.upsert(${row}, ${stampInsertCall(agg, "rootRow")});`
+    ? [
+        ...(hasUpdateOnlyStamps(agg)
+          ? [
+              `    const existed = (await em.count(${row}, { id: aggregate.id as string }, { filters: false })) > 0;`,
+            ]
+          : []),
+        `    await em.upsert(${row}, ${stampUpsertCall(agg, "rootRow", "existed")});`,
+      ].join("\n")
     : `    await em.upsert(${row}, rootRow);`;
 
   // Versioned optimistic-concurrency save (M-T3.4, default-on via `crudish`) —
@@ -192,6 +207,22 @@ export function renderMikroEmbeddedRepository(
     savedVersionOnUpdate("      "),
     `    }`,
   ];
+
+  // Save-time preconditions own the write of an aggregate that declares any
+  // (the plan fact, `ir/plan/save-preconditions.ts`); the name-gated `versioned`
+  // guard above steps aside on it.
+  const guarded = hasSavePreconditions(agg);
+  const guardedSaveLines = guarded
+    ? [
+        `    const rootRow = ${rootRow};`,
+        ...mikroPreconditionGuardedWrite(agg, {
+          row,
+          tableRow: row,
+          insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
+          updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
+        }),
+      ]
+    : [];
 
   const dbg = (find: string, rowsExpr: string) =>
     `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
@@ -314,11 +345,13 @@ export function renderMikroEmbeddedRepository(
   );
 
   const deleteMethod = canonicalDestroy(agg)
-    ? lines(
-        `  async delete(id: ${idVar}): Promise<void> {`,
-        `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
-        `  }`,
-      )
+    ? guarded
+      ? lines(...mikroPreconditionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
+      : lines(
+          `  async delete(id: ${idVar}): Promise<void> {`,
+          `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
+          `  }`,
+        )
     : "";
 
   const body = lines(
@@ -358,12 +391,18 @@ export function renderMikroEmbeddedRepository(
     `    });`,
     `  }`,
     "",
-    versioned
-      ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    guarded
+      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
+      : versioned
+        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
+        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
     versioned && savedVersionDecl("    "),
     ...mikroSaveTxLines(
-      versioned ? versionedSaveLines : [`    const rootRow = ${rootRow};`, upsertCall],
+      guarded
+        ? guardedSaveLines
+        : versioned
+          ? versionedSaveLines
+          : [`    const rootRow = ${rootRow};`, upsertCall],
     ),
     versioned && applySavedVersion("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
@@ -429,7 +468,7 @@ export function renderMikroEmbeddedRepository(
       `import { EntityManager } from "@mikro-orm/postgresql";`,
       `import { ${row} } from "../entities";`,
       maskUserImport(agg, repo),
-      audited && stampImportLine(agg, { update: versioned }),
+      audited && stampImportLine(agg, { update: versioned || guarded }),
       `import { ${[agg.name, ...agg.parts.map((p) => p.name)].join(", ")} } from "../../domain/${N.stem(agg.name)}";`,
       voImportLine,
       `import * as Ids from "../../domain/ids";`,

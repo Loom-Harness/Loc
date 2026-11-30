@@ -1,0 +1,116 @@
+// The Drizzle guarded write of an aggregate with save-time preconditions
+// (relational and embedded saving shapes, whose root scalars are columns; a
+// document row reads them out of its `data` column).
+
+import { savePreconditionTokenField } from "../../ir/plan/index.js";
+import type { AggregateIR } from "../../ir/types/loom-ir.js";
+import {
+  deleteReadsWriter,
+  EXPECTED_PARAM,
+  expectedLocalLine,
+  failureLines,
+  writeGuard,
+} from "./save-precondition-repo.js";
+import {
+  drizzlePrecondition,
+  type SavePreconditionHost,
+  storedColumn,
+  storedDocumentField,
+} from "./save-precondition-sql.js";
+
+/** Where the root's scalars live: their own columns, or the `data` document. */
+export type GuardedShape = "columns" | "document";
+
+function hostFor(shape: GuardedShape, writer: string): Omit<SavePreconditionHost, "token"> {
+  return { stored: shape === "document" ? storedDocumentField : storedColumn, writer };
+}
+
+/** The upsert-free insert-or-guarded-update of a root row, as save-body lines.
+ *  `insertValues` / `updateSet` are the TypeScript expressions of the row each
+ *  branch writes; `kindPred` is the TPH discriminator conjunct, when any. */
+export function savePreconditionGuardedWrite(
+  agg: AggregateIR,
+  opts: {
+    tableName: string;
+    indent: string;
+    insertValues: string;
+    updateSet: string;
+    kindPred?: string | null;
+    shape?: GuardedShape;
+    /** The handle statements run on: the save transaction (`tx`) or the pool. */
+    db?: string;
+  },
+): string[] {
+  const { tableName, indent: i, shape = "columns", db = "tx" } = opts;
+  const t = `schema.${tableName}`;
+  const host = hostFor(shape, "aggregate");
+  const guard = writeGuard(agg, "update", host);
+  const conjuncts = [
+    `eq(${t}.id, aggregate.id)`,
+    ...(guard ? [drizzlePrecondition(guard)] : []),
+    ...(opts.kindPred ? [opts.kindPred] : []),
+  ];
+  return [
+    ...expectedLocalLine(agg, "aggregate", i),
+    `${i}const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(eq(${t}.id, aggregate.id));`,
+    `${i}if (existingRow.length === 0) {`,
+    `${i}  await ${db}.insert(${t}).values(${opts.insertValues});`,
+    `${i}} else {`,
+    `${i}  const updated = await ${db}.update(${t}).set(${opts.updateSet}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
+    `${i}  if (updated.length === 0) {`,
+    ...failureLines(
+      agg,
+      "update",
+      "aggregate.id as string",
+      `${i}    `,
+      host,
+      (g) =>
+        `(await ${db}.select({ id: ${t}.id }).from(${t}).where(and(eq(${t}.id, aggregate.id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
+    ),
+    `${i}  }`,
+    `${i}}`,
+  ];
+}
+
+/** `delete(id)` of an aggregate with save-time preconditions: a DELETE whose
+ *  WHERE carries the predicate, raising the declared error when no row matched. */
+export function savePreconditionDeleteMethod(
+  agg: AggregateIR,
+  opts: { idType: string; tableName: string; kindPred?: string | null; shape?: GuardedShape },
+): string[] {
+  const { tableName, shape = "columns" } = opts;
+  const t = `schema.${tableName}`;
+  const reads = deleteReadsWriter(agg);
+  const host = hostFor(shape, "writer");
+  const guard = writeGuard(agg, "delete", host);
+  const token = savePreconditionTokenField(agg);
+  const param = token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : "";
+  const conjuncts = [
+    `eq(${t}.id, id)`,
+    ...(guard ? [drizzlePrecondition(guard)] : []),
+    ...(opts.kindPred ? [opts.kindPred] : []),
+  ];
+  return [
+    `  async delete(id: ${opts.idType}${param}): Promise<void> {`,
+    ...(reads
+      ? [
+          `    const writer = await this.findById(id);`,
+          `    if (!writer) return;`,
+          ...expectedLocalLine(agg, "writer", "    "),
+        ]
+      : []),
+    `    const deleted = await this.db.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
+    `    if (deleted.length === 0) {`,
+    ...failureLines(
+      agg,
+      "delete",
+      "id as string",
+      "      ",
+      host,
+      (g) =>
+        `(await this.db.select({ id: ${t}.id }).from(${t}).where(and(eq(${t}.id, id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
+    ),
+    `    }`,
+    `  }`,
+  ];
+}

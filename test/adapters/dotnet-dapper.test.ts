@@ -1164,7 +1164,7 @@ describe("dapper capability filters", () => {
   it("applies lifecycle stamps as bound upsert params: onUpdate in the SET, onCreate INSERT-only", async () => {
     const body = `createdAt: datetime
         updatedAt: datetime
-        stamp onCreate { createdAt := now() }
+        stamp onCreate { createdAt := now()  updatedAt := now() }
         stamp onUpdate { updatedAt := now() }`;
     const { files, errors } = await emit(sys("dapper", body));
     expect(errors).toEqual([]);
@@ -1179,11 +1179,13 @@ describe("dapper capability filters", () => {
     expect(repo).toContain("var __create_created_at = DateTime.UtcNow;");
     expect(repo).toContain("created_at = __create_created_at");
     expect(repo).toContain("var __stamp_updated_at = DateTime.UtcNow;");
-    expect(repo).toContain("updated_at = __stamp_updated_at");
-    // The upsert SET excludes the onCreate column (an existing row keeps its
-    // value) while still updating the onUpdate column.
+    expect(repo).toContain("updated_at = __create_updated_at");
+    expect(repo).toContain("upd_updated_at = __stamp_updated_at");
+    // The upsert SET excludes the create-only column (an existing row keeps its
+    // value) while the onUpdate column reads its own update-stamp parameter,
+    // not the INSERT value.
     expect(repo).toMatch(
-      /ON CONFLICT \(id\) DO UPDATE SET (?!.*created_at = excluded).*updated_at = excluded\.updated_at/,
+      /ON CONFLICT \(id\) DO UPDATE SET (?!.*created_at = excluded).*updated_at = @upd_updated_at/,
     );
   });
 

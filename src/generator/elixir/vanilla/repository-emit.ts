@@ -33,6 +33,7 @@ import type {
 import { findRaisesNotFound } from "../../../ir/util/key-lookup.js";
 import { missingClaimMessage, requiredClaimStamps } from "../../../ir/util/principal-stamp.js";
 import { defaultSortOrder, sortableFields } from "../../../ir/util/sortable-fields.js";
+import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import { snake } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
@@ -200,28 +201,36 @@ function renderRepository(
   // stamp that references the principal threads `current_user` into the write
   // seam (the analogue of the read-side `current_user \\ nil` for tenancy
   // filters); a non-principal stamp (`createdAt := now()`) needs no actor.  On
-  // insert BOTH onCreate AND onUpdate stamps apply (so NOT-NULL `updated_*`
-  // audit columns are filled on the initial insert); on update only onUpdate
-  // stamps apply.
+  // insert only the onCreate stamps apply, on update only the onUpdate stamps.
   const hasStamps = aggregateHasStamps(agg);
   const stampPrincipal = stampUsesPrincipal(agg);
-  const stampActorParam = stampPrincipal ? ", current_user \\\\ nil" : "";
+  // The insert seam keeps the arity but only USES the actor when an `onCreate`
+  // stamp reads it, for the same `--warnings-as-errors` reason as the update seam.
+  const stampActorParam = stampPrincipal
+    ? `, ${stampUsesPrincipalFor(agg, stampEventsFor("insert")) ? "" : "_"}current_user \\\\ nil`
+    : "";
   // The update seam keeps the same arity (callers thread the actor whenever
   // ANY stamp is principal-valued) but only USES the actor when an
   // `onUpdate` stamp reads it — an onCreate-only principal stamp (tenantOwned)
   // would otherwise leave `current_user` unused and fail
   // `mix compile --warnings-as-errors`.
   const updateStampActorParam = stampPrincipal
-    ? `, ${stampUsesPrincipalFor(agg, ["update"]) ? "" : "_"}current_user \\\\ nil`
+    ? `, ${stampUsesPrincipalFor(agg, stampEventsFor("update")) ? "" : "_"}current_user \\\\ nil`
     : "";
   const insertStamps = stampPutChanges(
     agg,
-    ["create", "update"],
+    stampEventsFor("insert"),
     contextModule,
     principalIdKey,
     "    ",
   );
-  const updateStamps = stampPutChanges(agg, ["update"], contextModule, principalIdKey, "    ");
+  const updateStamps = stampPutChanges(
+    agg,
+    stampEventsFor("update"),
+    contextModule,
+    principalIdKey,
+    "    ",
+  );
 
   const finds = customFindsOf(repo);
   // A principal (tenancy) `filter` threads `current_user` (from the request) into

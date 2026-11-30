@@ -9,6 +9,7 @@
 
 import { readOrderFor } from "../../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
@@ -50,6 +51,7 @@ import {
 } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { inRowTenant } from "../row-tenant.js";
+import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
   savedVersionDecl,
@@ -59,10 +61,12 @@ import {
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
+  hasUpdateOnlyStamps,
   insertStampEntries,
   stampImportLine,
   stampInsertCall,
   stampUpdateCall,
+  stampUpsertCall,
   updateStampEntries,
 } from "./audit-stamp.js";
 import {
@@ -77,6 +81,10 @@ import {
   valueCollectionRowClassOf,
 } from "./mikroorm-entities.js";
 import { AMBIENT_PRINCIPAL, mikroFilterOrRefuse, mikroGetByIdLines } from "./mikroorm-filter.js";
+import {
+  mikroPreconditionDeleteMethod,
+  mikroPreconditionGuardedWrite,
+} from "./mikroorm-guarded-write.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
 import {
   maskUserImport,
@@ -698,7 +706,14 @@ export function renderMikroRepository(
           createOnly.length > 0
             ? `, { onConflictExcludeFields: [${createOnly.map((f) => JSON.stringify(f)).join(", ")}] }`
             : "";
-        return `    await em.upsert(${row}, ${stampInsertCall(agg, saveProjection)}${opts});`;
+        return [
+          ...(hasUpdateOnlyStamps(agg)
+            ? [
+                `    const existed = (await em.count(${tableRow}, { id: aggregate.id as string }, { filters: false })) > 0;`,
+              ]
+            : []),
+          `    await em.upsert(${row}, ${stampUpsertCall(agg, saveProjection, "existed")}${opts});`,
+        ].join("\n");
       })()
     : `    await em.upsert(${row}, ${saveProjection});`;
 
@@ -711,6 +726,11 @@ export function renderMikroRepository(
   // the caller's `expectedVersion` (threaded from the route's `If-Match`) falling
   // back to the just-loaded `aggregate.version`.
   const versioned = rowVersionGuarded(agg);
+  // Every scalar the UPDATE of a guarded write sets (the `kind` discriminator
+  // and the id are fixed at insert).
+  const nonVersionEntriesAll = scalarFields.flatMap((f) =>
+    projectFieldEntries(f, "aggregate", ctx),
+  );
   const nonVersionEntries = scalarFields
     .filter((f) => f.name !== ROW_VERSION_FIELD)
     .flatMap((f) => projectFieldEntries(f, "aggregate", ctx));
@@ -751,6 +771,24 @@ export function renderMikroRepository(
     savedVersionOnUpdate("      "),
     `    }`,
   ];
+
+  // Save-time preconditions own the write of an aggregate that declares any
+  // (the plan fact, `ir/plan/save-preconditions.ts`).  Transitional: the
+  // name-gated `versioned` guard above steps aside on such an aggregate.
+  const guarded = hasSavePreconditions(agg);
+  const guardedSaveLines = guarded
+    ? mikroPreconditionGuardedWrite(agg, {
+        row,
+        tableRow,
+        insertValues: audited ? stampInsertCall(agg, saveProjection) : saveProjection,
+        updateSet: audited
+          ? stampUpdateCall(
+              agg,
+              projectionObject("aggregate", [...nonVersionEntriesAll, ...provEntries]),
+            )
+          : projectionObject("aggregate", [...nonVersionEntriesAll, ...provEntries]),
+      })
+    : [];
 
   const dbg = (find: string, rowsExpr: string) =>
     `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
@@ -911,25 +949,41 @@ export function renderMikroRepository(
     );
 
   const deleteMethod = canonicalDestroy(agg)
-    ? hasChildren
+    ? guarded
       ? lines(
-          `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
-          `    const em = this.em.fork({ keepTransactionContext: true });`,
-          // The entities carry no relation, so clear the owner's pivot rows +
-          // contained child rows before the root delete.
-          ...(agg.associations ?? []).map(
-            (a) =>
-              `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
-          ),
-          ...containCascadeDeleteLines(agg, "em", "id as string", "    ", 0),
-          `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
-          `  }`,
+          ...mikroPreconditionDeleteMethod(agg, {
+            idType: `${TT.Ids}.${agg.name}Id`,
+            row,
+            cleanup: [
+              ...(agg.associations ?? []).map(
+                (a) =>
+                  `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
+              ),
+              ...(hasContains
+                ? containCascadeDeleteLines(agg, "em", "id as string", "    ", 0)
+                : []),
+            ],
+          }),
         )
-      : lines(
-          `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
-          `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
-          `  }`,
-        )
+      : hasChildren
+        ? lines(
+            `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+            `    const em = this.em.fork({ keepTransactionContext: true });`,
+            // The entities carry no relation, so clear the owner's pivot rows +
+            // contained child rows before the root delete.
+            ...(agg.associations ?? []).map(
+              (a) =>
+                `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
+            ),
+            ...containCascadeDeleteLines(agg, "em", "id as string", "    ", 0),
+            `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+            `  }`,
+          )
+        : lines(
+            `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+            `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
+            `  }`,
+          )
     : "";
 
   const body = lines(
@@ -970,15 +1024,17 @@ export function renderMikroRepository(
     ...assocHydrateBind(agg, ctx, "em", "", "return", "    "),
     `  }`,
     "",
-    versioned
-      ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    guarded
+      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
+      : versioned
+        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
+        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
     ...MIKRO_OUTBOX_DRAIN_LINES,
     versioned && savedVersionDecl("    "),
     ...mikroSaveTxLines([
       // Reference admission first, so a refused reference writes nothing.
       ...mikroRefAdmissionLines(agg, ctx),
-      ...(versioned ? versionedSaveLines : [upsertCall]),
+      ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : [upsertCall]),
       ...(hasAssocs ? assocSaveLines(agg, "em", "    ") : []),
       ...(hasContains ? containSaveLines(agg, ctx, "em", "    ") : []),
       ...mikroValueCollectionSyncLines(
@@ -1070,7 +1126,7 @@ export function renderMikroRepository(
       // Persist-time audit stamping helper — pulled in only when this
       // aggregate's `save()` stamps (audited).  Stamps the audit columns from
       // the ambient request principal at the upsert (db/audit-stamp.ts).
-      audited && stampImportLine(agg, { update: versioned }),
+      audited && stampImportLine(agg, { update: versioned || guarded }),
       // The aggregate root + its contained entity parts (same domain module).
       `import { ${[agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ")} } from "../../domain/${N.stem(agg.name)}";`,
       voImportLine,

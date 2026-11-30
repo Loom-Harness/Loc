@@ -12,6 +12,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { isConstantDefault } from "../../util/constant-default.js";
+import { stampedFields } from "../../util/stamped-fields.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -60,12 +61,6 @@ function sameType(a: TypeIR, b: TypeIR): boolean {
   const strip = (t: TypeIR): string =>
     JSON.stringify(t, (k, v) => (k === "origin" ? undefined : v));
   return strip(a) === strip(b);
-}
-
-/** Every field any lifecycle stamp writes — a stamp is a construction-time
- *  value the factory does not have to supply. */
-function stampedFields(agg: EnrichedAggregateIR): ReadonlySet<string> {
-  return new Set((agg.contextStamps ?? []).flatMap((s) => s.assignments.map((a) => a.field)));
 }
 
 /** Whether the factory can initialise a field the narrowed list leaves out. */

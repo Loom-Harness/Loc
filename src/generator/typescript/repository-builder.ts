@@ -1,3 +1,4 @@
+import { hasSavePreconditions } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   EnrichedAggregateIR,
@@ -31,6 +32,7 @@ import {
   withKind,
 } from "./repository-find-builder.js";
 import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predicate.js";
+import { savePreconditionDeleteMethod } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { saveMethod } from "./repository-save-builder.js";
@@ -326,6 +328,15 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // repo a base id cast to that concrete's branded id, laundering the brand.
   // Non-TPH aggregates get `null` here, so their emission is byte-identical.
   const filter = withKind(`eq(schema.${tableName}.id, id)`, kindPredicate(agg, ctx));
+  if (hasSavePreconditions(agg)) {
+    return lines(
+      ...savePreconditionDeleteMethod(agg, {
+        idType: `${TT.Ids}.${agg.name}Id`,
+        tableName,
+        kindPred: kindPredicate(agg, ctx),
+      }),
+    );
+  }
   return lines(
     `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
     `    await this.db.delete(schema.${tableName}).where(${filter});`,
