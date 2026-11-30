@@ -58,7 +58,8 @@ export type TargetRefusalSlug =
   | "feature-composition-broken"
   | "feature-composition-unwitnessed"
   | "reference-admission-unrealized"
-  | "workflow-send-unrendered";
+  | "workflow-send-unrendered"
+  | "save-precondition-unrendered";
 
 /** A target's verdict on one construct × position. */
 export type CapabilityVerdict =
@@ -127,6 +128,10 @@ export type BackendConstruct =
   /** A `send <Record> { … }` or a `step <name> { … }` block in a workflow
    *  body (D-WORKFLOW-STEPS). */
   | "stmt:send@workflow-body"
+  /** A save-time precondition (`precondition onUpdate|onDelete <expr>`) on an
+   *  aggregate, hand-written, spliced from a capability or propagated from
+   *  its context. */
+  | "member:precondition@save"
   /** A workflow command or command handler that mutates or deletes a row it
    *  holds (from `Repo.all(…)`, a find, a loop) of an aggregate whose write
    *  scope is narrowed (`deny write`): the
@@ -254,6 +259,7 @@ export const ALL_UI_CONSTRUCTS: readonly UiConstruct[] = [...UI_CONSTRUCTS, ...O
 export const BACKEND_CONSTRUCTS: readonly BackendConstruct[] = [
   "stmt:requires@event-sourced-create",
   "stmt:send@workflow-body",
+  "member:precondition@save",
   "effect:mutate-held-row@command-body",
   "capability:tenantOwned@event-sourced",
   "capability:shareable@aggregate",
@@ -727,6 +733,8 @@ const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerd
   "stmt:requires@event-sourced-create": ES_CREATE_REQUIRES_REFUSED,
   // No workflow emitter renders a step or a send to the command bus yet.
   "stmt:send@workflow-body": refused("workflow-send-unrendered"),
+  // No persistence adapter renders the guarded UPDATE / DELETE yet.
+  "member:precondition@save": refused("save-precondition-unrendered"),
   "effect:mutate-held-row@command-body": SUPPORTED,
   // A tenant-scoped event stream is stamped, scoped and carried as event
   // metadata (the node MikroORM event store is refused in `ADAPTER_REFUSALS`).
@@ -855,6 +863,8 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
       "stmt:requires@event-sourced-create": SUPPORTED,
       // No workflow pipeline renders a step or a send to the command bus yet.
       "stmt:send@workflow-body": refused("workflow-send-unrendered"),
+      // No Ecto repository renders the guarded UPDATE / DELETE yet.
+      "member:precondition@save": refused("save-precondition-unrendered"),
       "effect:mutate-held-row@command-body": SUPPORTED,
       "capability:tenantOwned@event-sourced": SUPPORTED,
       "capability:shareable@aggregate": SUPPORTED,

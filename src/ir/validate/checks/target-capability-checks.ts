@@ -36,6 +36,7 @@ import { maskLaunderingEvents } from "../../enrich/mask-taint.js";
 import { isTenantScopedStream } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
 import { admittedReferences } from "../../plan/ref-scope.js";
+import { savePreconditionsOf } from "../../plan/save-preconditions.js";
 import {
   type BoundedContextIR,
   type DeployableIR,
@@ -237,6 +238,25 @@ function tenantOwnedReferenceUses(ctx: BoundedContextIR, nonRelational: boolean)
 
 /** Where each backend construct is used, per hosted context. */
 export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetector>> = {
+  // An event-sourced aggregate's precondition is a language error
+  // (`loom.save-precondition-event-sourced`), not a target gap.
+  "member:precondition@save": (ctx) =>
+    ctx.aggregates.flatMap((agg) => {
+      if (aggregateIsEventSourced(agg)) return [];
+      const first = [
+        ...savePreconditionsOf(agg, "update"),
+        ...savePreconditionsOf(agg, "delete"),
+      ][0];
+      if (!first) return [];
+      const event = first.event === "update" ? "onUpdate" : "onDelete";
+      return [
+        {
+          what: `aggregate '${agg.name}': \`precondition ${event}\``,
+          source: `${ctx.name}/aggregate ${agg.name}`,
+          origin: first.origin ?? agg.origin,
+        },
+      ];
+    }),
   "stmt:send@workflow-body": (ctx) => {
     const out: ConstructUse[] = [];
     for (const wf of ctx.workflows) {
@@ -783,6 +803,17 @@ function refuse(
       refused(
         diags,
         diagMessage("loom.target-unsupported#workflow-send-unrendered", {
+          what: use.what,
+          dName,
+          target: t,
+        }),
+        use,
+      );
+      return;
+    case "save-precondition-unrendered":
+      refused(
+        diags,
+        diagMessage("loom.target-unsupported#save-precondition-unrendered", {
           what: use.what,
           dName,
           target: t,

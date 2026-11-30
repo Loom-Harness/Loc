@@ -1,4 +1,5 @@
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   ContainmentIR,
@@ -111,7 +112,7 @@ export function buildPyDocumentRepositoryFile(
   // declared finds then read a RAW load (the capability-scoped `findMethod`
   // path) rather than layering on the now-narrowed `all()`.
   const allFind = allFindOf(repo);
-  const allBypass = !!allFind && (allFind.bypassAll || (allFind.bypassCaps?.length ?? 0) > 0);
+  const allBypass = hasIgnoring(allFind);
   const allCap = allBypass
     ? documentCapabilityBody(agg, "x", {
         bypassAll: allFind?.bypassAll,

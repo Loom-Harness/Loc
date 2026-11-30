@@ -136,6 +136,7 @@ export const SITES = {
     "AggregateIR.invariants",
     "AggregateIR.operations",
     "AggregateIR.parts",
+    "AggregateIR.savePreconditions",
     "AggregateIR.tenancyFloor",
     "AggregateIR.tests",
     "AggregateIR.writeScopeFilter",
@@ -255,6 +256,7 @@ export const SITES = {
     "RetrievalIR.criterionRef",
     "RetrievalIR.params",
     "RetrievalIR.where",
+    "SavePreconditionIR.predicate",
     "SeedIR.rows",
     "SeedRowIR.fields",
     "StateFieldIR.init",
@@ -491,6 +493,9 @@ function visitAggregate(a: AggregateIR, src: string, v: ExprVisitor) {
     for (const as of st.assignments) {
       expr(as.value, `${s}/stamp(${st.event})`, "ContextStampAssignmentIR.value", v);
     }
+  }
+  for (const p of a.savePreconditions ?? []) {
+    expr(p.predicate, `${s}/precondition(${p.event})`, "SavePreconditionIR.predicate", v);
   }
   for (const p of a.parts) visitPart(p, s, v);
 }

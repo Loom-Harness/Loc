@@ -1,8 +1,8 @@
 # 11. Capabilities, filters & stamps
 
-A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s that an aggregate (or every aggregate in a context) opts into with `with <Cap>` / `implements <Cap>`. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Five capabilities ship built in — `auditable`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `softDeleteByDefault` / `crudish` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
+A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `with <Cap>` / `implements <Cap>`. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Five capabilities ship built in — `auditable`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `softDeleteByDefault` / `crudish` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
 
-> **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `ImplementsDecl`, `WithClause`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.capability-host-invalid`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-without-tenancy`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
+> **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `ImplementsDecl`, `WithClause`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.capability-host-invalid`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-without-tenancy`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
 A `capability` is a *pure* mixin: its body is only `Property` / `FilterDecl` / `StampDecl` — never operations or structure (those stay macros, §[Relationship to macros](#relationship-to-macros)). Applying it is a pre-link, AST→AST splice in the macro expander, so everything downstream (scope, lower, enrich, validate, codegen) sees the spliced members as if hand-written. All examples are generated from one scratch `system` (`user { id  tenantId }`, `auth: required`, a `Sales.Order` and an `Inventory.Item`) once per backend pin; output is excerpted.
 
@@ -217,9 +217,54 @@ Three model-level refusals (each reads only the model — the old per-backend `l
 - `loom.stamp-on-event-sourced-invalid` — a lifecycle stamp on a `persistedAs: eventLog` aggregate (there is no row to stamp; the truth is the stream). The `tenantOwned` capability's own `tenantId` stamp is not one: it stamps the stream's tenant metadata ([`tenancy.md` § Event-sourced aggregates](../tenancy.md#event-sourced-aggregates--the-tenant-lives-on-the-stream)).
 - `loom.stamp-read-before-flush` — on a stamping aggregate, a `create` body that *reads* any of the four audit columns (`createdAt` / `createdBy` / `updatedAt` / `updatedBy`), or an `operation` body that reads `updatedAt` / `updatedBy`: the value lands only when the unit of work flushes, so the body would observe the prior value (an operation may read `createdAt` / `createdBy` — the create flush already set them).
 
+## `precondition onUpdate|onDelete` — a save-time guard
+
+`precondition <event> <expr> [else <Error>]` declares a predicate the store checks **atomically with the write it guards**: `onUpdate` guards the row's `UPDATE`, `onDelete` its `DELETE`. Inside the expression, `persisted` is the row as it is stored at save time (`persisted.<field>`); a bare field — or `this.<field>` — is the writer's value. The predicate is rendered into the guarded `UPDATE … WHERE` / `DELETE … WHERE`, so another writer cannot slip in between the check and the write: zero affected rows means the precondition failed, and the write answers its error. `else <Error>` names that error — a declared `error` record or a stdlib error; without `else` it is the stdlib `ConcurrencyConflict`, which answers **409** (retarget it per api with `httpStatus ConcurrencyConflict -> <code>`). The in-body `precondition` statement is a different check: it reads the loaded aggregate before the write and answers 422.
+
+It is admissible on an aggregate, on a context (every aggregate of the context) and inside a `capability`, so optimistic concurrency is an ordinary capability:
+
+```ddd
+capability optimisticallyConcurrent {
+  rowVersion: int token = 1
+  stamp onUpdate { rowVersion := rowVersion + 1 }
+  precondition onUpdate persisted.rowVersion == rowVersion else ConcurrencyConflict
+  precondition onDelete persisted.rowVersion == rowVersion else ConcurrencyConflict
+}
+
+context Sales with optimisticallyConcurrent {
+  enum Status { Draft, Submitted }
+  error AlreadySubmitted { }
+  aggregate Order {
+    status: Status = Draft
+    // a transition that holds under concurrent edits
+    precondition onUpdate persisted.status == Draft else AlreadySubmitted
+    operation submit() { status := Submitted }
+  }
+}
+```
+
+```sql
+-- the guarded writes the predicates render into
+UPDATE orders SET …, row_version = row_version + 1
+ WHERE id = $1 AND row_version = $2 AND status = 'Draft'   -- 0 rows → ConcurrencyConflict / AlreadySubmitted
+DELETE FROM orders WHERE id = $1 AND row_version = $2       -- 0 rows → ConcurrencyConflict (409)
+```
+
+`onDelete` is a lifecycle event of save-time preconditions only; `stamp` keeps `onCreate` / `onUpdate`. A `token` field a precondition reads through `persisted` is the one a write compares against the stored row — the field a request carries as `If-Match` and a read answers as `ETag` — so an aggregate reads at most one.
+
+Validation:
+
+- the predicate is a `bool` → `loom.precondition-not-bool`;
+- it may read only `persisted.<field>`, the writer's fields, literals, enum values and the comparison, boolean and arithmetic operators — it runs inside the SQL write → `loom.save-precondition-expr-invalid`;
+- at most one `token` field read through `persisted` per aggregate → `loom.save-precondition-token-ambiguous`;
+- `else <Error>` names a stdlib error or an `error` in scope → `loom.save-precondition-unknown-error`;
+- the `else` error declares no fields, since the guarded write learns only that it matched no row → `loom.save-precondition-error-has-fields`;
+- an event-sourced aggregate (`persistedAs: eventLog`) updates and deletes no row, so it has nothing to guard → `loom.save-precondition-event-sourced`;
+- a backend whose persistence adapter does not render the guarded write refuses the aggregate → `loom.target-unsupported#save-precondition-unrendered`.
+
 ## `with <Cap>` / `implements <Cap>` — applying a capability
 
-`with` and `implements` are synonyms for applying a capability: the expander deep-clones the capability's members (fields + `filter` + `stamp`) into the host. They differ only in that `with` *also* drives macros, so a `with` clause can name a mix of capabilities and macros.
+`with` and `implements` are synonyms for applying a capability: the expander deep-clones the capability's members (fields + `filter` + `stamp` + `precondition onUpdate|onDelete`) into the host. They differ only in that `with` *also* drives macros, so a `with` clause can name a mix of capabilities and macros.
 
 ```ddd
 aggregate Order with softDeletable, auditable { subject: string }
@@ -231,13 +276,14 @@ An `implements` naming no declared capability is `loom.unknown-capability`; a `w
 
 ## Propagation — context vs aggregate scope
 
-`filter` / `stamp` / `with` / `implements` are admissible at **both** aggregate and context scope. At context scope they fan out to every aggregate in the context (filters/stamps propagate at lowering, `src/ir/lower/lower-capabilities.ts`; capability application splices at expansion):
+`filter` / `stamp` / `precondition onUpdate|onDelete` / `with` / `implements` are admissible at **both** aggregate and context scope. At context scope they fan out to every aggregate in the context (filters/stamps propagate at lowering, `src/ir/lower/lower-capabilities.ts`; capability application splices at expansion):
 
 | Declaration | Applies to |
 |---|---|
 | `filter <expr>` at aggregate scope | that aggregate |
 | `stamp <event> {…}` at aggregate scope | that aggregate |
-| `filter <expr>` / `stamp <event> {…}` at **context** scope | every aggregate in the context |
+| `precondition <event> <expr>` at aggregate scope | that aggregate |
+| `filter <expr>` / `stamp <event> {…}` / `precondition <event> <expr>` at **context** scope | every aggregate in the context |
 | `with <Cap>` / `implements <Cap>` at **context** scope | the capability is applied to every aggregate in the context |
 
 Inheritance does **not** propagate: an abstract base's capability contributes its columns to the subtypes, but the stamp / filter / tenancy stance stay on the aggregate that declared them ([chapter 8](08-inheritance-and-polymorphism.md#abstract-aggregate--the-base)).

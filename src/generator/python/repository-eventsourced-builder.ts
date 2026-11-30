@@ -1,5 +1,6 @@
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   EnrichedAggregateIR,
@@ -310,9 +311,10 @@ interface IgnoringClause {
   bypassCaps?: readonly string[];
 }
 function ignoringSet(bypass: IgnoringClause | undefined): string {
-  if (bypass?.bypassAll) return 'frozenset({"*"})';
-  const caps = [...new Set(bypass?.bypassCaps ?? [])];
-  return caps.length === 0 ? "" : `frozenset({${caps.map((c) => JSON.stringify(c)).join(", ")}})`;
+  if (!bypass || !hasIgnoring(bypass)) return "";
+  const named = bypass.bypassCaps ?? [];
+  const caps = bypass.bypassAll ? ["*"] : [...new Set(named)];
+  return `frozenset({${caps.map((c) => JSON.stringify(c)).join(", ")}})`;
 }
 
 /** `_stream_scope(ignoring)` — the tenancy restrictions of the aggregate's

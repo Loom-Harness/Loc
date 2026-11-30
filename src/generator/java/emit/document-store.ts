@@ -1,6 +1,11 @@
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import { domainFindShape } from "../../../ir/plan/index.js";
-import { readFilterRestrictions, rowScopeRestrictions } from "../../../ir/plan/row-scope.js";
+import {
+  hasIgnoring,
+  ignoringDrops,
+  readFilterRestrictions,
+  rowScopeRestrictions,
+} from "../../../ir/plan/row-scope.js";
 import type { EnrichedAggregateIR, ExprIR, RepositoryIR } from "../../../ir/types/loom-ir.js";
 import {
   aggregateUsesPrincipalContextFilter,
@@ -11,7 +16,7 @@ import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version
 import { desugarAuthzFilterInApp } from "../../_expr/authz-filter-inapp.js";
 import { javaProjectRef, javaRef } from "../../_imports/java.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
-import { bypassDrops, type FilterBypass } from "../capability-filter.js";
+import type { FilterBypass } from "../capability-filter.js";
 import { javaJsonSqlType } from "../codec-spelling.js";
 import { javaLocals, localOf } from "../java-ident.js";
 import { renderJavaExpr, renderJavaType } from "../render-expr.js";
@@ -102,7 +107,7 @@ export function renderJavaDocumentRepositoryImpl(
   /** True when `e` survives the read's own `ignoring` clause.  A bare filter
    *  (undefined origin) always survives. */
   const survives = (e: { origin: string | undefined }, bypass: FilterBypass | undefined): boolean =>
-    !(e.origin !== undefined && bypassDrops(e.origin, bypass));
+    !(e.origin !== undefined && ignoringDrops(e.origin, bypass));
   /** The in-app capability predicate for a read with `bypass`, over `varName`.
    *  The principal conjunct is guarded fail-closed: a null `currentUser`
    *  (unauthenticated scope) short-circuits to NO rows rather than NPE-ing on
@@ -120,8 +125,6 @@ export function renderJavaDocumentRepositoryImpl(
    *  has to bind it from the accessor first. */
   const capBodyBindsPrincipal = (bypass: FilterBypass | undefined): boolean =>
     capEntries.some((e) => e.principal && survives(e, bypass));
-  const readBypass = (b: FilterBypass | undefined): boolean =>
-    !!b && (b.bypassAll === true || (b.bypassCaps?.length ?? 0) > 0);
   // Does ANY read of this aggregate carry an `ignoring` clause?  `promotedCaps`
   // carries the context-wide non-principal answer (finds, inline `Repo.run`s and
   // query-time projections — capability-filter.ts); the two local scans add the
@@ -129,8 +132,8 @@ export function renderJavaDocumentRepositoryImpl(
   // JPQL, not a Hibernate @Filter).
   const perReadFilters =
     (ctx.promotedCaps?.size ?? 0) > 0 ||
-    finds.some((f) => readBypass({ bypassAll: f.bypassAll, bypassCaps: f.bypassCaps })) ||
-    (ctx.retrievals ?? []).some((r) => readBypass(ctx.bypassByRetrieval?.get(r.name)));
+    finds.some((f) => hasIgnoring(f)) ||
+    (ctx.retrievals ?? []).some((r) => hasIgnoring(ctx.bypassByRetrieval?.get(r.name)));
   /** The rehydrate call a declared find / retrieval streams off. */
   const baseCall = perReadFilters ? "rehydrateAll()" : "findAll()";
   /** The capability `.filter(...)` a declared read conjoins onto `baseCall`.

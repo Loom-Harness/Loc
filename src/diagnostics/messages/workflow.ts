@@ -517,6 +517,8 @@ export const messages = {
     `${p.owner}: \`let ${p.name} = send ${p.record}\` can answer ${p.errors}, and nothing matches '${p.name}'.  Match it (\`match ${p.name} { … }\`) so each error is answered or handled.`,
   "loom.workflow-step-undo-required": (p: { owner: unknown; step: unknown }) =>
     `${p.owner}: step '${p.step}' commits on its own, and what follows it can still fail — the body's later statements, or the workflow's own state write.  Say what undoes it (\`step ${p.step} { … } undo { send … }\`), or mark it \`final\` if it is never undone.`,
+  "loom.workflow-step-duplicate": (p: { workflow: unknown; step: unknown }) =>
+    `workflow '${p.workflow}': two steps are named '${p.step}'.  The logs and a failure answer name a step, so each step of a workflow has its own name — rename one.`,
   "loom.workflow-step-cross-storage": (p: {
     owner: unknown;
     scope: unknown;

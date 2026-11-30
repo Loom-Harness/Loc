@@ -152,6 +152,14 @@ export const messages = {
     target: unknown;
   }) =>
     `${p.what}: deployable '${p.dName}' (backend '${p.target}') can't run a workflow \`send\` or \`step\` yet — its workflow emitter does not dispatch a sent record to its handler or commit a step on its own. Call the aggregate's operation from the workflow body instead until the backend renders it.`,
+  // A save-time precondition on a backend whose persistence adapter does not
+  // render the guarded UPDATE / DELETE.
+  "loom.target-unsupported#save-precondition-unrendered": (p: {
+    what: unknown;
+    dName: unknown;
+    target: unknown;
+  }) =>
+    `${p.what}: deployable '${p.dName}' (backend '${p.target}') can't enforce a save-time precondition — its persistence adapter does not render the guarded UPDATE / DELETE, so the write would run unchecked. Remove the \`precondition onUpdate\` / \`onDelete\` member, or the capability that contributes it.`,
   "loom.target-unsupported#tenant-owned-event-sourced": (p: {
     what: unknown;
     dName: unknown;
