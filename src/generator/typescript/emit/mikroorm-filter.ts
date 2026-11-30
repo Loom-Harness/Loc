@@ -8,8 +8,8 @@
 
 import { existsScopePredicates } from "../../../ir/enrich/read-scope.js";
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
+import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
-import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
 import { idColumnVsOperatingOrg, orgAncestorsMembershipArg } from "../../../ir/util/org-context.js";
 import { principalTerm } from "../../../ir/util/principal-term.js";
@@ -945,7 +945,7 @@ function orBranches(e: Extract<ExprIR, { kind: "binary" }>): ExprIR[] {
 // ---------------------------------------------------------------------------
 // Write-scope pre-guard (authorization / deny-write).
 //
-// `agg.writeScopeFilter` is the predicate an INSTANCE mutation's command load
+// The write guard (`rowScopeWriteGuard`) is the predicate an INSTANCE mutation's command load
 // must satisfy when the write scope is strictly NARROWER than the read scope
 // (an `allow write local` under a widened read, or a `deny write` carve-out).
 // Every mutation route loads through `getById`, so that is where the narrowing
@@ -953,21 +953,20 @@ function orBranches(e: Extract<ExprIR, { kind: "binary" }>): ExprIR[] {
 // from a missing one (404), and the ordinary `findById` read filter still
 // hydrates the row afterwards.
 //
-// Until this landed, `writeScopeFilter` had ZERO readers in this file — a
-// `deny write on X` (or a narrowed write ladder) generated clean on
-// `persistence: mikroorm` and the mutation SUCCEEDED.  Byte-identical (plain
-// `findById` + not-found throw) when the aggregate carries no narrowing.
+// Byte-identical (plain `findById` + not-found throw) when the aggregate
+// carries no narrowing.
 // ---------------------------------------------------------------------------
 
-/** The aggregate's `writeScopeFilter` as a MikroORM FilterQuery object-literal
+/** The aggregate's write guard as a MikroORM FilterQuery object-literal
  *  string, or null when the write scope does not narrow the read scope. */
 
 function mikroWriteScopeFilter(
   agg: EnrichedAggregateIR,
   aggs: readonly EnrichedAggregateIR[],
 ): string | null {
-  if (!agg.writeScopeFilter) return null;
-  return whereToMikroFilter(agg.writeScopeFilter, AMBIENT_PRINCIPAL, agg.associations, aggs);
+  const guard = rowScopeWriteGuard(agg);
+  if (!guard) return null;
+  return whereToMikroFilter(guard.predicate, AMBIENT_PRINCIPAL, agg.associations, aggs);
 }
 
 /** The `getById` body lines for a QUERYABLE-COLUMN shape (relational /
@@ -1019,7 +1018,7 @@ export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): 
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && exprUsesCurrentUser(agg.writeScopeFilter as ExprIR)
+    pred && rowScopeWriteGuard(agg)?.usesPrincipal
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [

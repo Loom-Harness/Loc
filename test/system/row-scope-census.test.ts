@@ -58,9 +58,6 @@ const DIRECT_DEFERRAL: Waiver = {
 
 /** `file` → its waiver for the `direct` rule. */
 const DIRECT_WAIVERS: Readonly<Record<string, Waiver>> = {
-  "src/generator/typescript/emit/mikroorm-filter.ts": DIRECT_DEFERRAL,
-  "src/generator/typescript/repository-document-builder.ts": DIRECT_DEFERRAL,
-  "src/generator/typescript/repository-find-predicate.ts": DIRECT_DEFERRAL,
   "src/generator/dotnet/cqrs/commands.ts": DIRECT_DEFERRAL,
   "src/generator/dotnet/emit/dapper.ts": DIRECT_DEFERRAL,
   "src/generator/dotnet/emit/efcore.ts": DIRECT_DEFERRAL,
@@ -81,7 +78,7 @@ const DIRECT_WAIVERS: Readonly<Record<string, Waiver>> = {
 };
 
 /** The `direct` waiver count may only fall. */
-const DIRECT_WAIVER_CEILING = 20;
+const DIRECT_WAIVER_CEILING = 17;
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];

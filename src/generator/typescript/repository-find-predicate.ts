@@ -20,6 +20,7 @@ import {
   readDiscriminator,
   readFilterRestrictions,
   rowScopeRestrictions,
+  rowScopeWriteGuard,
 } from "../../ir/plan/row-scope.js";
 import type {
   BoundedContextIR,
@@ -1092,7 +1093,7 @@ export function contextFilterPredicate(
   return drizzleScopeCall(agg, ctx, { ignoring: bypass });
 }
 
-/** Lower an aggregate's `writeScopeFilter` (authorization — the
+/** Lower an aggregate's write guard (authorization — the
  *  WRITE-ladder guard) to a single Drizzle predicate string, or null when the
  *  aggregate has no write-scope narrowing.  Throws a `QueryEmissionRefusal`
  *  when a declared scope is not lowerable.  Renders `currentUser.<field>`
@@ -1104,8 +1105,9 @@ export function writeScopePredicate(
   ctx: EnrichedBoundedContextIR,
   ops: Set<string>,
 ): string | null {
-  if (!agg.writeScopeFilter) return null;
-  const l = lowerToDrizzle(agg.writeScopeFilter, tableName, ctx, {
+  const guard = rowScopeWriteGuard(agg);
+  if (!guard) return null;
+  const l = lowerToDrizzle(guard.predicate, tableName, ctx, {
     principalAccessor: "requireCurrentUser()",
   });
   // A declared write scope that cannot be lowered is a coded refusal: returning
