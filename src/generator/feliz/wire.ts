@@ -42,6 +42,7 @@ import { responseWireType } from "../_frontend/api-module.js";
 import { clientProjections, clientWorkflows } from "../_frontend/contract.js";
 import {
   FALLBACK_PROBLEM_CODE,
+  REFUSAL_TOAST_TESTID,
   STATUS_PROBLEM_CODE,
   UNREACHABLE_CHROME,
 } from "../_frontend/submit-failure.js";
@@ -2735,7 +2736,7 @@ function renderApiFn(r: FelizRead): (string | undefined)[] {
  *  `Http.get`) so the verb can be set. */
 function renderMutationFn(m: FelizMutation): (string | undefined)[] {
   return [
-    `  let ${m.apiFn} (id: string) : Async<Result<unit, string>> =`,
+    `  let ${m.apiFn} (id: string) : Async<Result<unit, ServerErrors>> =`,
     "    async {",
     "      let! response =",
     `        Http.request (sprintf "${m.route}/%s" id)`,
@@ -2744,7 +2745,7 @@ function renderMutationFn(m: FelizMutation): (string | undefined)[] {
     "      if response.statusCode = 200 || response.statusCode = 204 then",
     "        return Ok ()",
     "      else",
-    '        return Error (sprintf "HTTP %d" response.statusCode)',
+    "        return Error (ServerErrors.ofRefusal response.statusCode response.responseText)",
     "    }",
   ];
 }
@@ -2799,7 +2800,7 @@ export function formFieldServerKey(fld: FelizFormField): string {
  *  entry, or the problem's `detail`/`title` when there is no `errors[]`, is the
  *  form-level message.  The F# twin of the React projects'
  *  `apply-server-errors.ts`. */
-export function renderServerErrorsModule(i18n = false): string {
+export function renderServerErrorsModule(i18n = false, refusals = false): string {
   return lines(
     '/// One refusal message: the catalog `Code` the server sent ("" when there is',
     "/// none), its English `Message`, and the `Params` its placeholders name.",
@@ -2900,6 +2901,55 @@ export function renderServerErrorsModule(i18n = false): string {
     "        match Decode.fromString (problemIssue status) body with",
     '        | Ok (Some issue) when issue.Message <> "" -> { Fields = Map.empty; Form = Some issue }',
     '        | _ -> { Fields = Map.empty; Form = Some { Code = statusCode status; Message = sprintf "HTTP %d" status; Params = [] } }',
+    ...(refusals
+      ? [
+          "",
+          "  /// A refusal of a delete or action button, which has no form to place field",
+          "  /// errors on: a 422 carrying them is shown as the problem's own `detail` /",
+          "  /// `title` when it has one.",
+          "  let ofRefusal (status: int) (body: string) : ServerErrors =",
+          "    let decoded = ofResponse status body",
+          "    if status = 0 || decoded.Form.IsSome then",
+          "      decoded",
+          "    else",
+          "      match Decode.fromString (problemIssue status) body with",
+          '      | Ok (Some issue) when issue.Message <> "" -> { decoded with Form = Some (ServerIssue.plain issue.Message) }',
+          "      | _ -> decoded",
+          "",
+          "  /// The sentence a refused button's toast shows: the form-level message, else",
+          "  /// the first field message.",
+          "  let refusalText (errors: ServerErrors) : string =",
+          "    match errors.Form with",
+          "    | Some issue -> ServerIssue.text issue",
+          "    | None ->",
+          "      match Map.toList errors.Fields with",
+          "      | (_, issue) :: _ -> ServerIssue.text issue",
+          '      | [] -> ""',
+        ]
+      : []),
+  );
+}
+
+/** The `refusalToast` DOM helper a refused delete / action button shows its
+ *  message with — `role="alert"`, test id `refusal-toast`, one toast at a time,
+ *  auto-removed.  Plain DOM, so no design pack or host element is involved.
+ *  Single quotes only, so it nests inside the F# `[<Emit("…")>]` string. */
+export function renderRefusalToast(name: string): string {
+  const js =
+    "(function(m){var d=document;" +
+    `var o=d.querySelectorAll('[data-testid=${REFUSAL_TOAST_TESTID}]');` +
+    "for(var i=0;i<o.length;i++)o[i].remove();" +
+    "var e=d.createElement('div');e.setAttribute('role','alert');" +
+    `e.setAttribute('data-testid','${REFUSAL_TOAST_TESTID}');e.textContent=m;` +
+    "e.style.cssText='position:fixed;right:16px;bottom:16px;z-index:2147483647;" +
+    "max-width:min(420px,calc(100vw - 32px));padding:10px 14px;border-radius:6px;" +
+    "background:#c92a2a;color:#fff;font:14px/1.4 system-ui,sans-serif;" +
+    "box-shadow:0 4px 12px rgba(0,0,0,0.25)';" +
+    "d.body.appendChild(e);setTimeout(function(){e.remove();},6000);})($0)";
+  return lines(
+    "/// A refused delete / action button: its message in a toast; the page stays.",
+    `[<Fable.Core.Emit("${js}")>]`,
+    `let ${name} (message: string) : unit = Fable.Core.Util.jsNative`,
   );
 }
 
@@ -3017,7 +3067,7 @@ export function workflowResultType(f: FelizWorkflowForm): string {
  *  The instance-form sibling of `renderOperationFn` (no encoder — no fields). */
 function renderActionFn(a: FelizAction): (string | undefined)[] {
   return [
-    `  let ${a.apiFn} (id: string) : Async<Result<unit, string>> =`,
+    `  let ${a.apiFn} (id: string) : Async<Result<unit, ServerErrors>> =`,
     "    async {",
     "      let! response =",
     `        Http.request (sprintf "${a.route}/%s/${a.opPath}" id)`,
@@ -3028,7 +3078,7 @@ function renderActionFn(a: FelizAction): (string | undefined)[] {
     "      if response.statusCode = 200 || response.statusCode = 204 then",
     "        return Ok ()",
     "      else",
-    '        return Error (sprintf "HTTP %d" response.statusCode)',
+    "        return Error (ServerErrors.ofRefusal response.statusCode response.responseText)",
     "    }",
   ];
 }

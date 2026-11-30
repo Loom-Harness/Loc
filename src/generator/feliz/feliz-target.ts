@@ -95,6 +95,10 @@ import {
  *  declared by from-contract.ts (`renderFelizActionToast`) only when a view calls it. */
 export const FELIZ_ACTION_TOAST = "actionToast";
 
+/** The DOM toast a refused delete / action button shows its message in
+ *  (`renderRefusalToast`, declared by from-contract.ts ahead of `update`). */
+export const FELIZ_REFUSAL_TOAST = "refusalToast";
+
 /** An `Action`'s `then:` effect as an F# `unit` expression, run by `update` once
  *  the op's POST succeeds (M-FT.5).  `toast(<msg>)` shows the built-in toast;
  *  anything else — `navigate(<Page>)` included — goes through the walker's

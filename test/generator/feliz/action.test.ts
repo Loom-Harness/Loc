@@ -55,17 +55,21 @@ describe("feliz Action(x.op)", () => {
     expect(app).not.toContain("mutateAsync");
     // Msg pair.
     expect(app).toContain("  | ActivateProduct of string");
-    expect(app).toContain("  | ActivateProductDone of Result<unit, string>");
+    expect(app).toContain("  | ActivateProductDone of Result<unit, ServerErrors>");
     // update: trigger fires the id-qualified POST; Done refetches the detail.
     expect(app).toContain(
-      "  | ActivateProduct id -> model, Cmd.OfAsync.perform Api.activateProductAction id ActivateProductDone",
+      "  | ActivateProduct id -> model, Cmd.OfAsync.either Api.activateProductAction id ActivateProductDone (fun _ -> ActivateProductDone (Error ServerErrors.unreachable))",
     );
     expect(app).toContain(
       "  | ActivateProductDone (Ok ()) -> model, pageCmd model model.CurrentPage",
     );
-    expect(app).toContain("  | ActivateProductDone (Error _) -> model, Cmd.none");
+    expect(app).toContain(
+      "  | ActivateProductDone (Error e) -> model, Cmd.ofEffect (fun _ -> refusalToast (ServerErrors.refusalText e))",
+    );
     // Api: empty-body POST to /<id>/<op> → unit.
-    expect(app).toContain("let activateProductAction (id: string) : Async<Result<unit, string>> =");
+    expect(app).toContain(
+      "let activateProductAction (id: string) : Async<Result<unit, ServerErrors>> =",
+    );
     expect(app).toContain('Http.request (sprintf "/api/products/%s/activate" id)');
     expect(app).toContain('Http.content (BodyContent.Text "{}")');
     // view: a plain dispatching button (ungated).
