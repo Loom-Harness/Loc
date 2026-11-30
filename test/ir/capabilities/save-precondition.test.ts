@@ -419,8 +419,33 @@ system S {
     expect(refused[0]?.message).toContain("save-time precondition");
   });
 
+  it("is rendered on python's SQLAlchemy adapter for a relational and an embedded aggregate", async () => {
+    const relational = await load({
+      aggExtra: "precondition onUpdate persisted.n == n",
+      platform: "python",
+    });
+    expect(relational.codes).not.toContain("loom.target-unsupported");
+    const embedded = await load({
+      aggExtra: "precondition onUpdate persisted.n == n",
+      aggHeader: "shape: embedded",
+      platform: "python",
+    });
+    expect(embedded.codes).not.toContain("loom.target-unsupported");
+  });
+
+  it("is refused on python's SQLAlchemy adapter for a document-shaped aggregate", async () => {
+    const aggHeader = "shape: document";
+    const { ir } = await load({
+      aggExtra: "precondition onUpdate persisted.n == n",
+      aggHeader,
+      platform: "python",
+    });
+    const refused = ir.filter((x) => x.code === "loom.target-unsupported");
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.message).toContain("save-time precondition");
+  });
+
   it.each([
-    "python",
     "elixir",
   ])("is refused on %s until its persistence adapter renders the guarded write", async (platform) => {
     const { ir } = await load({ aggExtra: "precondition onUpdate persisted.n == n", platform });

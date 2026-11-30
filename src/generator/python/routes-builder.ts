@@ -1,4 +1,8 @@
-import { destroyVersionCheck, readsIfMatch } from "../../ir/enrich/version-check.js";
+import {
+  destroyVersionCheck,
+  operationVersionCheck,
+  readsIfMatch,
+} from "../../ir/enrich/version-check.js";
 import { createInputFields } from "../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../ir/plan/cache.js";
 import {
@@ -9,6 +13,7 @@ import {
   probeUndecided,
 } from "../../ir/plan/gate-ladder.js";
 import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
+import { hasSavePreconditions } from "../../ir/plan/save-preconditions.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -117,6 +122,7 @@ import { type PyResponseUnion, pyResponsesKwarg } from "./openapi-responses-py.j
 import { PY, pyIdType, pyVoOrEnum } from "./py-symbols.js";
 import { renderPyExpr, renderPyNegatedGuard } from "./render-expr.js";
 import { aggHasFieldMask, emittableFinds } from "./repository-builder.js";
+import { deleteGuardParams } from "./save-precondition.js";
 import { hasStamp, type StampEvent, stampUsesUser } from "./stamp-call.js";
 import { pyConflictRaise, pyErrorVariantReturn } from "./wire-policy-py.js";
 
@@ -1020,8 +1026,14 @@ function destroyRoute(
   // A `versioned` row's DELETE reads `If-Match` like a named operation
   // (`destroyVersionCheck`): a stale tag raises the ConcurrencyError a stale
   // save raises (409); with no usable tag the loaded version stands.
-  const destroyIfMatch = readsIfMatch(destroyVersionCheck(agg));
-  const bindLoaded = auditDestroy || destroyGateReadsRow || destroyIfMatch;
+  // A save-time precondition's token is compared by the guarded delete itself,
+  // which the route hands the loaded aggregate and the client's tag.
+  const destroyCheck = destroyVersionCheck(agg);
+  const destroyIfMatch =
+    readsIfMatch(destroyCheck) &&
+    !(destroyCheck.checksVersion !== "none" && destroyCheck.guard === "save-precondition");
+  const deleteGuard = deleteGuardParams(agg);
+  const bindLoaded = auditDestroy || destroyGateReadsRow || destroyIfMatch || deleteGuard.loaded;
   return lines(
     `@router.delete("${relativeOpPath(apiOp)}", status_code=204, operation_id="${camelId(opDestroy(agg.name))}"${derivedResponsesKwarg(apiOp)})`,
     `async def destroy_${snake(agg.name)}(${ID_PARAM}, ${PY_REQUEST_PARAM}, session: SessionDep) -> ${H.Response}:`,
@@ -1050,8 +1062,9 @@ function destroyRoute(
       : []),
     auditDestroy ? "    __before = repo.to_wire(__loaded)" : null,
     ...destroyAuditCall,
+    deleteGuard.expected ? `    _expected = ${H.parse_if_match}(request)` : null,
     "    try:",
-    `        await repo.delete(${pyIdType(agg.name)}(id))`,
+    `        await repo.delete(${pyIdType(agg.name)}(id)${deleteGuard.loaded ? ", loaded=__loaded" : ""}${deleteGuard.expected ? ", expected_version=_expected" : ""})`,
     `    except ${H.IntegrityError}:`,
     "        await session.rollback()",
     `        return ${H.problem}(`,
@@ -1232,6 +1245,13 @@ function auditRecordCall(agg: EnrichedAggregateIR, op: OperationIR): string[] {
   ];
 }
 
+/** Whether a mutating route reads the client's `If-Match` for the `token` field
+ *  a save-time precondition compares, or undefined when the aggregate declares
+ *  none (its `versioned` row-version tag then decides). */
+function preconditionIfMatch(agg: EnrichedAggregateIR): boolean | undefined {
+  return hasSavePreconditions(agg) ? readsIfMatch(operationVersionCheck(agg)) : undefined;
+}
+
 /** Optimistic-concurrency plumbing for a `versioned` aggregate's mutating
  *  route.  Reads the caller's expected version off the `If-Match` header
  *  (absent ⇒ write-time CAS against the loaded version; malformed ⇒ 400) and threads
@@ -1242,7 +1262,7 @@ function versionedSave(
   agg: EnrichedAggregateIR,
   foundVar = "found",
 ): { ifMatch: string[]; save: string } {
-  if (!aggregateIsVersioned(agg)) {
+  if (!(preconditionIfMatch(agg) ?? aggregateIsVersioned(agg))) {
     return { ifMatch: [], save: `    await repo.save(${foundVar})` };
   }
   return {
@@ -1380,7 +1400,7 @@ function operationRoute(
   // Update stamps apply right before the persist; a principal-referencing
   // stamp threads `current_user` off the request scope (and takes `request`).
   const stampUpdateUsesUser = stampUsesUser(agg, "update");
-  const versioned = aggregateIsVersioned(agg);
+  const versioned = preconditionIfMatch(agg) ?? aggregateIsVersioned(agg);
   const needsRequest = usesUser || gateUsesUser || stampUpdateUsesUser || versioned;
   const opSig = [
     ID_PARAM,

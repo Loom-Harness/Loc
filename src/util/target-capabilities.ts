@@ -783,7 +783,14 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
 };
 
 const PYTHON_BACKEND: TargetCapabilityTable = {
-  backend: STATIC_HOST_BACKEND_ROWS,
+  backend: {
+    ...STATIC_HOST_BACKEND_ROWS,
+    // The SQLAlchemy repositories guard the UPDATE / DELETE of a relational or
+    // embedded row with a lock-and-check statement of the write's own
+    // transaction; a document or event-stream aggregate stays refused through
+    // `member:precondition@unrendered-shape`.
+    "member:precondition@save": SUPPORTED,
+  },
   compositions: COMMON_COMPOSITIONS,
 };
 

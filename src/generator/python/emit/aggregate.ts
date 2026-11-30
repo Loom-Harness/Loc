@@ -54,6 +54,7 @@ import {
   renderPyStatements,
   statementSubRegions,
 } from "../render-stmt.js";
+import { capturesSaveWriter, SAVE_WRITER_ATTR } from "../save-precondition.js";
 import {
   stampRules as insertOrUpdateStampRules,
   type StampEvent,
@@ -135,6 +136,10 @@ interface EntityShape {
    *  hand-written `stamp onCreate`/`onUpdate`) — `_stamp_on_create` /
    *  `_stamp_on_update` methods the route calls before persist. */
   contextStamps?: import("../../../ir/types/loom-ir.js").ContextStampIR[];
+  /** Root-only: the aggregate snapshots itself before an `onUpdate` stamp, so
+   *  the repository's save-time precondition guard binds the writer's value of
+   *  a field as it stood BEFORE the stamp rewrote it. */
+  capturesSaveWriter?: boolean;
 }
 
 export function renderPyAggregate(
@@ -262,6 +267,7 @@ function rootShape(a: AggregateIR): EntityShape {
     createBody: createBodyStatements(a),
     createParams: createBodyParams(a),
     contextStamps: a.contextStamps,
+    capturesSaveWriter: capturesSaveWriter(a),
   };
 }
 
@@ -386,6 +392,9 @@ function renderEntity(
       (c) => `        self._${snake(c.name)} = ${DOMAIN_NAMES.python.binding(c.name)}`,
     ),
     e.isRoot ? `        self._events: list[DomainEvent] = []` : null,
+    e.isRoot && e.capturesSaveWriter
+      ? `        self.${SAVE_WRITER_ATTR}: ${self} | None = None`
+      : null,
     // Event-sourced root (M-T6.98): the stream version this instance was folded
     // to — the expected version of its next append (repository `save`).
     e.isRoot && e.eventSourced ? `        self._stream_version: int = 0` : null,
@@ -606,6 +615,14 @@ function renderEntity(
     return [
       "",
       `    def _stamp_on_${event}(self${usesUser ? `, current_user: ${USER}` : ""}) -> None:`,
+      // The writer's values a save-time precondition binds are the ones before
+      // this stamp rewrites them.
+      ...(event === "update" && e.capturesSaveWriter
+        ? [
+            `        self.${SAVE_WRITER_ATTR} = None`,
+            `        self.${SAVE_WRITER_ATTR} = ${pyRef("copy", "copy")}(self)`,
+          ]
+        : []),
       ...guards,
       ...rules.map((a) => `        self._${snake(a.field)} = ${renderStampValue(a.value)}`),
     ];

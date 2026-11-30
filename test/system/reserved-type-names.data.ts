@@ -950,6 +950,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "RootModel",
     "RuntimeError",
     "SECURE_TRANSPORT",
+    "SavePreconditionError",
     "Scope",
     "SecurityHeadersMiddleware",
     "Send",

@@ -36,6 +36,12 @@ import { defaultSortOrder } from "../../ir/util/sortable-fields.js";
 import { ROW_VERSION_COLUMN } from "../../util/row-version.js";
 import { pyGuardedSaveTail } from "./guarded-save-py.js";
 import { pyRefAdmissionHelper, pyRefAdmissionLines } from "./ref-admission.js";
+import {
+  deleteGuardParams,
+  guardMethodLines,
+  type PyGuardCtx,
+  takesExpectedVersion,
+} from "./save-precondition.js";
 import { pyConflictRaise, pyNotFoundRaise } from "./wire-policy-py.js";
 
 /** The minimal read shape the query-time projection reuse feeds
@@ -54,6 +60,7 @@ export interface AggregateReadShape {
   bypassCaps?: string[];
 }
 
+import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { aggHasAuditedTarget } from "../../ir/util/audit-capability.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { directParentName } from "../../ir/util/containment-parent.js";
@@ -67,7 +74,6 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { sortableFields } from "../../ir/util/sortable-fields.js";
 import { eventsCarryRowTenant } from "../../ir/util/tenant-stance.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../../ir/util/value-collections.js";
-import { aggregateIsVersioned } from "../../ir/util/versioned-capability.js";
 import { mapExprChildren } from "../../ir/util/walk.js";
 import { lines } from "../../util/code-builder.js";
 import { snake } from "../../util/naming.js";
@@ -430,7 +436,8 @@ export function buildPyRepositoryFile(
     ...aggregateRetrievals(agg, ctx).flatMap((r) => ["", runMethod(agg, r, ctx)]),
     "",
     saveMethod(agg, ctx, aggVar),
-    canonicalDestroy(agg) ? ["", deleteMethod(agg)] : null,
+    canonicalDestroy(agg) ? ["", deleteMethod(agg, ctx)] : null,
+    ...guardMethods(agg, ctx).flatMap((m) => ["", m]),
     "",
     hydrateMethod(agg, ctx),
     hasChildCollections(agg) ? ["", hydrateManyMethod(agg, ctx)] : null,
@@ -1445,20 +1452,31 @@ function saveMethod(
   const root = schemaRow(rowClassName(tableOwnerName(agg, ctx.aggregates)));
   const kind = discriminatorValue(agg, ctx.aggregates);
   const provFields = provenancedFieldsOf(agg);
-  const versioned = aggregateIsVersioned(agg);
+  const versioned = rowVersionGuarded(agg);
+  // A save-time precondition's token field is the client's `If-Match` echo,
+  // compared inside the guarded write instead of against the row version.
+  const takesToken = takesExpectedVersion(agg);
+  const guarded = guardedWrites(agg, ctx).update;
   // A `versioned` aggregate opts into optimistic concurrency: the caller's
   // expected version (the `If-Match` header, threaded by the operation route)
   // rides in as `expected_version`; absent, the loaded version is used
   // (write-time CAS).  The guarded upsert only writes when the row's version
   // still matches, so a competing write is detected as a 0-row update.
   const out: string[] = [
-    versioned
+    versioned || takesToken
       ? `    async def save(self, ${aggVar}: ${aggRef(agg)}, expected_version: int | None = None) -> None:`
       : `    async def save(self, ${aggVar}: ${aggRef(agg)}) -> None:`,
   ];
   // Reference admission runs first, so a refused reference raises before
   // anything is written.
   out.push(...pyRefAdmissionLines(agg, ctx, aggVar));
+  // The save-time precondition guard locks and checks the stored row before
+  // the upsert writes it.
+  if (guarded) {
+    out.push(
+      `        await self._guard_update(${aggVar}${takesToken ? ", expected_version" : ""})`,
+    );
+  }
   const rootPairs: Array<[string, string]> = [["id", `${aggVar}.id`]];
   if (kind) rootPairs.push(["kind", JSON.stringify(kind)]);
   for (const f of agg.fields) {
@@ -1522,12 +1540,10 @@ function saveMethod(
   } else {
     out.push("        await self._session.execute(");
     out.push(
-      // NOTE: this unversioned arm is UNREACHABLE today and deliberately
-      // carries no `kind` guard — `applyDefaultVersioning` (macros/expander.ts)
-      // tags every non-eventLog aggregate `versioned`, and an eventLog
-      // aggregate never reaches this builder.  Were that ever narrowed, this
-      // line needs the same `where=` guard the branch above carries or the TPH
-      // corruption returns; left unwritten rather than shipped untested.
+      // The unversioned arm carries no `kind` guard: it is reached only by an
+      // aggregate whose save-time preconditions replace the row-version guard,
+      // and that guard (`_guard_update`) refuses a foreign TPH subtype's id
+      // before this upsert can flip its `kind`.
       `            ${R.insert}(${root}).values(**root).on_conflict_do_update(index_elements=["id"], set_=root)`,
     );
     out.push("        )");
@@ -1854,8 +1870,62 @@ export function recordAuditMethod(): string {
   );
 }
 
-function deleteMethod(agg: EnrichedAggregateIR): string {
-  const out: string[] = [`    async def delete(self, id: ${pyIdType(agg.name)}) -> None:`];
+function guardCtx(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): PyGuardCtx {
+  return {
+    agg,
+    ctx,
+    row: schemaRow(rowClassName(tableOwnerName(agg, ctx.aggregates))),
+    aggClass: aggRef(agg),
+    idType: pyIdType(agg.name),
+    kind: discriminatorValue(agg, ctx.aggregates),
+    persisted(f, access) {
+      const pairs = persistFieldValue(access, f, ctx);
+      return pairs.length === 1 ? pairs[0]![1] : access;
+    },
+  };
+}
+
+/** The `_guard_update` / `_guard_delete` methods of a repository whose
+ *  aggregate declares save-time preconditions (none otherwise). */
+export function guardMethods(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string[] {
+  const g = guardCtx(agg, ctx);
+  return [guardMethodLines(g, "update"), canonicalDestroy(agg) ? guardMethodLines(g, "delete") : []]
+    .filter((m) => m.length > 0)
+    .map((m) => m.join("\n").trimEnd());
+}
+
+/** Which writes of the aggregate's repository carry a save-time guard. */
+export function guardedWrites(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): { update: boolean; delete: boolean } {
+  const g = guardCtx(agg, ctx);
+  return {
+    update: guardMethodLines(g, "update").length > 0,
+    delete: canonicalDestroy(agg) !== undefined && guardMethodLines(g, "delete").length > 0,
+  };
+}
+
+/** The signature suffix and guard call of a guarded `delete`. */
+export function deleteGuard(agg: EnrichedAggregateIR): { params: string; call: string[] } {
+  const d = deleteGuardParams(agg);
+  const params = [
+    ...(d.loaded ? [`loaded: ${aggRef(agg)} | None = None`] : []),
+    ...(d.expected ? ["expected_version: int | None = None"] : []),
+  ];
+  const args = [...(d.loaded ? ["loaded"] : []), ...(d.expected ? ["expected_version"] : [])];
+  return {
+    params: params.length > 0 ? `, ${params.join(", ")}` : "",
+    call: [`        await self._guard_delete(id${args.length > 0 ? `, ${args.join(", ")}` : ""})`],
+  };
+}
+
+function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
+  const guard = guardedWrites(agg, ctx).delete ? deleteGuard(agg) : null;
+  const out: string[] = [
+    `    async def delete(self, id: ${pyIdType(agg.name)}${guard?.params ?? ""}) -> None:`,
+    ...(guard?.call ?? []),
+  ];
   for (const c of agg.contains) {
     const partRow = schemaRow(rowClassName(c.partName));
     out.push(

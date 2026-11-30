@@ -27,6 +27,7 @@ import { isMaterializedProjection, isQueryTimeProjection } from "../../ir/types/
 import type { MigrationsIR } from "../../ir/types/migrations-ir.js";
 import {
   aggregatesCanTripDanglingReference,
+  aggregatesHaveSavePreconditions,
   aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../ir/util/aggregate-flags.js";
@@ -101,6 +102,10 @@ import {
   unionMembersJsonSchema,
 } from "../_payload/union-wire.js";
 import { registryTableSql } from "../_persistence/registry-walk.js";
+import {
+  type SavePreconditionProblem,
+  savePreconditionProblems,
+} from "../_persistence/save-precondition-sql.js";
 import { PYTHON_RUNTIME } from "../_symbols/plan.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { generateAngularForContexts } from "../angular/index.js";
@@ -643,6 +648,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       hasValueObjectInvariants(merged),
       hasDomainFloorMessages(merged),
       hasExternOperation(merged),
+      aggregatesHaveSavePreconditions(merged.aggregates),
     ),
   );
   out.set("app/domain/value_objects.py", renderPyEnumsAndValueObjects(merged));
@@ -788,6 +794,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       // An unfilled `extern` operation hook answers 501.
       hasExternOperation(merged),
       aggregateRouteTypes(args.contexts),
+      savePreconditionProblems(args.contexts),
     ),
   );
   out.set("app/http/wire_models.py", renderPyWireModels(merged));
@@ -2024,6 +2031,9 @@ function renderProblemPy(
    *  (`aggregateRouteTypes`): a refusal answered on one's routes carries its
    *  identity key. */
   routeTypes: ReadonlyArray<readonly [string, string]> = [],
+  /** The problem document each save-time precondition error answers — the
+   *  module then carries the `SavePreconditionError` handler. */
+  savePreconditionProblemDocs: readonly SavePreconditionProblem[] = [],
 ): string {
   // The 403 body is the constant `Forbidden` under every verifier: the failed
   // gate is DSL source, which stays in the `forbidden` log line only.
@@ -2152,6 +2162,48 @@ ${danglingRefArm}${uniqueArm}        return await _internal(request, err)
 
 `
     : "";
+  // A guarded write that matched no row answers the declared error's own
+  // problem document: its \`type\` URI, title and catalog code, at the status
+  // the api's \`httpStatus\` map resolved.
+  const savePreconditionImport =
+    savePreconditionProblemDocs.length > 0 ? "    SavePreconditionError,\n" : "";
+  const savePreconditionHandler =
+    savePreconditionProblemDocs.length > 0
+      ? `    @app.exception_handler(SavePreconditionError)
+    async def _save_precondition(request: Request, err: SavePreconditionError) -> JSONResponse:
+        status, type_, title, detail, code = _SAVE_PRECONDITION_PROBLEMS[err.error]
+        log("warn", "conflict", message=str(err), status=status)
+        record_domain_fault("conflict")
+        return JSONResponse(
+            {
+                "type": type_,
+                "title": title,
+                "status": status,
+                "detail": detail,
+                "instance": request.url.path,
+                "code": code,
+            },
+            status_code=status,
+            media_type="application/problem+json",
+        )
+
+`
+      : "";
+  const savePreconditionTable =
+    savePreconditionProblemDocs.length > 0
+      ? `
+
+# The problem document each save-time precondition error answers:
+# (status, type, title, detail, code).
+_SAVE_PRECONDITION_PROBLEMS: dict[str, tuple[int, str, str, str, str]] = {${savePreconditionProblemDocs
+          .map(
+            (p) =>
+              `\n    ${JSON.stringify(p.error)}: (${p.status}, ${JSON.stringify(p.type)}, ${JSON.stringify(p.title)}, ${JSON.stringify(p.detail)}, ${JSON.stringify(p.code)}),`,
+          )
+          .join("")}
+}
+`
+      : "";
   // A value object refused INSIDE a domain body, and a NAMED invariant / check /
   // precondition tripped at the domain floor: the domain-floor status plus one
   // RFC 7807 errors[] entry.  One helper both handlers call, so the two
@@ -2196,8 +2248,9 @@ ${danglingRefArm}${uniqueArm}        return await _internal(request, err)
   // A versioned aggregate's mutating route reads its expected version through
   // this parser (RFC 9110 13.1.1): \`*\`, a strong tag, a weak tag or a bare
   // integer; anything else is a client error.
-  const ifMatchParser = hasVersioned
-    ? `
+  const ifMatchParser =
+    hasVersioned || savePreconditionProblemDocs.length > 0
+      ? `
 
 _IF_MATCH = re.compile(r'^(?:W/)?(?:"(\\d+)"|(\\d+))$')
 
@@ -2219,7 +2272,7 @@ def parse_if_match(request: Request) -> int | None:
         )
     return int(match.group(1) or match.group(2))
 `
-    : "";
+      : "";
   return `"""RFC 7807 problem responses + exception handlers.  Auto-generated."""
 
 import copy
@@ -2244,7 +2297,7 @@ from app.domain.errors import (
 ${versionedImport}    DisallowedError,
     DomainError,
 ${externImport}    ForbiddenError,
-${voImport})
+${voImport}${savePreconditionImport})
 from app.http.security_headers import with_security_headers
 from app.obs.log import correlation_id, log, new_id
 from app.obs.metrics import record_domain_fault
@@ -2498,7 +2551,7 @@ def _wire_params(e: dict[str, object]) -> dict[str, object] | None:
         if isinstance(params, dict) and params:
             return cast(dict[str, object], params)
     return None
-${ifMatchParser}
+${ifMatchParser}${savePreconditionTable}
 
 # The wire code of a fault the framework raised, by its status.
 _FRAMEWORK_CODES: dict[int, str] = {
@@ -2554,7 +2607,7 @@ ${domainFloorEntryFn}    # Integer arithmetic past its declared range (RS-48): t
         record_domain_fault("domain_error")
         return problem(request, ${domainStatus}, ${title("domain-floor")}, str(err), code=${code("domain-floor")})
 
-${voHandler}${externHandler}${integrityHandler}${versionedHandler}    @app.exception_handler(AggregateNotFoundError)
+${voHandler}${externHandler}${integrityHandler}${versionedHandler}${savePreconditionHandler}    @app.exception_handler(AggregateNotFoundError)
     async def _not_found(request: Request, err: AggregateNotFoundError) -> JSONResponse:
         log("warn", "not_found", message=str(err), status=${notFoundStatus})
         record_domain_fault("not_found")

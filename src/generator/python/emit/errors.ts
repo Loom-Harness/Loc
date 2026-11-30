@@ -14,6 +14,7 @@ export function errorsPy(
   hasValueObjectInvariant = false,
   hasDomainFloorCodes = false,
   hasExtern = false,
+  hasSavePrecondition = false,
 ): string {
   // M-T5.1 — a value object's invariant refused a value.  A DomainError, so
   // every existing handler still classifies it; `app/http/problem.py`
@@ -88,6 +89,22 @@ class ExternNotImplementedError(NotImplementedError):
     """An \`extern\` operation's hook was never filled in (surfaces as HTTP 501,
     its message naming the file to write)."""`
     : "";
+  // A repository's guarded write matched no row: the stored row no longer
+  // satisfies a save-time precondition.  \`error\` names the declared error whose
+  // problem document the handler answers.
+  const savePreconditionError = hasSavePrecondition
+    ? `
+
+
+class SavePreconditionError(Exception):
+    """A save-time precondition failed: the repository's guarded write matched
+    no row.  \`error\` names the declared error answered (at its resolved
+    status)."""
+
+    def __init__(self, error: str, aggregate: str, id: object) -> None:
+        super().__init__(f"{aggregate} {id} failed its save-time precondition ({error})")
+        self.error = error`
+    : "";
   return `"""Domain error types.  Auto-generated."""
 
 from typing import Literal
@@ -127,6 +144,6 @@ class DisallowedError(Exception):
     """A \`when\` state gate rejected the operation in the aggregate's
     current state (surfaces as HTTP 409; the side-effect-free
     \`GET /{id}/can_<op>\` query reports the same predicate as
-    \`{ allowed }\`)."""${concurrencyError}${externError}
+    \`{ allowed }\`)."""${concurrencyError}${savePreconditionError}${externError}
 `;
 }
