@@ -54,7 +54,6 @@ const DEFER: Waiver = {
 
 /** `file` → its deferral for the `single` rule. */
 const SINGLE_WAIVERS: Readonly<Record<string, Waiver>> = {
-  "src/generator/_persistence/run-bypass.ts": DEFER,
   "src/generator/dotnet/emit/dapper-scope.ts": DEFER,
   "src/generator/dotnet/emit/document-cap-filter.ts": DEFER,
   "src/generator/dotnet/emit/efcore.ts": DEFER,
@@ -71,13 +70,10 @@ const SINGLE_WAIVERS: Readonly<Record<string, Waiver>> = {
   "src/generator/python/repository-builder.ts": DEFER,
   "src/generator/python/repository-document-builder.ts": DEFER,
   "src/generator/python/repository-eventsourced-builder.ts": DEFER,
-  "src/generator/typescript/emit/mikroorm-schema-filters.ts": DEFER,
-  "src/generator/typescript/repository-find-builder.ts": DEFER,
-  "src/generator/typescript/repository-find-predicate.ts": DEFER,
 };
 
 /** The `single` waiver count may only fall. */
-const SINGLE_WAIVER_CEILING = 20;
+const SINGLE_WAIVER_CEILING = 16;
 
 /** The held `split` rule: today the tenancy restriction drops whole. */
 const SPLIT_HELD: Waiver | undefined = {
