@@ -670,6 +670,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive switch over the closed authz-filter union; the default is a compile-time never. (src/generator/dotnet/render-expr.ts:488-490 (`const _exhaustive: never`))",
   },
 
+  "src/generator/dotnet/save-precondition-sql.ts#refusal": {
+    guardedBy: ["loom.save-precondition-expr-invalid"],
+    note: "A save-time precondition's predicate reads only `persisted.<field>` and the writer's own fields, each a field of the aggregate it guards (src/ir/validate/checks/save-precondition-checks.ts).",
+  },
   "src/generator/dotnet/workflow-emit.ts#historyLet": {
     guardedBy: ["loom.history-read-placement"],
     note: "Only the explicit-handler path passes the history query type, and a history read outside a queryHandler body is refused.",

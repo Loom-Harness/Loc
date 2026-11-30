@@ -1,5 +1,5 @@
 import { aggregateTableName, partTableName } from "../../../ir/enrich/storage-names.js";
-import { stateRowWorkflows } from "../../../ir/plan/index.js";
+import { hasSavePreconditions, stateRowWorkflows } from "../../../ir/plan/index.js";
 import { readFilterRestrictions, rowScopeRestrictions } from "../../../ir/plan/row-scope.js";
 import type {
   AggregateIR,
@@ -551,7 +551,10 @@ export function renderConfiguration(
   // guards on the loaded value (`... WHERE id = @id AND version = @orig`) and a
   // stale write raises DbUpdateConcurrencyException → 409.  Gated on
   // `aggregateIsVersioned` — a non-versioned aggregate is byte-identical.
-  const versioned = aggregateIsVersioned(agg);
+  // A save-time precondition owns the guarded write of an aggregate that
+  // declares one (a lock-and-check statement in the repository), so the
+  // name-gated token steps aside on it.
+  const versioned = aggregateIsVersioned(agg) && !hasSavePreconditions(agg);
   const fieldConfigs = cfgFields
     .filter((f) => !isRefCollectionType(f.type))
     .flatMap((f) =>

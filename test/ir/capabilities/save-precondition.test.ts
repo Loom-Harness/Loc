@@ -306,7 +306,36 @@ describe("save-time precondition — validation", () => {
   });
 
   it.each([
-    "dotnet",
+    ["efcore", "dotnet"],
+    ["dapper", "dotnet { persistence: dapper }"],
+  ])("is rendered on dotnet's %s adapter for a relational and an embedded aggregate", async (_adapter, platform) => {
+    const relational = await load({ aggExtra: "precondition onUpdate persisted.n == n", platform });
+    expect(relational.codes).not.toContain("loom.target-unsupported");
+    const embedded = await load({
+      aggExtra: "precondition onUpdate persisted.n == n",
+      aggHeader: "shape: embedded",
+      platform,
+    });
+    expect(embedded.codes).not.toContain("loom.target-unsupported");
+  });
+
+  it.each([
+    ["efcore", "dotnet", "shape: document"],
+    ["dapper", "dotnet { persistence: dapper }", "shape: document"],
+    ["efcore", "dotnet", "persistedAs: eventLog"],
+    ["dapper", "dotnet { persistence: dapper }", "persistedAs: eventLog"],
+  ])("is refused on dotnet's %s adapter for a %s aggregate", async (_adapter, platform, aggHeader) => {
+    const { ir } = await load({
+      aggExtra: "precondition onUpdate persisted.n == n",
+      aggHeader,
+      platform,
+    });
+    const refused = ir.filter((x) => x.code === "loom.target-unsupported");
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.message).toContain("save-time precondition");
+  });
+
+  it.each([
     "java",
     "python",
     "elixir",

@@ -20,6 +20,9 @@ export function renderCommon(
   ns: string,
   opts: {
     concurrencyException?: boolean;
+    /** True when an aggregate declares a save-time precondition — the exception
+     *  its guarded write raises. */
+    savePrecondition?: boolean;
     file?: boolean;
     valueObjectInvariant?: boolean;
     /** A named aggregate rule can trip at the domain floor (M-T1.11 (c)) —
@@ -154,6 +157,25 @@ public sealed class ConcurrencyConflictException : ${CS_NAME.Exception}
 
 `
     : "";
+  // A save-time precondition failed: the guarded UPDATE / DELETE matched no
+  // row, so the stored row no longer satisfies the declared predicate.
+  // `Error` is the declared error's name; DomainExceptionFilter answers it with
+  // that error's resolved status.  Emitted only when an aggregate declares one.
+  const savePrecondition = opts.savePrecondition
+    ? `/// <summary>A save-time precondition failed — the repository's guarded write
+/// matched no row.  <c>Error</c> names the declared error the filter answers.</summary>
+public sealed class SavePreconditionException : ${CS_NAME.Exception}
+{
+    public string Error { get; }
+    public SavePreconditionException(string error, string aggregate, object id)
+        : base($"{aggregate} {id} failed its save-time precondition ({error})")
+    {
+        Error = error;
+    }
+}
+
+`
+    : "";
   // An unfilled `extern` operation hook (`Domain/<Plural>/<Agg>.Extern.cs`):
   // its own exception so the filter answers 501 for exactly that, leaving any
   // other `NotImplementedException` a user hook or a stub raises a 500.
@@ -180,7 +202,7 @@ using ${ns}.Domain.Events;
 namespace ${ns}.Domain.Common;
 
 ${domainException}
-${concurrencyException}${valueObjectInvariant}${externNotImplemented}/// <summary>State-gate failure — an operation's 'when' predicate (the
+${concurrencyException}${savePrecondition}${valueObjectInvariant}${externNotImplemented}/// <summary>State-gate failure — an operation's 'when' predicate (the
 /// canCommand gate) evaluated false against the loaded aggregate.
 /// DomainExceptionFilter maps this to HTTP 409.</summary>
 public sealed class DisallowedException : ${CS_NAME.Exception}

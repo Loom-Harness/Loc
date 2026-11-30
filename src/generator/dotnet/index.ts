@@ -36,6 +36,7 @@ import type { MigrationsIR } from "../../ir/types/migrations-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
   aggregatesCanTripDanglingReference,
+  aggregatesHaveSavePreconditions,
   aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../ir/util/aggregate-flags.js";
@@ -269,6 +270,7 @@ import { emitProjectionDispatch, emitProjectionReads } from "./projection-emit.j
 import { emitProjectionRowPersistence } from "./projection-state-emit.js";
 import { emitQueryProjections } from "./query-projection-emit.js";
 import { collectCsExprUsings } from "./render-expr.js";
+import { savePreconditionProblems } from "./save-precondition-arm.js";
 import { dotnetSchemaIdOverrides, valueObjectSchemaMerges } from "./schema-ids.js";
 import { emitRetrievalSpecs, renderPagingExtension } from "./spec-emit.js";
 import { hasAnyWireValidator, renderValidationBehavior } from "./validator-emit.js";
@@ -466,6 +468,7 @@ function emitProjectFromContexts(
   );
   emitCommon(ns, out, {
     concurrencyException: emitsConcurrencyException,
+    savePrecondition: aggregatesHaveSavePreconditions(contexts.flatMap((c) => c.aggregates)),
     file: hasFileField,
     valueObjectInvariant:
       contexts.some(hasValueObjectInvariants) ||
@@ -1046,6 +1049,7 @@ function emitProjectFromContexts(
       usingDapper,
       hasUniqueKeys,
       hasVersioned: hasConcurrency,
+      savePreconditionProblems: savePreconditionProblems(contexts),
       // Only emit the 23503 → domain-floor arm when some aggregate carries a
       // cross-aggregate `X id` field — a reference-free project cannot trip a
       // foreign-key violation on a write, so it stays byte-identical.

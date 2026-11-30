@@ -384,7 +384,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "and a reference to a `tenantOwned` target persisted by a non-relational save " +
       "(`#reference-admission-unrealized`, #5565), and a workflow `send` / `step` on every " +
       "backend (`#workflow-send-unrendered`, #6231), and a save-time precondition on every " +
-      "backend but node, and on a node `shape: document` or event-sourced aggregate " +
+      "backend but node and .NET, and on a `shape: document` or event-sourced aggregate " +
       "(`#save-precondition-unrendered`, #6704)",
     mission: "#3592",
     verified: true,

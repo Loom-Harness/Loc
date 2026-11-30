@@ -770,6 +770,12 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
   backendScopes: ["names:csharp-members"],
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
+    // Both persistence adapters guard the UPDATE / DELETE of a relational or
+    // embedded row (EF in a lock-and-check statement of the save's own
+    // transaction, Dapper in the upsert's conflict `WHERE` and the DELETE's);
+    // a document or event-stream aggregate stays refused through
+    // `member:precondition@unrendered-shape`.
+    "member:precondition@save": SUPPORTED,
     // The event save and the dispatcher's outbox write are two `SaveChangesAsync`.
     "publish:event-sourced@broker-channel": refused("feature-composition-broken"),
   },
