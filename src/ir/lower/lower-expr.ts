@@ -873,6 +873,8 @@ function applySuffixToRecv(
       recvType: fieldType,
     };
   }
+  if (ms.call && ms.member === "sortBy" && ms.sorted)
+    return lowerMultiKeySort(recv, recvType, ms, env);
   if (ms.call) {
     // For a collection op (`any`/`filter`/`map`/`sum`/…) on an array
     // receiver, lower a lambda arg with the receiver's ELEMENT type bound
@@ -1323,6 +1325,56 @@ export function isErrorVariantTag(tag: string, env: Env): boolean {
   }
   return false;
 }
+
+/** `xs.sortBy(sort: [status, code desc])` orders by `status`, then by `code`
+ *  descending, under the one sort order (`src/ir/plan/sort-order.ts`).  It is
+ *  the chain of single-key sorts applied LAST key first — a stable sort applied
+ *  last-key-first is the multi-key order:
+ *
+ *    xs.sortBy(key => key.code, true).sortBy(key => key.status)
+ *
+ *  so every target renders only the single-key `sortBy` it already orders by
+ *  the one rule.  Each key path's segment types are the typing pass's. */
+function lowerMultiKeySort(
+  recv: ExprIR,
+  recvType: TypeIR,
+  ms: MemberSuffix,
+  env: Env,
+): { recv: ExprIR; recvType: TypeIR } {
+  const element = collectionElementType(recvType) ?? UNRESOLVED_PLACEHOLDER;
+  const resultType = resolvedPassType(ms, env);
+  let out = recv;
+  for (const item of [...ms.sort].reverse()) {
+    let body: ExprIR = { kind: "ref", name: SORT_KEY_PARAM, refKind: "lambda", type: element };
+    let bodyType = element;
+    for (const seg of item.path.segments) {
+      const memberType = passType(seg, env);
+      body = {
+        kind: "member",
+        receiver: body,
+        member: seg.name,
+        receiverType: bodyType,
+        memberType,
+      };
+      bodyType = memberType;
+    }
+    const key: ExprIR = { kind: "lambda", param: SORT_KEY_PARAM, body };
+    const call: ExprIR = {
+      kind: "method-call",
+      receiver: out,
+      member: "sortBy",
+      args: item.direction === "desc" ? [key, lit("bool", "true")] : [key],
+      receiverType: recvType,
+      isCollectionOp: true,
+    };
+    if (resultType && call.kind === "method-call") call.resultType = resultType;
+    out = call;
+  }
+  return { recv: out, recvType: passType(ms, env) };
+}
+
+/** The parameter a multi-key sort's key lambdas read the element through. */
+const SORT_KEY_PARAM = "key";
 
 /** Lower a lambda body, binding its parameter at `paramType` in a fresh
  *  local scope.  `paramType` is the unresolved-param marker for a bare lambda
