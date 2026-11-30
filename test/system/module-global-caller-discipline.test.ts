@@ -94,6 +94,14 @@ const WAIVED: Record<string, Waiver> = {
       "must stay registered for the `validate()` call that expands it, and no reader " +
       "asserts an exact registry set.",
   },
+  "test/macro/sibling-emission.test.ts:registerMacro": {
+    disposition: "additive-permanent",
+    reason:
+      "Registers the uniquely named `__unitTest_siblingNote` / `__unitTest_contextSibling` " +
+      "once behind a `lookupMacro` guard, after booting the stdlib, like " +
+      "`expander-unit.test.ts`.  They must stay registered for the parses and the unfold " +
+      "code action that expand them, and no reader asserts an exact registry set.",
+  },
   "test/macro/registry-unit.test.ts:registerMacro": {
     disposition: "snapshot-replay",
     reason:
@@ -172,7 +180,7 @@ describe("callers of module-global mutators dispose of what they write", () => {
     // This is the control: without it, renaming a mutator (or breaking the
     // walker) turns the whole gate green while it checks nothing.
     expect(sites.length).toBeGreaterThanOrEqual(6);
-    expect(sites.map((s) => s.mutator).filter((m) => m === "registerMacro").length).toBe(4);
+    expect(sites.map((s) => s.mutator).filter((m) => m === "registerMacro").length).toBe(5);
   });
 
   it("leaves nothing undisposed", () => {
