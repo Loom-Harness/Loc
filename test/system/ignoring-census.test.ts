@@ -46,21 +46,11 @@ type Waiver = { deferred: string; reviewUntil: string; blockedBy: string };
 const DECIDES =
   /bypassCaps[^\n;]*\.(includes|has)\(|new Set\([^)\n]*bypassCaps|bypassAll\s*(\|\||&&)|(\|\||&&)\s*!?[\w.?]*bypassAll\b|bypassCaps\??\.length|bypassCaps \?\? \[\]\)\.length|if \(!?[\w.?]*bypassAll\)|\bfunction (bypassDrops|isBypassedBy)\b/;
 
-const DEFER: Waiver = {
-  deferred: "decides `ignoring` membership itself; moves onto `ignoringDrops` / `hasIgnoring`",
-  reviewUntil: "2027-01-31",
-  blockedBy: "#6373",
-};
-
 /** `file` → its deferral for the `single` rule. */
-const SINGLE_WAIVERS: Readonly<Record<string, Waiver>> = {
-  "src/generator/elixir/vanilla/query-projections-emit.ts": DEFER,
-  "src/generator/elixir/vanilla/read-scope-emit.ts": DEFER,
-  "src/generator/elixir/vanilla/repository-emit.ts": DEFER,
-};
+const SINGLE_WAIVERS: Readonly<Record<string, Waiver>> = {};
 
 /** The `single` waiver count may only fall. */
-const SINGLE_WAIVER_CEILING = 3;
+const SINGLE_WAIVER_CEILING = 0;
 
 /** The held `split` rule: today the tenancy restriction drops whole. */
 const SPLIT_HELD: Waiver | undefined = {

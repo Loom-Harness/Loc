@@ -15,6 +15,7 @@
 import { declaredCreateParamNames } from "../../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import { clientSortTieBreak, singleReadOrder } from "../../../ir/plan/index.js";
+import { hasIgnoring } from "../../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import {
   PAGED_DEFAULT_PAGE,
@@ -350,7 +351,7 @@ function renderRepository(
   // exactly as a named find's does (`renderFindFn`); the TPH `kind`
   // discriminator lives in `base_query/0` and is never bypassable.
   const listPrincipal = listUsesPrincipal(agg, allFind);
-  const allBypass = !!allFind && (allFind.bypassAll || (allFind.bypassCaps?.length ?? 0) > 0);
+  const allBypass = hasIgnoring(allFind);
   const allWhere = allFind?.filter
     ? renderExpr(allFind.filter, { thisName: "record", contextModule, filterArgs: true, pool })
     : null;
