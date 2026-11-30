@@ -2156,6 +2156,7 @@ export class Elaborator {
   // ---- collection ops ---------------------------------------------------------
 
   private collectionOp(element: Ty, ms: MemberSuffix, scope: Scope): Ty {
+    if (ms.member === "sortBy" && ms.sorted) this.sortKeys(element, ms, scope);
     const args = this.synthArgs(ms.args, scope, element);
     const body = isLambda(ms.args[0]?.value) ? args[0] : undefined;
     switch (ms.member) {
@@ -2204,6 +2205,28 @@ export class Elaborator {
 
   /** The same rule for a chain's PREFIX ending at suffix `i` — `this.note` in
    *  `this.note.length` is a path a guard can name, though no node is it. */
+  /** `xs.sortBy(sort: [a.b, c desc])`: each key path is a member read over the
+   *  element, typed segment by segment as `key.a.b` would be; the lowering reads
+   *  each segment's type to build the sort keys. */
+  private sortKeys(element: Ty, ms: MemberSuffix, scope: Scope): void {
+    for (const item of ms.sort) {
+      let t = element;
+      for (const seg of item.path.segments) {
+        const step: MemberSuffix = {
+          $type: "MemberSuffix",
+          $container: ms.$container,
+          member: seg.name,
+          call: false,
+          args: [],
+          sorted: false,
+          sort: [],
+        };
+        t = this.afterSuffixInner(t, step, scope);
+        this.types.set(seg, t);
+      }
+    }
+  }
+
   private narrowedPrefix(e: PostfixChain, i: number, t: Ty & { kind: "optional" }): Ty {
     const head = simplePathKey(e.head);
     if (head === undefined) return t;

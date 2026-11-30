@@ -22,14 +22,6 @@ export const PARSE_TARGET = "ParseTarget";
 /** The built-in enum naming why a parse failed. */
 export const PARSE_FAILURE = "ParseFailure";
 
-/** The names only the built-in declarations may use. */
-export const PARSE_RESERVED_NAMES: ReadonlySet<string> = new Set([
-  PARSE_SERVICE,
-  PARSE_ERROR,
-  PARSE_TARGET,
-  PARSE_FAILURE,
-]);
-
 export type ParseResultType = "int" | "long" | "decimal" | "date";
 
 export interface ParseMethod {

@@ -196,6 +196,15 @@ non-null (the `loom.intrinsic-*` diagnostics); a value object that declares
 its own `equals` member keeps it.  Domain logic only — in a
 page expression compare the fields you mean instead.
 
+## Reserved built-in names
+
+The names Loom ships as built-in types and declarations are reserved by the
+language: an authored declaration with one of them is refused with
+`loom.parse-error#reserved-name`, so no model can shadow a built-in.
+
+- Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`, `EventMeta`.
+- Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service).
+
 ## Layer 1 — the ambient prelude
 
 Auto-injected top-level functions, callable in any `.ddd` with nothing

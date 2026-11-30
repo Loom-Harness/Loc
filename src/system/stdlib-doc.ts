@@ -15,6 +15,7 @@
 // reverse.
 
 import { STD_SOURCES } from "../language/stdlib-source.js";
+import { BUILTIN_DECLARATION_NAMES, BUILTIN_TYPE_NAMES } from "../util/builtin-type-names.js";
 import { COLLECTION_OP_SIGNATURES } from "../util/collection-ops.js";
 import { INTRINSIC_SIGNATURES, type IntrinsicReceiver } from "../util/intrinsics.js";
 import {
@@ -174,6 +175,20 @@ export function renderStdlibMarkdown(): string {
     "non-null (the `loom.intrinsic-*` diagnostics); a value object that declares",
     `its own \`${VALUE_OBJECT_EQUALS}\` member keeps it.  Domain logic only — in a`,
     "page expression compare the fields you mean instead.",
+    "",
+  );
+
+  // ---- reserved built-in names -------------------------------------------
+  const code = (names: readonly string[]): string => names.map((n) => `\`${n}\``).join(", ");
+  out.push("## Reserved built-in names");
+  out.push("");
+  out.push(
+    "The names Loom ships as built-in types and declarations are reserved by the",
+    "language: an authored declaration with one of them is refused with",
+    "`loom.parse-error#reserved-name`, so no model can shadow a built-in.",
+    "",
+    `- Built-in types: ${code(BUILTIN_TYPE_NAMES)}.`,
+    `- Built-in declarations: ${code(BUILTIN_DECLARATION_NAMES)} (the text parse service).`,
     "",
   );
 

@@ -30,9 +30,10 @@
 //     Text outside a range fails `OutOfRange`.
 //
 // Each op ends with an internal `unchecked*` conversion, which only ever sees
-// text the checks above accepted.  The names are reserved: an authored
-// declaration of any of them is refused (`loom.intrinsic-parse#reserved-name`),
-// so a built-in never competes with a user declaration.
+// text the checks above accepted.  The names are reserved built-in names
+// (`src/util/builtin-type-names.ts`): an authored declaration of any of them is
+// refused with `loom.parse-error#reserved-name`, so a built-in never competes
+// with a user declaration.
 
 import { type AstNode, AstUtils, type LangiumDocument, URI } from "langium";
 import { mkAst } from "../macros/api/_mk.js";
@@ -52,12 +53,12 @@ import {
   primType,
   stringLit,
 } from "../macros/api/index.js";
+import { RESERVED_BUILTIN_NAMES } from "../util/builtin-type-names.js";
 import {
   PARSE_ERROR,
   PARSE_FAILURE,
   PARSE_FAILURES,
   PARSE_METHODS,
-  PARSE_RESERVED_NAMES,
   PARSE_SERVICE,
   PARSE_TARGET,
   type ParseMethod,
@@ -132,7 +133,7 @@ export function contextMembers(ctx: BoundedContext): readonly AstNode[] {
 /** The built-in declaration named `name` visible from `from`: from inside the
  *  library itself, or from a context that parses. */
 export function builtinParseDecl(name: string, from: AstNode | undefined): AstNode | undefined {
-  if (!PARSE_RESERVED_NAMES.has(name)) return undefined;
+  if (!RESERVED_BUILTIN_NAMES.has(name)) return undefined;
   const lib = parseLibrary();
   const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
   if (ctx !== lib && !(ctx && usesParse(ctx))) return undefined;
