@@ -118,10 +118,10 @@ describe("dotnet/dapper: a transactional workflow writes on the unit of work's c
   it("the unit of work hands out the ambient transaction, registered before the first await", async () => {
     const files = await generate(source(""));
     const uow = file(files, "/DapperPersistencePorts.cs");
-    // Delegating, NOT `async` — an AsyncLocal write inside an async method is
+    // Delegating, NOT `async` (a join of an open transaction aside) — an AsyncLocal write inside an async method is
     // discarded when it returns, so the handler would never see the scope.
     expect(uow).toMatch(
-      /public Task<IDomainTransaction> BeginTransactionAsync\(CancellationToken cancellationToken = default\)\s*=> global::Api\.Infrastructure\.Persistence\.DapperAmbientTransaction\.BeginAsync\(_db, null, cancellationToken\);/,
+      /public Task<IDomainTransaction> BeginTransactionAsync\(CancellationToken cancellationToken = default\)\s*=> Join\(cancellationToken\) \?\? global::Api\.Infrastructure\.Persistence\.DapperAmbientTransaction\.BeginAsync\(_db, null, cancellationToken\);/,
     );
     const lease = file(files, "/Infrastructure/Persistence/DapperConnectionLease.cs");
     expect(lease).toMatch(/public static Task<IDomainTransaction> BeginAsync\(/);

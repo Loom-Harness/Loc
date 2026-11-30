@@ -38,6 +38,12 @@ export function dapperAmbientTxClassFq(ns: string): string {
   return `${persistenceNs(ns)}.DapperAmbientTransaction`;
 }
 
+/** The fully-qualified joined-transaction handle `DapperUnitOfWork` hands back
+ *  while an ambient transaction is open. */
+export function dapperJoinedTxClassFq(ns: string): string {
+  return `${persistenceNs(ns)}.DapperJoinedTransaction`;
+}
+
 /** Opens `conn` — the ambient unit-of-work connection when one is open, else a
  *  fresh pooled one.  One line (two statements) so it drops into every site
  *  that used to read `await using var conn = await _db.OpenConnectionAsync(…);`.
@@ -173,6 +179,45 @@ export function renderDapperConnectionLease(ns: string): string {
       "        _closed = true;",
       "        if (ReferenceEquals(_current.Value, this)) _current.Value = _previous;",
       "    }",
+      "}",
+      "",
+      "/// <summary>",
+      "/// The handle a unit of work hands out while another owner's transaction is open:",
+      "/// a savepoint on the owner's transaction.  Its commit releases the savepoint and",
+      "/// its rollback undoes the joiner's part only; the owner commits.  Durable events",
+      "/// are written on the owner's transaction.",
+      "/// </summary>",
+      "public sealed class DapperJoinedTransaction : IDomainTransaction",
+      "{",
+      "    private readonly DapperAmbientTransaction _owner;",
+      "    private readonly string _savepoint;",
+      "    private DapperJoinedTransaction(DapperAmbientTransaction owner, string savepoint)",
+      "    {",
+      "        _owner = owner;",
+      "        _savepoint = savepoint;",
+      "    }",
+      "",
+      "    public static async Task<IDomainTransaction> JoinAsync(DapperAmbientTransaction owner, CancellationToken cancellationToken)",
+      "    {",
+      '        var joined = new DapperJoinedTransaction(owner, "loom_sp_" + Guid.NewGuid().ToString("N"));',
+      '        await joined.ExecuteAsync("SAVEPOINT", cancellationToken);',
+      "        return joined;",
+      "    }",
+      "",
+      "    private async Task ExecuteAsync(string statement, CancellationToken cancellationToken)",
+      "    {",
+      '        await using var cmd = new NpgsqlCommand(statement + " " + _savepoint, _owner.Connection, (NpgsqlTransaction)_owner.Transaction);',
+      "        await cmd.ExecuteNonQueryAsync(cancellationToken);",
+      "    }",
+      "",
+      '    public Task CommitAsync(CancellationToken cancellationToken = default) => ExecuteAsync("RELEASE SAVEPOINT", cancellationToken);',
+      '    public Task RollbackAsync(CancellationToken cancellationToken = default) => ExecuteAsync("ROLLBACK TO SAVEPOINT", cancellationToken);',
+      "    public ValueTask DisposeAsync() => ValueTask.CompletedTask;",
+      "    public Task<IReadOnlyList<IDomainEvent>> CaptureDurableAsync(",
+      "        IDomainEventDispatcher dispatcher,",
+      "        IReadOnlyList<IDomainEvent> events,",
+      "        CancellationToken cancellationToken = default)",
+      "        => _owner.CaptureDurableAsync(dispatcher, events, cancellationToken);",
       "}",
       "",
       "/// <summary>",

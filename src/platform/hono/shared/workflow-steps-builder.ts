@@ -4,7 +4,7 @@ import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
-import type { WorkflowStep } from "../../../ir/plan/workflow-steps.js";
+import { STEP_PROBLEM_MEMBER, type WorkflowStep } from "../../../ir/plan/workflow-steps.js";
 import type { ExprIR, FieldIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 
 // ---------------------------------------------------------------------------
@@ -29,9 +29,7 @@ import type { ExprIR, FieldIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.
 // after it fails.  Its sends run as one transaction of their own.
 // ---------------------------------------------------------------------------
 
-/** The member a failed step adds to the failure's problem body; the one spelling
- *  the emitter reads. */
-export const STEP_PROBLEM_MEMBER = "step";
+export { STEP_PROBLEM_MEMBER };
 
 /** The record a send dispatches to: its declared fields and whether its
  *  `dispatch<Record>` takes the caller's user. */
