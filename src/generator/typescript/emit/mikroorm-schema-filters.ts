@@ -28,6 +28,8 @@
 // -------------------------------------------------------------------------
 
 import {
+  hasIgnoring,
+  ignoringDrops,
   type ReadBypass,
   type ReadRestriction,
   rowScopeRestrictions,
@@ -184,11 +186,10 @@ export function mikroBypassedFilters(
   pool: readonly EnrichedAggregateIR[],
   bypass?: ReadBypass,
 ): string[] {
-  if (!bypass || (!bypass.bypassAll && (bypass.bypassCaps ?? []).length === 0)) return [];
+  if (!hasIgnoring(bypass)) return [];
   const names = new Set<string>();
   for (const f of mikroSchemaFilters(filterHostOf(agg, pool), pool)) {
-    if (f.capability === undefined) continue;
-    if (bypass.bypassAll || (bypass.bypassCaps ?? []).includes(f.capability)) names.add(f.name);
+    if (ignoringDrops(f.capability, bypass)) names.add(f.name);
   }
   return [...names];
 }

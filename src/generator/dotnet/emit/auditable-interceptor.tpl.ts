@@ -217,9 +217,7 @@ function renderArm(
     arm.push("                    }");
   }
   if (updateAssigns.length) {
-    arm.push(
-      "                    if (entry.State == EntityState.Added || entry.State == EntityState.Modified)",
-    );
+    arm.push("                    if (entry.State == EntityState.Modified)");
     arm.push("                    {");
     arm.push(...updateAssigns);
     arm.push("                    }");

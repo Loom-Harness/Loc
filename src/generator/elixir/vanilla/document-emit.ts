@@ -65,6 +65,7 @@ import { singleFieldConstraints } from "../../../ir/util/invariant-classify.js";
 import { aggregateHasMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import { isDocumentShaped, resolveDataSourceConfig } from "../../../ir/util/resolve-datasource.js";
 import { defaultSortOrder, sortableFields } from "../../../ir/util/sortable-fields.js";
+import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import {
   elixirLocal,
   elixirString,
@@ -577,17 +578,18 @@ export function renderDocRepository(
   // arity from the model (`stampUsesPrincipal`) and cannot see the shape — a
   // document repository that kept `insert/1` was an undefined-function break.
   const stampPrincipal = stampUsesPrincipal(agg);
-  const stampActorParam = stampPrincipal ? ", current_user \\\\ nil" : "";
+  const stampActorParam = stampPrincipal
+    ? `, ${stampUsesPrincipalFor(agg, stampEventsFor("insert")) ? "" : "_"}current_user \\\\ nil`
+    : "";
   // The update seam keeps the arity but only USES the actor when an `onUpdate`
   // stamp reads it — an onCreate-only principal stamp (`tenantOwned`) would
   // otherwise leave `current_user` unused and fail `--warnings-as-errors`.
   const updateStampActorParam = stampPrincipal
-    ? `, ${stampUsesPrincipalFor(agg, ["update"]) ? "" : "_"}current_user \\\\ nil`
+    ? `, ${stampUsesPrincipalFor(agg, stampEventsFor("update")) ? "" : "_"}current_user \\\\ nil`
     : "";
-  // On insert BOTH onCreate and onUpdate stamps apply (so a required
-  // `updated_*` is filled on the initial insert); on update only onUpdate.
-  const insertStamps = docStampAttrs(agg, ["create", "update"], contextModule, principalIdKey);
-  const updateStamps = docStampAttrs(agg, ["update"], contextModule, principalIdKey);
+  // On insert only the onCreate stamps apply, on update only the onUpdate stamps.
+  const insertStamps = docStampAttrs(agg, stampEventsFor("insert"), contextModule, principalIdKey);
+  const updateStamps = docStampAttrs(agg, stampEventsFor("update"), contextModule, principalIdKey);
 
   // Capability `filter` on a DOCUMENT aggregate — the last (family, shape) cell
   // the whole gate-set inventory had unwired.  There is no flattened column to

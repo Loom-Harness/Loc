@@ -85,6 +85,7 @@ const TS_SYM = {
   DomainError: tsNamed("~/domain/errors", "DomainError"),
   AggregateNotFoundError: tsNamed("~/domain/errors", "AggregateNotFoundError"),
   ConcurrencyError: tsNamed("~/domain/errors", "ConcurrencyError"),
+  SavePreconditionError: tsNamed("~/domain/errors", "SavePreconditionError"),
   ValueObjectInvariantError: tsNamed("~/domain/errors", "ValueObjectInvariantError"),
   DisallowedError: tsNamed("~/domain/errors", "DisallowedError"),
   ForbiddenError: tsNamed("~/domain/errors", "ForbiddenError"),

@@ -132,6 +132,12 @@ export type BackendConstruct =
    *  aggregate, hand-written, spliced from a capability or propagated from
    *  its context. */
   | "member:precondition@save"
+  /** A save-time precondition on an aggregate whose write no persistence
+   *  adapter guards: a `shape: document` aggregate (one JSON `data` column) or
+   *  an event-sourced one (an append-only stream).  Refused on every backend as
+   *  `save-precondition-unrendered`; the `@save` row covers the other shapes, so
+   *  an aggregate is reported by exactly one of the two. */
+  | "member:precondition@unrendered-shape"
   /** A workflow command or command handler that mutates or deletes a row it
    *  holds (from `Repo.all(…)`, a find, a loop) of an aggregate whose write
    *  scope is narrowed (`deny write`): the
@@ -260,6 +266,7 @@ export const BACKEND_CONSTRUCTS: readonly BackendConstruct[] = [
   "stmt:requires@event-sourced-create",
   "stmt:send@workflow-body",
   "member:precondition@save",
+  "member:precondition@unrendered-shape",
   "effect:mutate-held-row@command-body",
   "capability:tenantOwned@event-sourced",
   "capability:shareable@aggregate",
@@ -735,6 +742,7 @@ const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerd
   "stmt:send@workflow-body": SUPPORTED,
   // No persistence adapter renders the guarded UPDATE / DELETE yet.
   "member:precondition@save": refused("save-precondition-unrendered"),
+  "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),
   "effect:mutate-held-row@command-body": SUPPORTED,
   // A tenant-scoped event stream is stamped, scoped and carried as event
   // metadata (the node MikroORM event store is refused in `ADAPTER_REFUSALS`).
@@ -748,6 +756,10 @@ const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerd
 const NODE_BACKEND: TargetCapabilityTable = {
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
+    // Both persistence adapters guard the UPDATE / DELETE of a relational or
+    // embedded row; a document or event-stream aggregate stays refused through
+    // `member:precondition@unrendered-shape`.
+    "member:precondition@save": SUPPORTED,
     // The save inserts the events and then dispatches outside the transaction.
     "publish:event-sourced@broker-channel": refused("feature-composition-broken"),
   },
@@ -865,6 +877,7 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
       "stmt:send@workflow-body": refused("workflow-send-unrendered"),
       // No Ecto repository renders the guarded UPDATE / DELETE yet.
       "member:precondition@save": refused("save-precondition-unrendered"),
+      "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),
       "effect:mutate-held-row@command-body": SUPPORTED,
       "capability:tenantOwned@event-sourced": SUPPORTED,
       "capability:shareable@aggregate": SUPPORTED,
