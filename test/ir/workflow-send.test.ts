@@ -243,6 +243,21 @@ describe("validators", () => {
     expect(joined.map((d) => d.code)).not.toContain("loom.workflow-step-undo-required");
   });
 
+  it("refuses two steps of one workflow with the same name, wherever they sit", async () => {
+    const diags = await codesFor(
+      `          step a { send Release { qty: 1 } } final\n          if qty > 1 {\n            step a { send Release { qty: 2 } } final\n          }`,
+    );
+    expect(
+      diags.filter((d) => d.code === "loom.workflow-step-duplicate").map((d) => d.message),
+    ).toEqual([expect.stringContaining("two steps are named 'a'")]);
+    // Two lone sends of one record are two steps named after the record; only
+    // a written `step` name must be unique.
+    const lone = await codesFor(
+      `          send Release { qty: 1 }\n          send Release { qty: 2 }`,
+    );
+    expect(lone.map((d) => d.code)).not.toContain("loom.workflow-step-duplicate");
+  });
+
   it("accepts a step inside a branch and a non-send statement inside a step", async () => {
     const diags = await codesFor(
       `          if qty > 1 {\n            step a { let y = qty + 1  send Release { qty: y } } final\n          }\n          send Release { qty: 1 }`,
