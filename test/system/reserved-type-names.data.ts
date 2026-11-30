@@ -161,6 +161,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "RuntimeError",
     "SESClient",
     "SQL",
+    "SavePreconditionError",
     "Scheduler",
     "ScopeUse",
     "Segments",

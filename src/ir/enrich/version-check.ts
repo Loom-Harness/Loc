@@ -40,14 +40,14 @@
 // its own: a silent retry would apply a command against state the caller never
 // saw.  Owner rulings: https://github.com/Loom-Harness/Loc/issues/3593#issuecomment-6417721869
 
+import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import type { EffectIR } from "../types/effect-ir.js";
 import type { AggregateIR, OperationIR, SavingShape } from "../types/loom-ir.js";
 import type { EffectBodyIR } from "../util/effects.js";
 import { bodyEffects } from "../util/effects.js";
-import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
+import { hasSavePreconditions, savePreconditionTokenField } from "../util/save-preconditions.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
-import { hasSavePreconditions, savePreconditionTokenField } from "../plan/save-preconditions.js";
 
 /** Which version a write path's save is checked against.
  *

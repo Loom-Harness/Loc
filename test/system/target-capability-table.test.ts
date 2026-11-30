@@ -754,6 +754,17 @@ system M {
   // A context-level save-time precondition, guarding every aggregate's update.
   "member:precondition@save": (platform) =>
     ledgerWitness(platform, `precondition onUpdate persisted.balance == balance`),
+  // A save-time precondition on a document-shaped aggregate, whose one JSON
+  // column no adapter guards.
+  "member:precondition@unrendered-shape": (platform) =>
+    ledgerWitness(
+      platform,
+      `aggregate Blob shape: document {
+        n: int
+        precondition onUpdate persisted.n == n
+      }
+      repository Blobs for Blob`,
+    ),
   // A routed workflow `create` answering `T or E`.
   "return:expected-failure@entry-point": (platform) =>
     ledgerWitness(

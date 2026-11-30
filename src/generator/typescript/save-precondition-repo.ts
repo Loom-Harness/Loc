@@ -7,8 +7,8 @@ import { savePreconditionsOf, savePreconditionTokenField } from "../../ir/plan/i
 import type { SaveWrite } from "../../ir/plan/save-preconditions.js";
 import type { AggregateIR } from "../../ir/types/loom-ir.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { savePreconditionSql, savePreconditionWriterFields } from "./save-precondition-sql.js";
 import type { SavePreconditionHost, SavePreconditionSql } from "./save-precondition-sql.js";
+import { savePreconditionSql, savePreconditionWriterFields } from "./save-precondition-sql.js";
 import { T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -18,7 +18,7 @@ const N = DOMAIN_NAMES.ts;
 export const EXPECTED_PARAM = "expectedVersion";
 
 /** The local holding the token field's writer value. */
-export const EXPECTED_LOCAL = "expected";
+const EXPECTED_LOCAL = "expected";
 
 /** The `, expectedVersion?: number` parameter suffix of a guarded write, empty
  *  when no precondition reads a token. */
@@ -34,7 +34,9 @@ export function expectedLocalLine(
 ): string[] {
   const token = savePreconditionTokenField(agg);
   if (!token) return [];
-  return [`${indent}const ${EXPECTED_LOCAL} = ${EXPECTED_PARAM} ?? ${writer}.${N.prop(token.name)};`];
+  return [
+    `${indent}const ${EXPECTED_LOCAL} = ${EXPECTED_PARAM} ?? ${writer}.${N.prop(token.name)};`,
+  ];
 }
 
 /** The rendered guard of `write`, or null when it is unguarded. */

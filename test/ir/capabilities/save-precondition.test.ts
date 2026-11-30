@@ -1,8 +1,9 @@
 // Save-time preconditions (`precondition onUpdate|onDelete <expr> [else
 // <Error>]`): the grammar, the printer, the typing of `persisted`, the
 // lowering onto `AggregateIR.savePreconditions`, the plan facts and the
-// validators.  No backend renders the guarded write yet; each refuses it as
-// `loom.target-unsupported#save-precondition-unrendered`.
+// validators.  Node renders the guarded write of a relational or embedded
+// aggregate; every other backend, and node's document / event-stream shapes,
+// refuse it as `loom.target-unsupported#save-precondition-unrendered`.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
@@ -30,7 +31,13 @@ const CAPABILITY = `capability optimisticallyConcurrent {
 /** A one-context system hosting `Order` on `platform`.  `ctxExtra` lands in
  *  the context, `aggExtra` in the aggregate. */
 const model = (
-  opts: { aggExtra?: string; ctxExtra?: string; with?: string; platform?: string } = {},
+  opts: {
+    aggExtra?: string;
+    aggHeader?: string;
+    ctxExtra?: string;
+    with?: string;
+    platform?: string;
+  } = {},
 ) => `
 system S {
   ${CAPABILITY}
@@ -39,7 +46,7 @@ system S {
       enum Status { Draft, Submitted }
       error AlreadySubmitted { }
       ${opts.ctxExtra ?? ""}
-      aggregate Order {
+      aggregate Order ${opts.aggHeader ?? ""} {
         status: Status = Draft
         lockVersion: int token = 1
         etag: int token = 1
@@ -278,8 +285,27 @@ describe("save-time precondition — validation", () => {
     expect(codes).not.toContain("loom.save-precondition-unknown-error");
   });
 
+  it("is rendered on node for a relational and an embedded aggregate", async () => {
+    const relational = await load({ aggExtra: "precondition onUpdate persisted.n == n" });
+    expect(relational.codes).not.toContain("loom.target-unsupported");
+    const embedded = await load({
+      aggExtra: "precondition onUpdate persisted.n == n",
+      aggHeader: "shape: embedded",
+    });
+    expect(embedded.codes).not.toContain("loom.target-unsupported");
+  });
+
   it.each([
-    "node",
+    ["document", "shape: document"],
+    ["event-sourced", "persistedAs: eventLog"],
+  ])("is refused on node for a %s aggregate", async (_what, aggHeader) => {
+    const { ir } = await load({ aggExtra: "precondition onUpdate persisted.n == n", aggHeader });
+    const refused = ir.filter((x) => x.code === "loom.target-unsupported");
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.message).toContain("save-time precondition");
+  });
+
+  it.each([
     "dotnet",
     "java",
     "python",

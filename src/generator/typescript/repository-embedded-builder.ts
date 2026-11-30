@@ -1,4 +1,5 @@
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { hasSavePreconditions } from "../../ir/plan/index.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
@@ -21,10 +22,12 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
-import { aggregateIsAudited, stampImportLine, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
-import { hasSavePreconditions } from "../../ir/plan/index.js";
-import { savePreconditionDeleteMethod, savePreconditionGuardedWrite } from "./repository-guarded-write.js";
-import { expectedParam } from "./save-precondition-repo.js";
+import {
+  aggregateIsAudited,
+  stampImportLine,
+  stampInsertCall,
+  stampUpdateCall,
+} from "./emit/audit-stamp.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import {
@@ -52,11 +55,16 @@ import {
   scopeImportLine,
   writeScopeGuardLines,
 } from "./repository-find-predicate.js";
+import {
+  savePreconditionDeleteMethod,
+  savePreconditionGuardedWrite,
+} from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { projectFieldEntries } from "./repository-save-builder.js";
 import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
+import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
   savedVersionDecl,
@@ -293,26 +301,26 @@ export function buildEmbeddedRepositoryFile(
           }),
         ]
       : versioned
-      ? [
-          // CAS-guarded write: expected version from the route's `If-Match`
-          // (falling back to the loaded version), a lost race → ConcurrencyError.
-          `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-          savedVersionDecl("    "),
-          `    const existing = await this.db.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-          `    if (existing.length === 0) {`,
-          `      await this.db.insert(schema.${tableName}).values(${rootRowInsert});`,
-          savedVersionOnInsert("      "),
-          `    } else {`,
-          `      const updated = await this.db.update(schema.${tableName}).set(${rootRowUpdate}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
-          `      if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
-          savedVersionOnUpdate("      "),
-          `    }`,
-          applySavedVersion("    "),
-        ]
-      : [
-          `    const rootRow = ${rootRow};`,
-          `    await this.db.insert(schema.${tableName}).values(rootRow).onConflictDoUpdate({ target: schema.${tableName}.id, set: rootRow });`,
-        ]),
+        ? [
+            // CAS-guarded write: expected version from the route's `If-Match`
+            // (falling back to the loaded version), a lost race → ConcurrencyError.
+            `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
+            savedVersionDecl("    "),
+            `    const existing = await this.db.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
+            `    if (existing.length === 0) {`,
+            `      await this.db.insert(schema.${tableName}).values(${rootRowInsert});`,
+            savedVersionOnInsert("      "),
+            `    } else {`,
+            `      const updated = await this.db.update(schema.${tableName}).set(${rootRowUpdate}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
+            `      if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+            savedVersionOnUpdate("      "),
+            `    }`,
+            applySavedVersion("    "),
+          ]
+        : [
+            `    const rootRow = ${rootRow};`,
+            `    await this.db.insert(schema.${tableName}).values(rootRow).onConflictDoUpdate({ target: schema.${tableName}.id, set: rootRow });`,
+          ]),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `    for (const event of aggregate.pullEvents()) {`,
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,

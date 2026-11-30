@@ -1,3 +1,4 @@
+import { hasSavePreconditions } from "../../ir/plan/index.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -5,7 +6,6 @@ import type {
   RepositoryIR,
 } from "../../ir/types/loom-ir.js";
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
-import { hasSavePreconditions } from "../../ir/plan/index.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
@@ -31,9 +31,9 @@ import {
   withKind,
 } from "./repository-find-builder.js";
 import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predicate.js";
+import { savePreconditionDeleteMethod } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
-import { savePreconditionDeleteMethod } from "./repository-guarded-write.js";
 import { saveMethod } from "./repository-save-builder.js";
 import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";

@@ -1,10 +1,9 @@
 import { hasDurableEvents, routedPolymorphicRead } from "../../../ir/plan/index.js";
-import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
-  aggregatesHaveUniqueKeys,
   aggregatesHaveSavePreconditions,
+  aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
@@ -40,6 +39,7 @@ import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
+import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 // The per-aggregate routes file is built procedurally in

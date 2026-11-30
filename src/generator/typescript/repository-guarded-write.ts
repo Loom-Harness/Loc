@@ -2,6 +2,7 @@
 // (relational and embedded saving shapes, whose root scalars are columns; a
 // document row reads them out of its `data` column).
 
+import { savePreconditionTokenField } from "../../ir/plan/index.js";
 import type { AggregateIR } from "../../ir/types/loom-ir.js";
 import {
   deleteReadsWriter,
@@ -16,7 +17,6 @@ import {
   storedColumn,
   storedDocumentField,
 } from "./save-precondition-sql.js";
-import { savePreconditionTokenField } from "../../ir/plan/index.js";
 
 /** Where the root's scalars live: their own columns, or the `data` document. */
 export type GuardedShape = "columns" | "document";
@@ -45,7 +45,11 @@ export function savePreconditionGuardedWrite(
   const t = `schema.${tableName}`;
   const host = hostFor(shape, "aggregate");
   const guard = writeGuard(agg, "update", host);
-  const conjuncts = [`eq(${t}.id, aggregate.id)`, ...(guard ? [drizzlePrecondition(guard)] : []), ...(opts.kindPred ? [opts.kindPred] : [])];
+  const conjuncts = [
+    `eq(${t}.id, aggregate.id)`,
+    ...(guard ? [drizzlePrecondition(guard)] : []),
+    ...(opts.kindPred ? [opts.kindPred] : []),
+  ];
   return [
     ...expectedLocalLine(agg, "aggregate", i),
     `${i}const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(eq(${t}.id, aggregate.id));`,
@@ -81,11 +85,19 @@ export function savePreconditionDeleteMethod(
   const guard = writeGuard(agg, "delete", host);
   const token = savePreconditionTokenField(agg);
   const param = token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : "";
-  const conjuncts = [`eq(${t}.id, id)`, ...(guard ? [drizzlePrecondition(guard)] : []), ...(opts.kindPred ? [opts.kindPred] : [])];
+  const conjuncts = [
+    `eq(${t}.id, id)`,
+    ...(guard ? [drizzlePrecondition(guard)] : []),
+    ...(opts.kindPred ? [opts.kindPred] : []),
+  ];
   return [
     `  async delete(id: ${opts.idType}${param}): Promise<void> {`,
     ...(reads
-      ? [`    const writer = await this.findById(id);`, `    if (!writer) return;`, ...expectedLocalLine(agg, "writer", "    ")]
+      ? [
+          `    const writer = await this.findById(id);`,
+          `    if (!writer) return;`,
+          ...expectedLocalLine(agg, "writer", "    "),
+        ]
       : []),
     `    const deleted = await this.db.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
     `    if (deleted.length === 0) {`,

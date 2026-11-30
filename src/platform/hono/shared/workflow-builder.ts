@@ -1,5 +1,4 @@
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
-import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import {
   hasDomainFloorAnswer,
   workflowPreconditionThrowArgs,
@@ -65,6 +64,7 @@ import {
 } from "../../../generator/typescript/raw-row-wire.js";
 import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
 import { renderTsStatements } from "../../../generator/typescript/render-stmt.js";
+import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import {

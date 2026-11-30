@@ -18,7 +18,6 @@
 // `raw()` fragment.
 
 import { savePreconditionsOf, savePreconditionTokenField } from "../../ir/plan/index.js";
-import { walkExprDeep } from "../../ir/util/walk.js";
 import type { SaveWrite } from "../../ir/plan/save-preconditions.js";
 import type {
   AggregateIR,
@@ -27,10 +26,11 @@ import type {
   SavePreconditionIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
+import { walkExprDeep } from "../../ir/util/walk.js";
 import { snake } from "../../util/naming.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { renderSqlScalarExpr } from "../sql-pg-expr.js";
 import { qIdent } from "../sql-pg.js";
+import { renderSqlScalarExpr } from "../sql-pg-expr.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -55,21 +55,22 @@ export interface SavePreconditionHost {
 }
 
 /** The scalar a field's writer value binds as: money / decimal columns are
- *  `numeric`, which the drivers take as text; a datetime binds as its ISO text. */
+ *  `numeric`, which the drivers take as text; every other scalar (a datetime
+ *  included, a `Date` the driver serialises) binds as itself. */
 function writerBind(f: FieldIR, access: string): string {
   const t: TypeIR = f.type.kind === "optional" ? f.type.inner : f.type;
   const optional = f.type.kind === "optional" || f.optional === true;
   if (t.kind === "primitive" && (t.name === "money" || t.name === "decimal")) {
     return optional ? `(${access} == null ? null : String(${access}))` : `String(${access})`;
   }
-  if (t.kind === "primitive" && t.name === "datetime") {
-    return optional ? `(${access} == null ? null : ${access}.toISOString())` : `${access}.toISOString()`;
-  }
   return access;
 }
 
 /** The distinct errors the preconditions of `write` answer, in declaration order. */
-export function savePreconditionErrors(agg: Pick<AggregateIR, "savePreconditions">, write: SaveWrite): string[] {
+export function savePreconditionErrors(
+  agg: Pick<AggregateIR, "savePreconditions">,
+  write: SaveWrite,
+): string[] {
   return [...new Set(savePreconditionsOf(agg, write).map((p) => p.error))];
 }
 

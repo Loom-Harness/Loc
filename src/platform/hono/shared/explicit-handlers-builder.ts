@@ -1,7 +1,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
-import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
+import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {

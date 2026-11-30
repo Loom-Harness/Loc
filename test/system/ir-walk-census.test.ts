@@ -933,6 +933,7 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/java/render-expr.ts#isJavaIdTyped": SHAPE_PREDICATE,
   "src/generator/java/render-jpql.ts#nullValueTest": SHAPE_PREDICATE,
   "src/generator/typescript/emit/mikroorm-filter.ts#predicateEntry": SOUND_FALLBACK_DISPATCH,
+  "src/generator/typescript/save-precondition-sql.ts#read": SOUND_FALLBACK_DISPATCH,
   "src/generator/typescript/repository-find-predicate.ts#booleanColumnRef": SHAPE_PREDICATE,
   "src/generator/typescript/repository-find-predicate.ts#isNullableValue": SHAPE_PREDICATE,
   "src/generator/typescript/repository-find-predicate.ts#renderColumnRef": SHAPE_PREDICATE,

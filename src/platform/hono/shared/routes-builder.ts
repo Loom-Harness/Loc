@@ -1,5 +1,4 @@
 import { isServerSourcedDefault } from "../../../generator/_frontend/server-default.js";
-import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { hasDomainFloorAnswer } from "../../../generator/_i18n/domain-floor.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
@@ -58,6 +57,7 @@ import { domainServiceNamesInExprs } from "../../../generator/typescript/emit/do
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { aggHasFieldMask } from "../../../generator/typescript/repository-wire-builder.js";
+import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import {
@@ -77,8 +77,8 @@ import {
   destroyVersionCheck,
   operationVersionCheck,
   readsIfMatch,
-  versionCheckField,
   type VersionCheck,
+  versionCheckField,
 } from "../../../ir/enrich/version-check.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
@@ -90,9 +90,9 @@ import {
   probeUndecided,
 } from "../../../ir/plan/gate-ladder.js";
 import {
+  hasSavePreconditions,
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
-  hasSavePreconditions,
 } from "../../../ir/plan/index.js";
 import {
   PAGED_DEFAULT_PAGE,
@@ -1303,7 +1303,9 @@ export function buildRoutesFile(
     // four backends, in one change.
     const sendsETag = readsIfMatch(operationVersionCheck(agg));
     if (sendsETag) {
-      lines.push(`      c.header("etag", versionETag(found.${N.prop(versionCheckField(operationVersionCheck(agg)))}));`);
+      lines.push(
+        `      c.header("etag", versionETag(found.${N.prop(versionCheckField(operationVersionCheck(agg)))}));`,
+      );
     }
     if (cache) {
       lines.push(`      const out = ${wireResp(agg, "repo", "found")};`);
@@ -1317,7 +1319,9 @@ export function buildRoutesFile(
           cache,
           "id",
           "out",
-          sendsETag ? `versionETag(found.${N.prop(versionCheckField(operationVersionCheck(agg)))})` : "null",
+          sendsETag
+            ? `versionETag(found.${N.prop(versionCheckField(operationVersionCheck(agg)))})`
+            : "null",
           "      ",
         ),
       );
@@ -1446,7 +1450,9 @@ export function buildRoutesFile(
       lines.push(
         `          ${renderHonoLogCall("auditRecorded", `action: "destroy", target: "${agg.name}", actor`)}`,
       );
-      lines.push(`          await repoTx.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`);
+      lines.push(
+        `          await repoTx.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`,
+      );
       lines.push(`        });`);
       lines.push(`        await __deferred.flush();`);
     } else {

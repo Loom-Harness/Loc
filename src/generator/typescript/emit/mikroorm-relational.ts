@@ -35,8 +35,6 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
-import { expectedParam } from "../save-precondition-repo.js";
-import { mikroPreconditionDeleteMethod, mikroPreconditionGuardedWrite } from "./mikroorm-guarded-write.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { admittedTargets, mikroRefAdmissionLines, refAdmissionHelper } from "../ref-admission.js";
@@ -52,6 +50,7 @@ import {
 } from "../repository-save-builder.js";
 import { aggHasFieldMask, toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { inRowTenant } from "../row-tenant.js";
+import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
   savedVersionDecl,
@@ -79,6 +78,10 @@ import {
   valueCollectionRowClassOf,
 } from "./mikroorm-entities.js";
 import { AMBIENT_PRINCIPAL, mikroFilterOrRefuse, mikroGetByIdLines } from "./mikroorm-filter.js";
+import {
+  mikroPreconditionDeleteMethod,
+  mikroPreconditionGuardedWrite,
+} from "./mikroorm-guarded-write.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
 import {
   maskUserImport,
@@ -715,7 +718,9 @@ export function renderMikroRepository(
   const versioned = rowVersionGuarded(agg);
   // Every scalar the UPDATE of a guarded write sets (the `kind` discriminator
   // and the id are fixed at insert).
-  const nonVersionEntriesAll = scalarFields.flatMap((f) => projectFieldEntries(f, "aggregate", ctx));
+  const nonVersionEntriesAll = scalarFields.flatMap((f) =>
+    projectFieldEntries(f, "aggregate", ctx),
+  );
   const nonVersionEntries = scalarFields
     .filter((f) => f.name !== ROW_VERSION_FIELD)
     .flatMap((f) => projectFieldEntries(f, "aggregate", ctx));
@@ -769,10 +774,7 @@ export function renderMikroRepository(
         updateSet: audited
           ? stampUpdateCall(
               agg,
-              projectionObject("aggregate", [
-                ...nonVersionEntriesAll,
-                ...provEntries,
-              ]),
+              projectionObject("aggregate", [...nonVersionEntriesAll, ...provEntries]),
             )
           : projectionObject("aggregate", [...nonVersionEntriesAll, ...provEntries]),
       })
@@ -947,29 +949,31 @@ export function renderMikroRepository(
                 (a) =>
                   `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
               ),
-              ...(hasContains ? containCascadeDeleteLines(agg, "em", "id as string", "    ", 0) : []),
+              ...(hasContains
+                ? containCascadeDeleteLines(agg, "em", "id as string", "    ", 0)
+                : []),
             ],
           }),
         )
       : hasChildren
-      ? lines(
-          `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
-          `    const em = this.em.fork({ keepTransactionContext: true });`,
-          // The entities carry no relation, so clear the owner's pivot rows +
-          // contained child rows before the root delete.
-          ...(agg.associations ?? []).map(
-            (a) =>
-              `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
-          ),
-          ...containCascadeDeleteLines(agg, "em", "id as string", "    ", 0),
-          `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
-          `  }`,
-        )
-      : lines(
-          `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
-          `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
-          `  }`,
-        )
+        ? lines(
+            `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+            `    const em = this.em.fork({ keepTransactionContext: true });`,
+            // The entities carry no relation, so clear the owner's pivot rows +
+            // contained child rows before the root delete.
+            ...(agg.associations ?? []).map(
+              (a) =>
+                `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
+            ),
+            ...containCascadeDeleteLines(agg, "em", "id as string", "    ", 0),
+            `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+            `  }`,
+          )
+        : lines(
+            `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+            `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
+            `  }`,
+          )
     : "";
 
   const body = lines(
@@ -1112,7 +1116,7 @@ export function renderMikroRepository(
       // Persist-time audit stamping helper — pulled in only when this
       // aggregate's `save()` stamps (audited).  Stamps the audit columns from
       // the ambient request principal at the upsert (db/audit-stamp.ts).
-      audited && stampImportLine(agg, { update: versioned }),
+      audited && stampImportLine(agg, { update: versioned || guarded }),
       // The aggregate root + its contained entity parts (same domain module).
       `import { ${[agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ")} } from "../../domain/${N.stem(agg.name)}";`,
       voImportLine,
