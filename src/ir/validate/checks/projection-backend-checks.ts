@@ -16,7 +16,6 @@ import { platformFamily } from "../../../language/validators/data/platform-rules
 import { pagedReturn } from "../../stdlib/generics.js";
 import type { SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/loom-ir.js";
-import { isRequestRecordType } from "../../util/handler-contracts.js";
 import { pagedRunBodyIsPure, pagedRunReadsList, pagedRunStmt } from "../../util/paged-run.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import {
