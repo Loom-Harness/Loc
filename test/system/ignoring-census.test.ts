@@ -57,14 +57,10 @@ const SINGLE_WAIVERS: Readonly<Record<string, Waiver>> = {
   "src/generator/elixir/vanilla/query-projections-emit.ts": DEFER,
   "src/generator/elixir/vanilla/read-scope-emit.ts": DEFER,
   "src/generator/elixir/vanilla/repository-emit.ts": DEFER,
-  "src/generator/python/read-scope-builder.ts": DEFER,
-  "src/generator/python/repository-builder.ts": DEFER,
-  "src/generator/python/repository-document-builder.ts": DEFER,
-  "src/generator/python/repository-eventsourced-builder.ts": DEFER,
 };
 
 /** The `single` waiver count may only fall. */
-const SINGLE_WAIVER_CEILING = 7;
+const SINGLE_WAIVER_CEILING = 3;
 
 /** The held `split` rule: today the tenancy restriction drops whole. */
 const SPLIT_HELD: Waiver | undefined = {
