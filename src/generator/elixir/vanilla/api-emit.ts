@@ -23,6 +23,7 @@ import { createInputFields } from "../../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import { createRequestFields } from "../../../ir/plan/create-request.js";
 import { readLadder, readLadderGates, routedPolymorphicRead } from "../../../ir/plan/index.js";
+import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
@@ -586,7 +587,7 @@ ${cuBind}${showBody}
   // `get_<agg>_for_write` when the aggregate's write scope is
   // narrower than its read scope, else `get_<agg>` (byte-identical).  Reads
   // (`show`) always use `get_<agg>`.
-  const cmdGet = agg.writeScopeFilter ? `get_${aggSnake}_for_write` : `get_${aggSnake}`;
+  const cmdGet = rowScopeWriteGuard(agg) ? `get_${aggSnake}_for_write` : `get_${aggSnake}`;
 
   // A principal-referencing lifecycle stamp (`createdBy := currentUser`) threads
   // the request actor into the create/update WRITE seam — the controller pulls
