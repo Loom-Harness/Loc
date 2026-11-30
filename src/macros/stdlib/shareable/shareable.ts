@@ -73,7 +73,7 @@ function shareNames(aggName: string, sole: boolean) {
   };
 }
 
-export interface ShareableOptions {
+interface ShareableOptions {
   /** The tenancy registry (`tenancy by … of <Registry>`) — the grantee org's type. */
   registry: string;
   /** The `user { id: … }` type — the grantee user's type. */
@@ -90,7 +90,7 @@ const kindIs = (row: string, kind: string): Expression =>
   );
 
 /** The context members `with shareable` on `aggName` unfolds to. */
-export function shareableMembers(aggName: string, opts: ShareableOptions): ContextMember[] {
+function shareableMembers(aggName: string, opts: ShareableOptions): ContextMember[] {
   const n = shareNames(aggName, opts.sole);
   const userType = opts.userIdType ? cloneTypeRef(opts.userIdType) : primType("string");
   (userType as { optional: boolean }).optional = true;
