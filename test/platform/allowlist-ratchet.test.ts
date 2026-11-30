@@ -108,9 +108,10 @@ const REGISTERED: Ratchet[] = [
     // renders the step (#6231, open), and showcase.ddd must generate on all
     // five; the language half is covered by test/ir/workflow-send.test.ts.
     //
-    // 24 -> 25: +SavePrecondition — a save-time precondition is refused on
-    // every backend but node (#6704, open), and showcase.ddd must generate on
-    // all five; node's side is covered by corpus/save-precondition.
+    // 24 -> 25: +SavePrecondition — a save-time `precondition onUpdate|onDelete`
+    // is refused on every backend until its guarded write renders it (#6704,
+    // open), and showcase.ddd must generate on all five; the language half is
+    // covered by test/ir/capabilities/save-precondition.test.ts.
     max: 25,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
