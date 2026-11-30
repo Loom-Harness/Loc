@@ -535,10 +535,11 @@ function preconditionUses(
   return ctx.aggregates.flatMap((agg) => {
     const first = [...savePreconditionsOf(agg, "update"), ...savePreconditionsOf(agg, "delete")][0];
     if (!first) return [];
+    // An event-sourced aggregate's precondition is a language error
+    // (`loom.save-precondition-event-sourced`), not a target gap.
+    if (aggregateIsEventSourced(agg)) return [];
     const enriched = agg as EnrichedAggregateIR;
-    const unguardable =
-      aggregateIsEventSourced(agg) ||
-      isDocumentShaped(enriched, resolveDataSourceConfig(enriched, ctx, sys));
+    const unguardable = isDocumentShaped(enriched, resolveDataSourceConfig(enriched, ctx, sys));
     if (unguardable !== unrenderedShape) return [];
     const event = first.event === "update" ? "onUpdate" : "onDelete";
     return [

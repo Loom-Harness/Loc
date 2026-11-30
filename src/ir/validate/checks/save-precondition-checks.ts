@@ -2,6 +2,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
 import { savePreconditionTokenFields } from "../../plan/save-preconditions.js";
 import type { BoundedContextIR, ExprIR, LoomModel } from "../../types/loom-ir.js";
+import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -20,6 +21,13 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //     as `If-Match` and a read answers as `ETag`, and a request has one.
 //   - `loom.save-precondition-unknown-error` — `else <Error>` names a stdlib
 //     error or an `error` record in scope.
+//   - `loom.save-precondition-error-has-fields` — the guarded write learns
+//     only that it matched no row, so nothing can fill an error's fields: the
+//     `else` error must declare none.
+//   - `loom.save-precondition-event-sourced` — an event-sourced aggregate
+//     (`persistedAs: eventLog`) appends events and never updates or deletes a
+//     row, so there is no write for the predicate to guard; its stream version
+//     is its concurrency control.  The same on every target.
 // ---------------------------------------------------------------------------
 
 /** The `ExprIR` kinds that render as a SQL scalar or operator.  `member` and
@@ -70,12 +78,13 @@ function unrenderableSavePreconditionPart(predicate: ExprIR): string | undefined
   return offence;
 }
 
-/** The `error` record names a save-time precondition can answer in `ctx`. */
-function errorsInScope(ctx: BoundedContextIR, model: LoomModel): ReadonlySet<string> {
-  return new Set(
+/** The `error` records a save-time precondition can answer in `ctx`, by
+ *  name, with how many fields each declares. */
+function errorsInScope(ctx: BoundedContextIR, model: LoomModel): ReadonlyMap<string, number> {
+  return new Map(
     [...ctx.payloads, ...(model.rootPayloads ?? [])]
       .filter((p) => p.kind === "error")
-      .map((p) => p.name),
+      .map((p) => [p.name, p.fields.length] as const),
   );
 }
 
@@ -89,6 +98,19 @@ export function validateSavePreconditions(
     const preconditions = agg.savePreconditions ?? [];
     if (preconditions.length === 0) continue;
     const source = `${ctx.name}/${agg.name}`;
+    if (aggregateIsEventSourced(agg)) {
+      const first = preconditions[0]!;
+      diags.push({
+        severity: "error",
+        code: "loom.save-precondition-event-sourced",
+        message: diagMessage("loom.save-precondition-event-sourced", {
+          aggregate: agg.name,
+          event: first.event === "update" ? "onUpdate" : "onDelete",
+        }),
+        source,
+        origin: first.origin ?? agg.origin,
+      });
+    }
     for (const p of preconditions) {
       const event = p.event === "update" ? "onUpdate" : "onDelete";
       const part = unrenderableSavePreconditionPart(p.predicate);
@@ -105,7 +127,21 @@ export function validateSavePreconditions(
           origin: p.origin ?? agg.origin,
         });
       }
-      if (!isStdlibError(p.error) && !errors.has(p.error)) {
+      const declaredFields = errors.get(p.error);
+      if (declaredFields !== undefined && declaredFields > 0) {
+        diags.push({
+          severity: "error",
+          code: "loom.save-precondition-error-has-fields",
+          message: diagMessage("loom.save-precondition-error-has-fields", {
+            aggregate: agg.name,
+            event,
+            error: p.error,
+          }),
+          source,
+          origin: p.origin ?? agg.origin,
+        });
+      }
+      if (!isStdlibError(p.error) && declaredFields === undefined) {
         diags.push({
           severity: "error",
           code: "loom.save-precondition-unknown-error",

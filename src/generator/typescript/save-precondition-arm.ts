@@ -3,7 +3,7 @@
 // A repository's guarded write raises `SavePreconditionError(<error>, …)` when
 // its `UPDATE … WHERE` / `DELETE … WHERE` matched no row.  The declared error's
 // status resolves through the api's `httpStatus` map at generation time (stdlib
-// `StaleWrite` defaults to 409), and the body is the same problem document a
+// `ConcurrencyConflict` defaults to 409), and the body is the same problem document a
 // declared error variant answers with: its `type` URI, its title, and the
 // catalog `code`.
 

@@ -40,6 +40,10 @@ export const anchors: Readonly<Record<string, string>> = {
     "11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard",
   "loom.save-precondition-token-ambiguous":
     "11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard",
+  "loom.save-precondition-error-has-fields":
+    "11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard",
+  "loom.save-precondition-event-sourced":
+    "11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard",
   "loom.save-precondition-unknown-error":
     "11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard",
 };

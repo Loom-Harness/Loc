@@ -1276,7 +1276,7 @@ StampEvent returns string:
 // DELETE it guards.  Inside `expr`, `persisted` is the row as stored at save
 // time (`persisted.<field>`); a bare field (or `this.<field>`) is the writer's
 // value.  `else` names the error a failed check answers; omitted, it is the
-// stdlib `StaleWrite`.  The member-position `precondition` is told apart from
+// stdlib `ConcurrencyConflict`.  The member-position `precondition` is told apart from
 // the in-body `PreconditionStmt` by its lifecycle-event word.  At context
 // scope it propagates to every aggregate, like `filter` / `stamp`.
 SavePrecondition:

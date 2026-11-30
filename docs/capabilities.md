@@ -459,8 +459,8 @@ the write it guards**.  `onUpdate` guards the row's `UPDATE`, `onDelete` its
 capability optimisticallyConcurrent {
   rowVersion: int token = 1
   stamp onUpdate { rowVersion := rowVersion + 1 }
-  precondition onUpdate persisted.rowVersion == rowVersion else StaleWrite
-  precondition onDelete persisted.rowVersion == rowVersion else StaleWrite
+  precondition onUpdate persisted.rowVersion == rowVersion else ConcurrencyConflict
+  precondition onDelete persisted.rowVersion == rowVersion else ConcurrencyConflict
 }
 
 aggregate Order with optimisticallyConcurrent {
@@ -472,7 +472,7 @@ aggregate Order with optimisticallyConcurrent {
 ```sql
 UPDATE orders SET …, row_version = row_version + 1
  WHERE id = $1 AND row_version = $2 AND status = 'Draft'   -- 0 rows → the precondition's error
-DELETE FROM orders WHERE id = $1 AND row_version = $2       -- 0 rows → StaleWrite (409)
+DELETE FROM orders WHERE id = $1 AND row_version = $2       -- 0 rows → ConcurrencyConflict (409)
 ```
 
 - **`persisted`** is the row as it is stored at save time; `persisted.<field>`
@@ -485,11 +485,17 @@ DELETE FROM orders WHERE id = $1 AND row_version = $2       -- 0 rows → StaleW
   writer's fields, literals, enum values and the comparison, boolean and
   arithmetic operators (`loom.save-precondition-expr-invalid`).
 - **`else <Error>`** names the error a failed check answers: a stdlib error or
-  an `error` record in scope (`loom.save-precondition-unknown-error`).  Without
-  `else` it is the stdlib **`StaleWrite`**, which answers **409**; an api
-  retargets it like any error, with `httpStatus StaleWrite -> <code>`.  The
+  an `error` record in scope (`loom.save-precondition-unknown-error`) that
+  declares no fields (`loom.save-precondition-error-has-fields`): the write learns
+  only that it matched no row.  Without
+  `else` it is the stdlib **`ConcurrencyConflict`**, which answers **409**; an api
+  retargets it like any error, with `httpStatus ConcurrencyConflict -> <code>`.  The
   in-body `precondition` statement stays a 422 domain check on the loaded
   aggregate.
+- **Event-sourced aggregates** (`persistedAs: eventLog`) append events and never
+  update or delete a row, so a save-time precondition on one is an error on
+  every target (`loom.save-precondition-event-sourced`); the stream version is
+  their concurrency control.
 - **The token.**  A `token` field read through `persisted` is the one the write
   compares against the stored row — the field a request carries as `If-Match`
   and a read answers as `ETag`.  An aggregate reads at most one

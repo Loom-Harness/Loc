@@ -282,7 +282,7 @@ system D {
 capability optimisticallyConcurrent {
   lockVersion: int token = 1
   stamp onUpdate { lockVersion := lockVersion + 1 }
-  precondition onUpdate persisted.lockVersion == lockVersion else StaleWrite
+  precondition onUpdate persisted.lockVersion == lockVersion else ConcurrencyConflict
   precondition onDelete persisted.lockVersion == lockVersion
 }
 context Sales {
@@ -299,7 +299,7 @@ context Sales {
     );
     expect(unfolded).not.toMatch(/with optimisticallyConcurrent/);
     expect(unfolded).toMatch(
-      /precondition onUpdate persisted\.lockVersion == lockVersion else StaleWrite/,
+      /precondition onUpdate persisted\.lockVersion == lockVersion else ConcurrencyConflict/,
     );
     expect(unfolded).toMatch(/precondition onDelete persisted\.lockVersion == lockVersion\n/);
     const reparse = await validate(unfolded);
