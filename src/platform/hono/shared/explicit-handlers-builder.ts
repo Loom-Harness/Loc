@@ -128,6 +128,7 @@ import {
 import {
   type RoutedParamSource,
   routedErrorStatuses,
+  routedParamBindings,
   routedParamSource,
 } from "../../../ir/util/routed-handler.js";
 import { workflowEmits } from "../../../ir/util/walk.js";
@@ -259,17 +260,22 @@ function emitPagedRunHandler(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
 ): string[] {
-  const pathNames = new Set([...route.path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!));
   const method = route.method.toLowerCase();
   // The returned value is a `let`-ref bound to a `Repo.run(<Criterion>)`
   // (synthCriterion) statement — the shape enrich synthesized the paged FIND
   // for.  Locate it to recover the repo/aggregate + the paged find method name
   // (`retrievalName` = `findAllBy<Criterion>`) + the criterion args.
   const run = requirePagedRunStmt(h, ctx.name);
-  // Path-bound params (`{token}`) stay path params; the rest ride the query
-  // string (a paged read is a GET — no body), joined by the pagination controls.
-  const pathParams = h.params.filter((p) => pathNames.has(p.name));
-  const queryParams = h.params.filter((p) => !pathNames.has(p.name));
+  // Each param's wire slots, from the shared binding: path tokens stay path
+  // params; every other slot (a flat param, or a field of a `query` record
+  // param) rides the query string beside the pagination controls.
+  const bindings = routedParamBindings(route, h, ctx);
+  const slots = bindings.flatMap((b) => b.slots);
+  const pathParams = slots.filter((s) => s.source === "path");
+  const queryParams = slots.filter((s) => s.source !== "path");
+  // The request-wire local is `__query` when a handler param is itself named
+  // `query` (a `query` record param), so the two never share a declaration.
+  const wireVar = h.params.some((p) => p.name === "query") ? "__query" : "query";
   const out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -303,19 +309,22 @@ function emitPagedRunHandler(
   out.push(`  }),`);
   out.push(`  async (httpCtx) => {`);
   if (pathParams.length > 0) out.push(`    const params = httpCtx.req.valid("param");`);
-  out.push(`    const query = httpCtx.req.valid("query");`);
+  out.push(`    const ${wireVar} = httpCtx.req.valid("query");`);
   const paramExprs = new Map<string, string>();
-  for (const p of pathParams) {
-    out.push(
-      `    const ${DOMAIN_NAMES.ts.binding(p.name)} = ${wireToDomainExpr(`params.${p.name}`, p.type, ctx)};`,
-    );
-    paramExprs.set(p.name, DOMAIN_NAMES.ts.binding(p.name));
-  }
-  for (const p of queryParams) {
-    out.push(
-      `    const ${DOMAIN_NAMES.ts.binding(p.name)} = ${wireToDomainExpr(`query.${p.name}`, p.type, ctx)};`,
-    );
-    paramExprs.set(p.name, DOMAIN_NAMES.ts.binding(p.name));
+  const wireRead = (s: { name: string; source: RoutedParamSource }): string =>
+    s.source === "path" ? `params.${s.name}` : `${wireVar}.${s.name}`;
+  for (const b of bindings) {
+    const local = DOMAIN_NAMES.ts.binding(b.param.name);
+    if (b.record) {
+      const fields = b.slots
+        .map((s) => `${s.name}: ${wireToDomainExpr(wireRead(s), s.type, ctx)}`)
+        .join(", ");
+      out.push(`    const ${local} = { ${fields} };`);
+    } else {
+      const s = b.slots[0]!;
+      out.push(`    const ${local} = ${wireToDomainExpr(wireRead(s), s.type, ctx)};`);
+    }
+    paramExprs.set(b.param.name, local);
   }
   // The handler's `requires` gates (`scaffoldPaged(requires:)` splices one) —
   // a 403 before the read, rendered through the shared workflow stmt target.
@@ -337,9 +346,13 @@ function emitPagedRunHandler(
   // Criterion args (handler params passed to the criterion) + the pagination
   // controls → the paged FIND method call.
   const critArgs = pagedRunArgs(run).map((a) => renderExprWithParams(a, paramExprs, "this"));
-  const callArgs = [...critArgs, "query.page", "query.pageSize", "query.sort", "query.dir"].join(
-    ", ",
-  );
+  const callArgs = [
+    ...critArgs,
+    `${wireVar}.page`,
+    `${wireVar}.pageSize`,
+    `${wireVar}.sort`,
+    `${wireVar}.dir`,
+  ].join(", ");
   out.push(`    const result = await ${repoVar}.${pagedRunFindName(run)}(${callArgs});`);
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggHasFieldMask(a));
   out.push(...maskBind(runMasked, "    "));
