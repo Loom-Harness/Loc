@@ -58,14 +58,13 @@ const file = (files: Map<string, string>, suffix: string): string => {
   return hit![1];
 };
 
-const inOrder = (text: string, needles: string[]): void => {
-  const at = needles.map((n) => {
+/** Where each needle first occurs; a missing needle fails here. */
+const positions = (text: string, needles: string[]): number[] =>
+  needles.map((n) => {
     const i = text.indexOf(n);
     expect(i, `missing ${n}`).toBeGreaterThan(-1);
     return i;
   });
-  expect(at).toEqual([...at].sort((a, b) => a - b));
-};
 
 describe(".NET hand-written handler wrapper", () => {
   it("calls the body as (request, ctx), the repositories on its unit of work", async () => {
@@ -98,7 +97,7 @@ describe(".NET hand-written handler wrapper", () => {
 
   it("orders the steps: unit of work, call, commit, events", async () => {
     const files = await generateSystemFiles(SRC);
-    inOrder(file(files, "Application/Handlers/PlaceOrderHandler.cs"), [
+    const at = positions(file(files, "Application/Handlers/PlaceOrderHandler.cs"), [
       "DomainEventDeferral.Begin()",
       "_uow.BeginTransactionAsync(",
       '_activity.StartActivity("C.PlaceOrder")',
@@ -108,6 +107,7 @@ describe(".NET hand-written handler wrapper", () => {
       "await __deferral.FlushAsync(",
       "await _events.DispatchAsync(ev, cancellationToken);",
     ]);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
   it("a query handler commits nothing and holds no unit of work", async () => {
