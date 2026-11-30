@@ -2124,6 +2124,20 @@ system P {
         code: string
         create(code: string) { requires currentUser.role == "admin"  code := code }
       }`),
+  // A second handler for one record, which no route sends.
+  "loom.handler-duplicate": `
+system S {
+  subdomain M { context C {
+    aggregate P with crudish { name: string }
+    repository Ps for P
+    command Rename { id: P id  name: string }
+    commandHandler RenameA(cmd: Rename) { let p = Ps.get(cmd.id) }
+    commandHandler RenameB(cmd: Rename) { let p = Ps.get(cmd.id) }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 }
+}`,
   // A handler `return` nested in a branch would not stop the statements after
   // it; only a trailing single-row guard may hold one.
   "loom.handler-return-not-last": `
