@@ -3753,6 +3753,23 @@ system S {
       invariant skuRequired: sku.length < 64
     }
     repository Items for Item`),
+  // An `else` error with fields: the guarded write has nothing to fill them.
+  "loom.save-precondition-error-has-fields": repoOnly(`    error Stale { reason: string }
+    aggregate Order with crudish {
+      n: int
+      precondition onUpdate persisted.n == n else Stale
+    }`),
+  // A save-time precondition on an event-sourced aggregate: no row is ever
+  // updated or deleted, so there is no write to guard.
+  "loom.save-precondition-event-sourced":
+    repoOnly(`    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      precondition onUpdate persisted.owner == owner
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account`),
   // A save-time precondition runs inside the guarded UPDATE, so a method
   // call has no SQL form there.
   "loom.save-precondition-expr-invalid": repoOnly(`    aggregate Order with crudish {

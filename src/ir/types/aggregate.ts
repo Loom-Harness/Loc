@@ -216,7 +216,7 @@ export interface ContextStampIR {
  * `predicate`, a `ref` with `refKind: "persisted"` is the row as stored (typed
  * as the aggregate's entity, so `persisted.f` is an ordinary member access);
  * a bare field / `this.f` is the writer's value.  A failed check answers
- * `error` — the declared `else <Error>`, or the stdlib `StaleWrite`. */
+ * `error` — the declared `else <Error>`, or the stdlib `ConcurrencyConflict`. */
 export interface SavePreconditionIR extends Sourced {
   event: "update" | "delete";
   predicate: ExprIR;

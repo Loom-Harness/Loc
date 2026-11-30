@@ -6,6 +6,7 @@
 import { savePreconditionsOf, savePreconditionTokenField } from "../../ir/plan/index.js";
 import type { SaveWrite } from "../../ir/plan/save-preconditions.js";
 import type { AggregateIR } from "../../ir/types/loom-ir.js";
+import { SAVE_PRECONDITION_DEFAULT_ERROR } from "../../util/save-precondition.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import type { SavePreconditionHost, SavePreconditionSql } from "./save-precondition-sql.js";
 import { savePreconditionSql, savePreconditionWriterFields } from "./save-precondition-sql.js";
@@ -71,7 +72,8 @@ export function failureLines(
   const raise = (error: string) =>
     `throw new ${T.SavePreconditionError}(${JSON.stringify(error)}, ${JSON.stringify(agg.name)}, ${idExpr});`;
   const errors = [...new Set(preconditions.map((p) => p.error))];
-  if (errors.length <= 1) return [`${indent}${raise(errors[0] ?? "StaleWrite")}`];
+  if (errors.length <= 1)
+    return [`${indent}${raise(errors[0] ?? SAVE_PRECONDITION_DEFAULT_ERROR)}`];
   const out: string[] = [];
   for (const p of preconditions.slice(0, -1)) {
     const guard = savePreconditionSql(agg, write, { ...host, token: EXPECTED_LOCAL }, p);

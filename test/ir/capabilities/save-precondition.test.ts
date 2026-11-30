@@ -24,8 +24,8 @@ import { parseErrorsOf, parseRawResult, parseString } from "../../_helpers/parse
 const CAPABILITY = `capability optimisticallyConcurrent {
     rowVersion: int token = 1
     stamp onUpdate { rowVersion := rowVersion + 1 }
-    precondition onUpdate persisted.rowVersion == rowVersion else StaleWrite
-    precondition onDelete persisted.rowVersion == rowVersion else StaleWrite
+    precondition onUpdate persisted.rowVersion == rowVersion else ConcurrencyConflict
+    precondition onDelete persisted.rowVersion == rowVersion else ConcurrencyConflict
   }`;
 
 /** A one-context system hosting `Order` on `platform`.  `ctxExtra` lands in
@@ -107,10 +107,10 @@ describe("save-time precondition — grammar and printer", () => {
     const cap = (original.value as Model).members.find(isCapability)!;
     const printed = printStructural(cap);
     expect(printed).toContain(
-      "precondition onUpdate persisted.rowVersion == rowVersion else StaleWrite",
+      "precondition onUpdate persisted.rowVersion == rowVersion else ConcurrencyConflict",
     );
     expect(printed).toContain(
-      "precondition onDelete persisted.rowVersion == rowVersion else StaleWrite",
+      "precondition onDelete persisted.rowVersion == rowVersion else ConcurrencyConflict",
     );
     const reparsed = parseRawResult(printed);
     expect(reparsed.parserErrors).toEqual([]);
@@ -181,7 +181,7 @@ describe("save-time precondition — lowering", () => {
       aggExtra: "precondition onDelete this.lockVersion == persisted.lockVersion && n > 0",
     });
     const [p] = agg.savePreconditions;
-    expect(p).toMatchObject({ event: "delete", error: "StaleWrite" });
+    expect(p).toMatchObject({ event: "delete", error: "ConcurrencyConflict" });
     const and = p!.predicate as Extract<ExprIR, { kind: "binary" }>;
     const eq = and.left as Extract<ExprIR, { kind: "binary" }>;
     const gt = and.right as Extract<ExprIR, { kind: "binary" }>;
@@ -197,16 +197,19 @@ describe("save-time precondition — lowering", () => {
     expect(gt.left).toMatchObject({ kind: "ref", refKind: "this-prop", name: "n" });
   });
 
-  it("defaults the error to the stdlib StaleWrite, which answers 409", async () => {
+  it("defaults the error to the stdlib ConcurrencyConflict, which answers 409", async () => {
     const { agg } = await load({ aggExtra: "precondition onUpdate persisted.n == n" });
-    expect(agg.savePreconditions[0]!.error).toBe("StaleWrite");
-    expect(defaultErrorStatus("StaleWrite")).toBe(409);
+    expect(agg.savePreconditions[0]!.error).toBe("ConcurrencyConflict");
+    expect(defaultErrorStatus("ConcurrencyConflict")).toBe(409);
   });
 
   it("propagates a context-level precondition to every aggregate of the context", async () => {
     const { agg } = await load({ ctxExtra: "precondition onDelete persisted.n == n" });
     expect(agg.savePreconditions).toHaveLength(1);
-    expect(agg.savePreconditions[0]).toMatchObject({ event: "delete", error: "StaleWrite" });
+    expect(agg.savePreconditions[0]).toMatchObject({
+      event: "delete",
+      error: "ConcurrencyConflict",
+    });
     expect(persistedRead((agg.savePreconditions[0]!.predicate as { left: ExprIR }).left)).toBe("n");
   });
 
@@ -216,8 +219,8 @@ describe("save-time precondition — lowering", () => {
       (p) => p.capabilityOrigin === "optimisticallyConcurrent",
     );
     expect(spliced.map((p) => [p.event, p.error])).toEqual([
-      ["update", "StaleWrite"],
-      ["delete", "StaleWrite"],
+      ["update", "ConcurrencyConflict"],
+      ["delete", "ConcurrencyConflict"],
     ]);
   });
 });
@@ -233,7 +236,7 @@ describe("save-time precondition — plan", () => {
     expect(hasSavePreconditions(agg)).toBe(true);
     expect(savePreconditionsOf(agg, "update").map((p) => p.error)).toEqual([
       "AlreadySubmitted",
-      "StaleWrite",
+      "ConcurrencyConflict",
     ]);
     expect(savePreconditionsOf(agg, "delete")).toHaveLength(1);
     expect(savePreconditionTokenField(agg)?.name).toBe("lockVersion");
@@ -276,6 +279,39 @@ describe("save-time precondition — validation", () => {
     expect(d?.message).toContain("else Nope");
   });
 
+  it("refuses an `else` error that declares fields", async () => {
+    const { ir, codes } = await load({
+      ctxExtra: "error Stale { reason: string }",
+      aggExtra: "precondition onUpdate persisted.n == n else Stale",
+    });
+    const d = ir.find((x) => x.code === "loom.save-precondition-error-has-fields");
+    expect(d?.message).toContain("else Stale");
+    expect(codes).not.toContain("loom.save-precondition-unknown-error");
+  });
+
+  it("refuses a save-time precondition on an event-sourced aggregate, on every target", async () => {
+    const parsed = await parseString(`
+system S {
+  subdomain D { context Ledger {
+    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      precondition onUpdate persisted.owner == owner
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account
+  } }
+}`);
+    const ir = validateLoomModel(enrichLoomModel(lowerModel(parsed.model)));
+    const codes = ir.map((d) => d.code);
+    expect(codes).toContain("loom.save-precondition-event-sourced");
+    // A language error, not a target gap.
+    expect(
+      ir.some((d) => d.code === "loom.target-unsupported" && /save-time/.test(d.message)),
+    ).toBe(false);
+  });
+
   it("accepts a stdlib error and a declared error", async () => {
     const { codes } = await load({
       aggExtra:
@@ -295,11 +331,11 @@ describe("save-time precondition — validation", () => {
     expect(embedded.codes).not.toContain("loom.target-unsupported");
   });
 
-  it.each([
-    ["document", "shape: document"],
-    ["event-sourced", "persistedAs: eventLog"],
-  ])("is refused on node for a %s aggregate", async (_what, aggHeader) => {
-    const { ir } = await load({ aggExtra: "precondition onUpdate persisted.n == n", aggHeader });
+  it("is refused on node for a document-shaped aggregate", async () => {
+    const { ir } = await load({
+      aggExtra: "precondition onUpdate persisted.n == n",
+      aggHeader: "shape: document",
+    });
     const refused = ir.filter((x) => x.code === "loom.target-unsupported");
     expect(refused).toHaveLength(1);
     expect(refused[0]?.message).toContain("save-time precondition");
