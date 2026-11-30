@@ -13,6 +13,13 @@
 // The message renders inside the form (`role="alert"`, test id
 // `<form>-error`), is cleared when the next submit starts, and never reaches
 // an app-wide crash banner or a toast.
+//
+// A submit with no form to hold the message — a `DestroyForm`'s delete, an
+// `Action { x.<op> }` button — shows the same message in a TOAST instead
+// (`role="alert"`, test id `refusal-toast`): the catalog text of the problem's
+// code, its `detail` / `title` the fallback, or the `chrome.unreachable`
+// sentence.  The page stays as it was (no navigation, no `then:` step), and the
+// rejection is handled there: it never reaches the app-wide crash banner.
 
 import { wireCode } from "../../ir/util/wire-policy.js";
 
@@ -37,6 +44,10 @@ export const UNREACHABLE_CHROME = "unreachable";
 
 /** The test id suffix of a form's message element (`<form>-error`). */
 export const FORM_ERROR_TESTID_SUFFIX = "-error";
+
+/** The test id of the toast a refused form-less submit (a delete, an action
+ *  button) shows its message in. */
+export const REFUSAL_TOAST_TESTID = "refusal-toast";
 
 /** One case the rule is held to on every target. */
 export interface SubmitFailureCase {
