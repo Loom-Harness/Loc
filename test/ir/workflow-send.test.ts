@@ -38,6 +38,8 @@ system S {
       }
       commandHandler ReleaseHandler(cmd: Release) { }
       commandHandler AuditOne(cmd: Audit) { }
+      // A second catcher for 'Audit' — the several-handlers arm below reads
+      // it; every body therefore also raises loom.handler-duplicate.
       commandHandler AuditTwo(cmd: Audit) { }
       queryHandler StockHandler(q: Stock): int { return 1 }
       workflow Place${opts.header ?? ""} {
@@ -193,7 +195,10 @@ describe("validators", () => {
   it("accepts a well-formed body: only the backend refusal remains", async () => {
     const diags = await codesFor(BLOCK);
     const errors = diags.filter((d) => d.severity === "error");
-    expect(errors.map((d) => d.code)).toEqual(["loom.target-unsupported"]);
+    expect(errors.map((d) => d.code)).toEqual([
+      "loom.target-unsupported",
+      "loom.handler-duplicate",
+    ]);
     expect(errors[0]!.message).toContain("can't run a workflow `send` or `step` yet");
   });
 
@@ -243,7 +248,7 @@ describe("validators", () => {
       `          if qty > 1 {\n            step a { let y = qty + 1  send Release { qty: y } } final\n          }\n          send Release { qty: 1 }`,
     );
     const errors = diags.filter((d) => d.severity === "error").map((d) => d.code);
-    expect(errors).toEqual(["loom.target-unsupported"]);
+    expect(errors).toEqual(["loom.target-unsupported", "loom.handler-duplicate"]);
   });
 
   it("a nested committed step owes undo or final when the enclosing body goes on", async () => {
