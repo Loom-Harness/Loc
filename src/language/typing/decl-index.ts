@@ -8,13 +8,13 @@
 // DERIVED from the documents of the compilation unit: nobody installs it.
 //
 // Resolution order, written once: the enclosing context, then the same
-// document's root (and its `system`), then the built-in parse declarations a
-// parsing context sees (`builtin-parse.ts`), then any other document of the unit.
+// document's root (and its `system`), then the built-in declarations the
+// context sees (`builtin-libraries.ts`), then any other document of the unit.
 
 import { type AstNode, AstUtils } from "langium";
 import { lowerFirst, plural, snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
-import { builtinParseDecl, builtinParseEnumsDeclaring } from "../builtin-parse.js";
+import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
 import type {
   Aggregate,
   Api,
@@ -201,7 +201,7 @@ export class DeclIndex {
     const guard = GUARDS[kind];
     const cands = (all ?? []).filter((n): n is DeclKinds[K] => guard(n));
     if (cands.length === 0) {
-      const builtin = builtinParseDecl(name, from);
+      const builtin = builtinDecl(name, from);
       if (builtin && guard(builtin)) return builtin;
       return this.composedIndex?.find(kind, name, from);
     }
@@ -301,8 +301,8 @@ export class DeclIndex {
   /** The enums declaring a value named `name`, nearest level first: the
    *  enclosing context's enums shadow the rest as a level. */
   enumsDeclaringValue(name: string, from: AstNode | undefined): EnumDecl[] {
-    // A parsing context's built-in enums count as its own.
-    const builtins = builtinParseEnumsDeclaring(name, from).filter(isEnumDecl);
+    // A context's built-in enums count as its own.
+    const builtins = builtinEnumsDeclaring(name, from).filter(isEnumDecl);
     const owners = [...(this.enumValueOwners.get(name) ?? []), ...builtins];
     if (owners.length <= 1 || !from) return owners;
     const ctx = AstUtils.getContainerOfType(from, isBoundedContext);

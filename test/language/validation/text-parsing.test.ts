@@ -7,7 +7,7 @@
 // observe (diagnostics and which contexts see the built-ins).
 
 import { describe, expect, it } from "vitest";
-import { contextMembers } from "../../../src/language/builtin-parse.js";
+import { contextMembers } from "../../../src/language/builtin-libraries.js";
 import type { BoundedContext } from "../../../src/language/generated/ast.js";
 import { parseString } from "../../_helpers/parse.js";
 

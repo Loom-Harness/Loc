@@ -1,4 +1,4 @@
-# Macros — `scaffold`, `crudish`, `softDelete`
+# Macros — `scaffold`, `crudish`, `softDelete`, `shareable`
 
 Macros are compile-time `with <name>(...)` clauses that splice
 declarations into the host AST before lowering.  They expand to
@@ -732,6 +732,41 @@ aggregate Order with softDeletable, softDelete(requires: RecordsManager) { … }
 // or once for the whole context:
 context Sales with softDeleteByDefault(requires: RecordsManager) { … }
 ```
+
+## `shareable` — row sharing, emitted beside the aggregate
+
+`with shareable` on a `tenantOwned` aggregate X emits its share surface as
+**siblings** of X, into X's context, and tags X `shareable` (what
+`allow share on X` names). Every emitted name carries X; the grantee-kind enum
+is the stdlib's `ShareGranteeKind` ([`stdlib.md`](stdlib.md#reserved-built-in-names)),
+so no expansion emits it:
+
+```ddd
+context Catalog {
+  aggregate Category with tenantOwned, shareable { name: string }
+}
+```
+The unfold adds, beside `Category` (abridged — the share aggregate's grantee
+fields, invariants, `create` and `revoke()` and the `CategorySharing` rules are
+elided):
+
+```ddd
+aggregate CategoryShare with tenantOwned {
+  category: Category id
+  granteeKind: ShareGranteeKind
+  write: bool
+  revoked: bool = false
+}
+event CategoryShared { share: CategoryShare id  category: Category id }
+event CategoryUnshared { share: CategoryShare id  category: Category id }
+policy CategoryGranteeIsMe(s: CategoryShare): bool = !s.revoked
+policy CategorySharedWithMe(x: Category): bool =
+  exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
+```
+
+`unfold` keeps the `with shareable` (the tag stays) and prints only what the
+context does not already declare. The semantics are in
+[`auth.md`](auth.md#sharing--shareable).
 
 ## Authoring a macro
 

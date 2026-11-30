@@ -1,6 +1,7 @@
-// The built-in parse library.  A context whose code calls a parse method on a
+// The built-in parse library (one of the built-in libraries,
+// `builtin-libraries.ts`).  A context whose code calls a parse method on a
 // string (`s.toInt()`, `s.toLong()`, `s.toDecimal()`, `s.toDate()`) sees these
-// declarations, built once here as AST and held OUTSIDE every user model:
+// declarations, built once as AST and held OUTSIDE every user model:
 //
 //   enum ParseTarget { Int, Long, Decimal, Date }
 //   enum ParseFailure { Empty, Malformed, OutOfRange }
@@ -12,7 +13,7 @@
 //
 // Name resolution (the typing pass's `DeclIndex`, the name gate, and the
 // lowering's context lookups) answers these names for such a context through
-// `contextMembers` / `builtinParseDecl`, and the lowering emits them into that
+// `contextMembers` / `builtinDecl`, and the lowering emits them into that
 // context's IR after its own members, so every backend renders the rules below
 // through its ordinary domain-service emission.  The typing and the lowering
 // route `s.toInt()` to `TextParser.toInt(s)`, so these are the one place a
@@ -35,7 +36,7 @@
 // refused with `loom.parse-error#reserved-name`, so a built-in never competes
 // with a user declaration.
 
-import { type AstNode, AstUtils, type LangiumDocument, URI } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import { mkAst } from "../macros/api/_mk.js";
 import { typeAtom } from "../macros/api/factories.js";
 import {
@@ -53,7 +54,6 @@ import {
   primType,
   stringLit,
 } from "../macros/api/index.js";
-import { RESERVED_BUILTIN_NAMES } from "../util/builtin-type-names.js";
 import {
   PARSE_ERROR,
   PARSE_FAILURE,
@@ -72,101 +72,23 @@ import {
   type DomainServiceOperation,
   type Expression,
   type IfStmt,
-  isBoundedContext,
-  isEnumDecl,
   isMemberSuffix,
   type LetStmt,
-  type Model,
   type ReturnStmt,
   type Statement,
   type UnaryExpr,
 } from "./generated/ast.js";
 
-/** The document a built-in declaration's scope description names.  The library
- *  is never a workspace document, so this is an address, not a file. */
-export const PARSE_LIBRARY_DOCUMENT = {
-  uri: URI.parse("builtin:///loom/text-parsing.ddd"),
-} as LangiumDocument;
-
-let library: BoundedContext | undefined;
-
-/** The context holding the built-in declarations, built once.  It sits in a
- *  model of its own, so its bodies type against each other and nothing else. */
-function parseLibrary(): BoundedContext {
-  if (library) return library;
-  const ctx = mkAst<BoundedContext>({
-    $type: "BoundedContext",
-    name: "LoomTextParsing",
-    members: parseMembers() as BoundedContext["members"],
-  });
-  const root = mkAst<Model>({ $type: "Model", members: [ctx] } as never);
-  library = wire(root).members[0] as BoundedContext;
-  return library;
-}
-
-const callsParse = new WeakMap<BoundedContext, boolean>();
-
-/** Does `ctx` call a parse method, and so see the built-in declarations? */
-function usesParse(ctx: BoundedContext): boolean {
-  let v = callsParse.get(ctx);
-  if (v === undefined) {
-    v = callsParseMethod(ctx);
-    callsParse.set(ctx, v);
-  }
-  return v;
-}
-
-/** The built-in declarations `ctx` sees: all four when it parses, else none. */
-export function parseBuiltinsFor(ctx: BoundedContext | undefined): readonly AstNode[] {
-  if (!ctx) return [];
-  if (ctx === parseLibrary() || !usesParse(ctx)) return [];
-  return parseLibrary().members;
-}
-
-/** `ctx`'s members followed by the built-in declarations it sees — the member
- *  list every by-name lookup inside a context reads. */
-export function contextMembers(ctx: BoundedContext): readonly AstNode[] {
-  const builtins = parseBuiltinsFor(ctx);
-  return builtins.length === 0 ? ctx.members : [...ctx.members, ...builtins];
-}
-
-/** The built-in declaration named `name` visible from `from`: from inside the
- *  library itself, or from a context that parses. */
-export function builtinParseDecl(name: string, from: AstNode | undefined): AstNode | undefined {
-  if (!RESERVED_BUILTIN_NAMES.has(name)) return undefined;
-  const lib = parseLibrary();
-  const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
-  if (ctx !== lib && !(ctx && usesParse(ctx))) return undefined;
-  return lib.members.find((m) => (m as { name?: string }).name === name);
-}
-
-/** The built-in enums declaring a value named `name`, visible from `from`. */
-export function builtinParseEnumsDeclaring(name: string, from: AstNode | undefined): AstNode[] {
-  const lib = parseLibrary();
-  const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
-  if (ctx !== lib && !(ctx && usesParse(ctx))) return [];
-  return lib.members.filter((m) => isEnumDecl(m) && m.values.some((v) => v.name === name));
-}
-
-/** The built-in declarations themselves, for a check that gathers every name
- *  a parsing model can resolve. */
-export function parseLibraryMembers(): readonly AstNode[] {
-  return parseLibrary().members;
-}
-
-/** Does any context of `root` call a parse method? */
-export function modelUsesParse(root: AstNode): boolean {
-  return AstUtils.streamAllContents(root).some((n) => isBoundedContext(n) && usesParse(n));
-}
-
-function callsParseMethod(ctx: BoundedContext): boolean {
+/** Does `ctx` call a parse method, and so see the parse library? */
+export function callsParseMethod(ctx: BoundedContext): boolean {
   return AstUtils.streamAllContents(ctx).some(
     (n) =>
       isMemberSuffix(n) && n.call && n.args.length === 0 && parseMethod(n.member) !== undefined,
   );
 }
 
-function parseMembers(): AstNode[] {
+/** The parse library's declarations, built fresh. */
+export function parseMembers(): AstNode[] {
   const target = enumDecl(
     PARSE_TARGET,
     PARSE_METHODS.map((m) => m.target),
@@ -330,7 +252,7 @@ function ifThen(cond: Expression, then: Statement): IfStmt {
 
 /** Point every direct AST child of `node` (recursively) back at its parent —
  *  the container triple the parser would have set. */
-function wire<T extends AstNode>(node: T): T {
+export function wire<T extends AstNode>(node: T): T {
   for (const [key, value] of Object.entries(node)) {
     if (key.startsWith("$")) continue;
     const children = Array.isArray(value) ? value : [value];

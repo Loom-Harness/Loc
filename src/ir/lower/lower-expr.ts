@@ -1,6 +1,6 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
-import { contextMembers } from "../../language/builtin-parse.js";
+import { contextMembers } from "../../language/builtin-libraries.js";
 import { factoryRecordFields } from "../../language/factory-call.js";
 import type {
   Aggregate,

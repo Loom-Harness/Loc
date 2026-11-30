@@ -15,7 +15,12 @@
 // reverse.
 
 import { STD_SOURCES } from "../language/stdlib-source.js";
-import { BUILTIN_DECLARATION_NAMES, BUILTIN_TYPE_NAMES } from "../util/builtin-type-names.js";
+import {
+  BUILTIN_TYPE_NAMES,
+  PARSE_DECLARATION_NAMES,
+  SHARE_GRANTEE_KINDS,
+  SHARING_DECLARATION_NAMES,
+} from "../util/builtin-type-names.js";
 import { COLLECTION_OP_SIGNATURES } from "../util/collection-ops.js";
 import { INTRINSIC_SIGNATURES, type IntrinsicReceiver } from "../util/intrinsics.js";
 import {
@@ -188,7 +193,9 @@ export function renderStdlibMarkdown(): string {
     "`loom.parse-error#reserved-name`, so no model can shadow a built-in.",
     "",
     `- Built-in types: ${code(BUILTIN_TYPE_NAMES)}.`,
-    `- Built-in declarations: ${code(BUILTIN_DECLARATION_NAMES)} (the text parse service).`,
+    `- Built-in declarations: ${code(PARSE_DECLARATION_NAMES)} (the text parse service, seen by a`,
+    `  context that parses text) and ${code(SHARING_DECLARATION_NAMES)} (\`enum { ${SHARE_GRANTEE_KINDS.join(", ")} }\`,`,
+    "  a share's grantee kind, seen by a context holding an aggregate `with shareable`).",
     "",
   );
 
