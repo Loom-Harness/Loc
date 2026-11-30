@@ -187,9 +187,11 @@ export function renderAuditStampHelper(audited: EnrichedAggregateIR[]): string {
   const sections = audited.map((agg) => renderAggregateStamps(agg));
   const anyPrincipal = sections.some((s) => s.needsPrincipal);
   const anyGuard = sections.some((s) => s.needsForbidden);
-  // The insert branch's rules are a superset of the update branch's, so it
-  // alone decides whether the instance type is needed.
-  const instanceTypes = audited.filter((a) => stampReadsAggregate(a, "insert"));
+  // Either branch reading the aggregate needs its instance type: the insert
+  // branch runs the onCreate stamps and the update branch the onUpdate ones.
+  const instanceTypes = audited.filter(
+    (a) => stampReadsAggregate(a, "insert") || stampReadsAggregate(a, "update"),
+  );
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     `import { requestContext } from "../obs/als";`,
