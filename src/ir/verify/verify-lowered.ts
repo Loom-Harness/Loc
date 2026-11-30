@@ -222,6 +222,8 @@ interface BodyScope {
   /** Set for a page / component / store body, whose IR follows the walker's
    *  encoding (see `verifyUi`). */
   ui?: UiFacet;
+  /** Set for a save-time precondition, the one body `persisted` names. */
+  persisted?: boolean;
 }
 
 /** What a ui (or test) body may name beyond its own bindings.  The page walker
@@ -409,6 +411,9 @@ function verifyRef(
       return;
     case "row":
       if (!b.rows.has(e.name)) miss("`exists` row");
+      return;
+    case "persisted":
+      if (!scope.persisted) miss("stored row (outside a save-time precondition)");
       return;
     case "this-prop":
       if (!scope.self?.stored.has(e.name)) miss("stored member of `this`");
@@ -721,6 +726,13 @@ function verifyAggregate(agg: AggregateIR, index: ContextIndex, out: LoweringVio
     agg.fields.map((f) => f.default),
     out,
   );
+  for (const p of agg.savePreconditions)
+    verifyBody(
+      { ...base(`precondition on${p.event}`, [], p.origin), persisted: true },
+      [],
+      [p.predicate],
+      out,
+    );
   for (const part of agg.parts) verifyPart(part, index, out);
 }
 

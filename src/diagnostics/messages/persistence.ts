@@ -20,12 +20,53 @@ export const segments = [
   "unique",
   "index",
   "saving",
+  "save",
   "persisted",
   "exists",
   "history",
 ] as const;
 
 export const messages = {
+  // ----------------------------------------------------------------------
+  // src/ir/validate/checks/save-precondition-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.save-precondition-expr-invalid": (p: {
+    aggregate: unknown;
+    event: unknown;
+    part: unknown;
+  }) =>
+    `${p.aggregate}: \`precondition ${p.event}\` uses ${p.part}, which has no SQL form. A save-time ` +
+    "precondition is checked in the guarded UPDATE / DELETE itself, so it may read only " +
+    "`persisted.<field>`, the writer's fields (bare or `this.<field>`), literals, enum values and " +
+    "the comparison, boolean and arithmetic operators. Check anything else in the operation body " +
+    "with an in-body `precondition`.",
+  "loom.save-precondition-token-ambiguous": (p: { aggregate: unknown; fields: unknown }) =>
+    `${p.aggregate}: its save-time preconditions read more than one \`token\` field through ` +
+    `\`persisted\` ('${p.fields}'). The token a precondition compares is the one a write carries ` +
+    "as `If-Match` and a read answers as `ETag`, so an aggregate has at most one. Compare a " +
+    "single token field, or make the others ordinary fields.",
+  "loom.save-precondition-error-has-fields": (p: {
+    aggregate: unknown;
+    event: unknown;
+    error: unknown;
+  }) =>
+    `${p.aggregate}: \`precondition ${p.event} … else ${p.error}\` names an error that declares fields. ` +
+    "The guarded write learns only that it matched no row, so nothing can fill them. " +
+    `Name an error with no fields (\`error ${p.error} {}\`), or drop the \`else\` to answer the ` +
+    "stdlib `ConcurrencyConflict` (409).",
+  "loom.save-precondition-event-sourced": (p: { aggregate: unknown; event: unknown }) =>
+    `${p.aggregate}: \`precondition ${p.event}\` guards an UPDATE or DELETE of the stored row, and an ` +
+    "event-sourced aggregate (`persistedAs: eventLog`) has none: it appends events, and its " +
+    "stream version is its concurrency control. Check the condition in the operation body " +
+    "(`precondition <expr>`) instead.",
+  "loom.save-precondition-unknown-error": (p: {
+    aggregate: unknown;
+    event: unknown;
+    error: unknown;
+  }) =>
+    `${p.aggregate}: \`precondition ${p.event} … else ${p.error}\` names no \`error\` in scope. ` +
+    `Declare \`error ${p.error} { … }\` in the context, or drop the \`else\` to answer the ` +
+    "stdlib `ConcurrencyConflict` (409).",
   // ----------------------------------------------------------------------
   // src/language/validators/repo-verbs.ts
   // ----------------------------------------------------------------------

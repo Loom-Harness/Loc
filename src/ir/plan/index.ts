@@ -156,6 +156,13 @@ export {
 export { clientSortTieBreak, singleReadOrder } from "./repo-read.js";
 export { type RepoNeed, reposNeeded } from "./repos-needed.js";
 export {
+  hasSavePreconditions,
+  type SaveWrite,
+  savePreconditionsOf,
+  savePreconditionTokenField,
+  savePreconditionTokenFields,
+} from "./save-preconditions.js";
+export {
   domainServiceReadPorts,
   type ReadPort,
   serviceOpReadPorts,

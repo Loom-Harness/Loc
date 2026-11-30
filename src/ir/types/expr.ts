@@ -38,6 +38,7 @@ export type RefKind =
   | "store-field" // a `<Store>.<field>` read from a page/component/store body (Stage 5)
   | "match-binding" // the narrowed variant binding of a variant-`match` arm (variant-match.md)
   | "row" // the quantified row of an `exists <Agg> as <row> where …` (typed `entity{<Agg>}`)
+  | "persisted" // `persisted` in a save-time precondition: the row as stored (typed `entity{<Agg>}`)
   | "unknown";
 
 export type CallKind =

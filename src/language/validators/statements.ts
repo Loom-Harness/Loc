@@ -55,6 +55,7 @@ import {
   isProjection,
   isRequiresStmt,
   isRetrieval,
+  isSavePrecondition,
   isStore,
   isStringLit,
   isTestBlock,
@@ -635,6 +636,10 @@ export function checkPredicateSlotArgs(model: Model, accept: ValidationAcceptor)
     } else if (isOperation(node)) {
       visit((node as Operation).gate);
       visit((node as Operation).when);
+    } else if (isSavePrecondition(node)) {
+      // A save-time precondition is a declaration site too, typed against
+      // its host aggregate the same way.
+      visit(node.expr);
     } else if (isFilterDecl(node)) {
       // A capability `filter` is a DECLARATION site, not a body: `filter
       // InRegion(42)` against `criterion InRegion(region: string)` carries no

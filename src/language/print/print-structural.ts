@@ -271,6 +271,8 @@ export function printStructural(node: AstNode): string {
       return printFilterDecl(node as import("../generated/ast.js").FilterDecl);
     case "StampDecl":
       return printStampDecl(node as import("../generated/ast.js").StampDecl);
+    case "SavePrecondition":
+      return printSavePrecondition(node as import("../generated/ast.js").SavePrecondition);
     case "ImplementsDecl":
       return printImplementsDecl(node as import("../generated/ast.js").ImplementsDecl);
     case "Page":
@@ -710,9 +712,9 @@ function printBoundedContext(node: BoundedContext): string {
   );
 }
 
-/** `capability <name> { <field|filter|stamp>… }` (typed-capabilities.md) —
- * a pure-mixin bundle.  Every body member (`Property`/`FilterDecl`/
- * `StampDecl`) is itself printable, so it reuses `printStructural`. */
+/** `capability <name> { <field|filter|stamp|precondition>… }`
+ * (typed-capabilities.md) — a pure-mixin bundle.  Every body member
+ * (`Property`/`FilterDecl`/`StampDecl`/`SavePrecondition`) is itself printable, so it reuses `printStructural`. */
 function printCapability(node: import("../generated/ast.js").Capability): string {
   return declBlock(`capability ${node.name}`, () => node.members.map((m) => printStructural(m)));
 }
@@ -727,6 +729,12 @@ function printStampDecl(node: import("../generated/ast.js").StampDecl): string {
   return block(`stamp ${node.event}`, () =>
     (node.assignments ?? []).map((a) => printStmt(a as never)),
   );
+}
+
+/** `precondition <event> <expr> [else <Error>]` — a save-time precondition. */
+function printSavePrecondition(node: import("../generated/ast.js").SavePrecondition): string {
+  const orElse = node.error ? ` else ${node.error}` : "";
+  return `precondition ${node.event} ${printExpr(node.expr)}${orElse}`;
 }
 
 /** `implements <Cap>` (typed capability application) */

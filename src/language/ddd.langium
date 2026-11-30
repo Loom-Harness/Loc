@@ -1029,7 +1029,7 @@ ContextName returns string:
 
 ContextMember:
     EnumDecl | ValueObject | Aggregate | EventDecl | PayloadDecl | Repository | Workflow
-    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | ImplementsDecl | Channel | DomainService
+    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ImplementsDecl | Channel | DomainService
     | Projection | PolicyDecl | CommandHandler | QueryHandler
     // A unit `test` hoisted out of its aggregate, sitting beside it in the
     // context.  Requires a `for <Aggregate>` head naming its home.
@@ -1241,7 +1241,7 @@ MacroArgValue:
 
 AggregateMember:
     Containment | DerivedProp | Invariant | Unique | FunctionDecl | Operation | Create | Destroy | EntityPart | TestBlock | Property
-    | FilterDecl | StampDecl | ImplementsDecl | Apply;
+    | FilterDecl | StampDecl | SavePrecondition | ImplementsDecl | Apply;
 
 // ---- capability source surface ----------------------------------
 //
@@ -1270,6 +1270,20 @@ StampDecl:
 
 StampEvent returns string:
     'onCreate' | 'onUpdate';
+
+// `precondition <event> <expr> [else <Error>]` declares a save-time
+// precondition: a predicate the store checks atomically with the UPDATE /
+// DELETE it guards.  Inside `expr`, `persisted` is the row as stored at save
+// time (`persisted.<field>`); a bare field (or `this.<field>`) is the writer's
+// value.  `else` names the error a failed check answers; omitted, it is the
+// stdlib `ConcurrencyConflict`.  The member-position `precondition` is told apart from
+// the in-body `PreconditionStmt` by its lifecycle-event word.  At context
+// scope it propagates to every aggregate, like `filter` / `stamp`.
+SavePrecondition:
+    'precondition' event=SavePreconditionEvent expr=Expression ('else' error=ID)?;
+
+SavePreconditionEvent returns string:
+    'onUpdate' | 'onDelete';
 
 // ---- policy block ------------------------------------------------
 //
@@ -1414,7 +1428,7 @@ Capability:
     '}';
 
 CapabilityMember:
-    Property | FilterDecl | StampDecl;
+    Property | FilterDecl | StampDecl | SavePrecondition;
 
 // A per-subject unit test.  Historically an aggregate member only, with its
 // subject INFERRED from containment.  It now also carries an optional `for
@@ -2225,7 +2239,7 @@ SoftKeywordsExceptSort returns string:
       | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
       | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
       | 'modules' | 'money' | 'node' | 'objectStore' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onUpdate' | 'opt' | 'or' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
+      | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
       | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider'
       | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted'

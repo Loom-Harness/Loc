@@ -3,12 +3,16 @@ import {
   type BoundedContext,
   type Expression,
   isFilterDecl,
+  isSavePrecondition,
   isStampDecl,
+  type SavePrecondition,
 } from "../../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../../util/capability-tag.js";
-import type { ContextStampIR, ExprIR } from "../types/loom-ir.js";
+import { PERSISTED_NAME, SAVE_PRECONDITION_DEFAULT_ERROR } from "../../util/save-precondition.js";
+import type { ContextStampIR, ExprIR, SavePreconditionIR } from "../types/loom-ir.js";
 import { criterionRefOf, lowerExpr } from "./lower-expr.js";
-import type { Env } from "./lower-types.js";
+import { type Env, withLocal } from "./lower-types.js";
+import { originFor } from "./origin.js";
 
 /** A lowered capability-filter predicate plus, when the source expression is
  *  *exactly* one named `criterion` reference, that reference (mirrors
@@ -52,11 +56,14 @@ export interface ContextLevelCapabilities {
   filterDecls: FilterDeclLike[];
   /** Context-level stamp DECLARATIONS — same, for stamps. */
   stampDecls: StampDeclLike[];
+  /** Context-level save-time precondition DECLARATIONS — same. */
+  savePreconditionDecls: SavePrecondition[];
 }
 
 export const EMPTY_CONTEXT_CAPABILITIES: ContextLevelCapabilities = Object.freeze({
   filterDecls: [],
   stampDecls: [],
+  savePreconditionDecls: [],
 }) as ContextLevelCapabilities;
 
 /** Scan a BoundedContext's members for FilterDecl/StampDecl nodes.  Context-
@@ -78,11 +85,13 @@ export const EMPTY_CONTEXT_CAPABILITIES: ContextLevelCapabilities = Object.freez
 export function collectContextLevelCapabilities(ctx: BoundedContext): ContextLevelCapabilities {
   const filterDecls: FilterDeclLike[] = [];
   const stampDecls: StampDeclLike[] = [];
+  const savePreconditionDecls: SavePrecondition[] = [];
   for (const m of ctx.members ?? []) {
     if (isFilterDecl(m)) filterDecls.push(m);
     else if (isStampDecl(m)) stampDecls.push(m);
+    else if (isSavePrecondition(m)) savePreconditionDecls.push(m);
   }
-  return { filterDecls, stampDecls };
+  return { filterDecls, stampDecls, savePreconditionDecls };
 }
 
 export function collectFilters(
@@ -106,6 +115,37 @@ export function collectStamps(
   const own = (agg.members ?? []).filter(isStampDecl).map((m) => lowerStampDecl(m, env));
   const inherited = ctxCaps.stampDecls.map((m) => lowerStampDecl(m, env));
   return [...inherited, ...own];
+}
+
+/** The aggregate's save-time preconditions: the context-level ones (lowered
+ *  here, in this aggregate's env) first, then its own (hand-written or spliced
+ *  from a capability). */
+export function collectSavePreconditions(
+  agg: Aggregate,
+  env: Env,
+  ctxCaps: ContextLevelCapabilities,
+): SavePreconditionIR[] {
+  const own = (agg.members ?? []).filter(isSavePrecondition);
+  return [...ctxCaps.savePreconditionDecls, ...own].map((m) => lowerSavePrecondition(m, agg, env));
+}
+
+/** `persisted` binds as a local of the aggregate's entity type, so it lowers
+ *  to a `ref` with `refKind: "persisted"` and `persisted.f` to an ordinary
+ *  typed member access; bare names keep resolving against the aggregate. */
+function lowerSavePrecondition(m: SavePrecondition, agg: Aggregate, env: Env): SavePreconditionIR {
+  const inner = withLocal(env, PERSISTED_NAME, "persisted", {
+    kind: "entity",
+    name: agg.name,
+    declKind: "aggregate",
+  });
+  const capabilityOrigin = (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG];
+  return {
+    event: m.event === "onDelete" ? "delete" : "update",
+    predicate: lowerExpr(m.expr, inner),
+    error: m.error ?? SAVE_PRECONDITION_DEFAULT_ERROR,
+    ...(capabilityOrigin ? { capabilityOrigin } : {}),
+    origin: originFor(m),
+  };
 }
 
 /** The typed capabilities an aggregate implements — read from the transient
