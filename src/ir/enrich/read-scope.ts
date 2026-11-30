@@ -141,12 +141,24 @@ export interface ReadScope {
    *  not itself host, discriminator-guarded, concretes in pool order.  A
    *  polymorphic read of the root applies `restrictions` AND every entry. */
   subtypeRestrictions: readonly GuardedReadRestriction[];
+  /** The restrictions the read's `ignoring` clause drops — the aggregate's own
+   *  first, then a TPH root's subtype restrictions — in the order they would
+   *  otherwise apply.  Empty without a clause. */
+  dropped: readonly ReadRestriction[];
+}
+
+/** True when the read carries an `ignoring` clause that names something:
+ *  `ignoring *`, or `ignoring A, …` with at least one capability. */
+export function hasIgnoring(ignoring: ReadBypass | undefined): boolean {
+  return !!ignoring && (!!ignoring.bypassAll || (ignoring.bypassCaps?.length ?? 0) > 0);
 }
 
 /** True when `ignoring` drops a restriction of this provenance: `ignoring *`
  *  drops every capability-provenanced restriction, a named clause only the one
- *  it names.  Restrictions without provenance are never dropped. */
-function isBypassedBy(capability: string | undefined, ignoring?: ReadBypass): boolean {
+ *  it names.  Restrictions without provenance are never dropped.  This is the
+ *  one answer to "does this clause drop that filter": every backend that names
+ *  the filters a read switches off asks it here. */
+export function ignoringDrops(capability: string | undefined, ignoring?: ReadBypass): boolean {
   if (!ignoring || capability === undefined) return false;
   if (ignoring.bypassAll) return true;
   return (ignoring.bypassCaps ?? []).includes(capability);
@@ -220,7 +232,13 @@ export function readScopeFor(
   pool: AggPool,
   opts: ReadScopeOptions = {},
 ): ReadScope {
-  const kept = (r: ReadRestriction): boolean => !isBypassedBy(r.capability, opts.ignoring);
+  const kept = (r: ReadRestriction): boolean => !ignoringDrops(r.capability, opts.ignoring);
+  const dropped: ReadRestriction[] = [];
+  const keep = (r: ReadRestriction): boolean => {
+    if (kept(r)) return true;
+    dropped.push(r);
+    return false;
+  };
   const discriminator = discriminatorValue(agg, pool);
   const restrictions: ReadRestriction[] = [
     ...(discriminator
@@ -234,7 +252,7 @@ export function readScopeFor(
           },
         ]
       : []),
-    ...filterRestrictions(agg, pool, opts.policy).filter(kept),
+    ...filterRestrictions(agg, pool, opts.policy).filter(keep),
   ];
   const subtypeRestrictions: GuardedReadRestriction[] = isTphBase(agg, pool)
     ? tphConcretesOf(agg, pool).flatMap((concrete) => {
@@ -242,11 +260,11 @@ export function readScopeFor(
         const d = discriminatorValue(concrete, pool)!;
         return filterRestrictions(concrete, pool, opts.policy)
           .slice(hosted)
-          .filter(kept)
+          .filter(keep)
           .map((restriction) => ({ discriminator: d, restriction }));
       })
     : [];
-  return { aggregate: agg.name, restrictions, subtypeRestrictions };
+  return { aggregate: agg.name, restrictions, subtypeRestrictions, dropped };
 }
 
 /** The read scope of a tenant-scoped FOLDED projection's rows
@@ -290,10 +308,12 @@ export function foldRowReadScope(
     inherited: false,
     tenancy: "tenant",
   };
+  const drops = ignoringDrops(floor.capability, opts.ignoring);
   return {
     aggregate: projection,
-    restrictions: isBypassedBy(floor.capability, opts.ignoring) ? [] : [floor],
+    restrictions: drops ? [] : [floor],
     subtypeRestrictions: [],
+    dropped: drops ? [floor] : [],
   };
 }
 
