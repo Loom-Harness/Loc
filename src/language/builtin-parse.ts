@@ -106,7 +106,7 @@ function parseLibrary(): BoundedContext {
 const callsParse = new WeakMap<BoundedContext, boolean>();
 
 /** Does `ctx` call a parse method, and so see the built-in declarations? */
-export function usesParse(ctx: BoundedContext): boolean {
+function usesParse(ctx: BoundedContext): boolean {
   let v = callsParse.get(ctx);
   if (v === undefined) {
     v = callsParseMethod(ctx);

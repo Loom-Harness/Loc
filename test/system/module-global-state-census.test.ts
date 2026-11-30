@@ -191,6 +191,14 @@ const PINNED: Record<string, Pin> = {
     discipline: "monotonic-counter",
     reason: "Gives every call a fresh document URI; only ever incremented.",
   },
+  "src/language/builtin-parse.ts:callsParse": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by the BoundedContext node; a re-parse produces a fresh node.",
+  },
+  "src/language/builtin-parse.ts:library": {
+    discipline: "build-once-cache",
+    reason: "The built-in parse declarations, built once from constants; consumers only read.",
+  },
   "src/language/stdlib.ts:cached": {
     discipline: "build-once-cache",
     reason: "Parsed stdlib decls, built once; consumers only read.",
