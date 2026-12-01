@@ -358,6 +358,24 @@ takes the aggregate's mask when it is read (`declaredResponseFor`), so the
 masked field stays nullable on the response. A hand-declared record of the
 same name wins over the spliced one.
 
+### What an operation handler answers
+
+`scaffoldHandlers` writes one handler per public operation, and the handler
+answers what the operation answers, so the route reads like the derived one:
+
+| the operation returns | the handler |
+|---|---|
+| nothing | calls it (`o.cancel()`), `204` |
+| a value (`int`, `string`, `this`, …) | `let r = o.bump(…)  return r`, declared with the operation's own type: `200 <value>` |
+| one success variant and its `error`s (`T or E`) | `let r = o.settle()  match r { … }`, each variant returned from its own arm |
+| a union with no `error` variant, or with several success variants | no handler: the derived operation route serves it |
+
+An operation whose `requires` / `when` gate holds an `exists` quantifier has no
+handler either: only its own route evaluates that gate. A handler name an
+authored declaration already holds (a `command ShipOrder` beside the scaffolded
+`ShipOrder`) is the author's, and `scaffoldApi` leaves the route to the derived
+surface; a route the api's author wrote also owns its slot.
+
 ### Composability
 
 Unfolding one level on `with scaffold(subdomains: [Sales])` reveals one

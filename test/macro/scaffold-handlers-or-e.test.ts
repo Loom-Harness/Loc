@@ -21,7 +21,7 @@ const SOURCE = readFileSync("test/fixtures/corpus/scaffold-handlers-or-e.ddd", "
 
 const WITH_PLAIN_OPS = SOURCE.replace(
   "        operation close(): Order or Unsettled {",
-  "        operation bump() { paid := paid + 1 }\n        operation tally(): int or string { return paid }\n        operation close(): Order or Unsettled {",
+  "        operation bump() { paid := paid + 1 }\n        operation total(): int { return paid }\n        operation tally(): int or string { return paid }\n        operation close(): Order or Unsettled {",
 );
 
 async function handler(src: string, name: string): Promise<string> {
@@ -57,13 +57,26 @@ describe("scaffoldHandlers over an operation answering `T or E`", () => {
     expect(lspCodes(diagnostics)).toEqual([]);
   });
 
-  it("keeps the bare call for an operation without an error variant", async () => {
+  it("keeps the bare call for an operation without a result", async () => {
     const bump = squash(await handler(WITH_PLAIN_OPS, "BumpOrder"));
     expect(bump).toContain("o.bump()");
     expect(bump).not.toContain("match");
-    const tally = squash(await handler(WITH_PLAIN_OPS, "TallyOrder"));
-    expect(tally).toContain("o.tally()");
-    expect(tally).not.toContain("match");
-    expect(tally).not.toContain(": int or string");
+  });
+
+  it("returns an operation's value result", async () => {
+    const total = squash(await handler(WITH_PLAIN_OPS, "TotalOrder"));
+    expect(total).toContain("commandHandler TotalOrder(cmd: TotalOrderCommand): int");
+    expect(total).toContain("let r = o.total()");
+    expect(total).toContain("return r");
+    expect(total).not.toContain("match");
+  });
+
+  it("leaves an operation answering a union with no error variant to the derived route", async () => {
+    const { model } = await parseString(WITH_PLAIN_OPS, { validate: false });
+    const names = [...AstUtils.streamAllContents(model)]
+      .filter(isCommandHandler)
+      .map((c) => c.name);
+    expect(names).toContain("TotalOrder");
+    expect(names).not.toContain("TallyOrder");
   });
 });
