@@ -49,7 +49,7 @@ import {
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { assertLoomModelVerifies } from "../ir/verify/verify-ir.js";
 import type { Model } from "../language/generated/ast.js";
-import { factsFor } from "../platform/metadata.js";
+import { descriptorFor, factsFor } from "../platform/metadata.js";
 import { platformFor } from "../platform/registry.js";
 import { hasAdapters, resolveLayout, resolveStyle } from "../platform/resolve-adapters.js";
 import { AUTH_BASE_PATH } from "../util/api-base.js";
@@ -380,8 +380,9 @@ function emitSystem(
 
   for (const d of sys.deployables) {
     const contexts = collectContextsFor(d, modulesByName);
-    // The reference wire contract of every deployable that hosts contexts.
-    if (contexts.length > 0 && d.gathers === undefined) {
+    // The reference wire contract of every backend deployable that hosts
+    // contexts (a frontend inherits its backend's modules but serves no api).
+    if (contexts.length > 0 && d.gathers === undefined && descriptorFor(d.platform).needsDb) {
       out.set(openApiPath(serviceSlug(d.name)), renderOpenApi(sys, d, contexts));
     }
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);

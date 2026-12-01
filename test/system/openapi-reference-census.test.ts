@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 
 // ---------------------------------------------------------------------------
 // The reference OpenAPI document (`src/system/openapi.ts`) renders plan facts;
@@ -61,13 +62,17 @@ const BANNED_CALLS = new Set([
 
 const BANNED_READS = new Set(["requires", "structuralErrorStatuses", "errorStatusOverrides"]);
 
+let scanned = 0;
+
 /** Every banned call and property read in `source`, as `line: text`. */
 function rederivations(source: string): string[] {
   const sf = ts.createSourceFile("openapi.ts", source, ts.ScriptTarget.Latest, true);
   const out: string[] = [];
   const at = (n: ts.Node, what: string) =>
     out.push(`${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}: ${what}`);
+  let calls = 0;
   const visit = (n: ts.Node): void => {
+    if (ts.isCallExpression(n)) calls++;
     if (ts.isCallExpression(n)) {
       const callee = n.expression;
       const name = ts.isIdentifier(callee)
@@ -83,12 +88,14 @@ function rederivations(source: string): string[] {
     ts.forEachChild(n, visit);
   };
   visit(sf);
+  scanned = calls;
   return out;
 }
 
 describe("the reference OpenAPI renderer reads plan facts, never re-derives them", () => {
   it("has no banned call or read", () => {
     expect(rederivations(fs.readFileSync(RENDERER, "utf8"))).toEqual([]);
+    expectReach("calls in the renderer", scanned, 200);
   });
 
   it("catches each kind of re-derivation (the detector reaches what it names)", () => {

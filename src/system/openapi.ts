@@ -114,7 +114,6 @@ type Schema = Record<string, unknown>;
 const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
 
 const INT32 = { minimum: -2147483648, maximum: 2147483647 };
-const SAFE_LONG = { minimum: -9007199254740991, maximum: 9007199254740991 };
 const UUID_PATTERN =
   "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
 const UUID: Schema = { type: "string", format: "uuid", pattern: UUID_PATTERN };
@@ -209,7 +208,9 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
         ? { type: "integer", format: "int32" }
         : { type: "integer", format: "int32", ...INT32 };
     case "long":
-      return response ? { type: "integer" } : { type: "integer", ...SAFE_LONG };
+      // The safe-integer ceiling is enforced, never published: a published
+      // bound would make the contract narrower than the int64 backends'.
+      return { type: "integer" };
     case "decimal":
       return { type: "number" };
     case "money":
