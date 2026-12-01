@@ -1106,7 +1106,7 @@ workflow transferCredit transactional(serializable) {
 }
 ```
 
-The isolation level is threaded into each backend's native transaction API.
+The isolation level is threaded into each backend's native transaction API, for every transaction the workflow opens — its command `create`s and its reactions alike.
 
 ::: tabs backend
 == node

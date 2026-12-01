@@ -11,7 +11,10 @@
 // `transactional` is refused (`loom.workflow-implicit-transaction`).
 //
 // The isolation level is the workflow's own `transactional(<level>)`, else
-// its context's state dataSource `isolationLevel:`.
+// its context's state dataSource `isolationLevel:`.  It is the level of EVERY
+// transaction a `transactional` workflow opens: its command `create`s and its
+// reactions alike.  A workflow without `transactional` pins no level anywhere;
+// its transactions run at the connection default.
 //
 // A reaction — an `on` reactor or an event-triggered `create` — always runs in
 // one transaction, however the event arrived: a failed reaction leaves none of
@@ -102,7 +105,9 @@ export interface BodyIsolation {
  *  - a workflow's command `create` holds one exactly when the workflow is
  *    `transactional`; its level is the workflow's own `transactional(<level>)`,
  *    else its owning context's state dataSource `isolationLevel:`;
- *  - a reaction always holds one, at the connection default;
+ *  - a reaction always holds one; it runs at the workflow's level when the
+ *    workflow is `transactional` (the same level as its command `create`),
+ *    else at the connection default;
  *  - a command handler always holds one (D-HANDLER-TX), at the connection
  *    default; a query handler writes nothing and holds none.
  *
@@ -118,11 +123,12 @@ export function bodyIsolation(
     case "workflow": {
       const wf = scope.wf;
       if (!workflowRunsInTransaction(wf, ctx)) return { holdsTransaction: false };
-      const level = sys && ctx ? resolveWorkflowIsolation(wf, ctx, sys) : wf.isolation;
-      return level === undefined ? { holdsTransaction: true } : { holdsTransaction: true, level };
+      return heldAt(workflowLevel(wf, ctx, sys));
     }
-    case "reaction":
-      return { holdsTransaction: true };
+    case "reaction": {
+      const wf = scope.wf;
+      return heldAt(workflowRunsInTransaction(wf, ctx) ? workflowLevel(wf, ctx, sys) : undefined);
+    }
     case "command-handler":
       return { holdsTransaction: true };
     case "query-handler":
@@ -132,6 +138,19 @@ export function bodyIsolation(
       return never;
     }
   }
+}
+
+/** The level a `transactional` workflow pins on every transaction it opens. */
+function workflowLevel(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR | undefined,
+  sys: SystemIR | undefined,
+): IsolationLevel | undefined {
+  return sys && ctx ? resolveWorkflowIsolation(wf, ctx, sys) : wf.isolation;
+}
+
+function heldAt(level: IsolationLevel | undefined): BodyIsolation {
+  return level === undefined ? { holdsTransaction: true } : { holdsTransaction: true, level };
 }
 
 /** True when the workflow's command body runs in a transaction AND emits a
