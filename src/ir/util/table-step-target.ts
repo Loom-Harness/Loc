@@ -60,12 +60,3 @@ export function resolveTableStepTarget<C extends BoundedContextIR>(
   }
   return { ok: true, target: found[0]! };
 }
-
-/** The context the step's OLD side lived in: the named one on the move form,
- *  the target's own on a rename in place. */
-export function tableStepFromContext(
-  step: Pick<TableRenameIntentIR, "fromContext">,
-  target: TableStepTarget<BoundedContextIR>,
-): string {
-  return step.fromContext ?? target.ctx.name;
-}
