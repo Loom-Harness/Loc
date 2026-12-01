@@ -166,6 +166,11 @@ async function main() {
   await expectStatus(AU, "null tenancy claim → 401", call("NULL_TENANT", "GET", "/api/invoices"), 401);
   await expectStatus(AU, "malformed credential → 400 or 401", call("MALFORMED", "GET", "/api/invoices"), [400, 401]);
 
+  // ── x-org-context: a header-selected operating scope must not escape the tenant
+  const OC = "tenancy: operating scope (x-org-context) cannot leave the caller's tenant";
+  const oc = await call("B", "GET", "/api/invoices", undefined, { "x-org-context": "acme" });
+  rec(OC, "B with x-org-context: acme sees none of A's invoices (403 or empty)", oc.status === 403 || (oc.status === 200 && oc.json?.total === 0), `status ${oc.status} body ${oc.text.slice(0, 160)}`);
+
   await reset();
   a = await seedA();
   // ── Wire: problem details on refusals ─────────────────────────────────────
@@ -181,6 +186,6 @@ async function main() {
   process.exit(failed.length ? 1 : 0);
 }
 main().catch((e) => {
-  console.error("HARNESS ERROR:", e.message);
+  console.error("HARNESS ERROR:", e.message, e.cause, e.stack);
   process.exit(2);
 });
