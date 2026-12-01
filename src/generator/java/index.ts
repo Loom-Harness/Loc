@@ -282,7 +282,17 @@ import {
   renderWorkflowStateRepository,
   workflowStateClass,
 } from "./emit/workflow-state.js";
-import { emitExplicitHandlers, emitExplicitRouteController } from "./explicit-handlers-emit.js";
+import {
+  contextsHoldSteps,
+  renderJavaTxSavepoint,
+  renderJavaWorkflowSteps,
+} from "./emit/workflow-steps.js";
+import {
+  emitExplicitHandlers,
+  emitExplicitRouteController,
+  sentHandlerNames,
+  sentRecordResolver,
+} from "./explicit-handlers-emit.js";
 import { collectMangledNames, mangledEnumNames } from "./java-ident.js";
 import { JavaOutputMap } from "./java-output.js";
 import { basePackageFor, javaPackageSegment, mainSourcePath } from "./naming.js";
@@ -598,8 +608,14 @@ function emitProjectFromContexts(
         .map((a): readonly [string, string] => [routeSegmentFor(a.name), a.name]),
       contexts.some((c) => anyRouteReadsIfMatch(c.aggregates)),
       aggregateRouteTypes(contexts),
+      // A failure inside a named workflow step answers with the step's name.
+      contextsHoldSteps(contexts, true),
     ),
   );
+  // The transaction frames of a workflow `send` / `step`.
+  if (contextsHoldSteps(contexts)) {
+    place("WorkflowSteps.java", "config", renderJavaWorkflowSteps(basePkg));
+  }
   // F18 — a wrong verb on a static sub-path (`DELETE /api/customers/by_email`)
   // is swallowed by the sibling `{id}` route and answered 422 by its converter.
   // The guard runs before handler mapping and answers the honest 405 + `Allow`.
@@ -953,6 +969,7 @@ function emitProjectFromContexts(
         repoPkgOf: (a) => pkgFor("repository-interface", a),
         domainServicePkg: pkgFor("domain-service"),
         voRequestPkgOf: (vo) => voRequestPkg.get(vo) ?? null,
+        sentRecord: sentRecordResolver(contexts),
       },
       authRequired,
       system?.sys,
@@ -996,8 +1013,14 @@ function emitProjectFromContexts(
       pkgFor("domain-service"),
       (a) => pkgFor("service", a),
       system ? { deployable: system.deployable, sys: system.sys } : undefined,
+      sentHandlerNames(contexts),
     )) {
       place(f.name, "workflow-service", f.content);
+      // A handler a send reaches that answers an expected failure rolls back
+      // through the savepoint helper.
+      if (f.content.includes("TxSavepoint.")) {
+        place("TxSavepoint.java", "config", renderJavaTxSavepoint(basePkg));
+      }
     }
     // Saga-state persistence (workflow-debt-backend-parity.md, Java saga slice
     // 1): a correlation-bearing workflow gets a JPA `@Entity` bound to the
@@ -1118,6 +1141,7 @@ function emitProjectFromContexts(
         sys: system?.sys,
         localDurableEvents: standaloneOutbox ? localDurable : undefined,
         resources: { classes: resourceEmission.classes, pkg: pkgFor("resource-client") },
+        sentRecord: sentRecordResolver(contexts),
       },
       dispatcherOpFragments,
     );

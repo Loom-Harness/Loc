@@ -828,17 +828,6 @@ function refuse(
         use,
       );
       return;
-    case "workflow-send-unrendered":
-      refused(
-        diags,
-        diagMessage("loom.target-unsupported#workflow-send-unrendered", {
-          what: use.what,
-          dName,
-          target: t,
-        }),
-        use,
-      );
-      return;
     case "save-precondition-unrendered":
       refused(
         diags,

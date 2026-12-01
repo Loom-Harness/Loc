@@ -59,7 +59,6 @@ export type TargetRefusalSlug =
   | "feature-composition-broken"
   | "feature-composition-unwitnessed"
   | "reference-admission-unrealized"
-  | "workflow-send-unrendered"
   | "save-precondition-unrendered";
 
 /** A target's verdict on one construct × position. */
@@ -745,8 +744,8 @@ const METHOD_BODY_ROWS: Pick<
 /** The table for a static-bundle backend: it renders no ui framework. */
 const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerdict>> = {
   "stmt:requires@event-sourced-create": ES_CREATE_REQUIRES_REFUSED,
-  // Node and .NET override this row; the other backends of this table render no step or send yet.
-  "stmt:send@workflow-body": refused("workflow-send-unrendered"),
+  // Every backend of this table dispatches a sent record to its handler and commits each step.
+  "stmt:send@workflow-body": SUPPORTED,
   // No persistence adapter renders the guarded UPDATE / DELETE yet.
   "member:precondition@save": refused("save-precondition-unrendered"),
   "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),
@@ -763,8 +762,6 @@ const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerd
 const NODE_BACKEND: TargetCapabilityTable = {
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
-    // The workflow emitter dispatches a sent record and commits each step.
-    "stmt:send@workflow-body": SUPPORTED,
     // Both persistence adapters guard the UPDATE / DELETE of a relational or
     // embedded row; a document or event-stream aggregate stays refused through
     // `member:precondition@unrendered-shape`.
@@ -779,8 +776,6 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
   backendScopes: ["names:csharp-members"],
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
-    // The workflow emitter dispatches a sent record through Mediator and commits each step.
-    "stmt:send@workflow-body": SUPPORTED,
     // The event save and the dispatcher's outbox write are two `SaveChangesAsync`.
     "publish:event-sourced@broker-channel": refused("feature-composition-broken"),
   },
@@ -886,8 +881,8 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
     },
     backend: {
       "stmt:requires@event-sourced-create": SUPPORTED,
-      // No workflow pipeline renders a step or a send to the command bus yet.
-      "stmt:send@workflow-body": refused("workflow-send-unrendered"),
+      // The workflow pipeline dispatches a sent record through the context's bus and commits each step.
+      "stmt:send@workflow-body": SUPPORTED,
       // No Ecto repository renders the guarded UPDATE / DELETE yet.
       "member:precondition@save": refused("save-precondition-unrendered"),
       "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),

@@ -5,8 +5,13 @@ import { type ByIdCacheReads, renderEvictPipe } from "./vanilla/by-id-cache-emit
 // Shared by the saga-row handler (`dispatch-emit.ts`) and the event-sourced
 // handler (`vanilla/workflow-eventsourced-emit.ts`).
 
-import type { SaveEntry } from "../../ir/plan/index.js";
-import type { EnrichedBoundedContextIR, ExprIR, WorkflowStmtIR } from "../../ir/types/loom-ir.js";
+import { bodyIsolation, type SaveEntry, sendPrincipal } from "../../ir/plan/index.js";
+import type {
+  EnrichedBoundedContextIR,
+  ExprIR,
+  WorkflowIR,
+  WorkflowStmtIR,
+} from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { workflowBodyUsesOwnState } from "../../ir/util/workflow-own-state.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -29,6 +34,11 @@ import {
   stagedInits,
   tupleBind,
 } from "./vanilla/workflow-execution-emit.js";
+import {
+  bodySteps,
+  type ElixirStepRendering,
+  type SentRecordResolver,
+} from "./vanilla/workflow-steps.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -71,6 +81,29 @@ export function renderReactorBody(
   };
 }
 
+/** The step rendering of a reaction body that holds a `send` or `step`; undefined
+ *  for one that holds none.  A reaction runs in one transaction with its saga
+ *  row, so every step joins it, and it sends as the system principal
+ *  (`sendPrincipal`), which `bindsUser` says the body has bound. */
+export function reactorSteps(
+  appModule: string,
+  wf: WorkflowIR,
+  statements: readonly WorkflowStmtIR[],
+  records: SentRecordResolver | undefined,
+  bindsUser: boolean,
+): ElixirStepRendering | undefined {
+  const plan = bodySteps(wf, statements, bodyIsolation({ kind: "reaction", wf }).holdsTransaction);
+  return (
+    plan && {
+      workflow: wf.name,
+      appModule,
+      plan: plan.plan,
+      records: records ?? (() => undefined),
+      bindsUser: bindsUser && sendPrincipal({ reaction: true }) === "system",
+    }
+  );
+}
+
 /** The reactor flavour of the Elixir workflow target: the command target's
  *  chain, with the leaves a reactor spells differently.  A reactor has no
  *  request principal (reads take no actor, a create takes the ungated seam),
@@ -84,8 +117,10 @@ export function reactorTarget(
   channels?: ElixirChannelsCfg,
   plan: ElixirSavePlan = NO_SAVE_PLAN,
   cached: ByIdCacheReads = new Map(),
+  /** How the body's `send` and `step` render; absent on a body that holds none. */
+  steps?: ElixirStepRendering,
 ): WorkflowPipelineTarget {
-  const base = elixirWorkflowTarget(contextModule, renderCtx, ctx, plan);
+  const base = elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, steps);
   const expr = (e: ExprIR): string => renderExpr(e, renderCtx);
   const fieldsOf = (fields: readonly { name: string; value: ExprIR }[]): string =>
     fields.map((f) => `${N.prop(f.name)}: ${expr(f.value)}`).join(", ");

@@ -65,6 +65,14 @@ import { resourceImportLines } from "./resource-clients.js";
 import { pySaveRenderer } from "./stamp-call.js";
 import { pyStateZero } from "./state-zero.js";
 import { esFns, esWorkflowFoldBlock } from "./workflow-eventsourced-emit.js";
+import {
+  bodySteps,
+  localSendImports,
+  runUndosLine,
+  type SentRecordResolver,
+  sendsNeedUser,
+  undoListDecl,
+} from "./workflow-steps-emit.js";
 import { pyWorkflowStmtTarget } from "./workflows-builder.js";
 
 // ---------------------------------------------------------------------------
@@ -201,6 +209,8 @@ export function buildPyDispatchFile(
    *  its folds and state-based workflow handlers claim in the consumer inbox.
    *  Absent → the context hosts a durable channel with an outbox tier. */
   receivesDurable?: boolean,
+  /** The request a workflow `send` constructs, per sent record. */
+  sentRecord?: SentRecordResolver,
 ): string | null {
   const subs = dispatchSubscriptionsOf(ctx);
   // Durable tier: events on a `retention: log | work` channel route
@@ -366,6 +376,7 @@ export function buildPyDispatchFile(
         reactionBoundary(wf, durable).claimsInbox
           ? workflowConsumerKey(sys, ctx, sub, subs)
           : undefined,
+        sentRecord,
       ),
       "",
     );
@@ -780,10 +791,27 @@ export function zeroFor(
 function bindSystemPrincipal(
   statements: WorkflowStmtIR[],
   ctx: EnrichedBoundedContextIR,
+  /** The body sends a record whose handler reads the caller: a reaction's
+   *  sends run as the system principal (`sendPrincipal`). */
+  sendsAsSystem = false,
 ): string[] {
-  return reactorNeedsPrincipal(statements, ctx)
+  return reactorNeedsPrincipal(statements, ctx) || sendsAsSystem
     ? [`    current_user = ${PY.system_principal}()`]
     : [];
+}
+
+/** A reactor body's `try` frame: the undos of the steps that have committed run
+ *  newest first when a later statement fails.  Lines from `from` on move inside
+ *  it; the failure continues once the undos have run. */
+function undoFrame(out: string[], from: number, workflow: string): void {
+  const body = out.splice(from);
+  out.push(
+    "    try:",
+    ...body.map((l) => (l === "" ? l : `    ${l}`)),
+    "    except Exception:",
+    runUndosLine(workflow, "        "),
+    "        raise",
+  );
 }
 
 function handlerFn(
@@ -810,6 +838,7 @@ function handlerFn(
    *  events (`workflowConsumerKey`), in the session's transaction, before its
    *  body. */
   consumerKey?: string,
+  sentRecord?: SentRecordResolver,
 ): string {
   if (wf.correlationField && wf.eventSourced) {
     return esHandlerFn(
@@ -825,8 +854,13 @@ function handlerFn(
       ctx,
       opFragments,
       consumerKey,
+      sentRecord,
     );
   }
+  const records: SentRecordResolver = sentRecord ?? (() => undefined);
+  // A reaction's own transaction is the request's: every step it holds
+  // commits on a session of its own.
+  const steps = bodySteps(wf, statements, false);
   const param = DOMAIN_NAMES.python.binding(sub.param);
   // A reactor is a per-dispatch boundary: run it in a child execution-context
   // frame (fresh scope_id, parent_id ← the dispatching request's scope) so its
@@ -836,9 +870,14 @@ function handlerFn(
     `async def ${fn}(`,
     `    session: AsyncSession, events: "InProcessDispatcher", ${param}: ${sub.event}`,
     ") -> None:",
-    ...bindSystemPrincipal(statements, ctx),
+    ...bindSystemPrincipal(statements, ctx, sendsNeedUser(statements, records)),
   ];
   if (consumerKey !== undefined) out.push(...pyClaimLines(consumerKey));
+  // The handlers import this module, so a body that sends reaches the bus
+  // through imports of its own.
+  if (steps) out.push(...localSendImports([steps], records, "    "));
+  if (steps?.hasUndo) out.push(undoListDecl("    "));
+  const bodyStart = out.length;
   const persisted = !!wf.correlationField;
   // Persisted handlers render `this.<stateField>` against the tracked row.
   const rctx = persisted ? { thisName: "state" } : { thisName: "self" };
@@ -883,12 +922,28 @@ function handlerFn(
   const saveLines = pySaveRenderer(statements, aggregates);
   const stmtChunks = renderWorkflowStmtChunks(
     statements,
-    pyWorkflowStmtTarget(rctx, ctx, liveLetNames(statements, saves), saveLines),
+    pyWorkflowStmtTarget(
+      rctx,
+      ctx,
+      liveLetNames(statements, saves),
+      saveLines,
+      undefined,
+      steps && {
+        workflow: wf.name,
+        plan: steps.plan,
+        inLoop: steps.inLoop,
+        records,
+        spelling: "local",
+        bodySession: "session",
+      },
+    ),
     "    ",
   );
   out.push(...stmtChunks.flat());
   if (opFragments) {
-    const chunkTexts = stmtChunks.map((ls) => ls.join("\n"));
+    const chunkTexts = stmtChunks.map((ls) =>
+      ls.map((l) => (steps?.hasUndo ? `    ${l}` : l)).join("\n"),
+    );
     if (chunkTexts.length > 0) {
       opFragments.push({
         fragmentText: chunkTexts.join("\n"),
@@ -910,6 +965,7 @@ function handlerFn(
     );
   }
   if (out[out.length - 1] === ") -> None:") out.push("    return None");
+  if (steps?.hasUndo) undoFrame(out, bodyStart, wf.name);
   return out.join("\n");
 }
 
@@ -936,7 +992,10 @@ function esHandlerFn(
   /** The handler's consumer-inbox key when it claims: the claim and the
    *  stream append share the session's transaction. */
   consumerKey?: string,
+  sentRecord?: SentRecordResolver,
 ): string {
+  const records: SentRecordResolver = sentRecord ?? (() => undefined);
+  const steps = bodySteps(wf, statements, false);
   const param = DOMAIN_NAMES.python.binding(sub.param);
   const corr = wf.correlationField as string;
   const fns = esFns(wf);
@@ -952,7 +1011,21 @@ function esHandlerFn(
   const saveLines = pySaveRenderer(statements, aggregates);
   const stmtChunks = renderWorkflowStmtChunks(
     statements,
-    pyWorkflowStmtTarget(rctx, ctx, liveLetNames(statements, saves), saveLines),
+    pyWorkflowStmtTarget(
+      rctx,
+      ctx,
+      liveLetNames(statements, saves),
+      saveLines,
+      undefined,
+      steps && {
+        workflow: wf.name,
+        plan: steps.plan,
+        inLoop: steps.inLoop,
+        records,
+        spelling: "local",
+        bodySession: "session",
+      },
+    ),
     "    ",
   );
   const bodyLines = stmtChunks.flat();
@@ -967,10 +1040,13 @@ function esHandlerFn(
     `async def ${fn}(`,
     `    session: AsyncSession, events: "InProcessDispatcher", ${param}: ${sub.event}`,
     ") -> None:",
-    ...bindSystemPrincipal(statements, ctx),
+    ...bindSystemPrincipal(statements, ctx, sendsNeedUser(statements, records)),
     ...(consumerKey !== undefined ? pyClaimLines(consumerKey) : []),
-    `    __key = str(${keyExpr})`,
+    ...(steps ? localSendImports([steps], records, "    ") : []),
+    ...(steps?.hasUndo ? [undoListDecl("    ")] : []),
   ];
+  const bodyStart = out.length;
+  out.push(`    __key = str(${keyExpr})`);
   // `__events` is needed by an `on` reactor's empty-stream check (always), a
   // guarded starter's stream-exists check (always), and the fold (only when the
   // body reads state) — skip the load otherwise.
@@ -1003,7 +1079,9 @@ function esHandlerFn(
   if (hasEmit) out.push("    workflow_events: list[DomainEvent] = []");
   out.push(...bodyLines);
   if (opFragments) {
-    const chunkTexts = stmtChunks.map((ls) => ls.join("\n"));
+    const chunkTexts = stmtChunks.map((ls) =>
+      ls.map((l) => (steps?.hasUndo ? `    ${l}` : l)).join("\n"),
+    );
     if (chunkTexts.length > 0) {
       opFragments.push({
         fragmentText: chunkTexts.join("\n"),
@@ -1024,6 +1102,7 @@ function esHandlerFn(
         : "        await events.dispatch(ev)",
     );
   }
+  if (steps?.hasUndo) undoFrame(out, bodyStart, wf.name);
   return out.join("\n");
 }
 

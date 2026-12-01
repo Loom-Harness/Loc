@@ -118,6 +118,18 @@ import {
   javaInstancesReadMethod,
 } from "./workflow-instances.js";
 import { setterName, workflowStateClass } from "./workflow-state.js";
+import {
+  type BodySteps,
+  bodySteps,
+  type JavaStepRendering,
+  javaStepLeaves,
+  type SentRecordResolver,
+  STEPS_CLASS,
+  STEPS_FIELD,
+  stepDependencies,
+  UNDO_ENTRY,
+  UNDO_LIST,
+} from "./workflow-steps.js";
 
 const VALID = javaRef("jakarta.validation", "Valid");
 const NOT_NULL = javaRef("jakarta.validation.constraints", "NotNull");
@@ -226,6 +238,8 @@ export interface WorkflowCtx {
    *  here (domain-services.md rev. 4).  Optional; absent ⇒ no reading
    *  service is injected (pure-only / legacy callers). */
   domainServicePkg?: string;
+  /** The request a workflow `send` constructs, per sent record. */
+  sentRecord?: SentRecordResolver;
 }
 
 const baseRenderCtx = { thisName: "this" };
@@ -361,7 +375,11 @@ export function javaWorkflowStmtTarget(
   /** The generated `auth` package — set when a save may publish a
    *  tenant-scoped stream's events (see `javaPublishDrained`). */
   authPkg?: string,
+  /** How the body's `send` and `step` render; absent on a body that holds none. */
+  steps?: JavaStepRendering,
 ): WorkflowStmtTarget {
+  // The `T or E` results a send bound: they are the handler's wire union.
+  const sentUnions = new Set<string>();
   // The Java local a body binding (`let` / repo / factory / for-each / if-let
   // name) is declared under: the keyword-escaped `.ddd` spelling (`jid` —
   // `let new` → `new_`, the spelling `renderRef` reads it back under), unless
@@ -382,6 +400,7 @@ export function javaWorkflowStmtTarget(
       : []),
   ];
   return {
+    ...(steps ? javaStepLeaves(steps, (e) => renderJavaExpr(e, renderCtx), sentUnions, bound) : {}),
     indentUnit: "    ",
     precondition: (s, indent) => {
       return [
@@ -680,13 +699,16 @@ export function javaWorkflowStmtTarget(
         return out;
       }
       const variants = s.subjectType?.kind === "union" ? s.subjectType.variants : [];
+      // A send's `T or E` result is the handler's wire union: its carriers are
+      // the `<Union>Response_<Tag>` records of the handlers' package.
+      const sentUnion = s.subject.kind === "ref" && sentUnions.has(s.subject.name);
       const unionName = unionInstanceName(variants);
       const shift = (ls: readonly string[]) => ls.map((l) => (l.length > 0 ? `    ${l}` : l));
       const caseInner = `${indent}        `;
       const out = [`${indent}switch (${subject}) {`];
       s.arms.forEach((arm, i) => {
-        const carrierName = `${unionName}_${variantTag(arm.varType)}`;
-        const carrierPkg = renderCtx.unionPkgOf?.(unionName);
+        const carrierName = `${unionName}${sentUnion ? "Response" : ""}_${variantTag(arm.varType)}`;
+        const carrierPkg = sentUnion ? undefined : renderCtx.unionPkgOf?.(unionName);
         const carrier = carrierPkg ? javaRef(carrierPkg, carrierName) : carrierName;
         const scalar = isScalarVariant(arm.varType);
         const binder =
@@ -1085,6 +1107,9 @@ export function renderJavaWorkflows(
       : [];
   const isSaga = new Set(sagaWorkflows.map((w) => w.name));
   const methods: string[] = [];
+  // The step plans of the command bodies that send or step.
+  const stepPlans: BodySteps[] = [];
+  const noRecords: SentRecordResolver = () => undefined;
   // Any command workflow publishes (M-T4.3 item 6) ⇒ the service injects
   // Spring's `ApplicationEventPublisher`.
   let anyPublishes = false;
@@ -1240,6 +1265,12 @@ export function renderJavaWorkflows(
     const publishes = workflowPublishes(wf);
     if (publishes) anyPublishes = true;
     const wfEmits = workflowEmits(wf.statements).length > 0;
+    const steps = bodySteps(
+      wf,
+      wf.statements,
+      bodyIsolation({ kind: "workflow", wf }, ctx, sys).holdsTransaction,
+    );
+    if (steps) stepPlans.push(steps);
     const bodyChunks = renderWorkflowStmtChunks(
       wf.statements,
       javaWorkflowStmtTarget(
@@ -1251,6 +1282,11 @@ export function renderJavaWorkflows(
         publishes ? WORKFLOW_PUBLISHER : undefined,
         writeScopeContext(wf.statements, ctx),
         authed ? `${wctx.basePkg}.auth` : undefined,
+        steps && {
+          workflow: wf.name,
+          plan: steps.plan,
+          records: wctx.sentRecord ?? noRecords,
+        },
       ),
       "            ",
       wf.savesAtExit,
@@ -1368,6 +1404,11 @@ export function renderJavaWorkflows(
           ]
         : []),
       `    public ${resultJava} ${DOMAIN_NAMES.java.stem(wf.name)}(${wf.params.length > 0 ? `${reqType} request` : ""}) {`,
+      // The undos of the steps that have committed, run newest first when a
+      // later statement fails.
+      ...(steps?.hasUndo
+        ? [`        var ${UNDO_LIST} = new java.util.ArrayList<${UNDO_ENTRY}>();`]
+        : []),
       // A workflow is a per-dispatch boundary: run it in a child execution frame
       // (fresh scope_id, parent_id ← the request's root scope) so its audit /
       // provenance rows record their call-structure position.
@@ -1428,6 +1469,9 @@ export function renderJavaWorkflows(
       // the exception is re-thrown unchanged, leaving the @ControllerAdvice
       // status mapping exactly as it was.
       `        } catch (RuntimeException __e) {`,
+      ...(steps?.hasUndo
+        ? [`            ${STEPS_FIELD}.runUndos(${JSON.stringify(wf.name)}, ${UNDO_LIST});`]
+        : []),
       `            CatalogLog.event(${javaLogEvent("workflowFailed")}, "workflow", ${JSON.stringify(wf.name)}, "error", String.valueOf(__e.getMessage()));`,
       `            throw __e;`,
       `        }`,
@@ -1584,12 +1628,14 @@ export function renderJavaWorkflows(
   // `lowerFirst(service)` — the SAME var the `domain-service` call arm renders
   // an instance call against (`registration.isEmailAvailable(...)`).
   const readingServices = [...readingSvcs].sort();
+  const stepDeps = stepDependencies(stepPlans, wctx.sentRecord ?? noRecords);
   const ctorParams = [
     ...(anyPublishes ? [`${APP_EVENT_PUBLISHER} ${WORKFLOW_PUBLISHER}`] : []),
     ...repoFields.map((a) => `${a}Repository ${repoField(a)}`),
     ...sagaWorkflows.map((wf) => `${workflowStateClass(wf)}Repository ${stateRepoField(wf)}`),
     ...readingServices.map((s) => `${s} ${DOMAIN_NAMES.java.stem(s)}`),
     ...(anyUser ? [`CurrentUserAccessor currentUserAccessor`] : []),
+    ...stepDeps.map((d) => `${d.type} ${d.field}`),
   ].join(", ");
   out.set(`${serviceName}.java`, {
     category: "service",
@@ -1615,6 +1661,7 @@ export function renderJavaWorkflows(
       ]),
       anyUser ? `import ${wctx.basePkg}.auth.CurrentUserAccessor;` : null,
       anyUser ? `import ${wctx.basePkg}.auth.User;` : null,
+      stepPlans.length > 0 ? `import ${wctx.basePkg}.config.${STEPS_CLASS};` : null,
       // The `.*` import covers BOTH resource-client classes and the typed
       // in-system api client, which share the resources package.  The
       // `resourceClasses.size` half is not sufficient on its own: an api-bound
@@ -1658,6 +1705,7 @@ export function renderJavaWorkflows(
       ),
       ...readingServices.map((s) => `    private final ${s} ${DOMAIN_NAMES.java.stem(s)};`),
       anyUser ? `    private final CurrentUserAccessor currentUserAccessor;` : null,
+      ...stepDeps.map((d) => `    private final ${d.type} ${d.field};`),
       ``,
       `    public ${serviceName}(${ctorParams}) {`,
       anyPublishes ? `        this.${WORKFLOW_PUBLISHER} = ${WORKFLOW_PUBLISHER};` : null,
@@ -1667,6 +1715,7 @@ export function renderJavaWorkflows(
         (s) => `        this.${DOMAIN_NAMES.java.stem(s)} = ${DOMAIN_NAMES.java.stem(s)};`,
       ),
       anyUser ? `        this.currentUserAccessor = currentUserAccessor;` : null,
+      ...stepDeps.map((d) => `        this.${d.field} = ${d.field};`),
       `    }`,
       ``,
       ...methods,

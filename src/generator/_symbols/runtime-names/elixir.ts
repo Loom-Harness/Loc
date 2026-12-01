@@ -98,6 +98,8 @@ export const ELIXIR_RUNTIME = {
   callerCredential: "caller_credential",
   /** The post-commit buffer a transactional scope opens. */
   postCommit: "post_commit",
+  /** The undos of the workflow steps a body has committed. */
+  stepUndos: "step_undos",
   /** The provenance trace buffer. */
   provTraces: "prov_traces",
   /** The id of the event a consumer is handling. */
