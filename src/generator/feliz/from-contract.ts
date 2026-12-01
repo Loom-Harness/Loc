@@ -1226,7 +1226,18 @@ function formLookupsOf(model: WalkerModel): FelizFormLookups {
     for (const e of home.enums) enumsByName.set(e.name, [...e.values]);
     for (const vo of home.valueObjects) vosByName.set(vo.name, vo.fields);
   }
-  return { enumsByName, idLabels: idLabelsFrom(walkerAggregatesOf(model).values()), vosByName };
+  return {
+    enumsByName,
+    idLabels: idLabelsFrom(walkerAggregatesOf(model).values()),
+    vosByName,
+    payloadFields: (name) => {
+      for (const home of model.homes) {
+        const fields = model.formSpecEnv(home).payloadFields(name);
+        if (fields) return fields;
+      }
+      return undefined;
+    },
+  };
 }
 
 /** The create forms a ui hosts, across ALL its pages (deduped by aggregate) —

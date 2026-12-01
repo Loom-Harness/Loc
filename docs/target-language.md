@@ -82,7 +82,7 @@ aggregate Stock with auditable, versioned {
 | --- | --- | --- |
 | `auditable`, `softDeletable`, `versioned`, `tenantOwned`, `tenantRegistry` | Prelude mixins: fields plus a stamp and a filter. | today |
 | `crudish`, `scaffoldHandlers`, `scaffoldApi`, `scaffold`, `scaffoldDashboard` | Macros that expand to plain `.ddd`; `unfold` prints the source. | today |
-| `shareable` | Emits a sibling `<Agg>Share` aggregate and a `SharedWithMe` policy function. | today |
+| `shareable` | Emits a sibling `<Agg>Share` aggregate and a `<Agg>SharedWithMe` policy function. | today |
 | `implements tenantMembership`, `implements accessRecord` | Per-tenant person record; access log for org switches. | coming |
 
 ### Persistence kinds

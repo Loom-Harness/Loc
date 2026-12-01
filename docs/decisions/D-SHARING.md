@@ -54,11 +54,12 @@ already renders.
    reference a row the caller cannot read: its id is returned, and a dereferenced
    read of the target yields nothing, like any read of an invisible row.
 
-5. **`shareable` is a capability marker whose declarations the macro layer
-   unfolds to plain Loom.** The prelude declares it member-less; `with shareable`
-   on aggregate `X` expands (`src/macros/stdlib/shareable/`) to an ordinary share aggregate (`XShare`), two policy
-   functions (`GranteeIsMe`, `SharedWithMe`) and two rules (grantees read the
-   shares addressed to them; `X` is readable where `SharedWithMe`) — `unfold` ejects editable source; nothing is hidden machinery.
+5. **`shareable` is a marker macro that emits plain Loom beside its host.**
+   `with shareable` on aggregate `X` tags `X` and emits (`src/macros/stdlib/shareable/`) an ordinary share aggregate (`XShare`), two policy
+   functions (`XGranteeIsMe`, `XSharedWithMe`) and two rules (grantees read the
+   shares addressed to them; `X` is readable where `XSharedWithMe`) — `unfold` ejects editable source; nothing is hidden machinery.
+   Every emitted name carries `X`, so two shareable aggregates never collide; the
+   grantee-kind enum `ShareGranteeKind` is a stdlib built-in.
    - Grantee is a **kind**, not an include-below flag, so every kind carries
      exactly the data it needs and new kinds slot in uniformly:
      `org` (that org), `subtree` (that org and every org below it), `user`.
@@ -103,8 +104,8 @@ context Catalog {
   aggregate Product with tenantOwned { name: string  category: Category id }
   aggregate Note with tenantOwned, auditable { body: string }
 
-  // what `with shareable` on Category unfolds to:
-  enum ShareGranteeKind { Org, Subtree, User }
+  // what `with shareable` on Category unfolds to (`ShareGranteeKind` is the
+  // stdlib's `enum ShareGranteeKind { Org, Subtree, User }`):
   aggregate CategoryShare with tenantOwned {
     category: Category id
     granteeKind: ShareGranteeKind
@@ -126,24 +127,24 @@ context Catalog {
   }
   event CategoryShared { share: CategoryShare id  category: Category id }
   event CategoryUnshared { share: CategoryShare id  category: Category id }
-  policy GranteeIsMe(s: CategoryShare): bool = !s.revoked && (
+  policy CategoryGranteeIsMe(s: CategoryShare): bool = !s.revoked && (
        (s.granteeKind == ShareGranteeKind.Org     && s.org == organizationContext.org)
     || (s.granteeKind == ShareGranteeKind.Subtree && organizationContext.ancestors.contains(s.org))
     || (s.granteeKind == ShareGranteeKind.User    && s.user == currentUser.id))
-  policy SharedWithMe(x: Category): bool =
-    exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && GranteeIsMe(s)
+  policy CategorySharedWithMe(x: Category): bool =
+    exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && CategoryGranteeIsMe(s)
   policy CategorySharing {
-    allow read on CategoryShare as s where GranteeIsMe(s)   // a grantee sees the shares addressed to it
-    allow read on Category as x where SharedWithMe(x)
+    allow read on CategoryShare as s where CategoryGranteeIsMe(s)   // a grantee sees the shares addressed to it
+    allow read on Category as x where CategorySharedWithMe(x)
     allow write on Category as x where
-      exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && s.write && GranteeIsMe(s)
+      exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && s.write && CategoryGranteeIsMe(s)
   }
 
   // authored:
   policy {
     allow share on Category when currentUser.role == "manager"
     allow read on Product as p where exists Category as c
-      where c.id == p.category && SharedWithMe(c)             // products follow their category
+      where c.id == p.category && CategorySharedWithMe(c)             // products follow their category
     allow own on Note when currentUser.role == "clerk"
   }
 }
@@ -151,7 +152,7 @@ context Catalog {
 
 ```sql
 -- Product read for a caller in operating org $org, user $u, ancestors $anc.
--- GranteeIsMe(s) inlines to:
+-- CategoryGranteeIsMe(s) inlines to:
 --   NOT s.revoked AND ((s.grantee_kind = 'Org' AND s.org::text = $org)
 --     OR (s.grantee_kind = 'Subtree' AND s.org = ANY($anc)) OR (s.grantee_kind = 'User' AND s.user = $u))
 SELECT p.* FROM products p
@@ -161,13 +162,13 @@ WHERE p.tenant_id = $org                                       -- Product's tena
                 AND EXISTS (SELECT 1 FROM category_shares s
                             WHERE s.category = c.id
                               AND s.tenant_id = c.tenant_id    -- the share sits in the row's org
-                              AND GranteeIsMe(s)));
+                              AND CategoryGranteeIsMe(s)));
 ```
 
 A share row belongs to the **sharer's** tenant. The unfold's
-`allow read on CategoryShare … where GranteeIsMe(s)` is what lets a grantee in
+`allow read on CategoryShare … where CategoryGranteeIsMe(s)` is what lets a grantee in
 another org see the share rows addressed to it — and therefore what lets the
-`exists` inside `SharedWithMe` find them under the scoping rule of item 3. No
+`exists` inside `CategorySharedWithMe` find them under the scoping rule of item 3. No
 special case: the share aggregate is read through its own rules like any other.
 A share counts only when it sits in the shared row's own org
 (`s.tenantId == x.tenantId`): a share another org writes for a row it does not
@@ -228,8 +229,8 @@ rules: it under-shows a grantee's rows and never leaks one.
 **Affects.** `docs/auth.md` (policy block, named policy functions, read gates),
 `docs/tenancy.md` (the ladder) — each rewritten by the slice that lands the
 behaviour; `src/language/ddd.langium` (policy rules, `exists`);
-`src/macros/prelude.ts` (the `shareable` marker) and
-`src/macros/stdlib/shareable/` (what it unfolds to); the read-scope enrichment and the five
+`src/macros/stdlib/shareable/` (the `shareable` macro and what it emits),
+`src/language/builtin-libraries.ts` (`ShareGranteeKind`); the read-scope enrichment and the five
 backends' scope renderers; the walker (Share primitive) and every design pack.
 
 **Enforced by:** `test/ir/policy-scopes.test.ts`, `test/fixtures/corpus/policy-row-rules.ddd`, `test/fixtures/corpus/policy-deny.ddd`

@@ -69,7 +69,6 @@ import {
   judgeWorkflowOpensResult,
   judgeRefusedButtons,
   judgeWorkflowPayloadGroup,
-  PAYLOAD_GROUP_FRONTENDS,
   REFUSAL_TOAST_FRONTENDS,
   readPolicy,
   seedCoverage,
@@ -348,9 +347,7 @@ async function formSpecProbe(origin, themeFont, frontend) {
     }
     if (why.length === 0) why.push(...(await judgeNoEarlyErrors(page, origin)));
     if (why.length === 0) why.push(...(await judgeWorkflowOpensResult(page, origin)));
-    if (why.length === 0 && PAYLOAD_GROUP_FRONTENDS.has(frontend)) {
-      why.push(...(await judgeWorkflowPayloadGroup(page, origin)));
-    }
+    if (why.length === 0) why.push(...(await judgeWorkflowPayloadGroup(page, origin)));
     if (why.length === 0 && REFUSAL_TOAST_FRONTENDS.has(frontend)) {
       why.push(...(await judgeRefusedButtons(page, origin)));
     }

@@ -11,14 +11,15 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { AstNode } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
-import { contextMembers } from "../../src/language/builtin-parse.js";
-import type { BoundedContext } from "../../src/language/generated/ast.js";
+import { contextMembers } from "../../src/language/builtin-libraries.js";
+import { type BoundedContext, isBoundedContext } from "../../src/language/generated/ast.js";
 import {
   BUILTIN_TYPE_KEYWORDS,
   BUILTIN_TYPE_NAMES,
   RESERVED_BUILTIN_NAMES,
+  SHARE_GRANTEE_KIND,
 } from "../../src/util/builtin-type-names.js";
 import {
   PARSE_ERROR,
@@ -79,20 +80,29 @@ describe("built-in type names census", () => {
     }
   });
 
-  it("the built-in parse declarations a parsing context sees use only listed names", async () => {
+  it("the built-in declarations a context sees use only listed names", async () => {
     const { model } = await parseString(`
-      context C {
-        aggregate Row {
-          text: string
-          operation read() { let r = text.toInt() }
+      system S {
+        user { id: string  tenantId: string }
+        tenancy by user.tenantId of Org
+        subdomain M {
+          context C {
+            aggregate Org { name: string  implements tenantRegistry }
+            aggregate Row with tenantOwned, shareable {
+              text: string
+              operation read() { let r = text.toInt() }
+            }
+          }
         }
       }`);
-    const ctx = model.members.find((m) => m.$type === "BoundedContext") as BoundedContext;
+    const ctx = AstUtils.streamAllContents(model).find(isBoundedContext) as BoundedContext;
     const own = new Set<AstNode>(ctx.members);
     const builtins = contextMembers(ctx)
       .filter((m) => !own.has(m))
       .map((m) => (m as { name?: string }).name ?? "");
-    expect(builtins.length).toBeGreaterThan(0);
+    // Both libraries: the parse service and the sharing enum.
+    expect(builtins).toContain(PARSE_SERVICE);
+    expect(builtins).toContain(SHARE_GRANTEE_KIND);
     for (const name of builtins) expect(RESERVED_BUILTIN_NAMES.has(name), name).toBe(true);
   });
 

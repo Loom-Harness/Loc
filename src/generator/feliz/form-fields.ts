@@ -60,6 +60,12 @@ export const FELIZ_FORM_FIELD_ARMS: FormFieldArms<FelizInputKind> = {
   objectArray: felizText,
 };
 
+/** A `payload` record's fields by name; `undefined` when the name is not a
+ *  payload the form's context resolves. */
+export type FelizPayloadFields = FormSpecEnv["payloadFields"];
+
+const noPayloads: FelizPayloadFields = () => undefined;
+
 /** The lookup env the shared classifier reads, from the maps the Feliz form
  *  projection carries (it holds no bounded context).  A reference's target has
  *  a picker label exactly when `idLabels` names it. */
@@ -67,13 +73,12 @@ function felizSpecEnv(
   enumsByName: ReadonlyMap<string, string[]>,
   idLabels: ReadonlyMap<string, string>,
   vosByName: ReadonlyMap<string, readonly ScopeField[]>,
+  payloadFields: FelizPayloadFields,
 ): FormSpecEnv {
   return {
     enumValues: (name) => enumsByName.get(name),
     valueObjectFields: (name) => vosByName.get(name),
-    // The form projection carries no payload records: a payload-typed
-    // parameter classifies as a text input here.
-    payloadFields: () => undefined,
+    payloadFields,
     hasDisplay: (aggregate) => idLabels.has(aggregate),
     isPaged: () => false,
   };
@@ -195,6 +200,32 @@ function buildField(
   };
 }
 
+/** The flat cells of a value-object (or payload) group: one per scalar child,
+ *  named `<cellPrefix><Child>` and nested under the dotted wire path
+ *  `objectKey`.  Under a payload record a required value-object child is a
+ *  group of its own and recurses; anywhere else the group is one level. */
+function groupCells(
+  formType: string,
+  group: FormFieldSpec,
+  cellPrefix: string,
+  objectKey: string,
+  nestable: boolean,
+  optIn: boolean,
+  idLabels: ReadonlyMap<string, string>,
+): FelizFormField[] {
+  return (group.children ?? []).flatMap((sub) => {
+    const cell = `${cellPrefix}${upperFirst(sub.name)}`;
+    if (nestable && sub.kind === "valueObject" && !sub.opaque) {
+      return groupCells(formType, sub, cell, `${objectKey}.${sub.name}`, true, optIn, idLabels);
+    }
+    if (!isScalar(sub)) return [];
+    // The group's optionality relaxes `required`, not the cell's starting
+    // value: the sub-field's own zero, so ticking the opt-in box submits a
+    // valid object.
+    return [buildField(formType, sub, cell, optIn || sub.optional, idLabels, objectKey)];
+  });
+}
+
 /** The flat form fields for a form of `formType` from a `{name, type,
  *  optional?, default?}` field/param list.  A value-object field (`address:
  *  Address`) is FLATTENED into one cell per scalar sub-field (`addressStreet`,
@@ -216,8 +247,9 @@ export function felizFormFields(
   enumsByName: ReadonlyMap<string, string[]> = new Map(),
   idLabels: ReadonlyMap<string, string> = new Map(),
   vosByName: ReadonlyMap<string, readonly ScopeField[]> = new Map(),
+  payloadFields: FelizPayloadFields = noPayloads,
 ): FelizFormField[] {
-  const env = felizSpecEnv(enumsByName, idLabels, vosByName);
+  const env = felizSpecEnv(enumsByName, idLabels, vosByName, payloadFields);
   return inputs
     .map((i) => formFieldSpec(i, env))
     .filter(isFlat)
@@ -226,24 +258,21 @@ export function felizFormFields(
         return [buildField(formType, f, f.name, f.optional, idLabels)];
       }
       // A value object: one cell per SCALAR sub-field (`<field><Sub>`); nested
-      // value objects and collections inside it are left out (one level).  An
-      // opt-in group's absence relaxes every sub-field's `required`.
+      // value objects and collections inside it are left out (one level), except
+      // under a payload record, whose nested value objects are groups of their
+      // own (`contactPostalCity`, nested under `contact.postal`).  An opt-in
+      // group's absence relaxes every sub-field's `required`.
       const optIn = f.kind === "optionalValueObject";
       const presentCell = `${f.name}Present`;
-      const subs = (f.children ?? []).filter(isScalar).map((sub) => {
-        const cell = buildField(
-          formType,
-          sub,
-          `${f.name}${upperFirst(sub.name)}`,
-          optIn || sub.optional,
-          idLabels,
-          f.name,
-        );
-        // The group's optionality relaxes `required`, not the cell's starting
-        // value: the sub-field's own zero, so ticking the opt-in box submits a
-        // valid object.
-        return optIn ? { ...cell, presentCell: fsIdent(presentCell) } : cell;
-      });
+      const subs = groupCells(
+        formType,
+        f,
+        f.name,
+        f.name,
+        f.record === "payload",
+        optIn,
+        idLabels,
+      ).map((cell) => (optIn ? { ...cell, presentCell: fsIdent(presentCell) } : cell));
       if (!optIn) return subs;
       // The sub-inputs mount (and the object is submitted) only while the
       // presence box is checked.
@@ -330,8 +359,9 @@ export function felizFieldArrays(
   vosByName: ReadonlyMap<string, readonly ScopeField[]>,
   enumsByName: ReadonlyMap<string, string[]>,
   idLabels: ReadonlyMap<string, string>,
+  payloadFields: FelizPayloadFields = noPayloads,
 ): FelizFieldArray[] {
-  const env = felizSpecEnv(enumsByName, idLabels, vosByName);
+  const env = felizSpecEnv(enumsByName, idLabels, vosByName, payloadFields);
   return inputs
     .map((i) => formFieldSpec(i, env))
     .filter((f) => f.kind === "objectArray")

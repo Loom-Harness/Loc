@@ -227,7 +227,7 @@ export function formSpecEnvOf(
 
 /** The fields of the author `payload` record `name` — a union payload, or one
  *  of another payload kind, has none. */
-function payloadRecordFields(
+export function payloadRecordFields(
   payloads: readonly PayloadIR[] | undefined,
   name: string,
 ): readonly FieldIR[] | undefined {
@@ -256,7 +256,7 @@ export function mapPayloadTypes(t: TypeIR, replace: (name: string) => TypeIR | u
 }
 
 /** The record a type groups as a nested field group, if any. */
-function groupRecordOf(
+export function groupRecordOf(
   t: TypeIR,
   env: FormSpecEnv,
 ):

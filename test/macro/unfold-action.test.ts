@@ -449,21 +449,23 @@ system S {
       range: { start: pos0, end: pos0 },
       context: { diagnostics: [] },
     })) as CodeAction[];
-    const act = acts.find((a) => a.title.startsWith("Unfold capability"))!;
+    const act = acts.find((a) => a.title.startsWith("Unfold macro"))!;
     const out = applyEdits(source, act.edit?.changes?.[first.document.textDocument.uri] ?? []);
     for (const line of [
-      "enum ShareGranteeKind",
       "aggregate DocShare with tenantOwned {",
+      "granteeKind: ShareGranteeKind",
       "operation revoke()",
       "event DocShared",
       "event DocUnshared",
-      "policy GranteeIsMe(s: DocShare): bool =",
-      "policy SharedWithMe(x: Doc): bool = exists DocShare as s where",
-      "allow read on DocShare as s where GranteeIsMe(s)",
+      "policy DocGranteeIsMe(s: DocShare): bool =",
+      "policy DocSharedWithMe(x: Doc): bool = exists DocShare as s where",
+      "allow read on DocShare as s where DocGranteeIsMe(s)",
       "allow write on Doc as x where",
       "aggregate Doc with tenantOwned, shareable, crudish {",
     ])
       expect(out).toContain(line);
+    // `ShareGranteeKind` is the stdlib's, so the unfold prints no enum for it.
+    expect(out).not.toContain("enum ShareGranteeKind");
     // The ejected source is ordinary Loom: it validates clean, and a second
     // unfold finds nothing left to eject.
     const again = await freshValidate(out);
@@ -475,7 +477,7 @@ system S {
       range: { start: pos, end: pos },
       context: { diagnostics: [] },
     })) as CodeAction[];
-    expect(actions.find((a) => a.title.startsWith("Unfold capability"))).toBeUndefined();
+    expect(actions.find((a) => a.title.startsWith("Unfold macro"))).toBeUndefined();
   });
 
   it("does not offer unfold when cursor isn't on a macro call", async () => {

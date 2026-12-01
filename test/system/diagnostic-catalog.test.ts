@@ -79,6 +79,8 @@ function catalogedSources(): string[] {
   // A stdlib macro's `warn(...)` text (`loom.scaffold-aggregate-unserved`) renders
   // from the catalog at the macro, not from the expander.
   out.push(path.join("src", "macros", "stdlib", "scaffold", "_handlers-shared.ts"));
+  // `shareable`'s `error(...)` refusal (`loom.shareable-no-tenancy`) likewise.
+  out.push(path.join("src", "macros", "stdlib", "shareable", "shareable.ts"));
   out.push(path.join("src", "api", "evolve.ts"));
   out.push(path.join("src", "api", "migrate.ts"));
   out.push(path.join("src", "api", "index.ts"));
