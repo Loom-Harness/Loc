@@ -46,6 +46,14 @@ type ByKind<K extends WorkflowStmtIR["kind"]> = Extract<WorkflowStmtIR, { kind: 
  *  and the `pipeline` target as required ones. */
 type UnrenderedKind = "send" | "step";
 
+/** The statement kinds added after the target freeze
+ *  (`src/util/post-freeze-constructs.ts`).  They are left out of the
+ *  frozen-era leaf tables and required only of the live targets
+ *  (`LiveWorkflowStmtTarget`), so a kind added here needs no edit in a frozen
+ *  backend; phase ⑦ refuses it on every frozen target, so the spine never asks
+ *  a frozen table for it. */
+export type PostFreezeWorkflowKind = never;
+
 function unrendered(st: ByKind<UnrenderedKind>): never {
   throw new Error(
     `workflow \`${st.kind}\` reached a backend emitter that does not render it; its backend attaches the leaves to every body that holds a send`,
@@ -62,7 +70,7 @@ type LeafName<K extends string> = K extends `${infer Head}-${infer Rest}`
  *  tables fail to type-check until they render it, and nothing else does
  *  (beyond the spine's own exhaustive dispatch). */
 type LeafPerKind<Rendered> = {
-  [K in Exclude<WorkflowStmtIR["kind"], UnrenderedKind> as LeafName<K>]: (
+  [K in Exclude<WorkflowStmtIR["kind"], UnrenderedKind | PostFreezeWorkflowKind> as LeafName<K>]: (
     st: ByKind<K>,
     // biome-ignore lint/suspicious/noExplicitAny: each leaf declares its own trailing parameters
     ...rest: any[]
@@ -187,6 +195,16 @@ export interface WorkflowStmtTarget extends LeafPerKind<string[]> {
     renderedElse: string[],
   ): string[];
 }
+
+/** A live target's workflow leaves: the frozen-era contract plus one leaf per
+ *  post-freeze statement kind. */
+export type LiveWorkflowStmtTarget = WorkflowStmtTarget & {
+  [K in PostFreezeWorkflowKind as LeafName<K>]: (
+    st: ByKind<K>,
+    // biome-ignore lint/suspicious/noExplicitAny: each leaf declares its own trailing parameters
+    ...rest: any[]
+  ) => string[];
+};
 
 /** One side of a presence `match` (`subjectShape: "absence"`): the binding
  *  the side declares (the present side's arm binding, aliasing the subject),

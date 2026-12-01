@@ -27,7 +27,7 @@ import { jsCollectionRenderers } from "../_expr/js-collection-ops.js";
 import { jsIntrinsicRenderers } from "../_expr/js-intrinsics.js";
 import { asRegexLiteral } from "../_expr/regex-literal.js";
 import {
-  type ExprTarget,
+  type LiveExprTarget,
   type MarkedText,
   type MemberExpr,
   type MethodCallExpr,
@@ -105,7 +105,7 @@ export interface TsRenderContext {
 
 const DEFAULT: TsRenderContext = { thisName: "this" };
 
-const TS_TARGET: ExprTarget<TsRenderContext> = {
+const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // TS double-quoted string literals don't interpolate — JSON's escaping
   // (`"`, `\`, control chars) is already correct TS syntax (_expr/target.ts).
   escapeStringLiteral: (value) => JSON.stringify(value),

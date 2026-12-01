@@ -45,10 +45,10 @@ import { addImport } from "../../_walker/render-primitive.js";
 import type {
   ApiCallSite,
   DataBinding,
+  LiveWalkerTarget,
   RenderPosition,
   StateRef,
   VariantMatchSpec,
-  WalkerTarget,
 } from "../../_walker/target.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
 
@@ -57,7 +57,7 @@ import { renderReactDataGridChild } from "./data-grid-child.js";
  *  by the cross-target conformance test
  *  (`walker-target-contract.test.ts`) that exercises the contract
  *  shared with `heexTarget`. */
-export const tsxTarget: WalkerTarget = {
+export const tsxTarget: LiveWalkerTarget = {
   framework: "react",
   axes: requireFrontendAxes("react"),
   // A failed call through the HTTP API client throws its `ApiError`.

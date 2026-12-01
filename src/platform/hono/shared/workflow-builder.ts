@@ -38,10 +38,10 @@ import {
   splitPostBody,
 } from "../../../generator/_workflow/post-body.js";
 import {
+  type LiveWorkflowStmtTarget,
   type PresenceSide,
   presenceSides,
   renderWorkflowStmtChunks,
-  type WorkflowStmtTarget,
 } from "../../../generator/_workflow/stmt-target.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
@@ -3069,7 +3069,7 @@ export function honoWorkflowStmtTarget(
   provDbHandle?: string,
   /** Present on a body that sends or steps: how its steps are rendered. */
   steps?: StepRendering,
-): WorkflowStmtTarget {
+): LiveWorkflowStmtTarget {
   // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
   // args.  The handle var is the repository stem — the SAME var the workflow
