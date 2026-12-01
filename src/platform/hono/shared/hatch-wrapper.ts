@@ -37,6 +37,9 @@ export interface HatchWrapperEnv {
   /** Whether the handler declares a return type (the call's value is answered). */
   readonly hasReturn: boolean;
   readonly usingMikro: boolean;
+  /** The route's success answer (`routeSuccess`): its status, and whether an
+   *  `X id` result is answered as `{ id }`. */
+  readonly success: { readonly status: number; readonly idObject: boolean };
 }
 
 /** The wrapper's statements at route-body indent (4), ending with the answer.
@@ -90,8 +93,10 @@ export function renderHatchWrapper(
       }
     }
   }
-  if (env.hasReturn) out.push(`    return httpCtx.json(__result as unknown, 200);`);
-  else out.push(`    return httpCtx.body(null, 204);`);
+  if (!env.hasReturn) out.push(`    return httpCtx.body(null, ${env.success.status});`);
+  else if (env.success.idObject)
+    out.push(`    return httpCtx.json({ id: __result as string }, ${env.success.status});`);
+  else out.push(`    return httpCtx.json(__result as unknown, ${env.success.status});`);
   return out;
 }
 

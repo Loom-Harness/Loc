@@ -1,5 +1,5 @@
-import type { Route, Subdomain } from "../../../language/generated/ast.js";
-import { defineMacro, sendRoute } from "../../api/index.js";
+import type { ApiStatus, Route, Subdomain } from "../../../language/generated/ast.js";
+import { defineMacro, httpStatus, sendRoute } from "../../api/index.js";
 import {
   canRecordName,
   canRoutePath,
@@ -50,10 +50,13 @@ export default defineMacro({
   },
   expand({ args }) {
     const sub = args.of as Subdomain;
-    const out: Route[] = [];
+    const out: (Route | ApiStatus)[] = [];
     for (const ctx of sub.contexts ?? []) {
       for (const t of handlerTargets(ctx)) {
         out.push(sendRoute(targetMethod(t), targetPath(t), ctx.name, targetRecordName(t)));
+        // A create answers `201 { id }`; the status is declared on the api, not
+        // read off the handler body.
+        if (t.kind === "create") out.push(httpStatus(targetRecordName(t), 201));
       }
       // The permission queries: `GET /<coll>/{id}/can_<op>`, the slot the
       // derived probe would otherwise serve (an explicit route claims it).

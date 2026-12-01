@@ -10,6 +10,10 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.cache-writer-not-evicting": "../resources.md#the-by-id-read-cache--kind-cache",
   "loom.cache-in-memory-shared": "../resources.md#the-by-id-read-cache--kind-cache",
   // --- src/language/ddd-validator.ts (M-T9.56 drain) ----------------------
+  "loom.api-status-command-code":
+    "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
+  "loom.api-status-unknown":
+    "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.api-unknown-subdomain": "14-apis-storage-resources-channels.md#api",
 
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------

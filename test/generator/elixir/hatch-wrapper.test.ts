@@ -101,7 +101,7 @@ describe("Elixir hand-written handler wrapper", () => {
     );
     // The route reaches the handler through the same entry.
     expect(file(files, "lib/api_web/controllers/api_routes_controller.ex")).toContain(
-      "respond(conn, Api.C.Dispatch.place(params, Map.get(conn.assigns, :current_user)))",
+      "respond_id(conn, Api.C.Dispatch.place(params, Map.get(conn.assigns, :current_user)), 200)",
     );
   });
 

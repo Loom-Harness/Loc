@@ -27,6 +27,7 @@
 // authors do not see this module.
 
 import type {
+  ApiStatus,
   Area,
   AssignOrCallStmt,
   BinaryChain,
@@ -217,6 +218,10 @@ export function mkNotFoundStmt(shape: AstLiteral<NotFoundStmt>): NotFoundStmt {
 // api-hosted transport bindings — `route <METHOD> <PATH> -> Context.Handler`
 // and the application-layer `commandHandler` context member the route targets.
 // ---------------------------------------------------------------------------
+
+export function mkApiStatus(shape: AstLiteral<ApiStatus>): ApiStatus {
+  return mkAst<ApiStatus>(shape);
+}
 
 export function mkRoute(shape: AstLiteral<Route>): Route {
   return mkAst<Route>(shape);

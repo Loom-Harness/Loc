@@ -129,6 +129,7 @@ describe("node hand-written handler wrapper", () => {
       paramExprs: new Map([["cmd", "cmd"]]),
       hasReturn: true,
       usingMikro: false,
+      success: { status: 200, idObject: false },
     });
     const text = spellMarkers(lines.join("\n"));
     const gateAt = text.indexOf('throw new ForbiddenError("Forbidden: role check")');
@@ -143,6 +144,7 @@ describe("node hand-written handler wrapper", () => {
       paramExprs: new Map([["cmd", "cmd"]]),
       hasReturn: true,
       usingMikro: false,
+      success: { status: 200, idObject: false },
     }).join("\n");
     expect(plain).not.toContain("ForbiddenError");
   });

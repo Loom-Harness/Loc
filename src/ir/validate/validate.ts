@@ -3,6 +3,7 @@ import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loo
 import { allContexts } from "../types/loom-ir.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import {
+  validateApiHttpStatuses,
   validateApplicationHandlers,
   validateRoutes,
   validateServedApiContexts,
@@ -502,6 +503,7 @@ export function validateLoomModel(
   // `route ... -> Context.Handler` target must resolve.  Whole-model (routes are
   // system-level, their targets cross-context).
   validateRoutes(loom, diags);
+  validateApiHttpStatuses(loom, diags);
   validateWorkflowSends(loom, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's

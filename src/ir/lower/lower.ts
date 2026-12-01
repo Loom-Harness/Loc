@@ -872,15 +872,21 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
   // Api declarations — system-level peers to module / ui / deployable.
   const apis = members
     .filter((m): m is Api => m.$type === "Api")
-    .map(
-      (a): ApiIR => ({
+    .map((a): ApiIR => {
+      // A `httpStatus` line names either an error record or a command record
+      // one of the api's routes sends; the two maps are read by different
+      // consumers (error translation vs. the route's success answer).
+      const sent = new Set((a.routes ?? []).flatMap((r) => (r.sends ? [r.sends.record] : [])));
+      const entries = (a.statuses ?? []).map((s) => [s.error, s.code] as const);
+      return {
         name: a.name,
         sourceModule: a.source?.$refText ?? "",
         urlStyle: a.urlStyle === "resource" ? "resource" : "literal",
-        errorStatuses: Object.fromEntries((a.statuses ?? []).map((s) => [s.error, s.code])),
+        errorStatuses: Object.fromEntries(entries.filter(([n]) => !sent.has(n))),
+        routeStatuses: Object.fromEntries(entries.filter(([n]) => sent.has(n))),
         routes: (a.routes ?? []).map(lowerRoute),
-      }),
-    );
+      };
+    });
   const storages = members
     .filter((m): m is Storage => m.$type === "Storage")
     .map(

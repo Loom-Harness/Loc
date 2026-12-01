@@ -576,7 +576,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     const api = args.sys.apis.find((a) => a.name === apiName);
     if (
       api &&
-      emitPyExplicitRouteRouter(api.name, api.routes, args.contexts, out, {
+      emitPyExplicitRouteRouter(api, api.routes, args.contexts, out, {
         deployable: args.deployable,
         sys: args.sys,
       })

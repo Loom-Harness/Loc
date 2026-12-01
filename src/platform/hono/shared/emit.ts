@@ -1299,7 +1299,7 @@ export function generateTypeScriptForContexts(
     const api = system.sys.apis.find((a) => a.name === apiName);
     if (!api || api.routes.length === 0) continue;
     const content = buildExplicitRoutesFile(
-      api.name,
+      api,
       api.routes,
       contexts,
       resourceSourceTypes,

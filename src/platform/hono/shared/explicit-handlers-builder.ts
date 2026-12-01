@@ -13,6 +13,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
+import { routeSuccess } from "../../../ir/plan/route-success.js";
 import {
   reasonPhrase,
   wireCode,
@@ -94,6 +95,7 @@ import {
   pagedReturn,
 } from "../../../ir/stdlib/generics.js";
 import type {
+  ApiIR,
   CommandHandlerIR,
   EnrichedBoundedContextIR,
   EnumIR,
@@ -388,7 +390,7 @@ export function routedProblemResponseLines(
  *  for a route → handler binding.  Returns lines at router-body indent base
  *  (`app.openapi(` at column 0; the file builder wraps them +2). */
 function emitRouteHandler(
-  apiName: string,
+  api: Pick<ApiIR, "name" | "routeStatuses">,
   route: RouteIR,
   h: Handler,
   ctx: EnrichedBoundedContextIR,
@@ -408,7 +410,7 @@ function emitRouteHandler(
   // returns the `{items,page,pageSize,total,totalPages}` envelope with items
   // wire-projected via `repo.toWire`.
   if (!h.extern && h.returnType && pagedReturn(h.returnType)) {
-    return emitPagedRunHandler(apiName, route, h, ctx);
+    return emitPagedRunHandler(api.name, route, h, ctx);
   }
   const method = route.method.toLowerCase();
   // Classify each handler param: a path-bound id/scalar (name in a `{token}`),
@@ -455,6 +457,9 @@ function emitRouteHandler(
   // returnValue — the body is bodyless); a DSL-bodied handler returns iff its
   // body ends in a `return` (`returnValue`).
   const hasReturn = h.extern ? !!h.returnType : !!h.returnValue;
+  // The route's success status and body shape (a declared `httpStatus
+  // <Record> -> 201`; a result of type `X id` is the object `{ id }`).
+  const success = routeSuccess(api, route, h);
   // The aggregate a DSL-bodied handler's entity return wire-projects through
   // (`repo.toWire(...)`); undefined for extern or a non-entity return.
   const ret = h.extern ? undefined : returnEntity(h, ctx);
@@ -467,7 +472,7 @@ function emitRouteHandler(
   out.push(`  createRoute({`);
   out.push(`    method: "${method}",`);
   out.push(`    path: "${route.path}",`);
-  out.push(`    tags: ["${apiName}"],`);
+  out.push(`    tags: ["${api.name}"],`);
   // The bare lower-first handler name — the operationId .NET (action name),
   // python (`operation_id=`) and java (method name) publish for the same route,
   // which the 5-way OpenAPI parity gate compares exactly.
@@ -509,12 +514,18 @@ function emitRouteHandler(
         `      ${st.status}: { description: ${JSON.stringify(reasonPhrase(st.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${st.arms.map((a) => a.problemName).join(", ")}]) } } },`,
       );
     }
-  } else if (hasReturn) {
+  } else if (success.body === "id-object") {
     out.push(
-      `      200: { description: "OK", content: { "application/json": { schema: ${typedResponseName ?? "z.unknown()"} } } },`,
+      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: Create${success.idOf}Response } } },`,
+    );
+  } else if (success.body === "value") {
+    out.push(
+      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${typedResponseName ?? "z.unknown()"} } } },`,
     );
   } else {
-    out.push(`      204: { description: "No content" },`);
+    out.push(
+      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "No content"}" },`,
+    );
   }
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
@@ -587,6 +598,7 @@ function emitRouteHandler(
       paramExprs,
       hasReturn,
       usingMikro,
+      success: { status: success.status, idObject: success.body === "id-object" },
     });
     const only = materialised.length === 1 ? materialised[0] : undefined;
     const record = only?.kind === "record" ? h.params[0]!.type : undefined;
@@ -599,10 +611,14 @@ function emitRouteHandler(
       const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg})`;
       if (hasReturn) {
         out.push(`    const __result = await ${call};`);
-        out.push(`    return httpCtx.json(__result as unknown, 200);`);
+        out.push(
+          success.body === "id-object"
+            ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
+            : `    return httpCtx.json(__result as unknown, ${success.status});`,
+        );
       } else {
         out.push(`    await ${call};`);
-        out.push(`    return httpCtx.body(null, 204);`);
+        out.push(`    return httpCtx.body(null, ${success.status});`);
       }
     } else {
       if (hatch.ctx.principal) {
@@ -763,10 +779,14 @@ function emitRouteHandler(
             : `${wireRespH(retMasked, retRepoVar!, projected)}`
         : `${retExpr} as unknown`;
     if (!inTx) out.push(...dispatchEmits);
-    out.push(`    return httpCtx.json(${payload}, 200);`);
+    out.push(
+      success.body === "id-object"
+        ? `    return httpCtx.json({ id: ${retExpr} as string }, ${success.status});`
+        : `    return httpCtx.json(${payload}, ${success.status});`,
+    );
   } else {
     if (!inTx) out.push(...dispatchEmits);
-    out.push(`    return httpCtx.body(null, 204);`);
+    out.push(`    return httpCtx.body(null, ${success.status});`);
   }
   if (inTx) {
     head.push(`    const __deferred = deferredDispatcher(events);`);
@@ -794,11 +814,13 @@ function emitRouteHandler(
     if (hasReturn) {
       head.push(`    const __result = await ${call};`);
       head.push(
-        `    return httpCtx.json(__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : "unknown"}, 200);`,
+        success.body === "id-object"
+          ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
+          : `    return httpCtx.json(__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : "unknown"}, ${success.status});`,
       );
     } else {
       head.push(`    await ${call};`);
-      head.push(`    return httpCtx.body(null, 204);`);
+      head.push(`    return httpCtx.body(null, ${success.status});`);
     }
   }
   head.push(`  },`);
@@ -849,8 +871,9 @@ function dispatchFunction(
     const unindented = l.startsWith("  ") ? l.slice(2) : l;
     return (
       unindented
-        .replace(/return httpCtx\.json\((.*), 200\);$/, "return $1;")
-        .replace(/return httpCtx\.body\(null, 204\);$/, "return undefined;")
+        .replace(/return httpCtx\.json\(\{ id: (.*) as string \}, \d+\);$/, "return $1;")
+        .replace(/return httpCtx\.json\((.*), \d+\);$/, "return $1;")
+        .replace(/return httpCtx\.body\(null, \d+\);$/, "return undefined;")
         // The typed 200 is the route's schema; the dispatch answers the value.
         .replace(/ as z\.infer<typeof \w+>/g, " as unknown")
         .replace(
@@ -984,7 +1007,7 @@ function entryHandlerBody(
  *  emits nothing.  Imports are derived by intersection with the emitted body
  *  text (per the generated-code Biome dead-import gate). */
 export function buildExplicitRoutesFile(
-  apiName: string,
+  api: Pick<ApiIR, "name" | "routeStatuses">,
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
   /** resourceName → sourceType, so a handler body's resource-ops can import
@@ -1084,7 +1107,14 @@ export function buildExplicitRoutesFile(
         );
       }
     }
-    routeBlocks.push(emitRouteHandler(apiName, r, h, ctx, usingMikro, dispatchBlocks, hatchHost));
+    const idOf = routeSuccess(api, r, h).idOf;
+    if (idOf && !unionSeen.has(`Create${idOf}Response`)) {
+      unionSeen.add(`Create${idOf}Response`);
+      unionDecls.push(
+        `const Create${idOf}Response = z.object({ id: z.string() }).openapi("Create${idOf}Response");`,
+      );
+    }
+    routeBlocks.push(emitRouteHandler(api, r, h, ctx, usingMikro, dispatchBlocks, hatchHost));
   }
   if (routeBlocks.length === 0) return undefined;
 
@@ -1125,7 +1155,7 @@ export function buildExplicitRoutesFile(
     );
   }
 
-  const fn = `${DOMAIN_NAMES.ts.stem(apiName)}Routes`;
+  const fn = `${DOMAIN_NAMES.ts.stem(api.name)}Routes`;
   const body: string[] = [];
   // Signature — the route bodies reference `db`/`events`; underscore either if
   // the emitted body never does (keeps the generated-code lint clean).
@@ -1368,7 +1398,7 @@ function contextDispatchBlocks(
     // The route text is discarded: only the handler body, spliced out into the
     // dispatch entry, is kept.
     emitRouteHandler(
-      "",
+      { name: "", routeStatuses: {} },
       {
         method: isQuery ? "GET" : "POST",
         path: "/",
