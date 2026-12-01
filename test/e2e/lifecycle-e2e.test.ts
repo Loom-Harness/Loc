@@ -129,13 +129,13 @@ system Lifecycle {
     }
     context Shipping {
       aggregate Shipment with crudish {
-        orderRef: Order id
+        orderRef: Orders.Order id
         status: string
       }
       repository Shipments for Shipment {}
       workflow Fulfil {
-        orderId: Order id
-        create(p: OrderPlaced) by p.order {
+        orderId: Orders.Order id
+        create(p: Orders.OrderPlaced) by p.order {
           // A "poison" customer makes the reactor fail every delivery: the
           // consumer must retry it a bounded number of times, then park it.
           precondition p.customerId != "poison"
