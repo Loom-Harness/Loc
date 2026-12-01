@@ -27,6 +27,11 @@ import {
   wireProjectionValue,
 } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
+import {
+  type GatheredSource,
+  type ProducerReadContract,
+  producerReadContract,
+} from "../../../ir/plan/gathered-read.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
@@ -63,6 +68,7 @@ import {
   enumPool,
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
+import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -145,6 +151,9 @@ export function buildQueryProjectionsFile(
    *  EntityManager's QueryBuilder instead of Drizzle (M-T6.23).  Default
    *  false keeps the Drizzle output byte-identical. */
   usingMikro = false,
+  /** Each projection's gathered read (`gatheredRead`): the sources it reads,
+   *  with the producer's read contract a read of each must apply. */
+  readsOf: (p: ProjectionIR) => readonly GatheredSource[] = () => [],
 ): string {
   const projections = (ctx.projections ?? []).filter(isQueryTimeProjection);
   if (projections.length === 0) return "";
@@ -237,6 +246,13 @@ export function buildQueryProjectionsFile(
     if (scopeCall) {
       parts.push(scopeCall.call);
       scopeFns.add(scopeCall.fn);
+    }
+    // The producer's read gate on another context's source: a refused caller
+    // reads none of its rows.
+    const sourceGate = sourceContract(readsOf(p))?.gate;
+    if (sourceGate) {
+      parts.push(`${renderTsExpr(sourceGate)} ? undefined : sql\`false\``);
+      rawDrizzleOps.add("sql");
     }
     if (parts.length === 0) aggWheres.set(p.name, undefined);
     else if (parts.length === 1) aggWheres.set(p.name, parts[0]);
@@ -405,6 +421,7 @@ export function buildQueryProjectionsFile(
         rawReads.get(p.name),
         aggWheres.get(p.name),
         usingMikro ? mikroReads.get(p.name) : undefined,
+        readsOf(p),
       ).map((l) => `  ${l}`),
     );
     lines.push("");
@@ -529,6 +546,7 @@ function emitQueryProjectionRoute(
    *  below branch on it; the repository-sourced shape ignores it, being
    *  adapter-neutral. */
   mikro?: MikroProjectionRead,
+  reads: readonly GatheredSource[] = [],
 ): string[] {
   const T = N.type(p.name);
   const source = p.query!.source!;
@@ -575,7 +593,18 @@ function emitQueryProjectionRoute(
   // The `requires` gate (and any currentUser-scoped filter) needs the request
   // principal in scope; a failing gate denies with 403 (ForbiddenError → 403)
   // BEFORE the query runs.
-  if (usesUser || gate) {
+  const fromGate = sourceContract(reads)?.gate;
+  const joinContracts = new Map(
+    reads.flatMap((s) =>
+      s.role === "join" && s.alias !== undefined
+        ? [[s.alias, producerReadContract(s)] as const]
+        : [],
+    ),
+  );
+  const producerPolicy =
+    fromGate !== undefined ||
+    [...joinContracts.values()].some((c) => c.gate !== undefined || c.masks.length > 0);
+  if (usesUser || gate || producerPolicy) {
     out.push(
       `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
     );
@@ -612,6 +641,8 @@ function emitQueryProjectionRoute(
     out.push(`    const qb = db.createQueryBuilder(${rowClass}, ${JSON.stringify(alias)});`);
     out.push(`    qb.select([${selects.join(", ")}]);`);
     if (mikro.where) out.push(`    qb.where(${mikro.where});`);
+    if (fromGate)
+      out.push(`    if (!(${renderTsExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
     if (mikro.scoped)
       out.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
     out.push(`    qb.groupBy([${groupSql.map((g) => `raw(${JSON.stringify(g)})`).join(", ")}]);`);
@@ -657,6 +688,8 @@ function emitQueryProjectionRoute(
     out.push(`    const qb = db.createQueryBuilder(${rowClass}, ${JSON.stringify(alias)});`);
     out.push(`    qb.select([${selects.join(", ")}]);`);
     if (mikro.where) out.push(`    qb.where(${mikro.where});`);
+    if (fromGate)
+      out.push(`    if (!(${renderTsExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
     if (mikro.scoped)
       out.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
     const rowType = aggregates.map((sel) => `${snake(sel.field)}: unknown`).join("; ");
@@ -823,18 +856,40 @@ function emitQueryProjectionRoute(
     const repoVar = `${N.stem(aux.aggName)}Repo`;
     out.push(`    const ${repoVar} = new ${aux.aggName}Repository(db, events);`);
     const idsSource = idsSourceForAux(aux, pathToMap);
+    const load = `(await ${repoVar}.findManyByIds(${idsSource})).map((a) => [a.id as string, a])`;
+    // The joined producer's read gate: a refused caller loads none of its rows,
+    // so every field read through the join is empty.
+    const contract = join ? joinContracts.get(join.alias) : undefined;
     out.push(
-      `    const ${aux.mapVar} = new Map((await ${repoVar}.findManyByIds(${idsSource})).map((a) => [a.id as string, a]));`,
+      contract?.gate
+        ? `    const ${aux.mapVar} = new Map(${renderTsExpr(contract.gate)} ? ${load} : []);`
+        : `    const ${aux.mapVar} = new Map(${load});`,
     );
     pathToMap.set(aux.path.join("."), { mapVar: aux.mapVar, aggName: aux.aggName });
-    if (join)
+    if (join) {
+      const bindVar = `__j${aliasMap.size}`;
+      // The joined producer's masks: whether the caller sees each masked
+      // field, decided once per request (a mask predicate reads only the
+      // principal).
+      const seen = new Map<string, string>();
+      for (const m of contract?.masks ?? []) {
+        const v = `${bindVar}_${m.name}_seen`;
+        const pred = renderTsExpr(m.maskUnless!, {
+          thisName: "this",
+          principalExpr: "currentUser",
+        });
+        out.push(`    const ${v} = currentUser !== null && (${pred});`);
+        seen.set(m.name, v);
+      }
       aliasMap.set(join.alias, {
         mapVar: aux.mapVar,
         idRow: renderTsExpr(join.idRef, { thisName: "r" }),
         // One PER-ROW binding of the looked-up aggregate, so the presence test
         // and the read share a single `Map.get` (the .NET twin's `out var __j0`).
-        bindVar: `__j${aliasMap.size}`,
+        bindVar,
+        seen,
       });
+    }
   }
   if ((p.query!.selects?.length ?? 0) === 0) {
     // SHORTHAND (no `select`): the row IS the source aggregate's wire shape, so
@@ -865,8 +920,8 @@ function emitQueryProjectionRoute(
         // shows the row — one silent failure traded for another.  The wire
         // wrap sits INSIDE the guard, so `.toFixed(4)` / the canonical-instant
         // trim never run on an absent row.
-        const bind = joinBindFor(s.expr, aliasMap);
-        const value = bind ? `${bind} === undefined ? null : ${wrapped}` : wrapped;
+        const absent = joinAbsentGuard(s.expr, aliasMap);
+        const value = absent ? `${absent} ? null : ${wrapped}` : wrapped;
         return `      ${s.field}: ${value}`;
       })
       .join(",\n");
@@ -982,6 +1037,12 @@ function projectionSourceAggregate(
   if (kind === "workflow" || kind === "projection") return undefined;
   const name = p.query?.source;
   return name ? ctx.aggregates.find((a) => a.name === name) : undefined;
+}
+
+/** The producer's read contract on the projection's `from` source. */
+function sourceContract(reads: readonly GatheredSource[]): ProducerReadContract | undefined {
+  const from = reads.find((s) => s.role === "from");
+  return from ? producerReadContract(from) : undefined;
 }
 
 /** The read's `ignoring` stance, in the shape the shared bypass filter takes. */
@@ -1325,6 +1386,9 @@ interface JoinAlias {
   mapVar: string;
   idRow: string;
   bindVar: string;
+  /** Each masked field of the joined producer → the per-request flag saying
+   *  whether the caller sees it. */
+  seen?: ReadonlyMap<string, string>;
 }
 
 /** Render a `select` expression against the source row `r` and the join alias
@@ -1338,18 +1402,41 @@ function renderProjectionSelect(expr: ExprIR, aliasMap: Map<string, JoinAlias>):
     const alias = aliasMap.get(expr.receiver.name);
     if (alias) return `${alias.bindVar}.${expr.member}`;
   }
-  return renderTsExpr(expr, { thisName: "r" });
+  if (aliasMap.size === 0) return renderTsExpr(expr, { thisName: "r" });
+  // A join alias read deeper in the expression (`c.email.length`) renders
+  // through the same per-row binding.
+  const bindings = new Map([...aliasMap].map(([alias, a]) => [alias, a.bindVar] as const));
+  return renderTsExpr(bindJoinAliases(expr, aliasMap), { thisName: "r", matchBindings: bindings });
 }
 
-/** The per-row bind var a `select` expression reads THROUGH, or null when it
- *  reads the source row only.  A joined read needs a presence guard because the
- *  join's bulk load runs through the joined aggregate's repository and so
- *  carries its capability filters — the target can be legitimately absent. */
-function joinBindFor(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string | null {
-  if (expr.kind === "member" && expr.receiver.kind === "ref") {
-    return aliasMap.get(expr.receiver.name)?.bindVar ?? null;
-  }
-  return null;
+/** `expr` with each reference to a join alias bound to its per-row binding. */
+function bindJoinAliases(expr: ExprIR, aliasMap: Map<string, JoinAlias>): ExprIR {
+  if (expr.kind === "ref" && aliasMap.has(expr.name))
+    return { kind: "ref", name: expr.name, refKind: "match-binding" } as ExprIR;
+  return mapExprChildren(expr, (c) => bindJoinAliases(c, aliasMap));
+}
+
+/** The condition under which a `select` reading through a join answers null,
+ *  or null when it reads the source row only.
+ *
+ *  - The joined row is absent: the join's bulk load runs through the joined
+ *    aggregate's repository and so carries its capability filters and row
+ *    scope, and the producer's gate may refuse the whole load.
+ *  - The caller does not see a masked field the expression reads: the mask
+ *    applies at the source, so every use of the field is null. */
+function joinAbsentGuard(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string | null {
+  const binds = new Set<string>();
+  const hidden = new Set<string>();
+  walkExprDeep(expr, (e) => {
+    if (e.kind !== "member" || e.receiver.kind !== "ref") return;
+    const alias = aliasMap.get(e.receiver.name);
+    if (!alias) return;
+    binds.add(`${alias.bindVar} === undefined`);
+    const seen = alias.seen?.get(e.member);
+    if (seen) hidden.add(`!${seen}`);
+  });
+  const conds = [...binds, ...hidden];
+  return conds.length === 0 ? null : conds.join(" || ");
 }
 
 /** Pick the id-source expression for an auxiliary's bulk load.

@@ -1,0 +1,72 @@
+{
+  "title": "a sibling context's read: the producer's gate (joined fields empty, `from` rows none), tenant floor (another tenant's row joins as absent) and masks (null at the source, in every use)",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`read:producerPolicy@projection`)",
+  "apiCaller": {
+    "//": "The projection reads are not lifted to derived operations; the registry's reads are unreachable for the harness principal.",
+    "uncalled": {
+      "getOrgById": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow"
+    },
+    "unattributed": [
+      "api.orderCard.list (no such aggregate)",
+      "api.vaultCount.list (no such aggregate)"
+    ]
+  },
+  "authzGate": {
+    "//": "The isolation rungs are cross-tenant / cross-role statements in the e2e body (another tenant's customer, a clerk refused the vault and the email), not refusal arms.",
+    "create POST /api/customers": "sharedTenancyIdentity",
+    "create POST /api/orders": "sharedTenancyIdentity",
+    "create POST /api/vaults": "sharedTenancyIdentity",
+    "find GET /api/customers": "sharedTenancyIdentity",
+    "find GET /api/orders": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/vaults": "sharedTenancyIdentity",
+    "getById GET /api/customers/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orders/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/vaults/{id}": "sharedTenancyIdentity"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend renders no producer read contract and refuses the projection at generation (read:producerPolicy@projection).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a sibling read's producer gate and masks are rendered on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend renders no producer read contract and refuses the projection at generation (read:producerPolicy@projection).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a sibling read's producer gate and masks are rendered on node only"
+      },
+      "java": {
+        "//": "A frozen backend renders no producer read contract and refuses the projection at generation (read:producerPolicy@projection).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a sibling read's producer gate and masks are rendered on node only"
+      },
+      "python": {
+        "//": "A frozen backend renders no producer read contract and refuses the projection at generation (read:producerPolicy@projection).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a sibling read's producer gate and masks are rendered on node only"
+      },
+      "elixir": {
+        "//": "A frozen backend renders no producer read contract and refuses the projection at generation (read:producerPolicy@projection).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a sibling read's producer gate and masks are rendered on node only"
+      }
+    }
+  }
+}

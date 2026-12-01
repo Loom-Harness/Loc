@@ -85,11 +85,9 @@ const RENDERERS: Readonly<
     reviewUntil: "2027-03-31",
     blockedBy: "#6375",
   },
-  "aggregate/projectionJoin": {
-    deferred: "a joined source's row scope, tenant scope and masks come from `gatheredRead`",
-    reviewUntil: "2027-03-31",
-    blockedBy: "#6550",
-  },
+  // A join loads its rows by id through the joined aggregate's repository,
+  // whose read applies the producer's row scope.
+  "aggregate/projectionJoin": { readers: REPOSITORY_READERS, call: ROW_SCOPE_CALL },
   "aggregate/fileHolder": {
     deferred: "file routes read no row: a download is not read through the row holding the file",
     reviewUntil: "2027-03-31",

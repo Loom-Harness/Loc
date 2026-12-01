@@ -1,0 +1,284 @@
+{
+  "case": "sibling-read-policy",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/customers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/customers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/vaults",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/customers/{id}",
+      "status": 200,
+      "body": {
+        "email": "ada@acme.test",
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/customers?dir=asc&sort=name",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "email": "ada@acme.test",
+            "id": "<volatile:key>",
+            "name": "Ada",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/vaults",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "V-1",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "customer": "<uuid>",
+        "id": "<volatile:key>",
+        "item": "lamp",
+        "rowVersion": 1,
+        "vault": "<uuid>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/orders?dir=asc&sort=item",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customer": "<uuid>",
+            "id": "<volatile:key>",
+            "item": "desk",
+            "rowVersion": 1,
+            "vault": null
+          },
+          {
+            "customer": "<uuid>",
+            "id": "<volatile:key>",
+            "item": "lamp",
+            "rowVersion": 1,
+            "vault": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/projections/order_card",
+      "status": 200,
+      "body": [
+        {
+          "customerEmail": "ada@acme.test",
+          "customerName": "Ada",
+          "emailLength": 13,
+          "item": "lamp",
+          "vaultCode": "V-1"
+        },
+        {
+          "customerEmail": null,
+          "customerName": null,
+          "emailLength": null,
+          "item": "desk",
+          "vaultCode": null
+        }
+      ]
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/projections/vault_count",
+      "status": 200,
+      "body": {
+        "n": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/vaults/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vaults/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/customers/{id}",
+      "status": 200,
+      "body": {
+        "email": null,
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/projections/order_card",
+      "status": 200,
+      "body": [
+        {
+          "customerEmail": null,
+          "customerName": "Ada",
+          "emailLength": null,
+          "item": "lamp",
+          "vaultCode": null
+        },
+        {
+          "customerEmail": null,
+          "customerName": null,
+          "emailLength": null,
+          "item": "desk",
+          "vaultCode": null
+        }
+      ]
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/projections/vault_count",
+      "status": 200,
+      "body": {
+        "n": 0
+      }
+    },
+    {
+      "seq": 16,
+      "method": "PATCH",
+      "path": "/api/customers",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/customers",
+        "instance": "/api/customers",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/customers",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/customers",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin",
+        "tenantId": "<volatile:key>"
+      }
+    }
+  ]
+}

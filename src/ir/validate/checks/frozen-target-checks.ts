@@ -24,6 +24,7 @@ import {
   POST_FREEZE_CONSTRUCTS,
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
+import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -40,7 +41,31 @@ export interface PostFreezeRow {
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
-export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {};
+export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "read:producerPolicy@projection": {
+    label: "another context's read gate or a joined aggregate's masks",
+    backend: (ctx, sys, d) => {
+      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+      const subdomainOf = subdomainLookup(sys);
+      const uses: ConstructUse[] = [];
+      for (const p of ctx.projections ?? []) {
+        const read = gatheredRead(p, ctx, {
+          contexts,
+          subdomainOf,
+          deployment: { sys, dep: d },
+        });
+        const s = read.find(appliesProducerPolicy);
+        if (!s) continue;
+        uses.push({
+          what: `projection '${ctx.name}.${p.name}' (reading '${s.context}.${s.aggregate.name}')`,
+          source: `${ctx.name}/projection/${p.name}`,
+          origin: p.origin,
+        });
+      }
+      return uses;
+    },
+  },
+};
 
 /** The live ui frameworks, each with its live design packs, for the message. */
 function liveUiTargets(): string {
