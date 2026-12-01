@@ -1,6 +1,7 @@
 import { deriveEventSubscriptions } from "../../../ir/enrich/enrichments.js";
 import { foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
 import {
+  bodyIsolation,
   esStarterSharesEvent,
   type FoldStep,
   foldConsumerKey,
@@ -18,6 +19,7 @@ import type {
   EnrichedBoundedContextIR,
   EventSubscriptionIR,
   ExprIR,
+  IsolationLevel,
   ProjectionIR,
   ProjectionOnIR,
   SystemIR,
@@ -47,6 +49,7 @@ import { projectionRowClass } from "./projection-state.js";
 import {
   boundLocal,
   domainServiceUnionPkgOf,
+  javaIsolation,
   javaPublishDrained,
   javaWorkflowStmtTarget,
   reactorReposUsed,
@@ -530,14 +533,25 @@ export function renderJavaDispatcher(
   // transaction, a failure logged `reactor_failed` rather than propagated.
   // The methods themselves still throw — the broker consumer and outbox relay
   // call them directly and retry / redeliver on the throw.
-  const afterCommit: { method: string; event: string }[] = [];
+  const afterCommit: { method: string; event: string; level?: IsolationLevel }[] = [];
   // A tenant-scoped fold reads the event's origin, so the after-commit
   // listener must replay it in the origin the event was raised in.
   let foldReadsOrigin = false;
-  const pushHandler = (method: string, event: string, ls: string[], reactor = false): void => {
+  const pushHandler = (
+    method: string,
+    event: string,
+    ls: string[],
+    reactor = false,
+    wf?: WorkflowIR,
+  ): void => {
     handlers.push({ method, event });
     const local = !relayDelivered(event);
-    if (reactor && local) afterCommit.push({ method, event });
+    if (reactor && local) {
+      // A `transactional(<level>)` workflow's reaction runs at that level;
+      // undefined is the connection default.
+      const level = wf && bodyIsolation({ kind: "reaction", wf }, ctx, dctx.sys).level;
+      afterCommit.push(level ? { method, event, level } : { method, event });
+    }
     methods.push(...(!local || reactor ? ls.filter((l) => l !== "    @EventListener") : ls));
   };
   for (const sub of subs) {
@@ -603,6 +617,7 @@ export function renderJavaDispatcher(
           reactorSteps,
         ),
         true,
+        wf,
       );
       continue;
     }
@@ -642,6 +657,7 @@ export function renderJavaDispatcher(
             reactorSteps,
           ),
       true,
+      wf,
     );
   }
   if (methods.length === 0) return null;
@@ -836,7 +852,7 @@ export function renderJavaDispatcher(
  *  same component scan, kept beside the methods it drives. */
 function renderReactorListener(
   dispatcherClass: string,
-  afterCommit: readonly { method: string; event: string }[],
+  afterCommit: readonly { method: string; event: string; level?: IsolationLevel }[],
   /** The generated `auth` package when the reactors read the principal: the
    *  listener then captures the event origin at publish time and replays the
    *  reactor in it after the commit (see below).  Undefined ⇒ the plain
@@ -844,20 +860,42 @@ function renderReactorListener(
   authPkg?: string,
 ): string[] {
   if (afterCommit.length === 0) return [];
+  const pinned = afterCommit.some((h) => h.level !== undefined);
   const out: string[] = [
     ``,
     `    @Component`,
     `    public static class ReactorListener {`,
     `        private final ${dispatcherClass} dispatcher;`,
     `        private final org.springframework.transaction.support.TransactionTemplate tx;`,
+    ...(pinned
+      ? [
+          `        private final org.springframework.transaction.PlatformTransactionManager txManager;`,
+        ]
+      : []),
     ``,
     `        public ReactorListener(${dispatcherClass} dispatcher, org.springframework.transaction.PlatformTransactionManager txManager) {`,
     `            this.dispatcher = dispatcher;`,
+    ...(pinned ? [`            this.txManager = txManager;`] : []),
     `            this.tx = new org.springframework.transaction.support.TransactionTemplate(txManager);`,
     `            this.tx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);`,
     `        }`,
     ``,
     `        private void react(String handler, Object event, Runnable run) {`,
+    `            react(handler, event, tx, run);`,
+    `        }`,
+    ``,
+    ...(pinned
+      ? [
+          `        private org.springframework.transaction.support.TransactionTemplate txAt(int isolation) {`,
+          `            var at = new org.springframework.transaction.support.TransactionTemplate(txManager);`,
+          `            at.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);`,
+          `            at.setIsolationLevel(isolation);`,
+          `            return at;`,
+          `        }`,
+          ``,
+        ]
+      : []),
+    `        private void react(String handler, Object event, org.springframework.transaction.support.TransactionTemplate tx, Runnable run) {`,
     `            try {`,
     `                tx.executeWithoutResult(status -> run.run());`,
     `            } catch (RuntimeException ex) {`,
@@ -894,19 +932,23 @@ function renderReactorListener(
     );
   }
   for (const h of afterCommit) {
+    const run = `dispatcher.${h.method}(e)`;
+    const react = h.level
+      ? `react("${h.method}", e, txAt(org.springframework.transaction.annotation.Isolation.${javaIsolation(h.level)}.value()), () -> ${run})`
+      : `react("${h.method}", e, () -> ${run})`;
     out.push(
       ``,
       ...(authPkg
         ? [
             `        @org.springframework.context.event.EventListener`,
             `        public void ${h.method}(${javaEventRef(DOMAIN_NAMES.java.type(h.event))} e) {`,
-            `            afterCommit(${authPkg}.User.currentEventOrigin(), () -> react("${h.method}", e, () -> dispatcher.${h.method}(e)));`,
+            `            afterCommit(${authPkg}.User.currentEventOrigin(), () -> ${react});`,
             `        }`,
           ]
         : [
             `        @org.springframework.transaction.event.TransactionalEventListener(phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT, fallbackExecution = true)`,
             `        public void ${h.method}(${javaEventRef(DOMAIN_NAMES.java.type(h.event))} e) {`,
-            `            react("${h.method}", e, () -> dispatcher.${h.method}(e));`,
+            `            ${react};`,
             `        }`,
           ]),
     );

@@ -372,6 +372,7 @@ const REACTION_LEVEL_READERS: readonly string[] = [
   "src/platform/hono/shared/workflow-builder.ts",
   "src/generator/python/dispatch-builder.ts",
   "src/generator/dotnet/workflow-emit.ts",
+  "src/generator/java/emit/dispatch.ts",
 ];
 
 /** Each backend's hand-written (`extern`) handler emitter: it reads the plan's
