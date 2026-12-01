@@ -51,7 +51,7 @@ import { assertLoomModelVerifies } from "../ir/verify/verify-ir.js";
 import type { Model } from "../language/generated/ast.js";
 import { factsFor } from "../platform/metadata.js";
 import { platformFor } from "../platform/registry.js";
-import { hasAdapters, resolveLayout, resolveStyle } from "../platform/resolve-adapters.js";
+import { hasAdapters, resolveStyle } from "../platform/resolve-adapters.js";
 import { AUTH_BASE_PATH } from "../util/api-base.js";
 import { DEV_AUTH_ENV } from "../util/dev-claims.js";
 import { type EmissionSink, emissionSink } from "../util/emission-sink.js";
@@ -689,19 +689,13 @@ function emitDeployable(
   // `d.platform` — they're version-independent.  (Before multiple node
   // versions existed, family→default coincided with the only version.)
   const platform = platformFor(d.platformRef as Platform);
-  // D-REALIZATION-AXES: resolve the deployable's `application:`
-  // (→ style) and `directoryLayout:` (→ layout) selections to concrete
-  // adapters HERE — the system layer is the one allowed to import
-  // `resolve-adapters` (generators must not reach into `src/platform/`).
-  // The resolved adapters thread down through `emitProject` into each
+  // Resolve the backend's style adapter HERE — the system layer is the one
+  // allowed to import `resolve-adapters` (generators must not reach into
+  // `src/platform/`).  It threads down through `emitProject` into each
   // backend's `EmitCtx`.  Backends only (`hasAdapters`); frontends carry
-  // no axes, so both stay undefined.  The style is the backend's single
-  // fixed emission style (no user knob) — `resolveStyle(_, null)` picks
-  // the default; `directoryLayout` is the one user-selectable layout axis.
+  // none.  The style is the backend's single fixed emission style (no user
+  // knob) — `resolveStyle(_, null)` picks the default.
   const resolvedStyle = hasAdapters(d.platform) ? resolveStyle(d.platform, null) : undefined;
-  const resolvedLayout = hasAdapters(d.platform)
-    ? resolveLayout(d.platform, d.directoryLayout)
-    : undefined;
   const files = platform.emitProject({
     contexts,
     deployable: d,
@@ -711,7 +705,6 @@ function emitDeployable(
     topLevelComponents: options.topLevelComponents,
     frontendContract: options.frontendContract,
     styleAdapter: resolvedStyle,
-    layoutAdapter: resolvedLayout,
     // Scoped so paths the platform records land pre-prefixed with `sub`,
     // matching the final written path exactly (see the loop below).
     sourcemap: options.sourcemap?.scope(sub),

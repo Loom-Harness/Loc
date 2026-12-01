@@ -126,13 +126,6 @@ export const messages = {
     reason: unknown;
     avail: unknown;
   }) => `'${p.name}: ${p.value}' on deployable '${p.dName}' ${p.reason}. ${p.avail}`,
-  "loom.platform-knob-style-layout-mismatch": (p: {
-    layout: unknown;
-    name: unknown;
-    style: unknown;
-    supported: unknown;
-  }) =>
-    `'directoryLayout: ${p.layout}' on deployable '${p.name}' is not supported by the '${p.style}' emission style. Supported: ${p.supported}.`,
   "loom.gateway-gathers-misplaced": (p: { name: unknown; platform: unknown; gateways: unknown }) =>
     `'gathers:' on deployable '${p.name}' (platform '${p.platform}') is only valid on a gateway deployable (${p.gateways}).`,
   "loom.gateway-gathers-missing": (p: { name: unknown }) =>

@@ -9,7 +9,6 @@ import {
   byLayerLayoutAdapter,
   type HonoArtifact,
 } from "../../src/platform/hono/shared/adapters/by-layer-layout.js";
-import { resolveLayout } from "../../src/platform/resolve-adapters.js";
 
 const ctx = {} as EmitCtx;
 
@@ -20,12 +19,6 @@ function p(
 }
 
 describe("byLayer LayoutAdapter — hono (real)", () => {
-  it("is registered as the hono byLayer layout adapter", () => {
-    const resolved = resolveLayout("node", "byLayer");
-    expect(resolved).toBe(byLayerLayoutAdapter);
-    expect(resolved.name).toBe("byLayer");
-  });
-
   it("places per-aggregate domain modules under domain/<lowerFirst>.ts", () => {
     expect(p({ name: "x", category: "domain-aggregate", aggregateName: "Order" })).toBe(
       "domain/order.ts",

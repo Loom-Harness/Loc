@@ -7,7 +7,6 @@ import { describe, it } from "vitest";
 import type {
   EmitCtx,
   LayoutAdapter,
-  LayoutShape,
   Lines,
   PersistenceAdapter,
   StyleAdapter,
@@ -30,7 +29,6 @@ describe("adapter contract shape (type-level)", () => {
   it("StyleAdapter exposes endpoint / handler / DI", () => {
     const _: StyleAdapter = {
       name: "x",
-      supportedLayouts: ["byLayer"] as readonly LayoutShape[],
       emitEndpoint: (_op, _ctx: EmitCtx): Lines => [],
       emitHandlerOrService: (_op, _ctx: EmitCtx) => [],
       emitDi: (_ctx: EmitCtx): Lines => [],

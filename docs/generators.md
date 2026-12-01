@@ -1145,8 +1145,7 @@ Dockerfile/CI/dev environments provide Gradle ≥ 9.1 — required for the
 Java 25 toolchain — or run `gradle wrapper` once).  Emission
 lives in `src/generator/java/`; the surface is `src/platform/java.ts`
 (`java@v1`).  Per-aggregate placement routes through the layout adapter
-(`byFeature` default — package-by-feature; `byLayer` — package-by-layer),
-which owns BOTH the package and the file path.
+(package-by-feature), which owns BOTH the package and the file path.
 
 Per deployable it emits:
 

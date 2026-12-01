@@ -3,8 +3,8 @@
 //
 // The front half of the toolchain (the `platform-rules.ts` validator + IR
 // `lower-deployment.ts`) needs only pure adapter FACTS: which adapter names
-// each backend offers per realization axis (real vs. reserved-stub), the
-// per-platform defaults, and each real style's `supportedLayouts`.  It does
+// each backend offers per adapter axis (real vs. reserved-stub) and the
+// per-platform defaults.  It does
 // NOT need the live adapter OBJECTS (with their `emit*` methods) that live in
 // `src/generator/<platform>/adapters/`.
 //
@@ -17,9 +17,8 @@
 // in `metadata.ts`.  `adapter-metadata-consistency.test.ts` pins every value
 // against the live surface, so the mirror cannot drift.
 //
-// The SERVER half — `resolvePersistence` / `resolveStyle` / … returning the
-// live adapter objects, and `adaptersFor` / `defaultsFor` reading the live
-// menu — stays in `resolve-adapters.ts` (which imports `registry.ts`) and is
+// The SERVER half — `resolveStyle` returning the live adapter object, and
+// `adaptersFor` / `defaultsFor` reading the live menu — stays in `resolve-adapters.ts` (which imports `registry.ts`) and is
 // used only by the generators / system composition.
 // ---------------------------------------------------------------------------
 
@@ -29,7 +28,7 @@ import { parseBuiltinPlatformRef } from "./metadata.js";
 
 /** The adapter-backed realization axes (each maps 1:1 to a `PlatformAdapters`
  *  record on the live surface). */
-export type AdapterAxisKind = "persistence" | "style" | "layout";
+export type AdapterAxisKind = "persistence" | "style";
 
 /** One axis's menu on a backend: the REAL (implemented) adapter names and the
  *  reserved STUB names (registered, but every `emit*` throws). */
@@ -41,10 +40,6 @@ interface AxisMenu {
 interface BackendAdapterMeta {
   readonly persistence: AxisMenu;
   readonly style: AxisMenu;
-  readonly layout: AxisMenu;
-  /** `supportedLayouts` per style adapter name (real + stub) — read by the
-   *  validator's R3 style↔layout compatibility check. */
-  readonly styleSupportedLayouts: Readonly<Record<string, readonly string[]>>;
   readonly defaults: PlatformAdapterDefaults;
 }
 
@@ -61,53 +56,33 @@ const BACKEND_ADAPTER_METADATA: Partial<Record<Platform, BackendAdapterMeta>> = 
   node: {
     persistence: { real: ["drizzle", "mikroorm"], stub: [] },
     style: { real: ["layered"], stub: [] },
-    layout: { real: ["byLayer", "byFeature"], stub: [] },
-    styleSupportedLayouts: {
-      layered: ["byLayer", "byFeature"],
-    },
     defaults: {
       persistence: { state: "drizzle", eventLog: "drizzle" },
       style: "layered",
-      layout: "byLayer",
     },
   },
   dotnet: {
     persistence: { real: ["efcore", "dapper"], stub: [] },
     style: { real: ["cqrs"], stub: [] },
-    layout: { real: ["byLayer", "byFeature"], stub: [] },
-    styleSupportedLayouts: {
-      cqrs: ["byLayer", "byFeature"],
-    },
     defaults: {
       persistence: { state: "efcore", eventLog: "efcore" },
       style: "cqrs",
-      layout: "byLayer",
     },
   },
   elixir: {
     persistence: { real: ["ecto"], stub: [] },
     style: { real: ["layered"], stub: [] },
-    layout: { real: ["byFeature"], stub: [] },
-    styleSupportedLayouts: {
-      layered: ["byFeature"],
-    },
     defaults: {
       persistence: { state: "ecto", eventLog: "ecto" },
       style: "layered",
-      layout: "byFeature",
     },
   },
   java: {
     persistence: { real: ["jpa"], stub: [] },
     style: { real: ["layered"], stub: [] },
-    layout: { real: ["byLayer", "byFeature"], stub: [] },
-    styleSupportedLayouts: {
-      layered: ["byLayer", "byFeature"],
-    },
     defaults: {
       persistence: { state: "jpa", eventLog: "jpa" },
       style: "layered",
-      layout: "byFeature",
     },
   },
 };
@@ -158,15 +133,4 @@ export const OWN_LAYOUT_PERSISTENCE: ReadonlySet<string> = new Set<string>();
  *  `undefined` for frontend / python / unknown platforms. */
 export function defaultsFor(platform: Platform): PlatformAdapterDefaults | undefined {
   return metaFor(platform)?.defaults;
-}
-
-/** `supportedLayouts` declared by a style adapter, or `undefined` when the
- *  platform has no adapter menu or the style name isn't registered.  Powers
- *  the validator's R3 style↔layout compatibility check without dereferencing
- *  the live `StyleAdapter` object. */
-export function styleSupportedLayouts(
-  platform: Platform,
-  styleKey: string,
-): readonly string[] | undefined {
-  return metaFor(platform)?.styleSupportedLayouts[styleKey];
 }

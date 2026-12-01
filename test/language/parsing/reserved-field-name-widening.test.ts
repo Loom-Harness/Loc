@@ -252,7 +252,6 @@ system S {
   deployable Api {
     platform: node {
       persistence: memory
-      directoryLayout: flat
     }
   }
 }`,

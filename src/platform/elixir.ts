@@ -1,5 +1,4 @@
 import type { PlatformAdapterDefaults, PlatformAdapters } from "../generator/_adapters/index.js";
-import { byFeatureLayoutAdapter } from "../generator/elixir/adapters/by-feature-layout.js";
 import { ectoPersistenceAdapter } from "../generator/elixir/adapters/ecto-persistence.js";
 import { layeredStyleAdapter } from "../generator/elixir/adapters/layered-style.js";
 import { generateElixirProject } from "../generator/elixir/index.js";
@@ -141,7 +140,6 @@ const elixirPlatform: PlatformSurface = {
     const menu: PlatformAdapters = {
       persistence: { ecto: ectoPersistenceAdapter },
       styles: { layered: layeredStyleAdapter },
-      layouts: { byFeature: byFeatureLayoutAdapter },
     };
     return menu;
   },
@@ -151,7 +149,6 @@ const elixirPlatform: PlatformSurface = {
       // Phoenix on Ecto).
       persistence: { state: "ecto", eventLog: "ecto" },
       style: "layered",
-      layout: "byFeature",
     };
   },
 };

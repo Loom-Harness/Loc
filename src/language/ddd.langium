@@ -317,24 +317,20 @@ PermissionDecl:
 
 Deployable:
     'deployable' name=LooseName '{'
-        // The optional `{ … }` block decomposes the platform bundle into
-        // orthogonal realization axes.  `platform` stays a direct string
-        // property (every AST/IR consumer reads `d.platform` as a string);
-        // the block is additive and optional, so bare `platform: dotnet`
-        // parses unchanged.  Axis values are `LooseName` — the menu is
-        // enforced by the validator, not the parser (the `design:` precedent).
+        // The optional `{ … }` block holds the one realization axis,
+        // `persistence:`.  `platform` stays a direct string property (every
+        // AST/IR consumer reads `d.platform` as a string); the block is
+        // optional, so bare `platform: dotnet` parses unchanged.  The axis
+        // value is a `LooseName` — the menu is enforced by the validator,
+        // not the parser (the `design:` precedent).
         ('platform' ':' platform=Platform
-            ('{' (
-                  'persistence' ':' persistence=LooseName ','?
-                | 'directoryLayout' ':' directoryLayout=LooseName ','?
-            )* '}')?
+            ('{' ('persistence' ':' persistence=LooseName ','?)? '}')?
             ','?)
         // The remaining clauses are ORDER-INDEPENDENT: each is introduced by
         // a distinct keyword, so an interleaving `(...)*` group parses them in
-        // any order (same shape as the realization-axes sub-block above). The
-        // value of a ref clause is a single token consumed before the loop
-        // re-checks the next clause keyword, so reordering introduces no
-        // ambiguity. (`platform` stays first as the deployable's lead.)
+        // any order.  The value of a ref clause is a single token consumed
+        // before the loop re-checks the next clause keyword, so reordering
+        // introduces no ambiguity. (`platform` stays first as the deployable's lead.)
         (
             // Contexts the deployable hosts (refs are BoundedContext, not the
             // subdomain wrappers).
@@ -2238,7 +2234,7 @@ SoftKeywordsExceptSort returns string:
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
       | 'cookie' | 'covers' | 'criterion' | 'cron' | 'crossTenant'
       | 'dataSources' | 'date' | 'delivery' | 'deny' | 'denyByDefault' | 'deployable' | 'desc' | 'description'
-      | 'design' | 'directoryLayout' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
+      | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
       | 'embedded' | 'enforcement' | 'entitles' | 'env' | 'ephemeral' | 'error' | 'event'
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
       | 'flutter' | 'footer' | 'framework' | 'gateway' | 'gathers' | 'group' | 'header' | 'hosts' | 'httpStatus'

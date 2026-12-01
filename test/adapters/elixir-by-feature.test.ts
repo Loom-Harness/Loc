@@ -9,7 +9,6 @@ import {
   byFeatureLayoutAdapter,
   type PhoenixArtifact,
 } from "../../src/generator/elixir/adapters/by-feature-layout.js";
-import { resolveLayout } from "../../src/platform/resolve-adapters.js";
 
 // The phoenix paths are deployable-scoped — pathFor reads
 // `ctx.deployable.name` to derive the snake-case app prefix.  We
@@ -27,12 +26,6 @@ function p(
 }
 
 describe("byFeature LayoutAdapter — phoenixLiveView (real)", () => {
-  it("is registered as the phoenixLiveView byFeature layout adapter", () => {
-    const resolved = resolveLayout("elixir", "byFeature");
-    expect(resolved).toBe(byFeatureLayoutAdapter);
-    expect(resolved.name).toBe("byFeature");
-  });
-
   it("places app-level modules under lib/<app>/", () => {
     expect(p({ name: "x", category: "application" })).toBe("lib/web_app/application.ex");
     expect(p({ name: "x", category: "repo" })).toBe("lib/web_app/repo.ex");
