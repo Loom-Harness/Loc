@@ -96,7 +96,7 @@ import {
 } from "./migration-chain.js";
 import { migrationIntents } from "./migration-diff.js";
 import { buildMigrations, type MigrationWarning } from "./migrations-builder.js";
-import { renderOpenApi } from "./openapi.js";
+import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
 import { renderSmap } from "./smap.js";
 import { memorySnapshotStore } from "./snapshot.js";
@@ -378,13 +378,10 @@ function emitSystem(
   const migrations = systemMigrations(sys, loom, options);
   const frontendContract = sys.uis.length > 0 ? buildFrontendContract(loom, sys) : undefined;
 
+  // The reference wire contract of every backend deployable (`openapi.ts`).
+  for (const [slug, text] of renderSystemOpenApi(sys)) out.set(openApiPath(slug), text);
   for (const d of sys.deployables) {
     const contexts = collectContextsFor(d, modulesByName);
-    // The reference wire contract of every backend deployable that hosts
-    // contexts (a frontend inherits its backend's modules but serves no api).
-    if (contexts.length > 0 && d.gathers === undefined && descriptorFor(d.platform).needsDb) {
-      out.set(openApiPath(serviceSlug(d.name)), renderOpenApi(sys, d, contexts));
-    }
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);
     emitDeployable(sys, d, contexts, out, {
       emitTrace: options.emitTrace,

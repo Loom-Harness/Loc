@@ -58,6 +58,7 @@ import type {
   AggregateIR,
   DeployableIR,
   EnrichedBoundedContextIR,
+  EnrichedSystemIR,
   EntityPartIR,
   FieldIR,
   PayloadIR,
@@ -95,6 +96,7 @@ import {
   commandCreateEntryResult,
   commandCreateResult,
 } from "../ir/util/workflow-command-route.js";
+import { descriptorFor } from "../platform/metadata.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { snake, upperFirst } from "../util/naming.js";
 import {
@@ -107,6 +109,7 @@ import {
   opWorkflowInstances,
 } from "../util/openapi-ids.js";
 import { ORG_CONTEXT_HEADER } from "../util/principal.js";
+import { serviceSlug } from "../util/service-slug.js";
 import { routeSegmentFor } from "../util/storage-names.js";
 
 type Schema = Record<string, unknown>;
@@ -1032,7 +1035,7 @@ function withSecurity(
 }
 
 /** The reference OpenAPI document of backend deployable `d`, as JSON text. */
-export function renderOpenApi(
+function renderOpenApi(
   sys: SystemIR,
   d: DeployableIR,
   contexts: readonly EnrichedBoundedContextIR[],
@@ -1074,4 +1077,21 @@ export function renderOpenApi(
     components: { schemas, ...extra },
   };
   return `${JSON.stringify(out, null, 2)}\n`;
+}
+
+/** The reference document of every backend deployable of `sys` that hosts
+ *  contexts, keyed by its service slug.  A frontend inherits its backend's
+ *  modules but serves no api, so only a deployable that needs a database
+ *  gets one.  Each reads the deployable's contexts as declared, so the
+ *  document does not depend on the platform that serves it. */
+export function renderSystemOpenApi(sys: EnrichedSystemIR): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const d of sys.deployables) {
+    if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
+    const want = new Set(d.contextNames);
+    const contexts = sys.subdomains.flatMap((m) => m.contexts).filter((c) => want.has(c.name));
+    if (contexts.length === 0) continue;
+    out.set(serviceSlug(d.name), renderOpenApi(sys, d, contexts));
+  }
+  return out;
 }
