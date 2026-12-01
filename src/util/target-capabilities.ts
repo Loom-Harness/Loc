@@ -49,6 +49,7 @@ export type TargetRefusalSlug =
   | "dropdown"
   | "money-locale-format"
   | "entity-history-read"
+  | "payload-array-workflow-param"
   | "match-await-standard-op"
   | "lifecycle-guard-event-sourced"
   | "tenant-owned-event-sourced"
@@ -87,6 +88,9 @@ export type RefusableUiConstruct =
    *  awaited `all`/`byId`/`create`/`update`/`delete` rather than a declared
    *  operation. */
   | "stmt:match-await-standard-op@action"
+  /** A `WorkflowForm` whose workflow takes a parameter that is a list of
+   *  `payload` records — a form with one input group per row. */
+  | "form:payload-array-param@workflow-form"
   /** An operation of a served aggregate answering `<payload> or <error>`
    *  whose success arm is a declared payload rather than the aggregate — in
    *  the ui's generated api client. */
@@ -242,6 +246,7 @@ export const UI_CONSTRUCTS: readonly RefusableUiConstruct[] = [
   "primitive:Money-locale-format@body",
   "read:entity-history@body",
   "stmt:match-await-standard-op@action",
+  "form:payload-array-param@workflow-form",
   "return:payload-or-error@api-client",
 ];
 
@@ -313,6 +318,7 @@ export const UI_CONSTRUCT_REFUSAL: Readonly<Record<RefusableUiConstruct, TargetR
   "primitive:Money-locale-format@body": "money-locale-format",
   "read:entity-history@body": "entity-history-read",
   "stmt:match-await-standard-op@action": "match-await-standard-op",
+  "form:payload-array-param@workflow-form": "payload-array-workflow-param",
   "return:payload-or-error@api-client": "feature-composition-broken",
 };
 
@@ -520,6 +526,7 @@ const JS_FRONTEND_UI: Readonly<Record<UiConstruct, CapabilityVerdict>> = {
   "primitive:Money-locale-format@body": SUPPORTED,
   "read:entity-history@body": SUPPORTED,
   "stmt:match-await-standard-op@action": SUPPORTED,
+  "form:payload-array-param@workflow-form": SUPPORTED,
   // The api module names the success payload's response type and never
   // declares it, so the client does not compile.
   "return:payload-or-error@api-client": refused("feature-composition-broken"),
@@ -842,6 +849,8 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
         // An in-process `load_<agg>_history/2` in the same OTP app.
         "read:entity-history@body": SUPPORTED,
         "stmt:match-await-standard-op@action": SUPPORTED,
+        // The form has no row editor: a list of records is not one input group.
+        "form:payload-array-param@workflow-form": refused("payload-array-workflow-param"),
         "return:payload-or-error@api-client": SUPPORTED,
         ...COMMON_OWNED,
         // `renderModal` handles the controlled op-form shape.
@@ -962,6 +971,7 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
         // `LoomMoney.display` splices the digit string into `intl`'s pattern.
         "primitive:Money-locale-format@body": SUPPORTED,
         "read:entity-history@body": SUPPORTED,
+        "form:payload-array-param@workflow-form": SUPPORTED,
         // `models.dart` declares every payload.
         "return:payload-or-error@api-client": SUPPORTED,
         ...COMMON_OWNED,
