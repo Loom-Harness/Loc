@@ -49,7 +49,7 @@ import {
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { assertLoomModelVerifies } from "../ir/verify/verify-ir.js";
 import type { Model } from "../language/generated/ast.js";
-import { descriptorFor, factsFor } from "../platform/metadata.js";
+import { factsFor } from "../platform/metadata.js";
 import { platformFor } from "../platform/registry.js";
 import { hasAdapters, resolveLayout, resolveStyle } from "../platform/resolve-adapters.js";
 import { AUTH_BASE_PATH } from "../util/api-base.js";
