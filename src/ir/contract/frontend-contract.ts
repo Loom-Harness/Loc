@@ -143,7 +143,9 @@ export interface ContractFind {
   routes?: { api: string; path: string }[];
 }
 
-/** A workflow, as a client starts or observes it. */
+/** A workflow, as a client starts or observes it.  A stateless reaction has
+ *  neither surface: it is listed by name and context only, so the frontend
+ *  resolves its model text under the same owner as the enriched model. */
 export interface ContractWorkflow {
   name: string;
   /** The bounded context that owns it. */
@@ -509,7 +511,6 @@ export function buildFrontendContract(
   for (const ctx of contexts) {
     for (const wf of ctx.workflows) {
       const command = emitsCommandRoute(wf);
-      if (!command && !wf.instanceWireShape) continue;
       const resultSegment = command ? workflowResultSegment(wf) : undefined;
       workflows.push(
         as(
