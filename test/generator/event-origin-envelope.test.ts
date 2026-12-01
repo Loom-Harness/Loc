@@ -110,7 +110,8 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("producer: the outbox row records the origin; the relay re-opens it before publishing", async () => {
       const wf = get(await gen("node"), "sales_api/http/workflows.ts");
-      expect(wf).toContain("payload: { ...event, __origin: currentEventOrigin() }");
+      expect(wf).toContain("const origin = currentEventOrigin();");
+      expect(wf).toContain("const payload = { ...event, __origin: origin };");
       expect(wf).toContain("const { __origin: origin, ...payload } = row.payload");
       expect(wf).toContain("await runAsEventOrigin(origin, () =>");
       expect(wf).toContain(

@@ -25,7 +25,11 @@ import {
   foldTenancyFor,
   foldTenantColumns,
 } from "../../../ir/enrich/fold-tenancy.js";
-import { DELIVERY_ENVELOPE, projectionOrderKey } from "../../../ir/plan/delivery.js";
+import {
+  DELIVERY_ENVELOPE,
+  type DeliveryRow,
+  projectionOrderKey,
+} from "../../../ir/plan/delivery.js";
 import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import {
   contextReceivesDurable,
@@ -136,6 +140,9 @@ export function buildProjectionsFile(
   /** The system: each fold's consumer-inbox key names its declaring context
    *  (`foldConsumerKey`). */
   sys?: SystemIR,
+  /** The delivery rows each durable event writes (`deliveryRows`), by event:
+   *  a relayed event names its row's destination and runs only that fold. */
+  delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
 ): string {
   // FOLDED (materialized) projections only — the event-folded read model with a
   // physical row table + by-key routes.  Query-time projections
@@ -178,7 +185,7 @@ export function buildProjectionsFile(
       body.push(...emitFoldHandler(p, h, usingMikro, ctx, key), "");
     }
   }
-  body.push(...emitProjectionTee(folded, foldHandlers, usingMikro), "");
+  body.push(...emitProjectionTee(folded, foldHandlers, usingMikro, delivery), "");
   body.push(...emitProjectionRoutes(folded, usingMikro, ctx));
   const bodyText = body.join("\n");
 
@@ -629,7 +636,9 @@ function emitProjectionTee(
   projections: ProjectionIR[],
   foldHandlers: (p: ProjectionIR) => ProjectionOnIR[],
   usingMikro = false,
+  delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
 ): string[] {
+  const relayed = delivery.size > 0;
   // event type → the fold calls it triggers.  One case per declared handler:
   // the tee and the fold-function emission above read the SAME list, so a case
   // can never name a symbol the module does not declare.
@@ -637,10 +646,15 @@ function emitProjectionTee(
   for (const p of projections) {
     for (const h of foldHandlers(p)) {
       const fn = `fold${h.event}Into${N.type(p.name)}`;
+      // A relayed delivery row names the one fold it is for: that fold runs
+      // and its failure fails the row, which the relay retries and parks.
+      const dest = (delivery.get(h.event) ?? []).find(
+        (r) => r.subscription?.projection === p.name && r.subscription.param === h.param,
+      )?.destination;
       // A fold runs after the command committed and is isolated per handler
       // (D-PROJECTION-FOLD-AFTER-COMMIT): its failure is logged `reactor_failed` and never
       // reaches the command or the folds and reactors after it.
-      const call = [
+      const isolated = [
         `try {`,
         `            await ${fn}(db, event as Events.${h.event});`,
         `          } catch (err) {`,
@@ -648,6 +662,11 @@ function emitProjectionTee(
         `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
         `          }`,
       ].join("\n");
+      const call = !relayed
+        ? isolated
+        : dest === undefined
+          ? `if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`
+          : `if (__destination === ${JSON.stringify(dest)}) {\n            await ${fn}(db, event as Events.${h.event});\n          } else if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`;
       const calls = byEvent.get(h.event) ?? [];
       calls.push(call);
       byEvent.set(h.event, calls);
@@ -674,6 +693,11 @@ function emitProjectionTee(
     `): ${TT.DomainEventDispatcher} {`,
     `  return {`,
     `    async dispatch(event: Events.DomainEvent): Promise<void> {`,
+    ...(relayed
+      ? [
+          `      const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
+        ]
+      : []),
     `      switch (event.type) {`,
   ];
   for (const [eventType, calls] of byEvent) {

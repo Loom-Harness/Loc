@@ -105,7 +105,7 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
     expect(workflows).toContain("export function startOutboxRelay(");
     const index = files.get("sales_api/boot.ts") ?? "";
     expect(index).toContain(
-      "startOutboxRelay(db, channelPublishTee(channelTransports, inProcessEvents, { fromRelay: true }))",
+      "startOutboxRelay(db, (handle) => channelPublishTee(channelTransports, ",
     );
     expect(index).toContain(
       "createApp(db, channelPublishTee(channelTransports, createOutboxDispatcher(db, requestEvents)))",

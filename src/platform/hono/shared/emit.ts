@@ -3,6 +3,7 @@ import {
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
+import { deliveryRows } from "../../../ir/plan/delivery.js";
 import {
   bodyIsolation,
   channelPlan,
@@ -1153,6 +1154,16 @@ export function generateTypeScriptForContexts(
   // gates mikroorm to the supported subset, so the drizzle-only branches below
   // stay byte-identical for the default `drizzle`.
   const usingMikro = system.deployable.persistence === "mikroorm";
+  // The rows each durable event's commit writes (`deliveryRows`), by event —
+  // the outbox capture, the relay and each listener's destination guard read
+  // this one table.  Drizzle only: the mikroorm relay delivers per event.
+  const delivery = new Map(
+    usingMikro
+      ? []
+      : [...chPlan.outboxEvents].map(
+          (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
+        ),
+  );
   const mikroShapeOf = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
@@ -1246,6 +1257,7 @@ export function generateTypeScriptForContexts(
       chPlan.receivesDurable,
       system.sys,
       sentRecords,
+      delivery,
     );
     out.set("http/workflows.ts", workflowsContent);
     if (sourcemap && workflowOpFragments) {
@@ -1262,7 +1274,7 @@ export function generateTypeScriptForContexts(
   if (merged.projections.some(isMaterializedProjection)) {
     out.set(
       "http/projections.ts",
-      buildProjectionsFile(merged, usingMikro, chPlan.receivesDurable, system.sys),
+      buildProjectionsFile(merged, usingMikro, chPlan.receivesDurable, system.sys, delivery),
     );
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
@@ -2471,8 +2483,18 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // Every dispatcher boot builds folds the projections on the way through, as
   // `createApp`'s default chain does: an event reaching the in-process
   // dispatcher by the relay, a broker consumer or the scheduler folds too.
-  const folding = (inner: string): string =>
-    projectionTeeEmitted ? `${T.projectionTee}(db, ${inner})` : inner;
+  const folding = (inner: string, handle = "db"): string =>
+    projectionTeeEmitted ? `${T.projectionTee}(${handle}, ${inner})` : inner;
+  // The in-process chain over one database handle: the relay builds it over
+  // the transaction each delivery row runs in.
+  const inProcessChain = (handle: string): string =>
+    withInProcess
+      ? hasRealtime
+        ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(${handle})`, handle)})`
+        : folding(`${T.createInProcessDispatcher}(${handle})`, handle)
+      : hasRealtime
+        ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`, handle)})`
+        : folding(`${T.NoopDomainEventDispatcher}`, handle);
   // The in-process dispatcher is constructed once and shared by the outbox
   // relay and/or the timer scheduler (scheduling.md).
   const needsDispatcher = outboxRelay || hasTimers || hasChannels;
@@ -2560,9 +2582,15 @@ ${
 // durable events whose channel is broker-bound publish to the broker
 // (design §5 — outbox-drain → broker publish); the rest re-enter the
 // local chain.
-const stopOutboxRelay = ${T.startOutboxRelay}(db, ${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true }));
+const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
+          usingMikro
+            ? `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`
+            : `(handle) => ${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`
+        });
 `
-      : `const stopOutboxRelay = ${T.startOutboxRelay}(db, inProcessEvents);\n`
+      : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
+          usingMikro ? "inProcessEvents" : `(handle) => ${inProcessChain("handle")}`
+        });\n`
     : ""
 }${
   hasTimers
