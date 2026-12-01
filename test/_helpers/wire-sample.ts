@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Minimal valid response body, synthesized from the emitted wire contract.
+// Minimal valid response body, synthesized from the reference OpenAPI document.
 //
 // A test that mocks a backend response by hand writes down its own idea of the
 // wire shape, and nothing keeps that idea in step with what the compiler emits.
@@ -7,15 +7,16 @@
 // query lands in its error branch, and the page renders NOTHING — so every
 // "X is hidden" assertion on that page passes for a reason unrelated to X.
 //
-// `sampleWireBody` closes that gap: it reads the `contracts/wire-spec.json` the
-// same `generate system` run emitted (built from the enriched IR's `wireShape`
-// by `src/system/wire-spec.ts`) and builds the smallest body that document
-// accepts — every `required` member, nothing else.  A field added to the
+// `sampleWireBody` closes that gap: it reads the `contracts/<deployable>.openapi.json` the
+// same `generate system` run emitted (built from the declared response records
+// by `src/system/openapi.ts`) and builds the smallest body its
+// `components.schemas.<Agg>Response` accepts — every `required` member, nothing else.  A field added to the
 // aggregate is then in the mock with no edit to the test.
 //
 // Value choices are the smallest that satisfy the schema AND the frontends
 // that read it: an `enum` takes its first declared member, a `uuid` a fixed
-// valid uuid, an `integer` 1 (the `versioned` token's initial value — a 0 would
+// valid uuid (the reference carries no `format: uuid`, so the `id` member is
+// recognised by name), an `integer` 1 (the `versioned` token's initial value — a 0 would
 // be an equally valid integer but not a version any backend ever serves), an
 // array is empty, a nested object recurses.
 //
@@ -23,8 +24,8 @@
 // (wire-sample.test.ts); consumed by test/e2e/auth-gate-ui-e2e.test.ts.
 // ---------------------------------------------------------------------------
 
-/** Structural view of one `wire-spec.json` property schema — the vocabulary
- *  `jsonPropertyForType` in `src/system/wire-spec.ts` emits. */
+/** Structural view of one OpenAPI 3.1 schema in the reference document — the
+ *  vocabulary `src/system/openapi.ts` emits. */
 export interface WireSchema {
   readonly type?: string | readonly string[];
   readonly format?: string;
@@ -35,12 +36,9 @@ export interface WireSchema {
   readonly $ref?: string;
 }
 
-/** The `wire-spec.json` document: three buckets of named object schemas. */
+/** The reference OpenAPI document: named schemas under `components.schemas`. */
 export interface WireSpecDocument {
-  readonly system: string;
-  readonly aggregates: Readonly<Record<string, WireSchema>>;
-  readonly parts: Readonly<Record<string, WireSchema>>;
-  readonly valueObjects: Readonly<Record<string, WireSchema>>;
+  readonly components: { readonly schemas: Readonly<Record<string, WireSchema>> };
 }
 
 export type WireValue =
@@ -61,21 +59,22 @@ const STRING_BY_FORMAT: Readonly<Record<string, string>> = {
   email: "sample@example.com",
 };
 
-/** Resolve a `#/<bucket>/<name>` pointer against the document. */
+/** Resolve a `#/components/schemas/<name>` pointer against the document. */
 function resolveRef(doc: WireSpecDocument, ref: string): WireSchema {
-  const m = /^#\/(aggregates|parts|valueObjects)\/(.+)$/.exec(ref);
-  const target = m ? doc[m[1] as "aggregates" | "parts" | "valueObjects"][m[2]] : undefined;
+  const m = /^#\/components\/schemas\/(.+)$/.exec(ref);
+  const target = m ? doc.components.schemas[m[1]] : undefined;
   if (!target) throw new Error(`wire-sample: unresolvable $ref '${ref}'`);
   return target;
 }
 
 /** The smallest value `schema` accepts.  Throws on a shape it does not know,
- *  so a new wire-spec vocabulary fails loudly here instead of synthesizing a
+ *  so a new OpenAPI vocabulary fails loudly here instead of synthesizing a
  *  body the frontend would reject. */
 export function sampleWireValue(
   schema: WireSchema,
   doc: WireSpecDocument,
   seen: readonly string[] = [],
+  member?: string,
 ): WireValue {
   if (schema.$ref !== undefined) {
     if (seen.includes(schema.$ref)) {
@@ -94,7 +93,7 @@ export function sampleWireValue(
     : (schema.type as string | undefined);
   switch (type) {
     case "string":
-      if (schema.format === undefined) return "sample";
+      if (schema.format === undefined) return member === "id" ? SAMPLE_UUID : "sample";
       if (schema.format in STRING_BY_FORMAT) return STRING_BY_FORMAT[schema.format];
       throw new Error(`wire-sample: unknown string format '${schema.format}'`);
     case "integer":
@@ -110,7 +109,7 @@ export function sampleWireValue(
       for (const name of schema.required ?? []) {
         const prop = schema.properties?.[name];
         if (!prop) throw new Error(`wire-sample: required member '${name}' has no schema`);
-        out[name] = sampleWireValue(prop, doc, seen);
+        out[name] = sampleWireValue(prop, doc, seen, name);
       }
       return out;
     }
@@ -119,15 +118,18 @@ export function sampleWireValue(
   }
 }
 
-/** Minimal valid response body for `aggregate`, per the emitted wire spec. */
+/** Minimal valid response body for `aggregate`, per the reference document's
+ *  `<aggregate>Response` component. */
 export function sampleWireBody(
   doc: WireSpecDocument,
   aggregate: string,
 ): { [key: string]: WireValue } {
-  const schema = doc.aggregates[aggregate];
+  const schema = doc.components.schemas[`${aggregate}Response`];
   if (!schema) {
-    const known = Object.keys(doc.aggregates).join(", ") || "(none)";
-    throw new Error(`wire-sample: no aggregate '${aggregate}' in wire spec (have: ${known})`);
+    const known = Object.keys(doc.components.schemas).join(", ") || "(none)";
+    throw new Error(
+      `wire-sample: no '${aggregate}Response' schema in the document (have: ${known})`,
+    );
   }
   return sampleWireValue(schema, doc) as { [key: string]: WireValue };
 }

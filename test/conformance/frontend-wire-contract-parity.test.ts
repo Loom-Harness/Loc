@@ -1,7 +1,8 @@
 // Frontend ↔ wire-contract parity gate (no boot).
 //
 // The generated frontend's zod Response schemas and the canonical wire contract
-// (`contracts/wire-spec.json`, the shape every backend serializes) both derive from
+// (the reference OpenAPI document `contracts/<deployable>.openapi.json`, whose
+// `components.schemas.<Agg>Response` is the shape every backend serializes) both derive from
 // the same declared response records (`responseWireFor`) — so they agree BY CONSTRUCTION.
 // Nothing PINS that coupling, though: a refactor that makes the frontend zod
 // emitter (`src/generator/_frontend/api-module.ts`) drop a field, reorder into a
@@ -12,7 +13,7 @@
 //
 // This fast gate converts that implicit coupling into an explicit per-PR
 // invariant: for every aggregate, the frontend `<Agg>Response = z.object({…})`
-// keys MUST equal the canonical wire-spec property keys (same set, incl. derived
+// keys MUST equal the canonical OpenAPI `<Agg>Response` property keys (same set, incl. derived
 // fields like `display`). The repo's "lock what's true-by-construction so it
 // can't silently regress" discipline (cf. domain-test-emission-parity).
 //
@@ -46,17 +47,26 @@ describe("frontend zod Response ↔ canonical wire-spec parity", () => {
     const src = readFileSync("web/src/examples/sales-system.ddd", "utf8");
     const files = await generateSystemFiles(src);
 
-    const specRaw = files.get("contracts/wire-spec.json");
-    expect(specRaw, "expected a generated contracts/wire-spec.json").toBeTruthy();
-    const spec = JSON.parse(specRaw as string) as {
-      aggregates: Record<string, { properties: Record<string, unknown> }>;
+    const docKeys = [...files.keys()].filter(
+      (k) => k.startsWith("contracts/") && k.endsWith(".openapi.json"),
+    );
+    expect(docKeys.length, "expected a generated contracts/<deployable>.openapi.json").toBe(1);
+    const spec = JSON.parse(files.get(docKeys[0] as string) as string) as {
+      components: { schemas: Record<string, { properties?: Record<string, unknown> }> };
     };
 
-    const aggregates = Object.keys(spec.aggregates);
+    // An aggregate is a `<Name>Response` component with a frontend api module
+    // of its own (`Create<Agg>Response` and part records have none).
+    const aggregates = Object.keys(spec.components.schemas)
+      .filter((n) => n.endsWith("Response"))
+      .map((n) => n.slice(0, -"Response".length))
+      .filter((agg) => [...files.keys()].some((k) => k.endsWith(`/src/api/${lowerFirst(agg)}.ts`)));
     expect(aggregates.length, "fixture should carry aggregates").toBeGreaterThan(0);
 
     for (const agg of aggregates) {
-      const canonical = Object.keys(spec.aggregates[agg].properties).sort();
+      const canonical = Object.keys(
+        spec.components.schemas[`${agg}Response`]?.properties ?? {},
+      ).sort();
 
       // Locate the frontend api client module for this aggregate.
       const modKey = [...files.keys()].find((k) => k.endsWith(`/src/api/${lowerFirst(agg)}.ts`));
@@ -71,7 +81,7 @@ describe("frontend zod Response ↔ canonical wire-spec parity", () => {
       expect(
         [...frontendKeys].sort(),
         `${agg}: frontend Response schema keys diverge from the canonical wire contract.\n` +
-          `  wire-spec:  ${canonical.join(", ")}\n` +
+          `  openapi:    ${canonical.join(", ")}\n` +
           `  frontend:   ${[...frontendKeys].sort().join(", ")}\n` +
           `A UI built for this schema would mis-parse the API response.`,
       ).toEqual(canonical);

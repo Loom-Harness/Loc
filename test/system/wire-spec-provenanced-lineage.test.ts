@@ -30,7 +30,6 @@
 import { describe, expect, it } from "vitest";
 import { PROVENANCED_LINEAGE_NULLABLE } from "../../src/generator/_payload/provenanced-wire.js";
 import { buildWireSpec } from "../../src/system/wire-spec.js";
-import { renderPropType } from "../../src/system/wire-spec-diff.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
 const SOURCE = `
@@ -75,18 +74,17 @@ describe("wire-spec: the provenanced carrier's lineage is nullable (F2-XB-7)", (
     expect(PROVENANCED_LINEAGE_NULLABLE).toBe(true);
   });
 
-  it("a wire-spec DIFF reads the nullability, so gaining or losing it is a change", async () => {
+  it("renders the nullability as a type ARRAY, not a bare object", async () => {
     const total = (await orderSchema()).properties.total;
     // Narrow rather than cast: `JsonSchemaProperty` is a union and only the
     // fixed-shape-object arm carries `properties`, so a shape change fails here
     // with a message instead of squeezing through an assertion.
     if (!("properties" in total)) throw new Error("total is not a fixed-shape object schema");
-    expect(renderPropType(total.properties.lineage!)).toBe("object|null");
-    // The trap this guards: `renderPropType` used to return `p.type` verbatim,
-    // which for an array type renders as the JS `String([...])` coercion
-    // "object,null" — close enough to read past, and a nullability change would
-    // have shown up as a formatting artifact rather than a typed one.
-    expect(renderPropType(total.properties.lineage!)).not.toBe("object");
+    // The nullable lineage is a two-member type array; a consumer that stringifies
+    // `type` would read "object,null", so the array form itself is pinned.
+    const lineage = total.properties.lineage as { type: unknown };
+    expect(Array.isArray(lineage.type)).toBe(true);
+    expect(lineage.type).not.toEqual("object");
   });
 
   // The narrow-scope assertion: a plain optional field is untouched. Optionality
