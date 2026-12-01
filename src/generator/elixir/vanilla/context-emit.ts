@@ -136,6 +136,7 @@ import { customFindsOf } from "./repository-emit.js";
 import { emitsRestDelete } from "./rest-surface.js";
 import { emitsRetrievalModule } from "./retrieval-emit.js";
 import { applyFnName, contextInMemoryOps, opStagesForSave, saveFnName } from "./save-plan.js";
+import { guardsWrite } from "./save-precondition-ex.js";
 import { usesRelationalContainments } from "./schema-emit.js";
 import { stampUsesPrincipal } from "./stamp-emit.js";
 import { valueCollectionsWithVo, valueRowFieldsOf } from "./value-collection-schema-emit.js";
@@ -889,12 +890,15 @@ ${auditedWrite("    ")}
       destroyClauses.length === 0 || principal
         ? getArgs
         : `id, ${principalParam(lifecycleGatesUseCurrentUser(canonicalDestroy(agg)))}`;
+    // A save-time precondition on the DELETE guards this seam's write too: the
+    // repository attaches the guard to the changeset the delete runs.
+    const deleteTarget = guardsWrite(agg, "delete") ? `${repoMod}.guard_delete(record)` : "record";
     const destroyBangBody =
       destroyClauses.length === 0
-        ? `      {:ok, record} -> ${appModule}.Repo.delete!(record)${renderEvictPipe(appModule, cached.get(agg.name), "        ")}`
+        ? `      {:ok, record} -> ${appModule}.Repo.delete!(${deleteTarget})${renderEvictPipe(appModule, cached.get(agg.name), "        ")}`
         : `      {:ok, record} ->
         with ${destroyClauses.join(",\n             ")} do
-          ${appModule}.Repo.delete!(record)${renderEvictPipe(appModule, cached.get(agg.name), "          ")}
+          ${appModule}.Repo.delete!(${deleteTarget})${renderEvictPipe(appModule, cached.get(agg.name), "          ")}
         else
           {:error, {:forbidden, detail}} -> raise detail
         end

@@ -77,6 +77,7 @@ import {
   collectFlutterWorkflowForms,
   collectPageForms,
   collectPageWorkflowForms,
+  FLUTTER_REFUSAL_TOAST_MARKER,
   formsUseFilePicker,
   renderFormsFile,
   renderGatesFile,
@@ -301,7 +302,6 @@ export function generateFlutterFromContract(
     );
   }
   if (forms.length > 0) {
-    out.set("lib/forms.dart", renderFormsFile(forms, apiClient, uiI18n, reads.length > 0));
     // The form text-parse rule the number and money inputs validate and submit by.
     out.set(FORM_TEXT_DART_PATH, flutterFormTextModule());
   }
@@ -443,6 +443,18 @@ export function generateFlutterFromContract(
   // `AppConfig`/`apiUri` is shared by the read providers, the form widgets, AND
   // `Action(<instance>.<op>)` buttons (which POST inline via `apiUri(`).  Emit it
   // when any of the three is present, so no page's import dangles.
+  // `lib/forms.dart` carries the refusal toast a `DestroyForm` and an `Action`
+  // button show, so a ui with an `Action` and no form still ships it.
+  const refusalToast =
+    forms.some((f) => f.kind === "destroy") ||
+    rendered.some((r) => r.source.includes(FLUTTER_REFUSAL_TOAST_MARKER)) ||
+    [...out.values()].some((c) => c.includes(FLUTTER_REFUSAL_TOAST_MARKER));
+  if (forms.length > 0 || refusalToast) {
+    out.set(
+      "lib/forms.dart",
+      renderFormsFile(forms, apiClient, uiI18n, reads.length > 0, refusalToast),
+    );
+  }
   const usesActionHttp = rendered.some((r) => r.source.includes("apiUri("));
   // The `IdLink` reference-label widget (`flutter/ref-label-runtime.ts`) — a
   // page or a pooled component calling it; it reads through `apiUri` too.
@@ -1225,7 +1237,8 @@ function renderStatelessPage(
     imports.push("import 'package:flutter_riverpod/flutter_riverpod.dart';");
   }
   if (bodyWidget.includes(FLUTTER_INVALIDATE_MARKER)) imports.push("import '../reads.dart';");
-  if (opts.hostsForm) imports.push("import '../forms.dart';");
+  if (opts.hostsForm || bodyWidget.includes(FLUTTER_REFUSAL_TOAST_MARKER))
+    imports.push("import '../forms.dart';");
   if (usesGateProbe(bodyWidget)) imports.push("import '../gates.dart';");
   // The controlled-Modal bridge, imported only where a page actually opens one
   // (an unused Dart import is an analyzer warning, and `flutter analyze` is a
@@ -1431,7 +1444,8 @@ function renderConsumerPage(
   if (b.dataBindings.size > 0 || bodyWidget.includes(FLUTTER_INVALIDATE_MARKER)) {
     imports.push("import '../reads.dart';");
   }
-  if (b.hostsForm) imports.push("import '../forms.dart';");
+  if (b.hostsForm || bodyWidget.includes(FLUTTER_REFUSAL_TOAST_MARKER))
+    imports.push("import '../forms.dart';");
   if (usesGateProbe(bodyWidget)) imports.push("import '../gates.dart';");
   if (b.usesComponent) imports.push("import '../components.dart';");
   if (b.usedStores.size > 0) imports.push("import '../stores.dart';");

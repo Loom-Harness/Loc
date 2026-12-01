@@ -118,6 +118,7 @@ export function emitCommon(
   out: Map<string, string>,
   opts: {
     concurrencyException?: boolean;
+    savePrecondition?: boolean;
     file?: boolean;
     valueObjectInvariant?: boolean;
     domainFloorCodes?: boolean;
@@ -129,6 +130,7 @@ export function emitCommon(
     "Domain/Common/DomainException.cs",
     renderCommon(ns, {
       concurrencyException: opts.concurrencyException,
+      savePrecondition: opts.savePrecondition,
       file: opts.file,
       valueObjectInvariant: opts.valueObjectInvariant,
       domainFloorCodes: opts.domainFloorCodes,

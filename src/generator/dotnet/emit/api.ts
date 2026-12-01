@@ -39,6 +39,7 @@ import {
 import type { ReturnUnionSpec } from "../cqrs/controller.js";
 import { CS_NAME, sortedCsUsings } from "../cs-symbols.js";
 import { csLocalNamer } from "../local-names.js";
+import type { SavePreconditionProblem } from "../save-precondition-arm.js";
 import {
   csAggregateTypeParamsMembers,
   csCode,
@@ -892,6 +893,9 @@ export function renderExceptionFilter(
     usingDapper?: boolean;
     hasUniqueKeys?: boolean;
     hasVersioned?: boolean;
+    /** The problem document each save-time precondition error answers — the
+     *  filter then carries the `SavePreconditionException` arm. */
+    savePreconditionProblems?: readonly SavePreconditionProblem[];
     /** True when a write here can name a reference row that does not exist — the
      *  filter then carries the dangling-reference arm.  See
      *  `aggregatesCanTripDanglingReference`. */
@@ -1181,6 +1185,48 @@ export function renderExceptionFilter(
             return;
         }`
     : "";
+  // A failed save-time precondition answers the declared error's problem
+  // document at its resolved status.
+  const savePreconditionProblems = options?.savePreconditionProblems ?? [];
+  const savePreconditionArm =
+    savePreconditionProblems.length > 0
+      ? `
+        if (context.Exception is SavePreconditionException __sp)
+        {
+            var (__spStatus, __spType, __spTitle, __spDetail, __spCode) = __sp.Error switch
+            {
+${savePreconditionProblems
+  .map(
+    (p) =>
+      `                ${JSON.stringify(p.error)} => (${p.status}, ${JSON.stringify(p.type)}, ${JSON.stringify(p.title)}, ${JSON.stringify(p.detail)}, ${JSON.stringify(p.code)}),`,
+  )
+  .join("\n")}
+                _ => (${savePreconditionProblems[0]!.status}, ${JSON.stringify(savePreconditionProblems[0]!.type)}, ${JSON.stringify(savePreconditionProblems[0]!.title)}, ${JSON.stringify(savePreconditionProblems[0]!.detail)}, ${JSON.stringify(savePreconditionProblems[0]!.code)}),
+            };
+            ${renderDotnetLogCall("conflict", [
+              { name: "message", valueExpr: "__spDetail" },
+              { name: "status", valueExpr: "__spStatus" },
+            ])}
+            global::${ns}.Observability.HttpMetrics.RecordDomainFault("conflict");
+            context.HttpContext.Response.Headers["x-request-id"] = trace_id;
+            var __spProblem = new ${CS_NAME.ProblemDetails}
+            {
+                Type = __spType,
+                Title = __spTitle,
+                Status = __spStatus,
+                Detail = __spDetail,
+                Instance = context.HttpContext.Request.Path,
+                Extensions = { ["code"] = __spCode },
+            };
+            context.Result = new ObjectResult(__spProblem)
+            {
+                StatusCode = __spStatus,
+                ContentTypes = { "application/problem+json" },
+            };
+            context.ExceptionHandled = true;
+            return;
+        }`
+      : "";
   // An unfilled `extern` operation hook or handler stub: 501 (the file to write
   // goes to the log).
   const externNotImplementedArm = options?.hasExtern
@@ -1327,7 +1373,7 @@ ${onExceptionHead}
             context.Result = Problem(context, ${disallowedStatus}, ${csTitle("state-gate", overrides)}, dx.Message, trace_id, ${csCode("state-gate")}${csTypeParamsArg("state-gate", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
-        }${danglingRefArm}${uniqueConflictArm}${concurrencyConflictArm}${valueObjectInvariantArm}${domainFloorCodeArm}
+        }${danglingRefArm}${uniqueConflictArm}${concurrencyConflictArm}${savePreconditionArm}${valueObjectInvariantArm}${domainFloorCodeArm}
         // A domain-floor rejection (precondition / invariant) is 422 —
         // the request is well-formed, the domain refuses it on semantic
         // grounds.  400 stays for a malformed request.

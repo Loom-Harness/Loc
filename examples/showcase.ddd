@@ -175,6 +175,11 @@ system DevPlatform {
                 createdAt: datetime
                 contains pipelines: Pipeline[]
 
+                // SavePrecondition — a save-time guard: the store checks it
+                // atomically with the UPDATE, and a write that finds the stored
+                // row failing it answers the default ConcurrencyConflict (409).
+                precondition onUpdate persisted.name != ""
+
                 invariant nameIsRequired: name.length > 0
                 invariant pipelineCountCannotBeNegative: pipelines.count >= 0 when active == true
 

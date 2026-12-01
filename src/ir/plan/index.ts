@@ -227,6 +227,7 @@ export {
   observableWorkflows,
   stateRowWorkflows,
 } from "./workflow-sets.js";
+export { isStatelessWorkflow } from "./workflow-stateless.js";
 export {
   type SendDelivery,
   type SendIR,

@@ -8,6 +8,7 @@ import {
   foldSteps,
   foldsDedupe,
   inboxClaimSql,
+  isStatelessWorkflow,
   namesBound,
   reactionBoundary,
   subscriptionHandler,
@@ -583,7 +584,7 @@ export function renderJavaDispatcher(
       continue;
     }
     const wf = wfByName.get(sub.workflow);
-    if (!wf?.correlationField) continue;
+    if (!wf || !(wf.correlationField || isStatelessWorkflow(wf))) continue;
     if (esStarterSharesEvent(wf, sub.event)) {
       // Render the merged handler once, on the `create` sub; drop the `on` sub
       // (its logic is the else-branch).
@@ -668,6 +669,20 @@ export function renderJavaDispatcher(
   ]
     .map((n) => wfByName.get(n)!)
     .sort((a, b) => a.name.localeCompare(b.name));
+  // The workflows whose handlers this class renders: the correlated ones plus
+  // the stateless reactions (which inject no state repo, only what the body uses).
+  const reactingWfs = [
+    ...new Set(
+      subs
+        .map((s) => s.workflow)
+        .filter((n) => {
+          const w = wfByName.get(n);
+          return !!w && (!!w.correlationField || isStatelessWorkflow(w));
+        }),
+    ),
+  ]
+    .map((n) => wfByName.get(n)!)
+    .sort((a, b) => a.name.localeCompare(b.name));
   // State-based sagas inject a Spring Data state repo; event-sourced workflows
   // fold their `<wf>_events` stream over a shared JdbcTemplate instead.
   const stateWfs = subscribedWfs.filter((wf) => !wf.eventSourced);
@@ -676,17 +691,19 @@ export function renderJavaDispatcher(
   const jdbcPresent =
     esPresent ||
     (dedupe && touchedProjections.length > 0) ||
-    stateWfs.some((wf) => reactionBoundary(wf, dctx.deployableDurable === true).claimsInbox);
+    reactingWfs.some(
+      (wf) => !wf.eventSourced && reactionBoundary(wf, dctx.deployableDurable === true).claimsInbox,
+    );
   // The bodies THIS class renders are the reactor / event-create ones, so size
   // the injected repository set from those — not from `reposUsed`, which reads
   // `wf.statements` (the primary-create facade) and is empty for a reactor-only
   // workflow.  That mismatch is what emitted `notesRepository.save(n)` and
   // `followsRepository.runFindAllBy…(…)` against fields the class never
   // declared (`javac: cannot find symbol`).
-  const repoAggs = [...new Set(subscribedWfs.flatMap((wf) => reactorReposUsed(wf, ctx)))].sort();
+  const repoAggs = [...new Set(reactingWfs.flatMap((wf) => reactorReposUsed(wf, ctx)))].sort();
   const factoryAggs = [
     ...new Set(
-      subscribedWfs.flatMap((wf) =>
+      reactingWfs.flatMap((wf) =>
         [
           ...(wf.creates ?? []).flatMap((c) => c.statements),
           ...(wf.subscriptions ?? []).flatMap((o) => o.statements),
@@ -974,6 +991,7 @@ function renderHandler(
   consumerKey?: string,
   reactorSteps?: ReactorStepContext,
 ): string[] {
+  const stateless = isStatelessWorkflow(wf);
   const corr = wf.correlationField as string;
   const steps = bodySteps(wf, resolved.statements, false);
   // The event param is the method's own parameter, alongside `__key`, `state`,
@@ -1000,13 +1018,15 @@ function renderHandler(
   );
   // Routing key: the `by <expr>` value, else the event field name-matching the
   // correlation field (omitted-`by` rule).
-  const keyExpr = resolved.correlation
-    ? renderJavaExpr(resolved.correlation, renderCtx)
-    : `${param}.${DOMAIN_NAMES.java.prop(corr)}()`;
+  const keyExpr = stateless
+    ? ""
+    : resolved.correlation
+      ? renderJavaExpr(resolved.correlation, renderCtx)
+      : `${param}.${DOMAIN_NAMES.java.prop(corr)}()`;
 
   const hasEmit = bodyHasEmit(resolved.statements);
-  const stateClass = workflowStateClass(wf);
-  const repo = stateRepoField(wf);
+  const stateClass = stateless ? "" : workflowStateClass(wf);
+  const repo = stateless ? "" : stateRepoField(wf);
 
   // The handler body at the 8-space base; wrapped below in a child frame so the
   // base shifts to 12-space without rewriting every line.
@@ -1019,8 +1039,12 @@ function renderHandler(
   // method's transaction: the claim commits with the body's writes, and a
   // delivery already claimed — here or on another replica — does nothing.
   if (consumerKey !== undefined) body.push(...javaClaimLines(consumerKey));
-  body.push(`        var __key = ${keyExpr};`);
-  if (sub.trigger === "create") {
+  // A stateless reaction has no instance: no key, no state load, no unrouted
+  // outcome — the body runs once per event.
+  if (!stateless) body.push(`        var __key = ${keyExpr};`);
+  if (stateless) {
+    // no instance to load
+  } else if (sub.trigger === "create") {
     body.push(
       `        var state = ${repo}.findById(__key).orElseGet(() -> ${stateClass}._allocate(__key));`,
     );
@@ -1091,7 +1115,7 @@ function renderHandler(
       )}`,
     );
   }
-  body.push(`        ${repo}.save(state);`);
+  if (!stateless) body.push(`        ${repo}.save(state);`);
   if (hasEmit) {
     body.push(`        for (var __e : __events) events.publishEvent(__e);`);
   }

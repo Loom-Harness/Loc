@@ -81,13 +81,6 @@ const ALLOWLIST = new Set<string>([
   "SendStmt",
   "SendTarget",
   "StepStmt",
-  // A save-time `precondition onUpdate|onDelete` is refused on every backend
-  // but node (`loom.target-unsupported#save-precondition-unrendered`) until
-  // each backend's guarded write renders it, and showcase.ddd must generate on
-  // all five.  The language half is covered by
-  // test/ir/capabilities/save-precondition.test.ts and node's guarded write by
-  // corpus/save-precondition; the entry leaves when every backend renders it.
-  "SavePrecondition",
   // No stdlib macro declares an `int` parameter, and macros cannot be defined
   // in `.ddd` source — so this macro-argument kind is unreachable from ANY
   // `.ddd` fixture.  Unreachable by construction, not a coverage gap.

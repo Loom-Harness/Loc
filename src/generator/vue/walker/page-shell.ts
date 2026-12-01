@@ -793,6 +793,14 @@ export function renderVuePage(input: VuePageShellInput): string {
     for (const n of toastNames) set.add(n);
     apiImports.set("../lib/toast", set);
   }
+  // The refused delete / action button's toast rides the same fold: the
+  // one-level `../lib/refusal-toast` the walker records, depth-adjusted below.
+  const refusalNames = result.imports.get("../lib/refusal-toast");
+  if (refusalNames && refusalNames.size > 0) {
+    const set = apiImports.get("../lib/refusal-toast") ?? new Set<string>();
+    for (const n of refusalNames) set.add(n);
+    apiImports.set("../lib/refusal-toast", set);
+  }
   for (const [from, names] of [...apiImports.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const adjusted = adjustDepth(from, input);
     script.push(`import { ${[...names].sort().join(", ")} } from "${adjusted}";`);
@@ -1613,6 +1621,14 @@ export function renderVueComponentFile(
     const set = apiImports.get("../lib/toast") ?? new Set<string>();
     for (const n of toastNames) set.add(n);
     apiImports.set("../lib/toast", set);
+  }
+  // The refused delete / action button's toast rides the same fold: the
+  // one-level `../lib/refusal-toast` the walker records, depth-adjusted below.
+  const refusalNames = result.imports.get("../lib/refusal-toast");
+  if (refusalNames && refusalNames.size > 0) {
+    const set = apiImports.get("../lib/refusal-toast") ?? new Set<string>();
+    for (const n of refusalNames) set.add(n);
+    apiImports.set("../lib/refusal-toast", set);
   }
   for (const [from, names] of [...apiImports.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     script.push(`import { ${[...names].sort().join(", ")} } from "${from}";`);

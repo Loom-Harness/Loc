@@ -19,6 +19,7 @@
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
+import { preconditionTokenColumn, recordAtExpectedToken } from "./save-precondition-ex.js";
 
 /** True when the aggregate's row save runs the `optimistic_lock(:version)`
  *  guard — the decision every write-path emitter renders. */
@@ -31,7 +32,15 @@ export const EXPECTED_VERSION_BIND = "    expected_version = __expected_version(
 
 /** The loaded `record` with its `row_version` counter replaced by the client's `If-Match`
  *  (the loaded version when the header is absent). */
-export const RECORD_AT_EXPECTED_VERSION = `%{record | ${ROW_VERSION_COLUMN}: expected_version || record.${ROW_VERSION_COLUMN}}`;
+const RECORD_AT_EXPECTED_VERSION = `%{record | ${ROW_VERSION_COLUMN}: expected_version || record.${ROW_VERSION_COLUMN}}`;
+
+/** The loaded `record` laid over with the client's `If-Match` echo, on the field
+ *  the aggregate's guarded write compares: the `token` a save-time precondition
+ *  reads, else the built-in row-version counter. */
+export function recordAtExpected(agg: AggregateIR): string {
+  const column = preconditionTokenColumn(agg);
+  return column ? recordAtExpectedToken(column) : RECORD_AT_EXPECTED_VERSION;
+}
 
 /** The controller's private `If-Match` parser, emitted once per controller that
  *  has at least one `if-match` route.  `appModule` names the app whose

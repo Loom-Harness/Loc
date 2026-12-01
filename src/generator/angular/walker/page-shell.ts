@@ -157,6 +157,9 @@ function formArrayMemberLines(
 // in the following batches — pages that need them are stubbed for now.
 // ---------------------------------------------------------------------------
 
+/** The import a page carries when a delete or action button can be refused. */
+const REFUSAL_TOAST_IMPORT = 'import { showRefusalToast } from "../../lib/refusal-toast";';
+
 export interface AngularPageShellInput {
   page: PageIR;
   result: WalkResult;
@@ -1044,13 +1047,19 @@ export function renderAngularPage(input: AngularPageShellInput): string {
   if (angularDestroyForms.length > 0) {
     // The `useDelete<Agg>` import rides `result.imports` (the renderer `addNg`s
     // it), emitted once by the generic import block below.
+    imports.push(REFUSAL_TOAST_IMPORT);
     for (const f of angularDestroyForms) {
       members.push(`  readonly ${f.localVar} = ${f.hookName}();`);
       members.push(
         [
           `  async ${f.method.name}(): Promise<void> {`,
           `    if (!window.confirm(${f.method.confirmMsg})) return;`,
-          `    await this.${f.localVar}.mutateAsync(this.id);`,
+          "    try {",
+          `      await this.${f.localVar}.mutateAsync(this.id);`,
+          "    } catch (error) {",
+          "      showRefusalToast(error);",
+          "      return;",
+          "    }",
           `    ${f.method.thenJs};`,
           "  }",
         ].join("\n"),
@@ -1065,6 +1074,7 @@ export function renderAngularPage(input: AngularPageShellInput): string {
   // then runs the optional `then:` effect.
   const angularActions = sink.actions;
   if (angularActions.length > 0) {
+    if (!imports.includes(REFUSAL_TOAST_IMPORT)) imports.push(REFUSAL_TOAST_IMPORT);
     const byPath = new Map<string, Set<string>>();
     for (const a of angularActions) {
       const names = byPath.get(a.importFrom) ?? new Set<string>();
@@ -1091,13 +1101,23 @@ export function renderAngularPage(input: AngularPageShellInput): string {
       const body = a.method.rowId
         ? [
             `  async ${a.method.name}(id: string): Promise<void> {`,
-            `    await this.${a.localVar}.mutateAsync({ id, input: {} });`,
+            "    try {",
+            `      await this.${a.localVar}.mutateAsync({ id, input: {} });`,
+            "    } catch (error) {",
+            "      showRefusalToast(error);",
+            "      return;",
+            "    }",
           ]
         : [
             `  async ${a.method.name}(): Promise<void> {`,
             `    const id = ${a.method.idAccess};`,
             "    if (!id) return;",
-            `    await this.${a.localVar}.mutateAsync({ id, input: {} });`,
+            "    try {",
+            `      await this.${a.localVar}.mutateAsync({ id, input: {} });`,
+            "    } catch (error) {",
+            "      showRefusalToast(error);",
+            "      return;",
+            "    }",
           ];
       if (a.method.thenJs) body.push(`    ${a.method.thenJs};`);
       body.push("  }");

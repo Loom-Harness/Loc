@@ -54,6 +54,7 @@ import {
   PG_RESTRICT_VIOLATION,
   PG_UNIQUE_VIOLATION,
 } from "../../_persistence/pg-sqlstate.js";
+import type { SavePreconditionProblem } from "../../_persistence/save-precondition-sql.js";
 import { SCHEMA_NAMES } from "../../_symbols/plan.js";
 import { jid } from "../java-ident.js";
 import { renderJavaExpr } from "../render-expr.js";
@@ -909,6 +910,9 @@ export function renderApiExceptionAdvice(
    *  (`aggregateRouteTypes`): a refusal answered on one's routes carries its
    *  identity key. */
   routeTypes: ReadonlyArray<readonly [string, string]> = [],
+  /** The problem document each save-time precondition error answers — the
+   *  advice then carries the `SavePreconditionException` arm. */
+  savePreconditionProblems: readonly SavePreconditionProblem[] = [],
   /** True when a workflow body holds a `step` block: a refusal answered after a
    *  named step failed then carries the step's name (`STEP_PROBLEM_MEMBER`). */
   hasSteps = false,
@@ -986,6 +990,8 @@ export function renderApiExceptionAdvice(
     `import ${basePkg}.domain.common.DisallowedException;`,
     `import ${basePkg}.domain.common.DomainException;`,
     `import ${basePkg}.domain.common.NotImplementedException;`,
+    savePreconditionProblems.length > 0 &&
+      `import ${basePkg}.domain.common.SavePreconditionException;`,
     valueObjectInvariants && `import ${basePkg}.domain.common.ValueObjectInvariantException;`,
     `import ${basePkg}.domain.common.WireFormatException;`,
     `import ${basePkg}.domain.common.ForbiddenException;`,
@@ -1219,6 +1225,26 @@ export function renderApiExceptionAdvice(
       `        CatalogLog.event(${javaLogEvent("conflict")}, "message", detail, "status", ${concurrencyStatus});`,
       `        httpMetrics.recordDomainFault("conflict");`,
       `        return respond(${typedIf("version-conflict", `problem(${concurrencyStatus}, ${title("version-conflict")}, detail, ${code("version-conflict")}, request)`)}, ${concurrencyStatus});`,
+      `    }`,
+      ``,
+    ],
+    savePreconditionProblems.length > 0 && [
+      `    @ExceptionHandler(SavePreconditionException.class)`,
+      `    public ResponseEntity<ProblemDetail> onSavePrecondition(SavePreconditionException e, WebRequest request) {`,
+      `        // The guarded write matched no row: answer the declared error at its resolved status.`,
+      `        var d = switch (e.error()) {`,
+      ...savePreconditionProblems.map(
+        (p) =>
+          `            case ${javaLit(p.error)} -> new String[] { "${p.status}", ${javaLit(p.type)}, ${javaLit(p.title)}, ${javaLit(p.detail)}, ${javaLit(p.code)} };`,
+      ),
+      `            default -> new String[] { "${savePreconditionProblems[0]!.status}", ${javaLit(savePreconditionProblems[0]!.type)}, ${javaLit(savePreconditionProblems[0]!.title)}, ${javaLit(savePreconditionProblems[0]!.detail)}, ${javaLit(savePreconditionProblems[0]!.code)} };`,
+      `        };`,
+      `        int status = Integer.parseInt(d[0]);`,
+      `        CatalogLog.event(${javaLogEvent("conflict")}, "message", d[3], "status", status);`,
+      `        httpMetrics.recordDomainFault("conflict");`,
+      `        var problem = problem(status, d[2], d[3], d[4], request);`,
+      `        problem.setProperty("type", d[1]);`,
+      `        return respond(problem, status);`,
       `    }`,
       ``,
     ],

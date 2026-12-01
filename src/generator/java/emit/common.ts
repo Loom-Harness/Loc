@@ -415,6 +415,31 @@ export function renderAggregateNotFoundException(basePkg: string): string {
   );
 }
 
+/** The exception a guarded write raises when it matched no row: the stored row
+ *  no longer satisfies a save-time precondition.  `error()` names the declared
+ *  error the advice answers with that error's resolved status. */
+export function renderSavePreconditionException(basePkg: string): string {
+  return lines(
+    `package ${basePkg}.domain.common;`,
+    ``,
+    `/** A save-time precondition failed: the repository's guarded write matched no row. */`,
+    `public class SavePreconditionException extends RuntimeException {`,
+    `    private static final long serialVersionUID = 1L;`,
+    `    private final String error;`,
+    ``,
+    `    public SavePreconditionException(String error, String aggregate, Object id) {`,
+    `        super(aggregate + " " + id + " failed its save-time precondition (" + error + ")");`,
+    `        this.error = error;`,
+    `    }`,
+    ``,
+    `    public String error() {`,
+    `        return error;`,
+    `    }`,
+    `}`,
+    ``,
+  );
+}
+
 /**
  * The `new AggregateNotFoundException(...)` a 404-BY-ID raises, as ONE
  * emitter-side expression (RS-27, docs/conformance-semantics.md).

@@ -20,7 +20,7 @@ defmodule {{webModule}}.CoreComponents do
     <div :if={Phoenix.Flash.get(@flash, :info)} class="alert alert-info mb-4 p-3 text-sm">
       <%= Phoenix.Flash.get(@flash, :info) %>
     </div>
-    <div :if={Phoenix.Flash.get(@flash, :error)} class="alert alert-error mb-4 p-3 text-sm">
+    <div :if={Phoenix.Flash.get(@flash, :error)} role="alert" data-testid="refusal-toast" class="alert alert-error mb-4 p-3 text-sm">
       <%= Phoenix.Flash.get(@flash, :error) %>
     </div>
     """

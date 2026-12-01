@@ -1,42 +1,12 @@
 {
-  "//": "Only node renders the guarded UPDATE / DELETE; every other backend refuses a save-time precondition at generate, so each of its legs boots the case as a tracked expected failure until it renders it.",
+  "//": "Node, .NET (EF Core and Dapper), Java (JPA), Python (SQLAlchemy) and Elixir (Ecto) render the guarded UPDATE / DELETE.",
   "title": "a save-time `precondition onUpdate|onDelete persisted.<field> … else <Error>` — the store checks the predicate atomically with the write, and a write that matches no row answers the declared error",
   "doc": "language",
   "backends": [
-    "node"
-  ],
-  "behavioural": {
-    "xfail": {
-      "dotnet": {
-        "issue": "#6704",
-        "expect": "error",
-        "match": "loom\\.target-unsupported .*save-time precondition",
-        "reason": "the .NET persistence adapters do not render the guarded UPDATE / DELETE yet"
-      },
-      "dapper": {
-        "issue": "#6704",
-        "expect": "error",
-        "match": "loom\\.target-unsupported .*save-time precondition",
-        "reason": "the .NET persistence adapters do not render the guarded UPDATE / DELETE yet"
-      },
-      "java": {
-        "issue": "#6704",
-        "expect": "error",
-        "match": "loom\\.target-unsupported .*save-time precondition",
-        "reason": "the Java persistence adapter does not render the guarded UPDATE / DELETE yet"
-      },
-      "python": {
-        "issue": "#6704",
-        "expect": "error",
-        "match": "loom\\.target-unsupported .*save-time precondition",
-        "reason": "the Python persistence adapter does not render the guarded UPDATE / DELETE yet"
-      },
-      "elixir": {
-        "issue": "#6704",
-        "expect": "error",
-        "match": "loom\\.target-unsupported .*save-time precondition",
-        "reason": "the Ecto repository does not render the guarded UPDATE / DELETE yet"
-      }
-    }
-  }
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
 }

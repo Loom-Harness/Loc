@@ -7,7 +7,7 @@ import type { ActionIR, ExprIR, StateFieldIR, StoreIR } from "../../ir/types/loo
 import { typeIsFile } from "../../ir/util/file-field.js";
 import { snake, upperFirst } from "../../util/naming.js";
 import { clientPrefillSource } from "../_frontend/client-prefill.js";
-import { FELIZ_ACTION_TOAST, felizRouteSegments } from "./feliz-target.js";
+import { FELIZ_ACTION_TOAST, FELIZ_REFUSAL_TOAST, felizRouteSegments } from "./feliz-target.js";
 import {
   type FsExprCtx,
   ROUTE_ID_FROM_MODEL,
@@ -617,7 +617,7 @@ export function renderMsg(
     ]),
     ...mutations.flatMap((m) => [
       `  | ${m.dispatchCase} of string`,
-      `  | ${m.resultCase} of Result<unit, string>`,
+      `  | ${m.resultCase} of Result<unit, ServerErrors>`,
     ]),
     // A create form: one `Set` per field + a `Submit` trigger + a `Created` result.
     ...forms.flatMap((f) => [
@@ -657,13 +657,13 @@ export function renderMsg(
     // route id + a `Done` result (the op returns 204 → `unit`).
     ...opActions.flatMap((a) => [
       `  | ${a.triggerMsg} of string`,
-      `  | ${a.doneMsg} of Result<unit, string>`,
+      `  | ${a.doneMsg} of Result<unit, ServerErrors>`,
       // M-FT.5 — an `Action { …, then: <effect> }` carries its effect as a
       // closure the `Done (Ok ())` arm runs once the POST has succeeded.
       ...(a.hasThen
         ? [
             `  | ${actionThenMsg(a)} of string * (unit -> unit)`,
-            `  | ${actionThenDoneMsg(a)} of Result<unit, string> * (unit -> unit)`,
+            `  | ${actionThenDoneMsg(a)} of Result<unit, ServerErrors> * (unit -> unit)`,
           ]
         : []),
     ]),
@@ -1060,14 +1060,21 @@ export function renderUpdate(
       `  | ${r.msgCase} (Error e) -> { model with ${r.field} = LoadError e }, Cmd.none`
     );
   });
+  // A button's request runs through `Cmd.OfAsync.either` for the same reason a
+  // form's does: a network failure is an exception inside the async.
+  const buttonCmd = (task: string, arg: string, resultMsg: string): string =>
+    `Cmd.OfAsync.either ${task} ${arg} ${resultMsg} (fun _ -> ${resultMsg} (Error ServerErrors.unreachable))`;
+  // A refused delete or action button has no form to hold the message: it shows
+  // in a toast, and the page stays as it was.
+  const refusedToast = `model, Cmd.ofEffect (fun _ -> ${FELIZ_REFUSAL_TOAST} (ServerErrors.refusalText e))`;
   // A delete: the trigger fires the `Cmd`; on success navigate to the list
-  // route (the record is gone), on error stay put.
+  // route (the record is gone), on a refusal stay put and toast the message.
   const mutationArms = mutations.map((m) => {
     const nav = `Cmd.navigatePath(${m.navigateSegs.map((s) => `"${s}"`).join(", ")})`;
     return (
-      `  | ${m.dispatchCase} id -> model, Cmd.OfAsync.perform Api.${m.apiFn} id ${m.resultCase}\n` +
+      `  | ${m.dispatchCase} id -> model, ${buttonCmd(`Api.${m.apiFn}`, "id", m.resultCase)}\n` +
       `  | ${m.resultCase} (Ok ()) -> model, ${nav}\n` +
-      `  | ${m.resultCase} (Error _) -> model, Cmd.none`
+      `  | ${m.resultCase} (Error e) -> ${refusedToast}`
     );
   });
   // A `Touch<Form> field` arm — records a blurred field name in the touched set
@@ -1260,9 +1267,9 @@ export function renderUpdate(
           ? refetches[0]!
           : `Cmd.batch [ ${refetches.join("; ")} ]`;
     const plain =
-      `  | ${a.triggerMsg} id -> model, Cmd.OfAsync.perform Api.${a.apiFn} id ${a.doneMsg}\n` +
+      `  | ${a.triggerMsg} id -> model, ${buttonCmd(`Api.${a.apiFn}`, "id", a.doneMsg)}\n` +
       `  | ${a.doneMsg} (Ok ()) -> model, ${refetch}\n` +
-      `  | ${a.doneMsg} (Error _) -> model, Cmd.none`;
+      `  | ${a.doneMsg} (Error e) -> ${refusedToast}`;
     if (!a.hasThen) return plain;
     // M-FT.5 — the `then:` effect runs only on SUCCESS, after the refetch is
     // queued (the JSX `mutateAsync({}).then(() => …)` ordering).
@@ -1270,9 +1277,9 @@ export function renderUpdate(
     const thenDone = actionThenDoneMsg(a);
     return (
       `${plain}\n` +
-      `  | ${then} (id, andThen) -> model, Cmd.OfAsync.perform Api.${a.apiFn} id (fun r -> ${thenDone} (r, andThen))\n` +
+      `  | ${then} (id, andThen) -> model, Cmd.OfAsync.either Api.${a.apiFn} id (fun r -> ${thenDone} (r, andThen)) (fun _ -> ${thenDone} (Error ServerErrors.unreachable, andThen))\n` +
       `  | ${thenDone} (Ok (), andThen) -> model, Cmd.batch [ ${refetch}; Cmd.ofEffect (fun _ -> andThen ()) ]\n` +
-      `  | ${thenDone} (Error _, _) -> model, Cmd.none`
+      `  | ${thenDone} (Error e, _) -> ${refusedToast}`
     );
   });
   const arms = [

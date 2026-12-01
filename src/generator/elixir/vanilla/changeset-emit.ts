@@ -34,7 +34,6 @@ import { singleFieldConstraints } from "../../../ir/util/invariant-classify.js";
 import { aggregateHasMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ServerInitSeed } from "../../../ir/util/server-init-seed.js";
-import { aggregateIsVersioned } from "../../../ir/util/versioned-capability.js";
 import { aggregateTypeKey } from "../../../ir/util/wire-policy.js";
 import { elixirString, snake, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
@@ -76,6 +75,7 @@ import { refCollFieldNames } from "./ref-collection-emit.js";
 import { usesRelationalContainments } from "./schema-emit.js";
 import { stampedFieldNames } from "./stamp-emit.js";
 import { valueCollectionsWithVo } from "./value-collection-schema-emit.js";
+import { savesLockVersion } from "./version-check-ex.js";
 
 /** The cast/required derivations below run over real `FieldIR`s so they can
  *  consume the canonical create/update required-ness rules from
@@ -220,7 +220,7 @@ export function aggregateNeedsUpdateChangeset(
   _sys?: SystemIR,
 ): boolean {
   if (isEventSourced(agg) || isAbstractBase(agg)) return false;
-  if (aggregateIsVersioned(agg)) return true;
+  if (savesLockVersion(agg)) return true;
   // A merge-patch update (RS-47) judges each rule by which keys the patch
   // carried, which only the dedicated seam knows how to do.
   if (aggregateHasMergePatchUpdate(agg)) return true;
@@ -885,7 +885,7 @@ ${
   // these keeps reusing `base_changeset` for update — byte-identical (strict
   // additivity).  Value-object fields/collections stay editable (they carry no
   // identity or precondition), so `voBlock` / `castAssocBlock` are retained.
-  const versioned = aggregateIsVersioned(agg);
+  const versioned = savesLockVersion(agg);
   const emitUpdateChangeset = aggregateNeedsUpdateChangeset(agg, ctx, sys);
   const updateFields = updateScalarFields(agg, ctx);
   const updateFieldsDiffer = updateFields.length !== allFields.length;

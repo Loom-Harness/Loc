@@ -111,10 +111,15 @@ describe("dotnet checksVersion census — emitted handlers and saves", () => {
             `${agg.name}.destroy checks the If-Match`,
           ).toBe(wantsDestroy);
           if (wantsDestroy) {
+            const check = destroyVersionCheck(agg);
+            // A save-time precondition compares the tag inside the DELETE itself:
+            // the handler hands it to the repository instead of throwing.
             expect(destroyHandler[1], `${agg.name}.destroy`).toMatch(
-              adapter === "dapper"
-                ? /throw new ConcurrencyConflictException\(/
-                : /throw new Microsoft\.EntityFrameworkCore\.DbUpdateConcurrencyException\(/,
+              check.checksVersion !== "none" && check.guard === "save-precondition"
+                ? /_repo\.DeleteAsync\(aggregate, RequestContext\.Current\?\.ExpectedVersion, cancellationToken\)/
+                : adapter === "dapper"
+                  ? /throw new ConcurrencyConflictException\(/
+                  : /throw new Microsoft\.EntityFrameworkCore\.DbUpdateConcurrencyException\(/,
             );
             ifMatchHandlers.add(destroyHandler[0]);
           }

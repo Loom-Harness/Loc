@@ -64,6 +64,7 @@ import {
 import {
   FALLBACK_PROBLEM_CODE,
   FORM_ERROR_TESTID_SUFFIX,
+  REFUSAL_TOAST_TESTID,
   STATUS_PROBLEM_CODE,
   UNREACHABLE_CHROME,
 } from "../_frontend/submit-failure.js";
@@ -2139,13 +2140,40 @@ function serverFieldError(f: FlutterFormField): string {
   );
 }
 
+/** The marker a page's source carries when it calls the refusal toast; the
+ *  import of `forms.dart` and the toast helpers' emission both key off it. */
+export const FLUTTER_REFUSAL_TOAST_MARKER = "showRefusalToast(";
+
+/** The refused-button toast: the message a refused form shows (`ServerIssue`),
+ *  in a SnackBar the accessibility tree carries as `refusal-toast`.  A
+ *  `DestroyForm` and an `Action` button call it from the response they got;
+ *  the page stays as it was. */
+const REFUSAL_TOAST_DART = `
+
+/// The refusal a non-2xx answer carries, as the one message a toast shows.
+ServerIssue refusalOf(int status, String body) =>
+    ServerErrors.fromResponse(status, body).formLevel(const <String>[]) ?? ServerIssue.unreachable;
+
+/// Show a refused button's message in a toast; the page is left as it was.
+void showRefusalToast(BuildContext context, ServerIssue issue) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  final text = issue.text;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      duration: const Duration(seconds: 6),
+      content: Semantics(identifier: ${dartStringLit(REFUSAL_TOAST_TESTID)}, liveRegion: true, label: text, child: ExcludeSemantics(child: Text(text))),
+    ));
+}`;
+
 /** `ServerErrors` — a rejected submit, decoded from the backend's RFC 7807
  *  ProblemDetails.  Each `errors[]` entry whose JSON pointer names a field is
  *  filed under the field's dot-path (the form renders it under that field); a
  *  pointer-less entry, or the problem's `detail`/`title` when there is no
  *  `errors[]`, is the form-level message.  The Dart twin of the React
  *  projects' `apply-server-errors.ts`; emitted once into `lib/forms.dart`. */
-export function serverErrorsDart(i18n: boolean): string {
+export function serverErrorsDart(i18n: boolean, toast = false): string {
   const text = i18n
     ? `    if (code.isEmpty) return message;
     try {
@@ -2276,7 +2304,7 @@ ${Object.entries(STATUS_PROBLEM_CODE)
     if (!pointer.startsWith('/')) return pointer;
     return pointer.substring(1).split('/').map((s) => s.replaceAll('~1', '/').replaceAll('~0', '~')).join('.');
   }
-}`;
+}${toast ? REFUSAL_TOAST_DART : ""}`;
 }
 
 /** The `_submit` method for a fields-bearing (create / operation) form. */
@@ -2347,14 +2375,12 @@ function invalidateCall(spec: FlutterFormSpec, invalidates: boolean): string[] {
   ];
 }
 
-/** The `_submit` method for a destroy form (no fields, a DELETE). */
+/** The `_submit` method for a destroy form (no fields, a DELETE).  A refusal
+ *  — or no answer at all — is a toast; the form has no message of its own. */
 function destroySubmitMethod(spec: FlutterFormSpec, invalidates: boolean): string[] {
   return [
     "  Future<void> _submit() async {",
-    "    setState(() {",
-    "      _submitting = true;",
-    "      _error = null;",
-    "    });",
+    "    setState(() => _submitting = true);",
     "    try {",
     `      final res = await http.delete(apiUri('${spec.pathExpr}'));`,
     "      if (res.statusCode >= 200 && res.statusCode < 300) {",
@@ -2364,9 +2390,9 @@ function destroySubmitMethod(spec: FlutterFormSpec, invalidates: boolean): strin
     "        return;",
     "      }",
     // The problem's own sentence ("Order is still referenced …").
-    "      setState(() => _error = ServerErrors.fromResponse(res.statusCode, res.body).formLevel(const <String>[]));",
+    "      if (mounted) showRefusalToast(context, refusalOf(res.statusCode, res.body));",
     "    } catch (e) {",
-    "      setState(() => _error = ServerIssue.unreachable);",
+    "      if (mounted) showRefusalToast(context, ServerIssue.unreachable);",
     "    } finally {",
     "      if (mounted) setState(() => _submitting = false);",
     "    }",
@@ -2437,7 +2463,6 @@ export function renderFormWidget(spec: FlutterFormSpec, invalidates = false): st
       "      crossAxisAlignment: CrossAxisAlignment.start,",
       "      mainAxisSize: MainAxisSize.min,",
       "      children: <Widget>[",
-      errorBanner,
       submitChild,
       "      ],",
       "    );",
@@ -2463,7 +2488,7 @@ export function renderFormWidget(spec: FlutterFormSpec, invalidates = false): st
   if (spec.kind !== "destroy") stateMembers.push("  final _formKey = GlobalKey<FormState>();");
   stateMembers.push(...stateDecls(spec.fields));
   stateMembers.push("  bool _submitting = false;");
-  stateMembers.push("  ServerIssue? _error;");
+  if (spec.kind !== "destroy") stateMembers.push("  ServerIssue? _error;");
   if (spec.kind !== "destroy" && spec.fields.length > 0) {
     // The last rejected submit, and the field keys this form renders a slot for.
     stateMembers.push("  ServerErrors? _server;");
@@ -2538,8 +2563,12 @@ export function renderFormsFile(
   /** True when the ui issues reads (`lib/reads.dart` exists): a successful write
    *  drops the cached reads it made stale. */
   invalidatesReads = false,
+  /** True when a destroy form or a page's `Action` button shows a refusal in a
+   *  toast: the file then carries the toast helpers, and exists even when the
+   *  ui hosts no form. */
+  refusalToast = false,
 ): string {
-  if (forms.length === 0) return "";
+  if (forms.length === 0 && !refusalToast) return "";
   const blocks = forms.map((f) => renderFormWidget(f, invalidatesReads));
   // A `file` input picks through `file_picker` and reifies the uploaded
   // `FileRef` from `models.dart`; a File-free form set keeps its old import
@@ -2555,17 +2584,18 @@ export function renderFormsFile(
     "",
     ...(usesFile ? ["import 'package:file_picker/file_picker.dart';"] : []),
     "import 'package:flutter/material.dart';",
-    flutterHttpImport(credentialed),
+    ...(forms.length > 0 ? [flutterHttpImport(credentialed)] : []),
     "",
-    "import 'config.dart';",
+    ...(forms.length > 0 ? ["import 'config.dart';"] : []),
     ...(i18n || blocks.some(callsTranslate) ? ["import 'i18n.dart';"] : []),
     ...(usesFile ? ["import 'models.dart';"] : []),
-    ...(invalidatesReads ? ["import 'reads.dart';"] : []),
+    // Only a form invalidates reads; the toast helpers alone never do.
+    ...(invalidatesReads && forms.length > 0 ? ["import 'reads.dart';"] : []),
     ...(blocks.some((b) => b.includes("FormText.")) ? ["import 'form_text.dart';"] : []),
     "",
     ...blocks.flatMap((b, i) => (i === 0 ? [b] : ["", b])),
-    "",
-    serverErrorsDart(i18n),
+    ...(blocks.length > 0 ? [""] : []),
+    serverErrorsDart(i18n, refusalToast),
   )}\n`;
 }
 

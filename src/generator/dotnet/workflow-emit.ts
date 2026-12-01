@@ -7,6 +7,7 @@ import {
   dereferencedLoads,
   esStarterSharesEvent,
   eventLogTable,
+  isStatelessWorkflow,
   isWorkflowSelfType,
   observableWorkflows,
   reactionBoundary,
@@ -689,7 +690,7 @@ function renderEventReactorHandler(
   // (`src/ir/plan/consumer-inbox.ts`).
   const claims = consumerKey !== undefined;
   const usings = new Set<string>();
-  const persisted = !!wf.correlationField;
+  const persisted = !isStatelessWorkflow(wf);
   // An `eventSourced` workflow folds its `<wf>_events` stream into `state`
   // rather than loading a mutable row (workflow-and-applier.md A2-S5b).
   const eventSourced = !!wf.eventSourced;

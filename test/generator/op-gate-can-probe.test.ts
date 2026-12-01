@@ -204,7 +204,8 @@ const ACTION_CASES: { target: string; disabled: string; ungated: RegExp }[] = [
   },
   {
     target: "flutter",
-    disabled: "onPressed: opBlocked ? null : () async { final res = await http.post(",
+    disabled:
+      "onPressed: opBlocked ? null : () async { final res = await (() async { try { return await http.post(",
     ungated: /canArchive|can_archive/,
   },
 ];

@@ -542,7 +542,10 @@ export function walkBody(
     // from a nested walk (a DataGrid inside a QueryView's `data:` lambda) lands
     // in the array this root's `WalkResult` returns.
     hoistedModuleDecls: [],
-    // Same shared-reference rationale as `hoistedModuleDecls` above.
+    // Same shared-reference rationale as `hoistedModuleDecls` above: a Vue
+    // `DestroyForm` inside a `QueryView` `data:` lambda hoists its handler from
+    // a child spread.
+    hoistedHandlers: [],
     hoistedComponentFiles: [],
     actionMutations: [],
     collectedTestids: new Set(),

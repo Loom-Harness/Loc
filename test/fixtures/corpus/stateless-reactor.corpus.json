@@ -1,0 +1,9 @@
+{
+  "title": "a workflow with no state field is a stateless reaction — its `on` runs once per event in one transaction, with no state table and no instance routes",
+  "doc": "workflow",
+  "backends": "ALL",
+  "note": "Statelessness is derived from the absent state fields (`isStatelessWorkflow`); no `by`, no starter. The fixture does not assert the principal the handler runs as.",
+  "apiCaller": {
+    "unattributed": []
+  }
+}

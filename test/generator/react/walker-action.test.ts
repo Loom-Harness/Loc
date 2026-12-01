@@ -82,7 +82,7 @@ describe("Action primitive — instance-qualified operation refs", () => {
     const tsx = files.get("web/src/components/OrderPanel.tsx")!;
     // confirm → mutate then navigate to the page route with state.
     expect(tsx).toMatch(
-      /confirmOrder\.mutateAsync\(\{\}\)\.then\(\(\) => \{ navigate\("\/order-home", \{ state: \{ customerId: order\.customerId \} \}\); \}\)/,
+      /confirmOrder\.mutateAsync\(\{\}\)\.then\(\(\) => \{ navigate\("\/order-home", \{ state: \{ customerId: order\.customerId \} \}\); \}, showRefusalToast\)/,
     );
     // cancel → bare mutation, no then-effect.
     expect(tsx).toMatch(/cancelOrder\.mutateAsync\(\{\}\)/);

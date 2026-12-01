@@ -12,6 +12,8 @@
 //   pickers          a reference collection offers every row of its target,
 //                    not one list page (the 25th provider is tickable).
 //   part tables      a part's value-object fields are columns of its table.
+//   refusals         a refused action button (422) or delete (403) shows a
+//                    toast; the page stays and no crash banner shows.
 //   payload group    a workflow parameter typed as a payload record renders
 //                    one input per field, recursively, and the run receives
 //                    the record.
@@ -281,6 +283,68 @@ export async function judgeWorkflowOpensResult(page, origin) {
     await page.waitForTimeout(500);
   }
   return [`the workflow run did not open the provider it created (at ${new URL(page.url()).pathname})`];
+}
+
+/** A refused form-less submit shows a toast and leaves the page as it was.
+ *  `Lock.bump` breaks its invariant on the second run (422) and a held lock
+ *  refuses its delete (403): after each, the `refusal-toast` shows a message,
+ *  the page is still the lock's desk, no crash banner shows, and the lock is
+ *  unchanged on the server. */
+export async function judgeRefusedButtons(page, origin) {
+  const r = await fetch(`${origin}/api/locks`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ label: "Desk lock", held: true }),
+  });
+  if (!r.ok) return [`seed failed: POST /locks → ${r.status} ${await r.text()}`];
+  const lock = await r.json();
+  const desk = `/lock-desk/${lock.id}`;
+  page.on("dialog", (d) => d.accept().catch(() => {}));
+  await page.goto(`${origin}${desk}`);
+  await page.getByTestId("lock-label").first().waitFor({ timeout: 15000 });
+  const why = [];
+  const refused = async (what, path, method, status, click) => {
+    const answered = page.waitForResponse(
+      (res) => res.request().method() === method && new URL(res.url()).pathname === path,
+      { timeout: 15000 },
+    );
+    await click();
+    const res = await answered.catch(() => undefined);
+    if (res?.status() !== status) {
+      why.push(`${what}: expected the server to answer ${status}, got ${res?.status() ?? "no request"}`);
+      return;
+    }
+    const toast = page.getByTestId("refusal-toast").first();
+    const shown = await toast
+      .waitFor({ state: "visible", timeout: 10000 })
+      .then(() => true)
+      .catch(() => false);
+    const text = shown ? (await toast.innerText()).trim() : "";
+    if (!text) why.push(`${what}: refused with ${status} but no refusal-toast showed a message`);
+    if ((await page.getByTestId("app-error").count()) > 0) {
+      why.push(`${what}: the refusal reached the app-wide crash banner`);
+    }
+    const at = new URL(page.url()).pathname + new URL(page.url()).hash.replace(/^#/, "");
+    if (!at.includes(desk)) why.push(`${what}: the page left the lock desk (at ${at})`);
+    if (!(await page.getByTestId("lock-label").first().isVisible().catch(() => false))) {
+      why.push(`${what}: the lock desk no longer shows the lock`);
+    }
+  };
+  const bump = page.getByRole("button", { name: /^bump$/i }).first();
+  const bumped = page.waitForResponse((res) => /\/bump$/.test(new URL(res.url()).pathname), {
+    timeout: 15000,
+  });
+  await bump.click();
+  await bumped.catch(() => {});
+  await page.waitForTimeout(500);
+  await refused("a second bump", `/api/locks/${lock.id}/bump`, "POST", 422, () => bump.click());
+  await refused("deleting a held lock", `/api/locks/${lock.id}`, "DELETE", 403, () =>
+    page.getByRole("button", { name: /^delete\b/i }).first().click(),
+  );
+  const after = await fetch(`${origin}/api/locks/${lock.id}`);
+  if (!after.ok) why.push(`the refused delete removed the lock (GET → ${after.status})`);
+  else if ((await after.json()).count !== 1) why.push("the refused bump changed the lock's count");
+  return why;
 }
 
 /** The provider name `enrolProvider` stores for {@link ENROL_INPUT}: the

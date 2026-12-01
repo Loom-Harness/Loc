@@ -42,6 +42,7 @@ import type { OriginRef } from "../../ir/types/origin.js";
 import {
   aggregatesCanTripDanglingReference,
   aggregatesCanTripReferencedDelete,
+  aggregatesHaveSavePreconditions,
   aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../ir/util/aggregate-flags.js";
@@ -100,6 +101,7 @@ import {
 } from "../_openapi/request-component-names.js";
 import { opUnionResponses, unionMembers } from "../_payload/union-wire.js";
 import { registryTableSql } from "../_persistence/registry-walk.js";
+import { savePreconditionProblems } from "../_persistence/save-precondition-sql.js";
 import { JAVA_RUNTIME, SCHEMA_NAMES } from "../_symbols/plan.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { generateAngularForContexts } from "../angular/index.js";
@@ -166,6 +168,7 @@ import {
   renderNotImplementedException,
   renderPackageMarker,
   renderPagedRecord,
+  renderSavePreconditionException,
   renderValueObjectInvariantException,
   renderWireFormatException,
   renderWireNumberStrictness,
@@ -519,6 +522,15 @@ function emitProjectFromContexts(
     "domain-common",
     renderAggregateNotFoundException(basePkg),
   );
+  // A guarded write that matches no row raises it; only an aggregate declaring a
+  // save-time precondition carries one.
+  if (aggregatesHaveSavePreconditions(contexts.flatMap((c) => c.aggregates))) {
+    place(
+      "SavePreconditionException.java",
+      "domain-common",
+      renderSavePreconditionException(basePkg),
+    );
+  }
   // F19 — money and datetime cross the wire as STRINGS and were parsed bare in
   // the service, so a malformed one threw past every advice arm as a 500. This
   // carries the guarded parses AND the exception they raise; the advice's own
@@ -608,6 +620,7 @@ function emitProjectFromContexts(
         .map((a): readonly [string, string] => [routeSegmentFor(a.name), a.name]),
       contexts.some((c) => anyRouteReadsIfMatch(c.aggregates)),
       aggregateRouteTypes(contexts),
+      savePreconditionProblems(contexts),
       // A failure inside a named workflow step answers with the step's name.
       contextsHoldSteps(contexts, true),
     ),
@@ -2046,6 +2059,7 @@ function emitAggregate(
     bypassByRetrieval: inlineRunBypassesByRetrieval(ctx, agg.name),
     discards: discardedAggregates(ctx).has(agg.name),
     schema,
+    mangledEnums,
     pool: ctx.aggregates,
     ...(cache ? { cache } : {}),
     payloads: ctx.payloads,

@@ -83,6 +83,7 @@ import {
   hasDurableEvents,
   hasStateRow,
   inboxClaimSql,
+  isStatelessWorkflow,
   lookupOp,
   nestedSaves,
   provenancedExitSaves,
@@ -2608,7 +2609,7 @@ function emitHandlerFn(
   }
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
-  const persisted = !!wf.correlationField;
+  const persisted = !isStatelessWorkflow(wf);
   const hasEmit = workflowEmits(statements).length > 0;
   if (hasEmit) out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
   const noParams = new Map<string, string>();
