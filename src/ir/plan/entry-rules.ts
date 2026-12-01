@@ -43,11 +43,13 @@ import {
   tenancyClaimBinding,
 } from "../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
+import { wireCode, wireStatus } from "../util/wire-policy.js";
 import type { Entry } from "./entry-surface.js";
 import { declaringContext } from "./gathered-read.js";
 import { type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { type EntryConcurrency, entryConcurrency, orgContextDeclared } from "./version-rung.js";
+import { workflowRunsInTransaction } from "./workflow-transaction.js";
 
 export { orgContextDeclared } from "./version-rung.js";
 
@@ -125,6 +127,15 @@ export interface EntryRules {
   readonly floor?: EntryFloor;
   /** The request may carry the `x-org-context` operating-scope switch. */
   readonly orgContext: boolean;
+  /** How the entry's writes commit:
+   *  - `save` — the one row (with its admission probes) in one transaction;
+   *  - `body` — the whole handler or workflow body in one transaction;
+   *  - `each-save` — every save on its own, so a failure keeps the earlier
+   *    ones;
+   *  - `none` — the entry writes nothing. */
+  readonly commits: "save" | "body" | "each-save" | "none";
+  /** The events the entry's writes raise, by name, once each. */
+  readonly emits: readonly string[];
 }
 
 /** What {@link entryRules} reads: the system and the contexts the entry's
@@ -175,6 +186,8 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
     concurrency: entryConcurrency(entry, agg, op),
     ...(agg && sys.tenancy ? { floor: entryFloor(agg, sys) } : {}),
     orgContext: entry.principal === "caller" && orgContextDeclared(sys),
+    commits: commitsOf(entry, saves.length > 0, ctx),
+    emits: emitsOf(op, entryBodies(entry, contexts)),
   };
 }
 
@@ -219,6 +232,39 @@ function writtenAggregates(
     }
   }
   return [...out.values()];
+}
+
+function commitsOf(
+  entry: Entry,
+  writes: boolean,
+  ctx: BoundedContextIR | undefined,
+): EntryRules["commits"] {
+  if (!writes) return "none";
+  switch (entry.kind) {
+    case "workflowStart": {
+      const wf = ctx?.workflows.find((w) => w.name === entry.owner.workflow);
+      return wf && workflowRunsInTransaction(wf, ctx) ? "body" : "each-save";
+    }
+    case "explicitRoute":
+    case "reactor":
+    case "workflowEventStart":
+      return "body";
+    default:
+      return "save";
+  }
+}
+
+function emitsOf(op: OperationIR | undefined, bodies: readonly EffectBodyIR[]): string[] {
+  const out = new Set<string>();
+  for (const st of op?.statements ?? []) {
+    walkStmtsDeep(st, (s) => {
+      if (s.kind === "emit") out.add(s.eventName);
+    });
+  }
+  for (const body of bodies) {
+    for (const e of bodyEffects(body, undefined)) if (e.kind === "emit") out.add(e.eventName);
+  }
+  return [...out];
 }
 
 /** The `requires` statements the entry's aggregate and bodies hold, by
@@ -332,4 +378,25 @@ function entryFloor(agg: AggregateIR, sys: SystemIR): EntryFloor {
     ...(predicate ? { predicate } : {}),
     ...(self ? { selfScope: self } : {}),
   };
+}
+
+/** The refusals a brief names, each with its default status and problem
+ *  `code` (`ir/util/wire-policy.ts`).  An api's `httpStatus` override may
+ *  retarget a status; the reference OpenAPI document carries the resolved
+ *  set. */
+export type BriefRefusal =
+  | "unauthenticated"
+  | "malformed-body"
+  | "field-invalid"
+  | "forbidden"
+  | "not-found"
+  | "state-gate"
+  | "domain-floor"
+  | "version-conflict"
+  | "malformed-if-match"
+  | "dangling-reference"
+  | "referenced-in-use";
+
+export function refusal(cls: BriefRefusal): { status: number; code: string } {
+  return { status: wireStatus(cls), code: wireCode(cls) };
 }

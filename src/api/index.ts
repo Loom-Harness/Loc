@@ -40,6 +40,7 @@ import {
 import type { Model } from "../language/generated/ast.js";
 import { buildOutline } from "../language/print/index.js";
 import { withSharedDocument } from "../language/shared-services.js";
+import { systemBriefs } from "../system/briefs.js";
 import { WALKER_LAYOUT_PRIMITIVES, WALKER_SUB_PRIMITIVES } from "../util/walker-primitive-names.js";
 import {
   buildGenerateReport,
@@ -344,6 +345,54 @@ function modelViewOf(model: Model): ModelView {
     // per-context grouping.
     contexts: loom.contexts.map((ctx) => ({ name: ctx.name, aggregates: aggregatesOf(ctx) })),
   };
+}
+
+/** One unit's brief, as {@link briefs} answers it. */
+export interface BriefView {
+  system: string;
+  deployable: string;
+  unit: string;
+  markdown: string;
+}
+
+/**
+ * The briefs of the model's backend deployables — one Markdown page per unit
+ * of work (aggregate create / operation / destroy, routed handler, workflow
+ * start): its gates in order, tenancy stance, rules, writes, concurrency and
+ * statuses, rendered from the plan facts (`src/system/briefs.ts`).  `unit`
+ * narrows to one unit (`Invoice.writeOff`, `workflow payInvoice`,
+ * `handler ListInvoicesByNumber`); `deployable` to one deployable.  Empty when
+ * the source cannot lower.
+ */
+export async function briefs(
+  source: string,
+  opts: { deployable?: string; unit?: string } = {},
+): Promise<{ briefs: BriefView[] }> {
+  return withParsed(source, ({ model, diagnostics }) => {
+    if (!model || hasParseError(diagnostics)) return { briefs: [] };
+    let loom: ReturnType<typeof enrichLoomModel>;
+    try {
+      loom = enrichLoomModel(mergeLoomModels([lowerModel(model)]));
+    } catch {
+      return { briefs: [] };
+    }
+    const out: BriefView[] = [];
+    for (const sys of loom.systems) {
+      for (const { deployable, briefs: list } of systemBriefs(sys)) {
+        if (opts.deployable !== undefined && deployable.name !== opts.deployable) continue;
+        for (const b of list) {
+          if (opts.unit !== undefined && b.unit !== opts.unit) continue;
+          out.push({
+            system: sys.name,
+            deployable: deployable.name,
+            unit: b.unit,
+            markdown: b.markdown,
+          });
+        }
+      }
+    }
+    return { briefs: out };
+  });
 }
 
 /**
