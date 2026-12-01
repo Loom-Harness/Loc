@@ -34,6 +34,7 @@ import {
   handlerScope,
   refsRead,
 } from "../../../ir/plan/index.js";
+import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
 import { handlerConcurrency, routeConcurrency } from "../../../ir/plan/route-concurrency.js";
 import {
   resolveRoute as resolveRouteHandler,
@@ -52,6 +53,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { wireTypeInfo } from "../../../ir/types/wire-types.js";
 import { aggregatesNeedConcurrency } from "../../../ir/util/aggregate-flags.js";
 import { type EntryResult, entryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor, routedAbsenceAnswers404 } from "../../../ir/util/handler-contracts.js";
@@ -115,6 +117,7 @@ import {
   pagingElseArm,
 } from "./page-param.js";
 import {
+  renderPatchNullPlug,
   renderRequiredParamsPlug,
   renderStrictParamsPlug,
   requiredWireParams,
@@ -152,6 +155,9 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 interface Destructure {
   key: string;
   var: string;
+  /** The request may leave the key out (a `T?` field): it binds `nil` then, where
+   *  a required key's absence fails the match. */
+  nullable?: boolean;
 }
 
 /** The `command`/`query` RECORD param names of a handler — the params whose
@@ -240,17 +246,19 @@ function handlerDestructure(
   // goldens) spells a multi-word param `commitSha`, not `commit_sha` — a snake key
   // would make every well-formed request a MatchError.  Only the local is
   // snake-cased, as in the workflow emitter.
-  const push = (name: string): void => {
+  const push = (name: string, nullable = false): void => {
     if (seen.has(name)) return;
     seen.add(name);
-    entries.push({ key: name, var: N.binding(name) });
+    entries.push({ key: name, var: N.binding(name), ...(nullable ? { nullable } : {}) });
   };
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
       const used = fieldRefs.get(p.name);
       if (!used) continue;
-      for (const f of rec.fields) if (used.has(f.name)) push(f.name);
+      for (const f of rec.fields) {
+        if (used.has(f.name)) push(f.name, wireTypeInfo(f.type, "request").isNullable);
+      }
     } else if (scalarRefs.has(p.name)) {
       push(p.name);
     }
@@ -542,10 +550,23 @@ function renderHandlerModule(
     hasContextCall ? text.replaceAll(contextModuleFq, "Context") : text;
   const aliasedBody = aliasOf(body);
 
-  const paramDestructure =
-    entries.length > 0
-      ? `    %{${entries.map((d) => `"${d.key}" => ${d.var}`).join(", ")}} = params\n`
-      : "";
+  // A merge-patch field (RS-47) is read off the request map by the operation
+  // call; it is bound here only when the body also reads it elsewhere, since a
+  // key the request left out must not fail the match.
+  const patched = handlerPatchedFields(ctx, h);
+  const bodyCode = body.replace(/"(?:\\.|[^"\\])*"/g, '""');
+  const bound = entries.filter(
+    (d) => !patched.has(d.key) || new RegExp(`\\b${d.var}\\b`).test(bodyCode),
+  );
+  // A key the request may leave out (an optional field, a merge-patch field)
+  // reads as `nil`; every other key must be there.
+  const strict = bound.filter((d) => !d.nullable && !patched.has(d.key));
+  const loose = bound.filter((d) => d.nullable || patched.has(d.key));
+  const paramDestructure = `${
+    strict.length > 0
+      ? `    %{${strict.map((d) => `"${d.key}" => ${d.var}`).join(", ")}} = params\n`
+      : ""
+  }${loose.map((d) => `    ${d.var} = Map.get(params, "${d.key}")\n`).join("")}`;
   const contextAlias = hasContextCall ? `\n  alias ${contextModuleFq}, as: Context` : "";
 
   const head = (fn: string): string =>
@@ -973,6 +994,7 @@ export function emitExplicitRoutesController(
   // the request schema flattens them — minus the route's own `{tokens}`.
   const requiredBodyKeys = new Map<string, string[]>();
   const strictBodyKeys = new Map<string, StrictIngressField[]>();
+  const patchRequiredKeys = new Map<string, string[]>();
   // Set when a routed handler loads through `getById` (its miss carries a
   // detail — see `tagGetByIdMiss`), and when one returns nothing (204).
   let loadsById = false;
@@ -1109,9 +1131,15 @@ ${pagingElseArm("ProblemDetails", "    ")}
     if (["POST", "PUT", "PATCH"].includes(r.method.toUpperCase())) {
       const routeTokens = new Set([...r.path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!));
       const slots = handler.params.flatMap((p) => requestRecordFor(p.type, ctx)?.fields ?? [p]);
+      // A merge-patch field may be left out, but not nulled when it is required.
+      const patched = handlerPatchedFields(ctx, handler);
       requiredBodyKeys.set(
         action,
-        requiredWireParams(slots.filter((f) => !routeTokens.has(f.name))),
+        requiredWireParams(slots.filter((f) => !routeTokens.has(f.name) && !patched.has(f.name))),
+      );
+      patchRequiredKeys.set(
+        action,
+        requiredWireParams(slots.filter((f) => !routeTokens.has(f.name) && patched.has(f.name))),
       );
       strictBodyKeys.set(
         action,
@@ -1189,7 +1217,7 @@ defmodule ${webModule}.${controller} do
   HTTP entry points for the explicit \`route ... -> <Ctx>.<Handler>\` bindings
   of api \`${api.name}\`.
   """
-${renderRequiredParamsPlug(requiredBodyKeys)}${renderStrictParamsPlug(strictBodyKeys, uses)}
+${renderRequiredParamsPlug(requiredBodyKeys)}${renderPatchNullPlug(patchRequiredKeys)}${renderStrictParamsPlug(strictBodyKeys, uses)}
 ${actions.join("\n\n")}
 
 ${

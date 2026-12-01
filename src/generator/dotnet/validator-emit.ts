@@ -71,11 +71,17 @@ interface ValidatorEmission {
 }
 
 /** Render the validator file for a Create<Agg>Command. */
-export function renderCreateValidator(agg: AggregateIR, ns: string): ValidatorEmission {
+export function renderCreateValidator(
+  agg: AggregateIR,
+  ns: string,
+  /** The command the validator guards: `Create<Agg>Command` unless an explicit
+   *  route's handler carries the create request under another name. */
+  commandName = `Create${agg.name}Command`,
+): ValidatorEmission {
   return renderValidatorFile({
     ns,
     aggName: agg.name,
-    commandName: `Create${agg.name}Command`,
+    commandName,
     invariants: agg.invariants,
     // Only create-input fields can be validated on the CreateRequest —
     // an invariant over an excluded field (e.g. a `managed` collection)
@@ -90,6 +96,13 @@ export function renderOperationValidator(
   agg: { name: string; invariants: InvariantIR[] },
   op: OperationIR,
   ns: string,
+  /** The command the validator guards: `<Op>Command` unless an explicit route's
+   *  handler carries the operation's request under another name. */
+  commandName = `${upperFirst(op.name)}Command`,
+  /** How the command carries a merge patch's present keys: `PatchedKeys` always
+   *  set (the derived command), or null when the caller sends every key
+   *  (an explicit command also built by a workflow `send`). */
+  mergePatch: MergePatchMode = isMergePatchUpdate(op),
 ): ValidatorEmission {
   const preconditions: InvariantIR[] = [];
   for (const s of op.statements) {
@@ -106,7 +119,7 @@ export function renderOperationValidator(
   return renderValidatorFile({
     ns,
     aggName: agg.name,
-    commandName: `${upperFirst(op.name)}Command`,
+    commandName,
     // Field-level invariants (SYS-1): a mutating op's command validator gets
     // the SAME wire constraints as Create<Agg>Command, plus the op's own
     // preconditions.  `available = op.params` drops invariants over fields the
@@ -114,9 +127,14 @@ export function renderOperationValidator(
     // fails FluentValidation (400 ProblemDetails) instead of the domain floor.
     invariants: [...agg.invariants, ...preconditions],
     available: new Set(op.params.map((p) => p.name)),
-    mergePatch: isMergePatchUpdate(op),
+    mergePatch,
   });
 }
+
+/** `false` for a command that is no merge patch, `true` for one whose
+ *  `PatchedKeys` is always set, `"optional"` for one whose `PatchedKeys` may be
+ *  null (every key present). */
+export type MergePatchMode = boolean | "optional";
 
 /** Namespace passed by the two call sites that only ask `ruleLines.length > 0`
  *  and throw the collected `usings` away.  It never reaches emitted source —
@@ -140,7 +158,7 @@ function buildFluentRules(
   /** A merge-patch update's command (RS-47): each rule runs only when the body
    *  carried every member it reads (`PatchedKeys`); otherwise the domain floor
    *  judges the merged state. */
-  mergePatch = false,
+  mergePatch: MergePatchMode = false,
 ): { ruleLines: string[]; usings: Set<string> } {
   const ctx: ClassifyContext = { available };
   const ruleLines: string[] = [];
@@ -162,7 +180,10 @@ function buildFluentRules(
       remaining.push(inv);
     }
   }
-  const carried = (m: string): string => `x.PatchedKeys.Contains(${JSON.stringify(m)})`;
+  const carried = (m: string): string =>
+    mergePatch === "optional"
+      ? `(x.PatchedKeys?.Contains(${JSON.stringify(m)}) ?? true)`
+      : `x.PatchedKeys.Contains(${JSON.stringify(m)})`;
   for (const [field, patterns] of chainsByField) {
     let line = `        RuleFor(x => x.${upperFirst(field)})`;
     for (const p of patterns) line += chainSingleFieldFluent(p, field);
@@ -214,7 +235,7 @@ function renderValidatorFile(args: {
   commandName: string;
   invariants: InvariantIR[];
   available: ReadonlySet<string>;
-  mergePatch?: boolean;
+  mergePatch?: MergePatchMode;
 }): ValidatorEmission {
   const { ns, aggName, commandName, invariants, available } = args;
   const { ruleLines, usings } = buildFluentRules(invariants, available, ns, args.mergePatch);

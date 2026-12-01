@@ -12,6 +12,7 @@ import {
   resourceCalls,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
   handlerConcurrency,
   type RouteConcurrency,
@@ -80,6 +81,7 @@ import { projectionWireName } from "./projection-builder.js";
 
 import { hasDomainFloorAnswer } from "../../../generator/_i18n/domain-floor.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
+import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
   discriminatedUnionZod,
   opUnionResponses,
@@ -405,6 +407,9 @@ function emitRouteHandler(
   /** The hosting deployable: the hand-written handler's plan reads it to
    *  decide whether the caller is on `ctx`. */
   hatchHost: HatchHost | undefined = undefined,
+  /** Receives each request component this route's body names, with the
+   *  aggregate routes file that declares it. */
+  requestImports: Map<string, string> = new Map(),
 ): string[] {
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
@@ -442,8 +447,28 @@ function emitRouteHandler(
   // field slots; every other param binds one wire-coerced local.
   type Materialised =
     | { kind: "scalar"; name: string }
-    | { kind: "record"; name: string; fields: { field: string; type: TypeIR }[] };
+    | {
+        kind: "record";
+        name: string;
+        fields: { field: string; type: TypeIR; patched?: boolean }[];
+      };
   const materialised: Materialised[] = [];
+  // The derived request this route carries (`routedRequestSlot`): the route
+  // names the derived router's component instead of spelling an anonymous
+  // schema, so the two answer alike, and a merge patch (RS-47) leaves an absent
+  // field `undefined` for the handler to fill from the stored row.
+  const request = routedRequestSlot(ctx, route, h);
+  let namedBody: string | undefined;
+  if (request) {
+    const { slot } = request;
+    namedBody = requestComponentNamer(ctx)(
+      slot.kind === "create"
+        ? { kind: "create", aggregate: slot.aggregate.name }
+        : { kind: "operation", aggregate: slot.aggregate.name, operation: slot.operation!.name },
+    );
+    requestImports.set(namedBody, `./${DOMAIN_NAMES.ts.stem(slot.aggregate.name)}.routes`);
+  }
+  const patchedFields = handlerPatchedFields(ctx, h);
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
@@ -451,7 +476,13 @@ function emitRouteHandler(
       materialised.push({
         kind: "record",
         name: p.name,
-        fields: rec.fields.map((f) => ({ field: f.name, type: f.type })),
+        fields: rec.fields.map((f) => ({
+          field: f.name,
+          type: f.type,
+          // A field the handler applies as a merge patch may be absent: the
+          // record type says so whichever route (or the bus) builds it.
+          patched: patchedFields.has(f.name),
+        })),
       });
     } else {
       addSlot(p.name, p.type);
@@ -494,11 +525,8 @@ function emitRouteHandler(
     );
   }
   if (bodySlots.length > 0) {
-    reqParts.push(
-      `body: { content: { "application/json": { schema: z.object({ ${bodySlots
-        .map((s) => `${s.name}: ${zodFor(s.type)}`)
-        .join(", ")} }) } } }`,
-    );
+    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} })`;
+    reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
   }
   if (reqParts.length > 0) {
     out.push(`    request: { ${reqParts.join(", ")} },`);
@@ -576,8 +604,13 @@ function emitRouteHandler(
         `    const ${DOMAIN_NAMES.ts.binding(m.name)} = ${wireToDomainExpr(wireSrc(m.name), p.type, ctx)};`,
       );
     } else {
+      // A merge-patch field the body leaves out stays `undefined`: the
+      // handler reads that as "keep the stored value".
       const fields = m.fields
-        .map((f) => `${f.field}: ${wireToDomainExpr(wireSrc(f.field), f.type, ctx)}`)
+        .map((f) => {
+          const value = wireToDomainExpr(wireSrc(f.field), f.type, ctx);
+          return `${f.field}: ${f.patched ? `${wireSrc(f.field)} === undefined ? undefined : ${value}` : value}`;
+        })
         .join(", ");
       out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = { ${fields} };`);
     }
@@ -920,7 +953,7 @@ export interface DispatchBlock {
 function dispatchFunction(
   context: string,
   record: string,
-  param: { name: string; fields: { field: string; type: TypeIR }[] },
+  param: { name: string; fields: { field: string; type: TypeIR; patched?: boolean }[] },
   routeBody: readonly string[],
   usingMikro: boolean,
   /** The dispatch's result type; `unknown` unless the body answers a typed value. */
@@ -943,7 +976,7 @@ function dispatchFunction(
   });
   const text = body.join("\n");
   const usesUser = /\bcurrentUser\b/.test(text);
-  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${f.field}: ${renderTsType(f.type)}`).join("; ")} };`;
+  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${f.field}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
   const params = [
     `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? "EntityManager" : `NodePgDatabase<typeof ${TT.schema}>`}`,
     `${/\bevents\b/.test(text) ? "events" : "_events"}: DomainEventDispatcher`,
@@ -1110,6 +1143,9 @@ export function buildExplicitRoutesFile(
   // file that exports them (the same import `http/views.ts` uses), so the typed
   // 200 body resolves in-scope without re-declaring the composite schema.
   const responseImports = new Map<string, string>();
+  // The derived routers' request components (`Create<Agg>Request`,
+  // `<Op><Agg>Request`) a route's body names, with the file that declares each.
+  const requestImports = new Map<string, string>();
   // Resource-op verb helpers a routed handler body calls: `../resources/<st>`
   // module → the `<resource>$<verb>` names to import from it.
   const resourceHelperByModule = new Map<string, Set<string>>();
@@ -1189,7 +1225,9 @@ export function buildExplicitRoutesFile(
         `const Create${idOf}Response = z.object({ id: z.string() }).openapi("Create${idOf}Response");`,
       );
     }
-    routeBlocks.push(emitRouteHandler(api, r, h, ctx, usingMikro, dispatchBlocks, hatchHost));
+    routeBlocks.push(
+      emitRouteHandler(api, r, h, ctx, usingMikro, dispatchBlocks, hatchHost, requestImports),
+    );
   }
   if (routeBlocks.length === 0) return undefined;
 
@@ -1438,8 +1476,12 @@ export function buildExplicitRoutesFile(
   // Typed-200 response schemas, imported from their aggregate routes file (the
   // `http/views.ts` pattern).  Guarded by an actual reference so the generated
   // dead-import gate stays clean.
-  for (const [name, module] of [...responseImports].sort()) {
-    if (hasRef(name)) imports.push(`import { ${name} } from "${module}";`);
+  const byModule = new Map<string, string[]>();
+  for (const [name, module] of [...responseImports, ...requestImports].sort()) {
+    if (hasRef(name)) byModule.set(module, [...(byModule.get(module) ?? []), name]);
+  }
+  for (const [module, names] of byModule) {
+    imports.push(`import { ${names.join(", ")} } from "${module}";`);
   }
   imports.push(
     ...bodyImports.aggs,

@@ -11,6 +11,7 @@ import {
   workflowPostBody,
   workflowRunsInTransaction,
 } from "../../../ir/plan/index.js";
+import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import {
   isScalarVariant,
   typeKey,
@@ -531,7 +532,16 @@ export function javaWorkflowStmtTarget(
       ];
     },
     opCall: (s, indent) => {
-      const rendered = s.args.map((a) => renderJavaExpr(a, renderCtx));
+      // A merge patch (RS-47) passes the stored value for a key the request
+      // left out of `patched` (null: every key was sent).
+      const patch = mergePatchArgs(ctx, s);
+      const rendered = s.args.map((a, i) => {
+        const value = renderJavaExpr(a, renderCtx);
+        const field = patch?.[i]?.field;
+        return field === undefined
+          ? value
+          : `(patched == null || patched.contains(${JSON.stringify(field)}) ? ${value} : ${bound(s.target)}.${DOMAIN_NAMES.java.prop(field)}())`;
+      });
       // Aggregate ops that reference currentUser take it as a trailing
       // parameter (the entity emitter appends it) — thread it through.
       const targetOp = ctx.aggregates
