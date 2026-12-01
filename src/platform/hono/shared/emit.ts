@@ -2624,7 +2624,10 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
   const authAssert = userShape
     ? `${T.assertUserVerifierRegistered}();\n${renderHonoBaseLogCall("authEnabled", "required: true")}\n`
     : "";
-  const preamble = `${seedCall}${authStubCall}${authAssert}${orgRegistryRegistration}`.replace(/^\n/, "");
+  const preamble = `${seedCall}${authStubCall}${authAssert}${orgRegistryRegistration}`.replace(
+    /^\n/,
+    "",
+  );
   const purge = inboxPurge ? `const stopInboxPurge = ${T.startInboxPurge}(db);\n` : "";
   const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
