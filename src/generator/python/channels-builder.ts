@@ -1,11 +1,11 @@
+import { DELIVERY_ENVELOPE } from "../../ir/plan/delivery.js";
 import type { EventIR, ValueObjectIR } from "../../ir/types/loom-ir.js";
-import { ENVELOPE_ATTR } from "../../util/channels.js";
 import { lines } from "../../util/code-builder.js";
 import { pythonIdent } from "../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import {
   type BrokerBinding,
-  kafkaStartsAtEarliest,
+  brokerStartPosition,
   topologyOf,
   uniqueBindings,
 } from "../_channels/bindings.js";
@@ -210,7 +210,7 @@ export function buildPyChannelsFile(
       : "CHANNEL_BINDINGS: list[dict[str, str]] = [",
     ...unique.map(
       (b) =>
-        `    {"cs_name": ${JSON.stringify(b.csName)}, "address": ${JSON.stringify(b.address)}, "env_var": ${JSON.stringify(b.envVar)}, "context": ${JSON.stringify(b.contextName)}, "transport": ${JSON.stringify(b.transport)}, "group": ${JSON.stringify(b.group)}${hasKafka ? `, "key": ${JSON.stringify(b.key ?? "")}, "offset_reset": ${JSON.stringify(kafkaStartsAtEarliest(b) ? "earliest" : "latest")}` : ""}},`,
+        `    {"cs_name": ${JSON.stringify(b.csName)}, "address": ${JSON.stringify(b.address)}, "env_var": ${JSON.stringify(b.envVar)}, "context": ${JSON.stringify(b.contextName)}, "transport": ${JSON.stringify(b.transport)}, "group": ${JSON.stringify(b.group)}${hasKafka ? `, "key": ${JSON.stringify(b.key ?? "")}, "offset_reset": ${JSON.stringify(brokerStartPosition(b))}` : ""}},`,
     ),
     "]",
     "",
@@ -418,7 +418,7 @@ export function buildPyChannelsFile(
           "class KafkaChannelTransport:",
           `    """Kafka driver — aiokafka over the log (design §4 topology): one`,
           "    topic per channel address; per-partition ordering with partition",
-          `    key = \`${ENVELOPE_ATTR.partitionKey}\` ?? envelope id; consumption always rides the`,
+          `    key = \`${DELIVERY_ENVELOPE.attr.partitionKey}\` ?? envelope id; consumption always rides the`,
           "    deployable's consumer GROUP (broadcast ACROSS deployables — each",
           "    group replays the whole log — and competition WITHIN one).",
           "    Offsets commit after the handler resolves.  Dead-letter v1",
@@ -470,7 +470,7 @@ export function buildPyChannelsFile(
           "",
           "    async def publish(self, address: str, envelope: dict[str, object]) -> None:",
           "        producer = await self._get_producer()",
-          `        key = str(envelope.get("${ENVELOPE_ATTR.partitionKey}") or envelope["id"])`,
+          `        key = str(envelope.get("${DELIVERY_ENVELOPE.attr.partitionKey}") or envelope["id"])`,
           "        await producer.send_and_wait(",
           "            address, json.dumps(envelope).encode(), key=key.encode()",
           "        )",
@@ -575,7 +575,7 @@ export function buildPyChannelsFile(
           "# Envelope extension attribute -> event-origin key (ruling D1).",
           "_ORIGIN_ATTRIBUTES: tuple[tuple[str, str], ...] = (",
           '    ("tenantid", "tenant"),',
-          `    ("${ENVELOPE_ATTR.causedBy}", "causedBy"),`,
+          `    ("${DELIVERY_ENVELOPE.attr.causedBy}", "causedBy"),`,
           ")",
           "",
           "",
@@ -616,17 +616,17 @@ export function buildPyChannelsFile(
     `        "source": f"${topo.sourcePrefix}/{context}",`,
     `        "time": ${pyEnvelopeInstant("datetime.now(UTC)")},`,
     '        "datacontenttype": "application/json",',
-    `        "${ENVELOPE_ATTR.channel}": address,`,
+    `        "${DELIVERY_ENVELOPE.attr.channel}": address,`,
     ...(hasKafka ? ['        "data": data,'] : ['        "data": _event_to_data(event),']),
     "    }",
     ...(hasKafka
       ? [
-          `    # The channel's \`key:\` field value rides as \`${ENVELOPE_ATTR.partitionKey}\` — kafka's`,
+          `    # The channel's \`key:\` field value rides as \`${DELIVERY_ENVELOPE.attr.partitionKey}\` — kafka's`,
           "    # partition key (design §4), so one aggregate's events keep order.",
           '    key_field = binding["key"] if binding else ""',
           "    key_value = data.get(key_field) if key_field else None",
           "    if key_value is not None:",
-          `        envelope["${ENVELOPE_ATTR.partitionKey}"] = str(key_value)`,
+          `        envelope["${DELIVERY_ENVELOPE.attr.partitionKey}"] = str(key_value)`,
         ]
       : []),
     ...(carriesOrigin
@@ -745,12 +745,12 @@ export function buildPyChannelsFile(
           "    log(",
           '        "info",',
           '        "channel_consumed",',
-          `        address=cast(str, envelope["${ENVELOPE_ATTR.channel}"]),`,
+          `        address=cast(str, envelope["${DELIVERY_ENVELOPE.attr.channel}"]),`,
           "        type=full_type,",
           '        id=cast(str, envelope["id"]),',
           ...(hasKafka
             ? [
-                `        **({"key": cast(str, envelope["${ENVELOPE_ATTR.partitionKey}"])} if "${ENVELOPE_ATTR.partitionKey}" in envelope else {}),`,
+                `        **({"key": cast(str, envelope["${DELIVERY_ENVELOPE.attr.partitionKey}"])} if "${DELIVERY_ENVELOPE.attr.partitionKey}" in envelope else {}),`,
               ]
             : []),
           "    )",
