@@ -1,0 +1,36 @@
+######## node + planted: floor
+      Tests  1 passed (1)
+FAIL  [tenancy: Invoice tenantOwned (floor = caller's tenantId)] B getById A's invoice → 404
+FAIL  [tenancy: Invoice tenantOwned (floor = caller's tenantId)] B list invoices sees none of A's
+FAIL  [tenancy: Invoice tenantOwned (floor = caller's tenantId)] B find by_number (declared criterion) sees none of A's
+FAIL  [tenancy: Invoice tenantOwned (floor = caller's tenantId)] B update A's invoice → 404
+FAIL  [tenancy: Invoice tenantOwned (floor = caller's tenantId)] B defer A's invoice → 404
+FAIL  [tenancy: Invoice tenantOwned (floor = caller's tenantId)] B owed A's invoice → 404
+FAIL  [tenancy: Invoice tenantOwned (floor = caller's tenantId)] B writeOff A's invoice → 404
+FAIL  [tenancy: Invoice tenantOwned (floor = caller's tenantId)] B destroy A's invoice → 404 (not 409/204)
+FAIL  [tenancy: Invoice tenantOwned (floor = caller's tenantId)] A's invoice unchanged after B's refused writes
+FAIL  [P-9: foreign id indistinguishable from absent id] same status and problem code
+FAIL  [tenancy: Payment.invoice references only the caller's Invoice rows] B create payment pointing at A's invoice → 422
+FAIL  [tenancy: Payment.invoice references only the caller's Invoice rows] B relink own payment to A's invoice → 422
+FAIL  [tenancy: Payment.invoice references only the caller's Invoice rows] B workflow payInvoice on A's invoice → 422
+FAIL  [tenancy: tenantOwned stamps tenantId from the principal] body tenantId ignored: B cannot read A's row created with tenantId=globex
+FAIL  [wire: 4xx answers are application/problem+json] 404 content-type problem+json
+21/36 probes pass
+######## node + planted: requires
+      Tests  1 passed (1)
+FAIL  [requires: Invoice.writeOff requires currentUser.role == "agent"] visitor (same tenant) writeOff → 403
+FAIL  [requires: Invoice.writeOff requires currentUser.role == "agent"] row unchanged after refused writeOff
+FAIL  [requires: Invoice.writeOff requires currentUser.role == "agent"] ladder order: requires before load (visitor on absent id → 403, not 404)
+33/36 probes pass
+######## node + planted: invariant
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: promise resolved "undefined" instead of rejecting
+      Tests  1 failed (1)
+FAIL  [invariant: Invoice.amountNotNegative (amountDue >= 0)] create amountDue -1 → 422
+FAIL  [invariant: Invoice.amountNotNegative (amountDue >= 0)] no row written on refused create
+FAIL  [invariant: Invoice.amountNotNegative (amountDue >= 0)] update amountDue -5 → 422
+FAIL  [invariant: Invoice.amountNotNegative (amountDue >= 0)] row unchanged after refused update
+32/36 probes pass
+######## node clean
+      Tests  1 passed (1)
+36/36 probes pass

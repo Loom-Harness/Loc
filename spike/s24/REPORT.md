@@ -2,7 +2,7 @@
 
 Base: `main` @ `5d5fde10`. Branch `spike/s24-outside-stack-proof` (not for merge): `spike/s24/` holds the model, the form-A bundle, the plan-fact dump, the gate (`gate/run-gate.sh`, `gate/probes.mjs`), the planting scripts, the oracle differential, and this report. The two Go servers the agents wrote are not committed. They live in the session scratchpad and are summarised below. **RAN** = executed here; **READ** = from code or issue text; **GUESS** = estimate.
 
-**Answer: yes, for the HTTP-visible rules.** From the bundle alone, a Sonnet agent wrote a Go backend in about 3 minutes and 127k tokens. It passed the model's tests and all 36 tenant, authorization and rule probes on the first gate run (RAN). Every planted defect was caught, and each failure named the model rule it broke (RAN, 10 plants over two backends). The model's own `test e2e` block caught only 2 of the 7 plant kinds. The probes did the rest. A run without the briefs also passed the gate (RAN), but diverged from the reference on 6 of 17 contract edges the gate does not check. My hand-written brief caused 1 of run 1's 3 divergences, which shows briefs have to be rendered, not written.
+**Answer: yes, for the rules visible over HTTP.** From the bundle alone, a Sonnet agent wrote a Go backend in about 3 minutes and 127k tokens. It passed the model's tests and all 36 tenant, authorization and rule probes on the first gate run (RAN). Every planted defect was caught, and each failure named the model rule it broke (RAN, 10 plants over two backends). The model's own `test e2e` block caught only 2 of the 7 plant kinds. The probes did the rest. A run without the briefs also passed the gate (RAN), but diverged from the reference on 6 of 17 contract edges the gate does not check. My hand-written brief caused 1 of run 1's 3 divergences, which shows briefs have to be rendered, not written.
 
 ### 1. The model
 No corpus fixture has tenancy, a `requires` gate and an invariant together (RAN grep over 463 files; tenancy fixtures with a wire golden: 11, none with `requires`). So I took `tenancy-owned` (wire golden, used by S15) and made a minimal overlay, `spike/s24/model.ddd`:
@@ -79,9 +79,9 @@ Gate = the model's e2e (tier a) + `probes.mjs` (tier b, 36 probes hand-derived f
 | Go run 1 | `requires` moved after the load (leaks existence) | missed | **caught**, 1 fail (ladder-order probe) | yes |
 | Go run 1 | invariant skipped everywhere | **caught**: `promise resolved "undefined" instead of rejecting` | **caught**, 4 fail | e2e: no. Probes: yes, `invariant: Invoice.amountNotNegative` |
 | Go run 1 | invariant skipped on `update` only | **caught** (same message) | **caught**, 2 fail | e2e: no. Probes: yes |
-| node (control) | Invoice floor dropped in `read-scopes.ts` | NODE_FLOOR_E2E | NODE_FLOOR_PROBES | yes |
+| node (control) | Invoice floor dropped in `read-scopes.ts` | missed | **caught**, 15 fail (incl. reference admission and the workflow) | yes |
 | node | `requires` removed | missed | **caught**, 3 fail | yes |
-| node | invariant removed (wire refine + domain) | NODE_INV_E2E | NODE_INV_PROBES | e2e no, probes yes |
+| node | invariant removed (wire refine + domain) | **caught** (`promise resolved "undefined"`) | **caught**, 4 fail | e2e no, probes yes |
 | node, clean | — | pass | 36/36 | — |
 
 What the plants show:
@@ -180,3 +180,6 @@ Today no corpus fixture carries tenancy, a `requires` gate and an invariant toge
 
 ### Filed
 None. Nothing I hit was a defect on `main`: the OpenAPI gaps are on an unmerged PR and are design questions (Q2, Q4); the dev-stub admin default is S15's open Q1.
+
+
+**Harness note (RAN, my own tooling):** `pkill -f` on a server command line killed my own harness shells whose command text contained the same words, and two agents sharing `/tmp` saw each other's logs. A gate runner must own its processes by pid or port, and give each run its own temp space.
