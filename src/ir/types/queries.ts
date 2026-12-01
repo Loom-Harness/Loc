@@ -201,7 +201,10 @@ export function workflowCanAnswerNotFound(wf: WorkflowIR, host?: WriteScopeHost)
 export function workflowEmitsCommandRoute(wf: WorkflowIR): boolean {
   const creates = wf.creates ?? [];
   const facade = creates.find((c) => c.name === null && c.triggerKind === "command") ?? creates[0];
-  return !facade || facade.triggerKind === "command";
+  // No starter at all: a workflow of only `on` reactors (a stateless reaction)
+  // answers no call, so it gets no route; one with neither keeps the empty route.
+  if (!facade) return (wf.subscriptions ?? []).length === 0;
+  return facade.triggerKind === "command";
 }
 
 /** True when any of the workflow's statements (or a sub-expression

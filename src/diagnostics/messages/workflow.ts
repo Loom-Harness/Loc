@@ -114,6 +114,10 @@ export const messages = {
   "loom.workflow-applier-on-non-event-sourced": (p: { name: unknown }) =>
     `Workflow '${p.name}' declares apply(...) but is not event-sourced. ` +
     `Add 'eventSourced' to the workflow header, or remove the applier.`,
+  "loom.workflow-applier-on-non-event-sourced#stateless": (p: { name: unknown }) =>
+    `Workflow '${p.name}' declares apply(...) but is not event-sourced and declares no state field, so there is no ` +
+    `state for an applier to fold into. Declare state fields and mark the workflow ` +
+    `'eventSourced', or remove the applier.`,
   "loom.workflow-duplicate-applier": (p: { name: unknown; ap: unknown }) =>
     `Workflow '${p.name}' declares more than one applier for event '${p.ap}'. ` +
     `An event folds into state exactly one way — declare a single apply(${p.ap}).`,
@@ -217,6 +221,10 @@ export const messages = {
     `single channel to keep routing unambiguous.`,
   "loom.workflow-name-collision": (p: { name: unknown; wfName: unknown; clash: unknown }) =>
     `context '${p.name}': workflow '${p.wfName}' collides with the ${p.clash} of the same name.`,
+  "loom.workflow-gate-not-current-user#stateless": (p: { name: unknown }) =>
+    `workflow '${p.name}' declares no state field, so it has no instance reads for the header ` +
+    `\`requires\` gate to guard. Drop the gate, or declare a state field to make the workflow ` +
+    `stateful.`,
   "loom.workflow-function-uses-state": (p: { ctxName: unknown; name: unknown; fnName: unknown }) =>
     `context '${p.ctxName}': workflow '${p.name}' function '${p.fnName}' reads the workflow's state (\`this\`). A workflow function is a pure helper over its parameters — pass the value in as an argument instead.`,
   "loom.canonical-create-duplicate-workflow": (p: { name: unknown; length: unknown }) =>
@@ -231,6 +239,15 @@ export const messages = {
       : `workflow '${p.name}' has event consumers (reactors / event-triggered creates) but no ` +
         `correlation field. Declare one id-shaped state field (e.g. 'orderId: Order id') for the ` +
         `runtime to route inbound events to.`,
+  "loom.workflow-correlation-required#stateless-event-sourced": (p: { name: unknown }) =>
+    `workflow '${p.name}' is 'eventSourced' but declares no state field, so it keeps no ` +
+    `instance and has no event stream to fold. Declare an id-shaped state field ` +
+    `(e.g. 'orderId: Order id') to key the stream, or drop 'eventSourced' to keep the ` +
+    `workflow a stateless reaction.`,
+  "loom.workflow-correlation-required#stateless-by": (p: { name: unknown; label: unknown }) =>
+    `workflow '${p.name}' declares no state field, so ${p.label} has no instance to ` +
+    `correlate with. Drop the 'by' clause, or declare an id-shaped state field to make the ` +
+    `workflow stateful.`,
   "loom.workflow-create-correlation-unsupplied": (p: {
     name: unknown;
     corr: unknown;

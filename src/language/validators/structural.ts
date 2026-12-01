@@ -568,7 +568,11 @@ function checkWorkflowEventSourcedDiscipline(wf: Workflow, accept: ValidationAcc
     for (const ap of appliers) {
       accept(
         "error",
-        diagMessage("loom.workflow-applier-on-non-event-sourced", { name: wf.name }),
+        wf.members.some(isProperty)
+          ? diagMessage("loom.workflow-applier-on-non-event-sourced", { name: wf.name })
+          : diagMessage("loom.workflow-applier-on-non-event-sourced#stateless", {
+              name: wf.name,
+            }),
         { node: ap, code: "loom.workflow-applier-on-non-event-sourced" },
       );
     }

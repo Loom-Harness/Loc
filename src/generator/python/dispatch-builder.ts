@@ -13,6 +13,7 @@ import {
   inboxClaimSql,
   inboxDedupes,
   inboxPurgeSql,
+  isStatelessWorkflow,
   liveLetNames,
   reactionBoundary,
   reposNeeded,
@@ -878,7 +879,7 @@ function handlerFn(
   if (steps) out.push(...localSendImports([steps], records, "    "));
   if (steps?.hasUndo) out.push(undoListDecl("    "));
   const bodyStart = out.length;
-  const persisted = !!wf.correlationField;
+  const persisted = !isStatelessWorkflow(wf);
   // Persisted handlers render `this.<stateField>` against the tracked row.
   const rctx = persisted ? { thisName: "state" } : { thisName: "self" };
   if (persisted) {
