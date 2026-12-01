@@ -1085,13 +1085,13 @@ function renderOpenApi(
  *  gets one.  Each reads the deployable's contexts as declared, so the
  *  document does not depend on the platform that serves it. */
 export function renderSystemOpenApi(sys: EnrichedSystemIR): Map<string, string> {
-  const out = new Map<string, string>();
+  const bySlug = new Map<string, string>();
   for (const d of sys.deployables) {
     if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
     const want = new Set(d.contextNames);
     const contexts = sys.subdomains.flatMap((m) => m.contexts).filter((c) => want.has(c.name));
     if (contexts.length === 0) continue;
-    out.set(serviceSlug(d.name), renderOpenApi(sys, d, contexts));
+    bySlug.set(serviceSlug(d.name), renderOpenApi(sys, d, contexts));
   }
-  return out;
+  return bySlug;
 }
