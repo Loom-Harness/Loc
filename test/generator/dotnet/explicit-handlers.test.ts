@@ -131,8 +131,12 @@ describe("dotnet — scaffolded handlers consume command/query record params", (
       "public sealed record GetOrderByIdEntryQuery(OrderId Id) : IQuery<Order>",
     );
     const ctrl = fileEndingWith(files, "Api/SalesApiRoutesController.cs");
-    expect(ctrl).toContain("[FromBody] CreateOrderBody body");
-    expect(ctrl).toContain("new SetNoteOrderCommand(new OrderId(id), body.Note)");
+    // A body that is a derived slot's request binds the derived controller's own
+    // request DTO, so the NUL refusal and the rules judge it as they judge the
+    // derived route's.
+    expect(ctrl).toContain("[FromBody] CreateOrderRequest request");
+    expect(ctrl).toContain("new CreateOrderCommand(request.Code, request.Status)");
+    expect(ctrl).toContain("new SetNoteOrderCommand(new OrderId(id), request.Note)");
   });
 });
 

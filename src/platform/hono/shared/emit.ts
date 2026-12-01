@@ -25,7 +25,7 @@ import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 // only the framework-neutral helpers (render-expr/stmt, templates,
 // zod-refine) in core.
 
-import type { EmitCtx, LayoutAdapter, StyleAdapter } from "../../../generator/_adapters/index.js";
+import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.js";
 import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
@@ -94,7 +94,6 @@ import {
   buildExternSubclassFile,
   externReexportFile,
 } from "../../../generator/typescript/extern-builder.js";
-import { rewriteRelativeImports } from "../../../generator/typescript/layout-imports.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
   READ_SCOPES_PATH,
@@ -942,7 +941,7 @@ function ownedTimerSources(system: { deployable: DeployableIR; sys: SystemIR }):
  * contexts.  `system` carries the deployable and its system — the user-claim
  * shape and auth setting (an `auth: required` deployable in a system with a
  * `user` block gets the auth/* package + middleware), the migrations and the
- * resolved style / layout adapters.
+ * resolved style adapter.
  */
 export function generateTypeScriptForContexts(
   contexts: EnrichedBoundedContextIR[],
@@ -952,7 +951,6 @@ export function generateTypeScriptForContexts(
     sys: SystemIR;
     migrations?: MigrationsIR[];
     styleAdapter?: StyleAdapter;
-    layoutAdapter?: LayoutAdapter;
   },
   options: { emitTrace?: boolean; sourcemap?: SourceMapRecorder } = {},
 ): Map<string, string> {
@@ -1299,7 +1297,7 @@ export function generateTypeScriptForContexts(
     const api = system.sys.apis.find((a) => a.name === apiName);
     if (!api || api.routes.length === 0) continue;
     const content = buildExplicitRoutesFile(
-      api.name,
+      api,
       api.routes,
       contexts,
       resourceSourceTypes,
@@ -1368,12 +1366,9 @@ export function generateTypeScriptForContexts(
     if (realtimeFile) out.set("http/realtime.ts", realtimeFile);
   }
 
-  // Adapter dispatch context — present only in system-mode emit so
-  // routes-file emission can route through the layered StyleAdapter +
-  // byLayer LayoutAdapter.  Other per-aggregate emissions (aggregate
-  // module, repository, extern handler, tests) still write inline
-  // paths; future slices can move them under the persistence adapter +
-  // additional layout categories.
+  // Adapter dispatch context — routes-file emission routes through the
+  // layered StyleAdapter, and every per-aggregate file through the byLayer
+  // layout.
   const emitCtx: EmitCtx = {
     deployable: system.deployable,
     contexts,
@@ -1381,28 +1376,17 @@ export function generateTypeScriptForContexts(
     migrations: system.migrations,
     emitTrace,
     styleAdapter: system.styleAdapter,
-    layoutAdapter: system.layoutAdapter,
   };
-  // Per-aggregate placement (D-REALIZATION-AXES `directoryLayout:`): every
-  // per-aggregate file routes through the deployable's RESOLVED layout adapter,
-  // byLayer when none was resolved.  byLayer keeps the inline paths;
-  // byFeature rehomes them under
-  // `features/<agg>/`.  Relocated files are recorded in `moved` (byLayer →
-  // final) so a single post-emit pass can rewrite their relative imports.
-  const layout = emitCtx.layoutAdapter ?? byLayerLayoutAdapter;
-  const moved = new Map<string, string>();
+  // Per-aggregate placement: every per-aggregate file routes through the
+  // byLayer layout, the one layout this backend emits.
   const placeArtifact = (
     artifact: HonoArtifact,
     origin?: OriginRef,
     construct?: string,
     opFragments?: OpFragment[],
   ): void => {
-    const byLayerPath = byLayerLayoutAdapter.pathFor(artifact, emitCtx ?? ({} as EmitCtx));
-    const finalPath = layout.pathFor(artifact, emitCtx ?? ({} as EmitCtx));
-    if (finalPath !== byLayerPath) moved.set(byLayerPath, finalPath);
-    // Finalized under the byLayer path its project-relative imports resolve
-    // against; the layout pass below rewrites them for the final path.
-    out.set(finalPath, finalizeTsModule(artifact.content, { path: byLayerPath }));
+    const finalPath = byLayerLayoutAdapter.pathFor(artifact, emitCtx);
+    out.set(finalPath, finalizeTsModule(artifact.content, { path: finalPath }));
     const content = out.get(finalPath)!;
     sourcemap?.file(finalPath, content, origin, construct);
     // Statement-granular sub-regions (source-map) — layered onto
@@ -1927,19 +1911,13 @@ export function generateTypeScriptForContexts(
   // Pooled domain-side repository PORTS (audit S7) — the `<Agg>RepositoryPort`
   // interfaces the concrete repositories `implements` and the domain services
   // depend on (in place of the concrete class).  A raw `out.set` at a fixed
-  // `domain/` path (like `domain/ids.ts`); its own aggregate imports are fixed
-  // up by the layout post-pass below when byFeature relocates the aggregates.
+  // `domain/` path (like `domain/ids.ts`).
   const portsFile = renderRepositoryPortsFile(portSpecs, merged);
   if (portsFile) out.set(PORT_POOL_PATH, portsFile);
   // The pooled drizzle read-scope helpers (`<agg>Scope`) every repository read and
   // write site, the polymorphic base readers and the projection routes call.
   const readScopesFile = renderReadScopesFile(scopeSpecs);
   if (readScopesFile) out.set(READ_SCOPES_PATH, readScopesFile);
-  // D-REALIZATION-AXES `directoryLayout:` — when the layout relocated any
-  // per-aggregate file (byFeature), fix up every relative import across the
-  // project so the moved modules still resolve.  No-op (byte-identical) for the
-  // byLayer default, where `moved` is empty.
-  rewriteRelativeImports(out, moved);
   // (Node debug wiring, https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/dap-node-debug.md):
   // ONLY under `--sourcemap` — suffix every relative import with its real
   // `.ts`/`.tsx` extension so plain `node --enable-source-maps index.ts`

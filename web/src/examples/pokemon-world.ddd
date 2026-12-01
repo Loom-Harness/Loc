@@ -95,7 +95,7 @@ system PokemonWorld {
 
             enum TrainerRank { Novice, Ace, Veteran, Champion }
 
-            event PokemonCaught { trainer: Trainer id, pokemon: Pokemon id }
+            event PokemonCaught { trainer: Trainer id, pokemon: Creatures.Pokemon id }
             event BadgeEarned   { trainer: Trainer id, badge: string }
 
             aggregate Trainer with crudish {
@@ -111,8 +111,8 @@ system PokemonWorld {
                 // operations, never supplied on create — `managed` keeps them
                 // out of the create/update wire input while still readable and
                 // mutable server-side.
-                party: Pokemon id[] managed
-                caught: Pokemon id[] managed
+                party: Creatures.Pokemon id[] managed
+                caught: Creatures.Pokemon id[] managed
 
                 invariant coinsCannotBeNegative: coins >= 0
                 invariant badgesCannotBeNegative: badges >= 0
@@ -121,17 +121,17 @@ system PokemonWorld {
                 derived partyIsFull: bool = party.count == 6
                 derived pokedexCount: int = caught.count
 
-                operation catchPokemon(pokemon: Pokemon id) {
+                operation catchPokemon(pokemon: Creatures.Pokemon id) {
                     caught += pokemon
                     emit PokemonCaught { trainer: id, pokemon: pokemon }
                 }
 
-                operation addToParty(pokemon: Pokemon id) {
+                operation addToParty(pokemon: Creatures.Pokemon id) {
                     precondition partyIsAlreadyFull: party.count < 6
                     party += pokemon
                 }
 
-                operation removeFromParty(pokemon: Pokemon id) {
+                operation removeFromParty(pokemon: Creatures.Pokemon id) {
                     precondition partyIsAlreadyEmpty: party.count > 0
                     party -= pokemon
                 }
@@ -152,7 +152,7 @@ system PokemonWorld {
             repository Trainers for Trainer { }
             criterion TrainersByName(name: string) of Trainer = this.name == name
             criterion TrainersByRank(rank: TrainerRank) of Trainer = this.rank == rank
-            criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
+            criterion TrainersHoldingInParty(pokemon: Creatures.Pokemon id) of Trainer = this.party.contains(pokemon)
         }
     }
 
@@ -165,13 +165,13 @@ system PokemonWorld {
 
             enum BattleStatus { Ongoing, ChallengerWon, OpponentWon }
 
-            event BattleConcluded { battle: Battle id, winner: Trainer id }
+            event BattleConcluded { battle: Battle id, winner: Trainers.Trainer id }
 
             aggregate Battle with crudish {
-                challenger: Trainer id
-                opponent: Trainer id
-                challengerPokemon: Pokemon id
-                opponentPokemon: Pokemon id
+                challenger: Trainers.Trainer id
+                opponent: Trainers.Trainer id
+                challengerPokemon: Creatures.Pokemon id
+                opponentPokemon: Creatures.Pokemon id
                 status: BattleStatus
                 contains rounds: BattleRound[]
 
@@ -181,7 +181,7 @@ system PokemonWorld {
 
                 function isOngoing(): bool = status == Ongoing
 
-                operation recordRound(attacker: Pokemon id, damage: int) {
+                operation recordRound(attacker: Creatures.Pokemon id, damage: int) {
                     precondition battleMustBeOngoingToRecordRounds: isOngoing()
                     precondition damageMustBePositive: damage > 0
                     rounds += BattleRound { attacker: attacker, damage: damage }
@@ -200,7 +200,7 @@ system PokemonWorld {
                 }
 
                 entity BattleRound {
-                    attacker: Pokemon id
+                    attacker: Creatures.Pokemon id
                     damage: int
                     invariant roundDamageMustBePositive: damage > 0
                 }
@@ -208,12 +208,12 @@ system PokemonWorld {
 
             repository Battles for Battle { }
             criterion BattlesOngoing of Battle = this.status == Ongoing
-            criterion BattlesForChallenger(challenger: Trainer id) of Battle = this.challenger == challenger
+            criterion BattlesForChallenger(challenger: Trainers.Trainer id) of Battle = this.challenger == challenger
         }
 
         context Arenas {
 
-            event GymBadgeAwarded { gym: Gym id, trainer: Trainer id, badge: string }
+            event GymBadgeAwarded { gym: Gym id, trainer: Trainers.Trainer id, badge: string }
 
             aggregate Gym with crudish {
                 name: string check gymNameIsRequired: name.trim().length > 0
@@ -225,7 +225,7 @@ system PokemonWorld {
 
                 invariant victoriesCannotBeNegative: victories >= 0
 
-                operation recordChallengeWin(trainer: Trainer id) {
+                operation recordChallengeWin(trainer: Trainers.Trainer id) {
                     victories := victories + 1
                     emit GymBadgeAwarded { gym: id, trainer: trainer, badge: badge }
                 }

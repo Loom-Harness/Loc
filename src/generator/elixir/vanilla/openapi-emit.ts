@@ -8,9 +8,11 @@ import {
   workflowRouteErrorStatuses,
 } from "../../../ir/plan/index.js";
 import { routeContext, routeHandler } from "../../../ir/plan/route-handler.js";
+import { answersIdOf, routeSuccess } from "../../../ir/plan/route-success.js";
 import { PAGED_MAX_PAGE, PAGED_MAX_PAGE_SIZE, pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
+  ApiIR,
   DeployableIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -394,7 +396,10 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
         `${schemaDir}/${snake(createReqName)}.ex`,
         renderCreateRequestSchema(agg, webModule, createReqName, ctx.payloads),
       );
-      // `{ id }`, matching Hono/.NET's Create<Agg>Response.
+    }
+    // `{ id }`, matching Hono/.NET's Create<Agg>Response — documented by the
+    // derived create and by a creating handler's explicit route.
+    if (servesCreate(ctx, agg) || answersIdOf(ctx, agg.name)) {
       files.set(
         `${schemaDir}/create_${snake(agg.name)}_response.ex`,
         renderCreateResponseSchema(agg, webModule),
@@ -663,7 +668,7 @@ function apiOperations(
   reqNameFor: (owner: RequestComponentOwner) => string,
   /** The explicit `route`s of the apis this deployable serves, each with the
    *  hosted context its handler lives in. */
-  explicitRoutes: readonly { route: RouteIR; ctx: EnrichedBoundedContextIR }[],
+  explicitRoutes: readonly ExplicitRoute[],
 ): ElixirApiOperation[] {
   const schemasModule = `${webModule}.Api.Schemas`;
   const ops: ElixirApiOperation[] = [];
@@ -928,9 +933,9 @@ function apiOperations(
   // skipped: the explicit route claims a derived slot only by answering it
   // the same way.
   const published = new Set(ops.map((o) => o.path));
-  for (const { route, ctx } of explicitRoutes) {
+  for (const { api, route, ctx } of explicitRoutes) {
     if (published.has(route.path)) continue;
-    const op = routedOperation(route, ctx, schemasModule);
+    const op = routedOperation(api, route, ctx, schemasModule);
     if (op) ops.push(op);
   }
   return ops;
@@ -1138,14 +1143,22 @@ const OPENAPI_ID_SCHEMA = "%OpenApiSpex.Schema{type: :string, format: :uuid}";
  *  whose body or response reaches it. */
 /** The explicit routes of every api the deployable serves whose handler
  *  lives in a hosted context. */
-function servedRoutes(args: OpenApiEmitArgs): { route: RouteIR; ctx: EnrichedBoundedContextIR }[] {
+function servedRoutes(args: OpenApiEmitArgs): ExplicitRoute[] {
   const byName = new Map(args.contexts.map((c) => [c.name, c]));
-  return (args.deployable.serves ?? []).flatMap((apiName) =>
-    (args.sys.apis.find((a) => a.name === apiName)?.routes ?? []).flatMap((route) => {
+  return (args.deployable.serves ?? []).flatMap((apiName) => {
+    const api = args.sys.apis.find((a) => a.name === apiName);
+    return (api?.routes ?? []).flatMap((route) => {
       const ctx = byName.get(routeContext(route));
-      return ctx ? [{ route, ctx }] : [];
-    }),
-  );
+      return api && ctx ? [{ api, route, ctx }] : [];
+    });
+  });
+}
+
+/** An explicit route with the api that declares it and the context it targets. */
+interface ExplicitRoute {
+  api: ApiIR;
+  route: RouteIR;
+  ctx: EnrichedBoundedContextIR;
 }
 
 /** One explicit route's operation — the contract its routed handler declares:
@@ -1155,6 +1168,7 @@ function servedRoutes(args: OpenApiEmitArgs): { route: RouteIR; ctx: EnrichedBou
  *  a void command 204), then 400, the context's not-found status, and 415
  *  where a body is read. */
 function routedOperation(
+  api: Pick<ApiIR, "routeStatuses">,
   route: RouteIR,
   ctx: EnrichedBoundedContextIR,
   schemasModule: string,
@@ -1200,11 +1214,19 @@ function routedOperation(
         : undefined;
     if (owning) successSchema = `${schemasModule}.${info.base}Response`;
   }
-  const success = !ret
-    ? NO_CONTENT_RESPONSE
-    : successSchema
-      ? jsonResponse(200, "OK", successSchema)
-      : `200 => %OpenApiSpex.Response{description: "OK"}`;
+  const ok = routeSuccess(api, route, h);
+  const success =
+    ok.body === "id-object"
+      ? jsonResponse(
+          ok.status,
+          ok.status === 201 ? "Created" : "OK",
+          `${schemasModule}.Create${ok.idOf}Response`,
+        )
+      : !ret
+        ? NO_CONTENT_RESPONSE
+        : successSchema
+          ? jsonResponse(200, "OK", successSchema)
+          : `200 => %OpenApiSpex.Response{description: "OK"}`;
   return {
     method: route.method.toLowerCase() as ApiRoute["method"],
     path: route.path,

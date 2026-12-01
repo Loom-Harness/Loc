@@ -1,11 +1,6 @@
 // ---------------------------------------------------------------------------
-// byLayer — the real LayoutAdapter for the hono platform.  Captures the
-// path conventions the existing TypeScript/Hono emitter spells out
-// inline at every `out.set(...)` call site.  Today the orchestrator
-// (`src/platform/hono/shared/emit.ts` + sibling `*-emit.ts` /
-// `*-builder.ts`) hard-codes these paths; this adapter exposes them
-// as a single pure `pathFor()` so the eventual rewire (later F6 slice)
-// can drop the inline strings and dispatch through the adapter.
+// byLayer — the hono platform's one directory layout: a single pure
+// `pathFor()` mapping each emitted artifact's category to its path.
 //
 // The byLayer convention for hono groups files by RESPONSIBILITY:
 //
@@ -28,11 +23,7 @@
 //                            .dockerignore, certs/, LICENSE
 // ---------------------------------------------------------------------------
 
-import type {
-  EmitCtx,
-  EmittedArtifact,
-  LayoutAdapter,
-} from "../../../../generator/_adapters/index.js";
+import type { EmitCtx, EmittedArtifact } from "../../../../generator/_adapters/index.js";
 import { lowerFirst } from "../../../../util/naming.js";
 
 /** Categories every hono artifact carries.  Adding a new file kind =
@@ -173,9 +164,7 @@ function pathForCategory(artifact: HonoArtifact): string {
   }
 }
 
-export const byLayerLayoutAdapter: LayoutAdapter = {
-  name: "byLayer",
-
+export const byLayerLayoutAdapter = {
   pathFor(artifact: EmittedArtifact, _ctx: EmitCtx): string {
     if (!(artifact as HonoArtifact).category) {
       throw new Error(

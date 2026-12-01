@@ -165,7 +165,7 @@ describe("Python typed in-system api client", () => {
     // Two halves, and emitting the brand is only the first.  Python names each
     // import explicitly, so a branded-but-unimported `OrderId` still fails
     // `mypy` / ruff F821 on the canonical `create(orderId: Order id)` shape.
-    const files = await emit(system("Order id"));
+    const files = await emit(system("Orders.Order id"));
     expect(files.get("shipping_svc/app/domain/ids.py") ?? "").toContain(
       'OrderId = NewType("OrderId"',
     );

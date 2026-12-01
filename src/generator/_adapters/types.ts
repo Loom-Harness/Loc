@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
-// Shared types every adapter (PersistenceAdapter / StyleAdapter /
-// LayoutAdapter) consumes.  Pure type-only module — no runtime imports.
+// Shared types every adapter (PersistenceAdapter / StyleAdapter) and each
+// backend's layout module consume.  Pure type-only module — no runtime imports.
 //
 // `EmitCtx` is the read-only bag every adapter method receives.  We thread
 // the same three pieces of context every platform's `emitProject` already
@@ -12,7 +12,6 @@
 
 import type { DeployableIR, EnrichedBoundedContextIR, SystemIR } from "../../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../../ir/types/migrations-ir.js";
-import type { LayoutAdapter } from "./layout-surface.js";
 import type { StyleAdapter } from "./style-surface.js";
 
 /** Lines emitter result — same shape every existing emitter already
@@ -23,16 +22,15 @@ export type Lines = readonly string[];
  *  `emitHandlerOrService(op)` so the orchestrator can place each
  *  emitted artifact under the platform's chosen layout. */
 export interface EmittedArtifact {
-  /** Logical name the layout adapter routes to a file path.  Examples:
+  /** Logical name the backend's layout routes to a file path.  Examples:
    *   - `OrderRepository.cs` (a class)
    *   - `place-order-handler.ts` (a function module)
-   *  Layout adapters map this to the final deployable-relative path. */
+   *  The layout maps this to the final deployable-relative path. */
   name: string;
   /** Emitted source contents. */
   content: string;
-  /** Optional category the layout adapter may key on (e.g. `"handler"`
-   *  vs `"endpoint"`) when the same logical artifact has multiple
-   *  emit paths under different layouts. */
+  /** Optional category the layout keys on (e.g. `"handler"` vs
+   *  `"endpoint"`) to pick the artifact's folder. */
   category?: string;
 }
 
@@ -47,16 +45,10 @@ export interface EmitCtx {
   /** Generate-time observability switch — when true, emit trace-level
    *  domain instrumentation. */
   emitTrace?: boolean;
-  /** The deployable's resolved STYLE adapter (`application:` axis →
-   *  D-REALIZATION-AXES).  Resolved once at the system orchestrator from
-   *  `deployable.application` via `resolveStyle` and threaded down, so a
-   *  per-deployable selection takes effect.  Absent → call sites
-   *  fall back to the backend's hardcoded default sibling, keeping output
-   *  byte-identical.  With today's size-1 real menus the resolved adapter
-   *  IS that default. */
+  /** The backend's resolved STYLE adapter — its one fixed emission style.
+   *  Resolved once at the system orchestrator via `resolveStyle` and
+   *  threaded down.  Absent → call sites fall back to the backend's
+   *  hardcoded default sibling, which IS the resolved adapter (size-1
+   *  menus), keeping output byte-identical. */
   styleAdapter?: StyleAdapter;
-  /** The deployable's resolved LAYOUT adapter (`directoryLayout:` axis).
-   *  Resolved from `deployable.directoryLayout` via `resolveLayout`; same
-   *  fallback discipline as `styleAdapter`. */
-  layoutAdapter?: LayoutAdapter;
 }

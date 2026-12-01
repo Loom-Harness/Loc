@@ -54,7 +54,7 @@ system CrossContextTest {
       }
       repository WorkOrders for WorkOrder { }
       workflow scheduleWorkOrder transactional {
-        create(workOrderId: WorkOrder id, assignTo: Technician id) {
+        create(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
           let tech = Technicians.get(assignTo)
           let wo = WorkOrders.get(workOrderId)
           precondition tech.skills.count > 0

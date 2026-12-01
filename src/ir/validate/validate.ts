@@ -3,6 +3,7 @@ import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loo
 import { allContexts } from "../types/loom-ir.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import {
+  validateApiHttpStatuses,
   validateApplicationHandlers,
   validateRoutes,
   validateServedApiContexts,
@@ -25,6 +26,7 @@ import { validateDomainServices } from "./checks/domain-service-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
+import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
 import { validateHistoryReads } from "./checks/history-read-checks.js";
@@ -44,6 +46,7 @@ import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
+import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
 import {
   validatePolicyReadGates,
   validateProjectionGates,
@@ -304,6 +307,7 @@ export function validateLoomModel(
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).
     validateTargetCapabilities(sys, diags);
+    validateFrozenTargets(sys, diags);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
@@ -326,6 +330,7 @@ export function validateLoomModel(
     validateColumnlessProjectionSources(sys, diags);
     validateDocumentAggregationFilters(sys, diags);
     validateCrossContextRepositoryProjections(sys, diags);
+    validateProjectionForeignSources(sys, diags);
     validateDefaultDeny(sys, diags);
     validateAuth(sys, diags);
     validatePermissions(sys, diags);
@@ -502,6 +507,7 @@ export function validateLoomModel(
   // `route ... -> Context.Handler` target must resolve.  Whole-model (routes are
   // system-level, their targets cross-context).
   validateRoutes(loom, diags);
+  validateApiHttpStatuses(loom, diags);
   validateWorkflowSends(loom, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's

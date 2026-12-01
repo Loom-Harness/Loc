@@ -658,13 +658,14 @@ export class Elaborator {
       const name = target?.name ?? base.target?.$refText ?? "Unknown";
       if (target && (isAggregate(target) || isEntityPart(target)))
         return { kind: "id", target, name };
-      if (!target && name === "User") {
-        // `User id` — the principal's id scalar, not a domain aggregate.
+      const byName =
+        this.index.find("aggregate", name, base) ?? this.index.find("part", name, base);
+      if (!target && !byName && name === "User") {
+        // `User id` — the principal's id scalar, not a domain aggregate.  An
+        // aggregate named `User` wins, as it does for a linked reference.
         const idField = this.index.userBlock()?.fields.find((f) => f.name === "id");
         if (idField) return this.resolveType(idField.type, scope);
       }
-      const byName =
-        this.index.find("aggregate", name, base) ?? this.index.find("part", name, base);
       return { kind: "id", target: byName, name: byName?.name ?? name };
     }
     if (isNamedType(base)) {
@@ -681,8 +682,8 @@ export class Elaborator {
         this.index.find("event", name, from) ??
         this.index.find("payload", name, from);
       if (!decl) return Ty.unknown("unresolved-type");
-      if (isEnumDecl(decl)) return { kind: "enum", ref: decl, name };
-      if (isValueObject(decl)) return { kind: "valueobject", ref: decl, name };
+      if (isEnumDecl(decl)) return { kind: "enum", ref: decl, name: decl.name };
+      if (isValueObject(decl)) return { kind: "valueobject", ref: decl, name: decl.name };
       if (isAggregate(decl)) return Ty.record({ of: "aggregate", ref: decl });
       if (isEntityPart(decl)) return Ty.record({ of: "part", ref: decl });
       if (isEventDecl(decl)) return Ty.record({ of: "event", ref: decl });
@@ -1371,6 +1372,7 @@ export class Elaborator {
     if (agg) {
       if (verb === "create") return index === 0 ? req(restCreate(agg)) : undefined;
       if (client === "api" && verb === "all") return index === 0 ? LIST_QUERY : undefined;
+      if (client === "api" && verb === "destroy") return index === 1 ? CALL_OPTIONS : undefined;
       const op = publicOperation(agg, verb);
       if (op) {
         if (index === 1) return req(op);
@@ -1698,6 +1700,20 @@ export class Elaborator {
               ? Ty.opt(Ty.prim("string"))
               : Ty.unknown("no-rule");
       return { t, consumed: hook + 1 };
+    }
+    // `Sales.permissions.x` — another subdomain's permission (row 373).
+    if (!ms.call && ms.member === "permissions" && !scope.lookup(name)) {
+      const next = e.suffixes[1];
+      const sys = AstUtils.getContainerOfType(node, isSystem);
+      if (
+        next &&
+        isMemberSuffix(next) &&
+        !next.call &&
+        sys?.members.some((m) => m.$type === "Subdomain" && (m as { name?: string }).name === name)
+      ) {
+        this.types.set(ms, Ty.unknown("not-a-value"));
+        return { t: Ty.prim("string"), consumed: 2 };
+      }
     }
     if (name === "permissions" && !ms.call && !scope.lookup("permissions")) {
       const perms = this.permissionsVisible(node);

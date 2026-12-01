@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // AdapterNotImplementedError + stubAdapter helper.
 //
-// A platform's adapter menu (`persistence` / `styles` / `layouts` in the
+// A platform's adapter menu (`persistence` / `styles` in the
 // registry) carries ONE entry per name the platform claims to support.
 // Real adapters do the emit work; stub adapters declare a capability slot
 // the platform RESERVES but doesn't ship yet — invoking any `emit*` method
@@ -9,20 +9,15 @@
 //
 // The split (capability declaration that lives forever vs. emit
 // implementation that lands per-stream) is the F3-of-the-micro-plan
-// contract.  What a stub declares is now just its `name` (plus
-// `supportedLayouts` on a style) — enough for `availableAdapterNames` to
-// keep it OUT of the validator's menu, so selecting a stub is rejected at
-// validation rather than blowing up at emit time.
-//
-// This note used to say the validator enforces capability rules "against a
-// stub's declared `supportedStrategies` / `supports`".  It never did — those
-// fields were read by nothing and have been removed (see
-// `persistence-surface.ts`).
+// contract.  What a stub declares is just its `name` — enough for
+// `availableAdapterNames` to keep it OUT of the validator's menu, so
+// selecting a stub is rejected at validation rather than blowing up at emit
+// time.
 // ---------------------------------------------------------------------------
 
 /** Adapter category — present in error messages and the registry entry
  *  name, so the user sees which slot they tripped. */
-export type AdapterKind = "persistence" | "style" | "layout";
+export type AdapterKind = "persistence" | "style";
 
 /** Brand stamped on every stub's capability target so a pure lookup can
  *  tell stubs from real adapters WITHOUT invoking an `emit*` method
@@ -52,12 +47,12 @@ export class AdapterNotImplementedError extends Error {
 
 /** Capability declaration fields a stub still answers at registration
  *  time — `name`, and any other pure-data capability field a contract
- *  still publishes (e.g. a style's `supportedLayouts`).  Everything
+ *  publishes.  Everything
  *  starting with `emit` is the implementation surface and throws when
  *  called.
  *
  *  Constructed via `stubAdapter` (below) — see PersistenceAdapter /
- *  StyleAdapter / LayoutAdapter `Partial<T>` capability subsets each
+ *  StyleAdapter `Partial<T>` capability subsets each
  *  contract's `Capabilities` alias publishes. */
 export function stubAdapter<T extends object>(
   adapterKind: AdapterKind,
@@ -90,7 +85,7 @@ export function stubAdapter<T extends object>(
       // are part of the implementation surface.
       if (typeof prop !== "string") return undefined;
       // Every other string-keyed access is treated as an implementation
-      // method (`emit*` on persistence / style, `pathFor` on layout, …).
+      // method (`emit*` on persistence / style, …).
       // Return a thunk that throws the user-facing error on call —
       // surfaces as a clean `AdapterNotImplementedError` at the call
       // site instead of a `TypeError: x is not a function`.

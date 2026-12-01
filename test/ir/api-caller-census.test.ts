@@ -251,6 +251,10 @@ const verbOf = (agg: string, method: string, ids: ReadonlySet<string>): boolean 
 
 function censusOf(model: LoomModel): Census {
   const derived: DerivedOp[] = [];
+  // Derived operation id → the explicit route that serves its slot.  An
+  // aggregate verb (`api.orders.getById(id)`) whose slot a route claims is
+  // answered by that route, so the call is credited to the route.
+  const claimedBy = new Map<string, string>();
   const aggregates: string[] = [];
   for (const sys of model.systems) {
     // Only contexts a BACKEND deployable serves are exposed over HTTP; a
@@ -271,7 +275,10 @@ function censusOf(model: LoomModel): Census {
         for (const op of contextOperations(ctx)) {
           // A slot an explicit route claims is served by that route, which the
           // routed-handler pass below lists.
-          if (op.claimedByExplicitRoute) continue;
+          if (op.claimedByExplicitRoute) {
+            claimedBy.set(op.id, routedOpId(op.method, op.path));
+            continue;
+          }
           derived.push({
             id: op.id,
             kind: op.kind,
@@ -356,8 +363,14 @@ function censusOf(model: LoomModel): Census {
           unattributed.add(`api.${call.aggregateSlug}.${call.method} (no such aggregate)`);
           continue;
         }
-        const hits = aggregateVerbCandidates(agg, call.method).filter((c) => ids.has(c));
-        if (hits.length === 0) {
+        const candidates = aggregateVerbCandidates(agg, call.method);
+        const hits = candidates.filter((c) => ids.has(c));
+        const claimedHits = candidates.flatMap((c) => {
+          const route = claimedBy.get(c);
+          return route && ids.has(route) ? [route] : [];
+        });
+        for (const route of claimedHits) called.add(route);
+        if (hits.length === 0 && claimedHits.length === 0) {
           unattributed.add(`api.${call.aggregateSlug}.${call.method} (no derived operation)`);
         }
         for (const h of hits) called.add(h);

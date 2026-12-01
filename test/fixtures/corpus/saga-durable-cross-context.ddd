@@ -36,9 +36,9 @@ system SagaDurableCrossContext {
       aggregate Note with crudish { text: string }
       repository Notes for Note { }
       workflow Feed {
-        productId: Product id
+        productId: Catalog.Product id
         seen: int
-        create(e: ProductLogged) by e.product {
+        create(e: Catalog.ProductLogged) by e.product {
           seen := 1
         }
       }

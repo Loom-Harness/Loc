@@ -23,6 +23,7 @@ import {
   operationVersionCheck,
   readsIfMatch,
 } from "../../../src/ir/enrich/version-check.js";
+import { handlerConcurrency } from "../../../src/ir/plan/route-concurrency.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 import { corpusSourceFor, generateCorpusCase } from "../../fixtures/corpus/harness.js";
 import { CORPUS } from "../../fixtures/corpus/manifest.js";
@@ -59,10 +60,17 @@ describe("java checksVersion census — source", () => {
         .filter((l) => l.includes('@RequestHeader(value = "If-Match"'))
         .map(() => rel),
     );
-    expect(sites).toEqual(["src/generator/java/emit/api.ts"]);
+    // The derived controller binds it from the operation's contract; an
+    // explicit route binds it from `routeConcurrency`.
+    expect(sites).toEqual([
+      "src/generator/java/emit/api.ts",
+      "src/generator/java/explicit-handlers-emit.ts",
+    ]);
     const api = read("src/generator/java/emit/api.ts");
     const helper = api.slice(api.indexOf("const ifMatchHeaderParam"));
     expect(helper.slice(0, 200)).toContain("readsIfMatchFor(op)");
+    const explicit = read("src/generator/java/explicit-handlers-emit.ts");
+    expect(explicit).toMatch(/routeConcurrency\(r, ctx, h\)\?\.readsIfMatch/);
   });
 
   it("maps the counter column non-updatable", () => {
@@ -134,9 +142,19 @@ describe("java checksVersion census — emitted routes and saves", () => {
     }
     if (id === "concurrency-two-writers") expect(checked).toBe(5);
     // Workflow / handler bodies are `handle`-checked: nothing but the
-    // controllers, services and the parser itself touches the header.
+    // controllers, services and the parser itself touches the header — and the
+    // explicit handlers (with their dispatch bean) the `handlerConcurrency`
+    // fact says compare it with the row they load.
+    const comparing = new Set<string>();
+    for (const ctx of enrichedContexts(loom)) {
+      for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
+        if (handlerConcurrency(ctx, h)?.readsIfMatch) comparing.add(`${h.name}Handler.java`);
+      }
+    }
     for (const [p, text] of javaFiles) {
       if (/(Controller|Service|IfMatch)\.java$/.test(p)) continue;
+      if (comparing.has(path.basename(p))) continue;
+      if (comparing.size > 0 && /Dispatch\.java$/.test(p)) continue;
       expect(text, p).not.toMatch(/\bifMatch\b|IfMatch\.expectedVersion/);
     }
   });

@@ -28,7 +28,7 @@ function routesFile(files: Map<string, string>): string {
   const chosen =
     key ??
     [...files.keys()].find(
-      (k) => k.endsWith(".ts") && files.get(k)!.includes("OrderResponse = z.object("),
+      (k) => k.endsWith(".ts") && files.get(k)!.includes("export const OrderResponse = z.object("),
     );
   expect(chosen, "a routes file declaring OrderResponse must be emitted").toBeDefined();
   return files.get(chosen!)!;

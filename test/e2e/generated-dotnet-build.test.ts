@@ -857,8 +857,9 @@ describe.skipIf(!ENABLED)(
           path.join(proj, "Api", "SalesApiRoutesController.cs"),
           "utf8",
         );
-        // The command record's fields flatten into the Mediator record + body.
-        expect(controller).toContain("[FromBody] CreateOrderBody body");
+        // A route whose handler record is the derived create slot binds the
+        // derived request DTO (named component, its validator), not an inline body.
+        expect(controller).toContain("[FromBody] CreateOrderRequest request");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -913,51 +914,6 @@ describe.skipIf(!ENABLED)(
         const testProj = path.join(proj, "Tests", "DotnetApi.Tests", "DotnetApi.Tests.csproj");
         expect(fs.existsSync(testProj), "generated Tests project").toBe(true);
         runEmittedUnitTests(proj);
-      } finally {
-        try {
-          fs.rmSync(outDir, { recursive: true, force: true });
-        } catch {
-          /* ignore */
-        }
-      }
-    }, 600_000);
-
-    // D-REALIZATION-AXES Phase 5a/5b/5e: `directoryLayout: byFeature` is a
-    // SYSTEM-MODE selection, so the default-layout cells above never see it.  Generate
-    // the SYSTEM and build the byFeature deployable's project under /warnaserror
-    // — proving the Features/<Plural>/ relocation + the namespace-by-feature
-    // rewrite (namespace decls, usings, DI/DbContext qualified references)
-    // produce a COMPILING project.  The fixture deliberately packs the
-    // name-resolution hot spots: TPH inheritance (cross-feature `: Party`),
-    // an extern handler (FQN startup verification), a join-table association,
-    // an event-sourced aggregate, and a view that imports a relocated type.
-    it("system `directoryLayout: byFeature` (dotnet) — relocated + renamespaced project builds under /warnaserror", () => {
-      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-byfeature-"));
-      try {
-        execSync(
-          `node ${cli} scaffold test/e2e/fixtures/dotnet-build/byfeature.ddd -o ${outDir} && node ${cli} generate system test/e2e/fixtures/dotnet-build/byfeature.ddd -o ${outDir}`,
-          { stdio: "inherit", cwd: repoRoot },
-        );
-        const proj = path.join(outDir, "api");
-        // Sanity: the slice moved AND its namespace mirrors the folder.
-        const entity = fs.readFileSync(
-          path.join(proj, "Features", "Customers", "Customer.cs"),
-          "utf8",
-        );
-        expect(entity).toContain("namespace Api.Features.Customers;");
-        expect(entity).toContain("using Api.Features.Parties;");
-        expect(fs.existsSync(path.join(proj, "Domain", "Customers"))).toBe(false);
-        execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
-        execSync(`dotnet build --no-restore --nologo /warnaserror`, {
-          cwd: proj,
-          stdio: "inherit",
-          timeout: 180_000,
-        });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
-        const builtDlls = fs.existsSync(binDir)
-          ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
-          : [];
-        expect(builtDlls.length, "expected at least one built .dll").toBeGreaterThan(0);
       } finally {
         try {
           fs.rmSync(outDir, { recursive: true, force: true });

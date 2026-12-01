@@ -126,13 +126,6 @@ export const messages = {
     reason: unknown;
     avail: unknown;
   }) => `'${p.name}: ${p.value}' on deployable '${p.dName}' ${p.reason}. ${p.avail}`,
-  "loom.platform-knob-style-layout-mismatch": (p: {
-    layout: unknown;
-    name: unknown;
-    style: unknown;
-    supported: unknown;
-  }) =>
-    `'directoryLayout: ${p.layout}' on deployable '${p.name}' is not supported by the '${p.style}' emission style. Supported: ${p.supported}.`,
   "loom.gateway-gathers-misplaced": (p: { name: unknown; platform: unknown; gateways: unknown }) =>
     `'gathers:' on deployable '${p.name}' (platform '${p.platform}') is only valid on a gateway deployable (${p.gateways}).`,
   "loom.gateway-gathers-missing": (p: { name: unknown }) =>
@@ -426,6 +419,16 @@ export const messages = {
     verb: unknown;
   }) =>
     `resource operation '${p.resourceName}.${p.verb}(...)' is only available inside a workflow body or a command/query handler body — no backend has the resource client in scope anywhere else, a domainService or a workflow 'function' included (.NET/Java/Phoenix fail codegen outright; TS/Python emit an unimported helper call). Found in ${p.location}; move the call into a workflow and have this member work on the value it produces.`,
+
+  "loom.api-status-command-code": (p: {
+    name: unknown;
+    record: unknown;
+    code: unknown;
+    created: unknown;
+  }) =>
+    `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}' for the command record '${p.record}' that one of its routes sends. A route's success status can only be ${p.created} (Created); every other route answers 200, or 204 without a result body. Write 'httpStatus ${p.record} -> ${p.created}' or drop the line.`,
+  "loom.api-status-unknown": (p: { name: unknown; record: unknown }) =>
+    `api '${p.name}' declares 'httpStatus ${p.record} -> …', but '${p.record}' is neither an error record this api can return nor a command record one of its routes sends. Name an 'error' record (or a stdlib error such as NotFound) to set its status, or the command record of a route ('route POST "/x" send Ctx.${p.record}') to declare 201.`,
 
   // --- the M-T9.56 drain of `ddd-validator.ts` ----------------------------
   "loom.api-unknown-subdomain": (p: { name: unknown; sub: unknown }) =>

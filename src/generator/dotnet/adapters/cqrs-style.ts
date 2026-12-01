@@ -117,7 +117,6 @@ function hostOf(
 
 export const cqrsStyleAdapter: StyleAdapter = {
   name: "cqrs",
-  supportedLayouts: ["byLayer", "byFeature"],
 
   emitEndpoint(op: OperationIR, ctx: EmitCtx): Lines {
     // The per-OPERATION controller action block (F5d): the

@@ -147,7 +147,7 @@ system T {
   subdomain Down { context Billing {
     aggregate Cut with crudish { at: datetime }
     repository Cuts for Cut { }
-    workflow OnTick { run: Run id  create(t: Tick) by t.run { let c = Cut.create(at: t.at) } } } }
+    workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { let c = Cut.create(at: t.at) } } } }
   storage pg { type: postgres }
   storage bus { type: redis }
   resource clockState { for: Clock, kind: state, use: pg }

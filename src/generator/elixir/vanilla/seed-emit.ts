@@ -2,11 +2,8 @@
 // First-boot database seeding for the vanilla Phoenix backend
 // (database-seeding.md) — M-T6.37.
 //
-// `priv/repo/seeds.exs` was a LAYOUT SLOT with no emitter behind it
-// (`adapters/by-feature-layout.ts` → "seeds"), so every `seed` block on
-// `platform: elixir` was silently dropped: the project compiled green and the
-// tables started empty while node/.NET/java/python all seeded at boot.  This
-// module is the missing emitter.
+// Emits `priv/repo/seeds.exs`, so every `seed` block on `platform: elixir`
+// seeds at boot as it does on node/.NET/java/python.
 //
 // Per D-SEED-PATH the default path is **through the domain create**: each row
 // becomes `<Agg>Repository.insert(%{…})`, which builds the aggregate's

@@ -801,7 +801,7 @@ export function buildRoutesFile(
     const createReqName = reqNameFor({ kind: "create", aggregate: agg.name });
     lines.push(
       ...emitWireSchema(
-        `const ${createReqName}`,
+        `export const ${createReqName}`,
         createReqName,
         requiredFields.map((f) => {
           // An explicit `= default` field is optional input: omitted → the
@@ -865,7 +865,7 @@ export function buildRoutesFile(
     const mergePatch = isMergePatchUpdate(op);
     lines.push(
       ...emitWireSchema(
-        `const ${reqName}`,
+        `export const ${reqName}`,
         reqName,
         // A merge-patch update (RS-47) takes every key as optional; `null`
         // stays legal only where the type is `T?`, whose `zodFor` is already

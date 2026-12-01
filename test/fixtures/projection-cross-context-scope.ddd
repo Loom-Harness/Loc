@@ -33,21 +33,21 @@ system ProjectionCrossContextScope {
       projection Volume {
         n: int
         sum: int
-        from Order as o
+        from Orders.Order as o
         select n = count(), sum = sum(o.total)
       }
 
       projection VolumeByCode {
         code: string
         n: int
-        from Order as o
+        from Orders.Order as o
         group by o.code
         select code = o.code, n = count()
       }
 
       projection AllTimeVolume {
         n: int
-        from Order as o
+        from Orders.Order as o
         ignoring softDeletable
         select n = count()
       }

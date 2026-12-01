@@ -1,7 +1,7 @@
 // Persistence showcase — the storage-shape and primitive-type surface the
 // other examples don't touch.  A single .NET deployable (files-only in the
 // playground: the focus is the generated persistence layer, and .NET
-// implements every shape below + the byFeature layout).  Each aggregate is
+// implements every shape below).  Each aggregate is
 // annotated with the one persistence feature it demonstrates.
 //
 //   • Table-Per-Concrete inheritance — an `abstract aggregate` base with
@@ -17,10 +17,6 @@
 //   • `money` primitive — precise decimal with closed arithmetic
 //     (money ± money, money × decimal), distinct from a Money value object.
 //   • `json` primitive — an opaque blob Loom never looks inside.
-//
-//   • directoryLayout: byFeature — the realization-axes knob (the platform
-//     bundle decomposed into orthogonal axes); the .NET project is laid out
-//     per feature instead of the default per-layer tree.
 
 system PersistenceShapes {
 
@@ -128,12 +124,8 @@ system PersistenceShapes {
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
 
-  // The realization-axes block: same `platform: dotnet`, but the project
-  // tree is organised per feature rather than the default per-layer.
   deployable api {
-    platform: dotnet {
-      directoryLayout: byFeature
-    }
+    platform: dotnet
     contexts: [Ledger]
     dataSources: [ledgerState]
     port: 8080

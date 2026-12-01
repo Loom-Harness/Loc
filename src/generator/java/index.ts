@@ -89,7 +89,7 @@ import { API_BASE_PATH } from "../../util/api-base.js";
 import { hatchStub } from "../../util/hatch.js";
 import { plural, snake, upperFirst } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
-import type { EmitCtx, LayoutAdapter, StyleAdapter } from "../_adapters/index.js";
+import type { EmitCtx, StyleAdapter } from "../_adapters/index.js";
 import { bootRequiredAuthEnv } from "../_auth/boot-required.js";
 import { embedSpaInto } from "../_frontend/embedded-spa.js";
 import { hasDomainFloorMessages } from "../_i18n/domain-floor.js";
@@ -110,12 +110,11 @@ import { generateReactForContexts } from "../react/index.js";
 import { generateSvelteForContexts } from "../svelte/index.js";
 import { generateVueForContexts } from "../vue/index.js";
 import { emitJavaApiClients } from "./adapters/api-client.js";
-import { byFeatureLayoutAdapter } from "./adapters/by-feature-layout.js";
-import type {
-  JavaArtifact,
-  JavaArtifactCategory,
-  JavaLayoutAdapter,
-} from "./adapters/by-layer-layout.js";
+import {
+  type JavaArtifact,
+  type JavaArtifactCategory,
+  javaLayout,
+} from "./adapters/by-feature-layout.js";
 import { emitJavaResourceFiles, javaResourceClassName } from "./adapters/resource-clients.js";
 import {
   bypassFilterNames,
@@ -319,9 +318,8 @@ import { javaRequestComponentOwners } from "./request-component-owners.js";
 //   Dockerfile, .dockerignore                — multi-stage Gradle build
 //
 // `<base>` is `com.loom.<deployable>` (see naming.ts).  Per-aggregate file
-// placement routes through the deployable's resolved layout adapter
-// (byFeature default / byLayer), which owns BOTH the package and the path
-// so they can't drift.  See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/java-backend-implementation.md.
+// placement routes through the package-by-feature layout, which owns BOTH
+// the package and the path so they can't drift.  See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/java-backend-implementation.md.
 // ---------------------------------------------------------------------------
 
 interface SystemArgs {
@@ -331,7 +329,6 @@ interface SystemArgs {
   frontendContract?: FrontendContract;
   migrations?: MigrationsIR[];
   styleAdapter?: StyleAdapter;
-  layoutAdapter?: LayoutAdapter;
 }
 
 /**
@@ -375,12 +372,10 @@ function emitProjectFromContexts(
   const basePkg = basePackageFor(ns);
   const slug = javaPackageSegment(ns);
 
-  // Layout routing (D-REALIZATION-AXES `directoryLayout:`): the resolved
-  // adapter when the system orchestrator threaded one in; the platform
-  // default (byFeature) otherwise.  Java layout adapters own packageFor
-  // alongside pathFor, so emitters resolve `package …;` through the same
-  // object that routes the file.
-  const layout = (system?.layoutAdapter as JavaLayoutAdapter | undefined) ?? byFeatureLayoutAdapter;
+  // Layout routing: the package-by-feature layout owns packageFor alongside
+  // pathFor, so emitters resolve `package …;` through the same object that
+  // routes the file.
+  const layout = javaLayout;
   const emitCtx: EmitCtx = system
     ? {
         deployable: system.deployable,
@@ -389,7 +384,6 @@ function emitProjectFromContexts(
         migrations: system.migrations,
         emitTrace,
         styleAdapter: system.styleAdapter,
-        layoutAdapter: system.layoutAdapter,
       }
     : ({ deployable: { name: ns } } as EmitCtx);
   const place = (
@@ -772,11 +766,10 @@ function emitProjectFromContexts(
   // emitted and handed to the reset controller so it can re-apply seed data.
   //
   // The FULLY-QUALIFIED name is captured here rather than rebuilt in the
-  // renderer: the package comes from `pkgFor("infra-persistence")`, which the
-  // directory layout decides (`infrastructure.persistence` under byLayer, and
-  // per-context under byFeature).  Reconstructing it as `<basePkg>.infra…`
-  // compiled fine for a system with no seeds — there was no import to be
-  // wrong — and failed the moment one had them.
+  // renderer: the package comes from `pkgFor(...)`, which the directory
+  // layout decides, so a hand-built `<basePkg>.infra…` would compile for a
+  // system with no seeds — there is no import to be wrong — and fail the
+  // moment one has them.
   const seedRunnerClasses: Array<{ fqn: string; cls: string }> = [];
   // Request-component names, resolved ONCE over the whole deployable (F-026).
   // springdoc names a schema after the short CLASS name, so two request records
@@ -1544,7 +1537,7 @@ function emitProjectFromContexts(
       const api = system.sys.apis.find((a) => a.name === apiName);
       if (!api) continue;
       const controller = emitExplicitRouteController(
-        api.name,
+        api,
         api.routes,
         contexts,
         basePkg,

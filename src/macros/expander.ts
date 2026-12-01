@@ -1033,9 +1033,34 @@ function memberListKey(target: object): "members" | "routes" {
  * blocks) do NOT collapse onto the first area's copy.  Wires the `$container`
  * triple on every appended node. */
 function spliceIntoTarget(target: object, members: unknown[]): void {
+  if ((target as { $type?: string }).$type === "Api") {
+    // An api keeps its `httpStatus` clauses beside its routes, in their own list.
+    const isStatus = (m: unknown): boolean => (m as { $type?: string }).$type === "ApiStatus";
+    const statuses = members.filter(isStatus);
+    const routes = members.filter((m) => !isStatus(m));
+    const host = target as Record<string, unknown>;
+    if (Array.isArray(host.routes)) mergeScopedMembers(target, routes, "routes");
+    if (Array.isArray(host.statuses)) mergeStatuses(target, statuses);
+    return;
+  }
   const key = memberListKey(target);
   if (!Array.isArray((target as Record<string, unknown>)[key])) return;
   mergeScopedMembers(target, members, key);
+}
+
+/** Append synthesised `httpStatus` clauses to an api's `statuses[]`; a clause
+ *  for a name the api already declares (written by hand, or from an earlier
+ *  expansion) is dropped, so the author's line wins. */
+function mergeStatuses(api: object, incoming: unknown[]): void {
+  const list = (api as { statuses: { error: string }[] }).statuses;
+  for (const m of incoming as ({ error: string } & Record<string, unknown>)[]) {
+    if (list.some((x) => x.error === m.error)) continue;
+    const node: Record<string, unknown> = m;
+    node.$container = api;
+    node.$containerProperty = "statuses";
+    node.$containerIndex = list.length;
+    list.push(m);
+  }
 }
 
 /** Append `incoming` into `container[key]` (`members` or `routes`), honouring

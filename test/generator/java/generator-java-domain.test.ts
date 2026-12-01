@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-const SRC = (directoryLayout: string) => `
+const SRC = `
 system Shop {
   subdomain Sales {
     context Orders {
@@ -60,9 +60,7 @@ system Shop {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable shopApi {
-    platform: java {
-      directoryLayout: ${directoryLayout}
-    }
+    platform: java
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -73,27 +71,27 @@ system Shop {
 
 const ROOT = "shop_api/src/main/java/com/loom/shopapi";
 
-async function byFeatureFiles(): Promise<Map<string, string>> {
-  return generateSystemFiles(SRC("byFeature"));
+async function javaFiles(): Promise<Map<string, string>> {
+  return generateSystemFiles(SRC);
 }
 
 describe("java generator — domain layer (S3)", () => {
   it("emits the typed id record with a newId factory", async () => {
-    const id = (await byFeatureFiles()).get(`${ROOT}/domain/ids/OrderId.java`)!;
+    const id = (await javaFiles()).get(`${ROOT}/domain/ids/OrderId.java`)!;
     expect(id).toContain("public record OrderId(UUID value) implements Serializable {");
     expect(id).toContain("import com.fasterxml.uuid.Generators;");
     expect(id).toContain("return new OrderId(Generators.timeBasedEpochGenerator().generate());");
   });
 
   it("emits enums with DSL-cased constants (wire parity)", async () => {
-    const status = (await byFeatureFiles()).get(`${ROOT}/domain/enums/Status.java`)!;
+    const status = (await javaFiles()).get(`${ROOT}/domain/enums/Status.java`)!;
     expect(status).toContain("public enum Status {");
     expect(status).toContain("    pending,");
     expect(status).toContain("    shipped");
   });
 
   it("emits value objects as records running invariants in the compact constructor", async () => {
-    const vo = (await byFeatureFiles()).get(`${ROOT}/domain/valueobjects/Address.java`)!;
+    const vo = (await javaFiles()).get(`${ROOT}/domain/valueobjects/Address.java`)!;
     expect(vo).toContain("@ValueObject");
     expect(vo).toContain("public record Address(String city, String zip) {");
     // Compact-constructor scope: bare params, not `this.` (unassignable there).
@@ -104,7 +102,7 @@ describe("java generator — domain layer (S3)", () => {
   });
 
   it("emits events as records implementing the DomainEvent marker", async () => {
-    const ev = (await byFeatureFiles()).get(`${ROOT}/domain/events/OrderConfirmed.java`)!;
+    const ev = (await javaFiles()).get(`${ROOT}/domain/events/OrderConfirmed.java`)!;
     expect(ev).toContain("@org.jmolecules.event.annotation.DomainEvent");
     expect(ev).toContain(
       "public record OrderConfirmed(OrderId order, Instant at) implements DomainEvent {",
@@ -112,7 +110,7 @@ describe("java generator — domain layer (S3)", () => {
   });
 
   it("emits the aggregate root with fields, accessors, derived, and the create factory", async () => {
-    const order = (await byFeatureFiles()).get(`${ROOT}/features/orders/Order.java`)!;
+    const order = (await javaFiles()).get(`${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain("@org.jmolecules.ddd.annotation.AggregateRoot");
     expect(order).toContain("public class Order {");
     expect(order).toContain("    OrderId id;");
@@ -136,7 +134,7 @@ describe("java generator — domain layer (S3)", () => {
   });
 
   it("renders operation bodies: preconditions, assignment, emit in declared event order", async () => {
-    const order = (await byFeatureFiles()).get(`${ROOT}/features/orders/Order.java`)!;
+    const order = (await javaFiles()).get(`${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain(
       'if (!(this.isMutable())) throw new DomainException("Business rule violated", DomainException.Kind.PRECONDITION);',
     );
@@ -147,7 +145,7 @@ describe("java generator — domain layer (S3)", () => {
   });
 
   it("emits parts with parentId + the positional _create factory the `new <Part>` arm targets", async () => {
-    const files = await byFeatureFiles();
+    const files = await javaFiles();
     const item = files.get(`${ROOT}/features/orders/LineItem.java`)!;
     expect(item).toContain("@org.jmolecules.ddd.annotation.Entity");
     expect(item).toContain("    OrderId parentId;");
@@ -160,17 +158,8 @@ describe("java generator — domain layer (S3)", () => {
     expect(order).toContain("this.lineItems.add(LineItem._create(this.id, sku, qty, price));");
   });
 
-  it("byLayer layout rehomes per-aggregate files under domain/<plural> with matching packages", async () => {
-    const files = await generateSystemFiles(SRC("byLayer"));
-    const order = files.get(`${ROOT}/domain/orders/Order.java`)!;
-    expect(order).toContain("package com.loom.shopapi.domain.orders;");
-    expect(files.has(`${ROOT}/features/orders/Order.java`)).toBe(false);
-    // Shared categories stay put under both layouts.
-    expect(files.has(`${ROOT}/domain/ids/OrderId.java`)).toBe(true);
-  });
-
   it("emits shared exception types + package markers for wildcard imports", async () => {
-    const files = await byFeatureFiles();
+    const files = await javaFiles();
     expect(files.get(`${ROOT}/domain/common/DomainException.java`)).toContain(
       "public class DomainException extends RuntimeException {",
     );

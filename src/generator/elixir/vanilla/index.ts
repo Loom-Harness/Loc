@@ -622,7 +622,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
       ...emitExplicitRoutesController(
         appName,
         appModule,
-        apiName,
+        api,
         api.routes,
         contexts,
         out,

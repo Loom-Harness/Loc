@@ -33,22 +33,10 @@ const ADAPTERS_DIR = path.join(ROOT, "src/generator/_adapters");
 /** Members with no direct `src/` read that are nonetheless LIVE, each with the
  *  chain that makes them so.  An entry here is a claim a reviewer can check —
  *  keep the chain concrete enough to re-verify. */
-const INDIRECT: Record<string, string> = {
-  // live adapter → adapter-metadata-consistency.test.ts pins it against →
-  // `styleSupportedLayouts` in platform/adapter-metadata.ts → the validator's
-  // `resolveStyleLayoutCompat` → `loom.platform-knob-style-layout-mismatch`.
-  // The D-ADAPTER-HOME mirror exists precisely so the validator does NOT have
-  // to import the live generator surface, so a direct read cannot appear.
-  "StyleAdapter.supportedLayouts": "reaches the validator via the adapter-metadata mirror",
-};
+const INDIRECT: Record<string, string> = {};
 
 /** Contract interfaces to check, by the file that declares them. */
-const SURFACES = [
-  "persistence-surface.ts",
-  "style-surface.ts",
-  "resource-surface.ts",
-  "layout-surface.ts",
-] as const;
+const SURFACES = ["persistence-surface.ts", "style-surface.ts", "resource-surface.ts"] as const;
 
 /** Members of `interface <Name>Adapter { … }`, ignoring comments. */
 function declaredMembers(file: string): { iface: string; member: string; isEmit: boolean }[] {

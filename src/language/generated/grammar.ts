@@ -2228,70 +2228,35 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "value": "{"
                   },
                   {
-                    "$type": "Alternatives",
+                    "$type": "Group",
                     "elements": [
                       {
-                        "$type": "Group",
-                        "elements": [
-                          {
-                            "$type": "Keyword",
-                            "value": "persistence"
-                          },
-                          {
-                            "$type": "Keyword",
-                            "value": ":"
-                          },
-                          {
-                            "$type": "Assignment",
-                            "feature": "persistence",
-                            "operator": "=",
-                            "terminal": {
-                              "$type": "RuleCall",
-                              "rule": {
-                                "$ref": "#/rules@193"
-                              },
-                              "arguments": []
-                            }
-                          },
-                          {
-                            "$type": "Keyword",
-                            "value": ",",
-                            "cardinality": "?"
-                          }
-                        ]
+                        "$type": "Keyword",
+                        "value": "persistence"
                       },
                       {
-                        "$type": "Group",
-                        "elements": [
-                          {
-                            "$type": "Keyword",
-                            "value": "directoryLayout"
+                        "$type": "Keyword",
+                        "value": ":"
+                      },
+                      {
+                        "$type": "Assignment",
+                        "feature": "persistence",
+                        "operator": "=",
+                        "terminal": {
+                          "$type": "RuleCall",
+                          "rule": {
+                            "$ref": "#/rules@193"
                           },
-                          {
-                            "$type": "Keyword",
-                            "value": ":"
-                          },
-                          {
-                            "$type": "Assignment",
-                            "feature": "directoryLayout",
-                            "operator": "=",
-                            "terminal": {
-                              "$type": "RuleCall",
-                              "rule": {
-                                "$ref": "#/rules@193"
-                              },
-                              "arguments": []
-                            }
-                          },
-                          {
-                            "$type": "Keyword",
-                            "value": ",",
-                            "cardinality": "?"
-                          }
-                        ]
+                          "arguments": []
+                        }
+                      },
+                      {
+                        "$type": "Keyword",
+                        "value": ",",
+                        "cardinality": "?"
                       }
                     ],
-                    "cardinality": "*"
+                    "cardinality": "?"
                   },
                   {
                     "$type": "Keyword",
@@ -15581,10 +15546,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "design"
-          },
-          {
-            "$type": "Keyword",
-            "value": "directoryLayout"
           },
           {
             "$type": "Keyword",

@@ -34,12 +34,16 @@ import {
   handlerScope,
   refsRead,
 } from "../../../ir/plan/index.js";
+import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
+import { handlerConcurrency, routeConcurrency } from "../../../ir/plan/route-concurrency.js";
 import {
   resolveRoute as resolveRouteHandler,
   sentHandler,
 } from "../../../ir/plan/route-handler.js";
+import { routeSuccess } from "../../../ir/plan/route-success.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
+  ApiIR,
   CommandHandlerIR,
   EnrichedBoundedContextIR,
   ExprIR,
@@ -49,6 +53,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { wireTypeInfo } from "../../../ir/types/wire-types.js";
 import { aggregatesNeedConcurrency } from "../../../ir/util/aggregate-flags.js";
 import { type EntryResult, entryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor, routedAbsenceAnswers404 } from "../../../ir/util/handler-contracts.js";
@@ -75,6 +80,7 @@ import {
 import { bodyWriteScopeGuards, writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
+import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
 import { claimsDerivedSlot } from "../../_api/explicit-route-mount.js";
 import { DOMAIN_NAMES, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import type { ApiRoute } from "../api-emit.js";
@@ -111,6 +117,7 @@ import {
   pagingElseArm,
 } from "./page-param.js";
 import {
+  renderPatchNullPlug,
   renderRequiredParamsPlug,
   renderStrictParamsPlug,
   requiredWireParams,
@@ -124,6 +131,11 @@ import {
   renderQueryParamHelpers,
   type ScopedQueryParam,
 } from "./query-param.js";
+import {
+  EXPECTED_VERSION_BIND,
+  EXPECTED_VERSION_PARAM,
+  expectedVersionHelper,
+} from "./version-check-ex.js";
 import {
   type BodyLine,
   bodyReadsActor,
@@ -143,6 +155,9 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 interface Destructure {
   key: string;
   var: string;
+  /** The request may leave the key out (a `T?` field): it binds `nil` then, where
+   *  a required key's absence fails the match. */
+  nullable?: boolean;
 }
 
 /** The `command`/`query` RECORD param names of a handler — the params whose
@@ -231,17 +246,19 @@ function handlerDestructure(
   // goldens) spells a multi-word param `commitSha`, not `commit_sha` — a snake key
   // would make every well-formed request a MatchError.  Only the local is
   // snake-cased, as in the workflow emitter.
-  const push = (name: string): void => {
+  const push = (name: string, nullable = false): void => {
     if (seen.has(name)) return;
     seen.add(name);
-    entries.push({ key: name, var: N.binding(name) });
+    entries.push({ key: name, var: N.binding(name), ...(nullable ? { nullable } : {}) });
   };
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
       const used = fieldRefs.get(p.name);
       if (!used) continue;
-      for (const f of rec.fields) if (used.has(f.name)) push(f.name);
+      for (const f of rec.fields) {
+        if (used.has(f.name)) push(f.name, wireTypeInfo(f.type, "request").isNullable);
+      }
     } else if (scalarRefs.has(p.name)) {
       push(p.name);
     }
@@ -415,7 +432,20 @@ function renderHandlerModule(
   // only reader is the return got `_`-prefixed by the unused-bind rule
   // (M-T6.21) and the do-branch referenced an undefined variable, a hard
   // `** (CompileError)` rather than the warning the rule exists to silence.
+  // The write's `If-Match` precondition (`handlerConcurrency`): the route lays
+  // the client's tag over the request map as `__expected_version`; a stale one
+  // fails the chain right after the load with the 409 term naming the row.
+  const cc = handlerConcurrency(ctx, h);
   const lines = lowerStatements(h.statements, contextModuleFq, renderCtx, ctx, {
+    afterStmt: (i, bound) =>
+      cc?.readsIfMatch && i === cc.loadIndex && bound !== undefined
+        ? [
+            {
+              kind: "with-clause",
+              text: `:ok <- if(Map.get(params, ${JSON.stringify(EXPECTED_VERSION_PARAM)}) in [nil, ${bound}.${ROW_VERSION_COLUMN}], do: :ok, else: {:error, {:conflict, ${JSON.stringify(cc.aggregate.name)}, ${renderExpr(cc.idArg, renderCtx)}}})`,
+            },
+          ]
+        : undefined,
     trailing: h.returnValue ? [h.returnValue] : [],
     // `assembleHandlerBody` closes with `{:ok, <return expr>}`, never with the
     // last bound name — so no statement's bind is the result slot here.
@@ -520,10 +550,23 @@ function renderHandlerModule(
     hasContextCall ? text.replaceAll(contextModuleFq, "Context") : text;
   const aliasedBody = aliasOf(body);
 
-  const paramDestructure =
-    entries.length > 0
-      ? `    %{${entries.map((d) => `"${d.key}" => ${d.var}`).join(", ")}} = params\n`
-      : "";
+  // A merge-patch field (RS-47) is read off the request map by the operation
+  // call; it is bound here only when the body also reads it elsewhere, since a
+  // key the request left out must not fail the match.
+  const patched = handlerPatchedFields(ctx, h);
+  const bodyCode = body.replace(/"(?:\\.|[^"\\])*"/g, '""');
+  const bound = entries.filter(
+    (d) => !patched.has(d.key) || new RegExp(`\\b${d.var}\\b`).test(bodyCode),
+  );
+  // A key the request may leave out (an optional field, a merge-patch field)
+  // reads as `nil`; every other key must be there.
+  const strict = bound.filter((d) => !d.nullable && !patched.has(d.key));
+  const loose = bound.filter((d) => d.nullable || patched.has(d.key));
+  const paramDestructure = `${
+    strict.length > 0
+      ? `    %{${strict.map((d) => `"${d.key}" => ${d.var}`).join(", ")}} = params\n`
+      : ""
+  }${loose.map((d) => `    ${d.var} = Map.get(params, "${d.key}")\n`).join("")}`;
   const contextAlias = hasContextCall ? `\n  alias ${contextModuleFq}, as: Context` : "";
 
   const head = (fn: string): string =>
@@ -913,7 +956,7 @@ function phoenixPath(path: string): string {
 export function emitExplicitRoutesController(
   appName: string,
   appModule: string,
-  apiName: string,
+  api: Pick<ApiIR, "name" | "routeStatuses">,
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
   out: Map<string, string>,
@@ -924,7 +967,7 @@ export function emitExplicitRoutesController(
   if (routes.length === 0) return [];
   const byName = new Map<string, EnrichedBoundedContextIR>(contexts.map((c) => [c.name, c]));
   const webModule = `${appModule}Web`;
-  const controller = `${N.type(apiName)}RoutesController`;
+  const controller = `${N.type(api.name)}RoutesController`;
   // Every explicit route is a DOMAIN route, spliced into `scope "/api"`.  An
   // ordinary one goes `first`, ahead of the derived aggregate routes it may
   // out-specify.  One that takes over a derived slot (the derived surface
@@ -951,12 +994,18 @@ export function emitExplicitRoutesController(
   // the request schema flattens them — minus the route's own `{tokens}`.
   const requiredBodyKeys = new Map<string, string[]>();
   const strictBodyKeys = new Map<string, StrictIngressField[]>();
+  const patchRequiredKeys = new Map<string, string[]>();
   // Set when a routed handler loads through `getById` (its miss carries a
   // detail — see `tagGetByIdMiss`), and when one returns nothing (204).
   let loadsById = false;
   let hasVoid = false;
+  // Set when a routed handler is a creating one (`201 { id }`).
+  let hasIdBody = false;
   // Routed handlers answering an expected failure (`T or E`).
   const entries: { r: EntryResult; ctx: EnrichedBoundedContextIR }[] = [];
+  // Set when a route reads the client's `If-Match` (the controller then carries
+  // the header parser and the 409 arm naming the row).
+  let readsIfMatchRoute = false;
   for (const r of routes) {
     const resolved = resolveRoute(r, byName);
     if (!resolved) continue;
@@ -1082,26 +1131,46 @@ ${pagingElseArm("ProblemDetails", "    ")}
     if (["POST", "PUT", "PATCH"].includes(r.method.toUpperCase())) {
       const routeTokens = new Set([...r.path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!));
       const slots = handler.params.flatMap((p) => requestRecordFor(p.type, ctx)?.fields ?? [p]);
+      // A merge-patch field may be left out, but not nulled when it is required.
+      const patched = handlerPatchedFields(ctx, handler);
       requiredBodyKeys.set(
         action,
-        requiredWireParams(slots.filter((f) => !routeTokens.has(f.name))),
+        requiredWireParams(slots.filter((f) => !routeTokens.has(f.name) && !patched.has(f.name))),
+      );
+      patchRequiredKeys.set(
+        action,
+        requiredWireParams(slots.filter((f) => !routeTokens.has(f.name) && patched.has(f.name))),
       );
       strictBodyKeys.set(
         action,
         strictIngressFields(slots.filter((f) => !routeTokens.has(f.name))),
       );
     }
-    const runArgs = handlerTakesActor(handler, ctx, hatchHost)
-      ? "params, Map.get(conn.assigns, :current_user)"
-      : "params";
     const entry = handler.extern ? undefined : entryResult(handler);
+    // The route reads `If-Match` where its handler compares the loaded version
+    // (`routeConcurrency`) and lays the parsed tag over the request map.
+    const readsExpected = !!routeConcurrency(r, ctx, handler)?.readsIfMatch;
+    if (readsExpected) readsIfMatchRoute = true;
+    const requestMap = readsExpected
+      ? `Map.put(params, ${JSON.stringify(EXPECTED_VERSION_PARAM)}, expected_version)`
+      : "params";
+    const runArgs = handlerTakesActor(handler, ctx, hatchHost)
+      ? `${requestMap}, Map.get(conn.assigns, :current_user)`
+      : requestMap;
     if (entry) entries.push({ r: entry, ctx });
     // A record-dispatched handler is called through its context's `Dispatch`.
     const record = elixirDispatchRecord(handler, ctx);
     const callee = record
       ? `${appModule}.${N.type(ctx.name)}.Dispatch.${elixirDispatchFn(record)}`
       : `${handlerMod}.run`;
-    const call = `${normalizeRouteParams(queryParams)}    ${entry ? "respond_entry" : "respond"}(conn, ${callee}(${runArgs}))`;
+    const ok = routeSuccess(api, r, handler);
+    const idBody = ok.body === "id-object";
+    if (idBody) hasIdBody = true;
+    const responder = entry ? "respond_entry" : "respond";
+    const answer = idBody
+      ? `respond_id(conn, ${callee}(${runArgs}), ${ok.status})`
+      : `${responder}(conn, ${callee}(${runArgs}))`;
+    const call = `${normalizeRouteParams(queryParams)}${readsExpected ? EXPECTED_VERSION_BIND : ""}    ${answer}`;
     actions.push(`  def ${action}(conn, params) do
 ${checkRouteParams(queryParams, ctx, call)}
   end`);
@@ -1138,7 +1207,7 @@ ${checkRouteParams(queryParams, ctx, call)}
   );
 
   out.set(
-    `lib/${appName}_web/controllers/${N.stem(apiName)}_routes_controller.ex`,
+    `lib/${appName}_web/controllers/${N.stem(api.name)}_routes_controller.ex`,
     `# Auto-generated.
 defmodule ${webModule}.${controller} do
   use ${webModule}, :controller
@@ -1146,12 +1215,26 @@ defmodule ${webModule}.${controller} do
 
   @moduledoc """
   HTTP entry points for the explicit \`route ... -> <Ctx>.<Handler>\` bindings
-  of api \`${apiName}\`.
+  of api \`${api.name}\`.
   """
-${renderRequiredParamsPlug(requiredBodyKeys)}${renderStrictParamsPlug(strictBodyKeys, uses)}
+${renderRequiredParamsPlug(requiredBodyKeys)}${renderPatchNullPlug(patchRequiredKeys)}${renderStrictParamsPlug(strictBodyKeys, uses)}
 ${actions.join("\n\n")}
 
-  # Shared result handler.  Each handler's run/1 result flows through here;
+${
+  hasIdBody
+    ? `  # A handler whose result is an aggregate id answers \`{"id": …}\` at the
+  # route's status; its failures take the shared error clauses.
+  def respond_id(conn, {:ok, id}, status) do
+    conn
+    |> put_status(status)
+    |> json(%{id: id})
+  end
+
+  def respond_id(conn, other, _status), do: respond(conn, other)
+
+`
+    : ""
+}  # Shared result handler.  Each handler's run/1 result flows through here;
   # keeping the dispatch in one multi-clause function (rather than a case
   # inlined per action) keeps Elixir 1.18's type checker from narrowing the
   # scrutinee to a single handler's exact result shape and flagging the error
@@ -1178,7 +1261,14 @@ ${
   def respond(conn, {:error, %Ecto.Changeset{} = changeset}),
     do: ProblemDetails.validation_error_response(conn, changeset)
 
-${respondErrorTail(
+${
+  readsIfMatchRoute
+    ? `  def respond(conn, {:error, {:conflict, kind, id}}),
+    do: ProblemDetails.conflict_response(conn, kind, id)
+
+`
+    : ""
+}${respondErrorTail(
   "respond",
   "  ",
   contexts[0] ? denialOverrides(contexts[0]) : undefined,
@@ -1205,7 +1295,7 @@ ${entries.some((e) => e.r.arms.some((a) => a.kind === "error")) ? `\n${renderPro
     ? `
 ${PAGE_PARAM_HELPER}`
     : ""
-}${renderQueryParamHelpers(checkedParams)}${serializeBlock.helpers}
+}${renderQueryParamHelpers(checkedParams)}${serializeBlock.helpers}${readsIfMatchRoute ? expectedVersionHelper(appModule) : ""}
 end
 `,
   );

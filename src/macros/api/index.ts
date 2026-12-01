@@ -85,6 +85,7 @@ export {
   existsExpr,
   field,
   handlerRef,
+  httpStatus,
   idRef,
   ifLetStmt,
   implementsCapabilityRef,

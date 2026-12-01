@@ -50,9 +50,13 @@ import {
   serviceReadPorts,
 } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { handlerMergePatchRecords, routedRequestSlot } from "../../ir/plan/request-slot.js";
+import { handlerConcurrency, routeConcurrency } from "../../ir/plan/route-concurrency.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
+import { routeSuccess } from "../../ir/plan/route-success.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
+  ApiIR,
   CommandHandlerIR,
   EnrichedBoundedContextIR,
   ParamIR,
@@ -90,6 +94,7 @@ import { lines } from "../../util/code-builder.js";
 import { hatchStub } from "../../util/hatch.js";
 import { plural, pythonWireIdent, pythonWireNeedsAlias, snake } from "../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../util/repository-contract.js";
+import { ROW_VERSION_COLUMN } from "../../util/row-version.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { camelId, DOMAIN_NAMES, opHandler, pythonModuleFnName } from "../_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../_workflow/stmt-target.js";
@@ -123,6 +128,7 @@ import {
   repoClassRef,
 } from "./routes-builder.js";
 import { type PySaveLines, pySaveRenderer } from "./stamp-call.js";
+import { pyConflictRaise } from "./wire-policy-py.js";
 import {
   busAliasOf,
   OPEN_SAVEPOINT,
@@ -209,34 +215,59 @@ const recordClassRef = (h: Handler, record: string): string =>
   pyRef(h.extern ? hatchCtxModule(h) : `app.application.${handlerFn(h.name)}`, record);
 
 /** The record class and `dispatch_<record>` appended to a handler module. */
-function renderPyDispatch(h: Handler, rec: PayloadIR, ret: string, usesUser: boolean): string {
-  return lines(renderPyRecordClass(rec), "", "", renderPyDispatchFn(h, rec, ret, usesUser));
+function renderPyDispatch(
+  h: Handler,
+  rec: PayloadIR,
+  ret: string,
+  usesUser: boolean,
+  checksVersion: boolean,
+  patches: boolean,
+): string {
+  return lines(
+    renderPyRecordClass(rec, patches),
+    "",
+    "",
+    renderPyDispatchFn(h, rec, ret, usesUser, checksVersion, patches),
+  );
 }
 
-/** The frozen dataclass a record is dispatched as. */
-function renderPyRecordClass(rec: PayloadIR): string {
+/** The frozen dataclass a record is dispatched as.  A record a handler applies
+ *  as a merge patch (RS-47) also carries the wire keys its request had; `None`
+ *  means every key was sent. */
+function renderPyRecordClass(rec: PayloadIR, patches: boolean): string {
   return lines(
     `@${pyRef("dataclasses", "dataclass")}(frozen=True)`,
     `class ${rec.name}:`,
     ...(rec.fields.length
       ? rec.fields.map((f) => `    ${DOMAIN_NAMES.python.binding(f.name)}: ${renderPyType(f.type)}`)
       : ["    pass"]),
+    ...(patches ? ["    patched: frozenset[str] | None = None"] : []),
   );
 }
 
 /** `dispatch_<record>(session, record, current_user=None)`. */
-function renderPyDispatchFn(h: Handler, rec: PayloadIR, ret: string, usesUser: boolean): string {
+function renderPyDispatchFn(
+  h: Handler,
+  rec: PayloadIR,
+  ret: string,
+  usesUser: boolean,
+  checksVersion: boolean,
+  patches: boolean,
+): string {
   const fields = rec.fields.map((f) => DOMAIN_NAMES.python.binding(f.name));
   const args = [
     "session",
     ...fields.map((f) => `record.${f}`),
     ...(usesUser ? ["current_user"] : []),
+    ...(checksVersion ? ["expected_version=expected_version"] : []),
+    ...(patches ? ["patched=record.patched"] : []),
   ];
   const call = `${handlerFn(h.name)}(${args.join(", ")})`;
   const params = [
     `session: ${H.AsyncSession}`,
     `record: ${rec.name}`,
     ...(usesUser ? [`current_user: ${H.User} | None = None`] : []),
+    ...(checksVersion ? ["expected_version: int | None = None"] : []),
   ];
   return lines(
     `async def ${dispatchFn(rec.name)}(${params.join(", ")}) -> ${ret}:`,
@@ -305,7 +336,7 @@ function renderPyExternDispatch(
     "",
     `async def ${fnName}(${params}) -> ${ret}:`,
     body.join("\n"),
-    ...(rec ? ["", "", renderPyDispatchFn(h, rec, ret, usesUser)] : []),
+    ...(rec ? ["", "", renderPyDispatchFn(h, rec, ret, usesUser, false, false)] : []),
     "",
   );
 }
@@ -486,6 +517,14 @@ function renderHandlerModule(
   }
   const fnName = handlerFn(h.name);
   const usesUser = handlerUsesUser(h, ctx);
+  // The write's `If-Match` check (`handlerConcurrency`): a stale expected
+  // version, passed in by a route that read the header, refuses right after
+  // the load.  Python sends no `ETag` on any route.
+  const cc = handlerConcurrency(ctx, h);
+  const checksVersion = !!cc?.readsIfMatch;
+  // A handler that applies a merge patch (RS-47) reads which keys its request
+  // carried (`patched`; `None` means every key was sent).
+  const patches = handlerMergePatchRecords(ctx, h).size > 0;
 
   // A `command`/`query` RECORD param (M-T5.10 handler-param rewrite) FLATTENS
   // into its fields — the `def` signature carries the flat domain-typed fields
@@ -513,6 +552,8 @@ function renderHandlerModule(
       (p) => `${DOMAIN_NAMES.python.binding(p.name)}: ${renderPyType(p.type)}`,
     ),
     ...(usesUser ? [`current_user: ${H.User}`] : []),
+    ...(checksVersion ? ["expected_version: int | None = None"] : []),
+    ...(patches ? ["patched: frozenset[str] | None = None"] : []),
   ].join(", ");
 
   const repos = collectRepos(h);
@@ -621,7 +662,15 @@ function renderHandlerModule(
     h.statements,
     pyWorkflowStmtTarget(rctx, ctx, usedLets, renderSave, writeScopeContext(h.statements, ctx)),
     "    ",
-  ).flat();
+  ).flatMap((chunk, i) =>
+    cc?.readsIfMatch && i === cc.loadIndex
+      ? [
+          ...chunk,
+          `    if expected_version is not None and expected_version != ${DOMAIN_NAMES.python.binding(cc.loadedVar)}.${ROW_VERSION_COLUMN}:`,
+          `        ${pyConflictRaise(H.ConcurrencyError, cc.aggregate.name, renderPyExpr(cc.idArg, rctx))}`,
+        ]
+      : chunk,
+  );
   const saveLines = h.savesAtExit.flatMap((s) => renderSave(s, "    "));
   // An `emit` collects onto `workflow_events`, dispatched once the body and
   // its saves have run — the workflow route's event sink.
@@ -713,7 +762,7 @@ function renderHandlerModule(
   const rec = dispatchRecord(h, ctx);
   if (rec) busSink?.push({ handler: h, record: rec.name, ret, usesUser });
   const def = `async def ${fnName}(${params}) -> ${ret}:\n${body}\n${
-    rec ? `\n\n${renderPyDispatch(h, rec, ret, usesUser)}\n` : ""
+    rec ? `\n\n${renderPyDispatch(h, rec, ret, usesUser, checksVersion, patches)}\n` : ""
   }`;
 
   // Import scan: blank string literals, then look for whole-word references.
@@ -982,7 +1031,7 @@ function routedResponsesKwarg(
  *  coerces its wire path params into the domain types and calls the handler
  *  function.  Returns whether a file was emitted (so main can register it). */
 export function emitPyExplicitRouteRouter(
-  apiName: string,
+  api: Pick<ApiIR, "name" | "routeStatuses">,
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
   out: Map<string, string>,
@@ -1016,6 +1065,9 @@ export function emitPyExplicitRouteRouter(
     // An expected-failure result answers its error arms here, at their mapped
     // status (the 4xx rolls the request's transaction back).
     const er = h.extern ? undefined : entryResult(h);
+    // The route reads `If-Match` where its handler checks the loaded version
+    // (`routeConcurrency`), and hands the parsed tag to the handler.
+    const ifMatch = !!routeConcurrency(r, ctx, h)?.readsIfMatch;
     // Split params: those bound by a `{token}` in the route path stay URL path
     // params (wire type + call-site coercion); every other param rides in ONE
     // `body: <Handler>Body` request model. A bare Pydantic-model param would be
@@ -1036,8 +1088,21 @@ export function emitPyExplicitRouteRouter(
     const queryParams = effParams.filter((p) => source(p) === "query");
     const bodyParams = effParams.filter((p) => source(p) === "body");
 
+    // The derived request this route carries (`routedRequestSlot`) binds the
+    // derived router's own request model, so the body is judged — its NUL
+    // refusal, its rules, its merge patch — as the derived route's is.
+    const request = routedRequestSlot(ctx, r, h);
+    const patches = handlerMergePatchRecords(ctx, h).size > 0;
     let bodyModelName: string | undefined;
-    if (bodyParams.length > 0) {
+    if (request) {
+      const { slot } = request;
+      bodyModelName = pyRef(
+        `app.http.${DOMAIN_NAMES.python.stem(slot.aggregate.name)}_routes`,
+        slot.kind === "create"
+          ? `Create${slot.aggregate.name}Request`
+          : `${DOMAIN_NAMES.python.type(slot.operation!.name)}${slot.aggregate.name}Request`,
+      );
+    } else if (bodyParams.length > 0) {
       bodyModelName = `${h.name}Body`;
       modelBlocks.push(
         lines(
@@ -1052,19 +1117,41 @@ export function emitPyExplicitRouteRouter(
       ...pathParams.map((p) => pyAliasedParam(p.name, paramPyType(p.type, ctx), "Path")),
       ...queryParams.map((p) => pyQueryParam(p.name, paramPyType(p.type, ctx))),
       ...(bodyModelName ? [`body: ${bodyModelName}`] : []),
-      ...(usesUser || er ? [PY_REQUEST_PARAM] : []),
+      ...(usesUser || er || ifMatch ? [PY_REQUEST_PARAM] : []),
       "session: SessionDep",
     ].join(", ");
     // Call args stay in flat declared order: path params coerce from the route
     // token, body params read off `body.<snake>` before coercing.
-    const argExprs = effParams.map((p) =>
-      source(p) === "path"
-        ? pyWireToDomain(DOMAIN_NAMES.python.binding(p.name), p.type, ctx)
-        : source(p) === "query"
-          ? pyWireToDomain(pythonWireIdent(p.name), p.type, ctx)
-          : pyWireToDomain(`body.${DOMAIN_NAMES.python.binding(p.name)}`, p.type, ctx),
-    );
-    const callArgs = ["session", ...argExprs, ...(usesUser ? ["current_user"] : [])].join(", ");
+    const bodyAttr = (p: ParamIR): string =>
+      `body.${request ? pythonWireIdent(p.name) : DOMAIN_NAMES.python.binding(p.name)}`;
+    const argExprs = effParams.map((p) => {
+      if (source(p) === "path")
+        return pyWireToDomain(DOMAIN_NAMES.python.binding(p.name), p.type, ctx);
+      if (source(p) === "query") return pyWireToDomain(pythonWireIdent(p.name), p.type, ctx);
+      const value = pyWireToDomain(bodyAttr(p), p.type, ctx);
+      // A merge-patch field the body leaves out is `None`: the handler reads
+      // `patched` for which keys were sent.
+      if (!request?.patched) return value;
+      const patchedValue = `(${value} if ${bodyAttr(p)} is not None else None)`;
+      // A required field's command slot is non-optional: an absent key is never
+      // read (the handler keeps the stored value), so the `None` is cast through.
+      return p.type.kind === "optional"
+        ? patchedValue
+        : `${pyRef("typing", "cast")}(${renderPyType(p.type)}, ${patchedValue})`;
+    });
+    // The wire keys a merge patch carried; a route that carries every key
+    // sends none.
+    const patchedArg = request?.patched ? ["patched=frozenset(body.model_fields_set)"] : [];
+    const versionArg = [
+      ...(ifMatch ? ["expected_version=_expected"] : []),
+      ...(patches ? patchedArg : []),
+    ];
+    const callArgs = [
+      "session",
+      ...argExprs,
+      ...(usesUser ? ["current_user"] : []),
+      ...versionArg,
+    ].join(", ");
 
     // A record-dispatched handler is called through its `dispatch_<record>`,
     // the record built from the same bound fields.
@@ -1073,10 +1160,12 @@ export function emitPyExplicitRouteRouter(
     const calleeArgs = rec
       ? [
           "session",
-          `${recordClassRef(h, rec.name)}(${effParams
-            .map((p, i) => `${DOMAIN_NAMES.python.binding(p.name)}=${argExprs[i]}`)
-            .join(", ")})`,
+          `${recordClassRef(h, rec.name)}(${[
+            ...effParams.map((p, i) => `${DOMAIN_NAMES.python.binding(p.name)}=${argExprs[i]}`),
+            ...(patches ? patchedArg : []),
+          ].join(", ")})`,
           ...(usesUser ? ["current_user"] : []),
+          ...(ifMatch ? ["expected_version=_expected"] : []),
         ].join(", ")
       : callArgs;
     const method = r.method.toLowerCase();
@@ -1086,6 +1175,9 @@ export function emitPyExplicitRouteRouter(
     // (`returnValue`) OR — for an extern command — it declares a returnType.
     const hasReturn = !!qry || !!cmd?.returnValue || !!(cmd?.extern && cmd.returnType);
     const routeName = `${DOMAIN_NAMES.python.stem(h.name)}_route`;
+    const ok = routeSuccess(api, r, h);
+    const created =
+      ok.body === "id-object" ? { status: ok.status, aggregate: ok.idOf! } : undefined;
 
     const responses = routedResponsesKwarg(
       hasReturn && !h.extern && !er ? routedResponseModel(h, ctx) : undefined,
@@ -1101,9 +1193,28 @@ export function emitPyExplicitRouteRouter(
           `@router.${method}("${path}", operation_id="${opId}"${responses})`,
           `async def ${routeName}(${sig}) -> ${ANY}:`,
           usesUser ? PY_USER_BIND : null,
+          ifMatch ? `    _expected = ${H.parse_if_match}(request)` : null,
           `    result = await ${callee}(${calleeArgs})`,
           ...entryErrorPyLines(er, ctx, "result", H.JSONResponse, "    "),
           `    return result`,
+        ),
+      );
+    } else if (created) {
+      // A result of type `X id` answers `{ "id": … }` on its route at the declared status, through
+      // the aggregate's `Create<Agg>Response` the derived create also uses;
+      // the handler function itself (the dispatch path) still returns the bare id.
+      const createdModel = pyRef(
+        `app.http.${DOMAIN_NAMES.python.stem(created.aggregate)}_routes`,
+        `Create${created.aggregate}Response`,
+      );
+      routeBlocks.push(
+        lines(
+          `@router.${method}("${path}", status_code=${created.status}, response_model=${createdModel}, operation_id="${opId}"${responses})`,
+          `async def ${routeName}(${sig}) -> dict[str, object]:`,
+          usesUser ? PY_USER_BIND : null,
+          ifMatch ? `    _expected = ${H.parse_if_match}(request)` : null,
+          `    result = await ${callee}(${calleeArgs})`,
+          `    return {"id": result}`,
         ),
       );
     } else if (hasReturn) {
@@ -1123,6 +1234,7 @@ export function emitPyExplicitRouteRouter(
           // routes — `schema: z.unknown()` — so the two specs agree.
           `async def ${routeName}(${sig}) -> ${ANY}:`,
           usesUser ? PY_USER_BIND : null,
+          ifMatch ? `    _expected = ${H.parse_if_match}(request)` : null,
           `    result = await ${callee}(${calleeArgs})`,
           `    return result`,
         ),
@@ -1133,6 +1245,7 @@ export function emitPyExplicitRouteRouter(
           `@router.${method}("${path}", status_code=204, operation_id="${opId}"${responses})`,
           `async def ${routeName}(${sig}) -> ${H.Response}:`,
           usesUser ? PY_USER_BIND : null,
+          ifMatch ? `    _expected = ${H.parse_if_match}(request)` : null,
           `    await ${callee}(${calleeArgs})`,
           `    return ${H.Response}(status_code=204)`,
         ),
@@ -1143,7 +1256,7 @@ export function emitPyExplicitRouteRouter(
 
   const body = [...modelBlocks, ...routeBlocks].join("\n\n\n");
   const file = lines(
-    `"""${apiName} explicit route bindings.  Auto-generated."""`,
+    `"""${api.name} explicit route bindings.  Auto-generated."""`,
     "",
     PY_IMPORTS,
     "",
@@ -1155,7 +1268,7 @@ export function emitPyExplicitRouteRouter(
     body,
     "",
   );
-  out.set(`app/http/${DOMAIN_NAMES.python.stem(apiName)}_routes.py`, file);
+  out.set(`app/http/${DOMAIN_NAMES.python.stem(api.name)}_routes.py`, file);
   return true;
 }
 

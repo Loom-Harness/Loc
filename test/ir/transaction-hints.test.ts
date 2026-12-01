@@ -163,7 +163,7 @@ system S {
       aggregate Shipment with crudish { code: string }
       repository Shipments for Shipment { }
       workflow Place transactional {
-        create(id: Order id, code: string) {
+        create(id: Orders.Order id, code: string) {
           let o = orders.getOrderById(id)
           let created = orders.createOrder({ code: code })
           let s = Shipment.create(code: o.code)

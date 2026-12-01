@@ -18,7 +18,9 @@
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import { savePreconditionTokenField } from "../../../ir/plan/index.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
+import { ROW_VERSION_PASCAL } from "../../../util/row-version.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { csSentence } from "../wire-policy-cs.js";
 
 /** True when the repository's writes take the version the client named: a
  *  guarded `version` counter, or the `token` field a save-time precondition
@@ -91,3 +93,20 @@ export function deleteInterfaceLines(agg: AggregateIR, bclTask: string): string[
 /** The C# expression an `if-match` operation handler passes as the save's
  *  expected version: the client's `If-Match`, parsed once at the HTTP edge. */
 export const IF_MATCH_EXPECTED_VERSION_CS = `${CS_NAME.RequestContext}.Current?.ExpectedVersion`;
+
+/** The in-memory `If-Match` precondition on a loaded row: the client's tag
+ *  (when it sent one) must equal the version of `loaded`, else the exception a
+ *  stale save throws, so the same filter arm answers 409. */
+export function ifMatchStaleCheckCs(
+  aggName: string,
+  loaded: string,
+  usingDapper: boolean | undefined,
+): string {
+  const stale = usingDapper
+    ? `new ConcurrencyConflictException(${JSON.stringify(aggName)}, ${loaded}.Id.Value)`
+    : `new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException(${csSentence("version-conflict", `${aggName} {${loaded}.Id.Value}`)})`;
+  return (
+    `        if (${IF_MATCH_EXPECTED_VERSION_CS} is int __ifMatch && __ifMatch != ${loaded}.${ROW_VERSION_PASCAL})\n` +
+    `            throw ${stale};\n`
+  );
+}

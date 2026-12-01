@@ -9,8 +9,10 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
+import { isStdlibError } from "../../../util/error-defaults.js";
 import { handlersOf } from "../../plan/command-bus.js";
 import { routeContext, routeHandler, routeHandlerName } from "../../plan/route-handler.js";
+import { ROUTE_CREATED_STATUS } from "../../plan/route-success.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
@@ -236,6 +238,44 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
             });
           }
         }
+      }
+    }
+  }
+}
+
+/** An api's `httpStatus <Name> -> <code>` lines.  `<Name>` is an error the api
+ *  can answer (a declared `error` record or a stdlib error) — any status — or a
+ *  command record one of its routes sends, which may only declare the success
+ *  status `201`.  Any other name matches nothing the api answers. */
+export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
+  const errorRecords = new Set<string>();
+  for (const c of allContexts(loom))
+    for (const p of c.payloads) if (p.kind === "error") errorRecords.add(p.name);
+  for (const sys of loom.systems) {
+    for (const api of sys.apis) {
+      const source = `${sys.name}/${api.name}`;
+      for (const [name, code] of Object.entries(api.routeStatuses)) {
+        if (code === ROUTE_CREATED_STATUS) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.api-status-command-code",
+          message: diagMessage("loom.api-status-command-code", {
+            name: api.name,
+            record: name,
+            code,
+            created: ROUTE_CREATED_STATUS,
+          }),
+          source,
+        });
+      }
+      for (const name of Object.keys(api.errorStatuses)) {
+        if (errorRecords.has(name) || isStdlibError(name)) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.api-status-unknown",
+          message: diagMessage("loom.api-status-unknown", { name: api.name, record: name }),
+          source,
+        });
       }
     }
   }

@@ -9,14 +9,14 @@ import * as Ids from "../domain/ids";
 import { DomainError, AggregateNotFoundError, DisallowedError, ForbiddenError, ExternHandlerError, ConcurrencyError } from "../domain/errors";
 
 
-const CreateCustomerRequest = z.object({
+export const CreateCustomerRequest = z.object({
   username: z.string().refine((s: string) => !s.includes("\u0000")),
   email: z.string().refine((s: string) => !s.includes("\u0000")),
   age: z.number().int().min(-2147483648, "Integer out of range").max(2147483647, "Integer out of range").openapi({ format: "int32" }),
 }).openapi("CreateCustomerRequest").refine((data: any) => data.username !== data.email, { path: ["username"], message: "Username must differ from email", params: { code: "Customers.Customer.rule.usernameMustDifferFromEmail", reads: ["email","username"], pointed: true } }).refine((data: any) => [...data.username].length >= 3 && [...data.username].length <= 32, { path: ["username"], message: "Username must be three to thirty two characters", params: { code: "Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters", reads: ["username"], pointed: true } }).refine((data: any) => /^[^@]+@[^@]+\.[^@]+$/.test(data.email) && [...data.email].length <= 120, { path: ["email"], message: "Email must be valid", params: { code: "Customers.Customer.rule.emailMustBeValid", reads: ["email"], pointed: true } }).refine((data: any) => data.age >= 18 && data.age <= 150, { path: ["age"], message: "Customer must be an adult of realistic age", params: { code: "Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge", reads: ["age"], pointed: true } });
 const CreateCustomerResponse = z.object({ id: z.string() }).openapi("CreateCustomerResponse");
 
-const UpdateCustomerRequest = z.object({
+export const UpdateCustomerRequest = z.object({
   username: z.string().refine((s: string) => !s.includes("\u0000")).optional(),
   email: z.string().refine((s: string) => !s.includes("\u0000")).optional(),
   age: z.number().int().min(-2147483648, "Integer out of range").max(2147483647, "Integer out of range").openapi({ format: "int32" }).optional(),

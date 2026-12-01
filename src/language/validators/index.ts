@@ -32,6 +32,7 @@ export {
   checkDeployableUiCompose,
 } from "./deployable.js";
 export { checkDuplicateNames } from "./duplicates.js";
+export { checkForeignNames } from "./foreign-names.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
 export { checkHandlerBodies } from "./handlers.js";
 export { checkUserVisibleConcat } from "./i18n-strings.js";

@@ -87,6 +87,7 @@ import {
   workflowPostBody,
   workflowRunsInTransaction,
 } from "../../../ir/plan/index.js";
+import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { valueObjectParams } from "../../../ir/plan/value-object-params.js";
 import { STEP_PROBLEM_MEMBER } from "../../../ir/plan/workflow-steps.js";
 import { isScalarVariant } from "../../../ir/stdlib/unions.js";
@@ -454,6 +455,9 @@ export interface LowerBodyOptions {
   deferCreates?: boolean;
   /** How the body's `send` and `step` render; absent on a body that holds none. */
   steps?: ElixirStepRendering;
+  /** Clauses to chain right after statement `index`, given the name its own
+   *  clause bound (absent when it binds none). */
+  afterStmt?: (index: number, bound: string | undefined) => BodyLine[] | undefined;
 }
 
 export function lowerStatements(
@@ -470,9 +474,11 @@ export function lowerStatements(
     elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, steps),
     ownResult ? { trailing } : { trailing, resultSlot: lastBindingSlot(stmts) },
   );
-  const lines = chunks.map((steps, i) =>
-    steps.map((step) => ({ ...chainLine(step), origin: stmts[i]!.origin })),
-  );
+  const lines = chunks.map((steps, i) => {
+    const own = steps.map((step) => ({ ...chainLine(step), origin: stmts[i]!.origin }));
+    const extra = opts.afterStmt?.(i, own.find((l) => l.bindName !== undefined)?.bindName);
+    return extra ? [...own, ...extra.map((l) => ({ ...l, origin: stmts[i]!.origin }))] : own;
+  });
   // A created aggregate is written at its save point: its clause moves there.
   const moved = deferCreates ? deferredCreates(stmts, saves, trailing) : [];
   const movedAt = new Set(moved.map((d) => d.index));
@@ -1423,13 +1429,16 @@ function opCallSource(
 ): string {
   const argTexts = st.args.map((arg) => renderExpr(arg, renderCtx));
   const op = ctx ? lookupOp(ctx, st.aggName, st.op) : undefined;
+  // A merge patch (RS-47) hands the operation the keys the request carried and
+  // no others: an absent key keeps the stored value.
+  const patch = ctx ? mergePatchArgs(ctx, st) : undefined;
   const argFields = opCallParamFields(argTexts, op, `${st.aggName}.${st.op}`);
   const actor = ctx && opCallThreadsUser(st, ctx) ? ", current_user" : "";
   const fn = inMemory ? applyFnName(st.op, st.aggName) : `${N.stem(st.op)}_${N.stem(st.aggName)}`;
   const staged = inMemory && stagesForSave(st, ctx) ? `, ${stagedName(N.binding(st.target))}` : "";
   return withWriteScopeGuards(
     st,
-    `${contextModule}.${fn}(${N.binding(st.target)}, %{${argFields}}${staged}${actor})`,
+    `${contextModule}.${fn}(${N.binding(st.target)}, ${patch ? `Map.take(params, [${patch.map((a) => JSON.stringify(a.field)).join(", ")}])` : `%{${argFields}}`}${staged}${actor})`,
     renderCtx,
     contextModule,
     ctx,

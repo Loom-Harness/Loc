@@ -73,13 +73,19 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
     expect(router).toContain('import { OrderResponse } from "./order.routes";');
     expect(router).not.toContain("const OrderResponse =");
     expect(router).not.toContain("OrderResponseResponse");
-    // Scalar (int) + id returns keep `z.unknown()` — their `as unknown` body cast
-    // is loose; a typed schema would break the return under strict tsc.
+    // A scalar (int) return keeps `z.unknown()` — its `as unknown` body cast is
+    // loose; a typed schema would break the return under strict tsc.
     expect(router).toContain(
       '200: { description: "OK", content: { "application/json": { schema: z.unknown() } } }',
     );
     expect(router).toContain("return httpCtx.json(0 as unknown, 200);");
-    expect(router).toContain("return httpCtx.json(o.id as unknown, 200);");
+    // An `X id` return is the `{ id }` object at 200, typed by the aggregate's
+    // `Create<Agg>Response` (behaviour: the `id-result-answers-object` corpus
+    // fixture; this pins the emitted wiring).
+    expect(router).toContain(
+      '200: { description: "OK", content: { "application/json": { schema: CreateOrderResponse } } }',
+    );
+    expect(router).toContain("return httpCtx.json({ id: o.id as string }, 200);");
     // The void handler keeps its 204.
     expect(router).toContain('204: { description: "No content" }');
   });

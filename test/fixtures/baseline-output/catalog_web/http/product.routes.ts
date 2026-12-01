@@ -14,13 +14,13 @@ const MoneySchema = z.object({
   currency: z.string().refine((s: string) => !s.includes("\u0000")),
 }).openapi("Money").refine((data: any) => data.amount >= 0, { path: ["amount"], message: "Amount cannot be negative", params: { code: "Products.Money.rule.amountCannotBeNegative", reads: ["amount"], pointed: true } }).refine((data: any) => /^[A-Z]{3}$/.test(data.currency), { path: ["currency"], message: "Currency must be three uppercase letters", params: { code: "Products.Money.rule.currencyMustBeThreeUppercaseLetters", reads: ["currency"], pointed: true } });
 
-const CreateProductRequest = z.object({
+export const CreateProductRequest = z.object({
   sku: z.string().refine((s: string) => !s.includes("\u0000")),
   price: MoneySchema,
 }).openapi("CreateProductRequest").refine((data: any) => [...data.sku.trim()].length > 0, { path: ["sku"], message: "Sku is required", params: { code: "Products.Product.rule.skuIsRequired", reads: ["sku"], pointed: true } }).refine((data: any) => /^[A-Z0-9][A-Z0-9-]*$/.test(data.sku) && [...data.sku].length <= 40, { path: ["sku"], message: "Sku must be up to forty uppercase letters digits or dashes", params: { code: "Products.Product.rule.skuMustBeUpToFortyUppercaseLettersDigitsOrDashes", reads: ["sku"], pointed: true } });
 const CreateProductResponse = z.object({ id: z.string() }).openapi("CreateProductResponse");
 
-const UpdateProductRequest = z.object({
+export const UpdateProductRequest = z.object({
   sku: z.string().refine((s: string) => !s.includes("\u0000")).optional(),
   price: MoneySchema.optional(),
 }).openapi("UpdateProductRequest").refine((data: any) => data.sku === undefined || ([...data.sku.trim()].length > 0), { path: ["sku"], message: "Sku is required", params: { code: "Products.Product.rule.skuIsRequired", reads: ["sku"], pointed: true } }).refine((data: any) => data.sku === undefined || (/^[A-Z0-9][A-Z0-9-]*$/.test(data.sku) && [...data.sku].length <= 40), { path: ["sku"], message: "Sku must be up to forty uppercase letters digits or dashes", params: { code: "Products.Product.rule.skuMustBeUpToFortyUppercaseLettersDigitsOrDashes", reads: ["sku"], pointed: true } });
