@@ -74,7 +74,6 @@ import {
   isObjectLit,
   isOperation,
   isPayloadDecl,
-  isPermissionsBlock,
   isProjection,
   isProperty,
   isQueryHandler,
@@ -169,7 +168,6 @@ import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
 import { type ApiOperationIR, deriveContextOperations } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
-import { computePermissionClosures, type PermissionEdge } from "../util/permission-closure.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";
 import { lowerAuth } from "./lower-auth.js";
 import type { ContextLevelCapabilities } from "./lower-capabilities.js";
@@ -206,6 +204,7 @@ import {
   lowerUnique,
   valueProperties,
 } from "./lower-members.js";
+import { subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
 import { lowerProjection } from "./lower-projection.js";
 import { lowerRequirement, lowerSolution, lowerTestCase } from "./lower-requirements.js";
@@ -745,36 +744,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
   // system-block-only (Tier 1), so iterating the union is safe.
   for (const m of members) {
     if (isSubdomain(m)) {
-      // Subdomain-scoped permissions catalogue.  Multiple
-      // `permissions { ... }` blocks merge their declarations;
-      // the runtime string is computed once here so emitters and
-      // resolvers don't have to spell the convention separately.
-      const permissions: PermissionDeclIR[] = [];
-      const permEdges: PermissionEdge[] = [];
-      for (const blk of m.permissions ?? []) {
-        if (!isPermissionsBlock(blk)) continue;
-        for (const d of blk.decls) {
-          permissions.push({
-            name: d.name,
-            runtimeString: `${m.name.toLowerCase()}.${d.name}`,
-            impliedBy: [],
-          });
-          permEdges.push({ name: d.name, implies: d.implies ?? [] });
-        }
-      }
-      // `implies` transitive closure (authorization.md §6): stamp each
-      // permission's reverse closure (the perms that transitively imply it) as
-      // runtime strings, so a `contains(<perm>)` gate can expand to accept a
-      // broader permission at lowering — the runtime check stays flat.
-      const closures = computePermissionClosures(permEdges);
-      const runtimeOf = new Map(permissions.map((p) => [p.name, p.runtimeString]));
-      for (const p of permissions) {
-        const impliedByNames = closures.get(p.name)?.impliedBy ?? [];
-        const impliedBy = impliedByNames
-          .map((n) => runtimeOf.get(n))
-          .filter((s): s is string => s !== undefined);
-        p.impliedBy = impliedBy;
-      }
+      const permissions = subdomainPermissions(m);
       subdomains.push({
         name: m.name,
         contexts: m.contexts.map((c) => lowerContext(c, user, permissions, members)),

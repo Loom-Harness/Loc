@@ -49,7 +49,7 @@ import {
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { assertLoomModelVerifies } from "../ir/verify/verify-ir.js";
 import type { Model } from "../language/generated/ast.js";
-import { factsFor } from "../platform/metadata.js";
+import { descriptorFor, factsFor } from "../platform/metadata.js";
 import { platformFor } from "../platform/registry.js";
 import { hasAdapters, resolveLayout, resolveStyle } from "../platform/resolve-adapters.js";
 import { AUTH_BASE_PATH } from "../util/api-base.js";
@@ -69,7 +69,7 @@ import { SECURE_TRANSPORT_ENV } from "../util/security-headers.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { SOURCE_MAP_PATH } from "../util/source-map-path.js";
 import { projectPackageName } from "../util/system-namespace.js";
-import { ARTIFACT_PATHS, messageCatalogPath } from "./artifact-paths.js";
+import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-paths.js";
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderDataSourcesMd } from "./datasources.js";
 import { type DevIdpTokenSource, renderE2EFile } from "./e2e-render.js";
@@ -96,6 +96,7 @@ import {
 } from "./migration-chain.js";
 import { migrationIntents } from "./migration-diff.js";
 import { buildMigrations, type MigrationWarning } from "./migrations-builder.js";
+import { renderOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
 import { renderSmap } from "./smap.js";
 import { memorySnapshotStore } from "./snapshot.js";
@@ -379,6 +380,11 @@ function emitSystem(
 
   for (const d of sys.deployables) {
     const contexts = collectContextsFor(d, modulesByName);
+    // The reference wire contract of every backend deployable that hosts
+    // contexts (a frontend inherits its backend's modules but serves no api).
+    if (contexts.length > 0 && d.gathers === undefined && descriptorFor(d.platform).needsDb) {
+      out.set(openApiPath(serviceSlug(d.name)), renderOpenApi(sys, d, contexts));
+    }
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);
     emitDeployable(sys, d, contexts, out, {
       emitTrace: options.emitTrace,

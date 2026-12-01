@@ -106,6 +106,7 @@ import {
   workflowRunsInTransaction,
   workflowSteps,
 } from "../../../ir/plan/index.js";
+import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
@@ -550,11 +551,7 @@ export function buildWorkflowsFile(
   for (const wf of ctx.workflows) {
     if (!wf.instanceWireShape) continue;
     body.push(
-      ...emitInstanceRoutes(
-        wf,
-        wireStatus("forbidden", ctx.structuralErrorStatuses),
-        wireStatus("not-found", ctx.structuralErrorStatuses),
-      ).map((l) => `  ${l}`),
+      ...emitInstanceRoutes(wf, workflowInstanceRouteStatuses(wf, ctx)).map((l) => `  ${l}`),
     );
     body.push("");
   }
@@ -1695,12 +1692,8 @@ export function instanceReaderName(wf: { name: string }): string {
 
 function emitInstanceRoutes(
   wf: WorkflowIR,
-  forbiddenStatus: number,
-  /** The `httpStatus`-resolved `NotFound` rung.  The instance-by-id read is not
-   *  lifted into `deriveContextOperations` (`apiSurfaceCoverage.notLifted`), so
-   *  its declared set is hand-rolled here and has to be handed the same resolved
-   *  status the router's `AggregateNotFoundError` arm answers with. */
-  notFoundStatus: number,
+  /** The declared statuses of the two reads (`read-route-status.ts`). */
+  statuses: { readonly list: readonly number[]; readonly byId: readonly number[] },
 ): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   // The instance-READ gate (`workflow X requires <expr>`).  Both routes below
@@ -1723,9 +1716,8 @@ function emitInstanceRoutes(
     );
     return gl;
   };
-  const forbiddenResponse = `      ${forbiddenStatus}: { description: ${JSON.stringify(
-    reasonPhrase(forbiddenStatus),
-  )}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
+  const problemLine = (status: number): string =>
+    `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
   const slug = snake(wf.name);
   const out: string[] = [];
   // List.
@@ -1739,7 +1731,7 @@ function emitInstanceRoutes(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.instanceListResponse(wf.name)} } } },`,
   );
-  if (gate) out.push(forbiddenResponse);
+  out.push(...statuses.list.map(problemLine));
   out.push(`    },`);
   out.push(`  }),`);
   out.push(`  async (httpCtx) => {`);
@@ -1761,19 +1753,7 @@ function emitInstanceRoutes(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.instanceResponse(wf.name)} } } },`,
   );
-  if (gate) out.push(forbiddenResponse);
-  out.push(
-    `      ${notFoundStatus}: { description: ${JSON.stringify(
-      reasonPhrase(notFoundStatus),
-    )}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`,
-  );
-  // The correlation-id param is PARSED (uuid above), so a
-  // malformed one answers the wire-validation 422 — the same set
-  // `errorStatuses("getById")` publishes, which is exactly what the java and
-  // elixir emitters render for this route.
-  out.push(
-    `      ${wireStatus("field-invalid")}: { description: ${JSON.stringify(reasonPhrase(wireStatus("field-invalid")))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`,
-  );
+  out.push(...statuses.byId.map(problemLine));
   out.push(`    },`);
   out.push(`  }),`);
   out.push(`  async (httpCtx) => {`);
