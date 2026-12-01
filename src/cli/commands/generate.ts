@@ -20,6 +20,11 @@ import type { HatchFile } from "../../util/hatch.js";
 import { checkGenerated, GeneratedLineError, mergeGenerated } from "../generated-line.js";
 import { loadSourceOverrides, loadTranslations } from "../i18n/index.js";
 import { readMigrationChain } from "../migrate.js";
+import {
+  extractServedOpenApi,
+  inProcessOpenApiProjects,
+  openApiArtifactPath,
+} from "../openapi-extract.js";
 import { escapesOutDir } from "../output-containment.js";
 import {
   hostValidateOptions,
@@ -69,6 +74,9 @@ function loadLoomIgnore(outDir: string): ignore.Ignore {
 
 interface RunOptions {
   dryRun?: boolean;
+  /** `--openapi` — also write `contracts/<deployable>.openapi.json`, the
+   *  document each node backend serves, read in-process (`../openapi-extract.ts`). */
+  openapi?: boolean;
   /** `--prune` — delete the files under the generated folders that this run
    *  did not produce (the ones the summary counts).  Off by default: without
    *  a record of earlier runs, a file the model stopped producing and a file
@@ -470,6 +478,10 @@ async function runGenerate(
     return fail();
   }
 
+  if (options.openapi && !options.dryRun && !addOpenApiDocuments(outDir, files, hatches)) {
+    return fail();
+  }
+
   let written = 0;
   let unchanged = 0;
   let skippedByIgnore = 0;
@@ -547,6 +559,37 @@ async function runGenerate(
     removed,
     unproduced: options.prune ? 0 : unproduced.length,
   };
+}
+
+/** `--openapi`: add each node backend's served document to `files`.  The
+ *  backend runs with its hatch files as they are on disk (the run has already
+ *  refused if one is missing).  False after printing why it could not. */
+function addOpenApiDocuments(
+  outDir: string,
+  files: Map<string, string>,
+  hatches: ReadonlyMap<string, HatchFile>,
+): boolean {
+  const projects = inProcessOpenApiProjects(files);
+  if (projects.length === 0) {
+    console.error(
+      "--openapi reads the document a `platform: node` deployable serves; this system has none.",
+    );
+    return false;
+  }
+  const tree = new Map(files);
+  for (const [relPath, hatch] of hatches) {
+    const full = path.join(outDir, relPath);
+    tree.set(relPath, fs.existsSync(full) ? fs.readFileSync(full, "utf8") : hatch.stub);
+  }
+  for (const prefix of projects) {
+    try {
+      files.set(openApiArtifactPath(prefix), extractServedOpenApi(tree, prefix));
+    } catch (err) {
+      console.error((err as Error).message);
+      return false;
+    }
+  }
+  return true;
 }
 
 /** `--merge` / `--check`: the generated line (`src/cli/generated-line.ts`).
@@ -715,6 +758,10 @@ export function registerGenerateCommand(program: Command): void {
     .option("-w, --watch", "re-run on changes to <file>")
     .option("--dry-run", "list paths that would be written / skipped, write nothing")
     .option(
+      "--openapi",
+      "also write contracts/<deployable>.openapi.json: the OpenAPI document each `platform: node` deployable serves, read in-process (no database or env). Installs the backend's npm dependencies into a cache on first use. See docs/tools.md.",
+    )
+    .option(
       "--merge",
       "commit the rendered output as a generated commit (trailer `Generated-from:`) on top of the generated commits this branch already contains, then `git merge` it — your edits to generated files and hatch files merge like any branch. Needs a git work tree and a committed model.",
     )
@@ -762,6 +809,7 @@ export function registerGenerateCommand(program: Command): void {
           out?: string;
           watch?: boolean;
           dryRun?: boolean;
+          openapi?: boolean;
           prune?: boolean;
           merge?: boolean;
           check?: boolean;
@@ -785,6 +833,7 @@ export function registerGenerateCommand(program: Command): void {
         }
         const runOpts = {
           dryRun: options.dryRun,
+          openapi: options.openapi,
           prune: options.prune,
           merge: options.merge,
           check: options.check,

@@ -2,7 +2,10 @@
 // in-process (opt-in: `LOOM_HONO_OPENAPI=1`, `npm run test:hono-openapi`).
 // It installs the generated project, so it is not part of `npm test`.
 
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { mockSystem } from "../_helpers/mock-system.js";
 import {
@@ -125,5 +128,43 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
       const { doc } = await extractHonoOpenApi(OIDC_SYSTEM);
       expect(JSON.stringify(doc)).not.toContain("x-org-context");
     }, 600_000);
+  });
+
+  describe("generate system --openapi", () => {
+    const cli = new URL("../../bin/cli.js", import.meta.url).pathname;
+
+    function generateWithOpenApi(
+      model: string,
+      cache: string,
+      env: Record<string, string>,
+    ): string {
+      const out = join(dirname(model), `out-${Math.random().toString(36).slice(2)}`);
+      execFileSync("node", [cli, "generate", "system", model, "-o", out, "--openapi"], {
+        stdio: "pipe",
+        timeout: 600_000,
+        env: { ...process.env, LOOM_CACHE_DIR: cache, ...env },
+      });
+      return readFileSync(join(out, "contracts", "api.openapi.json"), "utf8");
+    }
+
+    it("writes the document the backend serves, whatever the developer's env, byte-stable", async () => {
+      const dir = mkdtempSync(join(tmpdir(), "loom-openapi-artifact-"));
+      try {
+        const model = join(dir, "main.ddd");
+        writeFileSync(model, OIDC_SYSTEM);
+        const cache = join(dir, "cache");
+        const first = generateWithOpenApi(model, cache, {});
+        const second = generateWithOpenApi(model, cache, {
+          OIDC_ISSUER: "https://idp.invalid/realms/x",
+          OIDC_CLIENT_ID: "c",
+          DATABASE_URL: "postgres://nobody@127.0.0.1:1/none",
+        });
+        expect(second).toBe(first);
+        const { doc } = await extractHonoOpenApi(OIDC_SYSTEM);
+        expect(JSON.parse(first)).toEqual(doc);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }, 900_000);
   });
 });
