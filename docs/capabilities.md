@@ -20,9 +20,8 @@ aggregate Order with softDeletable { subject: string }   // gains the field + fi
 
 `softDeletable`, `auditable`, `tenantOwned`, `tenantRegistry`, and `versioned`
 ship **built in** (the toolchain prelude, `src/macros/prelude.ts`) — available by
-name with nothing declared.  The prelude also declares `shareable`, a
-member-less marker whose declarations the macro layer unfolds (see
-[Relationship to macros](#relationship-to-macros)). The `softDelete()`/`restore()` operations stay in the `softDelete`
+name with nothing declared.  `shareable` is not a capability: it is a macro that
+tags its host like one (see [Relationship to macros](#relationship-to-macros)). The `softDelete()`/`restore()` operations stay in the `softDelete`
 macro (operations aren't part of a pure-mixin capability): `with softDeletable,
 softDelete`. Because the capability adds no operation, it does not change
 `crudish`'s `destroy` either: on `with softDeletable, crudish`, `DELETE /{id}`
@@ -595,14 +594,15 @@ A feature that needs both halves pairs them: `with softDeletable, softDelete`
 is the capability (field + filter) next to the macro (the `softDelete()` /
 `restore()` operations).
 
-`shareable` is the one built-in that is **both under one name**: the prelude
-declares it as a member-less capability *marker*, and the macro layer
-(`src/macros/stdlib/shareable/`) unfolds, for every aggregate carrying the
-marker, the share declarations into its context — the `<X>Share` aggregate,
-the `<X>Shared` / `<X>Unshared` events, the `GranteeIsMe` / `SharedWithMe`
-policy functions and the sharing rules ([`auth.md`](auth.md#sharing--shareable)).
-So `with shareable` reads like a capability, but what it adds is macro output:
-`unfold` ejects it as editable source, and an authored member of the same name
+`shareable` is a **marker macro** (`src/macros/stdlib/shareable/`): like a
+capability it records its name on the host (what `allow share on X` and the
+share gates key on), and like a macro it emits declarations — as *siblings* of
+the host, into its context: the `<X>Share` aggregate, the `<X>Shared` /
+`<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe` policy functions and
+the sharing rules ([`auth.md`](auth.md#sharing--shareable)).  It applies only as
+`aggregate X with shareable`; `implements shareable` and a context-level
+`with shareable` are refused.  `unfold` ejects the siblings as editable source
+and keeps the `with shareable`, and an authored declaration of the same name
 wins.
 
 ## Validation rules

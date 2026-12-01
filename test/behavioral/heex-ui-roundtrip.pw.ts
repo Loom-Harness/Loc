@@ -291,3 +291,34 @@ test("a refused Action or DestroyForm shows a toast and leaves the page and reco
   await expect(page.getByTestId("lock-label")).toHaveText("Vault");
   expect((await page.request.get(`/api/locks/${id}`)).status()).toBe(200);
 });
+
+// A workflow `create` parameter typed as a `payload` record is a nested field
+// group — one input per field of the record, recursively — and the submit
+// carries the record the run receives.  The run folds name / email / city into
+// the label of the dossier it creates, read back over the list page.
+test("a payload-typed workflow param renders as a field group and submits the record", async ({
+  page,
+}) => {
+  await page.goto("/workflows/enrol");
+  await page.waitForSelector(".phx-connected");
+  await page.getByTestId("workflow-enrol-input-name").fill("Ada");
+  await page.getByTestId("workflow-enrol-input-contact-email").fill("ada@example.com");
+  await page.getByTestId("workflow-enrol-input-contact-postal-city").fill("London");
+  await page.getByTestId("workflow-enrol-input-contact-age").fill("41");
+  await page.getByTestId("workflow-enrol-input-contact-vip").check();
+  await page.getByTestId("workflow-enrol-input-contact-postal-floor").fill("3");
+  // The optional `zip` is left blank: absent in the record, not an empty string.
+  await page.getByTestId("workflow-enrol-submit").click();
+  await expect(page.getByText("Enrol started").first()).toBeVisible();
+  // The leaves arrive typed: `age + 1` ran as integer arithmetic, `vip` is a
+  // flag, and the blank optional `zip` was absent.
+  const res = await page.request.get("/api/dossiers");
+  expect(res.status()).toBe(200);
+  const body = await res.json();
+  const rows: { label: string; score: number; vip: boolean; level: number }[] = body.items ?? body;
+  const row = rows.find((r) => r.label === "Ada|ada@example.com|London");
+  expect(row, "the dossier the run created").toBeDefined();
+  expect(row?.score).toBe(42);
+  expect(row?.vip).toBe(true);
+  expect(row?.level).toBe(4);
+});

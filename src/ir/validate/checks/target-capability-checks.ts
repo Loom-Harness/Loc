@@ -66,6 +66,7 @@ import {
 } from "../../util/resolve-datasource.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { payloadArrayWorkflowForms } from "../../util/workflow-form-params.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../../util/write-scope-guards.js";
 import {
   type OpSelfCallHit,
@@ -128,6 +129,8 @@ export const UI_DETECTORS: Readonly<Record<RefusableUiConstruct, UiDetector>> = 
       source: `${ui.name}/${what}`,
     }));
   },
+  "form:payload-array-param@workflow-form": (ui, sys) =>
+    payloadArrayWorkflowForms(ui, sys).map((what) => ({ what, source: ui.name })),
   "stmt:match-await-standard-op@action": (ui, sys) =>
     standardOpAwaitUses(sys, ui).map((u) => ({
       what: `${u.where} (\`match await ${u.name}()\`)`,
@@ -708,6 +711,17 @@ function refuse(
       refused(
         diags,
         diagMessage("loom.target-unsupported#entity-history-read", {
+          what: use.what,
+          dName,
+          target: t,
+        }),
+        use,
+      );
+      return;
+    case "payload-array-workflow-param":
+      refused(
+        diags,
+        diagMessage("loom.target-unsupported#payload-array-workflow-param", {
           what: use.what,
           dName,
           target: t,

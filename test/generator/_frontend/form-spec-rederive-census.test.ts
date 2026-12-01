@@ -79,6 +79,9 @@ const CEILINGS: Record<string, number> = {
   "src/generator/_frontend/zod-schemas.ts": 7,
   "src/generator/_walker/primitives/forms.ts": 3,
   "src/generator/angular/form-fields.ts": 46,
+  // The LiveView forms classify a workflow param through the model; their
+  // other create/operation inputs still dispatch on the declared type.
+  "src/generator/elixir/heex-form.ts": 11,
   "src/generator/svelte/walker/page-shell.ts": 15,
   "src/generator/vue/walker/page-shell.ts": 17,
 };

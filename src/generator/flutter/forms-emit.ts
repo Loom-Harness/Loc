@@ -454,8 +454,9 @@ function prepareFields(
   enumsByName: ReadonlyMap<string, readonly string[]>,
   vosByName: ReadonlyMap<string, readonly ScopeField[]>,
   hasDisplay: (aggregate: string) => boolean,
+  payloadFields: FormSpecEnv["payloadFields"] = () => undefined,
 ): { fields: FlutterFormField[]; dropped: string[] } {
-  const env = flutterSpecEnv(enumsByName, vosByName, hasDisplay);
+  const env = flutterSpecEnv(enumsByName, vosByName, hasDisplay, payloadFields);
   return prepareSpecs(
     inputs.map((f) => formFieldSpec(f, env, f.name)),
     { path: [], prefix: "", label: "" },
@@ -563,13 +564,15 @@ function flutterSpecEnv(
   enumsByName: ReadonlyMap<string, readonly string[]>,
   vosByName: ReadonlyMap<string, readonly ScopeField[]>,
   hasDisplay: (aggregate: string) => boolean,
+  payloadFields: FormSpecEnv["payloadFields"] = () => undefined,
 ): FormSpecEnv {
   return {
     enumValues: (name) => enumsByName.get(name),
     valueObjectFields: (name) => vosByName.get(name),
-    // The form projection carries no payload records: a payload-typed
-    // parameter classifies as a text input here.
-    payloadFields: () => undefined,
+    // Only a workflow form resolves payload records (its parameters may be
+    // payload-typed); every other form classifies a payload-typed field as a
+    // text input.
+    payloadFields,
     hasDisplay,
     isPaged: () => false,
   };
@@ -1054,6 +1057,7 @@ export function flutterWorkflowForm(
     enumsFromBc(bc),
     vosFromBc(bc),
     displayIn(model),
+    (name) => (bc ? model.formSpecEnv(bc).payloadFields(name) : undefined),
   );
   attachModelText(fields, text && { inputs: wf.params, ownerOf: () => wf.name, bc, text });
   const run = bc ? workflowRunEntry(wf.name, bc, text?.model ?? model) : undefined;

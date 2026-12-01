@@ -60,7 +60,7 @@ import {
   type WalkerWorkflow,
   walkerAggregatesOf,
 } from "../_walker/walker-model.js";
-import { felizFieldArrays, felizFormFields } from "./form-fields.js";
+import { type FelizPayloadFields, felizFieldArrays, felizFormFields } from "./form-fields.js";
 import { type FelizTextKind, felizTextRefusal } from "./form-text.js";
 import { CODE_POINT_LEN_HELPER, type FelizFieldRule, felizFieldRules } from "./form-validators.js";
 import { fsString } from "./fs-expr.js";
@@ -619,7 +619,9 @@ export interface FelizFormField {
   /** When this field is a FLATTENED value-object sub-field, the wire object key
    *  it nests under (`address` for a VO field `address: Address` expanded to flat
    *  `addressStreet`/`addressCity` form fields).  The encoder groups every field
-   *  sharing an `objectKey` into `"<objectKey>", Encode.object [ … ]`. */
+   *  sharing an `objectKey` into `"<objectKey>", Encode.object [ … ]`.  A group
+   *  nested in another (a payload's value object) carries the dotted path
+   *  (`contact.postal`). */
   objectKey?: string;
   /** The JSON key this field encodes to — its own `wireName` for a normal field,
    *  or the VO sub-field name (`street`) inside its `objectKey` group. */
@@ -1103,10 +1105,18 @@ export function felizWorkflowForm(
   enumsByName: ReadonlyMap<string, string[]> = new Map(),
   idLabels: ReadonlyMap<string, string> = new Map(),
   vosByName: ReadonlyMap<string, readonly ScopeField[]> = new Map(),
+  payloadFields?: FelizPayloadFields,
 ): FelizWorkflowForm {
   const wfCap = formBase("workflow", wf.name);
   const formType = `${wfCap}Form`;
-  const fields = felizFormFields(formType, wf.params, enumsByName, idLabels, vosByName);
+  const fields = felizFormFields(
+    formType,
+    wf.params,
+    enumsByName,
+    idLabels,
+    vosByName,
+    payloadFields,
+  );
   return {
     workflow: wf.name,
     formType,
@@ -1121,7 +1131,14 @@ export function felizWorkflowForm(
     navigateSegs: [""], // home
     ...(wf.resultSegment ? { resultSegment: wf.resultSegment } : {}),
     fields,
-    fieldArrays: felizFieldArrays(formType, wf.params, vosByName, enumsByName, idLabels),
+    fieldArrays: felizFieldArrays(
+      formType,
+      wf.params,
+      vosByName,
+      enumsByName,
+      idLabels,
+      payloadFields,
+    ),
   };
 }
 
@@ -1444,6 +1461,8 @@ export interface FelizFormLookups {
   readonly enumsByName: ReadonlyMap<string, string[]>;
   readonly idLabels: ReadonlyMap<string, string>;
   readonly vosByName: ReadonlyMap<string, readonly ScopeField[]>;
+  /** The `payload` records a workflow parameter may be typed as. */
+  readonly payloadFields?: FelizPayloadFields;
 }
 
 /** Collect the create forms a page hosts (`CreateForm(of: X)`), deduped by
@@ -1999,7 +2018,13 @@ export function collectPageWorkflowForms(
     const wf = workflowsByName.get(wfName);
     // An event-only saga has no command route (`emitsCommandRoute`) — no api fn.
     if (!wf?.startable) continue;
-    const form = felizWorkflowForm(wf, lookups.enumsByName, lookups.idLabels, lookups.vosByName);
+    const form = felizWorkflowForm(
+      wf,
+      lookups.enumsByName,
+      lookups.idLabels,
+      lookups.vosByName,
+      lookups.payloadFields,
+    );
     if (seen.has(form.formType)) continue;
     seen.add(form.formType);
     out.push(form);
@@ -3214,30 +3239,59 @@ function encoderEntries(fields: FelizFormField[]): string[] {
     if (fld.presenceOf) {
       // The presence cell is not a wire field; it gates its group below.
       i++;
-    } else if (fld.objectKey && fld.presentCell) {
-      // An optional value object: the object when present, `null` otherwise.
-      // One line keeps the `if` offside-safe inside the list.
-      const key = fld.objectKey;
-      const entries: string[] = [];
-      while (i < fields.length && fields[i]!.objectKey === key) {
-        entries.push(`"${fields[i]!.jsonKey}", ${fields[i]!.encodeExpr}`);
-        i++;
-      }
-      out.push(
-        `      "${key}", (if form.${fld.presentCell} = "true" then Encode.object [ ${entries.join("; ")} ] else Encode.nil)`,
-      );
     } else if (fld.objectKey) {
-      const key = fld.objectKey;
-      out.push(`      "${key}", Encode.object [`);
-      while (i < fields.length && fields[i]!.objectKey === key) {
-        out.push(`        "${fields[i]!.jsonKey}", ${fields[i]!.encodeExpr}`);
+      const key = topKey(fld);
+      const run: FelizFormField[] = [];
+      while (i < fields.length && fields[i]!.objectKey && topKey(fields[i]!) === key) {
+        run.push(fields[i]!);
         i++;
       }
-      out.push("      ]");
+      if (fld.presentCell) {
+        // An optional value object: the object when present, `null` otherwise.
+        // One line keeps the `if` offside-safe inside the list.
+        out.push(
+          `      "${key}", (if form.${fld.presentCell} = "true" then Encode.object [ ${groupEntries(run, 1, true).join("; ")} ] else Encode.nil)`,
+        );
+      } else {
+        out.push(`      "${key}", Encode.object [`, ...groupEntries(run, 1, false), "      ]");
+      }
     } else {
       out.push(`      "${fld.jsonKey}", ${fld.encodeExpr}`);
       i++;
     }
+  }
+  return out;
+}
+
+const topKey = (fld: FelizFormField): string => fld.objectKey!.split(".")[0]!;
+
+/** The entries of one object group whose fields share the first `depth` path
+ *  segments: a leaf is `"<jsonKey>", <encode>`, a deeper run re-nests under its
+ *  next segment.  `inline` joins a nested object onto one line. */
+function groupEntries(fields: FelizFormField[], depth: number, inline: boolean): string[] {
+  const out: string[] = [];
+  const indent = " ".repeat(6 + 2 * depth);
+  let i = 0;
+  while (i < fields.length) {
+    const path = fields[i]!.objectKey!.split(".");
+    if (path.length === depth) {
+      out.push(`${inline ? "" : indent}"${fields[i]!.jsonKey}", ${fields[i]!.encodeExpr}`);
+      i++;
+      continue;
+    }
+    const key = path[depth]!;
+    const prefix = path.slice(0, depth + 1).join(".");
+    const run: FelizFormField[] = [];
+    while (
+      i < fields.length &&
+      (fields[i]!.objectKey === prefix || fields[i]!.objectKey!.startsWith(`${prefix}.`))
+    ) {
+      run.push(fields[i]!);
+      i++;
+    }
+    const inner = groupEntries(run, depth + 1, inline);
+    if (inline) out.push(`"${key}", Encode.object [ ${inner.join("; ")} ]`);
+    else out.push(`${indent}"${key}", Encode.object [`, ...inner, `${indent}]`);
   }
   return out;
 }

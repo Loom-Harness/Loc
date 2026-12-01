@@ -196,6 +196,25 @@ system HeexUiSystem {
         retention: ephemeral
       }
 
+      // A workflow `create` parameter typed as a `payload` record renders as a
+      // nested field group — one input per field of the record, recursively —
+      // and the submitted nested map is the record the run receives, each leaf
+      // cast by its type (`age + 1` is integer arithmetic, `vip` a flag).
+      valueobject Postal { city: string  zip: string?  floor: int }
+      payload ContactInput { email: string  age: int  vip: bool  postal: Postal }
+      aggregate Dossier with crudish {
+        label: string
+        score: int
+        vip: bool
+        level: int
+      }
+      repository Dossiers for Dossier { }
+      workflow Enrol {
+        create(name: string, contact: ContactInput) {
+          let d = Dossier.create(label: name + "|" + contact.email + "|" + contact.postal.city, score: contact.age + 1, vip: contact.vip, level: contact.postal.floor + 1)
+        }
+      }
+
       // The workflow LiveView must hand `run/2` the session principal: the
       // body's `requires` reads it.  `severity` is typed text, parsed by the
       // form text rule before the workflow runs.
