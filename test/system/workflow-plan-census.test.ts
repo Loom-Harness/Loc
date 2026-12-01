@@ -193,6 +193,11 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               that catches it.  A record's handler is the plan's decision.
 //               → use `handlerFor` / `handlersOf` / `busEntries`.
 //
+//   reaction-level  each backend's reaction emitter (`REACTION_LEVEL_READERS`)
+//               must read `bodyIsolation({ kind: "reaction", … }).level` and
+//               pin it on the reaction's own transaction: a reaction of a
+//               `transactional(<level>)` workflow runs at that level.
+//
 //   handler-tx  each backend's command-handler emitter (`HANDLER_READERS`)
 //               must read `bodyIsolation(handlerScope(h, <role>))` with the
 //               handler's own role: a command handler is one transaction on every backend,
@@ -343,6 +348,7 @@ interface Violation {
     | "parent-first"
     | "command-bus"
     | "handler-tx"
+    | "reaction-level"
     | "hatch-wrapper"
     | "step-mode";
   where: string;
@@ -358,6 +364,16 @@ const HANDLER_READERS: readonly string[] = [
   "src/generator/java/explicit-handlers-emit.ts",
   "src/generator/python/explicit-handlers-emit.ts",
   "src/generator/elixir/vanilla/explicit-handlers-emit.ts",
+];
+
+/** Each backend's reaction emitter: it opens the reaction's transaction at
+ *  `bodyIsolation({ kind: "reaction", … }).level`. */
+const REACTION_LEVEL_READERS: readonly string[] = [
+  "src/platform/hono/shared/workflow-builder.ts",
+  "src/generator/python/dispatch-builder.ts",
+  "src/generator/dotnet/workflow-emit.ts",
+  "src/generator/java/emit/dispatch.ts",
+  "src/generator/elixir/dispatch-emit.ts",
 ];
 
 /** Each backend's hand-written (`extern`) handler emitter: it reads the plan's
@@ -1170,6 +1186,16 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
       where: rel,
       text: "never calls bodyIsolation(handlerScope(…)) with the handler's role",
     })),
+    ...REACTION_LEVEL_READERS.filter(
+      (rel) =>
+        !/\bbodyIsolation\(\s*\{\s*kind:\s*"reaction"[^;]*\)\.level\b/.test(
+          fs.readFileSync(path.join(repoRoot, rel), "utf8"),
+        ),
+    ).map((rel) => ({
+      rule: "reaction-level" as const,
+      where: rel,
+      text: 'never reads bodyIsolation({ kind: "reaction", … }).level',
+    })),
     ...HATCH_READERS.filter(
       (rel) => !/\bhandlerHatch\(/.test(fs.readFileSync(path.join(repoRoot, rel), "utf8")),
     ).map((rel) => ({
@@ -1364,6 +1390,11 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
 
   it("every command handler runs in one transaction on every backend (use bodyIsolation)", () => {
     const hits = violations.filter((v) => v.rule === "handler-tx");
+    expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
+  });
+
+  it("every reaction opens its transaction at the plan's level (use bodyIsolation)", () => {
+    const hits = violations.filter((v) => v.rule === "reaction-level");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 

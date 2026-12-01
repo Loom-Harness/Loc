@@ -1,6 +1,7 @@
 import { deriveEventSubscriptions } from "../../ir/enrich/enrichments.js";
 import { foldTenancyFor, foldTenantColumns } from "../../ir/enrich/fold-tenancy.js";
 import {
+  bodyIsolation,
   esStarterSharesEvent,
   eventSourcedWorkflows,
   type FoldRowSeed,
@@ -74,7 +75,7 @@ import {
   sendsNeedUser,
   undoListDecl,
 } from "./workflow-steps-emit.js";
-import { pyWorkflowStmtTarget } from "./workflows-builder.js";
+import { pyIsolationLevel, pyWorkflowStmtTarget } from "./workflows-builder.js";
 
 // ---------------------------------------------------------------------------
 // In-process event dispatch — `app/dispatch.py` (channels.md, the
@@ -314,6 +315,9 @@ export function buildPyDispatchFile(
   // adds a fresh row.
   const helperDone = new Set<string>();
   const handlerByEvent = new Map<string, string[]>();
+  // Handlers of a `transactional(<level>)` workflow → their Postgres isolation
+  // level; each runs in a transaction of its own at that level.
+  const pinnedLevels = new Map<string, string>();
   const handlers: string[] = [];
 
   const touchedProjections: ProjectionIR[] = [];
@@ -381,6 +385,8 @@ export function buildPyDispatchFile(
       ),
       "",
     );
+    const level = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
+    if (level) pinnedLevels.set(fn, pyIsolationLevel(level));
     const list = handlerByEvent.get(sub.event) ?? [];
     list.push(fn);
     handlerByEvent.set(sub.event, list);
@@ -429,13 +435,37 @@ export function buildPyDispatchFile(
     "        except Exception as exc:",
     `            ${PY.log}("error", "reactor_failed", handler=handler, event_type=type(event).__name__, event_id=str(${PY.uuid}.uuid4()), error=str(exc))`,
     "",
+    ...(pinnedLevels.size > 0
+      ? [
+          // A Postgres isolation level can only be set before a transaction's
+          // first statement, never on a SAVEPOINT, so a pinned reaction runs on
+          // a session of its own: its transaction opens at the level, commits
+          // on success and rolls back on failure, with the same isolate/raise
+          // behaviour as `_react`.
+          "    async def _react_pinned(",
+          `        self, handler: str, event: DomainEvent, fn: ${CALLABLE}[..., ${AWAITABLE}[None]], level: str`,
+          "    ) -> None:",
+          "        try:",
+          `            async with ${pyRef("app.db.engine", "session_factory")}() as session:`,
+          '                await session.connection(execution_options={"isolation_level": level})',
+          "                await fn(session, InProcessDispatcher(session, self._isolate), event)",
+          "                await session.commit()",
+          "        except Exception as exc:",
+          "            if not self._isolate:",
+          "                raise",
+          `            ${PY.log}("error", "reactor_failed", handler=handler, event_type=type(event).__name__, event_id=str(${PY.uuid}.uuid4()), error=str(exc))`,
+          "",
+        ]
+      : []),
     "    async def dispatch(self, event: DomainEvent) -> None:",
     ...[...handlerByEvent.entries()].flatMap(([event, fns], i) => [
       `        ${i === 0 ? "if" : "elif"} isinstance(event, ${event}):`,
-      ...fns.map(
-        (fn) =>
-          `            await self._react("${fn}", event, lambda: ${fn}(self._session, self, event))`,
-      ),
+      ...fns.map((fn) => {
+        const level = pinnedLevels.get(fn);
+        return level
+          ? `            await self._react_pinned("${fn}", event, ${fn}, "${level}")`
+          : `            await self._react("${fn}", event, lambda: ${fn}(self._session, self, event))`;
+      }),
     ]),
     "",
     "",

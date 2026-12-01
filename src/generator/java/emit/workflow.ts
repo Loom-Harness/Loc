@@ -175,7 +175,7 @@ function renderJavaOptionalTwinMatch(
 }
 
 /** Spring `Isolation` enum member for a DSL isolation level. */
-function javaIsolation(level: IsolationLevel): string {
+export function javaIsolation(level: IsolationLevel): string {
   switch (level) {
     case "readUncommitted":
       return "READ_UNCOMMITTED";

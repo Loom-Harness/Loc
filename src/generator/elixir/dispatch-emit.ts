@@ -2,6 +2,7 @@ import { deriveEventSubscriptions } from "../../ir/enrich/enrichments.js";
 import { foldTenancyFor, foldTenantColumns } from "../../ir/enrich/fold-tenancy.js";
 import type { SaveEntry } from "../../ir/plan/index.js";
 import {
+  bodyIsolation,
   type FoldRowSeed,
   type FoldStep,
   foldConsumerKey,
@@ -54,6 +55,7 @@ import { bodyUsesParam, renderFunctionBodyLines } from "./vanilla/function-emit.
 import { elixirSavePlan } from "./vanilla/save-plan.js";
 import { mapTypeToEcto, renderValueColumnsFn, valueObjectColumns } from "./vanilla/schema-emit.js";
 import { elixirClaimWrap, renderEsWorkflowHandler } from "./vanilla/workflow-eventsourced-emit.js";
+import { type ReactionPin, reactionPin } from "./vanilla/workflow-execution-emit.js";
 import { type SentRecordResolver, sendsNeedUser } from "./vanilla/workflow-steps.js";
 
 const N = DOMAIN_NAMES.elixir;
@@ -315,6 +317,7 @@ export function emitDispatch(
           channels,
           keyFor(sub),
           records,
+          reactionIsolation(appModule, sub, ctx, sys),
         )
       : renderHandler(
           appModule,
@@ -326,6 +329,7 @@ export function emitDispatch(
           keyFor(sub),
           cached,
           records,
+          reactionIsolation(appModule, sub, ctx, sys),
         );
     const path = `lib/${appName}/${ctxSnake}/workflows/${N.stem(sub.workflow.name)}/${verb}_${N.stem(sub.event)}.ex`;
     out.set(path, content);
@@ -557,6 +561,19 @@ function renderFoldIsolation(): string {
 // Handler module
 // ---------------------------------------------------------------------------
 
+/** The isolation pin of a reaction of a `transactional(<level>)` workflow, or
+ *  undefined at the connection default.  Its statement runs first in the
+ *  reaction's own `Repo.transaction`, ahead of any inbox claim. */
+function reactionIsolation(
+  appModule: string,
+  sub: Subscription,
+  ctx: EnrichedBoundedContextIR,
+  sys?: SystemIR,
+): ReactionPin | undefined {
+  const level = bodyIsolation({ kind: "reaction", wf: sub.workflow }, ctx, sys).level;
+  return level === undefined ? undefined : reactionPin(appModule, level);
+}
+
 function renderHandler(
   appModule: string,
   contextModule: string,
@@ -569,6 +586,8 @@ function renderHandler(
   consumerKey?: string,
   cached: ByIdCacheReads = new Map(),
   records?: SentRecordResolver,
+  /** Pins the reaction's isolation level; first statement of its transaction. */
+  pin?: ReactionPin,
 ): HandlerResult {
   const wf = sub.workflow;
   const persisted = !isStatelessWorkflow(wf);
@@ -605,8 +624,9 @@ function renderHandler(
   const routed = persisted
     ? renderPersistedBody(appModule, contextModule, wf, sub, body, usesThis, stateDefaultDecls(ctx))
     : indent(body, 4).join("\n");
-  const inner =
+  const claimed =
     consumerKey !== undefined ? elixirClaimWrap(appModule, consumerKey, routed) : routed;
+  const inner = pin ? `      ${pin.stmt}\n\n${claimed}` : claimed;
 
   // Module names render fully-qualified throughout the body, so the only
   // import a handler needs is `require Logger` for the `on` drop+log path
@@ -625,7 +645,7 @@ ${requireLogger}  def handle(%${channels?.foreignEventModules.get(sub.event) ?? 
     # (workflow.md § Reactor failures): a raise / throw part-way rolls back
     # the saga-state row and every write before it, then propagates.
     ${appModule}.RequestContext.with_child_frame(fn ->
-${bindsPrincipal ? `    current_user = ${appModule}Web.Auth.system_principal()\n\n` : ""}    ${appModule}.Repo.transaction(fn ->
+${bindsPrincipal ? `    current_user = ${appModule}Web.Auth.system_principal()\n\n` : ""}${pin ? `    ${pin.pre}\n` : ""}    ${appModule}.Repo.transaction(fn ->
 ${inner}
     end)
     end)

@@ -355,7 +355,9 @@ function armReads(
 }
 
 /** Postgres `isolation_level` execution-option string for a DSL level. */
-function pyIsolationLevel(level: import("../../ir/types/loom-ir.js").IsolationLevel): string {
+export function pyIsolationLevel(
+  level: import("../../ir/types/loom-ir.js").IsolationLevel,
+): string {
   switch (level) {
     case "readUncommitted":
       return "READ UNCOMMITTED";
