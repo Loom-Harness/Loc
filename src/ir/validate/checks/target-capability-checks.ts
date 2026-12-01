@@ -52,6 +52,7 @@ import {
   workflowEmitsCommandRoute,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
+import { apiSubdomains } from "../../util/api-scope.js";
 import { bodyUsesChart } from "../../util/chart.js";
 import { dataGridHosts } from "../../util/data-grid.js";
 import { entityHistoryReadHosts } from "../../util/entity-history-read.js";
@@ -140,8 +141,11 @@ export const UI_DETECTORS: Readonly<Record<RefusableUiConstruct, UiDetector>> = 
     const out: ConstructUse[] = [];
     for (const param of ui.apiParams) {
       const api = sys.apis.find((a) => a.name === param.apiName);
-      const sd = api && sys.subdomains.find((x) => x.name === api.sourceModule);
-      for (const ctx of sd?.contexts ?? []) {
+      const scope = api ? apiSubdomains(api, sys.subdomains) : [];
+      const contexts = sys.subdomains
+        .filter((x) => scope.includes(x.name))
+        .flatMap((x) => x.contexts);
+      for (const ctx of contexts) {
         for (const agg of ctx.aggregates) {
           for (const op of agg.operations) {
             const arm = payloadSuccessArm(op.returnType, agg.name);
