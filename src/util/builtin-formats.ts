@@ -84,6 +84,31 @@ export const BUILTIN_PACK_LATEST = {
 } as const satisfies Record<string, string>;
 
 export type BuiltinPackFamily = keyof typeof BUILTIN_PACK_LATEST;
+
+/** One built-in design-pack family's facts. */
+export interface PackFamilyFacts {
+  /** Frozen: the pack's templates take no new primitive and no fix, as a
+   *  frozen target (`TargetFacts.frozen` in `src/platform/target-facts.ts`). */
+  readonly frozen: boolean;
+}
+
+/** Every built-in design-pack family's facts.  `shadcn` is the reference
+ *  pack; every other family is frozen. */
+export const PACK_FAMILY_FACTS: Readonly<Record<BuiltinPackFamily, PackFamilyFacts>> = {
+  mantine: { frozen: true },
+  chakra: { frozen: true },
+  mui: { frozen: true },
+  shadcn: { frozen: false },
+  coreComponents: { frozen: true },
+  daisyui: { frozen: true },
+  shadcnSvelte: { frozen: true },
+  flowbite: { frozen: true },
+  vuetify: { frozen: true },
+  shadcnVue: { frozen: true },
+  angularMaterial: { frozen: true },
+  primeng: { frozen: true },
+  spartanNg: { frozen: true },
+};
 /** Legacy alias kept for callers that don't care about versions —
  *  semantically `BuiltinPackName` always referred to a family. */
 export type BuiltinPackName = BuiltinPackFamily;

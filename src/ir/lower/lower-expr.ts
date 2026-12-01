@@ -107,6 +107,7 @@ import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
 import { mapExprChildren } from "../util/walk.js";
+import { permissionByRuntime, subdomainNamed, subdomainPermissions } from "./lower-permissions.js";
 import { lowerStatement } from "./lower-stmt.js";
 import {
   cstText,
@@ -538,6 +539,37 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
         },
       };
       return callIR;
+    }
+  }
+  // Probe: `<Subdomain>.permissions.<name>` — another subdomain's permission
+  // (row 373).  `Sales.X` names a context member; `Sales.permissions.x` a
+  // permission: the segment after the head decides.
+  const [p0, second] = chain.suffixes;
+  if (
+    p0 &&
+    second &&
+    isMemberSuffix(p0) &&
+    !p0.call &&
+    p0.member === "permissions" &&
+    isMemberSuffix(second) &&
+    !second.call &&
+    isNameRef(chain.head) &&
+    !env.locals.has(chain.head.name)
+  ) {
+    const sub = subdomainNamed(chain, chain.head.name);
+    if (sub) {
+      const decl = subdomainPermissions(sub).find((d) => d.name === second.member);
+      let recv: ExprIR = lit(
+        "string",
+        decl ? decl.runtimeString : `__unknown_permission__:${second.member}`,
+      );
+      let recvType: TypeIR = { kind: "primitive", name: "string" };
+      for (let i = 2; i < chain.suffixes.length; i++) {
+        const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
+        recv = out.recv;
+        recvType = out.recvType;
+      }
+      return recv;
     }
   }
   // Probe: `permissions.<name>` — first suffix is a non-call MemberSuffix
@@ -1093,7 +1125,8 @@ function applySuffixToRecv(
       const arg = args[0];
       const decl =
         arg?.kind === "literal" && arg.lit === "string"
-          ? env.modulePermissions?.find((p) => p.runtimeString === arg.value)
+          ? (env.modulePermissions?.find((p) => p.runtimeString === arg.value) ??
+            permissionByRuntime(ms, arg.value))
           : undefined;
       if (decl?.impliedBy && decl.impliedBy.length > 0) {
         const bool: TypeIR = { kind: "primitive", name: "bool" };

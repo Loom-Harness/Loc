@@ -1,0 +1,144 @@
+// The reference OpenAPI document (`contracts/<deployable>.openapi.json`):
+// what every backend deployable's document promises, whatever the model.  The
+// cross-backend parity gate compares each backend's served document against
+// it; this file holds the document's own contract.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { generateSystemFiles } from "../_helpers/generate.js";
+
+const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
+
+type Doc = {
+  openapi: string;
+  paths: Record<string, Record<string, Record<string, unknown>>>;
+  components: {
+    schemas: Record<string, unknown>;
+    parameters?: Record<string, unknown>;
+    securitySchemes?: Record<string, unknown>;
+  };
+};
+
+const fixture = (name: string, platform: string): string =>
+  fs.readFileSync(path.join(CORPUS, `${name}.ddd`), "utf8").replaceAll("__PLATFORM__", platform);
+
+async function documents(source: string): Promise<Map<string, string>> {
+  const files = await generateSystemFiles(source);
+  return new Map([...files].filter(([p]) => p.endsWith(".openapi.json")));
+}
+
+/** Every `$ref` in `node`. */
+function refs(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(refs);
+  if (node === null || typeof node !== "object") return [];
+  return Object.entries(node as Record<string, unknown>).flatMap(([k, v]) =>
+    k === "$ref" && typeof v === "string" ? [v] : refs(v),
+  );
+}
+
+function hasKey(node: unknown, key: string): boolean {
+  if (Array.isArray(node)) return node.some((n) => hasKey(n, key));
+  if (node === null || typeof node !== "object") return false;
+  return Object.entries(node as Record<string, unknown>).some(
+    ([k, v]) => k === key || hasKey(v, key),
+  );
+}
+
+const operations = (doc: Doc) =>
+  Object.entries(doc.paths).flatMap(([p, item]) =>
+    Object.entries(item).map(([m, op]) => ({ id: `${m.toUpperCase()} ${p}`, op })),
+  );
+
+/** Corpus models whose operation ids collide, every backend's document
+ *  included: a scaffolded handler and the operation route it wraps render the
+ *  same camel id (#4658).  The list ratchets: a model that stops colliding
+ *  fails until its entry is removed. */
+const DUPLICATE_OPERATION_IDS: string[] = ["scaffold-handlers-or-e: closeOrder, settleOrder"];
+
+describe("the reference OpenAPI document", () => {
+  it("is a valid, self-contained 3.1 document for every corpus model", async () => {
+    const names = fs
+      .readdirSync(CORPUS)
+      .filter((f) => f.endsWith(".ddd"))
+      .map((f) => f.slice(0, -4));
+    let checked = 0;
+    const duplicates: string[] = [];
+    for (const name of names) {
+      let docs: Map<string, string>;
+      try {
+        docs = await documents(fixture(name, "node"));
+      } catch {
+        continue; // a fixture that does not generate on node is another test's subject
+      }
+      for (const [file, text] of docs) {
+        const doc = JSON.parse(text) as Doc;
+        const where = `${name}: ${file}`;
+        expect(doc.openapi, where).toBe("3.1.0");
+        expect(hasKey(doc, "nullable"), `${where} spells nullability the 3.0 way`).toBe(false);
+        for (const r of refs(doc)) {
+          const m = /^#\/components\/(schemas|parameters)\/(.+)$/.exec(r);
+          expect(m, `${where}: ${r}`).not.toBeNull();
+          const [, kind, target] = m as RegExpExecArray;
+          expect(
+            doc.components[kind as "schemas"]?.[target as string],
+            `${where}: ${r}`,
+          ).toBeDefined();
+        }
+        const ids = operations(doc).map(({ op }) => op.operationId as string);
+        const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
+        if (dup.length > 0) duplicates.push(`${name}: ${[...new Set(dup)].join(", ")}`);
+        for (const { id, op } of operations(doc)) {
+          const statuses = Object.keys(op.responses as Record<string, unknown>);
+          expect(
+            statuses.some((s) => /^2/.test(s)),
+            `${where}: ${id} has no success status`,
+          ).toBe(true);
+        }
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(150);
+    expect(duplicates).toEqual(DUPLICATE_OPERATION_IDS);
+  }, 300_000);
+
+  it("does not depend on the platform that serves the api", async () => {
+    for (const name of ["create-contract", "workflow-expected-failure", "projection-params"]) {
+      const byPlatform = await Promise.all(
+        ["node", "dotnet", "python", "java", "elixir"].map(async (p) => [
+          ...(await documents(fixture(name, p))).values(),
+        ]),
+      );
+      for (const docs of byPlatform.slice(1)) expect(docs, name).toEqual(byPlatform[0]);
+    }
+  }, 300_000);
+
+  it("declares sign-in on every operation of a deployable that requires it", async () => {
+    const [text] = (await documents(fixture("auth-oidc", "node"))).values();
+    const doc = JSON.parse(text as string) as Doc;
+    expect(doc.components.securitySchemes).toEqual({
+      bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+      sessionCookie: { type: "apiKey", in: "cookie", name: "session" },
+    });
+    expect(operations(doc).length).toBeGreaterThan(0);
+    for (const { id, op } of operations(doc)) {
+      expect(op.security, id).toEqual([{ bearerAuth: [] }, { sessionCookie: [] }]);
+      expect((op.responses as Record<string, unknown>)["401"], id).toBeDefined();
+    }
+  });
+
+  it("declares the operating-scope header and its 403 where the system has the switch", async () => {
+    const [text] = (await documents(fixture("org-context", "node"))).values();
+    const doc = JSON.parse(text as string) as Doc;
+    expect(doc.components.parameters?.OrgContext).toMatchObject({
+      name: "x-org-context",
+      in: "header",
+      required: false,
+    });
+    for (const { id, op } of operations(doc)) {
+      expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/OrgContext" });
+      expect((op.responses as Record<string, unknown>)["403"], id).toBeDefined();
+    }
+  });
+});
