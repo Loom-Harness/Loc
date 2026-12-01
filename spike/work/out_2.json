@@ -1,0 +1,1066 @@
+[
+ {
+  "key": "235",
+  "area": "tenancy+identity",
+  "question": "Which principal does a deferred (outbox) command run as, and what must the target gate admit?",
+  "status": "narrowed-by:399",
+  "status_evidence": "399: 'Replaces the \"sender's operating org\" source of rows 235/366 for tenant-less senders'",
+  "conflict_with": [],
+  "notes": "also amended by 401 (system principal with optional tenant)"
+ },
+ {
+  "key": "236",
+  "area": "tenancy+identity",
+  "question": "How do deployables authenticate to each other and who is the caller in the callee?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "237",
+  "area": "tenancy+identity",
+  "question": "What does `user {}` hold and what is `id`; does Loom keep person data?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "238",
+  "area": "tenancy+identity",
+  "question": "What fields does every copy of the caller (audit, logs, outbox, traces) carry?",
+  "status": "narrowed-by:523",
+  "status_evidence": "523 (digest): 'amends 238' adds `permissions`",
+  "conflict_with": [],
+  "notes": "Supersedes #4085 (issue)"
+ },
+ {
+  "key": "239",
+  "area": "authorization+sharing",
+  "question": "What does audit of a sensitive field store?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "240",
+  "area": "authorization+sharing",
+  "question": "How are sensitive values kept out of generated machinery?",
+  "status": "narrowed-by:400",
+  "status_evidence": "400: 'Row 240's \"generated machinery never copies tagged values\" is narrowed to logs, audit and traces.'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "241",
+  "area": "authorization+sharing",
+  "question": "What must every served `sensitive` field declare?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "242",
+  "area": "authorization+sharing",
+  "question": "Is there a `forget` construct, and where does retention live?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "243",
+  "area": "tenancy+identity",
+  "question": "What does the token claim hold versus `tenantMembership`?",
+  "status": "narrowed-by:430",
+  "status_evidence": "digest: 243 -> 430 (membership check for signed-in callers only)",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "244",
+  "area": "tenancy+identity",
+  "question": "What happens with no active membership?",
+  "status": "narrowed-by:430",
+  "status_evidence": "430 (A7) 'Membership check for signed-in callers only'; 678 'Narrows row 244'",
+  "conflict_with": [],
+  "notes": "also narrowed by 678"
+ },
+ {
+  "key": "245",
+  "area": "tenancy+identity",
+  "question": "Who can be invited to an org and how are e-mail invites handled?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "246",
+  "area": "tenancy+identity",
+  "question": "What is the type of the membership role?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "247",
+  "area": "tenancy+identity",
+  "question": "How is the chosen org carried per browser tab?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "248",
+  "area": "tenancy+identity",
+  "question": "What is logged and recorded when the operating org differs, and when is the access record required?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "249",
+  "area": "tenancy+identity",
+  "question": "Which columns does `audit_records` gain for tenancy?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "250",
+  "area": "tenancy+identity",
+  "question": "How are access records grouped?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "251",
+  "area": "tenancy+identity",
+  "question": "Are reads recorded in the access record?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "252",
+  "area": "tenancy+identity",
+  "question": "What are createdBy/updatedBy/updatedAt when there is no user?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "253",
+  "area": "authorization+sharing",
+  "question": "When do sent queries from reactions see masked fields?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "254",
+  "area": "authorization+sharing",
+  "question": "How are cross-subdomain permissions spelled?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "255",
+  "area": "eventing+channels",
+  "question": "How are dead-letter routes scoped with respect to tenants?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "256",
+  "area": "authorization+sharing",
+  "question": "Where does `filter write` stay?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "257",
+  "area": "plan/process/CI/budget",
+  "question": "Does anything from this design jump the work queue?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "258",
+  "area": "plan/process/CI/budget",
+  "question": "What is the build order of the identity/tenancy/personal-data work?",
+  "status": "replaced-by:385",
+  "status_evidence": "digest: 258 build order -> waves (385)",
+  "conflict_with": [],
+  "notes": "385: build plan approved as waves"
+ },
+ {
+  "key": "259",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Which units may be hand-written and which never?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "260",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "When are ports designed and built relative to the hand-written handler?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "261",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Can domain services be hand-written?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "262",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Where does `extern` go in a signature?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "263",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What does an `extern` body contain?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "264",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What does the generated wrapper enforce around a hand-written body?",
+  "status": "narrowed-by:364",
+  "status_evidence": "364: 'Row 264's \"reads outside\" is corrected'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "265",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What does returning a declared error variant from hand-written code keep?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "266",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "May hand-written code raise events of its own context?",
+  "status": "narrowed-by:407",
+  "status_evidence": "digest: 266 narrowed by 407 (`crossTenant` only from a platform place)",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "267",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What context object does hand-written code receive?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "268",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How does hand-written code get the context on the five backends?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "269",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How are webhook raw body and headers bound to record fields?",
+  "status": "narrowed-by:294",
+  "status_evidence": "294: 'Refines row 269'",
+  "conflict_with": [],
+  "notes": "352 puts the binding in route grammar"
+ },
+ {
+  "key": "270",
+  "area": "authorization+sharing",
+  "question": "How may cross-tenant reads happen from hand-written code?",
+  "status": "narrowed-by:320",
+  "status_evidence": "320: 'Refines row 270.'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "271",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What is unreachable from hand-written code?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "272",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What is the shape of a port and its adapter binding?",
+  "status": "narrowed-by:370",
+  "status_evidence": "370: 'Amends row 272'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "273",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "May fake adapters be written in Loom?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "274",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How do tests swap adapters, and is the test-only deployable shipped?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "275",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What does an undeclared adapter failure answer?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "276",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Do untyped `restApi` verbs stay, and how many ports per context?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "277",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How is drift between generated contract and hand-written file caught?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [
+   33
+  ],
+  "notes": "accepted against row 33"
+ },
+ {
+  "key": "278",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How does a signature change surface for hand-written code?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "279",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How are UI hatches located, scaffolded and checked?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "280",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Are boundaries inside hand-written files enforced?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "281",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Do Loom and hand-written bodies share the `(record, ctx)` shape?",
+  "status": "replaced-by:309",
+  "status_evidence": "309: 'amends row 281'; digest strikes 281 -> 309",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "282",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What does `ddd eject` do?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "283",
+  "area": "plan/process/CI/budget",
+  "question": "Is anything fixed ahead of the build order?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "284",
+  "area": "plan/process/CI/budget",
+  "question": "Which rewritten models are accepted as the final shape?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "285",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What stays of the operation hatch, and where do outside-call uses go?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "286",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How are middleware and app wiring customised?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "287",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How are packages customised in generated projects?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "288",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How are hand-written units tested?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "289",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "May an `effect` port operation be used in a query handler?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "290",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How are adapter settings declared and supplied?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "291",
+  "area": "built-ins",
+  "question": "What is the `bytes` built-in type and its size rule?",
+  "status": "narrowed-by:483",
+  "status_evidence": "digest: 291 amended by 483 (`bytes(max: N)` parameter); also 436",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "292",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What may a hand-written UI component use?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "293",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What does a UI component's scaffolded stub look like?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "294",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Where is the webhook binding written?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Refines 269; 352 puts it in the route grammar"
+ },
+ {
+  "key": "295",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What does a paged hand-written query handler receive and build?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "296",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What observability surrounds hand-written bodies and port calls?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "297",
+  "area": "workflows+compensation",
+  "question": "What idempotency key does an `effect` port operation receive?",
+  "status": "narrowed-by:403",
+  "status_evidence": "digest: 297 -> 403 (one id derivation); 372: 'merges rows 226 and 297'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "298",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Does Flutter get hand-written UI components?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "299",
+  "area": "API+contract+OpenAPI",
+  "question": "How is the list read of row 110 admitted?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "300",
+  "area": "other",
+  "question": "What is the .NET console log formatter named?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "301",
+  "area": "boundaries+contexts",
+  "question": "When is the shared-kernel construct decided?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "302",
+  "area": "plan/process/CI/budget",
+  "question": "Which design sessions start now and in what order does work resume?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "303",
+  "area": "conformance gate+Surface",
+  "question": "How does the promise register relate to the runtime-rules register?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "304",
+  "area": "conformance gate+Surface",
+  "question": "What must a promise carry to enter the register?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "305",
+  "area": "workflows+compensation",
+  "question": "What is the outside-call promise?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "306",
+  "area": "built-ins",
+  "question": "What does the built-in `ParseError` carry and what do parses return?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "307",
+  "area": "built-ins",
+  "question": "What are `expected` and `reason` types?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "308",
+  "area": "built-ins",
+  "question": "What happens to a user-declared `error ParseError`?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "309",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What is the shape of generated handlers versus hand-written bodies?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "310",
+  "area": "authorization+sharing",
+  "question": "What is the combination law for read row scope and what is refused?",
+  "status": "narrowed-by:534",
+  "status_evidence": "digest: 310 AMENDED by 534 (shares sit outside Reach); 522 confirms",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "311",
+  "area": "authorization+sharing",
+  "question": "How is narrowing spelled in policy?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "312",
+  "area": "authorization+sharing",
+  "question": "How is an absent claim treated in authorization predicates?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "313",
+  "area": "authorization+sharing",
+  "question": "How is a hand-written cross-tenant row rule spelled?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "314",
+  "area": "authorization+sharing",
+  "question": "What must a cross-tenant row rule satisfy?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "315",
+  "area": "tenancy+identity",
+  "question": "What is a reference to another context's tenant-owned aggregate under deny-by-default tenancy?",
+  "status": "replaced-by:518",
+  "status_evidence": "digest: 'REVERSED by 518 (with 432)'; 507 also partly",
+  "conflict_with": [],
+  "notes": "432 first narrowed it"
+ },
+ {
+  "key": "316",
+  "area": "conformance gate+Surface",
+  "question": "How are generated probes derived per deployable?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "317",
+  "area": "conformance gate+Surface",
+  "question": "What is the pass/fail rule of the probes?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "318",
+  "area": "conformance gate+Surface",
+  "question": "Which probe principals are derived from the `user {}` block?",
+  "status": "narrowed-by:401",
+  "status_evidence": "401: 'the probe principals of row 318 gain \"system with no tenant\"'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "319",
+  "area": "conformance gate+Surface",
+  "question": "Which entry points does the promise census cover?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "320",
+  "area": "authorization+sharing",
+  "question": "What does `ignoring tenantOwned` / `ignoring *` drop?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "321",
+  "area": "authorization+sharing",
+  "question": "What reach does a request or system principal get when level `when` is unknown?",
+  "status": "replaced-by:396",
+  "status_evidence": "digest: 321 struck -> 396, 397; 396 'Corrects row 321'; 397 'Corrects row 321'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "322",
+  "area": "conformance gate+Surface",
+  "question": "How are feature interactions covered by the promise probes?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "323",
+  "area": "conformance gate+Surface",
+  "question": "Is random valid-model generation designed, and when built?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "324",
+  "area": "conformance gate+Surface",
+  "question": "What planted leaks does every promise need?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "325",
+  "area": "authorization+sharing",
+  "question": "What row scope does a query-time projection's source read apply?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "326",
+  "area": "workflows+compensation",
+  "question": "How are workflow instance and run reads scoped?",
+  "status": "narrowed-by:398",
+  "status_evidence": "398: 'Refines rows 326, 367, 368'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "327",
+  "area": "authorization+sharing",
+  "question": "Under what condition is a file readable?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "328",
+  "area": "authorization+sharing",
+  "question": "How do backends render row scope and how is it census-checked?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "329",
+  "area": "page shell+UI",
+  "question": "How is whether a page button is enabled decided?",
+  "status": "narrowed-by:541",
+  "status_evidence": "digest: 329 -> 541/542 (args no gate reads may be omitted; parameter-reading gate gets no scaffolded query)",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "330",
+  "area": "page shell+UI",
+  "question": "What may a page call?",
+  "status": "narrowed-by:433",
+  "status_evidence": "433: 'Row 330 is amended with that wording'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "331",
+  "area": "plan/process/CI/budget",
+  "question": "Which promise-testing legs run in per-PR, merge queue and nightly tiers?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "332",
+  "area": "plan/process/CI/budget",
+  "question": "What happens when a nightly promise gate goes red?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "333",
+  "area": "conformance gate+Surface",
+  "question": "How are evaluation models and findings recorded and closed?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "334",
+  "area": "requirements+traceability",
+  "question": "How does `ddd verify` show promises?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "335",
+  "area": "authorization+sharing",
+  "question": "What is the write law and is the authorization-narrowing design final?",
+  "status": "narrowed-by:432",
+  "status_evidence": "digest: 335 reference admission -> 432; 432 'Row 335's check applies to references inside the context'",
+  "conflict_with": [],
+  "notes": "518 reverses 432 and 315"
+ },
+ {
+  "key": "336",
+  "area": "conformance gate+Surface",
+  "question": "What is the seed promise register P-1 to P-10?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "394 adds P-UI-1..8; later rows may amend individual promises"
+ },
+ {
+  "key": "337",
+  "area": "plan/process/CI/budget",
+  "question": "Is the promise-level testing design complete?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "338",
+  "area": "page shell+UI",
+  "question": "What is a page's unit and how does the scaffold build pages?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "339",
+  "area": "page shell+UI",
+  "question": "How may a page declare handles to API operations?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "340",
+  "area": "page shell+UI",
+  "question": "How must a write's declared result and transport failures be handled in a page?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "341",
+  "area": "built-ins",
+  "question": "Which user names does the refusal of row 71 cover?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "narrows row 71 (digest)"
+ },
+ {
+  "key": "342",
+  "area": "workflows+compensation",
+  "question": "Where does the user go after a workflow form is accepted with 202?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "343",
+  "area": "workflows+compensation",
+  "question": "How does the run page learn completion?",
+  "status": "narrowed-by:482",
+  "status_evidence": "482: 'Departs from row 343's \"no polling timer\" for this page until then'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "344",
+  "area": "workflows+compensation",
+  "question": "Does a fast run still show the run page?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "345",
+  "area": "workflows+compensation",
+  "question": "What does a failed run's page show?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "346",
+  "area": "tenancy+identity",
+  "question": "Is a tenant-owned write in a tenant-less timer context a compile error?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "347",
+  "area": "page shell+UI",
+  "question": "What renders when no route matches or a page's `requires` refuses?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "reworded in frame terms by 473 (behaviour kept)"
+ },
+ {
+  "key": "348",
+  "area": "page shell+UI",
+  "question": "What does a signed-out user see under `auth: ui`?",
+  "status": "narrowed-by:490",
+  "status_evidence": "490: 'AMENDS row 348'; 'reverses the \"frame renders signed out\" half'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "349",
+  "area": "page shell+UI",
+  "question": "How is the organisation switcher provided?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "reworded by 473 (frame terms)"
+ },
+ {
+  "key": "350",
+  "area": "page shell+UI",
+  "question": "How is a crashing page caught?",
+  "status": "narrowed-by:489",
+  "status_evidence": "489: 'AMENDS row 350'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "351",
+  "area": "workflows+compensation",
+  "question": "Where does the outcome of an outbox-delivered send exist?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "352",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Is the webhook binding part of the route grammar now?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ }
+]

@@ -1,0 +1,2481 @@
+[
+ {
+  "key": "1",
+  "row": 1,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "Lane cap",
+  "ruling_cell": "**Six** sessions; architecture and core first.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "2",
+  "row": 2,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "Review sweep (#5864)",
+  "ruling_cell": "Sweep fixes land before new lanes; rules for fix sessions are on #5864.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7079047675"
+  ]
+ },
+ {
+  "key": "3",
+  "row": 3,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "Road to zero (#5853)",
+  "ruling_cell": "Every census a session touches ends at zero or named standing waivers with a pinned ceiling. Draining old debt is planned separately.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "4",
+  "row": 4,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "Package split (#5432, #5433, #5434)",
+  "ruling_cell": "**Deferred out of this plan** until an outside consumer exists. The Frontend Contract (#5429\u2013#5431) continues as an internal, test-enforced boundary.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "423",
+   "582"
+  ]
+ },
+ {
+  "key": "5",
+  "row": 5,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "New lanes",
+  "ruling_cell": "**#5743** (shared binding/dataflow fact) runs **with #4856**. **#5742** (runtime kits) runs **after #4860 and #5942**.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "6",
+  "row": 6,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "Context-first backends (#5377)",
+  "ruling_cell": "**After #4051** (type visibility; needs a design session with the owner) **and #5249** (cross-context read port).",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "7",
+  "row": 7,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "#4862\u2013#4865",
+  "ruling_cell": "**One read-only audit session first**; the owner then picks which become lanes.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "8",
+  "row": 8,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "Composable Loom (#4509 + children)",
+  "ruling_cell": "**Parked** behind #4068 and #4051; in no wave.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "9",
+  "row": 9,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "`filter write` (#5245)",
+  "ruling_cell": "**Held** until #4861 is done; then decide sugar-over-the-ladder or drop.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "10",
+  "row": 10,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "Consumer inbox (#5900)",
+  "ruling_cell": "One table `(consumer, event_id, received_at)`, single text consumer key, every in-process consumer claims in its effects' transaction; the fold inbox and `last_event_id` go. External side effects are a follow-up issue.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "656"
+  ]
+ },
+ {
+  "key": "11",
+  "row": 11,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "No tool name in generated output (#5942)",
+  "ruling_cell": "Global rule. Tables take a reserved `_` prefix; types/components take role names through the symbol plan; `.loom/` stays. Steps 0\u20131 (inventory census + decision record) at the next free slot.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "12",
+  "row": 12,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "#4856",
+  "ruling_cell": "Judged by code structure, not line counts.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "13",
+  "row": 13,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6894632554",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling"
+  ],
+  "question_col": "#4089",
+  "ruling_cell": "Closed; #5603 prioritised.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "14",
+  "row": 14,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Consumer inbox: one table, one text consumer key per handler, every in-process consumer claims in its effects' transaction (event-sourced workflows included); `last_event_id` and the fold inbox go; external side effects are a follow-up",
+  "extra": {
+   "Recorded": "#5900, #5948; `D-CONSUMER-INBOX` (in the inbox train, not merged yet)",
+   "Enforced by": "redelivery witness on every broker leg (sequential, concurrent, crash window, purge), channels census"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "656"
+  ]
+ },
+ {
+  "key": "15",
+  "row": 15,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Value objects are columns on every backend and adapter; one schema for all; jsonb only where the model asks",
+  "extra": {
+   "Recorded": "`D-ONE-SCHEMA` (merged, #5992); #5925, #5947",
+   "Enforced by": "booted schema-equality gate + shared-database leg (merged); Phoenix value objects and Dapper/MikroORM still listed as named gaps"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "16",
+  "row": 16,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "No tool name in generated output; tables `_` prefix; types by role through the symbol plan; CSS `app-` prefix; Java package from the system name; clean break for durable names; mapping signed with defaults",
+  "extra": {
+   "Recorded": "#5942; `D-NO-TOOL-NAME` (#5957)",
+   "Enforced by": "shrink-only tool-name census; `loom.persisted-table-reserved`"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "17",
+  "row": 17,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "No read-back from generated output, no `.loom` folder, docs to `docs/`; escape hatches work like migrations: explicit `ddd scaffold`, ledger beside the `.ddd`, files stay co-located, **`generate` refuses while a hatch is pending**",
+  "extra": {
+   "Recorded": "#5993 (+ #4066 root cause C)",
+   "Enforced by": "nothing yet \u2014 design not started"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "448",
+   "comment:7078389872",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "18",
+  "row": 18,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Generated tests: bare `toThrow` accepts any domain rejection only; one test actor from the user shape, default full access; `requires` enforced in the unit tier; per-row specification",
+  "extra": {
+   "Recorded": "#4863 (comment of this date); `D-GENERATED-TESTS` (to come with the train)",
+   "Enforced by": "corpus fixture whose generated tests run on all five backends; test-plan census"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "318"
+  ]
+ },
+ {
+  "key": "19",
+  "row": 19,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Cache: a deployable hosting a context without listing its cache, or an in-memory cache shared by several deployables, is refused; bounded in-memory store, no timers",
+  "extra": {
+   "Recorded": "`D-CACHE-BY-ID` (merged, #5939)",
+   "Enforced by": "two error diagnostics with fixtures, Helm guard, Redis twin fixture on five backends"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "20",
+  "row": 20,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Merge-patch update: parameter and mask gates run after the load on the merged value",
+  "extra": {
+   "Recorded": "`docs/auth.md`, `D-GATE-LADDER` (merged, #5937)",
+   "Enforced by": "auth-simple `test e2e` golden on five backends, gate-ladder census"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "336"
+  ]
+ },
+ {
+  "key": "21",
+  "row": 21,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "`filter write` (#5245) is a data-level filter and is needed; held only for sequencing behind #4861",
+  "extra": {
+   "Recorded": "#5245",
+   "Enforced by": "\u2014 (not built)"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "22",
+  "row": 22,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Lane cap: six until the consumer-inbox train merges, then eight \u2014 extra slots only for work sharing no files with a running lane, at most two lanes per area",
+  "extra": {
+   "Recorded": "here",
+   "Enforced by": "\u2014 (process)"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "23",
+  "row": 23,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Shared ledger files are fixed straight away: per-fixture facts live with the fixture",
+  "extra": {
+   "Recorded": "#5994",
+   "Enforced by": "two-branch dry-run script; converted gates mutation-proven"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "24",
+  "row": 24,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Next free slot: #4863. Audit verdicts: #4862 and #4864 after #4856; #4865 after #3457, #4856/#5743, #5742",
+  "extra": {
+   "Recorded": "#5958, the four issues",
+   "Enforced by": "\u2014 (process)"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "25",
+  "row": 25,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "The dedicated ratchet drain is planned after the architecture work",
+  "extra": {
+   "Recorded": "#5853",
+   "Enforced by": "\u2014 (process)"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "26",
+  "row": 26,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899695100",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Per-field `embedded` (replacing aggregate-level `shape: embedded`): discussed, **not filed** at the owner's request",
+  "extra": {
+   "Recorded": "here only",
+   "Enforced by": "\u2014"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "27",
+  "row": 27,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899735703",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Behaviour rulings end in **hard deterministic gates** wherever possible; every decision record names the tests that enforce it; a decision with no gate is a pinned, shrinking list",
+  "extra": {
+   "Recorded": "#6011; rule added for sessions on #5864",
+   "Enforced by": "`decision-gates` check (to be built, #6011)"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "443"
+  ]
+ },
+ {
+  "key": "28",
+  "row": 28,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899826539",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Rules and gates are backfilled for existing decisions. Where a hard gate is extremely hard to build, the rule lives in docs read by people and agents and is enforced in PR review \u2014 a legitimate tier, not debt. Three tiers: gate / review / not built yet; only \"not built yet\" must shrink",
+  "extra": {
+   "Recorded": "#6011 (comment of this date)",
+   "Enforced by": "`decision-gates` check verifies the tier line; review checklist cross-checked against review-tier records (to be built, #6011)"
+  },
+  "owner_quotes": [
+   "not built yet"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "29",
+  "row": 29,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6899926357",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "The wide target matrix (five backends, six frontends) is a deliberate asset: every target is an independent check on the architecture, the gates and the decisions. Divergences that surface because of it are the mechanism working. It is slower and that is accepted; narrowing or tiering the targets is not planned",
+  "extra": {
+   "Recorded": "here",
+   "Enforced by": "review \u2014 coordinators and sessions do not propose dropping or tiering targets as a cost measure"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7079048091",
+   "comment:7079053090"
+  ]
+ },
+ {
+  "key": "30",
+  "row": 30,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6900310632",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Escape hatches and regeneration (#5993): `.loomignore` stays; `generate` leaves any file it did not emit and logs a one-line summary, removal is explicit (`--prune`); generated README is `docs/README.md`, regenerated; **no record** of scaffolded hatches \u2014 a hatch is present iff its file exists, `generate` refuses while one is missing, an explicit command writes missing ones; drift is caught by a per-hook conformance check in the target build",
+  "extra": {
+   "Recorded": "#5993 (two comments of this date)",
+   "Enforced by": "not built yet \u2014 regeneration test (five backends \u00d7 add/remove/rename/signature change), generated-vs-hatch path disjointness assertion, conformance checks"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "448",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "31",
+  "row": 31,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6900550886",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Regeneration is to become one standard journey, AI-first: the CLI and the MCP tool catalog return a freshly generated hatch stub (or any generated file) on demand so an agent or a person can diff and apply; three-way merge with a branching strategy (possibly `loom/*`-style branches, as an earlier plan had) carries edits; AI resolves what the merge cannot. A spike + design session is commissioned; it changes no code",
+  "extra": {
+   "Recorded": "#5395 (design to be posted there), #5993",
+   "Enforced by": "not built \u2014 the design must name its gate (a scripted repository replaying the regeneration scenarios on every backend)"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "32",
+  "row": 32,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6901120932",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Regeneration journey (#5395): accepted in principle \u2014 generated commits in the branch's own history found by a trailer (no named branch), `generate --merge` runs an ordinary git merge, hatch stubs are part of each generation, `.loomignore` forks a file, the merge removes untouched stale files. **Minimal first version**: no `--adopt`, no `--ref`, in-place stays the default; failure messages must name cause and fix so an agent knows to regenerate",
+  "extra": {
+   "Recorded": "#5395 (comments of this date)",
+   "Enforced by": "not built \u2014 replay gate on every backend (core scenarios), conformance-message test"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "33",
+  "row": 33,
+  "date": "2026-11-15",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6901165457",
+  "columns": [
+   "#",
+   "Ruling",
+   "Recorded",
+   "Enforced by"
+  ],
+  "question_col": null,
+  "ruling_cell": "Regeneration (#5395): Q1\u2013Q6 decided as recommended, minimal first version. Binding constraint: **no serious per-language work, keep it obvious, no magic** \u2014 plain git plus explicit commands, one language-neutral implementation, no per-language checkers, custom build steps, hooks or hidden state. A step that needs per-language work is stopped and reported, not built. More generally: proposals to the owner state whether they are cheap, per-language, or unmeasured",
+  "extra": {
+   "Recorded": "#5395 (comment of this date)",
+   "Enforced by": "review \u2014 lane briefs and PR review"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "277",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "34",
+  "row": 34,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6904398574",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "#4863 \u2014 what `toThrow` means in generated tests",
+  "ruling_cell": "`toThrow` covers **thrown** rejections only: invariant, precondition, state gate, `requires`. A returned declared-error arm is asserted as a value (`toBe(Closed)`). `toThrow` on a call that can only return an error arm is a validation error. Not-found is asserted with `find` + `toBeNull()`. No per-backend matcher work.",
+  "extra": {
+   "Where it lands": "#4863 train C2; `D-GENERATED-TESTS`"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "35",
+  "row": 35,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6904398574",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "#3457 \u2014 inert knobs still accepted with a warning (timer `in:`, timer `overlap:`, storage `connection:`)",
+  "ruling_cell": "Refuse with an **error** until wired. The grammar and the reserved-surfaces registry stay; a knob is un-refused when its wiring sub-issue lands (#3905, #3906, #3907, #3366). Supersedes the 2026-10-21 line \"until wired, the warning stays as is\".",
+  "extra": {
+   "Where it lands": "#3457 PR"
+  },
+  "owner_quotes": [
+   "until wired, the warning stays as is"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "36",
+  "row": 36,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6904398574",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Congestion strategy at the cap of eight",
+  "ruling_cell": "Limit **wide** lanes (all backends or all frontends), not sessions: no new wide lane until one finishes; narrow lanes fill the rest. One priority train at a time \u2014 lanes sharing its files hold auto-merge until it is queued. Wide work lands as a plan-only PR, then one backend per PR. The #5994 trains go first among newly armed PRs. Same-area lanes are staggered.",
+  "extra": {
+   "Where it lands": "coordinator practice"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "37",
+  "row": 37,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6908835748",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "#5889 \u2014 the Elixir behavioural CI leg hits its 45-minute limit",
+  "ruling_cell": "Raise `timeout-minutes` from 45 to 65 on both Elixir jobs; the gates session makes the workflow edit. Sharding and the root cause follow as a second PR.",
+  "extra": {
+   "Where it lands": "#5889"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "38",
+  "row": 38,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6908835748",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Handler transaction boundary (asked from #4856)",
+  "ruling_cell": "**Not decided.** Owner: \"Workflows are a bit like command handlers and may differ\u2026 and single operation on aggregate workflow handlers are transactional by default I think. Sounds like it requires a rethink and maybe some designing.\" Handler transactions leave the #4856 lane; a read-only design session produces the current-state table and options first.",
+  "extra": {
+   "Where it lands": "design issue (to be filed)"
+  },
+  "owner_quotes": [
+   "Workflows are a bit like command handlers and may differ\u2026 and single operation on aggregate workflow handlers are transactional by default I think. Sounds like it requires a rethink and maybe some designing."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "39",
+  "row": 39,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6908835748",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "#6068 \u2014 asserting a returned error arm in generated unit tests",
+  "ruling_cell": "Tag-only: `toBe(<Variant>)` checks which arm came back, nothing about its fields. No full value compare.",
+  "extra": {
+   "Where it lands": "#6068"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "40",
+  "row": 40,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6908835748",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Security issues found by triage (#5779, #4522, #5048, #4641, #4280)",
+  "ruling_cell": "Keep to the plan: no separate security lane now; they wait for their plan items (#4068, #4859, #4861). The next free slot goes to the harness #5934.",
+  "extra": {
+   "Where it lands": "plan order unchanged"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "66"
+  ]
+ },
+ {
+  "key": "41",
+  "row": 41,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6908888540",
+  "columns": [
+   "#",
+   "Issue",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "#4692 \u2014 version bump on a non-mutating operation",
+  "ruling_cell": "The earlier ruling is **retired**. A routed operation always bumps the row version, as all five backends do. Docs and the decision record follow the code; no backend changes.",
+  "extra": {
+   "Where it lands": "#4692"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "444"
+  ]
+ },
+ {
+  "key": "42",
+  "row": 42,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6908888540",
+  "columns": [
+   "#",
+   "Issue",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "#6071 \u2014 audit `after` for a call inside a workflow",
+  "ruling_cell": "The **state right after each call**, so an entry matches what the operation's own route records. Decided once as a plan fact in the audit plan.",
+  "extra": {
+   "Where it lands": "#4864"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "417",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "43",
+  "row": 43,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6908888540",
+  "columns": [
+   "#",
+   "Issue",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "#5987 \u2014 rehydration and value-object / part invariants",
+  "ruling_cell": "Loading **trusts the store**: value-object and part invariants are not re-run at load (RS-10 covers them), proven by a corpus case that seeds an invalid value object.",
+  "extra": {
+   "Where it lands": "#5987, with #5925/#5947"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "44",
+  "row": 44,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6908888540",
+  "columns": [
+   "#",
+   "Issue",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "#4656 \u2014 `<arrayParam>.contains(col)`",
+  "ruling_cell": "**Queryable**: renders as SQL `IN` / `= ANY`. One issue for collection membership in SQL (#3848, #4150, #4656, #5752).",
+  "extra": {
+   "Where it lands": "#4656"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "45",
+  "row": 45,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6908888540",
+  "columns": [
+   "#",
+   "Issue",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "#4672, #4784, #5775",
+  "ruling_cell": "**Not approved now.** All three stay in the backlog; current behaviour is unchanged.",
+  "extra": {
+   "Where it lands": "\u2014"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "46",
+  "row": 46,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6908927357",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "#5889 step 2 \u2014 the Elixir behavioural leg runs at two speeds because a PR's first run misses the dependency cache",
+  "ruling_cell": "Seed the cache from `main` (a job on `main` primes the dependency sets so every PR restores them). Sharding only if the seeded leg still runs close to its budget, measured.",
+  "extra": {
+   "Where it lands": "#5889"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "47",
+  "row": 47,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6909215071",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Node and .NET: a reactor or event-triggered workflow starter runs with no transaction, so a writing loop keeps its earlier saves after a failure, against the documented \"leaves no effects\"",
+  "ruling_cell": "It is a **bug; fix it**. Every starter and `on` body runs in a transaction on every backend, gated by a corpus fixture with a writing loop. Independent of the command-handler rule.",
+  "extra": {
+   "Where it lands": "workflow lane (#4856), own issue"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "61"
+  ]
+ },
+ {
+  "key": "48",
+  "row": 48,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6909215071",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Workflows are non-transactional by default, `transactional` is the opt-in (D-WORKFLOW-TX-BOUNDARY)",
+  "ruling_cell": "**Keep.**",
+  "extra": {
+   "Where it lands": "no change"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "51"
+  ]
+ },
+ {
+  "key": "49",
+  "row": 49,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6909229905",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Scope of the ratchet drain (#5853)",
+  "ruling_cell": "**Widened.** \"Drained\" means every pinned number that exists only because of debt reads zero or carries a named permanent reason \u2014 not only the plan-fact censuses. It covers: plan-fact census waivers; hand-written IR-walk waivers; the per-target string-assertion ceilings; per-fixture typing-differential allowances; known-failure rows in fixture sidecars; the three \"no gate yet\" fences (#6013 decision records, #6018 doc claims, #6069 runtime-rule claims); the tool-name census. #5853 becomes the parent, one sub-item per ratchet. Still sequenced after the architecture work.",
+  "extra": {
+   "Where it lands": "#5853"
+  },
+  "owner_quotes": [
+   "Drained",
+   "no gate yet"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "50",
+  "row": 50,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6909229905",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "What follows the drain",
+  "ruling_cell": "**Mixed lanes organised by area**, not separate bug and gap waves (a bug and a gap in one area share files). Inside an area: silent wrong behaviour on valid input first, then gaps (a feature one backend refuses while others support it), then the rest. At most two lanes per area.",
+  "extra": {
+   "Where it lands": "plan order after #5853"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7079053090"
+  ]
+ },
+ {
+  "key": "51",
+  "row": 51,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6909260178",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Transaction boundary of a command handler (#6095, question 1)",
+  "ruling_cell": "**A command handler is one transaction** on every backend. Workflows are a separate construct and keep their own rule (row 48).",
+  "extra": {
+   "Where it lands": "#6095; built after question 2 is settled"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   48
+  ],
+  "mentioned_by": [
+   "364"
+  ]
+ },
+ {
+  "key": "52",
+  "row": 52,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6909409337",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Resource calls (mail, HTTP, object store, queue) inside a command handler (#6095, question 2)",
+  "ruling_cell": "**Allowed, inside the handler's one transaction. It is the author's decision** to run something within the transaction; the compiler does not refuse it. Where the compiler can tell that an inline call causes an outside effect (as opposed to a read the handler needs), the language gives a **hint** \u2014 informational, not an error \u2014 naming the alternative: emit an event and make the call in a reactor, which ties the effect to the commit. No automatic deferral, no reordering. The docs state the rule plainly.",
+  "extra": {
+   "Where it lands": "#6095; the hint is a follow-up, sized from the facts on what the compiler can classify"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "53",
+  "row": 53,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6911815066",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Direction for workflow transaction boundaries",
+  "ruling_cell": "**A good start first, extension later.** Start: per-save commits stay the default and the whole workflow can be marked `transactional` \u2014 there is no middle ground today \u2014 and every boundary is made visible and explicit. Later: think about extending it to allow some kind of transaction scoping (owner: \"so it will allow some kind of transaction scoping etc\"); that is a separate design, not part of the start. Note for that design: the owner expected a workflow to be able to call a command handler as a step; the language cannot express that today.",
+  "extra": {
+   "Where it lands": "#6102 (start); a follow-up design item for scoping"
+  },
+  "owner_quotes": [
+   "so it will allow some kind of transaction scoping etc"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "107",
+   "123"
+  ]
+ },
+ {
+  "key": "54",
+  "row": 54,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6911815066",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "How a workflow gets a transaction",
+  "ruling_cell": "**`transactional` is the only way.** A workflow that answers an entry result or re-checks a write scope without the keyword is an error telling the author to add it.",
+  "extra": {
+   "Where it lands": "#6102"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "61",
+   "361",
+   "comment:7077254846",
+   "comment:7078389872",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "55",
+  "row": 55,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6911815066",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "The workflow state row after a partial failure of a non-transactional workflow",
+  "ruling_cell": "**No row.** It is written with the last save, the same on all five backends, as a plan fact. Python and .NET change.",
+  "extra": {
+   "Where it lands": "#6103"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "368"
+  ]
+ },
+ {
+  "key": "56",
+  "row": 56,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6911815066",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Hints from the language (informational, not errors)",
+  "ruling_cell": "**Build both.** (i) An inline call inside a command handler that causes an outside effect: the hint says it runs inside the transaction and names the event-plus-reactor route (one read/effect flag per resource verb). (ii) A non-transactional workflow that can commit partway (a writing loop or branch): the hint says so and names `transactional`.",
+  "extra": {
+   "Where it lands": "#6095, #6102"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "57",
+  "row": 57,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6911876383",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "One `web` platform value in place of react / vue / svelte / angular / static \u2014 where `framework:` lives",
+  "ruling_cell": "It **stays on the `ui`**. A web deployable says `platform: web`; no deployable-level `framework:`.",
+  "extra": {
+   "Where it lands": "#3895"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "78"
+  ]
+ },
+ {
+  "key": "58",
+  "row": 58,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6911876383",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Same change \u2014 what the compiler and the generated architecture docs call the platform",
+  "ruling_cell": "**`web` everywhere.** One registry entry replaces five; diagrams and traceability print `web`.",
+  "extra": {
+   "Where it lands": "#3895"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "59",
+  "row": 59,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6911876383",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Same change \u2014 the old spelling (`platform: react`, \u2026)",
+  "ruling_cell": "**No migration logic.** Owner: \"We don't need merge logic, 100% of Loom code is in this repo.\" No retired-value diagnostic and no shipped codemod: every `.ddd` and inline model in the repo is rewritten in the same change, and the old value is then simply not a platform. The owner added that the storage-type pattern \"sounds like a technical debt too\" \u2014 to be clarified with the owner (the storage-type change has no retirement logic; it checks a name against the registry). *Coordinator's reading, to confirm:* the same holds for later language removals while all Loom code lives in this repo \u2014 rewrite in place, no codemod kept, no compatibility diagnostics.",
+  "extra": {
+   "Where it lands": "#3895; language removals generally"
+  },
+  "owner_quotes": [
+   "We don't need merge logic, 100% of Loom code is in this repo.",
+   "sounds like a technical debt too"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "63"
+  ]
+ },
+ {
+  "key": "60",
+  "row": 60,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6911876383",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Scaffolded API routes \u2014 declared path-parameter and operation names",
+  "ruling_cell": "The scaffold macro **adopts the derived spelling**: `{id}` and `getOrderById`. No wire change; Python's `{order_id}` goes away with it.",
+  "extra": {
+   "Where it lands": "#4057"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "83",
+   "109",
+   "156"
+  ]
+ },
+ {
+  "key": "61",
+  "row": 61,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6913805164",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "`transactional` on a workflow that has `on(...)` handlers",
+  "ruling_cell": "**Allowed.** The old refusal is lifted: `transactional` means \"the command body is one transaction\", and each `on` handler is always its own transaction (as row 47 already says for reactors). Without this, a workflow that answers a result-or-error could not have `on` handlers once row 54 applies.",
+  "extra": {
+   "Where it lands": "#6102"
+  },
+  "owner_quotes": [
+   "the command body is one transaction"
+  ],
+  "mentions_rows": [
+   47,
+   54
+  ],
+  "mentioned_by": [
+   "361",
+   "comment:7077254846",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "62",
+  "row": 62,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6913828333",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "The storage-type change merged today (a storage type is a name checked against the registry)",
+  "ruling_cell": "**Nothing to undo.** The owner's \"technical debt\" remark was about migration aids in general, not the registry check.",
+  "extra": {
+   "Where it lands": "\u2014"
+  },
+  "owner_quotes": [
+   "technical debt"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "63",
+  "row": 63,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6913828333",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Migration aids for language removals and renames",
+  "ruling_cell": "**None, for all of them.** All Loom code is in this repo: every removal or rename rewrites the models in the repo in the same change. No kept codemod, no compatibility diagnostics, no deprecation step. Generalises row 59; supersedes the older \"codemod plus hard cutover\" practice.",
+  "extra": {
+   "Where it lands": "all language removals"
+  },
+  "owner_quotes": [
+   "codemod plus hard cutover"
+  ],
+  "mentions_rows": [
+   59
+  ],
+  "mentioned_by": [
+   "71",
+   "86",
+   "96"
+  ]
+ },
+ {
+  "key": "64",
+  "row": 64,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6913828333",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Renaming the tool's own database tables under \"no tool name in generated output\"",
+  "ruling_cell": "**Clean break, no carry-over.** The new names apply; an existing database gets the tables dropped and recreated under `--allow-destructive`. No rename path for the tool's tables is built for this, so the table step of #5942 no longer waits on #5949 (which stays open as a general gap).",
+  "extra": {
+   "Where it lands": "#5942 step 2"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "65",
+  "row": 65,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6913828333",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Transaction scoping inside a workflow (e.g. calling a command handler as one step)",
+  "ruling_cell": "**Design it after the current workflow work lands** \u2014 a read-only design session once handler transactions, the state-row fix and the four backend slices have merged.",
+  "extra": {
+   "Where it lands": "follow-up to #6102"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "70"
+  ]
+ },
+ {
+  "key": "66",
+  "row": 66,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6915517344",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "A workflow started by an event with no sender named (`create(e: Event)` without `by`), which is a public POST anyone can forge",
+  "ruling_cell": "**Waits for the eventing rethink.** No exception to row 40.",
+  "extra": {
+   "Where it lands": "#5779, #4068"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   40
+  ],
+  "mentioned_by": [
+   "185"
+  ]
+ },
+ {
+  "key": "67",
+  "row": 67,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6915517344",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Outside calls (file, mail, HTTP) inside a transaction",
+  "ruling_cell": "**One rule: a hint, never an error.** The error in `transactional` workflows is dropped. Wherever a transaction is open \u2014 command handler, `transactional` workflow, `on` body \u2014 an effect call gets the informational hint; reads are never flagged.",
+  "extra": {
+   "Where it lands": "#6102, #6095"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "68",
+  "row": 68,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6915517344",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Which calls are effects for that hint",
+  "ruling_cell": "**An explicit read-or-effect flag per resource verb.** An API `post` and any non-GET call to another deployable are effects; GET is a read. The hint also fires in a query handler that makes an effect call.",
+  "extra": {
+   "Where it lands": "#6102"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "371"
+  ]
+ },
+ {
+  "key": "69",
+  "row": 69,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6915517344",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "A workflow creates a parent, then a loop saves children referencing it (four backends save the parent last and fail on the foreign key; Elixir saves it in place)",
+  "ruling_cell": "**Parents first.** A newly created aggregate is saved just before a loop that writes rows referencing it, as one shared plan fact.",
+  "extra": {
+   "Where it lands": "#4856 lane"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "70",
+  "row": 70,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6915618009",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Compensation (undoing earlier workflow steps when a later one fails)",
+  "ruling_cell": "Leaves the workflow-plan item's scope. It is designed **after** the transaction-scoping design (row 65), not together with it.",
+  "extra": {
+   "Where it lands": "follow-up to #6102; #4856 can close without it"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   65
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "71",
+  "row": 71,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6915618009",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "A user's name clashes with a name the generated code needs (e.g. a context `Repo`, an aggregate `Errors`, a value object `Money`)",
+  "ruling_cell": "**Refuse it.** Owner: \"It is normal that language has reserved keywords, so we can refuse and do not invent magic.\" No fallback renaming of generated names. *Coordinator's reading, to confirm when the lane sizes it:* the reserved names are refused at validation on every target alike (so a model stays portable across the matrix), and shipped models that use one are rewritten in place (row 63). The `Money` case (43 shipped models) is decided together with queue question O1 (Money as a built-in).",
+  "extra": {
+   "Where it lands": "symbol plan (#5289\u2013#5291, #5997); #5942"
+  },
+  "owner_quotes": [
+   "It is normal that language has reserved keywords, so we can refuse and do not invent magic."
+  ],
+  "mentions_rows": [
+   63
+  ],
+  "mentioned_by": [
+   "85",
+   "341",
+   "comment:7079047675"
+  ]
+ },
+ {
+  "key": "72",
+  "row": 72,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6915618009",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "The tool tables the running app creates itself (migration ledger, seed ledger, timer runs) under the clean-break rename",
+  "ruling_cell": "**Accept**: an existing database is recreated; no startup rename.",
+  "extra": {
+   "Where it lands": "#5942 step 2"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "73",
+  "row": 73,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6915618009",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Broker topology names, the event `source`, the locale storage key",
+  "ruling_cell": "They carry **the system's own name**.",
+  "extra": {
+   "Where it lands": "#5942"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "74",
+  "row": 74,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6919031193",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "The main behavioural CI job's 25-minute limit (runs at its cap in the merge queue)",
+  "ruling_cell": "**Raise it by the repo's budget rule**, as was done for the Elixir job. The workflow edit needs the owner's word in the editing session.",
+  "extra": {
+   "Where it lands": "CI budget issue #5889"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "75",
+  "row": 75,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6919031193",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Where the former `.loom/` contents go",
+  "ruling_cell": "**Accepted as proposed**: diagrams, the architecture model and the traceability reports to `docs/`; wire spec, AsyncAPI and message catalogues to `contracts/`; the source map (only with `--sourcemap`) to `debug/`; `ddd verify` output to `verification/` and provenance snapshots to `provenance/`, both beside the model; the frontend contract printed to stdout; translation sync records to `locales/.sync/`. `generate` reads none of it back.",
+  "extra": {
+   "Where it lands": "#5993 (PRs #6124, #6126 and the CLI-side homes)"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "76",
+  "row": 76,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6919031193",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "When an optional value object stored as columns counts as absent",
+  "ruling_cell": "**When all its required columns are empty** \u2014 one shared read rule on every backend and adapter, plus a tighter database check; a value object with no required field gets a hint.",
+  "extra": {
+   "Where it lands": "#5998, #5947 lane"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "77",
+  "row": 77,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6919031193",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "One `ui` rendered in more than one framework, under the single `web` platform",
+  "ruling_cell": "**Not decided \u2014 needs a design.** Owner: \"I would like to mix frameworks per deployable and then gather them. That makes multiframework valuable that we can decide on deployable/context level the perfect tool. Let's think how support that.\" The single-`web`-platform change stays parked on this.",
+  "extra": {
+   "Where it lands": "design issue (to be filed); #3895"
+  },
+  "owner_quotes": [
+   "I would like to mix frameworks per deployable and then gather them. That makes multiframework valuable that we can decide on deployable/context level the perfect tool. Let's think how support that."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "78"
+  ]
+ },
+ {
+  "key": "78",
+  "row": 78,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6920661236",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "One `ui` rendered in more than one framework, under the single `web` platform",
+  "ruling_cell": "**No. One `ui`, one framework.** `framework:` lives on the `ui` only (row 57 stands unamended); a web deployable does not override it. A UI wanted in two frameworks is declared as two `ui`s. Settles row 77.",
+  "extra": {
+   "Where it lands": "#3895"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   57,
+   77
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "79",
+  "row": 79,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6920661236",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "What a \"part\" is when several frontends are gathered into one application",
+  "ruling_cell": "**A whole `ui`.** The framework is chosen per `ui`; a deployable hosts whole UIs.",
+  "extra": {
+   "Where it lands": "#6132"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "80",
+  "row": 80,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6920661236",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Gathering at the \"linked\" level \u2014 one front door (a gateway deployable listing the web deployables it gathers), a path per part, one login and one menu across them, a full page load between parts; refused when the parts use different backends",
+  "ruling_cell": "**Build it, as its own item after the single `web` platform change lands**, gated by a booted fixture (log in once, move across two frameworks, one menu).",
+  "extra": {
+   "Where it lands": "new item from #6132"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "532",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "81",
+  "row": 81,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6920661236",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Several frameworks inside one page (host shell mounting other frameworks' components; micro-frontends)",
+  "ruling_cell": "**Not now.**",
+  "extra": {
+   "Where it lands": "\u2014"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "82",
+  "row": 82,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6921960118",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "A required form field left blank, across the six frontends",
+  "ruling_cell": "**Blank is a value; number fields start at 0.** The server decides what is invalid. Feliz and Flutter align with the four web frontends.",
+  "extra": {
+   "Where it lands": "Frontend Contract lane, after #5431"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "104"
+  ]
+ },
+ {
+  "key": "83",
+  "row": 83,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6921960118",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "How `{id}` in a route binds to a handler parameter",
+  "ruling_cell": "**A declared `id` parameter shadows the implicit entity id** inside that handler (ordinary scoping); the \"reserved `id` parameter\" refusal goes. With row 60, scaffolded routes use `{id}` and `getOrderById`.",
+  "extra": {
+   "Where it lands": "#4057"
+  },
+  "owner_quotes": [
+   "reserved `id` parameter"
+  ],
+  "mentions_rows": [
+   60
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "84",
+  "row": 84,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6921960118",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "An explicit `route` pointing at a declaration's built-in endpoint (e.g. `-> Ordering.Order.history`)",
+  "ruling_cell": "**Yes.** Scaffolded and derived routes become one implementation and cannot drift.",
+  "extra": {
+   "Where it lands": "#4053 / #4057 / #4058"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "101"
+  ]
+ },
+ {
+  "key": "85",
+  "row": 85,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6921960118",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "`Money` (the generator's helper vs. 43 shipped models declaring their own value object)",
+  "ruling_cell": "**`Money` is a built-in type**; user declarations are removed and the 43 models rewritten in place. Follows row 71 (clashing names are refused).",
+  "extra": {
+   "Where it lands": "#4135; symbol plan"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   71
+  ],
+  "mentioned_by": [
+   "341"
+  ]
+ },
+ {
+  "key": "86",
+  "row": 86,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6922107146",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "A backend deployable with no `serves:` clause",
+  "ruling_cell": "**`serves:` is required**; a backend deployable that does not say what it serves is an error (no implicit scaffold). Shipped models without it are rewritten in place (row 63). *To size before building:* how many shipped models lack it, and how a deployable that deliberately serves nothing (a worker) says so.",
+  "extra": {
+   "Where it lands": "#4053 / #4057"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   63
+  ],
+  "mentioned_by": [
+   "90"
+  ]
+ },
+ {
+  "key": "87",
+  "row": 87,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6922107146",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "The Node-only `prepare` endpoint (a dry run before an operation), which the React frontend calls on every backend",
+  "ruling_cell": "**Drop it**: the endpoint and the frontend's call.",
+  "extra": {
+   "Where it lands": "#4057"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "108"
+  ]
+ },
+ {
+  "key": "88",
+  "row": 88,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6922107146",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Three API scaffold macros (main routes, get-by-id reads, paged reads)",
+  "ruling_cell": "**One macro covers everything**; the two separate read macros are removed and models rewritten in place.",
+  "extra": {
+   "Where it lands": "#4057"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "89",
+  "row": 89,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6922107146",
+  "columns": [
+   "#",
+   "Topic",
+   "Ruling",
+   "Where it lands"
+  ],
+  "question_col": "Rounding of plain `decimal` arithmetic",
+  "ruling_cell": "**Half-to-even, the same as Money**, on every backend; the conformance rule that covers it is rewritten to say so.",
+  "extra": {
+   "Where it lands": "#4135"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "90",
+  "row": 90,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6923291483",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "`serves:` is required on every backend deployable in every model (confirms row 86 at the measured cost: 95 shipped + ~1,481 inline deployables rewritten in place, no migration aid). The implicit scaffolded API is removed; a scaffolded API is a named declaration \u2014 `api SalesApi with scaffoldApi from Sales { }` \u2014 that the deployable names. No deployable-side macro that creates an anonymous API.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   86
+  ],
+  "mentioned_by": [
+   "330"
+  ]
+ },
+ {
+  "key": "91",
+  "row": 91,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6923291483",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A backend deployable that serves nothing writes `serves: none` (lists here carry no brackets, so not `serves: []`).",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "330"
+  ]
+ },
+ {
+  "key": "92",
+  "row": 92,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6926292850",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Endpoints mount only from the APIs a deployable serves (today hosting a context mounts them). Approved in principle: decided once as a shared fact in `src/ir/plan/` with a census rule, every route kind following it (workflows, projections, history, paged reads, OpenAPI, clients, frontend contract, contract-record splice, urlStyle/httpStatus), proved by an output-unchanged corpus diff before the switch. A measured design note comes back to the owner before it is built.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "330",
+   "comment:7079047675",
+   "comment:7079048362"
+  ]
+ },
+ {
+  "key": "93",
+  "row": 93,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6926292850",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The default spelling of a whole-subdomain API is the plain `api SalesApi from Sales { }`, defined as shorthand for the completed scaffold macro, so `unfold` ejects real routes and nothing is derived out of sight.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "93#2",
+  "row": 93,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6926325391",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Replaces the earlier row 93.** No default or shorthand spelling for an API's surface: \"Loom is rather explicit + macros\". A whole-subdomain API is written with the macro \u2014 `api SalesApi with scaffoldApi(of: Sales) { }` \u2014 which expands to real routes that `unfold` ejects. The plain `api SalesApi from Sales { }` must not silently derive or stand in for the macro. Consequence: the planned \"`from S` is sugar for `scaffoldApi`\" step (#4058) is not built as sugar; models using the bare form are rewritten in place to the macro form (no migration aid, ruling 63).",
+  "extra": {},
+  "owner_quotes": [
+   "Loom is rather explicit + macros",
+   "`from S` is sugar for `scaffoldApi`"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "94",
+  "row": 94,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6927500270",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The `from <Subdomain>` clause on an `api` is removed. An API is scoped by its own routes; `scaffoldApi(of: Sales)` names the subdomain once; `urlStyle` and `httpStatus` apply to the API's own routes.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "95",
+  "row": 95,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6927500270",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Request and response records come only from `with scaffoldHandlers` on the context, or are written by hand. The implicit splice of records into hosted / `from`-covered contexts is removed. Two macros stay: `scaffoldHandlers` on the context, `scaffoldApi` on the API, with a diagnostic that names the context when the first is missing.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "96",
+  "row": 96,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6927500270",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The full in-place rewrite is accepted at its measured size (about 440 model files, about 1,340 test files): every bare API becomes the macro form, contexts gain `with scaffoldHandlers`, every backend gains `serves:`. One scheduled priority window after the macro covers the whole surface; other lanes held; the output-unchanged proof is measured in the branch and shown to the owner before the route-mounting switch. No migration aid (row 63).",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   63
+  ],
+  "mentioned_by": [
+   "150",
+   "220",
+   "363",
+   "386"
+  ]
+ },
+ {
+  "key": "97",
+  "row": 97,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6927500270",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A required reference picker (`X id`) with nothing selected blocks the submit on all six frontends (Angular aligned to the other five). Settles #6165.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "98",
+  "row": 98,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6927611908",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A workflow that declares both `create(e: X)` and `on(e: X)` for the same event is start-or-continue on every backend, state-based and event-sourced alike: `create` runs when no instance exists, `on` when one does, never both. One plan fact. (Decision queue E3; #4292.)",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "495",
+   "comment:6927625446",
+   "comment:7078389872",
+   "comment:7079048091"
+  ]
+ },
+ {
+  "key": "99",
+  "row": 99,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6927611908",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A durable channel that nothing consumes and no broker carries stays silent \u2014 no hint, no error. The unused outbox table is no longer created and the stale fixture text is corrected. (Decision queue E4.)",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:6927625446"
+  ]
+ },
+ {
+  "key": "100",
+  "row": 100,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6927936574",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The original architecture and language order of this plan stands. The eventing design stays the last language item; stateless reactors is the next language item after the API steps. The open event questions (sibling handlers when one fails, one event on two channels, a durable channel nothing consumes) wait for it; handler-isolation defects that contradict recorded decisions remain ordinary bugs (#5094, #5322). The next wide slot goes to the symbol plan; no lane outside the order goes ahead of an ordered item without the owner being told. A read-only review of the items reported done checks whether they are fully done and done the proper way; its findings are filed as issues.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "198",
+   "302",
+   "378"
+  ]
+ },
+ {
+  "key": "101",
+  "row": 101,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6928202522",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**No built-in endpoints other than host / health-check / infrastructure ones.** Replaces row 84 (a route targeting a declaration's built-in endpoint). Every domain endpoint \u2014 including an audited aggregate's history, permission probes, workflow instance reads, projection reads and base-type reads \u2014 is a route to a handler whose body is real `.ddd` source (written by hand or emitted by `scaffoldHandlers`). Hierarchical routes (`/orders/{id}/history`) are ordinary routes. Where the statement language cannot yet express such a read, the language gains the read; no endpoint keeps a backend-generated body.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   84
+  ],
+  "mentioned_by": [
+   "102",
+   "110",
+   "164",
+   "330",
+   "362",
+   "comment:7079048362"
+  ]
+ },
+ {
+  "key": "102",
+  "row": 102,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6928328007",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "History reads are ordinary query handlers generated by the macro: the declaration that owns the data contributes a named read (for an audited aggregate, a history read on its repository), `scaffoldHandlers` emits the query handler (`return Orders.history(id)` returning a paged record), and `scaffoldApi` emits the hierarchical route (`GET /orders/{id}/history`). `unfold` shows that source and the author may replace the handler. This is the pattern for row 101; the other kinds (permission probes, workflow instances, projection reads, base-type reads) follow it once the per-kind analysis is confirmed.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   101
+  ],
+  "mentioned_by": [
+   "110",
+   "434",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "103",
+  "row": 103,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6928501854",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The multi-backend test (all backends on one database and one cache) also runs when a single backend's read / persistence code changes; its trigger paths are widened. Settles #6180.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "104",
+  "row": 104,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6928501854",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A frontend's client-side check of the model's own rules runs on a blank field too, on all six frontends \u2014 a blank is a value (row 82), so the rule is evaluated on it and its message shown. Angular, Feliz and Flutter are aligned to React, Vue and Svelte; one shared decision. Settles #6164.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   82
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "105",
+  "row": 105,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6928501854",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The unassigned gaps from the done-items review (#6169) are fixed now by one narrow cleanup lane, as a train \u2014 not left for the later mixed lanes.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "106",
+  "row": 106,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6928582618",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The Helm single-replica guard (the chart refuses more than one replica with an in-memory cache) is review-tier: the text-level check stands and the decision record says so; no booted `helm template` test. Settles the open part of #6188.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "107",
+  "row": 107,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6929748747",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The Elixir fix that makes a non-transactional workflow write a created row at the plan's save point (like the other four backends) lands as built (#6193). The underlying question \u2014 WHERE a non-transactional workflow writes \u2014 is not settled and is \"to think about later\": it becomes the first item of the workflow transaction-scoping design (#6185). Options on record: (A) write where written; (B) unit of work \u2014 the body works in memory and writes once at its exit, with no hidden exceptions; (C) explicit save points. Today's mix (exit, except when a later statement reads the row, before a child-writing loop, or inside a loop/branch) is the thing to resolve, together with making the write/commit points visible (row 53).",
+  "extra": {},
+  "owner_quotes": [
+   "to think about later"
+  ],
+  "mentions_rows": [
+   53
+  ],
+  "mentioned_by": [
+   "114"
+  ]
+ },
+ {
+  "key": "108",
+  "row": 108,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6929841506",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "`GET /<aggs>/prepare` is dropped, confirmed with its real behaviour known: it returns server-sourced create defaults (`now()`, `currentUser.*`), served by Node only and used by the React packs to pre-fill the create form. Every backend already applies those defaults on create, so removal is cosmetic (Node + React stops pre-filling, like every other target). Pre-filled defaults, if wanted, are a separate feature for all six frontends. Confirms row 87.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   87
+  ],
+  "mentioned_by": [
+   "391",
+   "533",
+   "comment:7078389872",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "109",
+  "row": 109,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6929841506",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The history query handler is named `get<Agg>History` (e.g. `getOrderHistory`), consistent with `get<Agg>ById` (row 60). The published operationId changes from `history<Agg>` once; no migration aid.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   60
+  ],
+  "mentioned_by": [
+   "156"
+  ]
+ },
+ {
+  "key": "110",
+  "row": 110,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6930465465",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The history pattern (row 102) applies to the other kinds: the declaration that owns the data contributes the read, `scaffoldHandlers` emits the handler, `scaffoldApi` the route. Permission probe \u2192 an expression over the operation's gate (`can o.ship()`); workflow instances \u2192 `W.instances()` / `W.instance(key)`; projection reads \u2192 `P.all()` / `P.get(key)`; reads across a base type \u2192 a read-only repository on the base; the plain list \u2192 zero-argument `Repo.all()`. No built-in endpoints (row 101).",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   101,
+   102
+  ],
+  "mentioned_by": [
+   "299",
+   "329",
+   "362",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "111",
+  "row": 111,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6930465465",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The permission-probe handler is named `can<Op><Agg>` (e.g. `canShipOrder`); the backends' `can_<op><Agg>` operationId is aligned to it, once, no migration aid. Settles #6206.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "156",
+   "329",
+   "497"
+  ]
+ },
+ {
+  "key": "112",
+  "row": 112,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6930465465",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Starting a workflow from the API: the route targets the workflow's own `create` (its body is the author's source), not a wrapping command handler with a `start` statement. Whether a single-transaction handler may start a workflow at all is a question for the transaction-scope design (#6185).",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "117",
+   "142"
+  ]
+ },
+ {
+  "key": "113",
+  "row": 113,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6930465465",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The live-events stream (`/realtime/events`, owned by a broadcast channel) and the file routes (`/files`, owned by an objectStore resource) stay as they are for now, as two named exceptions tied to their owning declarations. The stream is decided in the eventing design, the file routes in the resources plan.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "165"
+  ]
+ },
+ {
+  "key": "114",
+  "row": 114,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6931490650",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Answers row 107.** A workflow WITHOUT `transactional` is a unit of work: its body works in memory and writes once, at its end, in ONE short transaction. A failure anywhere keeps nothing. There are no hidden early writes \u2014 the loop, branch, parent-first and in-place save points go. `transactional` additionally holds the transaction from the first read (protected reads, isolation level). Committing as the body goes becomes an explicit scope (the design's next question).",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   107
+  ],
+  "mentioned_by": [
+   "123",
+   "126",
+   "136",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "115",
+  "row": 115,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6931541242",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A scope inside a workflow is a command handler called as a step: `run Handler(args)`. In a workflow without `transactional` the step commits on its own, at that line. A step cannot take the id of a row still in memory (refused). A failed step fails the workflow and the earlier steps stay committed \u2014 that is where compensation will attach.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "123",
+   "125",
+   "128"
+  ]
+ },
+ {
+  "key": "116",
+  "row": 116,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6931541242",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Inside a `transactional` workflow a step joins the one transaction.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "123"
+  ]
+ },
+ {
+  "key": "117",
+  "row": 117,
+  "date": "2026-11-16",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-6931541242",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Answers row 112's open question and #6203.** A command handler, an `on` reaction or a workflow starts a workflow only by emitting an event that the workflow's event-started `create` reacts to, after the caller commits. A direct `W.create(\u2026)` from such a body gets a catalogued refusal that names that route.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   112
+  ],
+  "mentioned_by": [
+   "123",
+   "416",
+   "comment:7078389872"
+  ]
+ }
+]

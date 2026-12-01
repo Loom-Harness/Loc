@@ -1,0 +1,453 @@
+# Rulings as they stand (rows 1–555), by topic — APPROVED after restoring (row 415)
+
+Current to row 555 (2026-11-29). Open with the owner: see the top of the merged plan (#5438 comment 7078917621).
+
+Row 408 asks for one digest that a lane can read instead of the log. How to read it:
+- Each line gives the row number and the ruling in the log's own words, shortened only by cutting, never by restating.
+- ~~Struck~~ rows are superseded; the arrow names the row that replaced them. Rows marked "narrowed" or "amended" still hold, with the change noted.
+- Ruled spellings are quoted exactly.
+- ⚠ marks a row I cannot reconcile with another. Those are listed at the end; they are for the owner, not decided here.
+- Where this digest and the log differ, **the log wins**.
+- Rows 1–13 are in the plan update (#5438 comment 6894632554). The rest are in the "Rulings log" comments on #5438.
+
+## 1. Process, lanes and the plan
+- 1 ~~Lane cap six~~ → 22; 36.
+- 2 Sweep fixes land before new lanes.
+- 3 Every census a session touches ends at zero or named standing waivers with a pinned ceiling.
+- 4 Package split (#5432–#5434) deferred until an outside consumer exists.
+- 5 #5743 runs with #4856; #5742 runs after #4860 and #5942.
+- 6 ~~Context-first backends (#5377) after #4051 and #5249~~ → 208, 218 (#5377 narrowed, #5249 superseded).
+- 7 One read-only audit of #4862–#4865 first. 24: #4862 and #4864 after #4856; #4865 after #3457, #4856/#5743 and #5742.
+- 8 Composable Loom parked behind #4068 and #4051.
+- 9, 21, 256 `filter write` (#5245) is a data-level filter, held with #4861.
+- 12 #4856 is judged by code structure, not line counts.
+- 13 #4089 closed.
+- 22 Lane cap six until the inbox train, then eight; at most two lanes per area.
+- 23 Shared ledger files are fixed at once: per-fixture facts live with the fixture.
+- 25, 49 The ratchet drain comes after the architecture work and covers every debt-only pinned number.
+- 27, 28 Behaviour rulings end in hard deterministic gates where possible. Three tiers: gate / review / not built yet; only "not built yet" must shrink.
+- 29 The wide target matrix is deliberate. Do not propose dropping or tiering targets.
+- 33 Regeneration: "no serious per-language work, keep it obvious, no magic". Proposals state cheap / per-language / unmeasured.
+- 36 Limit WIDE lanes: no new wide lane until one finishes. One priority train at a time. Wide work lands as a plan-only PR, then one backend per PR.
+- 40 No separate security lane; security issues wait for their plan items.
+- 50 After the drain: mixed lanes by area — silent wrong behaviour first, then gaps.
+- 59, 63 No migration aids for any removal or rename. Every model in the repo is rewritten in the same change.
+- 100 The original architecture and language order stands. Eventing is the last language item. → amended by 378 (insertion order).
+- 105 Gaps from the done-items review are fixed by one narrow cleanup train.
+- 257 Nothing from the identity design jumps the queue.
+- 385 The build plan is APPROVED as to order and wave contents. Waves are released one at a time; the owner re-confirms at each boundary; durations are not approved.
+- 386 TWO source rewrite windows: one after the command-model grammar, one after the remaining grammar. Reverses the one-window part of ~~96, 220, 363~~. 363's other half stands: expectation changes ride their runtime piece.
+- 466 (section D) The owner: "All Loom code is int that repo. Do whatever push loom development further faster" — applied: the two windows of 386 stay; re-judged on the same criterion at the window-1 boundary.
+- 408 One merged plan + this digest. A fresh coordinator takes over before wave 1.
+- 409 Wave 1 is RELEASED. Its lanes are started by the fresh coordinator after you approve the merged plan and this digest. The wide workflow lane also waits for wave 0's `id`-field work and command-bus step 2.
+- 414 The merged plan is approved after its fixes; Q1–Q11 (now Q1–Q13), section C and section D are not decided by it.
+- 415 This digest is approved after restoring cut conditions. Every lane brief also names the full log rows for its own piece; the log wins. Stated risk, accepted: an unchecked row may still have a cut.
+- 418 Q1: close #4860 into wave 5; its uncovered points (the CloudEvents envelope fields, consumer dedupe keys) and its three attached bugs are first written onto the wave-5 plan-facts issue as acceptance lines, "so nothing is dropped".
+- 419 Q2: #4859 split three ways — scope rules to the wave-2 row-scope piece, fold-delivery rules to wave 5, the rest (rebuild/replay, value-object fields, paged folded lists and the like) stays on #4859 after wave 5. "Each rule is built where its plan fact is built."
+- 420 Q3: #4861's remainder (backends read the gate order + a census, mask points, claim mapping, the 401/403/404 status table) is one explicit wide piece in wave 2, "a behaviour change per backend, not a refactor". `filter write` stays held. Accepted cost: wave 2 grows by one wide piece.
+- 421 Q4: the four resource decisions I1–I4 are ruled now, before wave 2; wave 2 builds only what it needs, the rest stays with #4865 after wave 5.
+- 449 I2: a resource call answers absent ONLY on not-found; any other failure is an error answered 502 `upstream-failed`. One 10 s timeout. Automatic retries are off, except the SDK's own on repeat-safe object-store calls (get/put one key, delete, list) — never an API POST, a queue send or mail. Wave 2 builds only the not-found-vs-error split.
+- 450 I3: a resource call path is appended to the base path with exactly one `/`; an absolute-URL call path is refused.
+- 451 I4: an empty value means unset for every resource variable; one helper and a census.
+- 452 I1: put / queue / API bodies are always JSON, and get decodes JSON, on all five backends, from one shared place with a check; raw bytes stay a separate, explicit path.
+- 422 Q5: #3592 → #4028, #3593, #4120 run from wave 2, sequenced, each its own lane where its files are free: the combination rules beside the pairwise promise cover, the tenant-scope part of #3593 after the row-scope fact. Accepted cost: more lanes at once on a saturated CI pool.
+- 423 Q6: #3405 parked under row 4, off the plan's active list.
+- 424 Q7: #5401 and the frontend half of #5389 in wave 2 right after API-shaped pages; the backend file-splitting half of #5389 rides wave 4's layout by context. Accepted cost: the wave-2 frontends lane grows from five pieces to six.
+- 425 Q8: the playground draft PRs #5848, #5676 are closed with a note; branches and issues stay for the mixed lanes after wave 6. "The playground is not part of the mission." Accepted downside: the larger one will need a rebase.
+- 426 Q9: clock control in tests lands in wave 5 with eventing and `cron:`, as one plan fact. Accepted downside: time-based domain rules stay untestable until wave 5.
+- 427 Q10: G3, H2, V2, V3, W1, W2, W4 are ruled as one batch before wave 2, "two dialogs at most".
+- 501 Cross-context reads, the owner: "It's kind of nov 11 design, but the expressions are contributed by multiple context and can be gathered and compiled and run on single DB if they are declared on single DB". In DIRECTION the 11 Nov design (#5249) holds; 203/207/218 are no longer absolute refusals. NOT ruled (design owed): the source form of a contributed expression; what the reader writes; subdomain as a visibility level; `readers: own|module`; the not-one-database cases; how the producer's gate, row rules and masks apply in the gathered query. The #6250 part removing today's cross-context projection code stays HELD; #5249 reopened.
+- 502 "Contributed expressions" (501) was an IMPLEMENTATION picture (composable C# query expressions), not language surface: the reader writes the projection `from` / `join`; the compiler composes each context's part (read shape, row rules, masks).
+- 503 Same source when not on one database, compiled differently: one storage → one SQL join; one deployable, two storages → two queries and a merge (today's behaviour); two deployables → a batched API read (refused with a clear message until built).
+- 504 The 11 Nov TWO LEVELS and `readers: own | module`: only contexts of the same subdomain may join; other subdomains never join in the database (only events / API); `readers: own` on the context's resource opts out. Reverses 207 for reads.
+- 505 Across deployables the API path, even on one shared database (narrows #5249's P2 cell).
+- 506 The owner: "It seems that the ruling from 11 was mostly good but was sperseded by something too fast and great idea has been lost." Working rule since: anything replacing an earlier agreed design is put to the owner as its own question, quoting what would be lost; an audit of everything the closed designs superseded is running separately.
+- 507 A sibling in the same subdomain reads exactly the fields of the producer aggregate's declared `response <Agg>Response` record, masks applied, no marking; `readers: own` opts out. (Its `published` sentence is WITHDRAWN by 509; the rest stands.) 192 and 315 ("an id opens nothing") no longer hold for siblings; their no-FK half stands. 208's import rule needs a same-subdomain read exception or a read-mapping unit. → its FIELD part ("exactly the fields of `CustomerResponse`") is REPLACED by 517: a sibling reads EVERY field; masks, row rules and tenant scope apply.
+- 508 The owner: "I can't remember "published" to be part of contexts and dbs. Only events. Maybe I bulk accepted some designs then :/ answer need to re-review". Rows 187, 188, 189, 201, 369 and 507's `published` sentence are UNDER RE-REVIEW; 158 (`published event`) stands. An audit reads how they were asked.
+- 509 `published` covers EVENTS ONLY ("Events only"): value objects, enums and records stay usable by other contexts with no word, as on main. 187 replaced, 188 withdrawn, 507's `published` sentence withdrawn. Audit: on 17 Nov the kinds list of 188 was logged without being put back to the owner.
+- 510 "Yes, always `Context.Name`": 189 confirmed; the 48-reference rewrite stays in window 2.
+- 511 No database view: the reader's generated SQL joins the producer's table through the one table-name helper.
+- 512 A caller the producer's read gate refuses gets the reader's rows with the joined fields EMPTY (null), as for a row it may not see.
+- 513 ~~Sums and `group by` limited to response-record fields~~ → falls away with 517.
+- 514, 516 Not ruled (the owner asked why a response-record field list is needed); settled by 517.
+- 515 The two-storage case goes through a GENERATED READ PORT on the producer (11 Nov "in-process read port"; EF: a read-only context interface; each target its idiom), with the producer's scope and masks applied inside it; the reader calls it and merges. The model is the same in every case.
+- 517 A sibling (same subdomain) reads EVERY FIELD of the aggregate, "masks applied": the producer's masks, row rules and tenant scope apply inside the join; `readers: own` closes the whole context to siblings; no declaration needed. Downside accepted: one internal field cannot be hidden from siblings without a mask or closing the context. Replaces 507's field part.
+- Follow the rulings (not asked): one refusal code `loom.projection-foreign-source` with slugs; `readers:` on the state resource; no payload check on `published event` (follows 509).
+- 518 "Checked wherever reachable; strict model refuses the rest": REVERSES 315 and 432 (the 11 Nov #5241 and 13 Nov #5223 rulings stand). In wave 2 the existing same-database check stays; the read-port check lands with the read port in wave 4; until then a different-storage target is refused under a strict model, as on main.
+- 519 Import rule: only what the model names with `Context.Name`, plus the sibling's read port.
+- 520 Placement (filed as #6550–#6554, sub-issues of #4051; design #5249 comment 7087143731): wave 2 — plan facts + census and the producer's gate / row rules / masks applied on today's in-memory merge (#6550), `readers:` + the other-subdomain refusal (#6553); wave 4 with layout — one SQL join (#6551) + the generated read port (#6552); wave 5 — the batched API read (#6554; refused until then).
+- 522 Split law confirmed knowingly over D-SHARING's OR law.
+- 523 The caller copy is `{id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy}` (amends 238).
+- ~~524 Kafka (any broker) listener starts "from now" (214) AND a replay operations route is designed before this ships.~~ → REVERSED by 531.
+- 525 287 stands, plus a scaffold-once `renovate.json` in generated projects.
+- 526 Generated-import census rule: inside a context, `domain` imports nothing from `db` / `http` / `handlers` (with 208/519).
+- 527 Row 211 confirmed: own events are delivered locally at commit.
+- 528 Cross-tenant event delivery (11 Nov channel clause `tenant: target` on #5240 vs `as tenant o { … }`) — NOT RULED; the owner is thinking. Neither is confirmed for #5240.
+- 529 Migration history per context — NOT RULED; the owner: "Think what would be the best. If context changes together or is moved together then it would make sense to have also separate migration history".
+- 530 → settled by 534.
+- 531 Kafka: a new listener starts at the EARLIEST offset, as today; NO replay route (reverses 524 and 214 for Kafka). Accepted risk: a brand-new listener that sends commands reacts to old events on its first deploy.
+- 532 387/411 confirmed over row 80: one front door over different backends; the gateway owns the session.
+- 533 "Build pre-fill instead": a create form shows a server-filled default (`now()`, `currentUser.*`), editable, on all six frontends (#6208); reverses 391 (and lifts 108's "not now"). Accepted: the shown value can differ from the one at save time.
+- 534 "Yes, a share always shows the row": read = Base ∧ ((Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ CrossTenantRules)) ∧ ¬Deny. The write law takes the same shape (539).
+- 535 Migration history per context in the context's own schema, every backend, plus a per-deployable platform chain for shared runtime tables; wave 4 with #5380.
+- 536 A new listener starts at the EARLIEST — every listener, every broker incl. Redis Streams (completes 531; replaces E33 / 214).
+- 537, 538 Pre-fill built now in wave 1 by the forms lane (#6208 with #6397); an unchanged pre-filled value is sent and stored as shown; P-UI-7: "a server-filled, client-writable default is shown pre-filled, editable, and stored as shown if unchanged".
+- 539 The write law has the same shape: write = Base ∧ ((Reach_w ∧ Floor) ∨ WriteShares ∨ (Reach_w ∧ CrossTenantWriteRules)) ∧ ¬DenyWrite.
+- 540 No backlog on the in-process path, as today: 536 (earliest) applies to brokers only.
+- 541 `can o.op()` may omit an argument no gate of the operation reads; omitting one a gate reads is a compile error naming it (the exact partial-argument rule is not asked).
+- 542 An operation whose gate READS a parameter gets no scaffolded `can<Op><Agg>` query; its button stays enabled and the submit answers 403/409 with the reason (a behaviour change: today the built-in check answers "not allowed" and the button is always disabled). #6227.
+- ~~543 A page no checked page reference links to is a COMPILE ERROR (`loom.page-unlinked`) unless the page says it is deliberately unlinked; the opt-out's spelling is not ruled.~~ → REVERSED by 549: an unlinked page is a WARNING only (`loom.page-unlinked`), no mark.
+- 544 The four rev-4 items were asked separately (545–548).
+- 545 Typed, checked page references `Area.Page(args…)` for `NavLink`, `Anchor to:` and navigation; existing string links are rewritten.
+- 546 `frame: extern from "…"` — a hand-written frame, scaffolded once, typed inputs (routed page, session, locale, path).
+- 547 `loom.frame-local-state`: local state in a frame region is an error; use a `store` or a component.
+- 548 New `Dropdown` primitive (all seven targets, every design pack); brand and sign-out are plain scaffold-written markup.
+- 549 An unlinked page is a WARNING only, no opt-out mark (reverses 543; the owner: "Maybe we should just ignore [unlinked] Pages and show warning/hint").
+- 550 No `SignOut {}` primitive: plain `Action { "Sign out", Session.signOut }`; `Session.signOut` is a small built-in while providers are deferred (settles 492 vs 548).
+- 551 `Dropdown` lands in wave 2 with #6400 and the design-pack piece #6404.
+- 552 The unit of work (#6220–#6222) is built in WAVE 3, after the first rewrite window.
+- 553 The authorization-facts lane (#6360) starts NOW (row 410's stagger lifted).
+- 554 Wave 2 starts for its FRONTEND pieces only (shell / frames #6400, design packs with `Dropdown` #6404, parity gate #6401); its language and backend pieces wait until the workflow lane's `send` / `step` work is merged.
+- 555 (#6591) Two handlers for one record are always an error; a record with no handler is allowed (a pure contract); sending a record with no handler stays an error.
+- 439 wording: `Apps {}` goes "in a frame region", not "in a `layout`".
+- 500 No table-search override yet (the follow-up to 493 is not built).
+- 499 ONE status list: the "Language surface — final list" in the merged plan on #5438 is THE source and is kept current with every row; `docs/` stays status-free; PR #6538's map may enter `docs/` only without status columns or issue numbers.
+- 497 The scaffolded permission query returns a declared record `response CanResult { allowed: bool }`; the wire is unchanged.
+- 493 (V3, client tables) A table's search box searches EVERY field of the row on all six frontends (the owner: "Every field, but maybe that could be configured somehow (overwritten) on search component if needed?"); an override is wanted, its spelling NOT ruled.
+- 494 (V3, server-paged tables) Nothing is built; the refusal `loom.table-filter-server-paged` stays; a macro may come later.
+- 496 The 24 clean closes from the sweep re-check are closed with evidence.
+- 447 Q13: close #3590 after mapping its open parts onto the waves; #3607 stays as a structural piece in the drain after wave 6.
+- 448 W1–W2: `crossTenant` keeps its four uses (aggregate stance, admin rung, anchored row rule, event modifier), each defined once in the tenancy/auth docs. "Probe" means only the promise probe; the permission query `can…` and reference admission become "permission query" and "admission check" in docs, diagnostics and comments. No `.ddd` change.
+- 428 Q11: #6241 (the Java projection join loading a whole table) is fixed in wave 2 with #6375; no separate lane.
+- 429 Q12: #6350, #6355, #6356, #6357 are a narrow lane now, in wave 1, starting with #6350. Accepted cost: one more lane on a saturated CI pool; proof is a byte-identical corpus diff plus the wrong-value fixtures.
+- 456 (V2) `==` between two lists compares element by element, in order (null-safe); built in the expression lane after #6356.
+- 457 Value-object `==` compares by value, absence-safe: both absent are equal, one absent is unequal (#6464, with #6356).
+- 438 Sessions and agents run on Sonnet or Opus only; Opus may spawn Sonnet sub-agents (`model: "sonnet"`) for mechanical work and coordinate them; token saving is expected.
+- 410 A stagger is allowed in wave 1: the authorization-facts piece may start once the workflow lane's plan-only PRs are in; the coordinator sequences their handler-emitter PRs.
+
+## 2. Generated output, names and regeneration
+- 11, 16 No tool name in generated output. Tables take a `_` prefix; types by role through the symbol plan; CSS `app-` prefix; Java package from the system name; `.loom/` stays → 17/75 (gone).
+- 64, 72 Clean break for the tool's tables: an existing database is recreated under `--allow-destructive`.
+- 73 Broker topology names, the event `source` and the locale storage key carry the system's own name.
+- 300 The .NET console formatter is named `json-envelope`.
+- 71 ~~Refuse any user name that clashes~~ → narrowed by 341: one curated table (Repo, Errors, Page, Request, Promise, Record, String, Object, Error, Enum, List, Symbol, Instant …; `Money` when built in). Ambient platform names are NOT refused.
+- 412 "Shrink the reserved-names table before it lands: fix the Java emitter first." The table as built is 289 names, 237 from Java's on-demand imports. "Generated Java stops using wildcard imports and imports only what it uses (or fully qualifies), as .NET already aliases, so users are not refused names such as `Entity`, `Table`, `Query` or `Sort` because of how one backend spells its imports. Row 341 stands: only names generated code binds, one table for all targets."
+- 413 "`aggregate User` stays legal; the Node emitter is fixed." The duplicate `User` in the generated Node repository ports is an emitter bug, fixed there; "until then `User` is admitted with a pinned, expiring waiver in the table. The supported shape where the principal takes the aggregate's type is kept."
+- 17 ~~Hatch ledger beside the `.ddd`~~ → 30: "no record of scaffolded hatches — a hatch is present iff its file exists". `generate` refuses while one is missing.
+- 30 `.loomignore` stays. `generate` leaves files it did not emit; removal is `--prune`.
+- 31, 32 Regeneration journey: generated commits found by a trailer; `generate --merge` is a plain git merge. Minimal first version.
+- 75 `.loom/` contents go to `docs/`, `contracts/`, `debug/`, `verification/`, `provenance/`, stdout and `locales/.sync/`. `generate` reads none of it back.
+
+## 3. Values, types and the standard library
+- 15 Value objects are columns on every backend; one schema; jsonb only where the model asks.
+- 43 Loading trusts the store: value-object and part invariants are not re-run at load.
+- 76 An optional column-stored value object is absent when all its required columns are empty.
+- 44 `<arrayParam>.contains(col)` is queryable (`IN` / `= ANY`).
+- 85 `Money` is a built-in type; user declarations are removed (43 models). Waits for its language slot (341).
+- 89 Plain `decimal` rounds half-to-even, like Money.
+- 152 `AuditEntry` is a reserved built-in type name ("like `File` and `Money`") → 435: built-in type names (`File`, `AuditEntry`, `Money`, `bytes`, `ParseError`, `EventMeta`) are reserved by the language itself, as keywords of the type rule, separately from row 341's table; a user declaration with one is refused on every target. 152's `AuditEntry[]` result → amended by 434: history returns `paged AuditEntry`.
+- 169 `this.name.contains(q)` is allowed in queries and is case-sensitive; `toLower()` is queryable.
+- 170 `date.addDays(n)`; `date + duration` stays refused.
+- 171 `toDays()` / `toHours()` / `toMinutes()` cut toward zero.
+- 172 Negated or inequality filters on optional columns follow the in-memory answer (null-safe SQL). Narrowed by 312 inside authorization predicates.
+- 173 One sort order: stable; text by code point (`COLLATE "C"`); enums alphabetical; empty last ascending.
+- 174 `addMonths`, `addYears`, `startOfMonth`, `endOfMonth`, `monthsUntil`; Jan 31 + 1 month = Feb 28/29.
+- 175 (corrected) `toInt()`, `toDecimal()`, `toDate()` return an error-aware result that must be matched. 306–308: `ParseError { input, expected, reason }`; `reason`: empty, malformed, outOfRange; `expected`: int, long, decimal, date; a model's own `error ParseError` is refused.
+- 178 `padStart(n, ch)`, `padEnd(n, ch)`, `.format("yyyyMMdd")`, `.format(places)`. Translation format codes in domain code are refused.
+- 291, 377 `bytes`: Postgres `bytea`, base64 on the wire, equality and `.length` only; a stored field must declare a maximum size, "else refused with a pointer to `File`"; phased: records and route binding first, storage second. 377: the maximum-size rule applies "EVERYWHERE it persists — stored fields, outbox rows and run payloads" (the owner's choice, against the session's recommendation). ~~436: the maximum is a `check` on the field — "`payload: bytes check payload.length <= 65536`"~~ → amended by 483: a required parameter on the type, `payload: bytes(max: 65536)`; a stored `bytes` field without one is refused; the HTTP edge enforces the bound record's limits; general request-size limits stay deferred.
+
+## 4. API surface and routes
+- 57, 58, 59 One `web` platform; `framework:` stays on the `ui`; diagrams print `web`.
+- 60, 83 Scaffolded routes use `{id}` and `getOrderById`. A declared `id` parameter shadows the implicit id.
+- 84 ~~An explicit route to a built-in endpoint~~ → 101.
+- 86, 90, 91 `serves:` is required on every backend deployable; a deployable that serves nothing writes `serves: none`.
+- 87, 108 `GET /<aggs>/prepare` is dropped.
+- 88 One API scaffold macro covers everything.
+- 92 Endpoints mount only from the APIs a deployable serves, decided once as a plan fact. Built as a switch on the entry-surface plan (#6359), after the output-unchanged proof.
+- 93 ~~`api X from S` as shorthand~~ → replaced: "`api SalesApi with scaffoldApi(of: Sales) { }`"; the bare form must not derive.
+- 94, 95 The `from <Subdomain>` clause is removed. Records come only from `with scaffoldHandlers` or by hand.
+- 96 The full in-place rewrite at its measured size → windows per 386.
+- 101 "No built-in endpoints other than host / health-check / infrastructure ones."
+- 102, 109, 110, 111 Reads come from the owning declaration, emitted by `scaffoldHandlers` and routed by `scaffoldApi`: `Orders.history(id)` / `getOrderHistory`; `can o.ship()` / `canShipOrder`; `W.instances()` / `W.instance(key)`; `P.all()` / `P.get(key)`. → 434: every list read is paged — history returns `paged AuditEntry`; `W.instances()` and `P.all()` only in a handler whose return is `paged`, like `Repo.all()` (299). Accepted downside: the history answer changes shape (clients and `Timeline` updated in the same change).
+- 110 (list read) → narrowed by 299: zero-argument `Repo.all()` only in a handler whose return is `paged`, lowered onto each backend's existing paged list query; "nothing is loaded unbounded; no grammar change. An unpaged `all()` in any other body stays refused."
+- 112 ~~Start a workflow via its `create`~~ → 142.
+- 113 `/realtime/events` and `/files` are named exceptions → the stream ruled by 177; `/files` by 327.
+- 141 Queries mirror commands: a `query` record and `queryHandler Name(q: <Query>)`.
+- 145 `id` is allowed as a record field name.
+- 146 One verb: "`route POST "/orders/{id}/ship" send Ordering.ShipOrder`". Path, body and query string bind to fields by name.
+- 156 The record name is the operation (`ShipOrder`, `GetOrderById`, `CanShipOrder` …). The handler is `<Record>Handler`; the operationId is the record name lower-first.
+- 352 The webhook binding is part of the route grammar now: "`route … send X { payload: raw body, signature: header "…" }`".
+- 353 `requires true` admits an anonymous caller on an `auth: required` deployable. This is a behaviour change: per-route allowlist (#6377).
+- 361 A workflow's input and start gate are checked BEFORE the 202 (400 / 403 / 422 to the form message).
+- 362 The run read is a scaffolded `Get<Wf>Run`. A start route whose API does not route it is refused. → wave 6; its subject is the instance (445); its spelling is open (S6).
+- 465 (S6+S7) The run read is `W.instance(id)` (the instance with its steps and runs nested); the page primitive is `InstanceView`. "Run read" / "run page" in 342–345 and 362 are read as this.
+- 369 `published` is context-to-context only. An API routes any record of a context it serves, using only wire-carriable types. (Remains true; says nothing new after 509.)
+- 376 A raw body is `application/octet-stream`.
+- 379 The ui scaffold names its API: `scaffold(api: X)`, with an IR check.
+- 393 The scaffolded create record carries all fields, defaulted ones optional: pre-filled when the client can evaluate the default, else "set when saved". "The author narrows the record by hand after unfold." → amended by 431: "all" means every client-writable field; managed, internal, token, derived and capability-stamped fields (audit stamps, tenant id) stay out.
+- 405 A start answers 200/201 with `create`'s result until wave 6. From wave 6 it answers 202 with the `Location` of the instance read, and `create`'s result in the body if declared. `send StartX` binds `create`'s result, else the instance id. Accepted downside: workflow forms and clients change once more in wave 6.
+- 454 (S15) When `create` returns nothing, a start binds `<Workflow> id`.
+
+## 5. Transactions, commands and workflows
+- 38 ~~Not decided~~ → 51.
+- 47 Every starter and `on` body runs in a transaction on every backend.
+- 48 ~~Workflows non-transactional by default~~ → 114, 126.
+- 51 "A command handler is one transaction on every backend." 364: handlers read INSIDE their transaction; 264's "reads outside" is corrected.
+- 52, 67, 121 Outside calls inside a transaction are allowed, with a hint, never an error. `loom.effect-in-transaction` = "an effect before the commit".
+- 53, 54, 123 ~~Per-save commits; `transactional` the only way; a commit-points view~~ → 114, 126; the view is declined (123).
+- 55 ~~No row after partial failure~~ → restated by 368: "the run row is not the workflow's state row".
+- 56, 68 The hint names an effect per resource verb (an API `post` and any non-GET call are effects). → amended by 371: an effect in a QUERY HANDLER is an ERROR, for resource verbs and ports alike (amends 67–68; 289). A port `effect` inside a WORKFLOW is an outside-call step (226).
+- 61 `transactional` is allowed on a workflow with `on` handlers; each `on` is its own transaction.
+- 65, 70 Transaction scoping, then compensation, as separate designs (both done).
+- 69 Parents first → kept as "write order inside one commit" (114).
+- 98 `create(e: X)` + `on(e: X)` = start-or-continue.
+- 107 ~~Elixir save-point fix; where non-transactional workflows write~~ → 114.
+- 114 A workflow without `transactional` is a unit of work: one write at its end. Narrowed by 136 to its own state row and emit outbox.
+- 115, 116, 125 ~~`run Handler(args)`; named step semantics~~ → 128, 137. Named `step <name> { … }` blocks stay.
+- 117 A handler, reaction or workflow starts a workflow only by emitting an event → amended by 416: "a workflow may start another by sending its start command (same database: `create` runs at once and returns its result); command handlers still start one only by event." Stated downside, accepted: two ways for a workflow to start another.
+- 118 An isolation level on every body that holds a transaction: `transactional(<level>)`, `isolation(<level>)`.
+- 119 No automatic retry of a refused serializable commit → 375: "no retry inside a request"; continued runs retry (224).
+- 120 Row-version checks only; no locks.
+- 122, 134, 139, 143, 148 → final form: 148 + 149 + 351. Same database: runs now, joins or commits alone, has a result. Another database or deployable: outbox, runs once later. Inside a one-transaction scope (a step block, a `transactional` workflow), a send that cannot join is a COMPILE ERROR (149).
+- 124, 127 A step followed by anything that can fail needs `undo { … }` or `final`.
+- 126 The keyword stays `transactional`: it holds the transaction from the first read.
+- 128, 129 A workflow SENDS a command: "`send <Command> { … }`". Records are declared: "`command ArchiveItem { … }` + `commandHandler Archive(cmd: ArchiveItem)`".
+- 130, 153, 155 A statically typed command bus; .NET uses Mediator; one plan fact `commandHandlerFor(record)`. → 309: a GENERATED handler keeps its backend's idiomatic shape; `(record, ctx)` is the hand-written body only.
+- 131 → 146.
+- 132 A sent command's `requires` is checked against the workflow's caller. After a resume: 365.
+- 133 A different isolation level inside a joined transaction is refused.
+- 135 Only workflows send commands.
+- ~~453 (S5) `undo { … }` / `final` may sit on a lone `send`'s line; `step name { }` stays for groups.~~ → amended by 479: no short form; only `step name { … } undo { … }` / `step name { … } final`.
+- 136 A workflow changes aggregates ONLY through commands.
+- 137 A `step name { … }` groups sends into one transaction with one `undo`.
+- 138 "`let r = send Cmd { … }`" binds the handler's result; `T or E` must be matched.
+- 455 (H2) A command handler that ends in `return x` with no declared result type is refused (as workflows are); the message names the fix `: <type>`.
+- ~~462 (S3) A run fails with a declared error by `fail <Error>`.~~ → amended by 478: `fail <Error>` ONLY, everywhere (handlers, operations, workflows); `return` is success only; every existing `return <Error>` is rewritten in window 1. Completed by 485–488: `fail` may sit inside a `match` arm (485); `fail <error value>` is allowed, e.g. `Unsettled v => { fail v }` (486); returning a value-or-error result unmatched stays refused (`loom.workflow-mutation-result-unmatched`, 487); `notFound` stays as the 404 statement (488). Rewrite in window 1: `return <Error>` sites — shipped models 2, docs 9 (8 files), test models 26 lines (17 files) — plus the `scaffoldHandlers` re-raise arm (`return v` → `fail v`). `fail` is also a test-language word (rows 183, 228); the grammar keeps the positions apart.
+- ~~463 (S4) The outcome arms are `Done / Rejected / Exhausted` (built-in names, row 435's list).~~ → amended by 477: `Done` / `Rejected` / `Exhausted` are CONTEXTUAL only — soft keywords as arm names in a `match` on a `send`; NOT reserved; NOT on row 435's list (a user may still declare `Rejected`).
+- 140 An event-started workflow or reaction runs as the system principal → amended by 401 (an optional tenant) and 396.
+- 142 "HTTP starts a workflow by a command the workflow itself catches: `create(cmd: StartX)`".
+- 147, 204 A sent query runs now, to any context in the deployable. A query to another deployable is refused. Query cycles are refused.
+- 150 Command-model build order (steps 1–6) → realised as waves 0–6 (385).
+- 151 The command outbox is built with eventing; until then such a send is refused.
+- 154 Two storages of the same kind in one deployable are refused with a catalogued diagnostic "until real multi-database support exists".
+- 157 ~~Non-durable first version only~~ → 223 (durable), 374 (staging kept: in-request undo first).
+- 402 A workflow started over HTTP runs its `create` FULLY IN THE REQUEST, as the first step, after the input and start gate are checked (361); the 202 is sent when `create` returns. Inside `create`, same-database sends run at once and return their results. In a `transactional` workflow they commit together at the end of `create`; otherwise each step commits and a later failure runs the undos inside the request. A failure in `create` is answered to the caller directly, not with a 202. `create` never waits: a cross-database send inside it is queued with a WARNING (a failure goes to the dead letters, as for a route send). "`let o = send …` to another database inside `create` is a COMPILE ERROR" pointing to an `on(e)` handler. Everything after `create` happens in the workflow's `on(e)` handlers, in the background, where a send may wait for its outcome.
+- 406 A crashed `create` is undone in the background once durable runs exist. Until wave 6 it is a stated gap.
+
+## 6. Compensation and runs
+- 223 A crashed run continues FORWARD from its recorded step. Compensation is durable.
+- 445 (R3) The run page / run read's subject is the workflow INSTANCE: `create`'s steps, then each `on` run, newest last. `Location` names the instance read. A stateless reaction has runs but no instance and is visible only on the operations routes. `done:` fires when no run is pending and the end state is reached.
+- 495 (L3) A start event for a key whose instance already exists is SKIPPED and logged (like `event_unrouted`); "start or continue" is an `on(e: …)` beside the `create`.
+- 458 (S12) In a stateless workflow, `eventSourced`, `apply(…)` and a header `requires` are each an error (#4071).
+- 224 Every failure after a committed step starts the undos. A continued run retries transient failures by the one policy (195).
+- 225 Every workflow answers `202` with `Location` → timing per 402/405 (from wave 6).
+- 226 An outside call is a step needing `undo` or `final`; its undo tolerates "never happened"; it carries a generated idempotency key → the key per 372/403.
+- 227 Undos run strictly newest first. A failing undo parks the run as failed-to-undo.
+- 228 Tests: `settle` over runs, `toPark`, fault injection.
+- 229 Isolation by documented countermeasures; no lock construct.
+- 230, 231 A send to another database WAITS for `Done / Rejected<E> / Exhausted`, which must be matched → 351: only inside a workflow that has a run.
+- 232 A deploy may not break runs in flight.
+- 351 Routes and stateless reactions send fire-and-forget; a failure goes to the dead letters. `CommandFailed` stops being a declared event (amends 122/148, 159, 196).
+- 441 (A11) A route whose send is queued (fire-and-forget) answers 202, with no `Location`.
+- 365 The run row stores the short principal copy (238); gates re-check against it after a resume. Any other claim is unknown to a resumed run and refuses (312), with a compiler warning for a gate that names a claim outside the stored copy.
+- 443 (A14) A gate naming a claim outside the stored copy that can only run after a cross-database send is a compile ERROR; the warning of 365 stays for the crash-resume case. Strengthens 365.
+- 366 Outbox row = row 193's columns + `origin` + `reply_to_run`. `tenant` = the event's tenant, or the sender's operating org for a command → for tenant-less senders, the `as tenant` scope (399).
+- 367 Derived command ids, plus a run row for multi-step reactions → id base per 403.
+- 368 A separate, tenant-scoped `_workflow_run` table. A `crossTenant`-started run stores no tenant (398).
+- 372, 403 ONE base for command ids and effect keys: run id, else message id, else the request's `Idempotency-Key` / request id; then step + position. One plan fact (`effectKey`). Row 367's message-id rule holds only where there is no run. Mail is documented as at-least-once.
+- 440, 444 (A19) Every command route uses ONE dedupe table with retention (440): creates, updates and all commands; keyed (route, key, caller); a repeat replays the first answer; 409 only while the first is still running. `If-Match` stays for its own job (lost updates). Retention per 440. Owner (444): "I thought that updates itself are also defined already… if not then go with recommended" — not defined in rows 41/120/297/372/403, so the recommendation applies. → amended by 481: the table stores the OUTCOME only (key, caller, status, where the result lives, e.g. the created id), not the body; a repeat gets the same status and re-reads the result through the normal authorised read (its body is the CURRENT state). 440's retention and "409 while the first is still running" stand.
+- 374 Staging kept: in-request undo first, durable after.
+
+## 7. Eventing
+- 10, 14 Consumer inbox: one table `(consumer, event_id, received_at)`; every in-process consumer claims in its effects' transaction.
+- 66 → 185.
+- 98 Start-or-continue (see section 5).
+- 99 ~~A durable channel nothing consumes stays silent~~ WITHDRAWN → 179.
+- 158 Plain `event` is internal; `published event` may be heard by other contexts. (Stands; not part of 508's re-review.)
+- 159 A timer tick is an ordinary declared event (~~and `CommandFailed`~~ → 351).
+- 160 Every server-side listener (a fold, a workflow `on` / event-started `create`, a reaction) is durable, "as one rule with no knob"; one row per listener; each runs after the commit, in its own transaction with its inbox mark; retried until done. The browser is the only at-most-once listener (after the commit, once).
+- 161 The HTTP reply does not wait for listeners.
+- 162 Retry with backoff, then park for that listener only.
+- 163 In order per key (`by` / `keyed by`).
+- 164 Dead-letter operations routes, gated by a permission the model names on the deployable. 255: tenant-scoped by default.
+- 464 (S9) The permission is spelled `deadLetters requires <permission>` on the deployable; a deployable with durable listeners and no such clause is refused.
+- 165, 180–183 Completion notice per listener on the live stream: "`on OrderBoard.updated(k) { refetch(OrderBoard) }`". Refetch on reconnect. The reply header carries event ids; `settle` waits.
+- 166, 189 Foreign names are context-qualified (`Sales.OrderAccepted`).
+- 167 No `emits` clause.
+- 168 No declared context map.
+- 176 ~~Routing derived; `channels:` lists go~~ → 179: "`channel X { carries: … over: <broker> }`" + "`channels: [...]`" on each deployable, with four compile errors.
+- 177 The UI listens to published events directly; `/realtime/events` sits behind the UI's sign-in.
+- 184 Stateless reactions reuse `workflow`; a field-less workflow has only keyless `on` entries.
+- 185 An event-started `create(e: X)` without `by` is a compile error.
+- 186 A UI listener may only toast and refetch.
+- 190 ~~All stored/published events checked~~ → 216: only STORED events are checked, by the breaking-for-data gate; a published event's compatibility is a documented rule with no check. Accepted downside: a breaking change to a published event read by a separately deployed consumer is reported by no tool.
+- 191 Optional "`meta: EventMeta`".
+- 193, 194 One `_outbox` for events and commands; a broker hop is one row per listed channel; `carries:` may name command records.
+- 195 One retry policy, overridable per deployment, never in the model.
+- 196 ~~`CommandFailed` delivered to the instance~~ → 230, 351.
+- 198 No backend eventing defect is fixed before the rebuild. Known cost until then: Node and Elixir lose a failed durable fold; Java and .NET (durable) notify the page before the commit; Elixir skips later listeners; Java and Elixir pick relay rows without a lock.
+- 199 A tick carries only `at: datetime`.
+- 200 `cron:` fires one tick per scheduled time, UTC, one catch-up.
+- 211 Own events reach own listeners locally; the broker consumer skips its own messages. (CONFIRMED by 527.)
+- 212 An internal event rides a channel only within its context.
+- 213 Redis channels use Streams with consumer groups.
+- ~~214 A late listener starts from now.~~ → REVERSED by 531 for Kafka: a new Kafka listener starts at the EARLIEST offset, as on main (D-KAFKA-START-OFFSET stands); no replay route. (The in-process path and Redis are not ruled by 531.) → 536: EVERY new listener starts at the EARLIEST, on every broker incl. Redis Streams (replaces E33/214).
+- 217 An old-shape outbox row parks and is shown in the dead letters.
+- 346 A tenant-owned WRITE in a tenant-less timer context is a COMPILE error, unless the tenant comes from data read under `ignoring tenantOwned`; at run time every backend stays fail-closed as a second line → checkable form via 399/404.
+- 357 Events are tenant events by default; "`event NightTick crossTenant { at: datetime }`".
+- 358 ONE plan fact decides an event's tenant (read by the outbox, envelope, realtime rooms, folds and listeners): the tenant of the row it is raised on (a registry row: the row itself), otherwise the raiser's tenant. If empty, the raise is refused: a compile error where visible, fail-closed at run time. A `crossTenant` event never carries a tenant.
+- 359 A `crossTenant` event is raised only in platform places.
+- 460 Webhook tenant: the handler behind an anonymous route looks the tenant up from the payload and writes inside an explicit `as tenant o { … }` (row 399 widened); handing off to a `crossTenant` event and a platform reaction is the documented pattern (row 359 widened). No new syntax. #6367 owes a compile hint (scope opened before any verification) and an attack test (a forged account reaches no tenant).
+- 461 (S14) `port` is reused as the declaration keyword; the grammar keeps it apart from the deployable's `port: 3000`.
+- 468 The built-in names piece (row 435) is the FIRST step of the wave-2 language slot (#6531); ~~it also reserves `Done` / `Rejected` / `Exhausted` (463)~~ — not since 477.
+- 469 (G3) A provenanced field left out of an update keeps its value AND its lineage; one shared plan fact; wave 2, in #4864.
+- 470 (W1) `/metrics` requires a scrape token from an environment variable; built with #6377 in wave 2.
+- 471 (W2) The node behavioural leg moves to real Postgres, before or with the wave-2 promise tests (#5890; coordinate with #6532).
+- 472 (W4) Hosted compile for Feliz/Flutter previews: not now (#5660 and #3499 "later").
+- 474 #4859 rules 21–22 (masks carried into projections; refused on events/payloads) go to the mask-points piece (#4861's remainder, wave 2).
+- 475 #4859 rule 16 (pages read projections via `QueryView` with params) is superseded by rows 338–339 (API operations through `use` handles).
+- 442 (A4) No ui may listen to a `crossTenant` event (compile error); its notices go to no room; its dead letters are visible only through the `crossTenant` rung.
+- 360 An event raised on a registry row carries that organisation.
+
+## 8. Boundaries between contexts
+- ~~187, 188 Internal by default; `published` opens a value object, enum, record or event …~~ → REPLACED / WITHDRAWN by 509: `published` covers EVENTS ONLY (158); value objects, enums and records of a context are usable by other contexts with no word, as on main. 188's "a published declaration may use only …" check has no basis for types; whether a `published event`'s payload types need a check is OPEN.
+- 189 "`Catalog.Product id`, `Catalog.Dimensions`, `send Catalog.GetProduct { … }`" outside the context; bare inside. → CONFIRMED by 510: "Yes, always `Context.Name`"; the 48-reference rewrite stays in window 2.
+- 192 Any aggregate's id may be held by another context. → 507: holding the id gives no access EXCEPT a same-subdomain projection `join`, which reads the response record's fields under the producer's row rules and masks.
+- 197, 219, 301 Root-level declarations are the ambient shared kernel; a real construct is decided after the build plan.
+- 459 (S1) Root-level declarations stay the shared kernel until #6255 reports.
+- 201, 202 No generated listing of the published surface; no versioning or new `ddd diff` class. Accepted downside: a change that breaks a separately-deployed consumer (an outbox command or event in flight in the old shape) is reported by no tool. (201 remains true and says nothing new after 509.)
+- 203 A projection may not read another context's aggregate (`loom.projection-foreign-source`). ⚠ UNDER QUESTION (498): the owner remembers an earlier design (a table of who reads what; contexts in one subdomain/deployable contributing DB/schema/tables; "it just moved from join in memory to DB"). The part of #6250 that removes today's one-query cross-context projection code is HELD until this is settled. → AMENDED IN DIRECTION by 501; design owed. → SUPERSEDED for reads inside one subdomain by 501–505.
+- 205 A sent query runs under the caller's principal. Its result is "its declared result type" (509 drops "which must be published or built-in").
+- 206 Translation is a convention. Foreign value objects (509 drops "published") may be stored in a consumer's aggregate.
+- 207 A subdomain only groups contexts; the `readers:`/views plan is dropped. ⚠ UNDER QUESTION (498). → AMENDED IN DIRECTION by 501; design owed. → REVERSED for reads by 504: the subdomain is a visibility level again (siblings may join; other subdomains never in the database).
+- 208 One project per deployable, laid out by context; import census; `directoryLayout:` removed. → 507: the import rule needs a same-subdomain read exception or a read-mapping unit for the generated sibling join. ⚠ After 509 its import rule ("other contexts' `published`") needs its own answer for TYPES — OPEN. → 519: generated code imports from another context only what its model names with `Context.Name`, plus a sibling's generated read port; census against a plan fact of each context's qualified references (replaces 208's import sentence). → 526 adds to the generated-import census: inside a context, `domain` imports nothing from `db` / `http` / `handlers`.
+- 209 One migration chain and owner per context. → 529: migration HISTORY per context is under consideration (owner: "If context changes together or is moved together then it would make sense to have also separate migration history"); analysis owed. → 535: migration HISTORY per context, in the context's own schema, on every backend, plus a per-deployable platform chain for shared runtime tables; wave 4 with #5380 (replaces 209's history sentence). A cross-deployable table move is not ruled.
+- 210, 218 Build order for this design; #5249 superseded. ⚠ 218's "#5249 superseded" is UNDER QUESTION (498). → AMENDED IN DIRECTION by 501; design owed. → SUPERSEDED for reads inside one subdomain by 501–505.
+- 315 A cross-context reference under deny-by-default tenancy is an unchecked FOREIGN id (a plain uuid, no foreign key, no write-time probe); `loom.tenancy-ref-unresolvable` goes. "The id opens nothing": every read through it is the owning context's published query under the caller's principal, so another tenant's id reads as not found. → 507: "the id opens nothing" no longer holds for a same-subdomain projection `join`; the no-FK, no-probe half stands. → REVERSED by 518 (with 432): a foreign `X id` IS checked on save wherever reachable (same database, or the producer's read port inside one deployable: the row exists and the caller may see it); a target in another deployable cannot be checked, so a strict (`denyByDefault`) model refuses it naming the fixes; `loom.tenancy-ref-unresolvable` STAYS. What remains of 315: no FK across contexts.
+- 373 `Sales.X` vs `Sales.permissions.x` is resolved by what follows. A context may not be named `permissions`.
+
+## 9. Authorization and tenancy
+- 18, 34, 39 Generated tests: `toThrow` covers thrown rejections only; an error arm is asserted with `toBe(<Variant>)`.
+- 20 Merge-patch parameter and mask gates run after the load.
+- 41 A routed operation always bumps the row version.
+- 233 The system principal fails closed (`systemAdmits`).
+- 254 "`Sales.permissions.x`" across subdomains.
+- 310 "read = Base ∧ Reach(caller) ∧ (TenantFloor ∨ Across) ∧ ¬Deny". A bare `allow … where` is refused. 335: writes mirror it; reference admission probes the target's full read scope → 432: only same-context references are checked; a foreign id is never probed on write. Accepted downside: a typo'd or other-tenant foreign id is accepted silently at write time. → CONFIRMED by 522 over D-SHARING's OR law ("widening must say `crossTenant`"). → AMENDED by 534 ("Yes, a share always shows the row"): shares sit OUTSIDE Reach — read = Base ∧ ((Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ CrossTenantRules)) ∧ ¬Deny; #6283's N1 "Reach applies to shared rows too" no longer holds. → 539: the WRITE law takes the same shape — write = Base ∧ ((Reach_w ∧ Floor) ∨ WriteShares ∨ (Reach_w ∧ CrossTenantWriteRules)) ∧ ¬DenyWrite; the shareable unfold's write rule is the WriteShares term.
+- 311 "`allow local on Quote as q when currentUser.role == "customer" where q.customer == currentUser.customerId`"; the union of reaches.
+- 312 An absent claim is "unknown" in every authorization predicate (row scopes, `when`, `requires`, `mask unless`, principal terms in filters); grants, reaches, gates and masks admit only on TRUE; a deny removes unless FALSE; only an explicit `== null` / `!= null` asks about absence. One plan rewrite to an explicit two-valued form. Departs from 172 inside authorization predicates only. `systemAdmits` becomes its special case. An absent required string claim (today `""` on .NET and Java) must be absent too.
+- 313, 314 "`allow crossTenant [read|write] on X as x where …`" must be ANCHORED (`loom.policy-cross-tenant-unanchored`): every alternative ties the row to the caller through tenancy data. "The identity provider alone can never decide cross-tenant reach; admin/support reach uses the `crossTenant` level with `when`."
+- 320 `ignoring tenantOwned` drops the floor only; the base filters, the caller's reach and deny stay. "`ignoring *` also drops the droppable capability filters — never reach, deny or author filters." Each backend splits floor from reach. Refines 270.
+- 321 ~~"reach is the floor of the event's tenant" / "ANY unknown level → no reach"~~ → 396, 397.
+- 325 A projection source applies its full row scope.
+- 326 Instance rows carry `tenant_id` (the starter's operating org, or the event's tenant); reads = floor ∧ the header gate. "No policy levels or narrowing on workflows now." A `crossTenant`-started instance stores none (398).
+- 327 A file is read only through the row that holds it (full row scope, the `File` field visible under its mask). "An upload no row holds yet is readable only by its uploader, in the uploader's tenant." The key is no longer a bearer secret.
+- 328 One plan fact `rowScope(target, access)`; every read route names its target.
+- 396 The system principal's REACH is everything; its tenant lives only in the floor.
+- 397 An unknown level drops out and grants nothing; the caller's other levels still grant. "Only a caller with no level that is true reads nothing."
+- 398 A run or workflow started by a `crossTenant` event stores NO tenant and is readable only through the `crossTenant` rung (platform operators), "never by a tenant's users".
+- 399, 404 A tenant-less body (a reaction to a `crossTenant` event) does tenant work only inside "`as tenant o { … }`". Inside it, reads, sends, creates and raised events run as the system principal of row `o`'s tenant. `o` must be a registry row or a tenant-owned row read under `ignoring tenantOwned`. Tenant work outside a scope in a tenant-less body is a compile error. The tenant is NOT derived from a command's target row. Replaces the "sender's operating org" source of rows 235/366 for tenant-less senders.
+- 401 ONE system principal with an optional tenant; `isSystem` true for both; the fail-closed rule and P-2 apply unchanged; its stored copy has an empty tenant; row 318's probe principals gain "system with no tenant". Amends 140.
+
+## 10. Identity and personal data
+- 234 ~~Per-tenant timer work OPEN~~ → 346, 357–360 (a fan-out of tenant events).
+- 235 A deferred command runs as the system principal of the sender's operating org; the row carries `caused_by` → tenant-less senders: 399.
+- 236 Service credentials between deployables; one IdP client per deployable. Behind a gateway: 411.
+- 237 `user {}` = token claims; `id` = `sub`.
+- 238 Every copy of the caller = `{id, role, homeOrg, operatingOrg, isSystem, causedBy}`. → AMENDED by 523: `{id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy}` (`permissions` returns) on every copy (audit, logs, event origin, traces).
+- 239 Audit of a sensitive field stores only the changed field names.
+- 240 ~~Machinery never copies tagged values~~ → narrowed by 400 to logs, audit and traces. Outbox and run rows are stored data under masks; the run page and dead-letter screens apply the field's mask against the viewer; P-3 gains runs, the outbox and dead letters. "Stated risk: sensitive data at rest in those tables until retention (deployment config, row 242) removes it."
+- 241 Every served `sensitive` field declares `mask unless` / `internal` / `secret`.
+- 242 No `forget` construct; retention is deployment config.
+- 243–246 The home-org claim plus `tenantMembership`; no membership → 403; known users only; the role type follows `user.role`. → 430: the membership check is for signed-in callers only; an anonymous caller passes `requires true` routes but has NO tenant, so any read or write of tenant-owned rows from such a route is refused (compile error where visible, else at run time). How a webhook gets a tenant is a separate design question, owed before the webhook grammar step. Accepted risk: until then, webhooks into tenant data cannot be modelled.
+- 247 The org is chosen per tab: the `x-org-context` header and a stream query parameter.
+- 248–250 `operating_org` on logs and spans; `implements accessRecord`; `audit_records` gains `tenant_id` + `operating_org`; grouped per actor, reason and UTC day.
+- 251 Recording reads: vision.
+- 252 With no user: `createdBy`/`updatedBy` = caused-by, else the system all-zero id; `updatedAt` always moves.
+- 253 Queries from reactions see masked fields only if the mask admits `isSystem`.
+- 258 Identity build order → waves (385).
+
+## 11. Hand-written code and ports
+- 259 Hand-written units: command handler, query handler, aggregate operation, UI function, UI component.
+- 260, 261 Ports are built after the hand-written handler; domain services are never hand-written.
+- 262, 263 "`extern` goes after the whole signature"; its body holds gates only.
+- 264 The wrapper enforces the gate, invariants, the unit of work, tenant scope, audit and 501 → reads per 364.
+- 265 A declared error variant keeps nothing.
+- 266 "`ctx.emit`" may raise any event of its context → narrowed by 407 (`crossTenant` only from a platform place).
+- 267, 268 One context object, passed as a parameter.
+- 269, 294 Webhooks bind on the route → 352.
+- 270 Cross-tenant reads only through a declared `ignoring` read → 320.
+- 271 Not reachable: raw database access, other contexts' repositories, sending commands, the HTTP response, the DI container, workflow state.
+- 272 Port shape: "`adapter X for Ctx.Port extern { use: <storage> }`"; `adapters:`; called from handlers and workflows only → amended by 370: any own-context type crosses, `bytes` included; aggregates stay refused.
+- 273–276 Loom-written fakes; test-only deployables; 502 `problem.upstream-failed`; `restApi` verbs stay.
+- 277, 278 Drift is caught by a generated contract plus Elixir `--warnings-as-errors` and mypy in the generated Python build — "Accepted against row 33. Stated downside: generated Python must be mypy-clean (unmeasured)." A signature change shows as a compile error, plus `ddd scaffold --print`; Loom never auto-edits.
+- 279, 292, 293, 298 UI hatches drop `from`; the stub is a placeholder; Flutter is included.
+- 280 Boundaries inside hand-written files are documented only.
+- 281 ~~Shared `(record, ctx)` shape~~ → 309.
+- 282 `ddd eject` → 309: it writes the body in `(record, ctx)` form.
+- 283, 284, 285 Nothing fixed ahead of the order; four reference models; the operation hatch stays.
+- 286, 287 Edit the entry file and the manifest, carried by `--merge`; sidecars where native.
+- 288 The author builds the fake context.
+- 289 An effect port operation in a query handler is refused (see 371).
+- 290 Adapter `config { … }` from env.
+- 295 Paged hand-written query handlers.
+- 296 A log event and span around every hand-written body.
+- 297 `effectKey` → 403.
+- 407 Hand-written code raises a `crossTenant` event only from a platform place.
+
+## 12. Frontends and pages
+- 78–81 One `ui`, one framework. Gathering at the "linked" level is built (#6136). No multiple frameworks inside one page.
+- 82, 104 A blank is a value; number fields start at 0; client checks run on blanks → 390 (an optional blank is sent absent).
+- 97 A required reference picker with nothing selected blocks the submit.
+- 329 "`enabled: can …`" is explicit and refused unless the API routes the probe. → 541/542: arguments no gate reads may be omitted; a parameter-reading gate gets no scaffolded query (button enabled, server decides on submit).
+- 330 A page may call only what its backend's served APIs route → amended by 433: built-in primitives may reach the infrastructure entries on the entry-surface plan; a call the author writes may only target declared API operations; the census checks both halves.
+- 338 Pages are API-shaped (`SalesApi.shipOrder`); records are backend-internal.
+- 339 "`use order = SalesApi.getOrderById(id)`" / "`use ship = SalesApi.shipOrder`".
+- 340 A write's `T or E` must be matched in the page; transport failures go to one form-level message.
+- 476 When the server cannot be reached, a page shows "Could not reach the server. Try again."
+- 342–345 A workflow form goes to a scaffolded run page; it learns completion from the notice + refetch; "always the run page"; a failed run shows the full step list. Subject = the instance (445); notices per 446.
+- ~~446 (R4) Completion notices: one payload-free per-instance notice in the tenant's room; none for a `crossTenant`-started workflow (398).~~ → amended by 482: the instance page POLLS its authorised read on an interval while a run is pending; no new notice kind (departs from 343's "no polling timer" for this page until the wave-5 live stream; a notice may be added then).
+- 473 (S8-Q1) The shell is the `frame:` form of #6310 rev 5 (`ui { frame: Frame { banner: { start, center?, end }, nav?, aside?, footer?, loading?, error?, notFound? } }`, area `frame:` / `subframe:` / `frame: none` / `frame: extern from`). Rows 347–350 and 355 keep their BEHAVIOUR and are reworded in frame terms below. Q2–Q4 and the provider surface are settled by 489–492; S8 is closed.
+- 491 `layout` and `menu {}` are retired when the shell piece #6400 lands; rewritten in window 2 (21 shipped places: `layout X {` 3, `layout: X` 10, `menu {` 8); #4003 is answered by #6400.
+- 492 Providers (`provider` / `provide` / `uses`) are DEFERRED; `SignOut {}`, `LocaleSwitcher {}`, `OrgSwitch {}` and `Apps {}` stay primitives placed in frame regions. Summary on #6400. → 550: NO `SignOut {}` primitive; sign-out is plain `Action { "Sign out", Session.signOut }`, `Session.signOut` a small built-in while providers are deferred.
+- 347 (reworded by 473) No matching route, or a page's `requires` refuses the user → a Not found / Forbidden page renders INSIDE the frame (its `notFound:` region); frame and menus stay. Same on all seven targets. — original: "`currentPage` is a Not found / Forbidden page rendered INSIDE the shell; shell and menu stay."
+- 348 (behaviour kept; wording OPEN on Q3) Signed out under `auth: ui` → public pages show; a page that needs sign-in starts the sign-in redirect and returns to it. — original: "the shell renders and public pages show … `SignOut {}` shows "Sign in" while signed out." ⚠ Whether the frame renders while signed out (rev 5: "Sign-in is outside every frame") and whether `SignOut {}` is a primitive are Q3. → amended by 490: sign-in stays OUTSIDE the frame, as today (the generated full-page sign-in); a public area that needs a frame declares its own; the return-to-page redirect is #6466. `SignOut {}` stays a primitive (492).
+- 349 (reworded by 473) `OrgSwitch {}` is an explicit primitive; the scaffold places it in the scaffolded frame (as visible source) when the system has tenant membership; empty for single-org users; on a switch it refetches live views and reconnects the stream; asks the reason when required. — original: "The scaffold places it in AppShell".
+- 350 (behaviour kept; mechanism OPEN on Q2) A crashing page does not take the frame down; an error panel shows Reload and the correlation id. — original: "a per-page boundary written in AppShell (`content: ErrorBoundary { currentPage.body }`, visible and removable)". ⚠ Who catches (a per-page boundary in the frame vs the root sink + the frame's `error:` region) is Q2. → amended by 489: the page crash catch stays GENERATED (not authorable), made uniform on all seven targets, and wraps the page so the frame survives.
+- 354 A landmark snapshot on all seven targets.
+- 355 (reworded by 473) Several shells in one ui = area-level `frame:` (replaces), `subframe:` (adds inside), `frame: none` (removes); within one frame the shell persists across navigation. — original: "an ordinary `match` on `currentPage.area` in the ui body".
+- 356 → 380, 395: the hand-written "`apps { app backoffice label "Back office"  app ops label "Operations" }`" (each `app` names a gathered part; a part may be routed but unlisted; labels translatable; no block = no launcher; refused on a non-gateway deployable) served at `/_gateway/apps`, shown by "`Apps {}`" (outside a gateway it shows nothing). ~~437: every scaffolded shell contains `Apps {}`~~ → amended by 439: `Apps {}` belongs in the SHELL, not on a page. Now it appears only where the author writes it in a `layout` (today's form; in a frame region once #6400 lands, 473; `layout` retires then, 491); nothing places it automatically. The "scaffold always places it" part is done later by the shell piece (#6400) as visible Loom source (unfold shows it; the author may move or remove it). No home-page placement. #6400 owes: the default shell as Loom source, and how an app outside a gateway avoids the failing `/_gateway/apps` request. Row 380 still wins on listing.
+- 381–384 Feliz.DaisyUI; Flutter Material 3 via `material_ui`; one pack mechanism, an unknown or mismatched `design:` is an error everywhere; every token honoured or declared unsupported (catalogued diagnostic + census); system fonts; a named font is bundled "and refused if it cannot be".
+- 387 A ui over several backends sits behind a gateway that owns the session; `/api/<backend>/…`; lifts `loom.gateway-targets-mixed`.
+- 411 Gateway session: "forward the same token". Each backend accepts its own audience plus the front door's. `x-org-context` and the stream's org parameter pass through untouched. The gateway owns `returnTo`, checked against its own paths. Accepted downside: "a token issued for the front door is valid at every backend behind it". No token exchange.
+- 388 One live stream per backend, passed through.
+- 389–392 P-UI-5 typed values; P-UI-6 an optional blank is sent absent; P-UI-7 "set when saved"; P-UI-8 one submit = at most one command with an `Idempotency-Key`. A19 ruled (440, 444). → 391 REVERSED by 533: server-filled defaults are PRE-FILLED in the create form, editable (#6208). → 537/538: built NOW in wave 1 by the forms lane (#6208 with #6397); an unchanged pre-filled value is sent and stored as shown; P-UI-7 rewritten.
+- 395 The reserved prefix `/_gateway/…`.
+
+## 13. Promise testing
+- 303, 304 The register is a sibling of the runtime-rules register. A promise enters citing a ruling, with its probe and planted leaks; otherwise "unproved" with an expiring fence. 324: BOTH kinds of planted leak.
+- 305 P-7: "no work silently lost".
+- 316, 317 One entry-surface plan per deployable; derived probes; a booted mount == plan check; exact refusals plus metamorphic reads.
+- 318 Probe principals derived from `user {}` (+ "system with no tenant", 401).
+- 319 The census covers every entry kind.
+- 322 The behavioural pairwise cover with the promise axes.
+- 323 Model fuzzing is designed now and built later.
+- 331, 332 Tiers per-PR / queue / nightly. A red nightly opens an issue per promise.
+- ~~467 CI capacity: each of the five behavioural legs (.NET, Dapper, Java, MikroORM, Python) is split into two parallel halves (#6532).~~ → amended by 480: measure runner WAIT vs run time first; the split is built, not merged (#6534 draft); the owner decides on the numbers. → 484: the split is NOT merged (#6534 stays draft); a lane reports what work can be REMOVED from the five legs.
+- 333 Each evaluation's model becomes a promise fixture.
+- 334 `ddd verify` shows promises.
+- 336 Seed register: P-1 … P-10.
+- 337, 394 The two designs are closed.
+
+## 14. Infrastructure, cache and CI
+- 19 Cache: a hosting deployable must list its cache; an in-memory cache shared by several deployables is refused.
+- 106 The Helm single-replica guard is review-tier.
+- 37, 46, 74 Elixir job 45 → 65 minutes; the cache is seeded from `main`; the behavioural job is raised by the budget rule.
+- 103 The multi-backend test also runs on single-backend read/persistence changes.
+- 26 Per-field `embedded`: not filed.
+- 35 Inert knobs are refused with an error until wired.
+- 42 ~~Audit `after` per call inside a workflow~~ → restated by 417: "every command handler writes its own audit entry in its own transaction, so a command sent by a workflow is audited exactly like the same command arriving over HTTP." Decision-queue G1 = yes.
+- 45 #4672, #4784, #5775 are not approved.
+- 62 Nothing to undo in the storage-type change.
+
+## ⚠ Rows I cannot reconcile
+None left of my own: flags 1 and 3 were resolved by rows 416 and 417, and the 102-vs-152 flag by row 434. Pass 2 (#5438 comment 7078389872) and Q1–Q13 are fully ruled (W3 answered by row 29/30).

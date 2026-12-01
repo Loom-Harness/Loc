@@ -1,0 +1,1066 @@
+[
+ {
+  "key": "471",
+  "area": "conformance gate+Surface",
+  "question": "Which database should the Node behavioural test leg run on?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "472",
+  "area": "page shell+UI",
+  "question": "Should a hosted compile service for the playground (Feliz/Flutter previews) be built now?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Consistent with row 425."
+ },
+ {
+  "key": "473",
+  "area": "page shell+UI",
+  "question": "How is the UI shell written: `frame:` form or another form?",
+  "status": "narrowed-by:689",
+  "status_evidence": "689: 'Drop `error:` ... replaces that part of row 473'",
+  "conflict_with": [],
+  "notes": "Rows 347-350/355 reworded in frame terms; 489 and 490 amend 348/350 within it; 492 defers providers."
+ },
+ {
+  "key": "474",
+  "area": "authorization+sharing",
+  "question": "Where do masks apply for projections: one shared fact on every read path?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "475",
+  "area": "API+contract+OpenAPI",
+  "question": "How may a page read a projection that takes parameters?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Supersedes an older #4859 rule 16 via rows 338-339."
+ },
+ {
+  "key": "476",
+  "area": "page shell+UI",
+  "question": "What message does a form show when the request never reaches the server?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "477",
+  "area": "workflows+compensation",
+  "question": "Are the outcome arm names Done/Rejected/Exhausted reserved words or contextual?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Amends 463."
+ },
+ {
+  "key": "478",
+  "area": "workflows+compensation",
+  "question": "How is a declared error answered in handlers and workflows: `fail <Error>` or `return <Error>`?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Amends 462; open consequences settled by 485-487."
+ },
+ {
+  "key": "479",
+  "area": "workflows+compensation",
+  "question": "May `undo`/`final` sit on a lone `send` (short form)?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Amends 453."
+ },
+ {
+  "key": "480",
+  "area": "plan/process/CI/budget",
+  "question": "Should the behavioural CI legs be split in two? Measure first, then decide.",
+  "status": "process-only",
+  "status_evidence": "589: 'Closes rows 467/480/484's open item' (Leave as is)",
+  "conflict_with": [],
+  "notes": "Amends 467; effectively closed by 589."
+ },
+ {
+  "key": "481",
+  "area": "API+contract+OpenAPI",
+  "question": "What does the idempotency dedupe table store for every command?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Amends 444; 440 stands."
+ },
+ {
+  "key": "482",
+  "area": "page shell+UI",
+  "question": "How does the workflow instance page learn of progress?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [
+   343
+  ],
+  "notes": "Explicitly departs from row 343's 'no polling timer' for this page; amends 446."
+ },
+ {
+  "key": "483",
+  "area": "API+contract+OpenAPI",
+  "question": "How is the size limit of a `bytes` field written?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Amends 436."
+ },
+ {
+  "key": "484",
+  "area": "plan/process/CI/budget",
+  "question": "Should the leg-split draft (#6534) be merged or the work reduced instead?",
+  "status": "process-only",
+  "status_evidence": "589: 'Closes rows 467/480/484's open item' (Leave as is)",
+  "conflict_with": [],
+  "notes": "Draft stays unmerged; closed by 589."
+ },
+ {
+  "key": "485",
+  "area": "workflows+compensation",
+  "question": "May `fail` sit inside a match arm?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "486",
+  "area": "workflows+compensation",
+  "question": "May `fail` take an error value already in hand?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "487",
+  "area": "workflows+compensation",
+  "question": "May a 'value or error' result be returned without matching it?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "488",
+  "area": "workflows+compensation",
+  "question": "Does the existing `notFound` statement stay?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "489",
+  "area": "page shell+UI",
+  "question": "How is a crashing page handled in the shell: generated or author-written panel?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Amends row 350; 689 drops the `error:` region consistently."
+ },
+ {
+  "key": "490",
+  "area": "page shell+UI",
+  "question": "What does a signed-out visitor see: sign-in outside the frame or inside it?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Amends row 348."
+ },
+ {
+  "key": "491",
+  "area": "page shell+UI",
+  "question": "Are `layout` and `menu {}` retired once the frame shell lands?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Rewrite in window 2; see 564."
+ },
+ {
+  "key": "492",
+  "area": "page shell+UI",
+  "question": "How are shell providers and the sign-out/locale/org controls handled?",
+  "status": "narrowed-by:550",
+  "status_evidence": "550 / digest: no `SignOut {}` primitive; sign-out is plain markup; providers deferral stands",
+  "conflict_with": [],
+  "notes": "LocaleSwitcher/OrgSwitch/Apps stay primitives."
+ },
+ {
+  "key": "493",
+  "area": "page shell+UI",
+  "question": "What does a client-side table's search box search?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Override spelling owed; 500 says no override yet."
+ },
+ {
+  "key": "494",
+  "area": "page shell+UI",
+  "question": "Is search on a server-paged table built now?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "495",
+  "area": "workflows+compensation",
+  "question": "What happens when a workflow's start event arrives again for an existing instance?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "496",
+  "area": "plan/process/CI/budget",
+  "question": "Should the sweep's 24 proposed issue closes be done?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Issue housekeeping only."
+ },
+ {
+  "key": "497",
+  "area": "API+contract+OpenAPI",
+  "question": "What does the scaffolded permission-query handler return?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "498",
+  "area": "boundaries+contexts",
+  "question": "Do rows 203/207/218 stand on cross-context reads in one database?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "NOT RULED (owner's recollection differs); resolved in direction by 501-505."
+ },
+ {
+  "key": "499",
+  "area": "plan/process/CI/budget",
+  "question": "Where is the target language surface and its status written down?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Docs vs tracking-issue status policy."
+ },
+ {
+  "key": "500",
+  "area": "page shell+UI",
+  "question": "Can the table search be narrowed to some fields?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Follow-up to 493."
+ },
+ {
+  "key": "501",
+  "area": "boundaries+contexts",
+  "question": "How do cross-context reads work (owner's 11 Nov design)?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Owner quote; settled in detail by 502-505."
+ },
+ {
+  "key": "502",
+  "area": "boundaries+contexts",
+  "question": "What does a context 'contribute' in cross-context reads?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Coordinator's reading: implementation technique, no new surface."
+ },
+ {
+  "key": "503",
+  "area": "boundaries+contexts",
+  "question": "What if the contexts are not on one database?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "504",
+  "area": "boundaries+contexts",
+  "question": "Who may read whom across contexts (two levels and `readers:`)?",
+  "status": "narrowed-by:613",
+  "status_evidence": "613 withdraws the `readers:` opt-out part",
+  "conflict_with": [],
+  "notes": "Digest: reverses 207 for reads; 613 drops `readers:` clause."
+ },
+ {
+  "key": "505",
+  "area": "boundaries+contexts",
+  "question": "May two deployables sharing one database join in SQL?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Narrows 11 Nov P2 cell."
+ },
+ {
+  "key": "506",
+  "area": "principles/process",
+  "question": "How should earlier agreed designs replaced without asking be handled (audit)?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Owner remark; triggers audit and the 'ask when replacing' working rule."
+ },
+ {
+  "key": "507",
+  "area": "boundaries+contexts",
+  "question": "Which fields of a sibling context's aggregate may a projection read?",
+  "status": "narrowed-by:517",
+  "status_evidence": "517: 'This would replace the field part of what you picked earlier today'",
+  "conflict_with": [],
+  "notes": "`published` sentence withdrawn by 509; `readers: own` dropped by 613."
+ },
+ {
+  "key": "508",
+  "area": "boundaries+contexts",
+  "question": "Does `published` apply beyond events (owner does not recall it)?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Owner re-review request; settled by 509."
+ },
+ {
+  "key": "509",
+  "area": "boundaries+contexts",
+  "question": "What should `published` cover?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Replaces 187/188 (events only)."
+ },
+ {
+  "key": "510",
+  "area": "boundaries+contexts",
+  "question": "Is a foreign declaration always written `Context.Name`?",
+  "status": "narrowed-by:610",
+  "status_evidence": "610: 'Row 510 applies inside contexts only'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "511",
+  "area": "boundaries+contexts",
+  "question": "Does the producer emit a database view of its response record?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "512",
+  "area": "authorization+sharing",
+  "question": "What does a caller without the producer's read permission get from a joining projection?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "513",
+  "area": "boundaries+contexts",
+  "question": "May sum/group by use a sibling's field not on its response record?",
+  "status": "replaced-by:517",
+  "status_evidence": "digest: 'falls away with 517'; 516 puts it back in question",
+  "conflict_with": [],
+  "notes": "Response-record limit dropped by 517."
+ },
+ {
+  "key": "514",
+  "area": "boundaries+contexts",
+  "question": "What may a sibling read from an aggregate with no response record?",
+  "status": "replaced-by:517",
+  "status_evidence": "digest: 'Not ruled ... settled by 517'",
+  "conflict_with": [],
+  "notes": "Not ruled; re-asked as 516."
+ },
+ {
+  "key": "515",
+  "area": "boundaries+contexts",
+  "question": "How does generated code reach a producer's rows in the two-storage case?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "516",
+  "area": "boundaries+contexts",
+  "question": "Which fields may a sibling context's projection read?",
+  "status": "replaced-by:517",
+  "status_evidence": "517: re-asked after 516; digest 'settled by 517'",
+  "conflict_with": [],
+  "notes": "Not ruled."
+ },
+ {
+  "key": "517",
+  "area": "boundaries+contexts",
+  "question": "Which fields may a same-subdomain sibling read when joining an aggregate?",
+  "status": "narrowed-by:613",
+  "status_evidence": "613: 'Withdraws the opt-out part of row 517'",
+  "conflict_with": [],
+  "notes": "Replaces field part of 507."
+ },
+ {
+  "key": "518",
+  "area": "boundaries+contexts",
+  "question": "Is an id pointing into another context checked when saved?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Reverses 315 and 432; 611 sets what 'may see it' means."
+ },
+ {
+  "key": "519",
+  "area": "boundaries+contexts",
+  "question": "What may one context's generated code import from another context?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "520",
+  "area": "plan/process/CI/budget",
+  "question": "When are the sibling-read pieces built (which wave)?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Placement; the `readers:` piece was later dropped by 613."
+ },
+ {
+  "key": "521",
+  "area": "page shell+UI",
+  "question": "Is a `theme {}` token a design pack cannot honour a warning or an error?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "522",
+  "area": "authorization+sharing",
+  "question": "Can a hand-written row rule show rows outside the user's own tenant?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Replaces D-SHARING's OR law via row 310."
+ },
+ {
+  "key": "523",
+  "area": "tenancy+identity",
+  "question": "What does each audit row keep about who did it?",
+  "status": "narrowed-by:597",
+  "status_evidence": "597: 'Narrows row 523' for cross-tenant deliveries",
+  "conflict_with": [],
+  "notes": "Amends 238."
+ },
+ {
+  "key": "524",
+  "area": "eventing+channels",
+  "question": "Where does a Kafka listener deployed after events were published start?",
+  "status": "replaced-by:531",
+  "status_evidence": "digest: 'REVERSED by 531'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "525",
+  "area": "migrations+storage",
+  "question": "How are packages a user adds to a generated project handled?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Keeps 287."
+ },
+ {
+  "key": "526",
+  "area": "boundaries+contexts",
+  "question": "What layering rule applies inside one context's generated code?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "527",
+  "area": "eventing+channels",
+  "question": "Is a deployable's own event delivered locally at commit or via the broker?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Confirms 211."
+ },
+ {
+  "key": "528",
+  "area": "tenancy+identity",
+  "question": "Who names the target tenant when an event is handled in another tenant?",
+  "status": "replaced-by:595",
+  "status_evidence": "595: 'Row 528 itself ... The 11 Nov design is the design'",
+  "conflict_with": [],
+  "notes": "Not ruled at time of row."
+ },
+ {
+  "key": "529",
+  "area": "migrations+storage",
+  "question": "Where is migration history kept when one deployable hosts several contexts?",
+  "status": "replaced-by:535",
+  "status_evidence": "535: 're-ask of row 529'",
+  "conflict_with": [],
+  "notes": "Not ruled at time of row."
+ },
+ {
+  "key": "530",
+  "area": "authorization+sharing",
+  "question": "Is a row shared with a user visible when their role is limited to 'own'?",
+  "status": "replaced-by:534",
+  "status_evidence": "534: 're-ask of row 530'; digest 'settled by 534'",
+  "conflict_with": [],
+  "notes": "Not ruled."
+ },
+ {
+  "key": "531",
+  "area": "eventing+channels",
+  "question": "Where does a newly deployed Kafka listener start?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Reverses 524/214 for Kafka; 536 completes it."
+ },
+ {
+  "key": "532",
+  "area": "API+contract+OpenAPI",
+  "question": "May one front door sit over apps on different backends?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Confirms 387/411 over row 80."
+ },
+ {
+  "key": "533",
+  "area": "page shell+UI",
+  "question": "What does a 'New order' form show for fields the server fills?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Reverses 391; lifts 108's 'not now'."
+ },
+ {
+  "key": "534",
+  "area": "authorization+sharing",
+  "question": "Should a row shared with a user be visible when their role is limited to `own`?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "535",
+  "area": "migrations+storage",
+  "question": "Where does migration history live per context?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "588 closes open half."
+ },
+ {
+  "key": "536",
+  "area": "eventing+channels",
+  "question": "Where does a newly deployed listener start (every listener, every broker)?",
+  "status": "narrowed-by:540",
+  "status_evidence": "540: 'No backlog in-process' - earliest applies to brokers only",
+  "conflict_with": [],
+  "notes": "Replaces 214/E33."
+ },
+ {
+  "key": "537",
+  "area": "plan/process/CI/budget",
+  "question": "When is form pre-fill built?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Timing only; behaviour in 533/538."
+ },
+ {
+  "key": "538",
+  "area": "page shell+UI",
+  "question": "What is stored when a pre-filled form value is saved unchanged?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "539",
+  "area": "authorization+sharing",
+  "question": "May a user limited to `own` edit a row shared with them for writing?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "540",
+  "area": "eventing+channels",
+  "question": "Does a listener added inside a deployable start from the earliest stored event?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "541",
+  "area": "page shell+UI",
+  "question": "May `can` omit arguments of a gated operation?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "542",
+  "area": "page shell+UI",
+  "question": "What does the scaffold do for an operation whose gate reads a parameter?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "543",
+  "area": "page shell+UI",
+  "question": "What happens to a page that no menu links to?",
+  "status": "replaced-by:549",
+  "status_evidence": "digest: 'REVERSED by 549'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "544",
+  "area": "plan/process/CI/budget",
+  "question": "How are the four open frame-design items asked of the owner?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Owner: 'All as separate'; asked as 545-548."
+ },
+ {
+  "key": "545",
+  "area": "page shell+UI",
+  "question": "Should a link name a page as `Area.Page(args)` checked at compile time?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "546",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "May a frame be hand-written code (`frame: extern from`)?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "547",
+  "area": "page shell+UI",
+  "question": "Should local state in a frame region be refused?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "548",
+  "area": "page shell+UI",
+  "question": "How are account/notification menus, brand and sign-out written?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "550 settles sign-out spelling vs 492."
+ },
+ {
+  "key": "549",
+  "area": "page shell+UI",
+  "question": "How does the compiler treat a page nothing links to?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Reverses 543."
+ },
+ {
+  "key": "550",
+  "area": "page shell+UI",
+  "question": "How is sign-out written in a frame: primitive or action?",
+  "status": "replaced-by:688",
+  "status_evidence": "688: 'Replaces row 550's spelling'",
+  "conflict_with": [],
+  "notes": "Settles 492 vs 548."
+ },
+ {
+  "key": "551",
+  "area": "plan/process/CI/budget",
+  "question": "When is the `Dropdown` primitive built?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Wave placement."
+ },
+ {
+  "key": "552",
+  "area": "plan/process/CI/budget",
+  "question": "When is the unit-of-work piece built?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Wave placement."
+ },
+ {
+  "key": "553",
+  "area": "plan/process/CI/budget",
+  "question": "May the authorization-facts piece start now?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "554",
+  "area": "plan/process/CI/budget",
+  "question": "May wave 2 start?",
+  "status": "replaced-by:562",
+  "status_evidence": "562: 'Replaces the hold in row 554 for the language slot'",
+  "conflict_with": [],
+  "notes": "Ordering only; frontend part of 554 not replaced."
+ },
+ {
+  "key": "555",
+  "area": "API+contract+OpenAPI",
+  "question": "May a command/query record have no handler or two handlers?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "556",
+  "area": "principles/process",
+  "question": "May encrypted fields be copied into audit/outbox/run rows as ciphertext?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Amends 240/400. Mentions of 556 in 609/621 refer to the freeze row 556#2 (checked), not this one."
+ },
+ {
+  "key": "556#2",
+  "area": "targets+freeze",
+  "question": "Would a target freeze (node + Elixir first) make the work faster?",
+  "status": "replaced-by:621",
+  "status_evidence": "621: 'Reverses rows 556 and 609' (freeze); #6842 states the same",
+  "conflict_with": [],
+  "notes": "609 ruled no freeze; 621 reverses. Owner: proposal 'doesn't seem to make much sense'."
+ },
+ {
+  "key": "557",
+  "area": "workflows+compensation",
+  "question": "What about a lone `send` outside a `step` followed by something that can fail?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "558",
+  "area": "workflows+compensation",
+  "question": "What isolation level do a workflow's reactions use under `transactional(<level>)`?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "559",
+  "area": "workflows+compensation",
+  "question": "Does a workflow's own state write count as 'able to fail' after a step?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "560",
+  "area": "workflows+compensation",
+  "question": "May two steps in one workflow share a name?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "561",
+  "area": "scaffold macros+capabilities",
+  "question": "Do scaffolded command/query names keep today's `…Command` / handler naming?",
+  "status": "built-candidate:#6614,#6691",
+  "status_evidence": "row text: 'keep the names merged in #6614 / #6691'",
+  "conflict_with": [],
+  "notes": "Ruling is keep-as-is."
+ },
+ {
+  "key": "562",
+  "area": "plan/process/CI/budget",
+  "question": "When do the wave-2 language pieces start?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Replaces hold in 554."
+ },
+ {
+  "key": "563",
+  "area": "page shell+UI",
+  "question": "Do frames on Flutter and LiveView keep the frame mounted across navigation?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "564",
+  "area": "page shell+UI",
+  "question": "What if a page has `layout:` under a ui that declares `frame:`?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "565",
+  "area": "plan/process/CI/budget",
+  "question": "Where does the save-time precondition piece (#6704) go in the language slot?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Ordering."
+ },
+ {
+  "key": "566",
+  "area": "API+contract+OpenAPI",
+  "question": "Is a mutable aggregate required to have a save-time precondition/concurrency token?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "567",
+  "area": "plan/process/CI/budget",
+  "question": "Is #6698 `autoPagePagedTables` diagnosed before rewrite window 1?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Owner: 100% of Loom is in this repo."
+ },
+ {
+  "key": "568",
+  "area": "built-ins",
+  "question": "Are `Money`, `bytes`, `ParseError`, `EventMeta` grammar keywords or a reserved list?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Cites rows 435/468."
+ },
+ {
+  "key": "569",
+  "area": "scaffold macros+capabilities",
+  "question": "Does an `onUpdate` stamp fire on update only?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "570",
+  "area": "API+contract+OpenAPI",
+  "question": "Is a save-time precondition on an event-log aggregate a language error?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "571",
+  "area": "API+contract+OpenAPI",
+  "question": "What is the 409 error name for optimistic concurrency?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "572",
+  "area": "tenancy+identity",
+  "question": "Where is #6284 (workflow instance reads not tenant-scoped) fixed?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Ruling 257 stands."
+ },
+ {
+  "key": "573",
+  "area": "plan/process/CI/budget",
+  "question": "May the wave-2 plan-only parts run now beside the language slot?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "574",
+  "area": "page shell+UI",
+  "question": "How does a scaffolded WorkflowForm show a payload-typed `create` parameter?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "575",
+  "area": "API+contract+OpenAPI",
+  "question": "May a save-time precondition's `else` name an error with fields?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "576",
+  "area": "page shell+UI",
+  "question": "What does a refused delete/action show on the frontends?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "577",
+  "area": "eventing+channels",
+  "question": "What is the dead-letter surface: a deployable clause or a built-in aggregate?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Replaces row 464's `deadLetters requires` form."
+ },
+ {
+  "key": "578",
+  "area": "scaffold macros+capabilities",
+  "question": "Who writes `with optimisticallyConcurrent` after window 1?",
+  "status": "narrowed-by:591",
+  "status_evidence": "591: 'Refines row 578' (per aggregate, not per context)",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "579",
+  "area": "conformance gate+Surface",
+  "question": "How strict is the sensitivity catalogue (#6652) and when?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "580",
+  "area": "API+contract+OpenAPI",
+  "question": "Is `GET /info` public or gated?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "581",
+  "area": "page shell+UI",
+  "question": "May `Dropdown` `empty:` be used outside a single `For` child?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Row text: 'as built in #6677' (not stated merged)."
+ },
+ {
+  "key": "582",
+  "area": "plan/process/CI/budget",
+  "question": "When is the open language core / package split (#6696) done?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Rows 4/423 stand."
+ },
+ {
+  "key": "583",
+  "area": "workflows+compensation",
+  "question": "May a workflow `send` a paged query?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "584",
+  "area": "scaffold macros+capabilities",
+  "question": "How does `shareable` get its prerequisites by window 1?",
+  "status": "narrowed-by:603",
+  "status_evidence": "603: 'amends row 584: only the sibling-emission slice of #6000 is pulled in'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "585",
+  "area": "eventing+channels",
+  "question": "Do read-path events use their own outbox stream or the delivery table?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "NOT RULED now; deferred to read-hook design."
+ },
+ {
+  "key": "586",
+  "area": "API+contract+OpenAPI",
+  "question": "When does the OpenAPI document replace `wire-spec.json` (#6683)?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "587",
+  "area": "scaffold macros+capabilities",
+  "question": "How does a capability declare the shapes it applies to?",
+  "status": "withdrawn",
+  "status_evidence": "594: 'row 587 is withdrawn'",
+  "conflict_with": [],
+  "notes": "No applies-to clause; error instead (594)."
+ }
+]

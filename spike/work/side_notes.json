@@ -1,0 +1,42 @@
+[
+ {
+  "num": -1,
+  "suffix": "",
+  "cells": [
+   "528 (still open)",
+   "Cross-tenant event delivery: `as tenant o { \u2026 }` in a `crossTenant` handler vs the channel clause `tenant: target(\u2026)` (#5240)",
+   "**\"Still thinking + fire additional Fable agent for deep rethink. Cross tenant delivery is extremely hard\"**",
+   "NOT ruled. By the owner's explicit instruction a dedicated design session (Fable \u2014 an owner-ordered exception to the no-Fable-agents rule) does a deep rethink of cross-tenant delivery and reports on #5240; #5240 stays held."
+  ],
+  "hdr": [
+   "Row",
+   "Question",
+   "Owner's answer",
+   "Effect"
+  ],
+  "cid": 7282881478,
+  "url": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7282881478",
+  "date": "2026-11-30",
+  "user": "lemmit"
+ },
+ {
+  "num": -1,
+  "suffix": "",
+  "cells": [
+   "528 (still open)",
+   "Q1 \u2014 where the receiving tenant is written (`event X to target { target: Org id \u2026 }` proposed)",
+   "**\"To target? Still weird. Sending event is just sending\u2026 and then we thought about re-routing in some handler\u2026? Think more. It have to be Loomish. Tenant knows only other tenants through explicit sharing maybe\u2026 org id should be for sure hidden somehow\"**",
+   "NOT ruled; the addressed-event shape (design C) is not accepted as written. Direction for a second design round: raising an event stays a plain raise; a tenant knows other tenants only through an explicit sharing relation; the org id is not something the author handles in the payload."
+  ],
+  "hdr": [
+   "Row",
+   "Question",
+   "Owner's answer",
+   "Effect"
+  ],
+  "cid": 7283827433,
+  "url": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7283827433",
+  "date": "2026-11-30",
+  "user": "lemmit"
+ }
+]

@@ -1,0 +1,2904 @@
+[
+ {
+  "key": "353",
+  "row": 353,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7077122701",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "Item 19(c) \u2014 `requires true` admits an anonymous caller on an `auth: required` deployable.",
+  "extra": {
+   "Settles": "#4066"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "354",
+  "row": 354,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7077183519",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "Shell parity is gated by a Playwright landmark (aria) snapshot on all seven targets \u2014 regions (banner / navigation / main), sign-in/out, organisation and locale switch \u2014 per showcase. Generated Flutter turns on its accessibility tree so it is checkable (and testable by role). The Flutter web runtime cost of that is unmeasured.",
+  "extra": {
+   "Settles": "#6305, #6298"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "394"
+  ]
+ },
+ {
+  "key": "355",
+  "row": 355,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7077244367",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "Several shells in one ui are an ordinary `match` on `currentPage.area` in the ui body.",
+  "extra": {
+   "Settles": "#6310"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "394"
+  ]
+ },
+ {
+  "key": "356",
+  "row": 356,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7077244367",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "The list of gathered apps belongs to the FRONT DOOR, not to any ui. The gateway emits a generated list from `gathers:` (label, path) at a fixed path; a ui shows it through an explicit `Apps {}` primitive (the scaffold places it when the ui is gathered) that fetches the list at run time; outside a gateway it shows nothing. No ui names another; adding or removing a part regenerates only the gateway. All parts are listed; each part's own sign-in / Forbidden answers. Replaces the \"Apps section of links\" in #6136's slice plan.",
+  "extra": {
+   "Settles": "#6136"
+  },
+  "owner_quotes": [
+   "Apps section of links"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "380",
+   "394",
+   "437",
+   "439",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "357",
+  "row": 357,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7077650754",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "Tenancy is a property of the EVENT DECLARATION. An event is a tenant event by default. A cross-tenant event must be stated: `event NightTick crossTenant { at: datetime }` \u2014 the same word, with the same meaning, as on an aggregate (rows 313, 187).",
+  "extra": {
+   "Settles": "#4068, #6331"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   187,
+   313
+  ],
+  "mentioned_by": [
+   "396",
+   "comment:7077254846",
+   "comment:7078389872",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "358",
+  "row": 358,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7077650754",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "ONE shared plan fact decides an event's tenant; the outbox, the CloudEvents envelope, realtime rooms, projection folds and listeners all read it (replacing today's three disagreeing derivations). A tenant event carries the tenant of the row it is raised on \u2014 a tenant-owned row's tenant; for a registry row, the row itself \u2014 otherwise the raiser's tenant. If that tenant is empty the raise is refused: a compile error where visible, fail-closed at run time. A `crossTenant` event never carries a tenant.",
+  "extra": {
+   "Settles": "#4068"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "366",
+   "396",
+   "442",
+   "595",
+   "comment:7078389872",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "359",
+  "row": 359,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7077650754",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "A `crossTenant` event may be raised only in platform places: its timer, a `crossTenant` aggregate (already gated by the `crossTenant` rung), or a reaction to another `crossTenant` event. Raising one from a tenant's request or reaction is a compile error.",
+  "extra": {
+   "Settles": "#4068"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "396",
+   "460",
+   "comment:7078389872",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "360",
+  "row": 360,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7077650754",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "An event raised on a registry row (e.g. `Organization`) carries THAT organisation as its tenant.",
+  "extra": {
+   "Settles": "#4068"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "396",
+   "comment:7078389872",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "361",
+  "row": 361,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A workflow's input and start gate are checked BEFORE the 202; a 4xx goes to the form message. Rows 54/61 are reworded accordingly; the page side is rows 340, 342\u2013345.",
+  "extra": {
+   "Item": "2"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   54,
+   61,
+   340,
+   342,
+   343,
+   344,
+   345
+  ],
+  "mentioned_by": [
+   "402",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "362",
+  "row": 362,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The run read is a scaffolded `Get<Wf>Run` query handler routed by the API (rows 101, 110, 330), not a built-in route.",
+  "extra": {
+   "Item": "3"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   101,
+   110,
+   330
+  ],
+  "mentioned_by": [
+   "445",
+   "465",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "363",
+  "row": 363,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "ONE source rewrite window, after the last grammar step (rows 96, 220 stand). Test-expectation changes (`settle` lines, run reads, goldens) are NOT in it: they land with the runtime piece that makes them true.",
+  "extra": {
+   "Item": "4"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   96,
+   220
+  ],
+  "mentioned_by": [
+   "386"
+  ]
+ },
+ {
+  "key": "364",
+  "row": 364,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Handlers read INSIDE their transaction (rows 51, 118, 133). Row 264's \"reads outside\" is corrected: the hand-written unit of work reads inside too.",
+  "extra": {
+   "Item": "5"
+  },
+  "owner_quotes": [
+   "reads outside"
+  ],
+  "mentions_rows": [
+   51,
+   118,
+   133,
+   264
+  ],
+  "mentioned_by": [
+   "comment:7077254846",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "365",
+  "row": 365,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The run row stores the short principal copy (row 238). Any other claim is unknown to a resumed run and refuses (row 312).",
+  "extra": {
+   "Item": "7"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   238,
+   312
+  ],
+  "mentioned_by": [
+   "443",
+   "comment:7077254846",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "366",
+  "row": 366,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The outbox row shape is ruled now: the columns of row 193 plus `origin` (row 238) and `reply_to_run` (row 230); `tenant` = the event's tenant (row 358), or the sender's operating org for a command; plan fact `deliveryRows`.",
+  "extra": {
+   "Item": "8"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   193,
+   230,
+   238,
+   358
+  ],
+  "mentioned_by": [
+   "399",
+   "595",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "367",
+  "row": 367,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Derived command ids (from the message id), plus a run row for multi-step reactions, so a retried listener does not replay its sends. Refines row 184.",
+  "extra": {
+   "Item": "9"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   184
+  ],
+  "mentioned_by": [
+   "398",
+   "403",
+   "comment:7077254846",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "368",
+  "row": 368,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A separate, tenant-scoped `_workflow_run` table; row 55 restated (the run row is not the workflow's state row).",
+  "extra": {
+   "Item": "10"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   55
+  ],
+  "mentioned_by": [
+   "398",
+   "comment:7077254846",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "369",
+  "row": 369,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "`published` is context-to-context only. An API routes any record of a context it serves; routing needs no `published`.",
+  "extra": {
+   "Item": "11"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7087763104"
+  ]
+ },
+ {
+  "key": "370",
+  "row": 370,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Any own-context type may cross a port, `bytes` included. Amends row 272.",
+  "extra": {
+   "Item": "12"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   272
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "371",
+  "row": 371,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "An effect in a query handler is an ERROR for verbs and ports alike (amends the hint of row 68; row 289). Port effects are workflow steps (row 226).",
+  "extra": {
+   "Item": "13"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   68,
+   226,
+   289
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "372",
+  "row": 372,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "One idempotency fact, `effectKey` (merges rows 226 and 297).",
+  "extra": {
+   "Item": "14"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   226,
+   297
+  ],
+  "mentioned_by": [
+   "392",
+   "403",
+   "444",
+   "comment:7077254846",
+   "comment:7078389872",
+   "comment:7289375951"
+  ]
+ },
+ {
+  "key": "373",
+  "row": 373,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "`Sales.X` vs `Sales.permissions.x`: resolved by what follows the name. A context may not be named `permissions`.",
+  "extra": {
+   "Item": "15"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7079048362"
+  ]
+ },
+ {
+  "key": "374",
+  "row": 374,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Compensation staging is kept: in-request undo first (row 157), durable after (row 223).",
+  "extra": {
+   "Item": "17"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   157,
+   223
+  ],
+  "mentioned_by": [
+   "402",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "375",
+  "row": 375,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Row 119 means \"no retry inside a request\"; a continued run's retries (row 224) are not a contradiction.",
+  "extra": {
+   "Item": "18"
+  },
+  "owner_quotes": [
+   "no retry inside a request"
+  ],
+  "mentions_rows": [
+   119,
+   224
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "376",
+  "row": 376,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A webhook's raw body is `application/octet-stream` in the API description.",
+  "extra": {
+   "Item": "19b"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "436",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "377",
+  "row": 377,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The `bytes` maximum-size rule applies EVERYWHERE it persists \u2014 stored fields, outbox rows and run payloads. (The owner's choice, against the session's recommendation.)",
+  "extra": {
+   "Item": "19d"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "436",
+   "comment:7077254846",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "378",
+  "row": 378,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The insertion order for the newer designs' grammar is approved, amending row 100's language order as written in the plan comment.",
+  "extra": {
+   "Item": "21"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   100
+  ],
+  "mentioned_by": [
+   "565"
+  ]
+ },
+ {
+  "key": "379",
+  "row": 379,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078227974",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The ui scaffold names its API explicitly, `scaffold(api: X)`, with an IR check that the pages match the API's routed operations.",
+  "extra": {
+   "Item": "22"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "437",
+   "comment:7077254846",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "380",
+  "row": 380,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078233472",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "The gathered-apps list is HAND-WRITTEN source on the gateway deployable: `apps { app backoffice label \"Back office\"  app ops label \"Operations\" }`. No macro; nothing is derived from `gathers:`. Each `app` must name a gathered part; a part may be routed but unlisted; labels are translatable; no `apps` block means no launcher; the block is refused on a non-gateway deployable. The gateway serves the list statically at `/_apps`; a ui shows it through the explicit `Apps {}` primitive, fetched at run time; outside a gateway it shows nothing; no ui names another. Replaces the \"generated from `gathers:`\" part of row 356; the rest of 356 stands.",
+  "extra": {
+   "Settles": "#6136"
+  },
+  "owner_quotes": [
+   "Back office",
+   "Operations",
+   "generated from `gathers:`"
+  ],
+  "mentions_rows": [
+   356
+  ],
+  "mentioned_by": [
+   "394",
+   "395",
+   "437",
+   "439",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "381",
+  "row": 381,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078249640",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "Feliz's default design pack is Feliz.DaisyUI (daisyUI 5 / Tailwind 4 / Fable 5) \u2014 the same family as the HEEx `daisyui` pack; `theme {}` tokens map to daisyUI CSS variables.",
+  "extra": {
+   "Settles": "#6305"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "394"
+  ]
+ },
+ {
+  "key": "382",
+  "row": 382,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078249640",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "Flutter's default design pack is Material 3 through the `material_ui` package: `ThemeData` from `theme {}` (`fromSeed(primary)`, radius, font, brightness); the navigation collapses to a rail / drawer.",
+  "extra": {
+   "Settles": "#6305"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "394"
+  ]
+ },
+ {
+  "key": "383",
+  "row": 383,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078249640",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "ONE pack mechanism on every target: a registered name + a token mapping + primitive renderers in the target's language. Feliz and Flutter start with one pack each, more are registrable. An unknown or mismatched `design:` is an error everywhere (Flutter's warning goes).",
+  "extra": {
+   "Settles": "#6305, #5433"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "394",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "384",
+  "row": 384,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078249640",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "Every pack honours every `theme {}` token or declares it unsupported (a catalogued diagnostic + a token-coverage census) \u2014 no silent drops. The default font stack is system fonts (Inter leaves the defaults). A font named in `fontFamily` is bundled by the generator (fontsource / Flutter asset / CSS) and refused if it cannot be.",
+  "extra": {
+   "Settles": "#6305, #6308, #6309, #3472"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "394",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "385",
+  "row": 385,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078364480",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "The build plan (#5438 comment 7076275653) is APPROVED as to its order and wave contents: wave 0 in flight; 1 workflows on the dispatcher; 2 the remaining grammar plus the tenant-isolation fixes, the promise register and generated attack tests; 3 the source rewrite; 4 layout and ports; 5 eventing; 6 durable compensation. Waves are RELEASED ONE AT A TIME: wave 1 starts only after the independent clash check of the rulings is clean or its findings are ruled, and the owner re-confirms at each wave boundary. The drafted issues (comment 7077254846) are filed now. Durations in the plan are guesses and are not part of the approval.",
+  "extra": {
+   "Settles": "#5438"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "394",
+   "comment:7077254846",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "386",
+  "row": 386,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078364480",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "The source rewrite is done in TWO windows, not one: a first window after the command-model grammar (records, `send`, steps), a second after the remaining grammar. Reverses the \"one window\" part of rows 96, 220 and 363; row 363's other half stands (test-expectation changes ride the runtime piece that makes them true).",
+  "extra": {
+   "Settles": "#6228"
+  },
+  "owner_quotes": [
+   "one window"
+  ],
+  "mentions_rows": [
+   96,
+   220,
+   363
+  ],
+  "mentioned_by": [
+   "394",
+   "466"
+  ]
+ },
+ {
+  "key": "387",
+  "row": 387,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078375456",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "A web deployable's `targets:` may list several backends; each API a ui uses must be served by exactly one of them, else refused naming the API. The FRONT DOOR owns the session: a ui over several backends must sit behind a gateway (refused otherwise); the gateway signs in once, keeps tokens server-side, sets one cookie, and forwards a Bearer token to each backend on its own path (`/api/<backend>/\u2026`). Gathered parts get one sign-in / sign-out, and the gateway's mixed-backend refusal (`loom.gateway-targets-mixed`) is lifted. One language-neutral piece (e.g. built on oauth2-proxy). Unmeasured: backends accepting the gateway's token audience (row 236).",
+  "extra": {
+   "Settles": "#6136, #6305"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   236
+  ],
+  "mentioned_by": [
+   "394",
+   "395",
+   "532",
+   "comment:7078389872",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "388",
+  "row": 388,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078375456",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "First version: one live stream per backend, passed through unbuffered by the front door over HTTP/2 (the gateway produces nothing). Merging streams at the front door is an open point.",
+  "extra": {
+   "Settles": "#6305"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "394",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "389",
+  "row": 389,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078375456",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "P-UI-5 \u2014 a value the user typed is sent exactly as typed, or refused visibly in its field before sending (text kept, submit blocked); never replaced by another value. One parse rule per field kind in the shared form model (`form-spec`), rendered by every target.",
+  "extra": {
+   "Settles": "#6293"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "394",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "390",
+  "row": 390,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078375456",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "P-UI-6 \u2014 an optional field left blank or cleared is sent absent (null), never 0 or \"\".",
+  "extra": {
+   "Settles": "#6162"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "394",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "391",
+  "row": 391,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078375456",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "P-UI-7 \u2014 a default the server fills (`now()`, `currentUser.*`) is not pre-filled: the field shows \"set when saved\" and is sent absent so the server applies it; literal and enum defaults stay pre-filled. With row 108.",
+  "extra": {
+   "Settles": "#6208"
+  },
+  "owner_quotes": [
+   "set when saved"
+  ],
+  "mentions_rows": [
+   108
+  ],
+  "mentioned_by": [
+   "393",
+   "394",
+   "533",
+   "comment:7078389872",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "392",
+  "row": 392,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078375456",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "P-UI-8 \u2014 one submit = at most one command: each submit attempt carries a generated `Idempotency-Key` (route binding per rows 297, 372), and the control is disabled while pending.",
+  "extra": {
+   "Settles": "#6305"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   297,
+   372
+  ],
+  "mentioned_by": [
+   "394",
+   "440",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "393",
+  "row": 393,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078375456",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "The scaffolded create record \u2014 and so the create form \u2014 carries ALL the aggregate's fields, defaulted ones optional: pre-filled when the client can evaluate the default, else \"set when saved\" (row 391). The author narrows the record by hand after unfold. A `scaffoldHandlers` decision for the API-surface work.",
+  "extra": {
+   "Settles": "#4053"
+  },
+  "owner_quotes": [
+   "set when saved"
+  ],
+  "mentions_rows": [
+   391
+  ],
+  "mentioned_by": [
+   "394",
+   "431",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "394",
+  "row": 394,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078375456",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "The frontends-and-pages design is complete. Rows 329\u2013330, 338\u2013340, 342\u2013345, 347\u2013350, 354\u2013356, 380\u2013393, 395 are its rulings; hand-written UI needed no new ruling (a hand-written component gets the same typed API operations and handles as pages). Promises P-UI-1 \u2026 8 join the register of row 336. Nothing filed; the pieces go to the build plan.",
+  "extra": {
+   "Settles": "#6305"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   329,
+   330,
+   336,
+   338,
+   339,
+   340,
+   342,
+   343,
+   344,
+   345,
+   347,
+   348,
+   349,
+   350,
+   354,
+   355,
+   356,
+   380,
+   381,
+   382,
+   383,
+   384,
+   385,
+   386,
+   387,
+   388,
+   389,
+   390,
+   391,
+   392,
+   393,
+   395
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "395",
+  "row": 395,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078375456",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "Everything the front door answers itself lives under ONE reserved prefix `/_gateway/\u2026`: `/_gateway/apps` (the apps list \u2014 replaces the `/_apps` path of row 380, which was a proposal), `/_gateway/health`, later e.g. `/_gateway/signin` (row 387). A gathered part at or under that prefix is refused like one under `/api`.",
+  "extra": {
+   "Settles": "#6136"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   380,
+   387
+  ],
+  "mentioned_by": [
+   "394",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "396",
+  "row": 396,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078572381",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "The system principal's REACH is everything; its tenant lives only in the floor. Normally it sees its event's tenant (the floor); under `ignoring tenantOwned` the floor drops and it reads across tenants. Corrects row 321's \"reach is the floor of the event's tenant\"; rows 320, 346 and 357\u2013360 stand.",
+  "extra": {
+   "Item": "B1"
+  },
+  "owner_quotes": [
+   "reach is the floor of the event's tenant"
+  ],
+  "mentions_rows": [
+   320,
+   321,
+   346,
+   357,
+   358,
+   359,
+   360
+  ],
+  "mentioned_by": [
+   "comment:7078389872",
+   "comment:7078878668",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "397",
+  "row": 397,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078572381",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A level rule whose `when` is unknown (an absent claim) drops out and grants nothing; the caller's other levels still grant \u2014 the union of the rest (rows 311, 312). Only a caller with no level that is true reads nothing. Corrects row 321's \"ANY unknown level \u2192 no reach\".",
+  "extra": {
+   "Item": "B2"
+  },
+  "owner_quotes": [
+   "ANY unknown level \u2192 no reach"
+  ],
+  "mentions_rows": [
+   311,
+   312,
+   321
+  ],
+  "mentioned_by": [
+   "643",
+   "comment:7078389872",
+   "comment:7078878668",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "398",
+  "row": 398,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078572381",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A run or workflow started by a `crossTenant` event stores NO tenant and is readable only through the `crossTenant` rung (platform operators), never by a tenant's users. Refines rows 326, 367, 368.",
+  "extra": {
+   "Item": "B3"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   326,
+   367,
+   368
+  ],
+  "mentioned_by": [
+   "comment:7078389872",
+   "comment:7078878668"
+  ]
+ },
+ {
+  "key": "399",
+  "row": 399,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078755056",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A tenant-less body (a reaction to a `crossTenant` event) does tenant work only inside an explicit TENANT SCOPE BLOCK: `in o { \u2026 }`. Inside it, reads, sends, creates and raised events run as the system principal of row `o`'s tenant; `o` must be a registry row or a tenant-owned row read under `ignoring tenantOwned`. Tenant work outside a scope in a tenant-less body is a compile error. The tenant is NOT derived from a command's target row (rejected: it fails for creates and for targets in another database, and needs a hidden lookup). The keyword `in` is provisional until the owner confirms the spelling. Replaces the \"sender's operating org\" source of rows 235/366 for tenant-less senders and gives row 346 its checkable form.",
+  "extra": {
+   "Item": "B4"
+  },
+  "owner_quotes": [
+   "sender's operating org"
+  ],
+  "mentions_rows": [
+   235,
+   346,
+   366
+  ],
+  "mentioned_by": [
+   "404",
+   "460",
+   "595",
+   "comment:7078389872",
+   "comment:7078878668",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "400",
+  "row": 400,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078755056",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Outbox rows and run rows are STORED DATA under masks: they may hold sensitive (tagged) values; the run page and the dead-letter screens apply the field's mask against the viewer; promise P-3 (masks on every path) gains runs, the outbox and dead letters. Row 240's \"generated machinery never copies tagged values\" is narrowed to logs, audit and traces. Stated risk: sensitive data at rest in those tables until retention (deployment config, row 242) removes it.",
+  "extra": {
+   "Item": "B5"
+  },
+  "owner_quotes": [
+   "generated machinery never copies tagged values"
+  ],
+  "mentions_rows": [
+   240,
+   242
+  ],
+  "mentioned_by": [
+   "comment:7078389872",
+   "comment:7078878668",
+   "comment:7289388074"
+  ]
+ },
+ {
+  "key": "401",
+  "row": 401,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078755056",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "ONE system principal, with an optional tenant: the tenant-less principal of a `crossTenant` listener is the same system principal with no tenant. `isSystem` is true for both; the fail-closed gate rule (rows 233, 312) and promise P-2 apply unchanged; its stored copy (row 238) has an empty tenant; the probe principals of row 318 gain \"system with no tenant\". Amends row 140's \"tenant-scoped system principal\".",
+  "extra": {
+   "Item": "A2"
+  },
+  "owner_quotes": [
+   "system with no tenant",
+   "tenant-scoped system principal"
+  ],
+  "mentions_rows": [
+   140,
+   233,
+   238,
+   312,
+   318
+  ],
+  "mentioned_by": [
+   "comment:7078389872",
+   "comment:7078878668"
+  ]
+ },
+ {
+  "key": "402",
+  "row": 402,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078804162",
+  "columns": [
+   "#",
+   "Item",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "A workflow started over HTTP runs its `create` FULLY IN THE REQUEST, as the first step, and the 202 (row 225) is sent when `create` returns. The input and the start gate are checked first (row 361). Inside `create`, sends to handlers on the same database run at once and return their results (`let r = send \u2026`); in a `transactional` workflow they commit together at the end of `create`, otherwise each step commits and a later failure runs the undos \u2014 inside the request, exactly as rows 157, 224 and 374 say; a failure in `create` is answered to the caller directly, not with a 202. `create` never waits: a send to ANOTHER database or deployable inside `create` is queued, with a WARNING that its outcome is not observed there (a failure goes to the dead letters, as for a route send, row 351); `let o = send \u2026` to another database inside `create` is a COMPILE ERROR pointing to an `on(e)` handler. Everything after `create` happens in the workflow's `on(e)` handlers, in the background, where a send may wait for its outcome (rows 230\u2013231). Replaces the build-plan answer \"the run starts after the reply\" (not logged as a row); rows 342\u2013345 (the run page) stand.",
+  "extra": {
+   "Item": "B6"
+  },
+  "owner_quotes": [
+   "the run starts after the reply"
+  ],
+  "mentions_rows": [
+   157,
+   224,
+   225,
+   230,
+   231,
+   342,
+   343,
+   344,
+   345,
+   351,
+   361,
+   374
+  ],
+  "mentioned_by": [
+   "405",
+   "comment:7078389872",
+   "comment:7078878668",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "403",
+  "row": 403,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078835739",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**One id derivation for retries.** Command ids and effect keys share one base: the run id; if there is no run, the message id; if neither, the request's `Idempotency-Key` or request id. Then step + position. One plan fact (`effectKey`) serves both. Reconciles rows 367 and 372: row 367's \"derives from the message id\" holds only where there is no run.",
+  "extra": {},
+  "owner_quotes": [
+   "derives from the message id"
+  ],
+  "mentions_rows": [
+   367,
+   372
+  ],
+  "mentioned_by": [
+   "444",
+   "comment:7078389872",
+   "comment:7078878668",
+   "comment:7289375951"
+  ]
+ },
+ {
+  "key": "404",
+  "row": 404,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078835739",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Tenant scope block is spelled `as tenant o { \u2026 }`.** Replaces the provisional `in o { \u2026 }` of row 399; everything else in row 399 stands.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   399
+  ],
+  "mentioned_by": [
+   "460",
+   "595",
+   "comment:7078389872",
+   "comment:7078878668",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "405",
+  "row": 405,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078868013",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**What a workflow start answers.** Until durable runs exist (wave 6): 200/201 with `create`'s result. From wave 6: 202 with the `Location` of the instance read, and `create`'s result in the body if declared. A `send StartX` binds `create`'s result, else the instance id. Accepted downside: workflow forms and clients change once more in wave 6. (Refines row 402; row 225's `Location` applies from wave 6.)",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   225,
+   402
+  ],
+  "mentioned_by": [
+   "416",
+   "454",
+   "comment:7078389872",
+   "comment:7078878668"
+  ]
+ },
+ {
+  "key": "406",
+  "row": 406,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078868013",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A crash during `create` after a step committed is undone.** `create` records each step; once durable runs exist, a crashed `create` is undone in the background (the caller saw a failure). Until wave 6 this is a stated gap: a crash mid-`create` can leave committed steps, and the crash promise stays unproved until then.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7078389872",
+   "comment:7078878668"
+  ]
+ },
+ {
+  "key": "407",
+  "row": 407,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078868013",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Hand-written code raises a crossTenant event only from a platform place.** Refused in tenant-scoped hand-written code; allowed only where the surrounding declaration is itself cross-tenant.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7078389872",
+   "comment:7078878668"
+  ]
+ },
+ {
+  "key": "408",
+  "row": 408,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078868013",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Paperwork, no reordering.** The plan of record and the build plan are merged into one plan document (same order; leftover items of the old plan placed in a wave or explicitly parked), and one \"rulings as they stand\" digest by topic replaces reading the log row by row. Both come to the owner for approval. A fresh coordinator session takes over before wave 1 from a written handover.",
+  "extra": {},
+  "owner_quotes": [
+   "rulings as they stand"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "comment:7078878668",
+   "comment:7079053090"
+  ]
+ },
+ {
+  "key": "409",
+  "row": 409,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078905319",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Wave 1 is released.** Its lanes are started by the fresh coordinator (ruling 408), after the owner has started that session and approved the merged plan and the rulings digest, so every new lane is briefed from the digest. The wide workflow lane additionally waits for wave 0's `id`-field work and the command bus's second step to merge.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "410",
+  "row": 410,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078905319",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Stagger allowed in wave 1.** The authorization-facts piece (row scope, system-principal gate) may start as soon as the workflow lane's plan-only PRs are in, since it touches different files. The coordinator sequences their handler-emitter PRs. Otherwise one wide lane at a time.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "553",
+   "comment:7098085761"
+  ]
+ },
+ {
+  "key": "411",
+  "row": 411,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7078905319",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Gateway session: forward the same token.** Each backend accepts its own audience plus the front door's; `x-org-context` and the stream's org parameter pass through untouched; the gateway owns `returnTo` (checked against its own paths); the stream is authenticated by the forwarded Bearer. Accepted downside: a token issued for the front door is valid at every backend behind it. Token exchange per backend is not built.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "532",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "412",
+  "row": 412,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079060243",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Shrink the reserved-names table before it lands: fix the Java emitter first.** The table as built is 289 names on every target, 237 of them from Java (on-demand imports of `java.lang` and `jakarta.persistence`, Spring Data `Page`/`Sort`/`Query`/`Repository`). Generated Java stops using wildcard imports and imports only what it uses (or fully qualifies), as .NET already aliases, so users are not refused names such as `Entity`, `Table`, `Query` or `Sort` because of how one backend spells its imports. Row 341 stands: only names generated code binds, one table for all targets.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [
+   341
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "413",
+  "row": 413,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079060243",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "**`aggregate User` stays legal; the Node emitter is fixed.** The duplicate `User` in the generated Node repository ports is a bug in the emitter, filed and fixed there; until then `User` is admitted with a pinned, expiring waiver in the table. The supported shape where the principal takes the aggregate's type is kept.",
+  "extra": {},
+  "owner_quotes": [],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "414",
+  "row": 414,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079128098",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Merged plan (#5438 comment 7078917621): \"Approve after fixes.\"** Approval takes effect once the corrections are in and the coordinator has verified them; the owner is not asked again. The placement questions (Q1\u2013Q11), the open language-surface questions and \"all grammar before the first rewrite?\" are asked separately and are not decided by this approval. The corrections asked for: wave 1 leaves out the backends half of the workflow send/step work (#6231) and the docs piece (#6229); the gateway apps list (#6402) is placed twice; two stale references.",
+  "extra": {
+   "Settles": "#5438"
+  },
+  "owner_quotes": [
+   "Approve after fixes.",
+   "all grammar before the first rewrite?"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "415",
+  "row": 415,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079128098",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Rulings digest (#5438 comment 7078917824): \"Approve after restoring.\"** The cut conditions are restored, the coordinator verifies them, and every lane brief also names the full log rows for its own piece. The log wins on any difference. Stated risk, accepted: an unchecked row may still have a cut the coordinator did not see (about 25 of 411 rows were compared with the log).",
+  "extra": {
+   "Settles": "#5438"
+  },
+  "owner_quotes": [
+   "Approve after restoring."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "416",
+  "row": 416,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079128098",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A workflow may `send StartX`.** Row 117 is amended: a workflow may start another by sending its start command (same database: `create` runs at once and returns its result); command handlers still start one only by event. Stated downside, accepted: a workflow then has two ways to start another (send or event). Resolves row 117 vs row 405 (digest flag 1; pass-2 A12; surface question S10).",
+  "extra": {
+   "Settles": "#6223, #6185"
+  },
+  "owner_quotes": [],
+  "mentions_rows": [
+   117,
+   405
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "417",
+  "row": 417,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079128098",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Audit per handler.** Row 42 is restated: every command handler writes its own audit entry in its own transaction, so a command sent by a workflow is audited exactly like the same command arriving over HTTP. This also answers the open question \"does every command handler write audit?\" (decision-queue G1) with yes. Resolves row 42 vs row 136 (digest flag 3).",
+  "extra": {
+   "Settles": "#4864, #6117"
+  },
+  "owner_quotes": [
+   "does every command handler write audit?"
+  ],
+  "mentions_rows": [
+   42,
+   136
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "418",
+  "row": 418,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079235693",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q1 \u2014 channels shared plan (#4860): \"Close into wave 5, carry the residue.\"** Close #4860; its uncovered points (the CloudEvents envelope fields, consumer dedupe keys) and its three attached bugs are first written onto the wave-5 plan-facts issue as acceptance lines, so nothing is dropped. One home for eventing decisions.",
+  "extra": {
+   "Settles": "#4860, #6244"
+  },
+  "owner_quotes": [
+   "Close into wave 5, carry the residue."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "419",
+  "row": 419,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079235693",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q2 \u2014 projections shared plan (#4859): \"Split three ways.\"** Scope rules move to the wave-2 row-scope piece, fold-delivery rules to wave 5, and #4859 is narrowed to the rest (rebuild/replay, value-object fields, paged folded lists and the like) and placed after wave 5. Each rule is built where its plan fact is built.",
+  "extra": {
+   "Settles": "#4859, #6375, #6244"
+  },
+  "owner_quotes": [
+   "Split three ways."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "420",
+  "row": 420,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079235693",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q3 \u2014 authorization shared plan (#4861): \"Fold into wave 2 as a named piece.\"** The remainder (backends read the gate order + a census, mask points, claim mapping, the 401/403/404 status table) becomes one explicit piece beside the wave-2 authorization work; it is a behaviour change per backend, not a refactor. `filter write` stays held. Stated cost, accepted: wave 2 grows by one wide piece.",
+  "extra": {
+   "Settles": "#4861, #5245"
+  },
+  "owner_quotes": [
+   "Fold into wave 2 as a named piece."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "474"
+  ]
+ },
+ {
+  "key": "421",
+  "row": 421,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079235693",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q4 \u2014 the four resource decisions (decision-queue I1\u2013I4): \"Rule the four now.\"** The coordinator brings the four as questions with recommendations before wave 2; wave 2 builds only what it needs, the rest stays with #4865 after wave 5.",
+  "extra": {
+   "Settles": "#4865, #6117"
+  },
+  "owner_quotes": [
+   "Rule the four now."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "422",
+  "row": 422,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079249217",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q5 \u2014 the IR/validator architecture items (#3592 \u2192 #4028, #3593, #4120): \"From wave 2, sequenced.\"** Each runs as its own lane from wave 2 where its files are free: the combination rules beside the pairwise promise cover, the tenant-scope part of #3593 after the row-scope fact so it is not built twice. Stated cost, accepted: more lanes at once on a CI pool that is already saturated.",
+  "extra": {
+   "Settles": "#3592, #4028, #3593, #4120"
+  },
+  "owner_quotes": [
+   "From wave 2, sequenced."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "423",
+  "row": 423,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079249217",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q6 \u2014 the packaging split (#3405): \"Park under that ruling.\"** #3405 waits, with the other package work, until someone outside this repo consumes a package (row 4). It is taken off the plan's active list.",
+  "extra": {
+   "Settles": "#3405"
+  },
+  "owner_quotes": [
+   "Park under that ruling."
+  ],
+  "mentions_rows": [
+   4
+  ],
+  "mentioned_by": [
+   "582"
+  ]
+ },
+ {
+  "key": "424",
+  "row": 424,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079249217",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q7 \u2014 generated-frontend layout (#5401) and one component per file (#5389): \"Wave 2, right after API-shaped pages.\"** The frontend files are reshaped once, while that lane has them open; the backend file-splitting half of #5389 rides wave 4's layout-by-context so each backend file moves once. Stated cost, accepted: the wave-2 frontends lane grows from five pieces to six.",
+  "extra": {
+   "Settles": "#5401, #5389, #6398"
+  },
+  "owner_quotes": [
+   "Wave 2, right after API-shaped pages."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "425",
+  "row": 425,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079249217",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q8 \u2014 the two draft playground pull requests (#5848, #5676): \"Park: close drafts, keep issues.\"** Both draft PRs are closed with a note; their branches and issues stay, so the work can be picked up by the mixed lanes after wave 6. The playground is not part of the mission. Stated downside, accepted: the larger one will need a rebase onto a much-changed main by then.",
+  "extra": {
+   "Settles": "#5848, #5676"
+  },
+  "owner_quotes": [
+   "Park: close drafts, keep issues."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "472"
+  ]
+ },
+ {
+  "key": "426",
+  "row": 426,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079265860",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q9 \u2014 clock control in tests (part of #3790): \"Wave 5, with eventing and `cron:`.\"** Wave 5 builds timers (\"one tick per scheduled time, one catch-up\"), which cannot be proved without a controllable clock; the clock lands as one plan fact there. Stated downside, accepted: time-based domain rules stay untestable until wave 5.",
+  "extra": {
+   "Settles": "#3790, #5966"
+  },
+  "owner_quotes": [
+   "Wave 5, with eventing and `cron:`.",
+   "one tick per scheduled time, one catch-up"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "427",
+  "row": 427,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079265860",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q10 \u2014 the seven decision-queue leftovers (G3, H2, V2, V3, W1, W2, W4): \"One batch before wave 2.\"** The coordinator brings them as questions with recommendations and verified evidence, two dialogs at most. Fits \"finalize the language surface\": no surface question is left hanging through the grammar wave.",
+  "extra": {
+   "Settles": "#6117"
+  },
+  "owner_quotes": [
+   "One batch before wave 2.",
+   "finalize the language surface"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "428",
+  "row": 428,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079265860",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q11 \u2014 the Java projection join loading a whole table (#6241): \"Wave 2, with projection scope.\"** The lane that makes projection sources take the full row scope (#6375) has that Java emitter open, and a whole-table load is also where a scope leak would hide. No separate lane.",
+  "extra": {
+   "Settles": "#6241, #6375"
+  },
+  "owner_quotes": [
+   "Wave 2, with projection scope."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "429",
+  "row": 429,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079265860",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q12 \u2014 the structural expression/IR fixes (#6350, #6355, #6356, #6357): \"A narrow lane now, in wave 1.\"** One lane, starting with the grouping fix (#6350). It is the mission's kind of change (a bug class made impossible in one shared place) and its files (the shared expression renderer and each backend's leaf table) are not the workflow lane's. Stated cost, accepted: one more lane on a saturated CI pool; proof is a byte-identical corpus diff plus the wrong-value fixtures.",
+  "extra": {
+   "Settles": "#6350, #6355, #6356, #6357"
+  },
+  "owner_quotes": [
+   "A narrow lane now, in wave 1."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "430",
+  "row": 430,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079295161",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A7 \u2014 anonymous callers and tenants (rows 244 vs 353): \"Membership check for signed-in callers only.\"** An anonymous caller passes `requires true` routes but has NO tenant: any read or write of tenant-owned rows from such a route is refused (compile error where visible, refused at run time otherwise). How a webhook gets a tenant for its data is NOT decided here \u2014 the coordinator brings it as its own design question before the webhook grammar step. Stated risk, accepted: until then, webhooks into tenant data cannot be modelled.",
+  "extra": {
+   "Settles": "#6377, #6367, #5167"
+  },
+  "owner_quotes": [
+   "Membership check for signed-in callers only."
+  ],
+  "mentions_rows": [
+   244
+  ],
+  "mentioned_by": [
+   "460",
+   "comment:7078389872",
+   "comment:7289388074"
+  ]
+ },
+ {
+  "key": "431",
+  "row": 431,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079295161",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A20 \u2014 the scaffolded create record (row 393): \"All client-writable fields.\"** \"All\" means every field a client may write. Managed, internal, token, derived and capability-stamped fields (audit stamps, tenant id) stay out, as today. Row 393 is amended with that wording.",
+  "extra": {
+   "Settles": "#6407, #4057, #6397"
+  },
+  "owner_quotes": [
+   "All client-writable fields.",
+   "All"
+  ],
+  "mentions_rows": [
+   393
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "432",
+  "row": 432,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079295161",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A1 \u2014 reference admission (rows 335 vs 315): \"Only same-context references are checked.\"** Row 335's check applies to references inside the context; a foreign id is never probed on write (row 315 as written). A wrong foreign id is stored and simply reads as \"not found\" through the owning context. Stated downside, accepted: a typo'd or other-tenant foreign id is accepted silently at write time.",
+  "extra": {
+   "Settles": "#6374, #6283"
+  },
+  "owner_quotes": [
+   "Only same-context references are checked.",
+   "not found"
+  ],
+  "mentions_rows": [
+   315,
+   335
+  ],
+  "mentioned_by": [
+   "comment:7078389872",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "433",
+  "row": 433,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079295161",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A10 \u2014 what a page may call (row 330 vs 348/349/380): \"Primitives may, authors may not.\"** Built-in primitives may reach the infrastructure entries listed in the entry-surface plan; a call the author writes in a page may only target declared API operations. Row 330 is amended with that wording; the census checks both halves.",
+  "extra": {
+   "Settles": "#6398, #6359, #6400"
+  },
+  "owner_quotes": [
+   "Primitives may, authors may not."
+  ],
+  "mentions_rows": [
+   330
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "434",
+  "row": 434,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079325038",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A8 / S11 \u2014 what read results look like (rows 102 vs 152): \"All three are paged.\"** History returns `paged AuditEntry`; `W.instances()` and `P.all()` are admitted only in a handler whose return is `paged`, exactly like `Repo.all()` in row 299. One rule for every list read, nothing unbounded. Stated downside, accepted: the history endpoint's answer changes shape (clients and the `Timeline` primitive are updated in the same change). Amends row 152's `AuditEntry[]`.",
+  "extra": {
+   "Settles": "#4057, #4864"
+  },
+  "owner_quotes": [
+   "All three are paged."
+  ],
+  "mentions_rows": [
+   102,
+   152,
+   299
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "435",
+  "row": 435,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079325038",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A9 / S2 \u2014 built-in type names (rows 152 vs 341): \"In the type system, separately.\"** Built-in type names (`File`, `AuditEntry`, `Money`, `bytes`, `ParseError`, `EventMeta`) are reserved by the language itself, as keywords of the type rule; row 341's table stays only for names generated code binds. Two lists with two different reasons. A user declaration with one of these names is refused by the parser/validator on every target.",
+  "extra": {
+   "Settles": "#5290, #5291, #4135"
+  },
+  "owner_quotes": [
+   "In the type system, separately."
+  ],
+  "mentions_rows": [
+   152,
+   341
+  ],
+  "mentioned_by": [
+   "463",
+   "468",
+   "477",
+   "568",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "436",
+  "row": 436,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079325038",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A16 \u2014 the size limit of a `bytes` field (rows 291, 376/377): \"A `check` on the field.\"** `payload: bytes check payload.length <= 65536` \u2014 the existing spelling, no new syntax. A stored `bytes` field without such a check is refused. The HTTP edge enforces the limits declared on the record it binds; general request-size limits stay deferred. Stated downside, accepted: the compiler must recognise the \"length <= constant\" shape inside a free-form check to know the maximum.",
+  "extra": {
+   "Settles": "#6367"
+  },
+  "owner_quotes": [
+   "A `check` on the field.",
+   "length <= constant"
+  ],
+  "mentions_rows": [
+   291,
+   376,
+   377
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "437",
+  "row": 437,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079325038",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A6 \u2014 the apps launcher in scaffolded shells (rows 356 / 379 / 380): \"Scaffold always places it.\"** Every scaffolded shell contains `Apps {}`; outside a gateway it renders nothing (as row 380 already says). Row 380 wins on listing: a part may be unlisted. No derivation from `gathers:`. Stated downside, accepted: a ui that is never gathered carries one primitive that never shows anything, visible after unfold.",
+  "extra": {
+   "Settles": "#6402, #6400, #6136"
+  },
+  "owner_quotes": [
+   "Scaffold always places it."
+  ],
+  "mentions_rows": [
+   356,
+   379,
+   380
+  ],
+  "mentioned_by": [
+   "439",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "438",
+  "row": 438,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079488300",
+  "columns": [
+   "#",
+   "Ruling"
+  ],
+  "question_col": null,
+  "ruling_cell": "Owner, to the coordinator: \"Btw remember to always when running other sessions to run sonnet or opus if needed - or opus that spawns sonnets and coordinates them a bit if needed; token saving strategy for such huge tasks is welcome\". *Coordinator's reading (not the owner's words):* every session or agent runs on Sonnet or Opus, never another model; Opus where the work needs it, Sonnet for mechanical or well-specified work; an Opus lane may spawn Sonnet sub-agents and coordinate them; lanes are expected to save tokens (narrow reads, no re-reading of what a brief already gives, sub-agents only where they pay).",
+  "extra": {},
+  "owner_quotes": [
+   "Btw remember to always when running other sessions to run sonnet or opus if needed - or opus that spawns sonnets and coordinates them a bit if needed; token saving strategy for such huge tasks is welcome"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "439",
+  "row": 439,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079595183",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**`Apps {}` placement (amends 437; rows 356/380 stand).** `Apps {}` stays and belongs in the SHELL, not on a page. NOW: it appears only where the author writes it in a `layout`; nothing places it automatically (#6402 lands this way). The \"scaffold always places it\" part of row 437 is carried out LATER, by the shell piece (#6400, wave 2), as visible Loom source in the scaffolded shell \u2014 shown by unfold, movable and removable by the author \u2014 never as invisible generated chrome. No home-page placement. Owed by the shell piece: that the default shell is expressible as Loom source at all, and how an app outside a gateway avoids the failing `/_gateway/apps` request.",
+  "extra": {
+   "Settles": "#6402, #6400, #6136"
+  },
+  "owner_quotes": [
+   "scaffold always places it"
+  ],
+  "mentions_rows": [
+   356,
+   380,
+   437
+  ],
+  "mentioned_by": [
+   "473",
+   "491",
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "440",
+  "row": 440,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079961712",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A19 \u2014 what the backend does with a submit's `Idempotency-Key` (rows 392 vs 372).** Owner: \"Dedupe table with retention is a must, but I think we have something already for updates? Or not?\" *Ruled:* a dedupe table with retention. *Not yet ruled (follow-up owed, with the answer to the owner's question):* the table's key, what a repeat answers (replay of the first answer / 409 while in flight), and whether updates rely on the existing row-version check instead of the table. Fact for the question, read on main: updates of a `versioned` aggregate are protected by `If-Match` \u2192 409 on a stale version (docs/capabilities.md, docs/auth.md gate 6); nothing replays a first answer, and creates have no protection (#3471).",
+  "extra": {
+   "Settles": "#6406, #3471"
+  },
+  "owner_quotes": [
+   "Dedupe table with retention is a must, but I think we have something already for updates? Or not?"
+  ],
+  "mentions_rows": [
+   392
+  ],
+  "mentioned_by": [
+   "444",
+   "481",
+   "comment:7078389872",
+   "comment:7289375951"
+  ]
+ },
+ {
+  "key": "441",
+  "row": 441,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079961712",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A11 \u2014 the status of a route whose send is queued (row 351): \"202 Accepted, no Location.\"** 202 says honestly \"taken, not done yet\"; there is no Location because a route send has no run to read. Stated downside, accepted: the caller cannot learn the outcome except through the data it affects.",
+  "extra": {
+   "Settles": "#6245, #6232"
+  },
+  "owner_quotes": [
+   "202 Accepted, no Location.",
+   "taken, not done yet"
+  ],
+  "mentions_rows": [
+   351
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "442",
+  "row": 442,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079961712",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A4 \u2014 where `crossTenant` events go (rows 177/180/255/358): \"Nowhere in tenant UIs.\"** No ui may listen to a `crossTenant` event (compile error), its completion notices go to no room, and its dead letters are visible only through the `crossTenant` rung (platform operators). Tenants see only the per-tenant events it fans out into. Stated downside, accepted: a platform operator has no live view of such events, only the dead-letter screen.",
+  "extra": {
+   "Settles": "#6242, #6247, #6248"
+  },
+  "owner_quotes": [
+   "Nowhere in tenant UIs."
+  ],
+  "mentions_rows": [
+   177,
+   180,
+   255,
+   358
+  ],
+  "mentioned_by": [
+   "446",
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "443",
+  "row": 443,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7079961712",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**A14 \u2014 gates after a wait (rows 365 vs 230): \"Compile error where it is certain.\"** A gate that names a claim outside the stored copy and can only run after a cross-database send is certain to refuse, so it is a compile ERROR; the warning stays for the merely possible case (a crash resume). Follows \"hard deterministic gates where possible\" (row 27). This strengthens row 365's \"warning\" wording. Stated risk: authors may widen such gates to \"system may pass\".",
+  "extra": {
+   "Settles": "#6387, #6392"
+  },
+  "owner_quotes": [
+   "Compile error where it is certain.",
+   "hard deterministic gates where possible",
+   "warning",
+   "system may pass"
+  ],
+  "mentions_rows": [
+   27,
+   365
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "444",
+  "row": 444,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7080253905",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Which requests use the dedupe table.** Owner: \"I thought that updates itself are also defined already\u2026 if not then go with recommended\". *Checked by the coordinator before applying it:* no ruling defines what a repeated update answers \u2014 rows 41 and 120 give the row-version check only (a repeat with the old version is refused with 409; it does not get the first answer), and rows 297/372/403 only feed the request's `Idempotency-Key` into effect keys. So the recommended option holds, in the dialog's wording: **\"Every command route, one rule.\"** Creates, updates and every other command go through the dedupe table (keyed by route + key + caller, replaying the first answer; 409 only while the first is still running); a repeated submit always gets the first answer back. `If-Match` stays as it is, for its own job (two people editing the same record). One rule, \"one submit = at most one command\" holds everywhere. Stated cost: one extra write per command request, also on updates that `If-Match` would already have protected. Retention per row 440.",
+  "extra": {
+   "Settles": "#6406, #3471"
+  },
+  "owner_quotes": [
+   "I thought that updates itself are also defined already\u2026 if not then go with recommended",
+   "Every command route, one rule.",
+   "one submit = at most one command"
+  ],
+  "mentions_rows": [
+   41,
+   120,
+   297,
+   372,
+   403,
+   440
+  ],
+  "mentioned_by": [
+   "comment:7078389872",
+   "comment:7289375951"
+  ]
+ },
+ {
+  "key": "445",
+  "row": 445,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7080283415",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**R3 \u2014 what the run page shows: \"The workflow instance.\"** The page shows the instance: `create`'s steps, then each `on` handler run, newest last. `Location` names the instance read. A stateless reaction has runs but no instance, so it is visible only on the operations routes. The page's `done:` arm fires when no run is pending and the workflow reached its end state. Stated downside, accepted: the read becomes an instance with nested runs \u2014 a larger shape than a single run. (Pass-2 A13 folds into this; rows 342\u2013345 and 362 are read with the instance as subject.)",
+  "extra": {
+   "Settles": "#6392, #6399"
+  },
+  "owner_quotes": [
+   "The workflow instance."
+  ],
+  "mentions_rows": [
+   342,
+   343,
+   344,
+   345,
+   362
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "446",
+  "row": 446,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7080283415",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**R4 \u2014 how the run page learns of progress: \"A per-instance notice.\"** The stream carries a payload-free notice \"instance I: a run finished / failed / is waiting\", sent to the tenant's room; the page refetches through its authorised read. A workflow started by a `crossTenant` event has no room and gets none (consistent with row 442). One more notice kind to build and prove leak-free.",
+  "extra": {
+   "Settles": "#6399, #6247"
+  },
+  "owner_quotes": [
+   "A per-instance notice.",
+   "instance I: a run finished / failed / is waiting"
+  ],
+  "mentions_rows": [
+   442
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "447",
+  "row": 447,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7080283415",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Q13 \u2014 the two architecture umbrellas: \"Close #3590 after mapping; keep #3607 as a structural lane.\"** #3590's open parts are mapped onto the waves and it is closed. #3607 stays as its own structural piece: census sprawl is the one risk this plan makes worse, so it gets a real slot \u2014 in the drain after wave 6, where pinned numbers are already to be reduced. Stated downside, accepted: until then every wave keeps adding censuses.",
+  "extra": {
+   "Settles": "#3590, #3607"
+  },
+  "owner_quotes": [
+   "Close #3590 after mapping; keep #3607 as a structural lane."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "448",
+  "row": 448,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7080283415",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**W1\u2013W2 \u2014 wording: \"Define `crossTenant` once per use; rename two 'probes'.\"** `crossTenant` keeps all four uses (the aggregate stance, the admin rung, the anchored row rule, the event modifier) and the tenancy and auth docs define each once. \"Probe\" stays only for promise tests; the other two become \"permission query\" (`can \u2026`) and \"admission check\" in docs, diagnostics and code comments. No `.ddd` spelling changes. (W3 \u2014 row 17's hatch ledger is superseded by row 30 \u2014 is already marked in the digest.)",
+  "extra": {
+   "Settles": "docs/tenancy.md, docs/auth.md"
+  },
+  "owner_quotes": [
+   "Define `crossTenant` once per use; rename two 'probes'.",
+   "Probe",
+   "permission query",
+   "admission check"
+  ],
+  "mentions_rows": [
+   17,
+   30
+  ],
+  "mentioned_by": [
+   "comment:7078389872"
+  ]
+ },
+ {
+  "key": "449",
+  "row": 449,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7081039733",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**I2 \u2014 how a failing resource call surfaces: \"Absent only on not-found; else an error; one timeout; SDK retries only where safe.\"** A read is absent only when the thing is not there; every other failure is an error answered as 502 \"upstream failed\" (row 275). One timeout (10 s) on every call. Automatic retries are off, except the SDK's own on repeat-safe object-store calls (get/put one key, delete, list); never on API POST, queue or mail. Wave 2 builds only the not-found-versus-error split (the file routes need it); the rest later, with #4865. Stated risk, accepted: 10 s may cut a slow upstream until a per-store timeout setting exists.",
+  "extra": {
+   "Settles": "#4865, #6375, #6430, #6431, #5751"
+  },
+  "owner_quotes": [
+   "Absent only on not-found; else an error; one timeout; SDK retries only where safe.",
+   "upstream failed"
+  ],
+  "mentions_rows": [
+   275
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "450",
+  "row": 450,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7081039733",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**I3 \u2014 a base URL that contains a path (`http://host/v1`): \"Append to the base path.\"** The call path is always appended to the base, with exactly one `/` between, as one shared rule; an absolute URL passed as the call path is refused (today it silently goes to the other host on four backends).",
+  "extra": {
+   "Settles": "#4865"
+  },
+  "owner_quotes": [
+   "Append to the base path."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "451",
+  "row": 451,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7081039733",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**I4 \u2014 an empty resource environment variable: \"Empty means unset, for every resource variable.\"** One shared helper with a census: for endpoint, bucket, region, directory and base URL alike, an empty value is treated as not set, so the model's declared value applies. Matches the docs.",
+  "extra": {
+   "Settles": "#4865"
+  },
+  "owner_quotes": [
+   "Empty means unset, for every resource variable."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "452",
+  "row": 452,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7081285135",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**I1 \u2014 what a resource call sends and returns: \"Yes: always JSON, as the signature says.\"** All five backends JSON-encode on `put` (and on queue messages and API bodies) and decode on `get`, decided once in one shared place with a check. Raw bytes stay a separate explicit path (`File` today; a `bytes` verb pair if ever wanted). Stated risk, accepted: a text stored raw by an existing .NET/Java/Elixir app no longer reads (7 call sites in shipped models).",
+  "extra": {
+   "Settles": "#4865"
+  },
+  "owner_quotes": [
+   "Yes: always JSON, as the signature says."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "453",
+  "row": 453,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7082339309",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**S5 \u2014 `undo` / `final` on a lone `send`: \"Allowed on the line.\"** `send X { \u2026 } undo { \u2026 }` and `send X { \u2026 } final` are valid; the step is named after the command. `step name { \u2026 }` stays for grouping several sends or naming a step. Stated downside, accepted: two ways to write a one-command step. Example: `send Reserve { order: o } undo { send Release { order: o } }`.",
+  "extra": {
+   "Settles": "#6223, #6362"
+  },
+  "owner_quotes": [
+   "Allowed on the line."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "454",
+  "row": 454,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7082339309",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**S15 \u2014 the type of a started workflow's instance id: \"`<Workflow> id`.\"** In `let w = send StartOnboard { c: cid }`, when `create` returns nothing, `w` has type `Onboard id`: it can be stored in a field, passed in a command and used in `Onboard.instance(w)`. No new syntax. Stated downside: an author may expect repository calls like on an aggregate id; those are refused. Completes row 405's \"else the instance id\".",
+  "extra": {
+   "Settles": "#6223, #6362"
+  },
+  "owner_quotes": [
+   "`<Workflow> id`.",
+   "else the instance id"
+  ],
+  "mentions_rows": [
+   405
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "455",
+  "row": 455,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7082339309",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**H2 \u2014 a command handler that returns a value without declaring a result type: \"Refuse it.\"** A handler that returns a value must declare `: <type>`; the error names the fix. Matches row 138 (a send binds the handler's DECLARED result). Stated downside: such models must add the type (they already fail to compile on .NET and Java).",
+  "extra": {
+   "Settles": "#5973, #6224, #6364"
+  },
+  "owner_quotes": [
+   "Refuse it."
+  ],
+  "mentions_rows": [
+   138
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "456",
+  "row": 456,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7082339309",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**V2 \u2014 `==` / `!=` between two lists: \"Element by element, in order.\"** Two lists are equal when they have the same length and equal elements in the same order, on every backend and frontend; proved by one behaviour test on all five; built in the expression lane. Stated downside: comparing long lists costs time.",
+  "extra": {
+   "Settles": "#4792"
+  },
+  "owner_quotes": [
+   "Element by element, in order."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "457",
+  "row": 457,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083808043",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Value-object `==` when one side may be absent: \"By value, absence-safe.\"** Equal when all fields are equal; both absent \u2192 equal; one absent \u2192 not equal. The same rule the language reference already states for optional money and decimal. Four backends already do it; Node changes from wrong to right. Stated downside, accepted: `==` quietly answers false when one side is missing instead of making the author think about absence. Example: `home: Addr?  work: Addr  derived same: bool = home == work`.",
+  "extra": {
+   "Settles": "#6464, #6356"
+  },
+  "owner_quotes": [
+   "By value, absence-safe."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "458",
+  "row": 458,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083808043",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**S12 \u2014 what a stateless workflow may hold: \"All three are errors.\"** In a workflow with no state, `eventSourced`, `apply(\u2026)` and a header `requires` are each refused, the message naming what would make the workflow stateful. Nothing switches silently. Stated downside, accepted: a model that relied on the silent switch must declare a state field. (Decision-queue L2. The claim that `eventSourced` today silently forces a correlation field is the plan session's reading; the coordinator did not re-check it in code \u2014 the lane verifies it first.)",
+  "extra": {
+   "Settles": "#4071"
+  },
+  "owner_quotes": [
+   "All three are errors."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "459",
+  "row": 459,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083808043",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**S1 \u2014 a shared kernel: \"Keep root-level sharing for now.\"** No new construct until the research issue on shared kernels (#6255) reports; root-level declarations stay the ambient shared kernel. Stated downside, accepted: nothing in the source marks which root declarations are MEANT to be shared, and the boundaries grammar (wave 2) is built without a kernel construct. Confirms row 301's deferral.",
+  "extra": {
+   "Settles": "#6255, #6250"
+  },
+  "owner_quotes": [
+   "Keep root-level sharing for now."
+  ],
+  "mentions_rows": [
+   301
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "460",
+  "row": 460,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083808043",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**How a webhook handler gets a tenant (owed by row 430): \"Explicit scope in the handler; event hand-off as the documented pattern.\"** The handler looks the tenant up from the payload (e.g. the organisation that owns that Stripe account) and writes inside the explicit `as tenant o { \u2026 }` block already ruled for tenant-less code (rows 399/404); for providers that need a fast answer and retries, the handler only raises a platform event and a background reaction does the same. No new syntax; two earlier rulings are widened: row 399 (a handler behind an anonymous route is a tenant-less body that may open `as tenant o { \u2026 }`) and row 359 (such a handler is a platform place that may raise a `crossTenant` event). Stated risk, accepted: the tenant comes from caller-supplied data, so safety rests on the author checking the signature first \u2014 covered by a compile hint and an attack test, not by construction.",
+  "extra": {
+   "Settles": "#6367, #6377, #6372"
+  },
+  "owner_quotes": [
+   "Explicit scope in the handler; event hand-off as the documented pattern."
+  ],
+  "mentions_rows": [
+   359,
+   399,
+   404,
+   430
+  ],
+  "mentioned_by": [
+   "595"
+  ]
+ },
+ {
+  "key": "461",
+  "row": 461,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083847061",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**S14 \u2014 the word `port`: \"Reuse `port`.\"** `port Payments { \u2026 }` as a declaration; `port: 3000` on a deployable is a different position, which the grammar tells apart; nothing existing breaks. It is the established domain-driven term (\"ports and adapters\"). Stated downside, accepted: one word with two meanings in the language. Example: `port Payments { effect charge(amount: money): ChargeResult or Declined }`.",
+  "extra": {
+   "Settles": "#6368"
+  },
+  "owner_quotes": [
+   "Reuse `port`.",
+   "ports and adapters"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "462",
+  "row": 462,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083847061",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**S3 \u2014 ending a run as failed with a declared error: \"`fail <Error>`.\"** Reads as what happens; `return` stays for success only; the failure starts the undos of the steps already committed. Stated downside, accepted: `fail` becomes a new reserved word. Example: `if stockLow { fail OutOfStock { order: o } }`.",
+  "extra": {
+   "Settles": "#6387"
+  },
+  "owner_quotes": [
+   "`fail <Error>`."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "463",
+  "row": 463,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083847061",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**S4 \u2014 the outcome arm names: \"`Done / Rejected / Exhausted`.\"** As already written in row 230 and the compensation design: Done = the handler ran; Rejected = it answered a declared error; Exhausted = retries ran out. They become reserved built-in names (row 435's list). Example: `match send Ship { \u2026 } { Done(r) -> \u2026   Rejected(e) -> \u2026   Exhausted -> \u2026 }`.",
+  "extra": {
+   "Settles": "#6387, #6389"
+  },
+  "owner_quotes": [
+   "`Done / Rejected / Exhausted`."
+  ],
+  "mentions_rows": [
+   230,
+   435
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "464",
+  "row": 464,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083847061",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**S9 \u2014 the dead-letter permission: \"`deadLetters requires <permission>`.\"** One clause on the deployable, using the same `requires` word as every other gate. A deployable with durable listeners and no such clause is refused, so the routes are never open by default. Stated downside, accepted: one more deployable clause. Example: `deployable api { \u2026 deadLetters requires Ops.ManageDeadLetters }`. Gives row 164 its spelling.",
+  "extra": {
+   "Settles": "#6242, #6248"
+  },
+  "owner_quotes": [
+   "`deadLetters requires <permission>`."
+  ],
+  "mentions_rows": [
+   164
+  ],
+  "mentioned_by": [
+   "577"
+  ]
+ },
+ {
+  "key": "465",
+  "row": 465,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083922498",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**S6 + S7 \u2014 the instance read and its page: \"Reuse `W.instance(id)`; page primitive `InstanceView`.\"** One read: `PlaceOrder.instance(id)` returns the instance with its steps and runs nested; the scaffolded page uses a primitive named `InstanceView`. Earlier rulings that say \"run read\" / \"run page\" (rows 342\u2013345, 362) are read as this. Stated downside, accepted: `W.instance(id)` returns a larger shape than today, and \"run page\" wording in older rulings no longer matches the name. Example: `page OrderRun(id: PlaceOrder id) { InstanceView { PlaceOrder.instance(id) } }`.",
+  "extra": {
+   "Settles": "#6392, #6399, #4057"
+  },
+  "owner_quotes": [
+   "Reuse `W.instance(id)`; page primitive `InstanceView`.",
+   "run read",
+   "run page",
+   "run page"
+  ],
+  "mentions_rows": [
+   342,
+   343,
+   344,
+   345,
+   362
+  ],
+  "mentioned_by": [
+   "comment:7087749847"
+  ]
+ },
+ {
+  "key": "466",
+  "row": 466,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083922498",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**Section D \u2014 two rewrite windows, or all grammar first and one rewrite.** Owner: \"All Loom code is int that repo. Do whatever push loom development further faster\". *Coordinator's reading (not the owner's words):* the choice is left to the coordinator on one criterion, speed of Loom's development; rewriting the repo's own models twice is not a cost the owner weighs. *Applied:* the two windows of row 386 stay, because the alternative moves the first rewrite back by the length of the whole language slot (a guess of 10\u201316 weeks) during which every lane handles old and new command forms and new spellings parse without runtime. To be re-judged on the same criterion at the window-1 boundary.",
+  "extra": {
+   "Settles": "#6228"
+  },
+  "owner_quotes": [
+   "All Loom code is int that repo. Do whatever push loom development further faster"
+  ],
+  "mentions_rows": [
+   386
+  ],
+  "mentioned_by": []
+ },
+ {
+  "key": "467",
+  "row": 467,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083922498",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**CI capacity: \"Split each leg into two parallel halves.\"** The five behavioural legs (.NET, Dapper, Java, MikroORM, Python) are each split in two. Measured setup cost is under a minute per half, so about +5 runner-minutes per PR (+3%); each leg takes roughly half as long, so no further limit raises; every bug is still caught on the PR. Stated downside, accepted: a PR occupies 10 runners at once instead of 5, which means more waiting when the pool is busy.",
+  "extra": {
+   "Settles": "CI"
+  },
+  "owner_quotes": [
+   "Split each leg into two parallel halves."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "589"
+  ]
+ },
+ {
+  "key": "468",
+  "row": 468,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083922498",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**The built-in type names piece (row 435): \"First step of the wave-2 language slot.\"** One small grammar piece, ahead of the API remainder, so that Money, bytes, the parse errors and the outcome names each land already reserved by one mechanism instead of each inventing its own check. Stated downside, accepted: one more item in the language slot, which takes one grammar change at a time.",
+  "extra": {
+   "Settles": "row 435"
+  },
+  "owner_quotes": [
+   "First step of the wave-2 language slot."
+  ],
+  "mentions_rows": [
+   435
+  ],
+  "mentioned_by": [
+   "568"
+  ]
+ },
+ {
+  "key": "469",
+  "row": 469,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083982749",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**G3 \u2014 provenance lineage on a partial update: \"An omitted field keeps its value AND its lineage.\"** Only fields the update actually writes get the new lineage, decided once as a shared fact (\"which provenanced fields this update writes\") and proved by a behaviour test that omits the field and checks the earlier lineage is still there. No wire change. Wave 2, inside the audit/provenance plan.",
+  "extra": {
+   "Settles": "#4609, #4864"
+  },
+  "owner_quotes": [
+   "An omitted field keeps its value AND its lineage.",
+   "which provenanced fields this update writes"
+  ],
+  "mentions_rows": [],
+  "mentioned_by": []
+ },
+ {
+  "key": "470",
+  "row": 470,
+  "date": "2026-11-22",
+  "source": "https://github.com/Loom-Harness/Loc/issues/5438#issuecomment-7083982749",
+  "columns": [
+   "#",
+   "Ruling",
+   "Settles"
+  ],
+  "question_col": null,
+  "ruling_cell": "**W1 \u2014 the `/metrics` endpoint: \"A scrape token from an environment variable.\"** `/metrics` answers 401 without the token; the generated compose and Prometheus config always set it. Stated costs, accepted: the five observability test legs and the Prometheus config change in the same PR, and Helm annotations cannot carry a token, so Kubernetes needs a ServiceMonitor or documented config. Best done with the anonymous-routes piece in wave 2 (same middleware).",
+  "extra": {
+   "Settles": "#3684, #6377"
+  },
+  "owner_quotes": [
+   "A scrape token from an environment variable."
+  ],
+  "mentions_rows": [],
+  "mentioned_by": [
+   "580",
+   "692",
+   "comment:7289388074"
+  ]
+ }
+]

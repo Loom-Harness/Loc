@@ -1,0 +1,336 @@
+335 28390
+28 |  || not built yet
+35 | #3457 — inert knobs still accepted with a warning (timer `in:`, timer `overlap:`, storage  || until wired, the warning stays as is
+38 | Handler transaction boundary (asked from #4856) || Workflows are a bit like command handlers and may differ… and single operation on aggregate workflow handlers are transactional by default I think. Sounds like it requires a rethink and maybe some designing.
+49 | Scope of the ratchet drain (#5853) || Drained / no gate yet
+53 | Direction for workflow transaction boundaries || so it will allow some kind of transaction scoping etc
+59 | Same change — the old spelling (`platform: react`, …) || We don't need merge logic, 100% of Loom code is in this repo. / sounds like a technical debt too
+61 | `transactional` on a workflow that has `on(...)` handlers || the command body is one transaction
+62 | The storage-type change merged today (a storage type is a name checked against the registr || technical debt
+63 | Migration aids for language removals and renames || codemod plus hard cutover
+71 | A user's name clashes with a name the generated code needs (e.g. a context `Repo`, an aggr || It is normal that language has reserved keywords, so we can refuse and do not invent magic.
+77 | One `ui` rendered in more than one framework, under the single `web` platform || I would like to mix frameworks per deployable and then gather them. That makes multiframework valuable that we can decide on deployable/context level the perfect tool. Let's think how support that.
+83 | How `{id}` in a route binds to a handler parameter || reserved `id` parameter
+93#2 |  || Loom is rather explicit + macros / `from S` is sugar for `scaffoldApi`
+107 |  || to think about later
+121 |  || an effect before the commit
+126 |  || hold the transaction from the first read, with an isolation level
+130 |  || expand `run` into a step block
+146 |  || /orders/{id}/ship / /orders/{id}/history
+160 |  || per listener, independent
+161 |  || wait until
+175#2 |  || parses that can't fail are those which return proper error-aware types
+178 |  || yyyyMMdd
+180 |  || OrderBoard finished event N, key k
+207 |  || views
+226 |  || never happened
+230 |  || no result
+266 |  || hand-written: may raise any event of <Ctx>
+304 |  || unproved
+305 |  || no work silently lost
+311 |  || customer
+312 |  || unknown
+337 |  || proved
+345 |  || waiting for an operator
+348 |  || Sign in / sign-in returns to the backend
+356 |  || Apps section of links
+364 |  || reads outside
+375 |  || no retry inside a request
+380 |  || Back office / Operations / generated from `gathers:`
+386 |  || one window
+391 |  || set when saved
+393 |  || set when saved
+396 |  || reach is the floor of the event's tenant
+397 |  || ANY unknown level → no reach
+399 |  || sender's operating org
+400 |  || generated machinery never copies tagged values
+401 |  || system with no tenant / tenant-scoped system principal
+402 |  || the run starts after the reply
+403 |  || derives from the message id
+408 |  || rulings as they stand
+414 |  || Approve after fixes. / all grammar before the first rewrite?
+415 |  || Approve after restoring.
+417 |  || does every command handler write audit?
+418 |  || Close into wave 5, carry the residue.
+419 |  || Split three ways.
+420 |  || Fold into wave 2 as a named piece.
+421 |  || Rule the four now.
+422 |  || From wave 2, sequenced.
+423 |  || Park under that ruling.
+424 |  || Wave 2, right after API-shaped pages.
+425 |  || Park: close drafts, keep issues.
+426 |  || Wave 5, with eventing and `cron:`. / one tick per scheduled time, one catch-up
+427 |  || One batch before wave 2. / finalize the language surface
+428 |  || Wave 2, with projection scope.
+429 |  || A narrow lane now, in wave 1.
+430 |  || Membership check for signed-in callers only.
+431 |  || All client-writable fields. / All
+432 |  || Only same-context references are checked. / not found
+433 |  || Primitives may, authors may not.
+434 |  || All three are paged.
+435 |  || In the type system, separately.
+436 |  || A `check` on the field. / length <= constant
+437 |  || Scaffold always places it.
+438 |  || Btw remember to always when running other sessions to run sonnet or opus if needed - or opus that spawns sonnets and coordinates them a bit if needed; token saving strategy for such huge tasks is welcome
+439 |  || scaffold always places it
+440 |  || Dedupe table with retention is a must, but I think we have something already for updates? Or not?
+441 |  || 202 Accepted, no Location. / taken, not done yet
+442 |  || Nowhere in tenant UIs.
+443 |  || Compile error where it is certain. / hard deterministic gates where possible / warning / system may pass
+444 |  || I thought that updates itself are also defined already… if not then go with recommended / Every command route, one rule. / one submit = at most one command
+445 |  || The workflow instance.
+446 |  || A per-instance notice. / instance I: a run finished / failed / is waiting
+447 |  || Close #3590 after mapping; keep #3607 as a structural lane.
+448 |  || Define `crossTenant` once per use; rename two 'probes'. / Probe / permission query / admission check
+449 |  || Absent only on not-found; else an error; one timeout; SDK retries only where safe. / upstream failed
+450 |  || Append to the base path.
+451 |  || Empty means unset, for every resource variable.
+452 |  || Yes: always JSON, as the signature says.
+453 |  || Allowed on the line.
+454 |  || `<Workflow> id`. / else the instance id
+455 |  || Refuse it.
+456 |  || Element by element, in order.
+457 |  || By value, absence-safe.
+458 |  || All three are errors.
+459 |  || Keep root-level sharing for now.
+460 |  || Explicit scope in the handler; event hand-off as the documented pattern.
+461 |  || Reuse `port`. / ports and adapters
+462 |  || `fail <Error>`.
+463 |  || `Done / Rejected / Exhausted`.
+464 |  || `deadLetters requires <permission>`.
+465 |  || Reuse `W.instance(id)`; page primitive `InstanceView`. / run read / run page / run page
+466 |  || All Loom code is int that repo. Do whatever push loom development further faster
+467 |  || Split each leg into two parallel halves.
+468 |  || First step of the wave-2 language slot.
+469 |  || An omitted field keeps its value AND its lineage. / which provenanced fields this update writes
+470 |  || A scrape token from an environment variable.
+471 |  || Move the Node leg to real Postgres.
+472 |  || Not now. / later
+473 |  || The `frame:` form of the design note. / in a `layout` / in the frame
+474 |  || The authorization 'mask points' piece.
+475 |  || Only through an API operation.
+476 |  || Could not reach the server. Try again.
+477 |  || Contextual only.
+478 |  || `fail <Error>` only, everywhere. / value or error
+479 |  || Drop the short form.
+480 |  || Measure first, then decide.
+481 |  || Every command, store the outcome only. / 409 while the first is still running
+482 |  || Poll now, notice later if needed. / no polling timer
+483 |  || A parameter on the type.
+484 |  || Don't merge the split; reduce the work instead.
+485 |  || Yes, `fail` may sit inside a match arm.
+486 |  || Yes, `fail <error value>`.
+487 |  || value or error / Keep today's refusal. / value or error
+488 |  || Keep `notFound` as it is. / detail
+489 |  || Keep it generated, make it uniform. / visible and removable
+490 |  || Keep today: sign-in outside the frame. / frame renders signed out / Sign in
+491 |  || Retire both when the shell piece lands. / in a `layout` / in the frame
+492 |  || Defer; the shell piece builds only the frame.
+493 |  || Every field, but maybe that could be configured somehow (overwritten) on search component if needed?
+494 |  || I don't understand the problem here. We have paging on server, but so far there is no searching on server, right? Sounds like we could provide something by macro or something? But it can be later, it may be a pattern now, and unsupported shape is always unsupported right
+495 |  || Skip it and log it. / start or continue
+496 |  || Close the 24, each with its evidence.
+497 |  || A declared record with `allowed`. / allowed / the wire shape is the declared response record
+498 |  || confirmed / I remember that we had whole table with what can read what. Another was case where multiple context could contribute by providing info of its DB and schema and tables. The resolution of such thing had to take a look what links what. If that was not noted, then i will try to find later.  The source in one subdomain/deployable allows that , it just moved from join in memory to DB / views
+499 |  || One status list on the tracking issue; docs stay status-free. / what Loom does not do / Language surface — final list
+500 |  || No override yet. / every field
+501 |  || It's kind of nov 11 design, but the expressions are contributed by multiple context and can be gathered and compiled and run on single DB if they are declared on single DB
+502 |  || contributes / I was thinking about expressions in c# and that was actual implementation idea for one target to just make you understand / expressions contributed by multiple contexts / contributing
+503 |  || Yes: same source, compiled differently.
+504 |  || The 11 Nov two levels and `readers:`.
+505 |  || No: across deployables use the API path.
+506 |  || It seems that the ruling from 11 was mostly good but was sperseded by something too fast and great idea has been lost.
+507 |  || The aggregate's declared response record, masks applied (your 11 Nov design). / visible to OTHER SUBDOMAINS
+508 |  || I can't remember  /  to be part of  contexts and dbs. Only events. Maybe I bulk accepted some designs then :/ answer need to re-review
+509 | "What should `published` cover?" (today on main `context Billing { aggregate Receipt { shi || Events only (Recommended) / As you remember it and as main behaves: `published event` crosses contexts; value objects, enums and records stay usable by other contexts with no word. No new surface, no 'internal type' error. Risk: nothing stops another context (or subdomain) from using any of your types; the generated folder/import rule then needs its own answer for types, which I bring you separate
+510 | "Does `Context.Name` for every foreign declaration stand?" (`shipTo: Directory.Addr`, `cus || Yes, always `Context.Name` (Recommended) / Your explicit pick of 17 Nov stands. The dependency on another context is visible where it is used; same spelling as events. Cost: grammar change and the 48-reference rewrite.
+511 | "Does the producer emit a database view of its response record?" (11 Nov design: a sibling || No view; join the table (Recommended) / As main does today: the reader's generated SQL joins the producer's table, through one shared table-name helper; the compiler limits fields to the response record. Loses from 11 Nov: the view as a database-level contract. Risk: the limit lives only in the compiler, not in the database.
+512 | "What does a caller without Sales.ViewCustomers get?" (a projection in `Orders` joining `C || Rows, with joined fields empty (Recommended) / The order rows are returned; `name` is null for this caller — the same as a customer row the caller may not see. Risk: a caller cannot tell 'no customer' from 'not allowed to see it'.
+513 | "May `sum(...)` / `group by` use a sibling's field that is not on its response record?" || No, response-record fields only (Recommended) / The same rule everywhere in the projection, also inside `sum` and `group by`; the example is a compile error. A sibling that needs the total asks the producer to put the field on its record or to own the projection.
+514 | "What may a sibling read from an aggregate with no response record?" || Why api would be needed in case of join or something? Should it be different by case? And actually joined in memory could use some dedicated way (i mentioned read context interface on EF)
+515 | "For the two-storage case (in-memory merge), how does the reader's generated code reach th || Through a generated read port on the producer (Recommended) / The 11 Nov shape and your EF idea: each producer context gets a generated read-only interface (EF: a read-only context interface; others their idiom) exposing only the readable fields with scope and masks applied; the reader calls it and merges. The model is the same in every case; only the generated code differs (one SQL join on one st
+516 | "Which fields may a sibling context's projection read?" (re-ask of row 514) || Why I need that response fields declaration? I don't get it. Show me full reasoning / exactly the fields of `CustomerResponse`
+517 | "Which fields may a sibling context (same subdomain) read when its projection joins your a || Every field, masks applied (Recommended) / A sibling reads any field of the aggregate; the producer's masks, row rules and tenant scope apply inside the join; `readers: own` on the producer's resource closes the whole context to siblings. No declaration needed. Downside: a single internal field cannot be hidden from siblings without a mask or closing the context.
+518 | Re-review (audit, row 506): "An id pointing into another context: is it checked when it is || Checked wherever reachable; strict model refuses the rest (Recommended) / Your 11/13 Nov rule, now cheap again: in one deployable the save checks the id through the producer's read port (ruled today) or the same database — row exists and the caller may see it. A target in another deployable cannot be checked, so a strict model refuses it and names the fixes. Cost: one extra read per save that carr
+519 | "What may one context's GENERATED code import from another context?" || Only what the model names, plus the read port (Recommended) / Billing's generated code may import Directory's `Addr` and `Customer` id because its model writes `Directory.Addr` / `Directory.Customer id`; a sibling may also use the producer's generated read port. A census checks every generated import against the model. Cost: a plan fact listing each context's qualified references.
+520 | "When are the sibling-read pieces built?" (five pieces: plan facts + census; `readers: own || Safety in wave 2, emitters in wave 4 (Recommended) / Wave 2: pieces 1–3 (the leak is closed on today's in-memory merge). Wave 4, with the by-context layout that has to place the read port anyway: piece 4. Wave 5: piece 5, refused with a clear message until then. Downside: sibling joins stay in-memory (slower on big tables) until wave 4.
+521 | "A `theme {}` token a design pack cannot honour: warning or error?" (#6405) || Error (Recommended) / Generation stops, naming the token, the pack and the target. 'Refused' means the same as everywhere else in Loom. Cost: shipped examples that set such a token on such a target are fixed in the same change.
+522 | "Can a hand-written row rule show a user rows OUTSIDE their own tenant?" (earlier: D-SHARI || Split law: widening must say `crossTenant` (Recommended) / The 22 Nov rule stands: a plain row rule only narrows inside the tenant; reaching other tenants needs a share or the explicit word. Closes the leak by construction. Cost: 7 lines in shipped models and 3 in the shareable macro gain the word; five backends split their scope into separate filters (EF/Hibernate cost not measured). I will bring
+523 | "What does each audit row keep about who did it?" (earlier: #4085, 13 Nov, declared claims || Fixed list plus `permissions` (Recommended) / `{id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy}` on every copy of the caller (audit, logs, event origin, traces). Fails closed for custom claims, and keeps the one field that explains why a write was allowed. Cost: a longer value on every copy.
+524 | "A Kafka listener deployed AFTER events were already published." (earlier: D-KAFKA-START-O || From now, and design a replay route / The 17 Nov rule, made complete: a new listener sees only new events; an operations route to replay history is added to the eventing design before this ships. Predictable first deploy; deploy order decides what is missed unless someone replays.
+525 | "Packages a user adds to a generated project." (earlier: #4066, 10 Nov, Renovate + depende || Real manifest + native sidecars + ship `renovate.json` (Recommended) / The 17 Nov rule, plus the one cheap part of 10 Nov: a scaffold-once Renovate config. No Loom-made merger for npm/Python/Flutter. Risk: a dependency edit in `package.json` depends on `--merge`; a clashing bump is a git conflict.
+526 | "Layers INSIDE one context's generated code." (12 Nov plan: `domain` / `application` / `in || One census rule: `domain` imports nothing from db/http/handlers (Recommended) / Keep the 17 Nov folders and add one rule to the same import census Loom already runs on generated code. Keeps the useful half of the 12 Nov intent (domain code free of database and web code) at almost no cost; not enforced by each language's own build tool.
+527 | "A deployable listens to its OWN event, and that event also goes out on a broker." (today: || Locally at commit (Recommended) / The 17 Nov rule: own listeners do not wait for the broker and keep working through a broker outage; one-of-N holds through the per-listener delivery row. Cost: a skip-own-messages check on every backend.
+528 | "An event must be handled in ANOTHER tenant than the one it was raised in — who says which || Hmmm, tenant to tenant communication?  I need to think. Give me more context (outside of questioning)
+529 | "Migration history when one deployable hosts several contexts on one database." (12 Nov pl || Think what would be the best. If context changes together or is moved together then it would make sense to have also separate migration history / One history table per deployable
+530 | "Should a row shared with a user be visible to them even when their role is limited to 'ow || What is „own
+531 | "Knowing this, which do you want?" — re-asked after the replay route of row 524 turned out || Earliest, as today; no replay route (Recommended) / Your 28 Sep rule and what is built. Nothing lost by deploy order, nothing new to design. Risk: a brand-new listener that sends commands reacts to old events on its first deploy.
+532 | "One front door over apps on DIFFERENT backends." (16 Nov, row 80: refused; replaced by ro || Lifted: the front door owns the session (Recommended) / The 22 Nov rule stands, knowingly: mixing backends behind one door is the point of gathering. Cost: the gateway becomes a server that holds tokens and routes `/api/<backend>/…`; a token for the door is valid at every backend behind it (already accepted by you).
+533 | "What a 'New order' form shows for fields the server fills." (16 Nov, row 108: pre-filled  || Build pre-fill instead / The form shows the default value, editable. Per-frontend work on six frontends plus a server read for `currentUser`-based defaults; the shown value can differ from the one at save time.
+534 | "Should a row shared with a user be visible to them even when their role is limited to `ow || Yes, a share always shows the row (Recommended) / You see your own rows plus whatever was explicitly shared with you; deny rules still win. As today for this case. Every other rule still only narrows; only an explicit share (or the `crossTenant` word) widens.
+535 | Migration history (re-ask of row 529, after the per-backend cost was worked out; today two || History per context, in the context's own schema (Recommended) / Each context's history lives beside its tables on all backends, plus one small 'platform' chain per deployable for the shared runtime tables (outbox, inbox, run rows). A context moves with its history; two deployables on one database never interfere. Cost: moderate work on EF, Flyway and Ecto, small on the custom runners; built with 
+536 | "Where does a newly deployed listener start?" (wording check on row 531: on main a `retent || Earliest for every listener (Recommended) / With every listener durable there is no 'broadcast' kind left to treat differently: a new listener gets what is retained, duplicates are dropped by the inbox. Same rule for the planned Redis Streams. Risk: a new listener on a long-retained topic processes a lot of history on first deploy.
+537 | "When is pre-fill built?" (row 533) || Now, as the next step of the form work in wave 1 (Recommended) / Same files, same lane, right after the current form slices; otherwise the lane would first build 'set when saved' behaviour only to replace it. `now()` is computed in the browser, `currentUser.x` comes from the session the app already reads; no new endpoint. Cost: six frontends plus LiveView in an already busy lane.
+538 | "What is stored?" (the form shows `placedAt = 14:02` from `now()`; saved unchanged at 14:1 || What the user saw: 14:02 (Recommended) / An unchanged pre-filled value is sent like any other field; what was on screen is what is stored. Simple and predictable; the stored time is the form-open time unless the user edits it.
+539 | "May a user limited to `own` edit a row that was shared with them for writing?" (follow-up || Yes, a write share allows the edit (Recommended) / The write law takes the same shape as the read law: your own rows, plus rows explicitly shared with you for writing; deny rules still win. As today for this case; a write share means what it says.
+540 | "Does a listener added inside a deployable also start from the earliest stored event?" (fo || No backlog in-process, as today (Recommended) / A listener added in a new version sees events from its deployment on. Nothing to build. The difference from brokers is real: there the broker keeps the history, here only a 7-day outbox does, so 'earliest' would mean an arbitrary last week. Downside: behaviour differs between in-process and broker delivery.
+541 | `can` arguments: some gated operations take parameters (e.g. `operation ship(carrier: stri || May omit arguments no gate reads (Recommended) / `can o.op()` may leave out an argument that none of the operation's gates reads. If a gate does read an argument, leaving it out is a compile error naming it. So a button can be gated before its form is filled, and the answer is never a guess. Stated cost: one extra rule about when arguments may be left out.
+542 | Operations with a gate that READS a parameter (e.g. `requires amount <= currentUser.limit` || No scaffolded query; the server decides on submit (Recommended) / For an operation with a gate that reads a parameter, the scaffold writes no `can<Op><Agg>` query. Its button stays enabled and the submit answers 403 or 409 with the reason if the gate refuses. A behaviour change from today, where the built-in check always answers 'not allowed' for such operations and their button is always disabled
+543 | "What happens to a page that no menu links to?" (row 491 retired `menu {}`; today every pa || Compile error unless the page says it is unlinked (Recommended) / Menus stay hand-written visible source (one way, as ruled); a page that nothing links to is an error naming the page, unless it is marked as deliberately unlinked (e.g. a detail page reached by route). Nothing is silently missing; costs one `NavLink` line per new page.
+544 | The four items the frame design's revision 4 (#6310) lists as "owner decisions" with no ro || All as separate
+545 | "Should a link name a page as `Area.Page(args)` and be checked at compile time?" (today `A || Yes, checked page references (Recommended) / A new expression kind `Area.Page(args…)` used by `NavLink`, `Anchor to:` and navigation; an unknown page or wrong arguments is a compile error; it is also what makes the 'page nobody links to' error you just ruled computable. Cost: new language surface; existing string links are rewritten.
+546 | "May a frame be hand-written code?" (`area Field { frame: extern from "./frames/BottomTabs || Yes, `frame: extern from  / ` (Recommended) / The same hatch components already have: the file receives the routed page, session, locale and current path, typed, and is scaffolded once. A custom shell without leaving the model; a per-frontend hand-written file the author maintains.
+547 | "Should local state in a frame region be refused?" || Yes, an error; use a `store` or a component (Recommended) / `loom.frame-local-state`: state that outlives navigation is app state and is declared as a `store`; a region may still place a component that has its own state. Explicit about lifetime; one more rule to learn.
+548 | "How are these written?" (account/notification menus and the brand) || New `Dropdown` primitive; brand and sign-out are plain markup (Recommended) / `Dropdown` is added (it carries behaviour markup cannot: open/close, focus, aria) on all seven UI targets and every design pack; the brand and sign-out are ordinary components the scaffold writes as visible source, not primitives.
+549 | "How does a page say that [it is unlinked]?" — the owner answered in their own words: "May || Yes: warning only, no mark (Recommended) / The build passes; a warning names each page no menu or link points to. No new page prop or modifier. A page reached only from an e-mail simply carries the warning. Risk: a new page can ship missing from the menu if the warning is ignored.
+550 | Sign-out: row 492's option text said `SignOut {}` stays a primitive; row 548 said sign-out || Plain markup: `Action {  / , Session.signOut }` (Recommended) / The later, more specific ruling: sign-out is an ordinary action the author (or scaffold) places anywhere, e.g. inside a `Dropdown`. Needs `Session.signOut` to exist as an action even while providers are deferred — a small built-in, not the provider system.
+551 | "Where is the new `Dropdown` primitive built?" || Wave 2, with the frame and design-pack pieces (Recommended) / Built together with the frame form that needs it for account and notification menus; the design-pack piece adds its template to every pack in the same wave. Adds one primitive's worth of work on seven targets to wave 2.
+552 | "When is the unit-of-work piece built?" (#6220–#6222: the plan had wave 1; the issue says  || After the first rewrite window, in wave 3 (Recommended) / Wave 1 builds `send` / `step` / `undo` on the bus, isolation and the serialization-failure status; the unit of work follows once shipped workflows are rewritten to commands only, so it is built once for one form. Wave 1 gets smaller.
+553 | "May the authorization-facts piece start now?" (row 410 said: once the workflow lane's pla || Yes, start it now (Recommended) / The reason for waiting (the bus rewriting handler emitters) is gone. A fresh Opus lead with Sonnet workers runs it while the workflow lane is in its narrow pieces; I sequence any PRs that meet in the same files. Risk: two lanes active in backend emitters at once, so more merge-queue conflicts to manage.
+554 | "May wave 2 start?" || Start only its frontend pieces now (Recommended) / The frontend lanes have no planned work left; they take the shell/frames piece, design packs with `Dropdown`, and the parity gate, which do not touch what the workflow lane is in. The language and backend pieces of wave 2 wait until the workflow lane's `send`/`step` work is merged. Keeps one wide backend lane at a time.
+555 | Records and handlers (#6591): "Which rule?" — today a record with no handler or with two c || Two handlers always an error; none is allowed (Recommended) / A record may exist as a pure contract with no handler; a second handler for the same record is refused everywhere, sent or not. Sending a record with no handler stays an error. One small check; no shipped model breaks.
+556#2 | The owner asked whether a "target freeze" (TypeScript first, the others behind gates) woul || One wave behind wont change much imo / Read that as „your proposal doesn't seem to make much sense
+557 | Workflow Q1 — a lone `send` (outside a `step`) followed by something that can fail: refuse || Keep as built
+558 | Workflow Q2 — isolation level of a workflow's reactions when the workflow declares `transa || Inherit the workflow's (Recommended)
+559 | Workflow Q3 — does the workflow's own state write count as "able to fail" after a step || Counts, as built (Recommended)
+560 | Workflow Q4 — two steps with the same name in one workflow || Error (Recommended)
+561 | Scaffold naming (#6227's table): today's `CancelOrderCommand` + handler `CancelOrder(cmd)` || Keep today's (Recommended)
+562 | When do the wave-2 language pieces start (row 554 held them until `send`/`step` merged) || Start #6531 now (Recommended)
+563 | Frames on Flutter and LiveView: rewrite navigation so the frame stays mounted, or re-rende || Rewrite navigation (Recommended)
+564 | A page `layout:` under a ui that has `frame:` (until window 2 removes `layout`) || Error (Recommended)
+565 | Where #6704 (save-time `precondition onUpdate\|onDelete … else <Error>` with `persisted`)  || Wave 2, right after #6531 (Recommended)
+566 | #6704's safety rule — does any save-time precondition satisfy "a mutable aggregate needs o || No safety rule
+567 | #6698 `autoPagePagedTables` before rewrite window 1: warning now / error now / nothing unt || Nothing until the window, and remember that for now100% of Loom is in this repo
+568 | #6531: make `Money`, `bytes`, `ParseError`, `EventMeta` grammar keywords of the type rule  || Reserved list; Money at #4135 (Recommended)
+569 | #6704: an `onUpdate` stamp also fires on insert today, so `rowVersion: int token = 1` + `s || Stamp fires on update only (Recommended)
+570 | #6704: a save-time precondition on a `persistedAs: eventLog` aggregate — language error /  || Language-level error (Recommended)
+571 | #6704: the 409 error name — new `StaleWrite` vs today's `ConcurrencyConflict` (owner first || ConcurrencyConflict only (Recommended)
+572 | #6284 (workflow instance reads not tenant-scoped): fix now via `rowScope` / in #6375 as pl || In #6375 as planned
+573 | May the wave-2 plan-only parts (#6373 `ignoring` filters, #6375 route kinds, #6568 gate or || Yes, one at a time (Recommended)
+574 | #6676: a payload-typed workflow `create` parameter in a scaffolded `WorkflowForm` — nested || Nested field group (Recommended)
+575 | #6704: `else <Error>` of a save-time precondition naming an error record that has fields || Refuse errors with fields (Recommended)
+576 | #6539: what a refused delete / action (403/409/422) shows on the frontends || Toast with the server's message (Recommended)
+577 | Dead-letter surface for wave 5: row 464's `deadLetters requires <permission>` on the deplo || Built-in aggregate, retry + discard (Recommended)
+578 | Who writes `with optimisticallyConcurrent` after window 1 (the #6698 comment said `ddd new || Source only: sweep + `ddd new` (Recommended)
+579 | #6652 sensitivity catalogue: how strict and when || Catalogue required, wave 2 (Recommended)
+580 | #6660 `GET /info`: public or gated || Gated like /metrics (Recommended)
+581 | `Dropdown` `empty:` — accepted only when the Dropdown's single child is a `For` (as built  || Keep: only with a single For (Recommended)
+582 | #6696 open language core / package split vs rows 4 and 423 || After the language settles (Recommended)
+583 | Paged sends (#6435): may a workflow `send` a paged query || Never; workflows read the repository (Recommended)
+584 | `shareable` at window 1 (needs sibling emission #6000 + a macro-dependency library #5903)  || Pull the two slices in (Recommended)
+585 | #6651: read-path events — own outbox stream, or the one delivery table of #6245 || Decide with the read-hook design (Recommended)
+586 | #6683 (OpenAPI document from the Hono output replaces `contracts/wire-spec.json`): when || Wave 2, before window 1 (Recommended)
+587 | A context-level `with optimisticallyConcurrent` (row 578) over a context that holds a `per || Capability says where it applies (Recommended)
+588 | A context moving to another database under per-context migration history (rows 529/535): w || Refuse, explicit acknowledgement (Recommended)
+589 | CI lever: Dapper and MikroORM behavioural legs run only persistence-sensitive cases || Leave as is (Recommended)
+590 | `send`/`step` on the backends (#6231): how the HTTP answer names a failed step || `step` member, steps only (Recommended)
+591 | Where the window-1 sweep writes `with optimisticallyConcurrent` (refines row 578): per con || B: on every aggregate (Recommended)
+592 | Q2 — what allows the crossing on the sending side || Required anchored rule in policy (Recommended)
+593 | Q3 — must the receiving side agree || Required rule, checked each delivery; refusal dropped + logged (Recommended)
+594 | Standing instruction, given after the applies-to spellings (row 587) and the addressed-eve || Stop bloating the language surface
+596 | Is the receiver's acceptance the handler's `requires` || Required on these handlers (Recommended)
+597 | What crosses about the sender || Sending org only, not visible to handler code (Recommended)
+598 | Is `target: s.org` hidden enough || Yes, as in the 11 Nov design (Recommended)
+599 | May the PR that makes `api X from S` desugar to `with scaffoldHandlers` + `api X with scaf || Yes (Recommended)
+600 | A scaffolded parameterless operation called with no request body (`POST /memos/{id}/archiv || Accept the bodyless request (Recommended)
+601 | A hand-written record whose name the scaffold would generate (today: the operation is sile || Error (Recommended)
+602 | OpenAPI shape of scaffolded routes once only the explicit macro form remains (owner first: || Tag = the api; codes derived (Recommended)
+603 | Where `ShareGranteeKind` lives when `shareable` becomes an ordinary macro (ambient built-i || What about stdlib
+604 | Names `shareable` generates (`GranteeIsMe` for a lone aggregate, renamed to `DocGranteeIsM || Always prefixed (Recommended)
+605 | Speed-up: how many sessions build at once (3 / 4 / 5), and how a five-backend piece lands  || 5, train. But make it smaller if any reworks start to appear.
+606 | Should spike work be thrown away, or saved on branches as a starting point || And yes, spikes on spike/ branches are fine
+607 | The spikes found about a dozen live exposures in generated output; the coordinator suggest || And issues are found, because there were no debugging sweeps. Those bugs can be closed at rate like 20-30 per day using one session. But first we need architecture and language surface to settle.
+608 | May two backend-wide pieces run in parallel as the norm (three when their files are clearl || Yes - you can. Just make it sane, if you burn budget faster we will just wait for renewal. I would rather tell you in few days that we are still fine and we can speed up. So - save the budget. We have spend around 30% this week so far, so do the math.
+609 | Target freeze for the architecture / language phase (reference backends and frontends only || I will reconsider freeze in some time. For now let is stay like it is, no freeze. We can think about it after directory restructirizations again
+610 | Does row 510 (`Context.Name` always) apply at system level (tenancy `of X`, ui types, migr || Bare at system level (Recommended)
+611 | Row 518's foreign-id check on save: does "the caller may see it" include the producer's re || The producer's full read: gate + scope (Recommended)
+612 | When is the sibling-read leak fixed (masked and gated fields readable through a sibling jo || In its wave-2 place (Recommended)
+613 | Keep or drop the `readers: own` opt-out from sibling reads (row 517; #6553). Owner first:  || Drop it (Recommended)
+614 | How many building sessions under the weekly budget (the coordinator had dropped to two at  || You can rise to 3 if no congestion. Burningbudget early is only wrong when tokens during that burn were wasted on congestion, merges etc
+615 | #4057 parity: how an explicit create route answers `201 {"id": …}`. The session proposed d || Written in the api block (Recommended)
+616 | How the reference OpenAPI document is produced: (1) the compiler emits it from the plan fa || I think 1 is a must actually, unless we still can make it in some clever way... unless the clever way is actually reuse the same source of truth
+617 | Who serves `/openapi.json` in a generated backend || Compiler's document is the reference; backends keep their own
+618 | Should the context-first directory layout (wave 4) move earlier, starting with a node-only || No node pilot, restructuring directory structure should be done for all. Of course let's do it when it makes sense. Let'S just try to do it earlier.
+619 | Direction of the global plan || We will be changing the global plan. Finish all things that your and your sessions are doing (fully), but prepare that next steps will be redirected (into 
+620 | Does the coordinator re-plan to #6842? || I think the coordinator should conform, not other way around (but let's respect inflight work). / Yes, log it
+621 | D1 — reference pair || node now, then Bun; node frozen after
+622 | D2 — context-first layout under the freeze || Bun born in it; others when unfrozen
+623 | D4 — durable compensation and the eventing core in language v1 || Language now, runtime on node first
+624 | D3 — Bun persistence || Raw Bun.sql as decided
+625 | D5 — security bugs on frozen backends || Wait, listed only
+626 | D6 — skeleton form C on node || Move form C into M2
+627 | Row 607 vs the probe generator || Pull the probes forward for the gate
+628 | After the #4057 flip, which deployable mounts an api's routes? (`api OrdersApi from D` ove || Explicit: only what it serves
+629 | Is Bun built in parallel with the node ship, or after it? || New idea... hono / node asap, and then switch to bun...? / if it would make sense money/time wise, we can stay on node much longer and then move to Bun/add Bun as separate mission / No, bun will wait.
+630 | Compatibility owed today || There is no usages in prod of Loom, we can make breaking changes as much as we want for now. Hand-written outside of repo is zero
+631 | What is `version 1`? || Version 1 is stable language surface.
+632 | Is there a separate ship milestone? || Shipping is just setting version and package. So of course we will have experimentals before.
+633 | The v1 cut line || Version 1 is full language surface with validators and documentations generated. I would like to honestly also have skeletons generation in place at that moment. And probably we will have also working hono (maybe with known issues).
+634 | Row 623 against "node maybe with known issues" || Keep row 623
+635 | Built-ins as aggregates (#6654–#6660) and v1 || In v1
+636 | The outside-stack proof spike before Surface is cut into packets || If that is nonblocking spike in parallel - then go. Otherwise no
+637 | May work under #6842 start now? || Seems like we can start asap, direct coordinator. / You know the drill, so yeah start. Follow new plan. Of course as I said - land things that are in sessions to not loose anything. And then go go new plan. Spikes needed - go / start nothing new
+638 | How are open language design questions handled on autopilot? || Batch dialogs, one step ahead
+639 | The freeze rule || Three-way rule
+640 | Do rewrite window 1 and the removal of `directoryLayout:` (#5378) run on all five backends || Both, five-wide
+641 | Building sessions on autopilot || Up to five while it is node-only
+642 | How are share rules written, given row 310 refuses a bare `allow … where` and row 534 make || If there is sharing then there is record that express the share, right? I think answer (1) but i would expect the sharing join-entity to be somewhere there
+643 | `allow local on Note when currentUser.role == "manager"` / `allow own on Note when current || Nothing
+644 | One `extern` spelling (#4066, #3379 phase 3). Today: prefix `extern commandHandler X(…);`, || Yes, infix everywhere / ./fmt
+645 | Webhook design (#6367): `commandHandler OnStripe(cmd: StripeEvent) extern;` behind an anon || Yes: extern verifies and emits
+646 | Which nodes can a requirement or test case point at (#6823)? || Every named node, no new syntax
+647 | What may a requirement body carry (#6825)? || Accept the five keys
+648 | Is a `concerns` clause needed on `requirement` (#6824)? || Keep `solution ... entitles`, gap per requirement
+649 | `scenario { given when then }` blocks and `holds:` (#6826, #6827)? || No new constructs
+650 | What does "documentations generated" in row 633 mean? (Asked as: which of Loom's own refer || Totally missed. It is about docs about generated system not Loom
+651 | Which neighbouring runtimes must run on node before `version 1`: (a) identity runtime and  || Both run before v1
+652 | Which documentation must be generated at `version 1` (rows 633, 650)? || Do you understand what Docs should be generated? Mostly what we have, tracebility, workflows md and others
+653 | In row 652, does "workflows md" mean a new Markdown page per workflow? || I meant mermaid diagrams, yes
+654 | How do corpus fixtures supply hand-written code for `extern` (#6675)? || That extern infixed before return looks weird . And i dontwant to extend the scope to generate something for externs so, if that is free then do recommended
+655 | How do existing `_outbox` tables move to the delivery shape? || Keep `_outbox`, add columns
+656 | Separate `_inbox` table, or a unique key on the delivery table? || Keep as ruled: separate `_inbox`
+657 | A React ui with no `design:` clause (today: renders with `mantine`, a frozen pack). || `design:` required, no default
+658 | Where does the one `extern` spelling sit? Reopened after the owner's "That extern infixed  || B: after the whole signature / ./fmt / one infix `extern` / one spelling at every callable
+659 | `timerSource nightly { cron: "0 2 * * *"  in: "Europe/Paris"  overlap: allow }` — `in:` an || Remove both
+660 | How does the conformance gate present callers of different tenants and roles? (Today: a fo || Mock issuer only
+661 | Should the contract carry the model's rules (invariants, tenancy stance, `requires` gates; || Yes, but find something better than xloom
+662 | Which behaviour beyond the model is binding on a foreign backend? || Concurrency and merge-patch binding
+663 | Which carrier holds the model's rules in the contract (row 661)? || Just name x-Loom was weird, not mechanism
+664 | The `x-org-context` header. || Only where the model uses it
+665 | Steps under `if` / loops in a durable run (#6388 Q1). || Record the path, resume by jumping
+666 | What a stateless durable workflow's start answers (#6388 Q2). || The run id is the instance id
+667 | Name of the per-operation rule extension in the OpenAPI document (row 663). || `x-rules`
+668 | Pending state or aggregate changes between steps of a durable workflow (#6388 Q3). || Refuse changes after the first step
+669 | What does `unfold` show as the body of a built-in aggregate's operation, e.g. `DeadLetter. || They should not be unfoldable and visible in Loom source
+670 | A durable workflow start retried with the SAME `Idempotency-Key` after a crash (#6388 Q4). || Return the run already started
+671 | An author's aggregate with a built-in's name, e.g. `aggregate DeadLetter { … }` (#6654 Q2) || Reserved everywhere
+672 | One context hosted by two deployables on different storages (#6654 Q3). || This seems like unrelated deployables for me, no crash, but can stay an erro as that setup is weird
+673 | Does the repository verb `Orders.events(id)` (#6658) fall under row 594? || Stdlib is not kind of language surface in our case?
+674 | Does the built-in `Money` refuse negative amounts? || No built-in rule
+675 | Is `Currency` a reserved built-in name? || Reserved built-in
+676 | `Money { amount: 5, currency: "USD" }` — is a string literal accepted where a `Currency` i || No coercion, rewrite to `currency: USD`
+677 | How is the currency stored? || Ordinary enum emission
+678 | Which role does a caller act under after a switch that the registry's `crossTenant` rule a || Their token role, when the rule admitted them
+679 | How are `name` / `email` (`sensitive(pii)`) on membership rows protected, given rows 241 a || Never on the wire; names resolved at read time
+680 | Who writes the founder's membership when a registry row is created? || The author's create body, enforced
+681 | What does `OrgSwitch {}` list? || Memberships, plus orgs a rule admits
+682 | How the coordinator treats an answer written outside the offered options. || Sometimes I answer out of your  /  and you seem to ignore it. These things should be rethinked
+683 | Budget pace (55% used on 1 Dec, about 30% that day). || We can spend faster if not in wasteful manner. And if there are more questions - just ask / Reask when needed
+684 | How is a typed link to a top-level page written (#6251)? Today `Anchor { to: "/board" }`. || Bare `Board()` inside its ui
+685 | Do in-page anchors and external links stay strings? || Yes, they stay strings
+686 | Where is the sensitivity catalogue declared (#6652, row 579)? || In the subdomain, like `permissions`
+687 | What does `/info` report (row 580)? || Model hash + toolchain version
+688 | How is sign-out written in a frame? (Row 550 wrote `Action { "Sign out", Session.signOut } || Do we need „ambient / . Reworked and re-asked; ruling:  / . `signOut()` is a view effect like `navigate()` and `toast()`, legal only in an action body: `action leave() { signOut() }` wired as `Button { 
+689 | The `error:` region on `Frame` (rows 473 and 489 overlap). || Drop `error:`
+690 | How a component receives a link target (`component CtaRow(label: string, to: string)`). || The caller passes the link as a slot / Open
+691 | How arguments of a typed link bind (`Anchor { "Open", to: Customers.Detail(c.id) }`, where || Pages must declare parameters / /customers/:id
+692 | Is `GET /openapi.json` public? (Today 200 to anyone.) || Gated like `/metrics`
+693 | A masked field used in `where` / `order by` of a query (existence oracle). || The mask applies at the source
+694 | Do `/health` and `/ready` go through the `requires true` mechanism of anonymous domain rou || Separate, as a declared infrastructure role
+695 | Does `Nav` take `collapse:`? || No argument
+696 | Money v2's half-even rounding on the four frozen backends (one constant per emitter; none  || Flip the four constants as a one-off
+697 | An ordinary command retried with the same `Idempotency-Key` and a different body. || 422, key reused with a different request
+698 | Share rules, reworked (row 642): how does the compiler know which row is a genuine share r || Proven from the rule itself
+699 | Must a hand-written share record guard its own creation? || Yes, enforced
+700 | Who may call an opaque built-in's operation, e.g. `d.retry()` on `DeadLetter`? || A `write X requires` policy rule
+701 | A built-in nobody gated on an `auth: required` deployable. || Deny by default doesn't work?

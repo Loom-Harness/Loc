@@ -1,0 +1,1066 @@
+[
+ {
+  "key": "1",
+  "area": "plan/process/CI/budget",
+  "question": "How many sessions may run as lanes at once, and which work goes first?",
+  "status": "replaced-by:22",
+  "status_evidence": "digest: '1 ~~Lane cap six~~ -> 22; 36'; row 22 restates the cap",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "2",
+  "area": "plan/process/CI/budget",
+  "question": "When do review-sweep fixes land relative to new lanes?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "3",
+  "area": "plan/process/CI/budget",
+  "question": "What state must every census a session touches end in?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "4",
+  "area": "boundaries+contexts",
+  "question": "Is the package split (#5432-#5434) in this plan?",
+  "status": "in-force",
+  "status_evidence": "rows 423 and 582: 'Rows 4/423 stand'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "5",
+  "area": "plan/process/CI/budget",
+  "question": "How are the new lanes #5743 and #5742 ordered against existing lanes?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "6",
+  "area": "boundaries+contexts",
+  "question": "When do context-first backends (#5377) start?",
+  "status": "replaced-by:208",
+  "status_evidence": "digest: '6 ~~...~~ -> 208, 218 (#5377 narrowed, #5249 superseded)'; row 218 'Superseded: #5249 ...'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "7",
+  "area": "plan/process/CI/budget",
+  "question": "How are audit issues #4862-#4865 started?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "8",
+  "area": "boundaries+contexts",
+  "question": "Where does Composable Loom (#4509) sit in the plan?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "9",
+  "area": "authorization+sharing",
+  "question": "What happens to the `filter write` capability (#5245) and when is it decided?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Row 21 states it is needed (held only for sequencing); digest groups 9, 21, 256."
+ },
+ {
+  "key": "10",
+  "area": "eventing+channels",
+  "question": "How do in-process event consumers dedupe delivery (consumer inbox)?",
+  "status": "in-force",
+  "status_evidence": "row 656: 'Rows 10 and 14 stand'",
+  "conflict_with": [],
+  "notes": "Row 14 restates the same ruling."
+ },
+ {
+  "key": "11",
+  "area": "principles/process",
+  "question": "Must generated output carry no tool name, and what happens to `.loom/`?",
+  "status": "narrowed-by:75",
+  "status_evidence": "digest: '11, 16 ... `.loom/` stays -> 17/75 (gone)'; rows 17, 75 move `.loom/` contents out",
+  "conflict_with": [],
+  "notes": "The no-tool-name rule itself still holds."
+ },
+ {
+  "key": "12",
+  "area": "plan/process/CI/budget",
+  "question": "By what measure is #4856 judged?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "13",
+  "area": "plan/process/CI/budget",
+  "question": "What happens to #4089 and #5603?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "14",
+  "area": "eventing+channels",
+  "question": "What is the consumer-inbox design (one table, one consumer key)?",
+  "status": "in-force",
+  "status_evidence": "row 656: 'Rows 10 and 14 stand'",
+  "conflict_with": [],
+  "notes": "Decision-record restatement of row 10."
+ },
+ {
+  "key": "15",
+  "area": "migrations+storage",
+  "question": "How are value objects persisted across backends and adapters?",
+  "status": "built-candidate:#5992",
+  "status_evidence": "row 14-style extra: '`D-ONE-SCHEMA` (merged, #5992)'",
+  "conflict_with": [],
+  "notes": "Extra also says Phoenix VO and Dapper/MikroORM still listed as named exceptions."
+ },
+ {
+  "key": "16",
+  "area": "principles/process",
+  "question": "Is the tool name excluded from generated output, and how are names mapped?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Decision record D-NO-TOOL-NAME (#5957); no 'merged' wording in row."
+ },
+ {
+  "key": "17",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Where is the record of scaffolded hatch files kept, and does generate refuse while one is pending?",
+  "status": "replaced-by:30",
+  "status_evidence": "row 448: 'row 17's hatch ledger is superseded by row 30'; digest '17 ~~...~~ -> 30'",
+  "conflict_with": [],
+  "notes": "Digest says 'generate refuses while hatch missing' carried by 30."
+ },
+ {
+  "key": "18",
+  "area": "conformance gate+Surface",
+  "question": "What does a bare `toThrow` accept in generated tests, and what is the default test actor?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Refined by 34, 39, 318."
+ },
+ {
+  "key": "19",
+  "area": "boundaries+contexts",
+  "question": "How is a cache wired to the deployables that host a context?",
+  "status": "built-candidate:#5939",
+  "status_evidence": "extra: '`D-CACHE-BY-ID` (merged, #5939)'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "20",
+  "area": "authorization+sharing",
+  "question": "When do parameter and mask gates run in a merge-patch update?",
+  "status": "built-candidate:#5937",
+  "status_evidence": "extra: '`D-GATE-LADDER` (merged, #5937)'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "21",
+  "area": "authorization+sharing",
+  "question": "Is `filter write` (#5245) a needed data-level filter, and why is it held?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Duplicate-in-spirit of row 9."
+ },
+ {
+  "key": "22",
+  "area": "plan/process/CI/budget",
+  "question": "What is the lane cap before and after the consumer-inbox train?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "23",
+  "area": "plan/process/CI/budget",
+  "question": "How are shared ledger files handled?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "24",
+  "area": "plan/process/CI/budget",
+  "question": "What is the next free slot and the order of the audit verdicts?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "25",
+  "area": "plan/process/CI/budget",
+  "question": "When is the dedicated ratchet drain planned?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "26",
+  "area": "migrations+storage",
+  "question": "Is per-field `embedded` (replacing aggregate `shape: embedded`) to be filed?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Discussed, not filed at owner's request."
+ },
+ {
+  "key": "27",
+  "area": "principles/process",
+  "question": "Must behaviour rulings end in hard deterministic gates?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "28",
+  "area": "principles/process",
+  "question": "Are gate, review and not-built-yet tiers legitimate for decisions?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "29",
+  "area": "targets+freeze",
+  "question": "Is the wide five-backend/six-frontend target matrix kept, or tiered/narrowed?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "30",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "How do escape hatches and regeneration work (.loomignore, prune, no record)?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Replaces row 17."
+ },
+ {
+  "key": "31",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "Should regeneration become an AI-first journey with three-way merge?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "32",
+  "area": "hand-written code (extern/ports/webhooks)",
+  "question": "What is the minimal first version of the regeneration journey (#5395)?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "33",
+  "area": "principles/process",
+  "question": "What binding constraint applies to the regeneration design (no per-language work, no magic)?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Row 277 'Accepted against row 33'."
+ },
+ {
+  "key": "34",
+  "area": "conformance gate+Surface",
+  "question": "What does `toThrow` mean in generated tests and how are returned error arms asserted?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "35",
+  "area": "principles/process",
+  "question": "How are inert knobs still accepted with a warning handled?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Supersedes the 2026-10-21 line about the warning staying."
+ },
+ {
+  "key": "36",
+  "area": "plan/process/CI/budget",
+  "question": "How is congestion handled at the lane cap of eight?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "37",
+  "area": "plan/process/CI/budget",
+  "question": "What to do about the Elixir behavioural CI leg's 45-minute limit?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "38",
+  "area": "workflows+compensation",
+  "question": "Where does the handler transaction boundary sit?",
+  "status": "replaced-by:51",
+  "status_evidence": "digest: '38 ~~Not decided~~ -> 51'; row 51 decides it",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "39",
+  "area": "conformance gate+Surface",
+  "question": "How is a returned error arm asserted in generated unit tests?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "40",
+  "area": "plan/process/CI/budget",
+  "question": "Do security issues from triage get their own lane?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "41",
+  "area": "authorization+sharing",
+  "question": "Does a non-mutating routed operation bump the row version?",
+  "status": "in-force",
+  "status_evidence": "row 444 cites rows 41 and 120 as standing",
+  "conflict_with": [],
+  "notes": "Row text says earlier ruling retired; no replacing row identified."
+ },
+ {
+  "key": "42",
+  "area": "workflows+compensation",
+  "question": "What does audit `after` record for a call inside a workflow?",
+  "status": "replaced-by:417",
+  "status_evidence": "row 417: 'Row 42 is restated'; digest '42 ~~...~~ -> restated by 417'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "43",
+  "area": "migrations+storage",
+  "question": "Does loading re-run value-object and part invariants?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "44",
+  "area": "migrations+storage",
+  "question": "Is `<arrayParam>.contains(col)` queryable in SQL?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "45",
+  "area": "plan/process/CI/budget",
+  "question": "Are #4672, #4784, #5775 approved now?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "46",
+  "area": "plan/process/CI/budget",
+  "question": "How is the Elixir behavioural leg's dependency-cache miss handled?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "47",
+  "area": "workflows+compensation",
+  "question": "Do reactors and event-triggered workflow starters run in a transaction?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "48",
+  "area": "workflows+compensation",
+  "question": "Are workflows non-transactional by default with `transactional` as opt-in?",
+  "status": "replaced-by:114",
+  "status_evidence": "digest: '48 ~~Workflows non-transactional by default~~ -> 114, 126'",
+  "conflict_with": [],
+  "notes": "Row 126 redefines `transactional`."
+ },
+ {
+  "key": "49",
+  "area": "plan/process/CI/budget",
+  "question": "How wide is the scope of the ratchet drain (#5853)?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "50",
+  "area": "plan/process/CI/budget",
+  "question": "What is the lane organisation after the drain?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "51",
+  "area": "workflows+compensation",
+  "question": "Is a command handler one transaction on every backend?",
+  "status": "in-force",
+  "status_evidence": "row 364 builds on rows 51/118/133",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "52",
+  "area": "workflows+compensation",
+  "question": "May resource calls run inside a command handler's transaction?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Digest groups 52, 67, 121; hint wording refined by 121, 371."
+ },
+ {
+  "key": "53",
+  "area": "workflows+compensation",
+  "question": "What is the direction for workflow transaction boundaries?",
+  "status": "replaced-by:114",
+  "status_evidence": "digest: '53, 54, 123 ~~...~~ -> 114, 126; the view is declined (123)'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "54",
+  "area": "workflows+compensation",
+  "question": "How does a workflow get a transaction?",
+  "status": "replaced-by:114",
+  "status_evidence": "digest: '53, 54, 123 ~~...~~ -> 114, 126'",
+  "conflict_with": [],
+  "notes": "Row 61 depends on it."
+ },
+ {
+  "key": "55",
+  "area": "workflows+compensation",
+  "question": "What does the workflow state row look like after a partial failure?",
+  "status": "replaced-by:368",
+  "status_evidence": "row 368: 'row 55 restated'; digest 'restated by 368'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "56",
+  "area": "workflows+compensation",
+  "question": "Which language hints are built for effects inside transactions?",
+  "status": "narrowed-by:371",
+  "status_evidence": "digest: '56, 68 ... amended by 371'",
+  "conflict_with": [
+   114
+  ],
+  "notes": "Hint (ii) on non-transactional workflows committing partway may be moot under 114 (no early writes)."
+ },
+ {
+  "key": "57",
+  "area": "page shell+UI",
+  "question": "Where does `framework:` live under a single `web` platform?",
+  "status": "in-force",
+  "status_evidence": "row 78: 'row 57 stands unamended'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "58",
+  "area": "page shell+UI",
+  "question": "What do the compiler and generated docs call the web platform?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "59",
+  "area": "principles/process",
+  "question": "Is migration logic kept for the old platform spellings?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Generalised by row 63."
+ },
+ {
+  "key": "60",
+  "area": "API+contract+OpenAPI",
+  "question": "What spelling do scaffolded API routes use for path parameters and operation names?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "61",
+  "area": "workflows+compensation",
+  "question": "May `transactional` be used on a workflow that has `on(...)` handlers?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Relies on row 54, which the digest strikes (-> 114); digest keeps 61 in force."
+ },
+ {
+  "key": "62",
+  "area": "migrations+storage",
+  "question": "Does the storage-type registry check need to be undone?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "63",
+  "area": "principles/process",
+  "question": "Are migration aids kept for language removals and renames?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "64",
+  "area": "migrations+storage",
+  "question": "How are the tool's own tables renamed under no-tool-name?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "65",
+  "area": "workflows+compensation",
+  "question": "When is transaction scoping inside a workflow designed?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Sequencing of a design session."
+ },
+ {
+  "key": "66",
+  "area": "authorization+sharing",
+  "question": "What happens to a workflow started by an unsigned event (forgeable public POST)?",
+  "status": "replaced-by:185",
+  "status_evidence": "row 185: 'Settles row 66'; digest '66 -> 185'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "67",
+  "area": "workflows+compensation",
+  "question": "Are outside calls inside a transaction an error or a hint?",
+  "status": "narrowed-by:371",
+  "status_evidence": "digest: 'amends 67-68' (row 371 amends the hint of row 68)",
+  "conflict_with": [],
+  "notes": "Query-handler effects became an error."
+ },
+ {
+  "key": "68",
+  "area": "workflows+compensation",
+  "question": "Which calls count as effects for the transaction hint?",
+  "status": "narrowed-by:371",
+  "status_evidence": "row 371: 'amends the hint of row 68'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "69",
+  "area": "workflows+compensation",
+  "question": "In what order does a workflow save a created parent and its children?",
+  "status": "narrowed-by:114",
+  "status_evidence": "digest: '69 Parents first -> kept as write order inside one commit (114)'",
+  "conflict_with": [],
+  "notes": "Row 114 removes the in-loop save points."
+ },
+ {
+  "key": "70",
+  "area": "workflows+compensation",
+  "question": "When is compensation designed relative to transaction scoping?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Sequencing of a design session."
+ },
+ {
+  "key": "71",
+  "area": "principles/process",
+  "question": "What happens when a user's name clashes with a generated-code name?",
+  "status": "narrowed-by:341",
+  "status_evidence": "row 341: 'Row 71's refusal covers ONLY the names Loom's generated code binds'; digest '71 ... narrowed by 341'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "72",
+  "area": "migrations+storage",
+  "question": "How are the tool tables the app creates itself renamed?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "73",
+  "area": "principles/process",
+  "question": "What names do broker topology, event source and locale key carry?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "74",
+  "area": "plan/process/CI/budget",
+  "question": "How is the behavioural CI job's 25-minute limit handled?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "75",
+  "area": "principles/process",
+  "question": "Where do the former `.loom/` contents go?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "76",
+  "area": "migrations+storage",
+  "question": "When does an optional column-stored value object count as absent?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "77",
+  "area": "page shell+UI",
+  "question": "Can one `ui` be rendered in more than one framework under `web`?",
+  "status": "replaced-by:78",
+  "status_evidence": "row 78: 'Settles row 77'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "78",
+  "area": "page shell+UI",
+  "question": "Can one `ui` be rendered in more than one framework under `web`?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "79",
+  "area": "page shell+UI",
+  "question": "What is a 'part' when frontends are gathered into one application?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "80",
+  "area": "page shell+UI",
+  "question": "Is the 'linked' gathering level (gateway front door) built?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "81",
+  "area": "page shell+UI",
+  "question": "Are several frameworks supported inside one page?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "82",
+  "area": "page shell+UI",
+  "question": "How is a required form field left blank handled across six frontends?",
+  "status": "narrowed-by:390",
+  "status_evidence": "digest: '82, 104 ... -> 390 (an optional blank is sent absent)'; row 390: 'never 0 or \"\"'",
+  "conflict_with": [],
+  "notes": "Original 'number fields start at 0' is amended for optional fields."
+ },
+ {
+  "key": "83",
+  "area": "API+contract+OpenAPI",
+  "question": "How does `{id}` in a route bind to a handler parameter?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "84",
+  "area": "API+contract+OpenAPI",
+  "question": "May an explicit route point at a declaration's built-in endpoint?",
+  "status": "replaced-by:101",
+  "status_evidence": "row 101: 'Replaces row 84'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "85",
+  "area": "Money",
+  "question": "Is `Money` a built-in type or a user value object?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Waits for its language slot per digest."
+ },
+ {
+  "key": "86",
+  "area": "API+contract+OpenAPI",
+  "question": "Is `serves:` required on a backend deployable?",
+  "status": "in-force",
+  "status_evidence": "row 90 confirms it",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "87",
+  "area": "API+contract+OpenAPI",
+  "question": "Is the Node-only `prepare` endpoint kept?",
+  "status": "in-force",
+  "status_evidence": "row 108 'Confirms row 87'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "88",
+  "area": "scaffold macros+capabilities",
+  "question": "How many API scaffold macros exist?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "89",
+  "area": "Money",
+  "question": "How does plain `decimal` arithmetic round?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "90",
+  "area": "API+contract+OpenAPI",
+  "question": "Is `serves:` required on every backend deployable, and what replaces the implicit scaffolded API?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "91",
+  "area": "API+contract+OpenAPI",
+  "question": "How does a backend deployable that serves nothing say so?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "92",
+  "area": "API+contract+OpenAPI",
+  "question": "From which declarations do endpoints mount?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "93",
+  "area": "API+contract+OpenAPI",
+  "question": "What is the default spelling of a whole-subdomain API?",
+  "status": "replaced-by:93#2",
+  "status_evidence": "row 93#2: 'Replaces the earlier row 93'; digest '93 ~~...~~'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "93#2",
+  "area": "API+contract+OpenAPI",
+  "question": "Is there a default or shorthand spelling for an API's surface?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Second row sharing number 93; replaces the first."
+ },
+ {
+  "key": "94",
+  "area": "API+contract+OpenAPI",
+  "question": "Does the `from <Subdomain>` clause on an `api` stay?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "95",
+  "area": "scaffold macros+capabilities",
+  "question": "Where do request and response records come from?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "96",
+  "area": "plan/process/CI/budget",
+  "question": "How is the full in-place model rewrite for the API changes scheduled?",
+  "status": "narrowed-by:386",
+  "status_evidence": "row 386: 'Reverses the one-window part of rows 96, 220 and 363'",
+  "conflict_with": [],
+  "notes": "Rewrite content (macro form, serves:) still holds; only the single-window part is reversed."
+ },
+ {
+  "key": "97",
+  "area": "page shell+UI",
+  "question": "Does a required reference picker with nothing selected block the submit?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "98",
+  "area": "workflows+compensation",
+  "question": "What happens when a workflow declares both `create(e: X)` and `on(e: X)` for one event?",
+  "status": "in-force",
+  "status_evidence": "comment 6927625446: 'Row 98 stands'; row 495 builds on it",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "99",
+  "area": "eventing+channels",
+  "question": "What is the behaviour of a durable channel nothing consumes?",
+  "status": "withdrawn",
+  "status_evidence": "comment 6927625446: 'Row 99 ... is **withdrawn**'",
+  "conflict_with": [],
+  "notes": "Digest points to 179 as the later ruling; withdrawal itself names no replacement."
+ },
+ {
+  "key": "100",
+  "area": "plan/process/CI/budget",
+  "question": "In what order do architecture, language and eventing work proceed?",
+  "status": "narrowed-by:378",
+  "status_evidence": "row 378: 'amending row 100's language order'; row 198 also 'narrows row 100'",
+  "conflict_with": [],
+  "notes": "Also narrowed by 198 (eventing defects wait for the rebuild)."
+ },
+ {
+  "key": "101",
+  "area": "API+contract+OpenAPI",
+  "question": "Are built-in (non-declared) endpoints allowed other than host/health ones?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "102",
+  "area": "API+contract+OpenAPI",
+  "question": "How are history reads provided?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Row 434 amends row 152's shape, not 102."
+ },
+ {
+  "key": "103",
+  "area": "plan/process/CI/budget",
+  "question": "When does the multi-backend test run?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "104",
+  "area": "page shell+UI",
+  "question": "Do client-side checks of model rules run on a blank field?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "105",
+  "area": "plan/process/CI/budget",
+  "question": "How are unassigned gaps from the done-items review handled?",
+  "status": "process-only",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "106",
+  "area": "boundaries+contexts",
+  "question": "What test tier covers the Helm single-replica guard?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "107",
+  "area": "workflows+compensation",
+  "question": "Where does a non-transactional workflow write, and how is the Elixir save point fixed?",
+  "status": "replaced-by:114",
+  "status_evidence": "row 114: 'Answers row 107'; digest '107 ~~...~~ -> 114'",
+  "conflict_with": [],
+  "notes": "Row text names #6193 as landed, but the question was then superseded."
+ },
+ {
+  "key": "108",
+  "area": "API+contract+OpenAPI",
+  "question": "Is `GET /<aggs>/prepare` dropped?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "109",
+  "area": "API+contract+OpenAPI",
+  "question": "What is the history query handler named?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "110",
+  "area": "API+contract+OpenAPI",
+  "question": "How are permission probes, workflow instance reads, projection reads and list reads exposed?",
+  "status": "narrowed-by:299",
+  "status_evidence": "digest: '110 (list read) -> narrowed by 299'",
+  "conflict_with": [],
+  "notes": "Only the list-read part is narrowed."
+ },
+ {
+  "key": "111",
+  "area": "API+contract+OpenAPI",
+  "question": "What is the permission-probe handler named?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "112",
+  "area": "API+contract+OpenAPI",
+  "question": "How does the API start a workflow?",
+  "status": "replaced-by:142",
+  "status_evidence": "row 142: 'Replaces row 112'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "113",
+  "area": "API+contract+OpenAPI",
+  "question": "Do the live-events stream and file routes stay as named exceptions?",
+  "status": "in-force",
+  "status_evidence": "",
+  "conflict_with": [],
+  "notes": "Settled later by 177 and 327 per digest."
+ },
+ {
+  "key": "114",
+  "area": "workflows+compensation",
+  "question": "Where does a workflow without `transactional` write?",
+  "status": "narrowed-by:136",
+  "status_evidence": "digest: '114 ... Narrowed by 136 to its own state row and emit outbox'",
+  "conflict_with": [],
+  "notes": ""
+ },
+ {
+  "key": "115",
+  "area": "workflows+compensation",
+  "question": "How does a workflow scope a step?",
+  "status": "replaced-by:128",
+  "status_evidence": "row 128: 'Replaces the `run Handler(args)` form of rows 115 / 125'",
+  "conflict_with": [],
+  "notes": "Row 125 also amends it."
+ },
+ {
+  "key": "116",
+  "area": "workflows+compensation",
+  "question": "How does a step behave inside a `transactional` workflow?",
+  "status": "replaced-by:137",
+  "status_evidence": "digest: '115, 116, 125 ~~...~~ -> 128, 137'",
+  "conflict_with": [],
+  "notes": "Digest-only; row 137 does not cite 116 explicitly."
+ },
+ {
+  "key": "117",
+  "area": "workflows+compensation",
+  "question": "How may a handler, reaction or workflow start a workflow?",
+  "status": "narrowed-by:416",
+  "status_evidence": "row 416: 'Row 117 is amended'",
+  "conflict_with": [],
+  "notes": ""
+ }
+]

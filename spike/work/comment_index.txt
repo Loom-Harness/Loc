@@ -1,0 +1,257 @@
+0 6866270749 11-13T22:16 lemmit 2442 - From the architecture review #5741 — a proposed re-ordering of this pl
+1 6894632554 11-15T12:55 lemmit 4433 (1, 13, 13) ## Plan update — 2026-11-15 (owner rulings; supersedes the wave tables
+2 6899695100 11-15T19:07 lemmit 3711 (14, 26, 13) ## Owner rulings log — 2026-11-15, after the plan update above  Addend
+3 6899735703 11-15T19:10 lemmit 430 (27, 27, 1) Rulings log, continued (2026-11-15):  | # | Ruling | Recorded | Enforc
+4 6899826539 11-15T19:16 lemmit 609 (28, 28, 1) Rulings log, continued (2026-11-15):  | # | Ruling | Recorded | Enforc
+5 6899926357 11-15T19:23 lemmit 580 (29, 29, 1) Rulings log, continued (2026-11-15):  | # | Ruling | Recorded | Enforc
+6 6900310632 11-15T19:51 lemmit 801 (30, 30, 1) Rulings log, continued (2026-11-15):  | # | Ruling | Recorded | Enforc
+7 6900550886 11-15T20:09 lemmit 746 (31, 31, 1) Rulings log, continued (2026-11-15):  | # | Ruling | Recorded | Enforc
+8 6901120932 11-15T20:47 lemmit 729 (32, 32, 1) Rulings log, continued (2026-11-15):  | # | Ruling | Recorded | Enforc
+9 6901165457 11-15T20:51 lemmit 696 (33, 33, 1) Rulings log, continued (2026-11-15):  | # | Ruling | Recorded | Enforc
+10 6904398574 11-16T00:59 lemmit 1385 (34, 36, 3) ## Rulings log — rows 34–36 (2026-11-16)  | # | Topic | Ruling | Where
+11 6908835748 11-16T06:09 lemmit 1274 (37, 40, 4) ## Rulings log — rows 37–40 (2026-11-16)  | # | Topic | Ruling | Where
+12 6908888540 11-16T06:12 lemmit 1202 (41, 45, 5) ## Rulings log — rows 41–45 (2026-11-16, from the triage needs-owner l
+13 6908927357 11-16T06:14 lemmit 459 (46, 46, 1) ## Rulings log — row 46 (2026-11-16)  | # | Topic | Ruling | Where it 
+14 6909215071 11-16T06:30 lemmit 863 (47, 48, 2) ## Rulings log — rows 47–48 (2026-11-16, from the handler-transaction 
+15 6909229905 11-16T06:31 lemmit 1128 (49, 50, 2) ## Rulings log — rows 49–50 (2026-11-16)  | # | Topic | Ruling | Where
+16 6909260178 11-16T06:33 lemmit 646 (51, 51, 1) ## Rulings log — row 51 (2026-11-16)  | # | Topic | Ruling | Where it 
+17 6909409337 11-16T06:42 lemmit 900 (52, 52, 1) ## Rulings log — row 52 (2026-11-16)  | # | Topic | Ruling | Where it 
+18 6911815066 11-16T08:52 lemmit 1717 (53, 56, 4) ## Rulings log — rows 53–56 (2026-11-16, from the workflow-boundary de
+19 6911876383 11-16T08:55 lemmit 1565 (57, 60, 4) ## Rulings log — rows 57–60 (2026-11-16)  | # | Topic | Ruling | Where
+20 6913805164 11-16T10:25 lemmit 528 (61, 61, 1) ## Rulings log — row 61 (2026-11-16)  | # | Topic | Ruling | Where it 
+21 6913828333 11-16T10:26 lemmit 1423 (62, 65, 4) ## Rulings log — rows 62–65 (2026-11-16)  | # | Topic | Ruling | Where
+22 6915517344 11-16T11:46 lemmit 1309 (66, 69, 4) ## Rulings log — rows 66–69 (2026-11-16, decision queue #6117: L1, B1–
+23 6915618009 11-16T11:51 lemmit 1463 (70, 73, 4) ## Rulings log — rows 70–73 (2026-11-16, decision queue #6117: B4, A1–
+24 6919031193 11-16T14:20 lemmit 1647 (74, 77, 4) ## Rulings log — rows 74–77 (2026-11-16)  | # | Topic | Ruling | Where
+25 6920661236 11-16T15:23 lemmit 1238 (78, 81, 4) ## Rulings log — rows 78–81 (2026-11-16, from the framework-mixing des
+26 6921960118 11-16T16:13 lemmit 1217 (82, 85, 4) ## Rulings log — rows 82–85 (2026-11-16, decision queue #6117: C2, the
+27 6922107146 11-16T16:19 lemmit 1124 (86, 89, 4) ## Rulings log — rows 86–89 (2026-11-16, decision queue #6117: M2–M4, 
+28 6923291483 11-16T17:04 lemmit 710 (90, 91, 2) ## Rulings log — rows 90–91 (2026-11-16, owner)  | # | Ruling | |---|-
+29 6926292850 11-16T19:08 lemmit 898 (92, 93, 2) ## Rulings log — rows 92–93 (2026-11-16, owner)  | # | Ruling | |---|-
+30 6926325391 11-16T19:10 lemmit 771 (93, 93, 1) ## Rulings log — row 93 REPLACED (2026-11-16, owner)  | # | Ruling | |
+31 6927500270 11-16T19:56 lemmit 1408 (94, 97, 4) ## Rulings log — rows 94–97 (2026-11-16, owner)  | # | Ruling | |---|-
+32 6927611908 11-16T20:00 lemmit 779 (98, 99, 2) ## Rulings log — rows 98–99 (2026-11-16, owner)  | # | Ruling | |---|-
+33 6927625446 11-16T20:00 lemmit 398 - ## Rulings log — row 99 WITHDRAWN (2026-11-16, owner)  Row 99 (a durab
+34 6927936574 11-16T20:12 lemmit 823 (100, 100, 1) ## Rulings log — row 100 (2026-11-16, owner)  | # | Ruling | |---|---|
+35 6928202522 11-16T20:22 lemmit 794 (101, 101, 1) ## Rulings log — row 101 (2026-11-16, owner)  | # | Ruling | |---|---|
+36 6928328007 11-16T20:27 lemmit 791 (102, 102, 1) ## Rulings log — row 102 (2026-11-16, owner)  | # | Ruling | |---|---|
+37 6928501854 11-16T20:33 lemmit 875 (103, 105, 3) ## Rulings log — rows 103–105 (2026-11-16, owner)  | # | Ruling | |---
+38 6928582618 11-16T20:36 lemmit 375 (106, 106, 1) ## Rulings log — row 106 (2026-11-16, owner)  | # | Ruling | |---|---|
+39 6929748747 11-16T21:21 lemmit 863 (107, 107, 1) ## Rulings log — row 107 (2026-11-16, owner)  | # | Ruling | |---|---|
+40 6929841506 11-16T21:25 lemmit 853 (108, 109, 2) ## Rulings log — rows 108–109 (2026-11-16, owner)  | # | Ruling | |---
+41 6930465465 11-16T21:51 lemmit 1536 (110, 113, 4) ## Rulings log — rows 110–113 (2026-11-16, owner)  | # | Ruling | |---
+42 6931490650 11-16T22:37 lemmit 1165 (114, 114, 1) ## Rulings log — row 114 (2026-11-16, owner, made in the transaction-s
+43 6931541242 11-16T22:39 lemmit 1005 (115, 117, 3) ## Rulings log — rows 115–117 (2026-11-16, owner, made in the transact
+44 6931592787 11-16T22:42 lemmit 896 (118, 121, 4) ## Rulings log — rows 118–121 (2026-11-16, owner, made in the transact
+45 6931704518 11-16T22:47 lemmit 833 (122, 124, 3) ## Rulings log — rows 122–124 (2026-11-16, owner, made in the transact
+46 6931825196 11-16T22:53 lemmit 854 (125, 126, 2) ## Rulings log — rows 125–126 (2026-11-16, owner, made in the transact
+47 6931975710 11-16T23:01 lemmit 839 (127, 127, 1) ## Rulings log — row 127 (2026-11-16, owner, made in the design sessio
+48 6932072748 11-16T23:05 lemmit 1433 (128, 133, 6) ## Rulings log — rows 128–133 (2026-11-16, owner, made in the design s
+49 6932118699 11-16T23:08 lemmit 1227 (134, 136, 3) ## Rulings log — rows 134–136 (2026-11-16, owner, made in the design s
+50 6932160681 11-16T23:10 lemmit 712 (137, 138, 2) ## Rulings log — rows 137–138 (2026-11-16, owner, made in the design s
+51 6932187664 11-16T23:11 lemmit 650 (139, 139, 1) ## Rulings log — row 139 (2026-11-16, owner, made in the design sessio
+52 6932264256 11-16T23:15 lemmit 1021 (140, 142, 3) ## Rulings log — rows 140–142 (2026-11-16, owner, made in the design s
+53 6932312396 11-16T23:17 lemmit 1318 (143, 145, 3) ## Rulings log — rows 143–145 (2026-11-16, owner, made in the design s
+54 6932433485 11-16T23:23 lemmit 1446 (146, 148, 3) ## Rulings log — rows 146–148 (2026-11-16, owner, made in the design s
+55 6932479180 11-16T23:25 lemmit 1277 (149, 149, 1) ## Rulings log — row 149, and the design hand-over (2026-11-16, owner,
+56 6932511316 11-16T23:27 lemmit 1178 (150, 152, 3) ## Rulings log — rows 150–152 (2026-11-16, owner)  | # | Ruling | |---
+57 6932557186 11-16T23:29 lemmit 633 (153, 153, 1) ## Rulings log — row 153 (2026-11-16, owner)  | # | Ruling | |---|---|
+58 6932634442 11-16T23:33 lemmit 1545 (154, 157, 4) ## Rulings log — rows 154–157 (2026-11-16, owner)  | # | Ruling | |---
+59 6932785517 11-16T23:40 lemmit 801 (158, 159, 2) ## Rulings log — rows 158–159 (2026-11-16, owner, made in the eventing
+60 6932821726 11-16T23:42 lemmit 972 (160, 161, 2) ## Rulings log — rows 160–161 (2026-11-16, owner, made in the eventing
+61 6932861889 11-16T23:44 lemmit 929 (162, 164, 3) ## Rulings log — rows 162–164 (2026-11-16, owner, made in the eventing
+62 6932877886 11-16T23:45 lemmit 625 (165, 165, 1) ## Rulings log — row 165 (2026-11-16, owner)  | # | Ruling | |---|---|
+63 6932942895 11-16T23:49 lemmit 637 (166, 168, 3) ## Rulings log — rows 166–168 (2026-11-16, owner, made in the eventing
+64 6933014112 11-16T23:52 lemmit 906 (169, 172, 4) ## Rulings log — rows 169–172 (2026-11-16, owner; decision queue #6117
+65 6933152581 11-16T23:59 lemmit 1040 (173, 175, 3) ## Rulings log — rows 173–175 (2026-11-16, owner; decision queue #6117
+66 6933163862 11-16T23:59 lemmit 890 (176, 177, 2) ## Rulings log — rows 176–177 (2026-11-16, owner, made in the eventing
+67 6933170541 11-17T00:00 lemmit 767 (175, 175, 1) ## Rulings log — row 175 CORRECTED (2026-11-17, owner)  | # | Ruling |
+68 6933263849 11-17T00:04 lemmit 916 (178, 178, 1) ## Rulings log — row 178 (2026-11-17, owner; decision queue #6117 U3) 
+69 6933281658 11-17T00:05 lemmit 1048 (179, 179, 1) ## Rulings log — row 179 (2026-11-17, owner, made in the eventing desi
+70 6933346400 11-17T00:08 lemmit 1197 (180, 183, 4) ## Rulings log — rows 180–183 (2026-11-17, owner, made in the eventing
+71 6933433575 11-17T00:12 lemmit 839 (184, 186, 3) ## Rulings log — rows 184–186 (2026-11-17, owner, made in the eventing
+72 6933500793 11-17T00:15 lemmit 1166 (187, 189, 3) ## Rulings log — rows 187–189 (2026-11-17, owner, made in the boundari
+73 6933531949 11-17T00:17 lemmit 861 (190, 191, 2) ## Rulings log — rows 190–191 (2026-11-17, owner, made in the eventing
+74 6933550227 11-17T00:18 lemmit 526 (192, 192, 1) ## Rulings log — row 192 (2026-11-17, owner, made in the boundaries de
+75 6933571054 11-17T00:19 lemmit 989 (193, 196, 4) ## Rulings log — rows 193–196 (2026-11-17, owner, made in the eventing
+76 6933626332 11-17T00:21 lemmit 777 (197, 197, 1) ## Rulings log — row 197 (boundaries design, #4051)  | # | Ruling | Se
+77 6933633611 11-17T00:22 lemmit 924 (198, 200, 3) ## Rulings log — rows 198–200 (eventing design, #4068)  | # | Ruling |
+78 6933672802 11-17T00:24 lemmit 905 (201, 202, 2) ## Rulings log — rows 201–202 (boundaries design, #4051)  | # | Ruling
+79 6933712461 11-17T00:25 lemmit 1243 (203, 205, 3) ## Rulings log — rows 203–205 (boundaries design, #4051)  | # | Ruling
+80 6933797171 11-17T00:30 lemmit 828 (206, 207, 2) ## Rulings log — rows 206–207 (boundaries design, #4051)  | # | Ruling
+81 6933831945 11-17T00:31 lemmit 1319 (208, 209, 2) ## Rulings log — rows 208–209 (boundaries design, #4051)  | # | Ruling
+82 6933855070 11-17T00:33 lemmit 755 (210, 210, 1) ## Rulings log — row 210 (boundaries design, #4051)  | # | Ruling | Se
+83 6933859735 11-17T00:33 lemmit 892 (211, 213, 3) ## Rulings log — rows 211–213 (eventing design, #4068)  | # | Ruling |
+84 6933871421 11-17T00:34 lemmit 658 (214, 215, 2) ## Rulings log — rows 214–215 (eventing design, #4068)  | # | Ruling |
+85 6933905887 11-17T00:35 lemmit 1267 (216, 218, 3) ## Rulings log — rows 216–218 (eventing #4068, boundaries #4051)  | # 
+86 6933932966 11-17T00:37 lemmit 543 (219, 219, 1) ## Rulings log — row 219 (boundaries design, #4051)  | # | Ruling | Se
+87 6934212833 11-17T00:51 lemmit 642 (220, 222, 3) ## Rulings log — rows 220–222 (owner, 2026-11-17)  | # | Ruling | Sett
+88 6944971170 11-17T10:08 lemmit 2616 (223, 232, 10) ## Rulings log — rows 223–232 (compensation design, #6185)  Design not
+89 6954237936 11-17T16:32 lemmit 3453 (233, 258, 26) ## Rulings log — rows 233–258 (platform & identity design, #4967)  Des
+90 6954359867 11-17T16:37 lemmit 4576 (259, 285, 27) ## Rulings log — rows 259–285 (hand-written code design, #4066)  Desig
+91 6954757538 11-17T16:52 lemmit 2574 (286, 298, 13) ## Rulings log — rows 286–298 (hand-written code design, second round,
+92 6956994951 11-17T18:22 lemmit 999 - ## Plan note — testing the promises of generated code (owner, 2026-11-
+93 7076186943 11-22T07:53 lemmit 1158 (299, 302, 4) ## Rulings log — rows 299–302 (owner, 2026-11-22)  | # | Ruling | Sett
+94 7076275653 11-22T08:02 lemmit 64148 (1, 25, 42) # Build plan — consistency pass  ## FOR APPROVAL — the build plan in t
+95 7076373484 11-22T08:12 lemmit 997 (303, 305, 3) ## Rulings log — rows 303–305 (promise-level testing design, #6307)  R
+96 7076423939 11-22T08:17 lemmit 1371 (306, 309, 4) ## Rulings log — rows 306–309 (owner, 2026-11-22)  | # | Ruling | Sett
+97 7076429593 11-22T08:17 lemmit 1071 (310, 311, 2) ## Rulings log — rows 310–311 (authorization narrowing design, #6283) 
+98 7076434000 11-22T08:18 lemmit 931 (312, 312, 1) ## Rulings log — row 312 (authorization narrowing design, #6283)  | # 
+99 7076445785 11-22T08:19 lemmit 873 (313, 314, 2) ## Rulings log — rows 313–314 (authorization narrowing design, #6283) 
+100 7076462495 11-22T08:20 lemmit 699 (315, 315, 1) ## Rulings log — row 315 (authorization narrowing design, #6283)  | # 
+101 7076481422 11-22T08:22 lemmit 1298 (316, 319, 4) ## Rulings log — rows 316–319 (promise-level testing design, #6307)  |
+102 7076489278 11-22T08:23 lemmit 833 (320, 321, 2) ## Rulings log — rows 320–321 (authorization narrowing design, #6283) 
+103 7076499249 11-22T08:24 lemmit 997 (322, 324, 3) ## Rulings log — rows 322–324 (promise-level testing design, #6307)  |
+104 7076514031 11-22T08:25 lemmit 1183 (325, 328, 4) ## Rulings log — rows 325–328 (authorization narrowing design, #6283) 
+105 7076724654 11-22T08:46 lemmit 910 (329, 330, 2) ## Rulings log — rows 329–330 (frontends and pages design, #6305)  Des
+106 7076738537 11-22T08:47 lemmit 1513 (331, 334, 4) ## Rulings log — rows 331–334 (promise-level testing design, #6307)  |
+107 7076832826 11-22T08:56 lemmit 849 (335, 335, 1) ## Rulings log — row 335 (authorization narrowing design closed, #6283
+108 7076853546 11-22T08:58 lemmit 1608 (336, 336, 1) ## Rulings log — row 336 (promise-level testing design, #6307): the se
+109 7076901292 11-22T09:03 lemmit 598 (337, 337, 1) ## Rulings log — row 337 (promise-level testing design closed, #6307) 
+110 7076956840 11-22T09:08 lemmit 1179 (338, 340, 3) ## Rulings log — rows 338–340 (frontends and pages design, #6305)  Des
+111 7077041237 11-22T09:16 lemmit 870 (341, 341, 1) ## Rulings log — row 341 (owner, 2026-11-22) — the width of row 71  | 
+112 7077044699 11-22T09:16 lemmit 822 (342, 344, 3) ## Rulings log — rows 342–344 (frontends and pages design, #6305) — wo
+113 7077051490 11-22T09:17 lemmit 683 (345, 345, 1) ## Rulings log — row 345 (frontends and pages design, #6305)  | # | Ru
+114 7077086112 11-22T09:20 lemmit 636 (346, 346, 1) ## Rulings log — row 346 (owner, in the promise-level testing session,
+115 7077097063 11-22T09:21 lemmit 1361 (347, 350, 4) ## Rulings log — rows 347–350 (frontends and pages design, #6305) — th
+116 7077122701 11-22T09:23 lemmit 1494 (351, 353, 3) ## Rulings log — rows 351–353 (owner, in the build-plan session, 2026-
+117 7077183519 11-22T09:29 lemmit 684 (354, 354, 1) ## Rulings log — row 354 (frontends and pages design, #6305)  | # | Ru
+118 7077244367 11-22T09:35 lemmit 837 (355, 356, 2) ## Rulings log — rows 355–356 (frontends and pages design, #6305) — sh
+119 7077254846 11-22T09:36 lemmit 19710 - # Build plan — issues to file  **FILED 2026-11-22 (row 385):** 38 new 
+120 7077650754 11-22T10:13 lemmit 2010 (357, 360, 4) ## Rulings log — rows 357–360 (owner, in the promise-level testing ses
+121 7078227974 11-22T11:06 lemmit 3113 (361, 379, 19) ## Rulings log — rows 361–379 (owner, in the build-plan session, 2026-
+122 7078233472 11-22T11:07 lemmit 839 (380, 380, 1) ## Rulings log — row 380 (frontends and pages design, #6305) — REVISES
+123 7078249640 11-22T11:08 lemmit 1254 (381, 384, 4) ## Rulings log — rows 381–384 (frontends and pages design, #6305) — de
+124 7078364480 11-22T11:19 lemmit 2600 (385, 386, 2) ## Rulings log — rows 385–386 (owner, 2026-11-22) and corrections to h
+125 7078375456 11-22T11:20 lemmit 3062 (387, 395, 9) ## Rulings log — rows 387–395 (frontends and pages design, #6305) — de
+126 7078389872 11-22T11:21 lemmit 23506 - # Build plan — PASS 2: independent clash check (rows 14–380)  Part of 
+127 7078572381 11-22T11:38 lemmit 1047 (396, 398, 3) ## Rulings log — rows 396–398 (owner, 2026-11-22) — pass-2 blockers B1
+128 7078755056 11-22T11:55 lemmit 2066 (399, 401, 3) ## Rulings log — rows 399–401 (owner, 2026-11-22) — pass-2 blockers B4
+129 7078804162 11-22T11:59 lemmit 1452 (402, 402, 1) ## Rulings log — row 402 (owner, 2026-11-22) — pass-2 blocker B6: what
+130 7078835739 11-22T12:02 lemmit 811 (403, 404, 2) ## Rulings log — rows 403–404 (owner, 2026-11-22)  | # | Ruling | |---
+131 7078868013 11-22T12:05 lemmit 1479 (405, 408, 4) ## Rulings log — rows 405–408 (owner, 2026-11-22)  | # | Ruling | |---
+132 7078878668 11-22T12:06 lemmit 2367 - ## Coordinator handover — 2026-11-22 12:30Z (ruling 408)  For the fres
+133 7078905319 11-22T12:08 lemmit 1206 (409, 411, 3) ## Rulings log — rows 409–411 (owner, 2026-11-22)  | # | Ruling | |---
+134 7078917621 11-22T12:09 lemmit 56138 (0, 6, 9) # The merged plan (plan of record + build plan), one document — APPROV
+135 7078917824 11-22T12:09 lemmit 68095 - # Rulings as they stand (rows 1–555), by topic — APPROVED after restor
+136 7079047675 11-22T12:21 lemmit 51827 - # Open-issue sweep — table, chunks 00–01 (companion to the sweep summa
+137 7079048091 11-22T12:21 lemmit 53272 - # Open-issue sweep — table, chunks 02–03 (companion to the sweep summa
+138 7079048362 11-22T12:21 lemmit 54108 - # Open-issue sweep — table, chunks 04–05 (companion to the sweep summa
+139 7079053090 11-22T12:21 lemmit 5148 - # FOR APPROVAL — the open-issue sweep against the merged plan (row 408
+140 7079060243 11-22T12:22 lemmit 1055 (412, 413, 2) ## Rulings log — rows 412–413 (owner, 2026-11-22)  | # | Ruling | |---
+141 7079128098 11-22T12:27 lemmit 2183 (414, 417, 4) ## Rulings log — rows 414–417 (owner, 2026-11-22, in the new coordinat
+142 7079235693 11-22T12:37 lemmit 1660 (418, 421, 4) ## Rulings log — rows 418–421 (owner, 2026-11-22) — placement question
+143 7079249217 11-22T12:38 lemmit 1727 (422, 425, 4) ## Rulings log — rows 422–425 (owner, 2026-11-22) — placement question
+144 7079265860 11-22T12:39 lemmit 1775 (426, 429, 4) ## Rulings log — rows 426–429 (owner, 2026-11-22) — placement question
+145 7079295161 11-22T12:42 lemmit 1919 (430, 433, 4) ## Rulings log — rows 430–433 (owner, 2026-11-22) — pass-2 ambiguities
+146 7079325038 11-22T12:44 lemmit 2193 (434, 437, 4) ## Rulings log — rows 434–437 (owner, 2026-11-22) — pass-2 ambiguities
+147 7079488300 11-22T12:59 lemmit 776 (438, 438, 1) ## Rulings log — row 438 (owner, 2026-11-22) — models for sessions  | 
+148 7079595183 11-22T13:08 lemmit 1668 (439, 439, 1) ## Rulings log — row 439 (owner, 2026-11-22, in the old coordinator's 
+149 7079961712 11-22T13:39 lemmit 2338 (440, 443, 4) ## Rulings log — rows 440–443 (owner, 2026-11-22) — pass-2 ambiguities
+150 7080253905 11-22T14:03 lemmit 1248 (444, 444, 1) ## Rulings log — row 444 (owner, 2026-11-22) — completes row 440 (A19)
+151 7080283415 11-22T14:05 lemmit 2411 (445, 448, 4) ## Rulings log — rows 445–448 (owner, 2026-11-22) — pass-2 R3, R4, wor
+152 7081039733 11-22T15:05 lemmit 1767 (449, 451, 3) ## Rulings log — rows 449–451 (owner, 2026-11-22) — resource decisions
+153 7081285135 11-22T15:24 lemmit 1209 (452, 452, 1) ## Rulings log — row 452 (owner, 2026-11-22) — resource decision I1 (a
+154 7082339309 11-22T16:47 lemmit 1802 (453, 456, 4) ## Rulings log — rows 453–456 (owner, 2026-11-22) — language surface: 
+155 7083808043 11-22T18:42 lemmit 2757 (457, 460, 4) ## Rulings log — rows 457–460 (owner, 2026-11-22) — language surface: 
+156 7083847061 11-22T18:45 lemmit 1858 (461, 464, 4) ## Rulings log — rows 461–464 (owner, 2026-11-22) — language surface: 
+157 7083922498 11-22T18:51 lemmit 2556 (465, 468, 4) ## Rulings log — rows 465–468 (owner, 2026-11-22) — S6+S7, the rewrite
+158 7083982749 11-22T18:56 lemmit 2083 (469, 472, 4) ## Rulings log — rows 469–472 (owner, 2026-11-22) — decision-queue lef
+159 7084023558 11-22T18:59 lemmit 2452 (473, 476, 4) ## Rulings log — rows 473–476 (owner, 2026-11-22) — the shell form, tw
+160 7084170615 11-22T19:10 lemmit 5146 (477, 483, 7) ## Rulings log — rows 477–483 (owner, 2026-11-22, in the old coordinat
+161 7084353479 11-22T19:23 lemmit 941 (484, 484, 1) ## Rulings log — row 484 (owner, 2026-11-22) — the behavioural-leg spl
+162 7084378826 11-22T19:24 lemmit 2424 (485, 488, 4) ## Rulings log — rows 485–488 (owner, 2026-11-22) — what `fail` may do
+163 7084403881 11-22T19:26 lemmit 2982 (489, 492, 4) ## Rulings log — rows 489–492 (owner, 2026-11-22) — the shell: crash h
+164 7084815141 11-22T19:57 lemmit 2904 (493, 496, 4) ## Rulings log — rows 493–496 (owner, 2026-11-22) — table search (V3),
+165 7085069338 11-22T20:14 lemmit 933 (497, 497, 1) ## Rulings log — row 497 (owner, 2026-11-22, in the old coordinator's 
+166 7085154277 11-22T20:19 lemmit 2851 (498, 500, 3) ## Rulings log — rows 498–500 (owner, 2026-11-22) — cross-context read
+167 7085275116 11-22T20:27 lemmit 2253 (501, 501, 1) ## Rulings log — row 501 (owner, 2026-11-22) — cross-context reads on 
+168 7085555270 11-22T20:48 lemmit 3643 (502, 505, 4) ## Rulings log — rows 502–505 (owner, 2026-11-22) — cross-context read
+169 7085566060 11-22T20:48 lemmit 1152 (506, 506, 1) ## Rulings log — row 506 (owner, 2026-11-22) — on the 11 Nov cross-con
+170 7085612079 11-22T20:52 lemmit 2453 (507, 507, 1) ## Rulings log — row 507 (owner, 2026-11-22) — which fields a sibling 
+171 7085623661 11-22T20:53 lemmit 1816 (508, 508, 1) ## Rulings log — row 508 (owner, 2026-11-22) — `published` beyond even
+172 7085695831 11-22T20:59 lemmit 3366 (509, 510, 2) ## Rulings log — rows 509–510 (owner, 2026-11-22) — the `published` re
+173 7086044065 11-22T21:25 lemmit 2043 (511, 514, 4) ## Rulings log — rows 511–514 (owner, 2026-11-22) — sibling reads, the
+174 7086075686 11-22T21:28 lemmit 1139 (515, 516, 2) ## Rulings log — rows 515–516 (owner, 2026-11-22) — sibling reads, con
+175 7086126819 11-22T21:32 lemmit 1533 (517, 517, 1) ## Rulings log — row 517 (owner, 2026-11-22) — a sibling reads every f
+176 7086323987 11-22T21:48 lemmit 3148 (518, 521, 4) ## Rulings log — rows 518–521 (owner, 2026-11-22)  Asked by the coordi
+177 7086360885 11-22T21:51 lemmit 3132 (522, 525, 4) ## Rulings log — rows 522–525 (owner, 2026-11-22) — re-review of rulin
+178 7087005922 11-22T22:41 lemmit 2429 (526, 529, 4) ## Rulings log — rows 526–529 (owner, 2026-11-22) — re-review, continu
+179 7087101197 11-22T22:49 lemmit 2486 (530, 533, 4) ## Rulings log — rows 530–533 (owner, 2026-11-22) — re-review, continu
+180 7087128269 11-22T22:51 lemmit 1274 (534, 534, 1) ## Rulings log — row 534 (owner, 2026-11-22) — a share shows the row e
+181 7087542220 11-22T23:23 lemmit 3201 (535, 538, 4) ## Rulings log — rows 535–538 (owner, 2026-11-22)  Asked by the coordi
+182 7087717525 11-22T23:37 lemmit 1529 (539, 540, 2) ## Rulings log — rows 539–540 (owner, 2026-11-22)  Asked by the coordi
+183 7087749847 11-22T23:40 lemmit 21555 - # Audit (row 506): ideas superseded or dropped — main report   **How t
+184 7087758418 11-22T23:41 lemmit 13781 (187, 219, 17) # Audit: how each relayed row was ruled  This covers every rulings-log
+185 7087763104 11-22T23:41 lemmit 8124 - # Audit: `published` beyond events  Settled by rows 509–510.  Source: 
+186 7087841043 11-22T23:47 lemmit 1534 (541, 542, 2) ## Rulings log — rows 541–542 (owner, 2026-11-22) — the `can` permissi
+187 7087896511 11-22T23:52 lemmit 1489 (543, 544, 2) ## Rulings log — rows 543–544 (owner, 2026-11-22) — menus and the fram
+188 7088374557 11-23T00:28 lemmit 2413 (545, 548, 4) ## Rulings log — rows 545–548 (owner, 2026-11-23) — the four frame ite
+189 7089161620 11-23T01:27 lemmit 1943 (549, 551, 3) ## Rulings log — rows 549–551 (owner, 2026-11-23) — unlinked pages, si
+190 7098085761 11-23T10:30 lemmit 4906 - ## Coordinator state — saved 2026-11-23 ~10:20Z (paused for the usage 
+191 7255575021 11-29T12:06 lemmit 2566 (552, 555, 4) ## Rulings log — rows 552–555 (owner, 2026-11-29)  Asked by the coordi
+192 7255595762 11-29T12:08 lemmit 1716 - ## Standing rule from the owner — cost of coordination (2026-11-29)  O
+193 7255697462 11-29T12:16 lemmit 1311 (556, 556, 1) ## Rulings log — row 556 (amends rows 240 / 400: subject-keyed ciphert
+194 7256036101 11-29T12:44 lemmit 655 (556, 556, 1) ## Rulings log — row 556 (owner, 2026-11-29) — no target freeze  | # |
+195 7271640662 11-30T07:21 lemmit 1343 (557, 560, 4) ## Rulings log — rows 557–560 (2026-11-30, owner, by dialog)  | Row | 
+196 7271717136 11-30T07:25 lemmit 1493 (561, 564, 4) ## Rulings log — rows 561–564 (2026-11-30, owner, by dialog)  | Row | 
+197 7272098634 11-30T07:46 lemmit 1698 (565, 567, 3) ## Rulings log — rows 565–567 (2026-11-30, owner, by dialog)  | Row | 
+198 7272166089 11-30T07:49 lemmit 1010 (568, 568, 1) ## Rulings log — row 568 (2026-11-30, owner, by dialog)  | Row | Quest
+199 7279678705 11-30T13:19 lemmit 1282 (569, 570, 2) ## Rulings log — rows 569–570 (2026-11-30, owner, by dialog)  | Row | 
+200 7279687870 11-30T13:19 lemmit 659 (571, 571, 1) ## Rulings log — row 571 (2026-11-30, owner, by dialog)  | Row | Quest
+201 7280318046 11-30T13:45 lemmit 1404 (572, 575, 4) ## Rulings log — rows 572–575 (2026-11-30, owner, by dialog)  | Row | 
+202 7280426008 11-30T13:49 lemmit 1855 (576, 578, 3) ## Rulings log — rows 576–578 (2026-11-30, owner, by dialog)  | Row | 
+203 7280575490 11-30T13:55 lemmit 1441 (579, 582, 4) ## Rulings log — rows 579–582 (2026-11-30, owner, by dialog)  | Row | 
+204 7280621632 11-30T13:57 lemmit 1632 (583, 586, 4) ## Rulings log — rows 583–586 (2026-11-30, owner, by dialog)  | Row | 
+205 7282348738 11-30T15:03 lemmit 847 (587, 587, 1) ## Rulings log — row 587 (2026-11-30, owner, by dialog)  | Row | Quest
+206 7282881478 11-30T15:22 lemmit 1452 (588, 589, 2) ## Rulings log — rows 588–589 (2026-11-30, owner, by dialog)  | Row | 
+207 7283181158 11-30T15:33 lemmit 844 (590, 590, 1) ## Rulings log — row 590 (2026-11-30, owner, by dialog)  | Row | Quest
+208 7283510132 11-30T15:44 lemmit 1218 (591, 591, 1) ## Rulings log — row 591 (2026-11-30, owner, by dialog)  | Row | Quest
+209 7283827433 11-30T15:55 lemmit 2039 (592, 593, 2) ## Rulings log — rows 592–593 (2026-11-30, owner, by dialog) and row 5
+210 7283845626 11-30T15:56 lemmit 1082 (594, 594, 1) ## Rulings log — row 594 (2026-11-30, owner, in chat)  | Row | Questio
+211 7284106640 11-30T16:05 lemmit 3192 (595, 598, 4) ## Rulings log — rows 595–598 (2026-11-30, owner): row 528 CLOSED — cr
+212 7285727581 11-30T17:06 lemmit 1707 (599, 601, 3) ## Rulings log — rows 599–601 (2026-11-30, owner, by dialog)  Question
+213 7287976495 11-30T18:31 lemmit 1838 (602, 604, 3) ## Rulings log — rows 602–604 (2026-11-30, owner, by dialog)  | Row | 
+214 7288078429 11-30T18:35 lemmit 279 - **Rulings log — row 603 confirmed (2026-11-30, owner, in chat):** "Ok,
+215 7288903331 11-30T19:08 lemmit 1158 (605, 605, 1) ## Rulings log — row 605 (2026-11-30, owner, in chat) — process  | Row
+216 7289375951 11-30T19:25 lemmit 12182 - ## Sizing — waves 4 and 5 remainder (spike S23)  Main at `f51343a1`. *
+217 7289388074 11-30T19:26 lemmit 10989 - ## Sizing — wave 2 runtime remainder (spike S22)  Main f51343a1. RAN =
+218 7289411352 11-30T19:27 lemmit 701 (606, 606, 1) ## Rulings log — row 606 (2026-11-30, owner, in chat) — process  | Row
+219 7289798458 11-30T19:41 lemmit 1116 (607, 607, 1) ## Rulings log — row 607 (2026-11-30, owner, in chat) — sequencing  | 
+220 7290001501 11-30T19:49 lemmit 3505 (3, 6, 4) ## Whole-plan estimate from the spikes (2026-11-30)  Built from the PR
+221 7290202459 11-30T19:57 lemmit 1301 (608, 608, 1) ## Rulings log — row 608 (2026-11-30, owner, in chat) — process and bu
+222 7303055290 12-01T06:35 lemmit 1010 (609, 609, 1) ## Rulings log — row 609 (2026-12-01, owner, in chat)  | Row | Questio
+223 7303201989 12-01T06:43 lemmit 1502 (610, 612, 3) ## Rulings log — rows 610–612 (2026-12-01, owner, by dialog) — boundar
+224 7303250844 12-01T06:46 lemmit 887 (613, 613, 1) ## Rulings log — row 613 (2026-12-01, owner, by dialog)  | Row | Quest
+225 7303467242 12-01T06:56 lemmit 871 (614, 614, 1) ## Rulings log — row 614 (2026-12-01, owner, in chat) — budget  | Row 
+226 7304438564 12-01T07:45 lemmit 1167 (615, 615, 1) ## Rulings log — row 615 (2026-12-01, owner, by dialog)  | Row | Quest
+227 7310706892 12-01T12:08 lemmit 1865 (616, 617, 2) ## Rulings log — rows 616–617 (2026-12-01, owner) — #6683  | Row | Que
+228 7314961746 12-01T14:52 lemmit 729 (618, 618, 1) ## Rulings log — row 618  | Row | Question | Owner ruling (full wordin
+229 7316367262 12-01T15:42 lemmit 667 (619, 619, 1) ## Rulings log — row 619  | Row | Question | Owner ruling (full wordin
+230 7316483593 12-01T15:46 lemmit 1351 - ## Plan note: the proposed MVP direction is in #6842 (follows row 619)
+231 7317346863 12-01T16:17 lemmit 1229 (620, 623, 4) ## Rulings log — rows 620–623 (new plan #6842)  | Row | Question | Own
+232 7317406170 12-01T16:19 lemmit 1062 (624, 627, 4) ## Rulings log — rows 624–627 (new plan #6842)  | Row | Question | Own
+233 7317509075 12-01T16:22 lemmit 811 (628, 628, 1) ## Rulings log — row 628  | Row | Question | Owner ruling | |---|---|-
+234 7317591470 12-01T16:25 lemmit 1043 (629, 630, 2) ## Rulings log — rows 629–630  | Row | Question | Owner ruling | |---|
+235 7317861350 12-01T16:35 lemmit 1378 (631, 636, 6) ## Rulings log — rows 631–636  | Row | Question | Owner ruling | |---|
+236 7318383465 12-01T16:52 lemmit 576 (637, 637, 1) ## Rulings log — row 637  | Row | Question | Owner ruling | |---|---|-
+237 7318489347 12-01T16:56 lemmit 1218 (638, 641, 4) ## Rulings log — rows 638–641  | Row | Question | Owner ruling | |---|
+238 7318923680 12-01T17:12 lemmit 1289 (642, 643, 2) ## Rulings log — rows 642–643 (authorization narrowing, #6372)  | Row 
+239 7318967704 12-01T17:13 lemmit 1489 (644, 647, 4) ## Rulings log — rows 644–647  | Row | Question | Owner ruling | |---|
+240 7319251333 12-01T17:24 lemmit 1399 (648, 651, 4) ## Rulings log — rows 648–651  | Row | Question | Owner ruling | |---|
+241 7319292280 12-01T17:26 lemmit 824 (652, 652, 1) ## Rulings log — row 652  | Row | Question | Owner ruling | |---|---|-
+242 7319297656 12-01T17:26 lemmit 561 (653, 653, 1) ## Rulings log — row 653  | Row | Question | Owner ruling | |---|---|-
+243 7320452873 12-01T18:07 lemmit 1259 (654, 657, 4) ## Rulings log — rows 654–657  | Row | Question | Owner ruling | |---|
+244 7320497175 12-01T18:09 lemmit 879 (658, 658, 1) ## Rulings log — row 658 (replaces row 644)  | Row | Question | Owner 
+245 7321025263 12-01T18:29 lemmit 1495 (659, 662, 4) ## Rulings log — rows 659–662  | Row | Question | Owner ruling | |---|
+246 7321130656 12-01T18:33 lemmit 1068 (663, 666, 4) ## Rulings log — rows 663–666  | Row | Question | Owner ruling | |---|
+247 7321218939 12-01T18:36 lemmit 927 (667, 669, 3) ## Rulings log — rows 667–669  | Row | Question | Owner ruling | |---|
+248 7321582619 12-01T18:48 lemmit 1380 (670, 673, 4) ## Rulings log — rows 670–673  | Row | Question | Owner ruling | |---|
+249 7321619352 12-01T18:49 lemmit 1028 (674, 677, 4) ## Rulings log — rows 674–677 (Money v2, #4135)  | Row | Question | Ow
+250 7321678854 12-01T18:51 lemmit 1230 (678, 681, 4) ## Rulings log — rows 678–681 (identity, #5165)  | Row | Question | Ow
+251 7322471418 12-01T19:14 lemmit 1643 (682, 682, 1) ## Rulings log — row 682 (process) and rows reopened  | Row | Question
+252 7322611545 12-01T19:19 lemmit 1628 (683, 687, 5) ## Rulings log — rows 683–687  | Row | Question | Owner ruling | |---|
+253 7322913338 12-01T19:29 lemmit 1764 (688, 691, 4) ## Rulings log — rows 688–691 (page shell, #6400)  | Row | Question | 
+254 7322944485 12-01T19:30 lemmit 1121 (692, 695, 4) ## Rulings log — rows 692–695  | Row | Question | Owner ruling | |---|
+255 7322966129 12-01T19:31 lemmit 1107 (696, 697, 2) ## Rulings log — rows 696–697  | Row | Question | Owner ruling | |---|
+256 7323834868 12-01T19:59 lemmit 2899 (698, 701, 4) ## Rulings log — rows 698–701 (rows 642, 654, 669, 672 reworked after 
