@@ -32,9 +32,14 @@ export async function withHonoProject<T>(
   const root = mkdtempSync(join(tmpdir(), "loom-hono-openapi-"));
   try {
     const files = await generateSystemFiles(source);
+    // The node deployable is the directory that carries the generated `http/index.ts`.
+    const prefix = [...files.keys()]
+      .find((p) => p.endsWith("/http/index.ts"))
+      ?.replace(/http\/index\.ts$/, "");
+    if (!prefix) throw new Error("no node deployable emitted");
     for (const [path, content] of files) {
-      if (!path.startsWith("api/")) continue;
-      const target = join(root, path.slice("api/".length));
+      if (!path.startsWith(prefix)) continue;
+      const target = join(root, path.slice(prefix.length));
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, content);
     }

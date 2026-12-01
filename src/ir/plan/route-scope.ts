@@ -22,6 +22,7 @@ import { isMaterializedProjection, isQueryTimeProjection } from "../types/projec
 import { aggregateHasFileField } from "../util/file-field.js";
 import { projectionSourceAggregate, projectionSourceContext } from "../util/projection-source.js";
 import type { RowAccess } from "../util/row-scope.js";
+import { declaringContext } from "./gathered-read.js";
 import { reposNeeded } from "./repos-needed.js";
 
 /** How an entry reaches an aggregate's rows.
@@ -87,7 +88,7 @@ export function projectionReadTargets<C extends Ctx>(
   const source = projectionSourceAggregate(p, host, contexts);
   if (source) out.push(aggregate(source.ctx.name, source.agg.name, "read", "projectionSource"));
   for (const j of p.query?.joins ?? []) {
-    const home = homeOf(j.aggregate, host, contexts);
+    const home = declaringContext(j.aggregate, host, contexts);
     if (home) out.push(aggregate(home.name, j.aggregate, "read", "projectionJoin"));
   }
   return out;
@@ -107,7 +108,7 @@ export function bodyTargets<C extends Ctx>(
   saves: readonly { repoName: string; aggName: string }[] = [],
 ): RowScopeTarget[] {
   return reposNeeded(bodies, saves).flatMap((r) => {
-    const home = homeOf(r.aggName, host, contexts);
+    const home = declaringContext(r.aggName, host, contexts);
     return home ? [aggregate(home.name, r.aggName, "read", "body")] : [];
   });
 }
@@ -120,12 +121,6 @@ export function fileHolderTargets(contexts: readonly Ctx[]): RowScopeTarget[] {
       .filter((a) => !a.isAbstract && aggregateHasFileField(a))
       .map((a) => aggregate(c.name, a.name, "read", "fileHolder")),
   );
-}
-
-/** The context declaring aggregate `name`: `host` first, then the others. */
-function homeOf<C extends Ctx>(name: string, host: C, contexts: readonly C[]): C | undefined {
-  const declares = (c: C) => c.aggregates.some((a: AggregateIR) => a.name === name);
-  return declares(host) ? host : contexts.find(declares);
 }
 
 /** The query-time projections whose read goes through `ctx`'s aggregate
