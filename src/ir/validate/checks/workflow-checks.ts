@@ -23,6 +23,7 @@ import {
   refsRead,
   workflowRequiresTransaction,
 } from "../../plan/index.js";
+import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import { verbsForKind } from "../../resource-verbs.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import { variantTag } from "../../stdlib/unions.js";
@@ -758,6 +759,9 @@ function validateWorkflowStarter(wf: WorkflowIR, diags: LoomDiagnostic[], ctxNam
   const reactors = wf.subscriptions ?? [];
   if (reactors.length === 0) return;
   if ((wf.creates ?? []).length > 0) return;
+  // A workflow with no state keeps no instance: its reactors run directly, so
+  // there is nothing for a starter to bring into being.
+  if (isStatelessWorkflow(wf)) return;
   // An `eventSourced` workflow folds its state from the stream via `apply(…)`
   // rather than from a persisted row — but it still needs a starter to bring an
   // instance into being, so the rule is the same.  (Its appliers are not
@@ -884,8 +888,42 @@ function validateWorkflowCorrelation(
   // Unified event-consumer list: `on` reactors + event-triggered creates.  Each
   // carries the subscribed event, its optional `by <expr>` routing, and a label
   // for diagnostics.
+  const stateless = isStatelessWorkflow(wf);
+  const src = `${ctx.name}/${wf.name}`;
+  if (stateless) {
+    // A stateless workflow has no instance, so everything that addresses one is
+    // refused by name rather than silently ignored.
+    const refuse = (code: string, message: string) =>
+      diags.push({ severity: "error", code, message, source: src, origin: wf.origin });
+    if (wf.eventSourced) {
+      refuse(
+        "loom.workflow-correlation-required",
+        diagMessage("loom.workflow-correlation-required#stateless-event-sourced", {
+          name: wf.name,
+        }),
+      );
+    }
+    for (const s of wf.subscriptions ?? []) {
+      if (!s.correlation) continue;
+      refuse(
+        "loom.workflow-correlation-required",
+        diagMessage("loom.workflow-correlation-required#stateless-by", {
+          name: wf.name,
+          label: `on(${s.event})`,
+        }),
+      );
+    }
+    if (wf.instanceReadGate) {
+      refuse(
+        "loom.workflow-gate-not-current-user",
+        diagMessage("loom.workflow-gate-not-current-user#stateless", { name: wf.name }),
+      );
+    }
+  }
   const consumers: { event: string; correlation?: ExprIR; label: string }[] = [
-    ...(wf.subscriptions ?? []).map((s) => ({
+    // A stateless workflow's reactors address no instance: they are not
+    // routing consumers.
+    ...(stateless ? [] : (wf.subscriptions ?? [])).map((s) => ({
       event: s.event,
       correlation: s.correlation,
       label: `on(${s.event})`,
@@ -898,9 +936,8 @@ function validateWorkflowCorrelation(
         label: `create(${c.eventBinding ?? "_"}: ${c.eventRef})`,
       })),
   ];
-  const eventSourced = wf.eventSourced === true;
+  const eventSourced = wf.eventSourced === true && !stateless;
   if (consumers.length === 0 && !eventSourced) return;
-  const src = `${ctx.name}/${wf.name}`;
   const idFields = (wf.stateFields ?? []).filter((f) => f.type.kind === "id");
   // Which requirement the field serves, for the message: routing inbound
   // events (any consumer) or keying the event stream (eventSourced only).
