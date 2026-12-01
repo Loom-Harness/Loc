@@ -33,9 +33,9 @@ system Acme {
       aggregate Shipment { orderRef: string }
       repository Shipments for Shipment {}
       workflow Fulfil {
-        orderId: Order id
-        create(orderId: Order id) { }
-        on(e: OrderPlaced) by e.orderId {
+        orderId: Orders.Order id
+        create(orderId: Orders.Order id) { }
+        on(e: Orders.OrderPlaced) by e.orderId {
           let s = Shipment.create(orderRef: "from-broker")
         }
       }

@@ -27,7 +27,7 @@ export function checkForeignNames(model: Model, accept: ValidationAcceptor): voi
   for (const node of AstUtils.streamAllContents(model)) {
     const property = SLOTS[node.$type];
     if (!property || !node.$cstNode) continue;
-    const ref = (node as unknown as Record<string, Reference<AstNode> | undefined>)[property];
+    const ref = Reflect.get(node, property) as Reference<AstNode> | undefined;
     const target = ref?.ref;
     if (!ref || !target || ref.$refText.includes(".")) continue;
     const here = AstUtils.getContainerOfType(node, isBoundedContext);

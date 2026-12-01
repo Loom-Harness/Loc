@@ -38,13 +38,13 @@ system Acme {
       }
     }
     context Billing {
-      aggregate Invoice with crudish { orderRef: Order id }
+      aggregate Invoice with crudish { orderRef: Orders.Order id }
       repository Invoices for Invoice {}
       workflow Bill {
-        orderId: Order id
-        create(p: OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
-        on(p: OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
-        on(q: OrderPlaced) by q.order { let i = Invoice.create(orderRef: q.order) }
+        orderId: Orders.Order id
+        create(p: Orders.OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
+        on(p: Orders.OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
+        on(q: Orders.OrderPlaced) by q.order { let i = Invoice.create(orderRef: q.order) }
       }
     }
   }
@@ -75,9 +75,9 @@ system SagaRedelivery {
       aggregate Note with crudish { text: string }
       repository Notes for Note { }
       projection Tally keyed by product {
-        product: Product id
+        product: Catalog.Product id
         seen: int
-        on(e: ProductLogged) { seen += 1 }
+        on(e: Catalog.ProductLogged) { seen += 1 }
       }
     }
   }

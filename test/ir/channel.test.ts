@@ -146,7 +146,7 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
           context Shipping {
             workflow Fulfil {
               orderId: string
-              on(e: OrderPlaced) { let x = e.orderId }
+              on(e: Orders.OrderPlaced) { let x = e.orderId }
             }
           }
         }
@@ -202,13 +202,13 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
           }
           context Shipping {
             aggregate Shipment {
-              orderRef: Order id
+              orderRef: Orders.Order id
               status: string
             }
             repository Shipments for Shipment {}
             workflow Fulfil {
-              orderId: Order id
-              create(p: OrderPlaced) by p.order {
+              orderId: Orders.Order id
+              create(p: Orders.OrderPlaced) by p.order {
                 let s = Shipment.create(orderRef: p.order, status: "Pending")
               }
             }

@@ -43,12 +43,12 @@ system WorkflowCrossContext {
     }
     context Dispatch {
       aggregate Ticket with crudish {
-        partId: Part id
+        partId: C.Part id
         note: string
       }
       repository Tickets for Ticket { }
       workflow consume transactional {
-        create(ticketId: Ticket id, partId: Part id, qty: int) {
+        create(ticketId: Ticket id, partId: C.Part id, qty: int) {
           let part = Parts.get(partId)
           part.decrement(qty)
         }
@@ -83,7 +83,7 @@ system CrossContextTest {
       }
       repository WorkOrders for WorkOrder { }
       workflow scheduleWorkOrder transactional {
-        create(workOrderId: WorkOrder id, assignTo: Technician id) {
+        create(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
           let tech = Technicians.get(assignTo)
           let wo = WorkOrders.get(workOrderId)
           precondition tech.skills.count > 0
@@ -150,7 +150,7 @@ system NamedCreateCrossContext {
           let wo = WorkOrders.get(workOrderId)
           wo.assign()
         }
-        create reassign(workOrderId: WorkOrder id, assignTo: Technician id) {
+        create reassign(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
           let tech = Technicians.get(assignTo)
           precondition tech.skills.count > 0
         }

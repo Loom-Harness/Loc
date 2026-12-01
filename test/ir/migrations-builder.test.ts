@@ -166,7 +166,7 @@ describe("schemaFromModule", () => {
             repository Orders for Order { }
           }
           context Shipping {
-            aggregate Shipment { orderRef: Order id }
+            aggregate Shipment { orderRef: Orders.Order id }
             repository Shipments for Shipment { }
           }
         }
