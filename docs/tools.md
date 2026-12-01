@@ -1501,11 +1501,10 @@ stays available regardless.
 
 The check fetches each diffed backend's spec, runs
 `diffSpecs(ref, other) → ParityDiff` (pure helper in
-`test/_helpers/openapi-normalize.ts`) for every backend pair over the
-five diffed backends — ten pairs (`hono ↔ dotnet`, `hono ↔ phoenix`,
-`dotnet ↔ phoenix`, `hono ↔ python`, `dotnet ↔ python`,
-`phoenix ↔ python`, `hono ↔ java`, `dotnet ↔ java`, `python ↔ java`,
-`phoenix ↔ java`) — and reports any divergence across the dimensions:
+`test/_helpers/openapi-normalize.ts`) for each diffed backend against
+the reference contract (`contracts/honoApi.openapi.json`, written by
+`generate system --openapi`: the document the node deployable serves, read
+in-process) — and reports any divergence across the dimensions:
 ops sets, response cardinality, schemas sets, per-schema
 field/required-set drift, per-property type/format, path-param types,
 query params, request- and response-body schema refs, operationIds,
