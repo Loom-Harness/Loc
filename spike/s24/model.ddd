@@ -1,0 +1,134 @@
+system TenantGated {
+  user { id: guid  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Organization
+
+  subdomain Core {
+    context Billing {
+      payload Settled { note: string }
+      payload Deferred { reason: string }
+      aggregate Invoice with tenantOwned, crudish {
+        number: string
+        amountDue: int
+        invariant amountNotNegative: amountDue >= 0
+        operation writeOff() requires currentUser.role == "agent" {
+          amountDue := 0
+        }
+        operation defer(reason: string): Settled or Deferred {
+          return Deferred { reason: reason }
+        }
+        operation owed(): int {
+          return this.amountDue
+        }
+      }
+      aggregate Plan crossTenant with crudish {
+        code: string
+        monthlyPrice: int
+      }
+      repository Invoices for Invoice { }
+      aggregate Payment with tenantOwned, crudish {
+        invoice: Invoice id
+        plan: Plan id?
+        amount: int
+        operation relink(to: Invoice id) { invoice := to }
+      }
+      repository Payments for Payment { }
+      workflow payInvoice {
+        create(inv: Invoice id, amt: int) {
+          let p = Payment.create(invoice: inv, amount: amt)
+        }
+      }
+      criterion InvoicesByNumber(n: string) of Invoice = this.number == n
+      queryHandler ListInvoicesByNumber(n: string): Invoice[] {
+        let r = Invoices.all(InvoicesByNumber(n))
+        return r
+      }
+    }
+    context Accounts {
+      aggregate Organization with crudish {
+        name: string
+      }
+    }
+  }
+  api BillingApi from Core {
+    route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
+  }
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  resource accountsState { for: Accounts, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Billing, Accounts]
+    dataSources: [billingState, accountsState]
+    serves: BillingApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "tenantOwned stamps the principal's tenant so same-tenant reads round-trip" against d {
+    let inv = api.invoices.create({ number: "INV-1", amountDue: 100 })
+    let mine = api.billing.listInvoicesByNumber("INV-1")
+    expect(mine.length).toBe(1)
+    let p = api.plans.create({ code: "PRO", monthlyPrice: 50 })
+    let readPlan = api.plans.getById(p)
+    expect(readPlan.code).toBe("PRO")
+
+    api.invoices.update(inv, { number: "INV-1B", amountDue: 250 })
+    let updatedInv = api.invoices.getById(inv)
+    expect(updatedInv.number).toBe("INV-1B")
+    expect(updatedInv.amountDue).toBe(250)
+    api.plans.update(p, { code: "PRO-PLUS", monthlyPrice: 60 })
+    let updatedPlan = api.plans.getById(p)
+    expect(updatedPlan.code).toBe("PRO-PLUS")
+    expect(updatedPlan.monthlyPrice).toBe(60)
+
+    let invoices = api.invoices.all()
+    expect(invoices.items.length).toBe(1)
+    expect(invoices.total).toBe(1)
+    let plans = api.plans.all()
+    expect(plans.items.length).toBe(1)
+    expect(plans.total).toBe(1)
+
+    let deferred = api.invoices.defer(inv, { reason: "parts" })
+    expect(deferred.type).toBe("Deferred")
+    expect(deferred.reason).toBe("parts")
+    expect(api.invoices.owed(inv)).toBe(250)
+    expect(api.invoices.create({ number: "NEG", amountDue: -1 })).toThrow(422)
+    expect(api.invoices.update(inv, { number: "INV-1B", amountDue: -5 })).toThrow(422)
+    let wo = api.invoices.create({ number: "WO-1", amountDue: 40 })
+    api.invoices.writeOff(wo)
+    expect(api.invoices.getById(wo).amountDue).toBe(0)
+    api.invoices.destroy(wo)
+
+    let pay = api.payments.create({ invoice: inv.id, plan: p.id, amount: 3 })
+    let readPay = api.payments.getById(pay)
+    expect(readPay.invoice).toBe(inv.id)
+    expect(readPay.plan).toBe(p.id)
+    api.payments.update(pay, { invoice: inv.id, amount: 4 })
+    api.payments.relink(pay, { to: inv.id })
+    expect(api.payments.getById(pay).amount).toBe(4)
+    expect(api.payments.all().total).toBe(1)
+    expect(api.payments.create({ invoice: "00000000-0000-4000-8000-000000000001", amount: 1 })).toThrow(422)
+    expect(api.payments.relink(pay, { to: "00000000-0000-4000-8000-000000000001" })).toThrow(422)
+    api.payments.destroy(pay)
+
+    api.invoices.destroy(inv)
+    expect(api.invoices.getById(inv)).toThrow(404)
+    let noInvoices = api.invoices.all()
+    expect(noInvoices.items.length).toBe(0)
+    expect(noInvoices.total).toBe(0)
+    let goneFromFind = api.billing.listInvoicesByNumber("INV-1B")
+    expect(goneFromFind.length).toBe(0)
+    api.plans.destroy(p)
+    expect(api.plans.getById(p)).toThrow(404)
+    let noPlans = api.plans.all()
+    expect(noPlans.items.length).toBe(0)
+    expect(noPlans.total).toBe(0)
+
+    let org = api.organizations.create({ name: "Acme" })
+    expect(api.organizations.getById(org)).toThrow(404)
+    let orgs = api.organizations.all()
+    expect(orgs.items.length).toBe(0)
+    expect(orgs.total).toBe(0)
+  }
+}

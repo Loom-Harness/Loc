@@ -1,0 +1,1305 @@
+[
+ {
+  "kind": "health",
+  "role": "infrastructure",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/health"
+  },
+  "principal": "anonymous",
+  "tenancy": "none",
+  "gates": [],
+  "owner": {},
+  "rowScopes": [],
+  "ladder": [],
+  "maskPoints": []
+ },
+ {
+  "kind": "ready",
+  "role": "infrastructure",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/ready"
+  },
+  "principal": "anonymous",
+  "tenancy": "none",
+  "gates": [],
+  "owner": {},
+  "rowScopes": [],
+  "ladder": [],
+  "maskPoints": []
+ },
+ {
+  "kind": "metrics",
+  "role": "infrastructure",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/metrics"
+  },
+  "principal": "anonymous",
+  "tenancy": "none",
+  "gates": [],
+  "owner": {},
+  "rowScopes": [],
+  "ladder": [],
+  "maskPoints": []
+ },
+ {
+  "kind": "openapi",
+  "role": "infrastructure",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/openapi.json"
+  },
+  "principal": "anonymous",
+  "tenancy": "none",
+  "gates": [],
+  "owner": {},
+  "rowScopes": [],
+  "ladder": [],
+  "maskPoints": []
+ },
+ {
+  "kind": "testReset",
+  "role": "infrastructure",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/__test/reset"
+  },
+  "principal": "anonymous",
+  "tenancy": "none",
+  "gates": [],
+  "owner": {},
+  "rowScopes": [],
+  "ladder": [],
+  "maskPoints": []
+ },
+ {
+  "kind": "authMe",
+  "role": "infrastructure",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/api/auth/me"
+  },
+  "principal": "caller",
+  "tenancy": "none",
+  "gates": [],
+  "owner": {},
+  "rowScopes": [],
+  "ladder": [
+   {
+    "step": "authn"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "create",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/invoices"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Invoice"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "getById",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/api/invoices/{id}"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Invoice"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "read",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   }
+  ],
+  "maskPoints": [
+   {
+    "kind": "response",
+    "context": "Billing",
+    "aggregate": "Invoice"
+   }
+  ]
+ },
+ {
+  "kind": "destroy",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "delete",
+   "path": "/api/invoices/{id}"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Invoice"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "operation",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/invoices/{id}/write_off"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [
+   {
+    "kind": "binary",
+    "op": "==",
+    "left": {
+     "kind": "member",
+     "receiver": {
+      "kind": "ref",
+      "name": "currentUser",
+      "refKind": "current-user",
+      "type": {
+       "kind": "entity",
+       "name": "__User__",
+       "declKind": "principal"
+      },
+      "origin": {
+       "kind": "source",
+       "path": "/1.ddd",
+       "span": {
+        "start": 428,
+        "end": 439
+       }
+      }
+     },
+     "member": "role",
+     "receiverType": {
+      "kind": "entity",
+      "name": "__User__",
+      "declKind": "principal"
+     },
+     "memberType": {
+      "kind": "primitive",
+      "name": "string"
+     },
+     "origin": {
+      "kind": "source",
+      "path": "/1.ddd",
+      "span": {
+       "start": 428,
+       "end": 444
+      }
+     }
+    },
+    "right": {
+     "kind": "literal",
+     "lit": "string",
+     "value": "agent",
+     "origin": {
+      "kind": "source",
+      "path": "/1.ddd",
+      "span": {
+       "start": 448,
+       "end": 455
+      }
+     }
+    },
+    "leftType": {
+     "kind": "primitive",
+     "name": "string"
+    },
+    "rightType": {
+     "kind": "primitive",
+     "name": "string"
+    },
+    "resultType": {
+     "kind": "primitive",
+     "name": "bool"
+    },
+    "origin": {
+     "kind": "source",
+     "path": "/1.ddd",
+     "span": {
+      "start": 428,
+      "end": 455
+     }
+    }
+   }
+  ],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Invoice"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "requires",
+    "gate": {
+     "kind": "binary",
+     "op": "==",
+     "left": {
+      "kind": "member",
+      "receiver": {
+       "kind": "ref",
+       "name": "currentUser",
+       "refKind": "current-user",
+       "type": {
+        "kind": "entity",
+        "name": "__User__",
+        "declKind": "principal"
+       },
+       "origin": {
+        "kind": "source",
+        "path": "/1.ddd",
+        "span": {
+         "start": 428,
+         "end": 439
+        }
+       }
+      },
+      "member": "role",
+      "receiverType": {
+       "kind": "entity",
+       "name": "__User__",
+       "declKind": "principal"
+      },
+      "memberType": {
+       "kind": "primitive",
+       "name": "string"
+      },
+      "origin": {
+       "kind": "source",
+       "path": "/1.ddd",
+       "span": {
+        "start": 428,
+        "end": 444
+       }
+      }
+     },
+     "right": {
+      "kind": "literal",
+      "lit": "string",
+      "value": "agent",
+      "origin": {
+       "kind": "source",
+       "path": "/1.ddd",
+       "span": {
+        "start": 448,
+        "end": 455
+       }
+      }
+     },
+     "leftType": {
+      "kind": "primitive",
+      "name": "string"
+     },
+     "rightType": {
+      "kind": "primitive",
+      "name": "string"
+     },
+     "resultType": {
+      "kind": "primitive",
+      "name": "bool"
+     },
+     "origin": {
+      "kind": "source",
+      "path": "/1.ddd",
+      "span": {
+       "start": 428,
+       "end": 455
+      }
+     }
+    }
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "operation",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/invoices/{id}/defer"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Invoice"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "operation",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/invoices/{id}/owed"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Invoice"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "operation",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/invoices/{id}/update"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Invoice"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "find",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/api/invoices"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Invoice"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "read",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   }
+  ],
+  "maskPoints": [
+   {
+    "kind": "response",
+    "context": "Billing",
+    "aggregate": "Invoice"
+   }
+  ]
+ },
+ {
+  "kind": "create",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/plans"
+  },
+  "principal": "caller",
+  "tenancy": "crossTenant",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Plan"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Plan",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "getById",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/api/plans/{id}"
+  },
+  "principal": "caller",
+  "tenancy": "crossTenant",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Plan"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Plan",
+    "access": "read",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   }
+  ],
+  "maskPoints": [
+   {
+    "kind": "response",
+    "context": "Billing",
+    "aggregate": "Plan"
+   }
+  ]
+ },
+ {
+  "kind": "destroy",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "delete",
+   "path": "/api/plans/{id}"
+  },
+  "principal": "caller",
+  "tenancy": "crossTenant",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Plan"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Plan",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Plan",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "operation",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/plans/{id}/update"
+  },
+  "principal": "caller",
+  "tenancy": "crossTenant",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Plan"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Plan",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Plan",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "find",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/api/plans"
+  },
+  "principal": "caller",
+  "tenancy": "crossTenant",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Plan"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Plan",
+    "access": "read",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   }
+  ],
+  "maskPoints": [
+   {
+    "kind": "response",
+    "context": "Billing",
+    "aggregate": "Plan"
+   }
+  ]
+ },
+ {
+  "kind": "create",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/payments"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Payment"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Payment",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "getById",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/api/payments/{id}"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Payment"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Payment",
+    "access": "read",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   }
+  ],
+  "maskPoints": [
+   {
+    "kind": "response",
+    "context": "Billing",
+    "aggregate": "Payment"
+   }
+  ]
+ },
+ {
+  "kind": "destroy",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "delete",
+   "path": "/api/payments/{id}"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Payment"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Payment",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Payment",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "operation",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/payments/{id}/relink"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Payment"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Payment",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Payment",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "operation",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/payments/{id}/update"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Payment"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Payment",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Payment",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "find",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/api/payments"
+  },
+  "principal": "caller",
+  "tenancy": "tenantOwned",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "aggregate": "Payment"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Payment",
+    "access": "read",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   }
+  ],
+  "maskPoints": [
+   {
+    "kind": "response",
+    "context": "Billing",
+    "aggregate": "Payment"
+   }
+  ]
+ },
+ {
+  "kind": "workflowStart",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/workflows/pay_invoice"
+  },
+  "principal": "caller",
+  "tenancy": "callerTenant",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "workflow": "payInvoice"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Payment",
+    "access": "read",
+    "via": "body"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   }
+  ],
+  "maskPoints": [
+   {
+    "kind": "response",
+    "context": "Billing",
+    "aggregate": "Payment"
+   }
+  ]
+ },
+ {
+  "kind": "create",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/organizations"
+  },
+  "principal": "caller",
+  "tenancy": "registry",
+  "gates": [],
+  "owner": {
+   "context": "Accounts",
+   "aggregate": "Organization"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Accounts",
+    "aggregate": "Organization",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "getById",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/api/organizations/{id}"
+  },
+  "principal": "caller",
+  "tenancy": "registry",
+  "gates": [],
+  "owner": {
+   "context": "Accounts",
+   "aggregate": "Organization"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Accounts",
+    "aggregate": "Organization",
+    "access": "read",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   }
+  ],
+  "maskPoints": [
+   {
+    "kind": "response",
+    "context": "Accounts",
+    "aggregate": "Organization"
+   }
+  ]
+ },
+ {
+  "kind": "destroy",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "delete",
+   "path": "/api/organizations/{id}"
+  },
+  "principal": "caller",
+  "tenancy": "registry",
+  "gates": [],
+  "owner": {
+   "context": "Accounts",
+   "aggregate": "Organization"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Accounts",
+    "aggregate": "Organization",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Accounts",
+    "aggregate": "Organization",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "operation",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "post",
+   "path": "/api/organizations/{id}/update"
+  },
+  "principal": "caller",
+  "tenancy": "registry",
+  "gates": [],
+  "owner": {
+   "context": "Accounts",
+   "aggregate": "Organization"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Accounts",
+    "aggregate": "Organization",
+    "access": "read",
+    "via": "route"
+   },
+   {
+    "kind": "aggregate",
+    "context": "Accounts",
+    "aggregate": "Organization",
+    "access": "write",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   },
+   {
+    "step": "version"
+   }
+  ],
+  "maskPoints": []
+ },
+ {
+  "kind": "find",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/api/organizations"
+  },
+  "principal": "caller",
+  "tenancy": "registry",
+  "gates": [],
+  "owner": {
+   "context": "Accounts",
+   "aggregate": "Organization"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Accounts",
+    "aggregate": "Organization",
+    "access": "read",
+    "via": "route"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   },
+   {
+    "step": "load"
+   }
+  ],
+  "maskPoints": [
+   {
+    "kind": "response",
+    "context": "Accounts",
+    "aggregate": "Organization"
+   }
+  ]
+ },
+ {
+  "kind": "explicitRoute",
+  "role": "api",
+  "trigger": {
+   "via": "http",
+   "method": "get",
+   "path": "/api/invoices/by_number/{n}"
+  },
+  "principal": "caller",
+  "tenancy": "callerTenant",
+  "gates": [],
+  "owner": {
+   "context": "Billing",
+   "api": "BillingApi",
+   "handler": "ListInvoicesByNumber"
+  },
+  "rowScopes": [
+   {
+    "kind": "aggregate",
+    "context": "Billing",
+    "aggregate": "Invoice",
+    "access": "read",
+    "via": "body"
+   }
+  ],
+  "ladder": [
+   {
+    "step": "authn"
+   }
+  ],
+  "maskPoints": [
+   {
+    "kind": "response",
+    "context": "Billing",
+    "aggregate": "Invoice"
+   }
+  ]
+ }
+]
