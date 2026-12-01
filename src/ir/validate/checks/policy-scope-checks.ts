@@ -12,6 +12,9 @@
 //                                         `#no-row` when it never reads the row
 //   loom.policy-when-not-caller-only      a `when` reads anything but the caller
 //   loom.policy-own-no-creator            `own` on an aggregate with no `createdBy`
+//   loom.policy-form-pending              a form the row scope does not apply yet:
+//                                         a level rule's `where`, a `crossTenant`
+//                                         rule, `write X requires`
 //   loom.policy-scope-inheritance-unsupported
 //                                         a composing rule on a hierarchy member
 //   loom.policy-row-cycle                 aggregates whose read scopes reach each
@@ -44,6 +47,7 @@ import { firstNonQueryablePredicate, firstUnknownColumnRef } from "./shared.js";
 export function validatePolicyScopes(sys: SystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
+      checkPendingForms(ctx, diags);
       checkRowRules(ctx, diags);
       checkLevels(ctx, diags);
       checkScopeCycles(ctx, diags);
@@ -100,6 +104,25 @@ function push(
     source: `${ctx.name}/policy`,
     origin: ctx.origin,
   });
+}
+
+/** The forms that parse and lower but that the row scope and the backends do
+ *  not apply yet are refused, so none of them silently grants or narrows
+ *  nothing. */
+function checkPendingForms(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const pending = [
+    ...[...ctx.policyReadLevels, ...ctx.policyWriteLevels].filter((l) => l.where !== undefined),
+    ...ctx.policyRowRules.filter((r) => r.crossTenant),
+    ...(ctx.policyWriteGates ?? []),
+  ];
+  for (const rule of pending) {
+    push(
+      diags,
+      ctx,
+      "loom.policy-form-pending",
+      diagMessage("loom.policy-form-pending", { source: rule.source }),
+    );
+  }
 }
 
 function inHierarchy(agg: AggregateIR): boolean {

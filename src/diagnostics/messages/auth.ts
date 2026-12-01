@@ -533,6 +533,10 @@ export const messages = {
     `may only compare \`currentUser\` claims with each other, literals or enum values ` +
     `(\`==\` / \`!=\`, combined with \`&&\` / \`||\` / \`!\`) — ${p.why}.  A condition on ` +
     `the row is a row rule: \`allow on <Aggregate> as x where …\`.`,
+  "loom.policy-form-pending": (p: { source: unknown }) =>
+    `\`${p.source}\`: this policy form parses, but the row scope and the backends do not ` +
+    `apply it yet, so it would grant or narrow nothing.  Remove the rule until the form is ` +
+    `rendered.`,
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +
     `creator.  Add \`with auditable\` (its \`createdBy\` is stamped from the principal).`,

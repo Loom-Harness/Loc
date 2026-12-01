@@ -152,6 +152,7 @@ export const SITES = {
     "BoundedContextIR.policyReadLevels",
     "BoundedContextIR.policyRowRules",
     "BoundedContextIR.policyShareGates",
+    "BoundedContextIR.policyWriteGates",
     "BoundedContextIR.policyWriteLevels",
     "BoundedContextIR.projections",
     "BoundedContextIR.queryHandlers",
@@ -670,11 +671,16 @@ function visitContext(c: BoundedContextIR, v: ExprVisitor) {
   for (const g of c.policyReadGates ?? []) {
     expr(g.gate, `${s}/policy/${g.aggregate}`, "PolicyReadGateIR.gate", v);
   }
+  for (const g of c.policyWriteGates ?? []) {
+    expr(g.gate, `${s}/policy/${g.aggregate}`, "PolicyWriteGateIR.gate", v);
+  }
   for (const l of c.policyReadLevels ?? []) {
     expr(l.when, `${s}/policy/${l.aggregate}`, "PolicyReadLevelIR.when", v);
+    expr(l.where, `${s}/policy/${l.aggregate}`, "PolicyReadLevelIR.where", v);
   }
   for (const l of c.policyWriteLevels ?? []) {
     expr(l.when, `${s}/policy/${l.aggregate}`, "PolicyWriteLevelIR.when", v);
+    expr(l.where, `${s}/policy/${l.aggregate}`, "PolicyWriteLevelIR.where", v);
   }
   for (const r of c.policyRowRules ?? []) {
     expr(r.where, `${s}/policy/${r.aggregate}`, "PolicyRowRuleIR.where", v);
