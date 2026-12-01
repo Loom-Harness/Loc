@@ -206,9 +206,54 @@ raising dispatcher, so a failure is redelivered and finally dead-lettered.
 Pick `retention: work` for a reaction that must eventually happen, such as
 sending a CSAT survey mail.
 
+### Delivery rows on node
+
+On node with its default persistence (drizzle), a durable event's commit
+writes one `_outbox` row per destination, not one per event. The rows are the plan fact `deliveryRows`
+(`src/ir/plan/delivery.ts`): one per in-process listener (a projection fold,
+a workflow `on`, an event-started `create`) of an event no broker carries, and
+one per durable broker binding that carries it. Every row of one raise shares a
+`message_id`, which is the event id each listener claims in the consumer inbox,
+and a keyed listener's row carries its `order_key` (the handler's `by`, or the
+projection's `keyed by` field).
+
+The delivery columns are added to `_outbox` beside the original ones, each
+nullable or defaulted, so an existing table reaches the shape through an
+additive `migrate add`:
+
+| Column | Holds |
+|---|---|
+| `position` | insertion order (`bigserial`); the pick orders by it |
+| `message_id` | the message every row of one raise shares; the inbox claim key |
+| `kind`, `destination` | `listener` and the listener's consumer key, or `channel` and the broker address |
+| `order_key` | the listener's key; null for a keyless listener and a channel row |
+| `tenant`, `origin` | the raiser's tenant and its principal copy, on a deployable with auth |
+| `correlation_id`, `causation_id`, `reply_to_run` | written by the command outbox and the run driver |
+| `next_attempt_at`, `last_error` | the row's backoff and its last failure |
+
+The relay takes one row per transaction with the plan's pick
+(`deliveryPickSql`): the oldest due row that no other relay holds
+(`FOR UPDATE SKIP LOCKED`), skipping a keyed row while an older undelivered row
+of the same destination and key exists, a parked one included. It delivers the
+row inside a savepoint to the one listener or channel it names, and marks it
+done (`dispatched_at`) in the same transaction, so the listener's effects, its
+inbox claim and the done mark commit together. A failure rolls the savepoint
+back, increments `attempts`, sets `last_error` and backs the row off
+(`next_attempt_at`, 500 ms × 2^attempts, capped at 30 s); on the 5th failure the
+row parks (`dead_at`). A parked row holds back the later rows of its key for
+its listener only: other keys, and the other listeners of the same event, keep
+flowing. A row written before the delivery columns existed has no destination
+and parks at once, so it shows as a dead letter. The browser frame of a relayed
+event streams once, after its first row's listener succeeded.
+
+The other four backends, and node with `persistence: mikroorm`, write one row
+per event and deliver it to every local listener, as below.
+
 ### Outbox retention and dead letters
 
-Every backend's relay behaves the same way on `_outbox`:
+Every backend's relay keeps the outage, dead-letter and retention rules below;
+the poll and the claim are the per-event ones (node on drizzle picks one
+delivery row at a time, above):
 <!-- tracked: #6018 — a booted relay leg per backend asserting batch, claim and outage behaviour; `test/system/channel-delivery-policy-census.test.ts` holds the shared numbers and `test/system/outbox-retention-dead-letter.test.ts` the poll, dead-letter and retention -->
 
 - **Poll.** The relay drains the *pending* rows, `WHERE dispatched_at IS NULL
