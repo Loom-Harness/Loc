@@ -17,6 +17,7 @@ import {
   workflowRouteErrorStatuses,
   workflowRunsInTransaction,
 } from "../../ir/plan/index.js";
+import { mergePatchArgs } from "../../ir/plan/request-slot.js";
 import { isScalarVariant, variantTag } from "../../ir/stdlib/unions.js";
 import {
   type EnrichedBoundedContextIR,
@@ -1021,7 +1022,16 @@ export function pyWorkflowStmtTarget(
       // A currentUser-gated op takes the actor as its trailing argument
       // (in scope: the route bound `current_user` for this workflow).
       const op = ctx ? lookupOp(ctx, st.aggName, st.op) : undefined;
-      const renderedArgs = st.args.map((a) => renderPyExpr(a, rctx));
+      // A merge patch (RS-47) passes the stored value for a key the request
+      // left out of `patched` (`None`: every key was sent).
+      const patch = ctx ? mergePatchArgs(ctx, st) : undefined;
+      const renderedArgs = st.args.map((a, i) => {
+        const rendered = renderPyExpr(a, rctx);
+        const field = patch?.[i]?.field;
+        return field === undefined
+          ? rendered
+          : `(${rendered} if patched is None or ${JSON.stringify(pythonWireIdent(field))} in patched else ${DOMAIN_NAMES.python.binding(st.target)}.${DOMAIN_NAMES.python.field(field)})`;
+      });
       const args = [
         ...renderedArgs,
         ...(op && operationBodyUsesCurrentUser(op) ? ["current_user"] : []),

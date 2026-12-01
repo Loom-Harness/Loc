@@ -50,6 +50,7 @@ import {
   serviceReadPorts,
 } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { handlerMergePatchRecords, routedRequestSlot } from "../../ir/plan/request-slot.js";
 import { handlerConcurrency, routeConcurrency } from "../../ir/plan/route-concurrency.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../ir/plan/route-success.js";
@@ -220,23 +221,27 @@ function renderPyDispatch(
   ret: string,
   usesUser: boolean,
   checksVersion: boolean,
+  patches: boolean,
 ): string {
   return lines(
-    renderPyRecordClass(rec),
+    renderPyRecordClass(rec, patches),
     "",
     "",
-    renderPyDispatchFn(h, rec, ret, usesUser, checksVersion),
+    renderPyDispatchFn(h, rec, ret, usesUser, checksVersion, patches),
   );
 }
 
-/** The frozen dataclass a record is dispatched as. */
-function renderPyRecordClass(rec: PayloadIR): string {
+/** The frozen dataclass a record is dispatched as.  A record a handler applies
+ *  as a merge patch (RS-47) also carries the wire keys its request had; `None`
+ *  means every key was sent. */
+function renderPyRecordClass(rec: PayloadIR, patches: boolean): string {
   return lines(
     `@${pyRef("dataclasses", "dataclass")}(frozen=True)`,
     `class ${rec.name}:`,
     ...(rec.fields.length
       ? rec.fields.map((f) => `    ${DOMAIN_NAMES.python.binding(f.name)}: ${renderPyType(f.type)}`)
       : ["    pass"]),
+    ...(patches ? ["    patched: frozenset[str] | None = None"] : []),
   );
 }
 
@@ -247,6 +252,7 @@ function renderPyDispatchFn(
   ret: string,
   usesUser: boolean,
   checksVersion: boolean,
+  patches: boolean,
 ): string {
   const fields = rec.fields.map((f) => DOMAIN_NAMES.python.binding(f.name));
   const args = [
@@ -254,6 +260,7 @@ function renderPyDispatchFn(
     ...fields.map((f) => `record.${f}`),
     ...(usesUser ? ["current_user"] : []),
     ...(checksVersion ? ["expected_version=expected_version"] : []),
+    ...(patches ? ["patched=record.patched"] : []),
   ];
   const call = `${handlerFn(h.name)}(${args.join(", ")})`;
   const params = [
@@ -329,7 +336,7 @@ function renderPyExternDispatch(
     "",
     `async def ${fnName}(${params}) -> ${ret}:`,
     body.join("\n"),
-    ...(rec ? ["", "", renderPyDispatchFn(h, rec, ret, usesUser, false)] : []),
+    ...(rec ? ["", "", renderPyDispatchFn(h, rec, ret, usesUser, false, false)] : []),
     "",
   );
 }
@@ -515,6 +522,9 @@ function renderHandlerModule(
   // the load.  Python sends no `ETag` on any route.
   const cc = handlerConcurrency(ctx, h);
   const checksVersion = !!cc?.readsIfMatch;
+  // A handler that applies a merge patch (RS-47) reads which keys its request
+  // carried (`patched`; `None` means every key was sent).
+  const patches = handlerMergePatchRecords(ctx, h).size > 0;
 
   // A `command`/`query` RECORD param (M-T5.10 handler-param rewrite) FLATTENS
   // into its fields — the `def` signature carries the flat domain-typed fields
@@ -543,6 +553,7 @@ function renderHandlerModule(
     ),
     ...(usesUser ? [`current_user: ${H.User}`] : []),
     ...(checksVersion ? ["expected_version: int | None = None"] : []),
+    ...(patches ? ["patched: frozenset[str] | None = None"] : []),
   ].join(", ");
 
   const repos = collectRepos(h);
@@ -751,7 +762,7 @@ function renderHandlerModule(
   const rec = dispatchRecord(h, ctx);
   if (rec) busSink?.push({ handler: h, record: rec.name, ret, usesUser });
   const def = `async def ${fnName}(${params}) -> ${ret}:\n${body}\n${
-    rec ? `\n\n${renderPyDispatch(h, rec, ret, usesUser, checksVersion)}\n` : ""
+    rec ? `\n\n${renderPyDispatch(h, rec, ret, usesUser, checksVersion, patches)}\n` : ""
   }`;
 
   // Import scan: blank string literals, then look for whole-word references.
@@ -1077,8 +1088,21 @@ export function emitPyExplicitRouteRouter(
     const queryParams = effParams.filter((p) => source(p) === "query");
     const bodyParams = effParams.filter((p) => source(p) === "body");
 
+    // The derived request this route carries (`routedRequestSlot`) binds the
+    // derived router's own request model, so the body is judged — its NUL
+    // refusal, its rules, its merge patch — as the derived route's is.
+    const request = routedRequestSlot(ctx, r, h);
+    const patches = handlerMergePatchRecords(ctx, h).size > 0;
     let bodyModelName: string | undefined;
-    if (bodyParams.length > 0) {
+    if (request) {
+      const { slot } = request;
+      bodyModelName = pyRef(
+        `app.http.${DOMAIN_NAMES.python.stem(slot.aggregate.name)}_routes`,
+        slot.kind === "create"
+          ? `Create${slot.aggregate.name}Request`
+          : `${DOMAIN_NAMES.python.type(slot.operation!.name)}${slot.aggregate.name}Request`,
+      );
+    } else if (bodyParams.length > 0) {
       bodyModelName = `${h.name}Body`;
       modelBlocks.push(
         lines(
@@ -1098,14 +1122,24 @@ export function emitPyExplicitRouteRouter(
     ].join(", ");
     // Call args stay in flat declared order: path params coerce from the route
     // token, body params read off `body.<snake>` before coercing.
-    const argExprs = effParams.map((p) =>
-      source(p) === "path"
-        ? pyWireToDomain(DOMAIN_NAMES.python.binding(p.name), p.type, ctx)
-        : source(p) === "query"
-          ? pyWireToDomain(pythonWireIdent(p.name), p.type, ctx)
-          : pyWireToDomain(`body.${DOMAIN_NAMES.python.binding(p.name)}`, p.type, ctx),
-    );
-    const versionArg = ifMatch ? ["expected_version=_expected"] : [];
+    const bodyAttr = (p: ParamIR): string =>
+      `body.${request ? pythonWireIdent(p.name) : DOMAIN_NAMES.python.binding(p.name)}`;
+    const argExprs = effParams.map((p) => {
+      if (source(p) === "path")
+        return pyWireToDomain(DOMAIN_NAMES.python.binding(p.name), p.type, ctx);
+      if (source(p) === "query") return pyWireToDomain(pythonWireIdent(p.name), p.type, ctx);
+      const value = pyWireToDomain(bodyAttr(p), p.type, ctx);
+      // A merge-patch field the body leaves out is `None`: the handler reads
+      // `patched` for which keys were sent.
+      return request?.patched ? `(${value} if ${bodyAttr(p)} is not None else None)` : value;
+    });
+    // The wire keys a merge patch carried; a route that carries every key
+    // sends none.
+    const patchedArg = request?.patched ? ["patched=frozenset(body.model_fields_set)"] : [];
+    const versionArg = [
+      ...(ifMatch ? ["expected_version=_expected"] : []),
+      ...(patches ? patchedArg : []),
+    ];
     const callArgs = [
       "session",
       ...argExprs,
@@ -1120,11 +1154,12 @@ export function emitPyExplicitRouteRouter(
     const calleeArgs = rec
       ? [
           "session",
-          `${recordClassRef(h, rec.name)}(${effParams
-            .map((p, i) => `${DOMAIN_NAMES.python.binding(p.name)}=${argExprs[i]}`)
-            .join(", ")})`,
+          `${recordClassRef(h, rec.name)}(${[
+            ...effParams.map((p, i) => `${DOMAIN_NAMES.python.binding(p.name)}=${argExprs[i]}`),
+            ...(patches ? patchedArg : []),
+          ].join(", ")})`,
           ...(usesUser ? ["current_user"] : []),
-          ...versionArg,
+          ...(ifMatch ? ["expected_version=_expected"] : []),
         ].join(", ")
       : callArgs;
     const method = r.method.toLowerCase();

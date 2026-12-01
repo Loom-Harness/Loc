@@ -1,0 +1,5 @@
+{
+  "title": "an explicit route judges its request like a derived one: named schema, boundary rules, merge-patch update, 404 before a body is judged",
+  "doc": "scaffold-macros",
+  "backends": "ALL"
+}

@@ -523,7 +523,7 @@ operation, its gates, its invariants and the `If-Match` check run as before:
 
 ```ts
 // generated (Hono) — http/memo.routes.ts
-const UpdateMemoRequest = z.object({
+export const UpdateMemoRequest = z.object({
   title: z.string().refine((s: string) => !s.includes("\u0000")).optional(),
   note: z.string().nullish(),
 }).openapi("UpdateMemoRequest");
@@ -543,6 +543,14 @@ shape gets it too. Every other operation is a command whose required
 parameters are required. A rule the request validates (an `invariant` over the
 update's fields) is checked there only when the patch carries every field it
 reads; otherwise the operation judges the merged state.
+
+A route that reaches a handler (`api X with scaffoldApi(of: S)` with
+`context … with scaffoldHandlers`) answers the same way, decided by the
+request record the handler takes: the body is the derived route's own request
+(`Create<Agg>Request`, `<Op><Agg>Request`) with its field rules and its NUL-byte
+refusal, and a handler that passes the update record's fields to the merge-patch
+`update` takes the patch too. A handler that reads the record any other way
+keeps every field required.
 
 Pass `with crudish(updateOnly: true)` to emit only `update` — no
 canonical `create`/`destroy`.  Use it when another macro owns the

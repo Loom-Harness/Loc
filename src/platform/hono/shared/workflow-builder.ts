@@ -106,6 +106,7 @@ import {
   workflowRunsInTransaction,
   workflowSteps,
 } from "../../../ir/plan/index.js";
+import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -3145,7 +3146,16 @@ export function honoWorkflowStmtTarget(
       ];
     },
     opCall: (st, indent) => {
-      const renderedArgs = st.args.map(renderArg);
+      // A merge patch (RS-47) passes the stored value for a field the request
+      // leaves out (`undefined`).
+      const patch = mergePatchArgs(ctx, st);
+      const renderedArgs = st.args.map((a, i) => {
+        const rendered = renderArg(a);
+        const field = patch?.[i]?.field;
+        return field === undefined
+          ? rendered
+          : `(${rendered} === undefined ? ${st.target}.${DOMAIN_NAMES.ts.field(field)} : ${rendered})`;
+      });
       const args = renderedArgs.join(", ");
       const op = lookupOp(ctx, st.aggName, st.op);
       // Extern operations (extern (b)) re-home to an aggregate-owned
