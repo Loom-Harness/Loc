@@ -857,8 +857,9 @@ describe.skipIf(!ENABLED)(
           path.join(proj, "Api", "SalesApiRoutesController.cs"),
           "utf8",
         );
-        // The command record's fields flatten into the Mediator record + body.
-        expect(controller).toContain("[FromBody] CreateOrderBody body");
+        // A route whose handler record is the derived create slot binds the
+        // derived request DTO (named component, its validator), not an inline body.
+        expect(controller).toContain("[FromBody] CreateOrderRequest request");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
