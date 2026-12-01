@@ -47,6 +47,7 @@ import {
   reposNeeded,
 } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { handlerConcurrency, routeConcurrency } from "../../ir/plan/route-concurrency.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../ir/plan/route-success.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -91,6 +92,7 @@ import { walkWorkflowStmtsDeep, workflowEmits } from "../../ir/util/walk.js";
 import { writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { lines } from "../../util/code-builder.js";
 import { hatchStub } from "../../util/hatch.js";
+import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { explicitRoutePath } from "../_api/explicit-route-mount.js";
 import { HOOK_CONTRACT_NOTE } from "../_hatch-note.js";
 import { javaProjectRef, javaRef } from "../_imports/java.js";
@@ -507,6 +509,11 @@ function renderHandlerClass(
     namesBound([h.statements]),
     new Set([...methodNames, ...locals.values()]),
   );
+  // The write's `If-Match` precondition (`handlerConcurrency`): the client's
+  // tag, passed in as `ifMatch` by a route that read the header, is compared
+  // with the loaded row's version right after the load.
+  const cc = handlerConcurrency(ctx, h);
+  const checksVersion = !!cc?.readsIfMatch;
   const bodyLines = renderWorkflowStmtChunks(
     h.statements,
     javaWorkflowStmtTarget(
@@ -519,7 +526,14 @@ function renderHandlerClass(
       writeScopeContext(h.statements, ctx),
     ),
     "        ",
-  ).flat();
+  ).flatMap((chunk, i) =>
+    cc?.readsIfMatch && i === cc.loadIndex
+      ? [
+          ...chunk,
+          `        if (ifMatch != null && ${boundLocal(renderCtx, cc.loadedVar)}.${ROW_VERSION_FIELD}() != ifMatch) throw new ${javaRef("org.springframework.orm", "ObjectOptimisticLockingFailureException")}(${javaProjectRef(cc.aggregate.name)}.class, ${renderJavaExpr(cc.idArg, renderCtx)}.value());`,
+        ]
+      : chunk,
+  );
   // The drained events of the exit saves; an expected-failure answer rolls the
   // handler back, so it publishes none of them.
   const drainLines = publishes
@@ -726,6 +740,14 @@ function renderHandlerClass(
     fields.length > 0 ? `` : null,
     ...ctor,
     `    public ${retType} handle(${params}) {`,
+    ...(checksVersion
+      ? [
+          `        ${retType === "void" ? "" : "return "}handle(${[...flat.map((p) => localOf(locals, p.name)), "null"].join(", ")});`,
+          `    }`,
+          ``,
+          `    public ${retType} handle(${[params, "Integer ifMatch"].filter((s) => s !== "").join(", ")}) {`,
+        ]
+      : []),
     usesUser ? `        var currentUser = currentUserAccessor.user();` : null,
     savepoint ? `        var __savepoint = TxSavepoint.open(entityManager);` : null,
     ...eventsDecl,
@@ -901,6 +923,16 @@ function javaDispatchRecord(h: Handler, ctx: EnrichedBoundedContextIR): PayloadI
   return entry ? ctx.payloads.find((p) => p.name === entry.record) : undefined;
 }
 
+/** Whether a rendered handler class takes the client's `If-Match` (the
+ *  `handle(…, Integer ifMatch)` overload `handlerConcurrency` asks for). */
+function handlerChecksVersion(
+  handlerFiles: readonly { name: string; content: string }[],
+  h: Handler,
+): boolean {
+  const content = handlerFiles.find((f) => f.name === `${h.name}Handler.java`)?.content;
+  return !!content && /\n {4}public .+? handle\([^)]*Integer ifMatch\) \{/.test(content);
+}
+
 /** `<Ctx>Dispatch.java` plus one Java record per dispatched request record:
  *  `dispatch.shipOrder(new ShipOrder(id, carrier))` runs the record's handler,
  *  which reads the caller from its own `CurrentUserAccessor`.  The route calls
@@ -969,11 +1001,21 @@ function javaDispatchFiles(
         ? ["record"]
         : rec.fields.map((f) => `record.${DOMAIN_NAMES.java.binding(f.name)}()`);
       const call = `${field(h)}.handle(${args.join(", ")})`;
+      const versioned = handlerChecksVersion(handlerFiles, h);
+      const versionedCall = `${field(h)}.handle(${[...args, "ifMatch"].join(", ")})`;
       return [
         ``,
         `    public ${ret} ${javaDispatchMethod(rec.name)}(${rec.name} record) {`,
         ret === "void" ? `        ${call};` : `        return ${call};`,
         `    }`,
+        ...(versioned
+          ? [
+              ``,
+              `    public ${ret} ${javaDispatchMethod(rec.name)}(${rec.name} record, Integer ifMatch) {`,
+              ret === "void" ? `        ${versionedCall};` : `        return ${versionedCall};`,
+              `    }`,
+            ]
+          : []),
       ];
     }),
     `}`,
@@ -1420,6 +1462,14 @@ export function emitExplicitRouteController(
         `@${javaRef("jakarta.validation", "Valid")} @RequestBody ${bodyRecName} body`,
       );
     }
+    // The route reads `If-Match` where its handler compares the loaded version
+    // (`routeConcurrency`), and hands the parsed tag to the handler.
+    const ifMatch = !h.extern && !!routeConcurrency(r, ctx, h)?.readsIfMatch;
+    if (ifMatch) {
+      actionParamParts.push(
+        `@${javaRef("io.swagger.v3.oas.annotations", "Parameter")}(hidden = true) @RequestHeader(value = "If-Match", required = false) String ifMatch`,
+      );
+    }
     const actionParams = actionParamParts.join(", ");
     // Handler call args keep declared (flattened) param order: path params
     // coerce from the route token, body params read off `body.<name>()` (record
@@ -1427,11 +1477,12 @@ export function emitExplicitRouteController(
     const handleArgs = effParams
       .map((p) => pathArg.get(p.name)?.callArg ?? `body.${DOMAIN_NAMES.java.prop(p.name)}()`)
       .join(", ");
+    const versionArg = ifMatch ? ", IfMatch.expectedVersion(ifMatch)" : "";
     const callArgs = dispatched
-      ? `new ${dispatched.name}(${handleArgs})`
+      ? `new ${dispatched.name}(${handleArgs})${versionArg}`
       : h.extern
         ? `new ${javaHatchRequestType(h, handlerHatch(h, ctx, undefined)!)}(${handleArgs})`
-        : handleArgs;
+        : `${handleArgs}${versionArg}`;
     const handle = dispatched ? javaDispatchMethod(dispatched.name) : "handle";
     // A query always returns; a command returns only with an explicit type.  A
     // scaffolded read declares `<Agg>Response` — normalise to the entity the
@@ -1481,16 +1532,22 @@ export function emitExplicitRouteController(
       ? [`        if (result == null) throw ${JAVA_FIND_ABSENCE_THROW};`]
       : [];
     const hEr = h.extern ? undefined : entryResult(h);
+    const unionName = h.returnType?.kind === "union" ? entryUnionJava(h.returnType) : "";
     const callLines =
       hEr && h.returnType?.kind === "union"
         ? [
             `        var result = ${field}.${handle}(${callArgs});`,
+            // The union's arm classes are spelled with their package: the
+            // response package of an entity route imported on demand declares
+            // a same-named copy, which would leave the bare name ambiguous.
             ...entryControllerJava(hEr, h.returnType, ctx, "result", "        ", {
               problemDetail: javaRef("org.springframework.http", "ProblemDetail"),
               uri: javaRef("java.net", "URI"),
               mediaType: javaRef("org.springframework.http", "MediaType"),
               responseEntity: "ResponseEntity",
-            }),
+            }).map((l) =>
+              l.replace(`instanceof ${unionName}_`, `instanceof ${appPkg}.${unionName}_`),
+            ),
           ]
         : retType
           ? isBareString

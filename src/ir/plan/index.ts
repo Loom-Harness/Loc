@@ -156,6 +156,11 @@ export {
 export { clientSortTieBreak, singleReadOrder } from "./repo-read.js";
 export { type RepoNeed, reposNeeded } from "./repos-needed.js";
 export {
+  handlerConcurrency,
+  type RouteConcurrency,
+  routeConcurrency,
+} from "./route-concurrency.js";
+export {
   answersIdOf,
   idResultOf,
   ROUTE_CREATED_STATUS,

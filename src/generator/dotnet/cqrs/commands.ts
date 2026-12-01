@@ -25,7 +25,6 @@ import {
   type RequiresStmtIR,
 } from "../../../ir/util/op-gates.js";
 import { plural } from "../../../util/naming.js";
-import { ROW_VERSION_PASCAL } from "../../../util/row-version.js";
 import { renderDotnetLogCall } from "../../_obs/render-dotnet.js";
 import { unionMembers } from "../../_payload/union-wire.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
@@ -37,7 +36,7 @@ import {
   projectToResponse,
   wireType,
 } from "../dto-mapping.js";
-import { IF_MATCH_EXPECTED_VERSION_CS } from "../emit/version-check-cs.js";
+import { IF_MATCH_EXPECTED_VERSION_CS, ifMatchStaleCheckCs } from "../emit/version-check-cs.js";
 import { renderCommand, renderCommandHandler } from "../emit.js";
 import {
   collectCsExprUsings,
@@ -46,7 +45,7 @@ import {
   renderCsType,
 } from "../render-expr.js";
 import { renderCreateValidator, renderOperationValidator } from "../validator-emit.js";
-import { csNotFoundException, csSentence } from "../wire-policy-cs.js";
+import { csNotFoundException } from "../wire-policy-cs.js";
 
 /** The principal local the hoisted `requires` gates read; bound once, ahead of
  *  both rungs of the gate ladder. */
@@ -353,13 +352,7 @@ function destroyIfMatchCheck(agg: AggregateIR, usingDapper?: boolean): string {
   // A save-time precondition compares the tag against the stored row inside the
   // DELETE itself, so no in-memory comparison runs here.
   if (check.checksVersion !== "none" && check.guard === "save-precondition") return "";
-  const stale = usingDapper
-    ? `new ConcurrencyConflictException(${JSON.stringify(agg.name)}, aggregate.Id.Value)`
-    : `new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException(${csSentence("version-conflict", `${agg.name} {aggregate.Id.Value}`)})`;
-  return (
-    `        if (${IF_MATCH_EXPECTED_VERSION_CS} is int __ifMatch && __ifMatch != aggregate.${ROW_VERSION_PASCAL})\n` +
-    `            throw ${stale};\n`
-  );
+  return ifMatchStaleCheckCs(agg.name, "aggregate", usingDapper);
 }
 
 /** The arguments of the destroy handler's `DeleteAsync` after the aggregate:

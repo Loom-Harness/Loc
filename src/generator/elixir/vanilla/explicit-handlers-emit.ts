@@ -34,6 +34,7 @@ import {
   handlerScope,
   refsRead,
 } from "../../../ir/plan/index.js";
+import { handlerConcurrency, routeConcurrency } from "../../../ir/plan/route-concurrency.js";
 import {
   resolveRoute as resolveRouteHandler,
   sentHandler,
@@ -77,6 +78,7 @@ import {
 import { bodyWriteScopeGuards, writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
+import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
 import { claimsDerivedSlot } from "../../_api/explicit-route-mount.js";
 import { DOMAIN_NAMES, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import type { ApiRoute } from "../api-emit.js";
@@ -126,6 +128,11 @@ import {
   renderQueryParamHelpers,
   type ScopedQueryParam,
 } from "./query-param.js";
+import {
+  EXPECTED_VERSION_BIND,
+  EXPECTED_VERSION_PARAM,
+  expectedVersionHelper,
+} from "./version-check-ex.js";
 import {
   type BodyLine,
   bodyReadsActor,
@@ -417,7 +424,20 @@ function renderHandlerModule(
   // only reader is the return got `_`-prefixed by the unused-bind rule
   // (M-T6.21) and the do-branch referenced an undefined variable, a hard
   // `** (CompileError)` rather than the warning the rule exists to silence.
+  // The write's `If-Match` precondition (`handlerConcurrency`): the route lays
+  // the client's tag over the request map as `__expected_version`; a stale one
+  // fails the chain right after the load with the 409 term naming the row.
+  const cc = handlerConcurrency(ctx, h);
   const lines = lowerStatements(h.statements, contextModuleFq, renderCtx, ctx, {
+    afterStmt: (i, bound) =>
+      cc?.readsIfMatch && i === cc.loadIndex && bound !== undefined
+        ? [
+            {
+              kind: "with-clause",
+              text: `:ok <- if(Map.get(params, ${JSON.stringify(EXPECTED_VERSION_PARAM)}) in [nil, ${bound}.${ROW_VERSION_COLUMN}], do: :ok, else: {:error, {:conflict, ${JSON.stringify(cc.aggregate.name)}, ${renderExpr(cc.idArg, renderCtx)}}})`,
+            },
+          ]
+        : undefined,
     trailing: h.returnValue ? [h.returnValue] : [],
     // `assembleHandlerBody` closes with `{:ok, <return expr>}`, never with the
     // last bound name — so no statement's bind is the result slot here.
@@ -961,6 +981,9 @@ export function emitExplicitRoutesController(
   let hasIdBody = false;
   // Routed handlers answering an expected failure (`T or E`).
   const entries: { r: EntryResult; ctx: EnrichedBoundedContextIR }[] = [];
+  // Set when a route reads the client's `If-Match` (the controller then carries
+  // the header parser and the 409 arm naming the row).
+  let readsIfMatchRoute = false;
   for (const r of routes) {
     const resolved = resolveRoute(r, byName);
     if (!resolved) continue;
@@ -1095,10 +1118,17 @@ ${pagingElseArm("ProblemDetails", "    ")}
         strictIngressFields(slots.filter((f) => !routeTokens.has(f.name))),
       );
     }
-    const runArgs = handlerTakesActor(handler, ctx, hatchHost)
-      ? "params, Map.get(conn.assigns, :current_user)"
-      : "params";
     const entry = handler.extern ? undefined : entryResult(handler);
+    // The route reads `If-Match` where its handler compares the loaded version
+    // (`routeConcurrency`) and lays the parsed tag over the request map.
+    const readsExpected = !!routeConcurrency(r, ctx, handler)?.readsIfMatch;
+    if (readsExpected) readsIfMatchRoute = true;
+    const requestMap = readsExpected
+      ? `Map.put(params, ${JSON.stringify(EXPECTED_VERSION_PARAM)}, expected_version)`
+      : "params";
+    const runArgs = handlerTakesActor(handler, ctx, hatchHost)
+      ? `${requestMap}, Map.get(conn.assigns, :current_user)`
+      : requestMap;
     if (entry) entries.push({ r: entry, ctx });
     // A record-dispatched handler is called through its context's `Dispatch`.
     const record = elixirDispatchRecord(handler, ctx);
@@ -1112,7 +1142,7 @@ ${pagingElseArm("ProblemDetails", "    ")}
     const answer = idBody
       ? `respond_id(conn, ${callee}(${runArgs}), ${ok.status})`
       : `${responder}(conn, ${callee}(${runArgs}))`;
-    const call = `${normalizeRouteParams(queryParams)}    ${answer}`;
+    const call = `${normalizeRouteParams(queryParams)}${readsExpected ? EXPECTED_VERSION_BIND : ""}    ${answer}`;
     actions.push(`  def ${action}(conn, params) do
 ${checkRouteParams(queryParams, ctx, call)}
   end`);
@@ -1203,7 +1233,14 @@ ${
   def respond(conn, {:error, %Ecto.Changeset{} = changeset}),
     do: ProblemDetails.validation_error_response(conn, changeset)
 
-${respondErrorTail(
+${
+  readsIfMatchRoute
+    ? `  def respond(conn, {:error, {:conflict, kind, id}}),
+    do: ProblemDetails.conflict_response(conn, kind, id)
+
+`
+    : ""
+}${respondErrorTail(
   "respond",
   "  ",
   contexts[0] ? denialOverrides(contexts[0]) : undefined,
@@ -1230,7 +1267,7 @@ ${entries.some((e) => e.r.arms.some((a) => a.kind === "error")) ? `\n${renderPro
     ? `
 ${PAGE_PARAM_HELPER}`
     : ""
-}${renderQueryParamHelpers(checkedParams)}${serializeBlock.helpers}
+}${renderQueryParamHelpers(checkedParams)}${serializeBlock.helpers}${readsIfMatchRoute ? expectedVersionHelper(appModule) : ""}
 end
 `,
   );

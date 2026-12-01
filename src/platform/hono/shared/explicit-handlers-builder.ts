@@ -12,6 +12,11 @@ import {
   resourceCalls,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import {
+  handlerConcurrency,
+  type RouteConcurrency,
+  routeConcurrency,
+} from "../../../ir/plan/route-concurrency.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../../ir/plan/route-success.js";
 import {
@@ -644,6 +649,21 @@ function emitRouteHandler(
   // a Promise serialised as `{}`, with no diagnostic (M-T5.14).  The statement
   // path was already correct (`honoWorkflowStmtTarget` threads the resolver);
   // only these two seams were missing.
+  // The route's optimistic-concurrency answer (`routeConcurrency`): the client's
+  // `If-Match` is read into `__cc` and compared with the loaded row's version
+  // right after its load; a read hands the loaded version back through `__cc`
+  // for the `ETag` header.  A dispatched body takes `__cc` as a parameter.
+  const cc = handlerConcurrency(ctx, h);
+  const routeCc = routeConcurrency(route, ctx, h);
+  const onlyParam = materialised.length === 1 ? materialised[0] : undefined;
+  const dispatchesRecord =
+    onlyParam?.kind === "record" &&
+    h.params[0]!.type.kind === "entity" &&
+    dispatchedRecord(ctx, h.name);
+  if (routeCc || (cc && !dispatchesRecord)) {
+    const ifMatch = routeCc?.readsIfMatch ? `{ ifMatch: httpCtx.req.header("if-match") }` : "{}";
+    out.push(`    const __cc: ${CONCURRENCY_CARRIER_TS} = ${ifMatch};`);
+  }
   const bodyStart = out.length;
   const repos = mergeHandlerReadPortRepos(
     collectReposForWorkflow(h),
@@ -662,7 +682,7 @@ function emitRouteHandler(
     ) {
       // The dispatch runs the body and answers the tagged result; the route
       // answers each error arm and the success body.
-      const body = entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "dispatch");
+      const body = entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "dispatch", cc);
       dispatchSink.push(
         dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro, ENTRY_RESULT_TS),
       );
@@ -675,12 +695,12 @@ function emitRouteHandler(
           ? opUnionResponses(h.returnType.variants, ctx).successName
           : "";
       out.push(
-        `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg});`,
+        `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${routeCc ? ", __cc" : ""});`,
         ...entryErrorAnswer(er, ctx, "    ", "handlerResult"),
         `    return httpCtx.json(handlerResult as unknown as z.infer<typeof ${successName}>, 200);`,
       );
     } else {
-      out.push(...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro));
+      out.push(...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "route", cc));
     }
     out.push(`  },`);
     out.push(`);`);
@@ -731,7 +751,20 @@ function emitRouteHandler(
     honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined, writeScope),
     "    ",
   );
-  out.push(...chunks.flat());
+  chunks.forEach((chunk, i) => {
+    out.push(...chunk);
+    if (cc && i === cc.loadIndex) {
+      out.push(
+        ...concurrencyLines(cc, {
+          loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
+          id: renderExprWithParams(cc.idArg, paramExprs, "this", readPortArgs),
+          viaDispatch: !!dispatchesRecord,
+          sendsETag: !!routeCc,
+          pad: "    ",
+        }),
+      );
+    }
+  });
   for (const save of h.savesAtExit) {
     out.push(
       `    await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
@@ -810,9 +843,11 @@ function emitRouteHandler(
     const userArg = usesUser
       ? `, (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser")`
       : "";
-    const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg})`;
+    const ccArg = routeCc ? ", __cc" : "";
+    const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${ccArg})`;
     if (hasReturn) {
       head.push(`    const __result = await ${call};`);
+      if (routeCc?.sendsETag) head.push(`    httpCtx.header("etag", versionETag(__cc.version!));`);
       head.push(
         success.body === "id-object"
           ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
@@ -834,6 +869,30 @@ function emitRouteHandler(
  *  route binds the record and answers the result; a later caller (the
  *  command bus, a workflow `send`) calls the same function. */
 /** The tagged value an expected-failure handler's dispatch answers. */
+/** What a concurrency-aware route shares with its dispatch: the request's
+ *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
+const CONCURRENCY_CARRIER_TS = "{ ifMatch?: string; version?: number }";
+
+/** The lines right after the handler's versioned load: a write compares the
+ *  client's `If-Match` (the loaded version when absent) with the loaded
+ *  version; a read publishes the loaded version, as the `ETag` header when
+ *  the body runs in the route and through the carrier when it runs in the
+ *  dispatch. */
+function concurrencyLines(
+  cc: RouteConcurrency,
+  at: { loaded: string; id: string; viaDispatch: boolean; sendsETag: boolean; pad: string },
+): string[] {
+  const version = `${at.loaded}.${cc.versionField}`;
+  if (cc.readsIfMatch) {
+    return [
+      `${at.pad}const __expected = ${ref(tsNamed("~/http/problem-details", "parseIfMatch"))}(__cc.ifMatch, ${version});`,
+      `${at.pad}if (__expected !== ${version}) throw new ${T.ConcurrencyError}(${JSON.stringify(cc.aggregate.name)}, ${at.id});`,
+    ];
+  }
+  if (at.viaDispatch) return [`${at.pad}__cc.version = ${version};`];
+  return at.sendsETag ? [`${at.pad}httpCtx.header("etag", versionETag(${version}));`] : [];
+}
+
 const ENTRY_RESULT_TS = "{ type: string } & Record<string, unknown>";
 
 function dispatchName(record: string): string {
@@ -890,6 +949,7 @@ function dispatchFunction(
     `${/\bevents\b/.test(text) ? "events" : "_events"}: DomainEventDispatcher`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("../auth/user-types").User`] : []),
+    ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];
   // The caller passes the request's user, absent on an anonymous call.  The
   // body reads it as the route that owned it did: bound as the user type (a
@@ -928,6 +988,8 @@ function entryHandlerBody(
   /** `dispatch` answers the tagged result and leaves the HTTP answer to the
    *  caller; `route` (the default) answers it here. */
   mode: "route" | "dispatch" = "route",
+  /** The `If-Match` comparison to run right after the versioned load. */
+  cc?: RouteConcurrency,
 ): string[] {
   const out: string[] = [];
   const all = [...repos];
@@ -954,7 +1016,20 @@ function entryHandlerBody(
     h.statements,
     honoWorkflowStmtTarget(ctx, paramExprs, "this", { dbHandle: "tx", repoVarByAgg, usingMikro }),
     "        ",
-  ).flat();
+  ).flatMap((chunk, i) =>
+    cc && i === cc.loadIndex
+      ? [
+          ...chunk,
+          ...concurrencyLines(cc, {
+            loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
+            id: renderExprWithParams(cc.idArg, paramExprs, "this", readPortArgs),
+            viaDispatch: mode === "dispatch",
+            sendsETag: false,
+            pad: "        ",
+          }),
+        ]
+      : chunk,
+  );
   const audits = auditAfterSaveLines(body, "        ");
   out.push(...audits.head, ...body);
   for (const save of h.savesAtExit) {
@@ -1342,6 +1417,7 @@ export function buildExplicitRoutesFile(
     "newApp",
     /\bproblemParams\(/.test(bodyStr) ? "problemParams" : null,
     /\brequireJsonContentType\(/.test(bodyStr) ? "requireJsonContentType" : null,
+    /\bversionETag\(/.test(bodyStr) ? "versionETag" : null,
     /\bdomainFloorProblem\(/.test(bodyStr) ? "domainFloorProblem" : null,
   ].filter((n): n is string => n !== null);
   imports.push(`import { ${problemNamed.join(", ")} } from "./problem-details";`);

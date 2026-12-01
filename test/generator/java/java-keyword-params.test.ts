@@ -158,9 +158,11 @@ describe("java — reserved-word param / binding names: declaration and use agre
   it("explicit route: a `{case}` path param and a `final` body component mangle", async () => {
     const c = await file(SOURCE, "ARoutesController.java");
     expect(c).toContain(
-      'bumpR(@PathVariable("case") UUID case_, @Valid @RequestBody BumpRBody body)',
+      'bumpR(@PathVariable("case") UUID case_, @Valid @RequestBody BumpRBody body, @Parameter(hidden = true) @RequestHeader(value = "If-Match", required = false) String ifMatch)',
     );
-    expect(c).toContain("bumpRHandler.handle(new OrderId(case_), body.final_())");
+    expect(c).toContain(
+      "bumpRHandler.handle(new OrderId(case_), body.final_(), IfMatch.expectedVersion(ifMatch))",
+    );
     expect(c).toContain('record BumpRBody(@JsonProperty("final") int final_) {}');
     expect(c).toContain("chargeHandler.handle(new ChargeInput(body.case_(), body.do_()))");
   });

@@ -44,6 +44,7 @@ import {
   handlerScope,
   reposNeeded,
 } from "../../ir/plan/index.js";
+import { handlerConcurrency } from "../../ir/plan/route-concurrency.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../ir/plan/route-success.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -102,6 +103,7 @@ import {
 } from "./dto-mapping.js";
 import { historyQueryName } from "./emit/audit-history.js";
 import { csPagedQueryParams, dotnetFindAbsenceThrow } from "./emit/common.js";
+import { ifMatchStaleCheckCs } from "./emit/version-check-cs.js";
 import {
   entryControllerAnswer,
   entryErrorStatuses,
@@ -437,6 +439,9 @@ function renderHandlerClass(
     );
   // Guard every getById load with `?? throw` — a handler body always
   // dereferences its load (op-call target / return projection).
+  // The write's `If-Match` precondition (`handlerConcurrency`): the client's tag
+  // is compared with the loaded row's version right after the load.
+  const cc = handlerConcurrency(ctx, h);
   const stmtLines = renderWorkflowStmtChunks(
     h.statements,
     csWorkflowStmtTarget(
@@ -450,7 +455,16 @@ function renderHandlerClass(
       projectionReadsClass(ctx, ns),
     ),
     INDENT,
-  ).flat();
+  ).flatMap((chunk, i) =>
+    cc?.readsIfMatch && i === cc.loadIndex
+      ? [
+          ...chunk,
+          ...ifMatchStaleCheckCs(cc.aggregate.name, cc.loadedVar, usingDapper)
+            .trimEnd()
+            .split("\n"),
+        ]
+      : chunk,
+  );
   const saveLines = h.savesAtExit.map(
     (s) => `        await ${repoField(s.repoName)}.SaveAsync(${s.name}, cancellationToken);`,
   );

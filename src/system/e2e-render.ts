@@ -956,7 +956,16 @@ function renderApiCall(call: ApiCallShape, ctx: RenderCtx): string {
       throw new Error(`e2e: api.${call.aggregateSlug}.destroy(id) requires an id argument`);
     }
     const idExpr = renderIdArg(args[0], ctx);
-    return `await __delete(\`\${base}${prefix}/${slug}/\${${idExpr}}\`)`;
+    const url = `\`\${base}${prefix}/${slug}/\${${idExpr}}\``;
+    const options = readE2eCallOptions(args[1]);
+    if (options === "malformed") {
+      throw new Error(
+        `e2e: api.${call.aggregateSlug}.destroy(id, options) — options must be { ifMatch: <version> }`,
+      );
+    }
+    return options
+      ? `await __delete(${url}, ${renderE2EExpr(options.ifMatch, ctx)})`
+      : `await __delete(${url})`;
   }
 
   const op = agg.operations.find((o) => o.visibility === "public" && o.name === call.method);
@@ -1424,8 +1433,11 @@ function __instant(v: unknown): string {
 // satisfies \`r.ok\`, which is exactly how the canonical \`update\` route shipped a
 // 200 against a declared 204 (#2342) with every spec-vs-spec gate green.  So the
 // declared contract is checked here, where a real request can see it.
-async function __delete(url: string): Promise<__WireBody> {
-  const r = await fetch(url, { method: "DELETE", headers: __authHeaders() });
+async function __delete(url: string, version?: unknown): Promise<__WireBody> {
+  const r = await fetch(url, {
+    method: "DELETE",
+    headers: { ...(version === undefined ? {} : { "if-match": \`"\${String(version)}"\` }), ...__authHeaders() },
+  });
   const text = await r.text();
   if (!r.ok) throw new Error(\`DELETE \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
   if (r.status !== 204 || text !== "") {

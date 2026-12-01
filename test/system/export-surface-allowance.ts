@@ -100,7 +100,6 @@ export const MODULE_LOCAL_ALLOWANCE: Readonly<Record<string, number>> = {
   "src/ir/util/id-targets.ts": 1,
   "src/ir/util/op-gates.ts": 1,
   "src/ir/util/projection-column.ts": 1,
-  "src/ir/util/routed-handler.ts": 1,
   "src/ir/validate/checks/test-checks.ts": 1,
   "src/language/ddd-module.ts": 2,
   "src/language/ddd-scope.ts": 2,

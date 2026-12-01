@@ -24,6 +24,7 @@
 // ---------------------------------------------------------------------------
 
 import { lowerFirst, snake } from "../../util/naming.js";
+import { routeConcurrency } from "../plan/route-concurrency.js";
 import { resolveRoute } from "../plan/route-handler.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
@@ -37,12 +38,8 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { requestRecordFor } from "./handler-contracts.js";
+import { routePathTokens } from "./route-path.js";
 import { wireStatus } from "./wire-policy.js";
-
-/** The `{token}` names of a route path, in path order. */
-export function routePathTokens(path: string): string[] {
-  return [...path.matchAll(/\{(\w+)\}/g)].map((m) => m[1] as string);
-}
 
 /** Where one handler param's value rides on the wire. */
 export type RoutedParamSource = "path" | "body" | "query";
@@ -233,6 +230,7 @@ export function routedPagedRun(h: CommandHandlerIR | QueryHandlerIR): boolean {
  *   - the context's not-found status (`httpStatus NotFound` resolved), which a
  *     handler body that loads an absent row raises;
  *   - 415 where a JSON body is read (the media-type guard runs only then);
+ *   - 409 where the route reads `If-Match` (`routeConcurrency`);
  *   - 422 where any request part is parsed — a typed path / query param, a
  *     body field, or a paged run's `page` / `pageSize` — since a value that
  *     fails its type answers the shared wire-validation 422.  A param-less,
@@ -251,6 +249,7 @@ export function routedErrorStatuses(
     wireStatus("not-found", ctx.structuralErrorStatuses),
     ...(hasBody ? [wireStatus("unsupported-media-type")] : []),
     ...(validates ? [wireStatus("field-invalid")] : []),
+    ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
   ];
   return [...new Set(statuses)].sort((a, b) => a - b);
 }

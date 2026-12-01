@@ -454,6 +454,9 @@ export interface LowerBodyOptions {
   deferCreates?: boolean;
   /** How the body's `send` and `step` render; absent on a body that holds none. */
   steps?: ElixirStepRendering;
+  /** Clauses to chain right after statement `index`, given the name its own
+   *  clause bound (absent when it binds none). */
+  afterStmt?: (index: number, bound: string | undefined) => BodyLine[] | undefined;
 }
 
 export function lowerStatements(
@@ -470,9 +473,11 @@ export function lowerStatements(
     elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, steps),
     ownResult ? { trailing } : { trailing, resultSlot: lastBindingSlot(stmts) },
   );
-  const lines = chunks.map((steps, i) =>
-    steps.map((step) => ({ ...chainLine(step), origin: stmts[i]!.origin })),
-  );
+  const lines = chunks.map((steps, i) => {
+    const own = steps.map((step) => ({ ...chainLine(step), origin: stmts[i]!.origin }));
+    const extra = opts.afterStmt?.(i, own.find((l) => l.bindName !== undefined)?.bindName);
+    return extra ? [...own, ...extra.map((l) => ({ ...l, origin: stmts[i]!.origin }))] : own;
+  });
   // A created aggregate is written at its save point: its clause moves there.
   const moved = deferCreates ? deferredCreates(stmts, saves, trailing) : [];
   const movedAt = new Set(moved.map((d) => d.index));
