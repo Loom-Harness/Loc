@@ -67,7 +67,7 @@ describe("LiveView Action button actor threading", () => {
     const all = await files('requires currentUser.role == "manager"');
     const live = pick(all, "/detail_live.ex");
     expect(live).toContain(
-      "Sales.confirm_customer!(record, Map.get(socket.assigns, :current_user))",
+      "Sales.confirm_customer(record, %{}, Map.get(socket.assigns, :current_user))",
     );
     // The context fn it calls really does carry the extra arity — this is the
     // half that made the arity-1 call silent rather than a compile error.
@@ -78,7 +78,7 @@ describe("LiveView Action button actor threading", () => {
   it("leaves an op that never reads currentUser at arity 1", async () => {
     const all = await files('requires currentUser.role == "manager"');
     const live = pick(all, "/detail_live.ex");
-    expect(live).toContain("Sales.cancel_customer!(record)");
-    expect(live).not.toContain("Sales.cancel_customer!(record, ");
+    expect(live).toContain("Sales.cancel_customer(record, %{})");
+    expect(live).not.toContain("Sales.cancel_customer(record, %{}, ");
   });
 });

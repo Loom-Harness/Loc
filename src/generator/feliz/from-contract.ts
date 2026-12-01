@@ -96,7 +96,7 @@ import {
   renderFelizComponentModule,
 } from "./component-emit.js";
 import { FELIZ_GRID_PRELUDE } from "./data-grid-child.js";
-import { FELIZ_ACTION_TOAST, felizTarget } from "./feliz-target.js";
+import { FELIZ_ACTION_TOAST, FELIZ_REFUSAL_TOAST, felizTarget } from "./feliz-target.js";
 import { felizOperationFormSeed } from "./form-prefill.js";
 import { felizFormTextModule } from "./form-text.js";
 import {
@@ -177,6 +177,7 @@ import {
   renderFileRefType,
   renderFormTypes,
   renderProvLineageType,
+  renderRefusalToast,
   renderServerErrorsModule,
   renderValidation,
   renderViewModule,
@@ -1648,6 +1649,10 @@ function renderAppFs(
   // `opHasForm` / `wfHasForm`.  (The Thoth open stays on `hasForms`: a param-less
   // submit posts a literal `"{}"`, so it needs no encoder.)
   const hasFormSubmits = hasForms || operationForms.length > 0 || workflowForms.length > 0;
+  // A delete or action button has no form to hold a refusal: it decodes the
+  // same `ServerErrors` and shows the message in the refusal toast.
+  const hasRefusableButtons = mutations.length > 0 || opActions.length > 0;
+  const hasServerErrors = hasFormSubmits || hasRefusableButtons;
   // Standalone `FileUpload(bind:)` fields across the ui — each drives an upload
   // Cmd (`Api.uploadFile` → multipart POST /files) + a `FileRef` result Msg.
   const fileUploads = fileUploadsForUi(ui);
@@ -2011,7 +2016,7 @@ function renderAppFs(
     // Thoth is needed for decoders (reads + async effects), encoders (forms),
     // a rejected submit's `ServerErrors` decode, the UI-gate claims decode, AND
     // the FileRef upload decoder.
-    (hasReads || hasFormSubmits || hasEffects || pageGate || hasFileState || hasFileWire) &&
+    (hasReads || hasServerErrors || hasEffects || pageGate || hasFileState || hasFileWire) &&
       "open Thoth.Json",
     hasHttp && "open Fable.SimpleHttp",
     // Browser.Dom provides `window` for the auth sign-in/out redirects.
@@ -2104,8 +2109,10 @@ function renderAppFs(
     validation || undefined,
     // A rejected submit's decoded ProblemDetails — the error every create /
     // operation / workflow Api fn fails with, so it precedes `Api`.
-    hasFormSubmits && "",
-    hasFormSubmits && renderServerErrorsModule(i18nEnabled),
+    hasServerErrors && "",
+    hasServerErrors && renderServerErrorsModule(i18nEnabled, hasRefusableButtons),
+    hasRefusableButtons && "",
+    hasRefusableButtons && renderRefusalToast(FELIZ_REFUSAL_TOAST),
     // Api module — reads (fetch + decode), mutations (verb request), creates (POST).
     hasHttp && "",
     hasHttp && api,

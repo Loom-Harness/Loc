@@ -132,7 +132,7 @@ const CELLS: readonly Cell[] = [
     tableRow: ["dispatch (ActivateCustomer (row.id))"],
     forItem: ["dispatch (ActivateCustomerThen ((o.id), (fun () ->"],
     wiring: [
-      "| ActivateCustomer id -> model, Cmd.OfAsync.perform Api.activateCustomerAction id",
+      "| ActivateCustomer id -> model, Cmd.OfAsync.either Api.activateCustomerAction id",
       // The `then:` arm is declared because the collector reached the `For`
       // row's Action through its unpaged `<handle>.<Agg>.all` QueryView.
       "| ActivateCustomerThen (id, andThen) ->",

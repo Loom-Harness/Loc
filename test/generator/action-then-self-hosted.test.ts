@@ -58,7 +58,7 @@ describe("M-FT.5 — Feliz Action", () => {
     expect(app).toContain("dispatch (ArchiveNote id)");
     // The collector now derives single-ness the way the renderer does.
     expect(app).toContain("  | ArchiveNote of string");
-    expect(app).toContain("  | ArchiveNoteDone of Result<unit, string>");
+    expect(app).toContain("  | ArchiveNoteDone of Result<unit, ServerErrors>");
     expect(app).toContain("let archiveNoteAction (id: string)");
   }, 90_000);
 
@@ -73,15 +73,18 @@ describe("M-FT.5 — Feliz Action", () => {
     );
     // …the Msg pair carries it…
     expect(app).toContain("  | ArchiveNoteThen of string * (unit -> unit)");
-    expect(app).toContain("  | ArchiveNoteThenDone of Result<unit, string> * (unit -> unit)");
+    expect(app).toContain("  | ArchiveNoteThenDone of Result<unit, ServerErrors> * (unit -> unit)");
     // …and `update` runs it on success only, after queuing the refetch.
     expect(app).toContain(
-      "  | ArchiveNoteThen (id, andThen) -> model, Cmd.OfAsync.perform Api.archiveNoteAction id (fun r -> ArchiveNoteThenDone (r, andThen))",
+      "  | ArchiveNoteThen (id, andThen) -> model, Cmd.OfAsync.either Api.archiveNoteAction id (fun r -> ArchiveNoteThenDone (r, andThen)) (fun _ -> ArchiveNoteThenDone (Error ServerErrors.unreachable, andThen))",
     );
     expect(app).toContain(
       "  | ArchiveNoteThenDone (Ok (), andThen) -> model, Cmd.batch [ pageCmd model model.CurrentPage; Cmd.ofEffect (fun _ -> andThen ()) ]",
     );
-    expect(app).toContain("  | ArchiveNoteThenDone (Error _, _) -> model, Cmd.none");
+    // A refusal shows the refusal toast and never runs the `then:` step.
+    expect(app).toContain(
+      "  | ArchiveNoteThenDone (Error e, _) -> model, Cmd.ofEffect (fun _ -> refusalToast (ServerErrors.refusalText e))",
+    );
     // The toast the closure calls is declared BEFORE the views (F# is ordered).
     const decl = app.indexOf("let actionToast (message: string) : unit");
     expect(decl).toBeGreaterThan(-1);
@@ -102,7 +105,7 @@ describe("M-FT.5 — Flutter Action", () => {
       "lib/pages/note_view_page.dart",
     );
     expect(page).toContain(
-      "context.mounted) { invalidateReads(context, 'Note'); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Archived'))); }",
+      "res.statusCode < 300) { invalidateReads(context, 'Note'); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Archived'))); }",
     );
     expect(page).not.toContain("Archive done");
   }, 90_000);
@@ -113,7 +116,7 @@ describe("M-FT.5 — Flutter Action", () => {
       "lib/pages/note_view_page.dart",
     );
     expect(page).toMatch(
-      /context\.mounted\) \{ invalidateReads\(context, 'Note'\); Navigator\.pushNamed\(context, /,
+      /res\.statusCode < 300\) \{ invalidateReads\(context, 'Note'\); Navigator\.pushNamed\(context, /,
     );
     expect(page).not.toContain("Archive done");
   }, 90_000);

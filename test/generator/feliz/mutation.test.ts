@@ -57,7 +57,7 @@ async function appFs(source: string): Promise<string> {
 describe("feliz delete mutations", () => {
   it("emits a DELETE Api fn (Http.request DELETE, 2xx → Ok ())", async () => {
     const app = await appFs(DELETE);
-    expect(app).toContain("let deleteProduct (id: string) : Async<Result<unit, string>> =");
+    expect(app).toContain("let deleteProduct (id: string) : Async<Result<unit, ServerErrors>> =");
     expect(app).toContain('Http.request (sprintf "/api/products/%s" id)');
     expect(app).toContain("|> Http.method DELETE");
     expect(app).toContain("|> Http.send");
@@ -69,16 +69,26 @@ describe("feliz delete mutations", () => {
   it("adds the mutation Msg cases (trigger + result)", async () => {
     const app = await appFs(DELETE);
     expect(app).toContain("| DeleteProduct of string");
-    expect(app).toContain("| ProductDeleted of Result<unit, string>");
+    expect(app).toContain("| ProductDeleted of Result<unit, ServerErrors>");
   });
 
   it("wires the delete update arms (fire Cmd, navigate on success)", async () => {
     const app = await appFs(DELETE);
     expect(app).toContain(
-      "  | DeleteProduct id -> model, Cmd.OfAsync.perform Api.deleteProduct id ProductDeleted",
+      "  | DeleteProduct id -> model, Cmd.OfAsync.either Api.deleteProduct id ProductDeleted (fun _ -> ProductDeleted (Error ServerErrors.unreachable))",
     );
     expect(app).toContain('  | ProductDeleted (Ok ()) -> model, Cmd.navigatePath("products")');
-    expect(app).toContain("  | ProductDeleted (Error _) -> model, Cmd.none");
+    expect(app).toContain(
+      "  | ProductDeleted (Error e) -> model, Cmd.ofEffect (fun _ -> refusalToast (ServerErrors.refusalText e))",
+    );
+  });
+
+  it("declares the refusal toast (role=alert, test id refusal-toast) a refused delete shows", async () => {
+    // Behaviour is held by the form-spec-ui probe; this pins the declaration.
+    const app = await appFs(DELETE);
+    expect(app).toContain("let refusalToast (message: string) : unit");
+    expect(app).toContain("e.setAttribute('role','alert')");
+    expect(app).toContain("e.setAttribute('data-testid','refusal-toast')");
   });
 
   it("the DestroyForm renders a button that dispatches Delete<Agg> id", async () => {

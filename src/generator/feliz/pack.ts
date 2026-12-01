@@ -474,6 +474,8 @@ function primitiveHeading(c: Ctx): string {
 }
 
 function primitiveText(c: Ctx): string {
+  const tid = testidProp(c);
+  if (tid) return `Html.p [ ${tid}; prop.children [ ${asChild(String(c.text ?? ""))} ] ]`;
   return `Html.p [ ${asChild(String(c.text ?? ""))} ]`;
 }
 

@@ -79,6 +79,7 @@ import {
   canProbeProviderName,
   createFormWidgetName,
   destroyFormWidgetName,
+  FLUTTER_REFUSAL_TOAST_MARKER,
   flutterCreateFormSessionPrefills,
   operationFormWidgetName,
   opFormTakesRecord,
@@ -830,13 +831,17 @@ export const flutterTarget: WalkerTarget = {
     // The op is parameter-less, but its route still parses a JSON body: a POST
     // with no body and no content-type is a 415 on every backend, so send the
     // empty object every other frontend's one-click action sends.
+    // A refusal (or no answer) is a toast carrying the server's message; the
+    // page stays as it was and no `then:` step runs.
     const press =
       `() async { ` +
-      `final res = await http.post(apiUri('/${coll}/\${${id}}/${opPath}'), ` +
-      `headers: const {'Content-Type': 'application/json'}, body: '{}'); ` +
-      `if (res.statusCode >= 200 && res.statusCode < 300 && context.mounted) { ` +
+      `final res = await (() async { try { return await http.post(apiUri('/${coll}/\${${id}}/${opPath}'), ` +
+      `headers: const {'Content-Type': 'application/json'}, body: '{}'); } catch (_) { return null; } })(); ` +
+      `if (!context.mounted) return; ` +
+      `if (res == null) { ${FLUTTER_REFUSAL_TOAST_MARKER}context, ServerIssue.unreachable); return; } ` +
+      `if (res.statusCode >= 200 && res.statusCode < 300) { ` +
       `${onSuccess} ` +
-      `} }`;
+      `} else { ${FLUTTER_REFUSAL_TOAST_MARKER}context, refusalOf(res.statusCode, res.body)); } }`;
     const button = gate
       ? `Consumer(builder: (context, ref, _) { ` +
         `final opBlocked = ref.watch(${provider}(id)).valueOrNull == false; ` +
