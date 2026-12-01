@@ -14,18 +14,26 @@ already renders.
 
 **Decision.**
 
-1. **How visibility composes.** Per aggregate and per access (read / write):
+1. **How visibility composes — the split law.** Per aggregate and per access:
 
-   | Source | Effect |
+   ```text
+   read  = Base ∧ ((Reach   ∧ Floor) ∨ Shares      ∨ (Reach   ∧ CrossTenantRules))      ∧ ¬Deny
+   write = Base ∧ ((Reach_w ∧ Floor) ∨ WriteShares ∨ (Reach_w ∧ CrossTenantWriteRules)) ∧ ¬DenyWrite
+   ```
+
+   | Source | Term |
    |---|---|
-   | `with tenantOwned` | **the default**: rows of the operating org (`local`) |
-   | `allow own on X [when …]` | **replaces** the default with "rows I created in the operating org" (needs a creator field — `auditable`'s `createdBy`, or an `owned` field) |
-   | `allow crossTenant on X when …` | **replaces** the default with "every tenant's rows" for callers the `when` admits; `when` is mandatory |
-   | `allow [write] on X as x where <row predicate>` | **adds** rows (OR) |
-   | `deny [write] on X`, `mask unless` | **removes** rows / fields; always wins |
+   | capability filters, author `filter`s | **Base** |
+   | `with tenantOwned` (or the registry self-scope) | **Floor**: rows of the operating org |
+   | `allow [write] <level> on X [as x] [when …] [where …]` | **Reach**: the union of the levels whose `when` admits the caller; `own` narrows to "rows I created" (needs `auditable`'s `createdBy`), `where` to the rows its predicate admits. No level rule → `local`; once level rules exist, a caller no `when` admits reaches nothing |
+   | `allow [write] on X as x where <row predicate>` | **Shares**: rows shown whatever the reach, each through a share record (point 8) |
+   | `allow crossTenant [read\|write] on X as x where <row predicate>` | **CrossTenantRules**: rows outside the floor, through the reach, each alternative tied to the caller's tenancy data |
+   | `allow crossTenant on X when …` | the platform rung: every tenant's rows for callers the `when` admits; `when` is mandatory |
+   | `deny [write] on X`, `mask unless` | **Deny** removes rows / fields; always wins |
 
-   The resulting scope is `(default OR rule₁ OR rule₂ …) AND NOT deny`, field
-   masks applied on top. A rule never restates the default.
+   Every rule but a share and a `crossTenant` rule only narrows. A row shared
+   with a caller limited to `own` is visible (a share always shows the row), and
+   a write share lets that caller edit it. A rule never restates the default.
 
 2. **`when` and `where` are different things.**
    - `when <expr>` — a condition on the **caller** only (`currentUser`,
@@ -95,6 +103,22 @@ already renders.
    HEEx: a grantee-kind radio (Org / Org and below / User), an org picker over the
    registry, a user picker over the caller org's memberships (an id input when
    the system has none), read/write, and the current grants with Revoke.
+
+8. **A share is proven from the rule itself.** No marker names a share
+   record: the compiler proves it. A share's every alternative holds an
+   `exists S as s where …` whose `S`
+   - sits in the shared row's own org — `s.tenantId == x.tenantId` is a conjunct;
+   - names the caller — a conjunct compares a column of `s` with `currentUser`
+     or `organizationContext`;
+   - is written only by its own org — `S` is `tenantOwned` and no rule widens
+     who may write it.
+
+   A rule on `S` itself that names the caller is the grantee reading its
+   grants. When a share grants write, every `create` of `S` requires write
+   access to the shared row (`requires exists X for write as x where x.id ==
+   …`), so a read grantee cannot write itself a write share. Hand-written share
+   rules and the ones `shareable` unfolds to are checked the same way
+   (`loom.policy-cross-tenant-unanchored`, `loom.share-create-ungated`).
 
 **Example.**
 
