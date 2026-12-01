@@ -12,7 +12,7 @@ import {
   resourceCalls,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
-import { routedRequestSlot } from "../../../ir/plan/request-slot.js";
+import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
   handlerConcurrency,
   type RouteConcurrency,
@@ -468,6 +468,7 @@ function emitRouteHandler(
     );
     requestImports.set(namedBody, `./${DOMAIN_NAMES.ts.stem(slot.aggregate.name)}.routes`);
   }
+  const patchedFields = handlerPatchedFields(ctx, h);
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
@@ -478,7 +479,9 @@ function emitRouteHandler(
         fields: rec.fields.map((f) => ({
           field: f.name,
           type: f.type,
-          patched: !!request?.patched && request.bodyFields.includes(f.name),
+          // A field the handler applies as a merge patch may be absent: the
+          // record type says so whichever route (or the bus) builds it.
+          patched: patchedFields.has(f.name),
         })),
       });
     } else {
