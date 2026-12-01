@@ -23,7 +23,7 @@
 // ---------------------------------------------------------------------------
 
 import { plural, upperFirst } from "../../../util/naming.js";
-import type { EmitCtx, EmittedArtifact, LayoutAdapter } from "../../_adapters/index.js";
+import type { EmitCtx, EmittedArtifact } from "../../_adapters/index.js";
 
 /** Categories every dotnet artifact carries.  The emitter at each call
  *  site sets `category` so the layout adapter can route consistently.
@@ -213,15 +213,11 @@ function pathForCategory(artifact: DotnetArtifact): string {
   }
 }
 
-export const byLayerLayoutAdapter: LayoutAdapter = {
-  name: "byLayer",
-
+export const byLayerLayoutAdapter = {
   pathFor(artifact: EmittedArtifact, _ctx: EmitCtx): string {
     // The artifact MUST carry a category (DotnetArtifactCategory) for
     // the dotnet byLayer router.  This narrows the input at the
-    // boundary so the per-category switch can be exhaustive.  Callers
-    // outside the dotnet emitter aren't supposed to reach this adapter
-    // — the validator wires `layout: byLayer` to dotnet-only.
+    // boundary so the per-category switch can be exhaustive.
     if (!artifact.category) {
       throw new Error(
         `byLayer.pathFor: artifact '${artifact.name}' is missing a category (DotnetArtifactCategory).  ` +

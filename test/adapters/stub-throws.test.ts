@@ -4,7 +4,6 @@
 import { describe, expect, it } from "vitest";
 import {
   AdapterNotImplementedError,
-  type LayoutAdapter,
   type PersistenceAdapter,
   type StyleAdapter,
   stubAdapter,
@@ -77,15 +76,5 @@ describe("stubAdapter", () => {
       const err = e as AdapterNotImplementedError;
       expect(err.message).toContain("No implementations of this style are available yet.");
     }
-  });
-
-  it("works for layout adapters (capability-only contract)", () => {
-    const stub = stubAdapter<LayoutAdapter>("layout", "byFeature", "dotnet", () => ["byLayer"], {
-      name: "byFeature",
-    });
-    expect(stub.name).toBe("byFeature");
-    expect(() => stub.pathFor({ name: "X", content: "" }, {} as never)).toThrow(
-      AdapterNotImplementedError,
-    );
   });
 });

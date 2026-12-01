@@ -68,7 +68,11 @@ export interface JavaArtifact extends EmittedArtifact {
 const aggSegment = (name: string): string => javaPackageSegment(plural(name));
 
 /** The package for one artifact category. */
-function javaPackage(category: JavaArtifactCategory, basePkg: string, aggregateName?: string): string {
+function javaPackage(
+  category: JavaArtifactCategory,
+  basePkg: string,
+  aggregateName?: string,
+): string {
   // A per-aggregate artifact lives in its aggregate's feature package.  A
   // controller or repository that belongs to no aggregate (a workflow's
   // controller, a pooled repository) lives in the shared package below.
@@ -135,7 +139,11 @@ export const javaLayout = {
         `java layout: artifact '${artifact.name}' is missing a category (JavaArtifactCategory).`,
       );
     }
-    const pkg = javaPackage(a.category, basePackageFor(ctx.deployable?.name ?? "app"), a.aggregateName);
+    const pkg = javaPackage(
+      a.category,
+      basePackageFor(ctx.deployable?.name ?? "app"),
+      a.aggregateName,
+    );
     return a.category === "test-class" ? testSourcePath(pkg, a.name) : mainSourcePath(pkg, a.name);
   },
 };
