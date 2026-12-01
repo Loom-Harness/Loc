@@ -625,10 +625,16 @@ function injectUnitOfWork(
 
 /** A reaction's body lines (8-space indent) wrapped in
  *  `IUnitOfWork.RunInTransactionAsync`: the transaction already open on the
- *  scope, else one of its own. */
-function reactionTransaction(inner: readonly string[]): string[] {
+ *  scope, else one of its own.  A pinned `level` is passed as the first
+ *  argument, so the reaction's own transaction opens at that isolation level;
+ *  an unpinned reaction takes the connection default. */
+function reactionTransaction(
+  inner: readonly string[],
+  level: import("../../ir/types/loom-ir.js").IsolationLevel | undefined,
+): string[] {
+  const levelArg = level ? `${CS.IsolationLevel}.${csIsolationLevel(level)}, ` : "";
   return [
-    "        await _uow.RunInTransactionAsync(async () =>",
+    `        await _uow.RunInTransactionAsync(${levelArg}async () =>`,
     "        {",
     ...inner.map((l) => (l === "" ? l : `    ${l}`)),
     "        }, cancellationToken);",
@@ -962,7 +968,9 @@ function renderEventReactorHandler(
     }
     stmtLines.length = 0;
     if (usage.hasEmit) stmtLines.push(bufferDecl);
-    stmtLines.push(...reactionTransaction(inner));
+    stmtLines.push(
+      ...reactionTransaction(inner, bodyIsolation({ kind: "reaction", wf }, ctx, sys).level),
+    );
   }
   let body = stmtLines.join("\n") + "\n";
   if (usage.hasEmit) {
@@ -1305,7 +1313,12 @@ function renderMergedEventSourcedHandler(
   }
   // The reaction runs in one transaction (`reactionBoundary`).
   injectUnitOfWork(fields, ctorParamPairs, ctorAssigns, ns);
-  bodyLines.push(...reactionTransaction(bodyLines.splice(0, bodyLines.length)));
+  bodyLines.push(
+    ...reactionTransaction(
+      bodyLines.splice(0, bodyLines.length),
+      bodyIsolation({ kind: "reaction", wf }, ctx, sys).level,
+    ),
+  );
   const body = bodyLines.join("\n") + "\n";
 
   const ctor =

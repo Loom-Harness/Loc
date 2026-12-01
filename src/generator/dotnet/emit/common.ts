@@ -476,6 +476,14 @@ public interface IUnitOfWork
     /// its body leaves none of its effects.
     /// </summary>
     Task RunInTransactionAsync(Func<Task> body, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// <see cref="RunInTransactionAsync(Func{Task}, CancellationToken)"/> with the
+    /// transaction this call opens pinned at <paramref name="isolationLevel"/>.  A
+    /// transaction already open on this scope is joined as it is: its level was
+    /// fixed when its owner opened it.
+    /// </summary>
+    Task RunInTransactionAsync(IsolationLevel isolationLevel, Func<Task> body, CancellationToken cancellationToken = default);
 }
 
 /// <summary>A domain-owned transaction handle — commit / rollback / dispose.</summary>
