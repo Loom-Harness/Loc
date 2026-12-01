@@ -1,0 +1,64 @@
+// Row rules, policy functions in row rules, per-role `when` and `own`
+// (D-SHARING, docs/auth.md).  Visibility composes per aggregate as
+//
+//     (level default OR row rule₁ OR row rule₂ …) AND NOT deny
+//
+// where the level default is `local` (the operating org's rows) unless a level
+// rule replaces it for the callers its `when` admits.
+//
+//   * `Category`      — `exists` row rules: a category is also readable by
+//                       the org a share names, and writable when the share
+//                       says so.  The share's own read scope applies inside
+//                       the EXISTS.
+//   * `CategoryShare` — a row rule through a policy function taking the
+//                       aggregate: a grantee org reads the shares addressed
+//                       to it (a share row belongs to the SHARER's tenant).
+//   * `Product`       — products follow their category: a row rule calling a
+//                       policy function on a `Category id` reference.
+//   * `Note`          — the role split: managers read the org's notes
+//                       (`local`), clerks only the ones they created (`own`);
+//                       a caller neither `when` admits keeps `local`.
+//
+// A read rule never widens the write scope: the grantee org reads the shared
+// product and still cannot update it.
+system PolicyRowRules {
+  user { id: string  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    context Catalog {
+      aggregate Org with crudish {
+        name: string
+      }
+      aggregate Category with tenantOwned, shareable, crudish {
+        name: string
+      }
+      aggregate Product with tenantOwned, crudish {
+        name: string
+        category: Category id
+      }
+      aggregate Note with tenantOwned, auditable, crudish {
+        body: string
+      }
+
+      policy {
+        allow share on Category when currentUser.role == "manager"
+        allow on Product as p where exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId && CategoryGranteeIsMe(s)
+        allow local on Note when currentUser.role == "manager"
+        allow own on Note when currentUser.role == "clerk"
+        allow write own on Note when currentUser.role == "clerk"
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Catalog]
+    dataSources: [catalogState]
+    port: 4000
+    auth: required
+  }
+
+}
