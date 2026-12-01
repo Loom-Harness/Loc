@@ -2589,7 +2589,8 @@ export function renderFormsFile(
     ...(forms.length > 0 ? ["import 'config.dart';"] : []),
     ...(i18n || blocks.some(callsTranslate) ? ["import 'i18n.dart';"] : []),
     ...(usesFile ? ["import 'models.dart';"] : []),
-    ...(invalidatesReads ? ["import 'reads.dart';"] : []),
+    // Only a form invalidates reads; the toast helpers alone never do.
+    ...(invalidatesReads && forms.length > 0 ? ["import 'reads.dart';"] : []),
     ...(blocks.some((b) => b.includes("FormText.")) ? ["import 'form_text.dart';"] : []),
     "",
     ...blocks.flatMap((b, i) => (i === 0 ? [b] : ["", b])),
