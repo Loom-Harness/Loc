@@ -16,6 +16,7 @@ import {
   probeUndecided,
 } from "../../ir/plan/gate-ladder.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { answersIdOf } from "../../ir/plan/route-success.js";
 import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { hasSavePreconditions } from "../../ir/plan/save-preconditions.js";
 import {
@@ -301,7 +302,11 @@ export function buildPyRoutesFile(
       ? lines(`class CanResponse(${H.BaseModel}):`, "    allowed: bool", "", "")
       : null,
     ...pagedModels,
-    hasCreateFactory(agg) ? createModels(agg, ctx) : null,
+    hasCreateFactory(agg)
+      ? createModels(agg, ctx)
+      : answersIdOf(ctx, agg.name)
+        ? createResponseModel(agg)
+        : null,
     ...publicOps.map((op) => opRequestModel(agg, op, ctx)),
   );
 
@@ -535,10 +540,7 @@ function createModels(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
         : ["    pass"],
       "",
       "",
-      `class Create${agg.name}Response(${H.BaseModel}):`,
-      "    id: str",
-      "",
-      "",
+      createResponseModel(agg),
     );
   }
   const inputs = createInputFields(agg);
@@ -555,11 +557,13 @@ function createModels(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
     createModelValidator(agg.invariants, available, `Create${agg.name}Request`),
     "",
     "",
-    `class Create${agg.name}Response(${H.BaseModel}):`,
-    "    id: str",
-    "",
-    "",
+    createResponseModel(agg),
   );
+}
+
+/** The `{ id }` body of a route that answers an id of `agg`. */
+function createResponseModel(agg: EnrichedAggregateIR): string {
+  return lines(`class Create${agg.name}Response(${H.BaseModel}):`, "    id: str", "", "");
 }
 
 function opRequestModel(

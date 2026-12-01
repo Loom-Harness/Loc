@@ -1,0 +1,12 @@
+{
+  "title": "a route whose api declares `httpStatus <Record> -> 201` answers 201 { id }, scaffolded or hand-written",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "every backend answers 201 { id } where the api declares the status."
+}

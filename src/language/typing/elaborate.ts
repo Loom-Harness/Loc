@@ -658,13 +658,14 @@ export class Elaborator {
       const name = target?.name ?? base.target?.$refText ?? "Unknown";
       if (target && (isAggregate(target) || isEntityPart(target)))
         return { kind: "id", target, name };
-      if (!target && name === "User") {
-        // `User id` — the principal's id scalar, not a domain aggregate.
+      const byName =
+        this.index.find("aggregate", name, base) ?? this.index.find("part", name, base);
+      if (!target && !byName && name === "User") {
+        // `User id` — the principal's id scalar, not a domain aggregate.  An
+        // aggregate named `User` wins, as it does for a linked reference.
         const idField = this.index.userBlock()?.fields.find((f) => f.name === "id");
         if (idField) return this.resolveType(idField.type, scope);
       }
-      const byName =
-        this.index.find("aggregate", name, base) ?? this.index.find("part", name, base);
       return { kind: "id", target: byName, name };
     }
     if (isNamedType(base)) {

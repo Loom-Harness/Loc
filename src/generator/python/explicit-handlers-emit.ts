@@ -51,8 +51,10 @@ import {
 } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
+import { routeSuccess } from "../../ir/plan/route-success.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
+  ApiIR,
   CommandHandlerIR,
   EnrichedBoundedContextIR,
   ParamIR,
@@ -982,7 +984,7 @@ function routedResponsesKwarg(
  *  coerces its wire path params into the domain types and calls the handler
  *  function.  Returns whether a file was emitted (so main can register it). */
 export function emitPyExplicitRouteRouter(
-  apiName: string,
+  api: Pick<ApiIR, "name" | "routeStatuses">,
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
   out: Map<string, string>,
@@ -1086,6 +1088,9 @@ export function emitPyExplicitRouteRouter(
     // (`returnValue`) OR — for an extern command — it declares a returnType.
     const hasReturn = !!qry || !!cmd?.returnValue || !!(cmd?.extern && cmd.returnType);
     const routeName = `${DOMAIN_NAMES.python.stem(h.name)}_route`;
+    const ok = routeSuccess(api, r, h);
+    const created =
+      ok.body === "id-object" ? { status: ok.status, aggregate: ok.idOf! } : undefined;
 
     const responses = routedResponsesKwarg(
       hasReturn && !h.extern && !er ? routedResponseModel(h, ctx) : undefined,
@@ -1104,6 +1109,23 @@ export function emitPyExplicitRouteRouter(
           `    result = await ${callee}(${calleeArgs})`,
           ...entryErrorPyLines(er, ctx, "result", H.JSONResponse, "    "),
           `    return result`,
+        ),
+      );
+    } else if (created) {
+      // A result of type `X id` answers `{ "id": … }` on its route at the declared status, through
+      // the aggregate's `Create<Agg>Response` the derived create also uses;
+      // the handler function itself (the dispatch path) still returns the bare id.
+      const createdModel = pyRef(
+        `app.http.${DOMAIN_NAMES.python.stem(created.aggregate)}_routes`,
+        `Create${created.aggregate}Response`,
+      );
+      routeBlocks.push(
+        lines(
+          `@router.${method}("${path}", status_code=${created.status}, response_model=${createdModel}, operation_id="${opId}"${responses})`,
+          `async def ${routeName}(${sig}) -> dict[str, object]:`,
+          usesUser ? PY_USER_BIND : null,
+          `    result = await ${callee}(${calleeArgs})`,
+          `    return {"id": result}`,
         ),
       );
     } else if (hasReturn) {
@@ -1143,7 +1165,7 @@ export function emitPyExplicitRouteRouter(
 
   const body = [...modelBlocks, ...routeBlocks].join("\n\n\n");
   const file = lines(
-    `"""${apiName} explicit route bindings.  Auto-generated."""`,
+    `"""${api.name} explicit route bindings.  Auto-generated."""`,
     "",
     PY_IMPORTS,
     "",
@@ -1155,7 +1177,7 @@ export function emitPyExplicitRouteRouter(
     body,
     "",
   );
-  out.set(`app/http/${DOMAIN_NAMES.python.stem(apiName)}_routes.py`, file);
+  out.set(`app/http/${DOMAIN_NAMES.python.stem(api.name)}_routes.py`, file);
   return true;
 }
 

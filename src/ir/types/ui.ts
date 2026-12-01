@@ -135,6 +135,11 @@ export interface ApiIR {
    *  error absent here falls back to the stdlib default
    *  (`src/util/error-defaults.ts`).  Empty when the api declares none. */
   errorStatuses: Record<string, number>;
+  /** Success statuses declared via `httpStatus <CommandRecord> -> 201` for the
+   *  command record a route of this api sends (`route POST … send <Ctx>.<Record>`).
+   *  Keyed by record name; a route answers 200 unless its record is listed.
+   *  Empty when the api declares none. */
+  routeStatuses: Record<string, number>;
   /** Explicit transport bindings declared via `route <METHOD> <PATH> send
    *  <Context>.<Record>` (or `-> <Context>.<Handler>`) in the api block, written
    *  by hand or expanded from a `with` macro.  Every backend mounts them on each deployable that serves

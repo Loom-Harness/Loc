@@ -1,4 +1,5 @@
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
+import { answersIdOf } from "../../../ir/plan/route-success.js";
 import { unionInstanceName } from "../../../ir/stdlib/unions.js";
 import type {
   AggregateIR,
@@ -64,8 +65,9 @@ export function emitResponseDtos(
   // Create-response (the new id) only when the aggregate exposes a REST
   // create surface (an explicit / crudish canonical create, or an ES
   // creation event) — the SAME gate as the Create command / controller
-  // action, so the response DTO is never orphaned.
-  if (emitsRestCreate(agg)) {
+  // action, so the response DTO is never orphaned — or when a handler's route
+  // answers `{ id }` with it.
+  if (emitsRestCreate(agg) || answersIdOf(ctx, agg.name)) {
     records.push({
       name: `Create${agg.name}Response`,
       params: dtoParam(csIdValueClrType(), "Id"),

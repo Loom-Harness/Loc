@@ -16,6 +16,7 @@
 import type {
   Aggregate,
   AggregateMember,
+  ApiStatus,
   AssignOrCallStmt,
   BuilderCall,
   CallArg,
@@ -86,6 +87,7 @@ import {
 } from "../../language/generated/ast.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import {
+  mkApiStatus,
   mkAssignOrCallStmt,
   mkAst,
   mkBuilderCall,
@@ -1270,6 +1272,13 @@ export function sendRoute(
   const node: Route = tag(mkRoute({ $type: "Route", method, path, sends, binds: [] }), origin);
   setContainer(sends, node, "sends");
   return node;
+}
+
+/** An api-body `httpStatus <Name> -> <code>` clause.  Written with a command
+ * record's name it declares the success status of the route that sends it. */
+export function httpStatus(name: string, code: number): ApiStatus {
+  const origin = currentOrigin();
+  return tag(mkApiStatus({ $type: "ApiStatus", error: name, code }), origin);
 }
 
 // ---------------------------------------------------------------------------

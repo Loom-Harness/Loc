@@ -1,0 +1,43 @@
+// A route whose handler's result type is `X id` answers the object
+// `{ "id": … }`, whichever route it is mounted on.  The status stays 200
+// unless the api declares `httpStatus <Record> -> 201` for the command record
+// the route sends.
+system IdResultAnswersObject {
+  subdomain Shop {
+    context Sales with scaffoldHandlers {
+      aggregate Order {
+        code: string
+        create(code: string) { }
+      }
+      repository Orders for Order { }
+
+      command Register { code: string }
+      commandHandler RegisterHandler(cmd: Register): Order id {
+        let o = Order.create(code: cmd.code)
+        return o.id
+      }
+    }
+  }
+
+  api ShopApi with scaffoldApi(of: Shop) {
+    route POST "/register" send Sales.Register
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "an id result is the object { id } at 200 unless the api declares 201" against d {
+    let written = api.sales.registerHandler({ code: "W-1" })
+    expect(api.orders.getById(written).code).toBe("W-1")
+
+    let scaffolded = api.sales.createOrder({ code: "S-1" })
+    expect(api.orders.getById(scaffolded).code).toBe("S-1")
+    expect(api.orders.all().items.length).toBe(2)
+  }
+}

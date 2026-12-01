@@ -17,6 +17,7 @@ import type {
   Aggregate,
   AggregateMember,
   Api,
+  ApiStatus,
   BoundedContext,
   ContextMember,
   Route,
@@ -55,7 +56,7 @@ export interface MemberTypeOf {
   aggregate: AggregateMember;
   ui: UiMember;
   context: ContextMember;
-  api: Route;
+  api: Route | ApiStatus;
 }
 
 /** Declares a typed parameter on a macro.  The validator parses

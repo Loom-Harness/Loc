@@ -1544,7 +1544,7 @@ function emitProjectFromContexts(
       const api = system.sys.apis.find((a) => a.name === apiName);
       if (!api) continue;
       const controller = emitExplicitRouteController(
-        api.name,
+        api,
         api.routes,
         contexts,
         basePkg,
