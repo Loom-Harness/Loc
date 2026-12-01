@@ -20,7 +20,7 @@ import type {
   UserIR,
 } from "../../../ir/types/loom-ir.js";
 import { type OrgContextPlan, orgContextPlan } from "../../../ir/util/org-context.js";
-import { wireCode } from "../../../ir/util/wire-policy.js";
+import { frameworkReasonPhrase, wireCode, wireStatus } from "../../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { ORG_CONTEXT_HEADER } from "../../../util/principal.js";
@@ -77,6 +77,7 @@ export function emitAuthFiles(
   out.set("auth/user-types.ts", renderUserTypes(sys.user, plan));
   out.set("auth/verifier.ts", renderVerifier());
   out.set("auth/middleware.ts", renderMiddleware(sys.user, !!oidc, tenantClaim, plan));
+  out.set("auth/openapi-security.ts", renderOpenApiSecurity(!!oidc));
   // The session routes (always `/auth/me`, plus the OIDC redirect handshake
   // when an `auth { oidc }` block is present) are emitted whenever a
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
@@ -98,6 +99,74 @@ export function emitAuthFiles(
   // so the stub is inert in every real run — the compose stack's bundled dev
   // IdP is what local testing signs in with.
   out.set("auth/dev-stub.ts", renderDevStubVerifier(sys.user, !!oidc));
+}
+
+/** `auth/openapi-security.ts` — what the served OpenAPI document says about
+ *  authentication.  The middleware authenticates every request that reaches a
+ *  route outside \`BYPASS_PREFIXES\` (a refused one is the 401 below), so the
+ *  document marks exactly those operations: the security requirement, and the
+ *  401 problem the middleware answers.  A 403 is declared by the operation's
+ *  own route, where a gate can refuse it.  The scheme is a bearer token; under
+ *  \`auth { oidc }\` the verifier also reads the \`session\` cookie the
+ *  handshake issues, so that is a second, alternative scheme.  The enforcement
+ *  posture (\`denyByDefault\` / \`opt\`) decides which authorization checks
+ *  exist, not whether a caller is authenticated, so it does not enter here. */
+function renderOpenApiSecurity(oidc: boolean): string {
+  const status = wireStatus("unauthenticated");
+  const schemes = oidc
+    ? `{
+  bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+  sessionCookie: { type: "apiKey", in: "cookie", name: "session" },
+}`
+    : `{
+  bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+}`;
+  const requirement = oidc ? `[{ bearerAuth: [] }, { sessionCookie: [] }]` : `[{ bearerAuth: [] }]`;
+  return `// Auto-generated.
+import { BYPASS_PREFIXES } from "./middleware";
+
+type Operation = { security?: unknown; responses?: Record<string, unknown> };
+type Document = {
+  paths?: Record<string, Record<string, unknown>>;
+  components?: Record<string, unknown>;
+};
+
+const METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"] as const;
+
+const SECURITY_SCHEMES = ${schemes};
+
+const SECURITY = ${requirement};
+
+const UNAUTHORIZED = {
+  description: ${JSON.stringify(frameworkReasonPhrase(status))},
+  headers: {
+    "WWW-Authenticate": {
+      description: "The bearer challenge (RFC 6750 §3).",
+      schema: { type: "string" },
+    },
+  },
+  content: {
+    "application/problem+json": { schema: { $ref: "#/components/schemas/ProblemDetails" } },
+  },
+};
+
+/** The document with its security scheme declared and every operation the
+ *  middleware authenticates carrying the requirement and the ${status}. */
+export function withOpenApiSecurity<D extends object>(document: D): D {
+  const doc = document as unknown as Document;
+  for (const [path, item] of Object.entries(doc.paths ?? {})) {
+    if (BYPASS_PREFIXES.some((prefix) => path.startsWith(prefix))) continue;
+    for (const method of METHODS) {
+      const op = item[method] as Operation | undefined;
+      if (!op) continue;
+      op.security = SECURITY;
+      op.responses = { ...op.responses, ${status}: UNAUTHORIZED };
+    }
+  }
+  doc.components = { ...doc.components, securitySchemes: SECURITY_SCHEMES };
+  return document;
+}
+`;
 }
 
 /** The permissive dev-stub verifier: accepts every request as a built-in
@@ -557,7 +626,9 @@ import { baseLogger } from "../obs/log";
 ${oidc ? "" : 'import { MalformedDevClaimsError } from "./dev-stub";\n'}import type { User, UserClaims } from "./user-types";
 import { verifyUserOrThrow } from "./verifier";
 
-const BYPASS_PREFIXES = ${bypass} as const;
+/** The paths the middleware lets through unauthenticated; the served OpenAPI
+ *  document marks every other operation as protected (\`openapi-security.ts\`). */
+export const BYPASS_PREFIXES = ${bypass} as const;
 
 ${orgContextSeam}
 /** Whether a ROUTE (not just middleware) answers this request, read off the

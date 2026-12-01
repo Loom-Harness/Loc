@@ -8,6 +8,7 @@ import {
   extractHonoOpenApi,
   nullableKeywordPaths,
   OIDC_SYSTEM,
+  type OpenApiDoc,
   readServedDocument,
   runScript,
   withHonoProject,
@@ -49,4 +50,49 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
       expect(set.output).toContain("registered");
     });
   }, 600_000);
+
+  describe("auth", () => {
+    type Op = { security?: unknown; responses: Record<string, unknown> };
+    const operations = (doc: OpenApiDoc): { id: string; op: Op }[] =>
+      Object.entries(doc.paths).flatMap(([path, item]) =>
+        Object.entries(item).map(([method, op]) => ({ id: `${method} ${path}`, op: op as Op })),
+      );
+
+    it("declares the bearer + session-cookie schemes and a 401 on every protected operation", async () => {
+      const { doc } = await extractHonoOpenApi(OIDC_SYSTEM);
+      expect(doc.components.securitySchemes).toEqual({
+        bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+        sessionCookie: { type: "apiKey", in: "cookie", name: "session" },
+      });
+      const ops = operations(doc);
+      expect(ops.length).toBeGreaterThan(0);
+      for (const { id, op } of ops) {
+        expect(op.security, id).toEqual([{ bearerAuth: [] }, { sessionCookie: [] }]);
+        expect(op.responses["401"], id).toMatchObject({
+          description: "Unauthorized",
+          content: {
+            "application/problem+json": { schema: { $ref: "#/components/schemas/ProblemDetails" } },
+          },
+        });
+      }
+    }, 600_000);
+
+    it("declares a 403 only where a gate can refuse", async () => {
+      const { doc } = await extractHonoOpenApi(OIDC_SYSTEM);
+      const forbidden = operations(doc)
+        .filter(({ op }) => "403" in op.responses)
+        .map(({ id }) => id);
+      expect(forbidden).toContain("post /api/tickets/{id}/close");
+      expect(forbidden).not.toContain("get /api/tickets");
+    }, 600_000);
+
+    it("leaves a deployable without `auth: required` unprotected", async () => {
+      const { doc } = await extractHonoOpenApi(mockSystem("node"));
+      expect(doc.components.securitySchemes).toBeUndefined();
+      for (const { id, op } of operations(doc)) {
+        expect(op.security, id).toBeUndefined();
+        expect(op.responses["401"], id).toBeUndefined();
+      }
+    }, 600_000);
+  });
 });
