@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -37,6 +38,11 @@ const OP_CALL_RENDERERS = [
 ];
 
 describe("request-slot census", () => {
+  it("reaches every explicit-route emitter and operation-call renderer", () => {
+    const files = [...Object.keys(READERS), ...OP_CALL_RENDERERS];
+    expectReach("emitter files", files.filter((f) => fs.existsSync(path.join(ROOT, f))).length, 10);
+  });
+
   for (const [file, names] of Object.entries(READERS)) {
     it(`${file} reads the request-slot plan`, () => {
       const src = fs.readFileSync(path.join(ROOT, file), "utf8");
