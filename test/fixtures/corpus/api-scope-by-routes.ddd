@@ -1,0 +1,62 @@
+// An api without `from` is scoped by its own routes.  `ShopApi` declares
+// only a hand route, so it names no subdomain; its `httpStatus` line must
+// still reach every route of that subdomain the deployable serves — the hand
+// route and the hosted context's own surface.  The error answers the mapped
+// 409, not the stdlib default for a user `error` (422), and rolls the
+// operation's change back.
+system ApiScopeByRoutes {
+  subdomain Shop {
+    context Sales {
+      error OutOfStock { code: string }
+      aggregate Item {
+        code: string
+        stock: int
+        create(code: string, stock: int) {
+          code := code
+          stock := stock
+        }
+        operation take(n: int): int or OutOfStock {
+          if stock < n {
+            return OutOfStock { code: code }
+          }
+          stock := stock - n
+          return stock
+        }
+      }
+      repository ItemRepo for Item { }
+      command ReserveCommand { id: Item id, n: int }
+      commandHandler Reserve(cmd: ReserveCommand): int or OutOfStock {
+        let i = ItemRepo.get(cmd.id)
+        let r = i.take(cmd.n)
+        match r {
+          int v => { return v }
+          OutOfStock v => { return v }
+        }
+      }
+    }
+  }
+  api ShopApi {
+    httpStatus OutOfStock -> 409
+    route POST "/reserve/{id}" send Sales.ReserveCommand
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "an api without from maps its declared error status" against d {
+    let i = api.items.create({ code: "A-1", stock: 2 })
+    let left = api.sales.reserve({ id: i.id, n: 1 })
+    expect(left.value).toBe(1)
+    expect(api.sales.reserve({ id: i.id, n: 5 })).toThrow(409)
+    expect(api.items.take(i, { n: 5 })).toThrow(409)
+    expect(api.items.take(i, { n: 1 }).value).toBe(0)
+    expect(api.items.getById(i).stock).toBe(0)
+    expect(api.items.all().items.length).toBe(1)
+  }
+}

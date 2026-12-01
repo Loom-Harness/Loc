@@ -11,6 +11,7 @@
 
 import { descriptorFor } from "../../platform/metadata.js";
 import type { BoundedContextIR, DataSourceIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
+import { apiSubdomains } from "./api-scope.js";
 
 export interface ApiResourceBinding {
   /** The `resource` declaration doing the binding. */
@@ -63,7 +64,10 @@ export function servedContextsFor(
 ): readonly BoundedContextIR[] {
   const api = sys.apis.find((a) => a.name === binding.apiName);
   if (!api) return [];
-  const inSubdomain = sys.subdomains.find((s) => s.name === api.sourceModule)?.contexts ?? [];
+  const scope = apiSubdomains(api, sys.subdomains);
+  const inSubdomain = sys.subdomains
+    .filter((s) => scope.includes(s.name))
+    .flatMap((s) => s.contexts);
   const hosted = new Set(binding.server.contextNames);
   return inSubdomain.filter((c) => hosted.has(c.name));
 }

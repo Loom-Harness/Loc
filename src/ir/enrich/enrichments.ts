@@ -60,6 +60,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isShorthandProjection, PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
+import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
@@ -183,8 +184,8 @@ function enrichSystem(
   // differing styles (the validator warns — see checkApiUrlStyle).
   const urlStyleBySubdomain = new Map<string, "literal" | "resource">();
   for (const a of sys.apis) {
-    if (!urlStyleBySubdomain.has(a.sourceModule))
-      urlStyleBySubdomain.set(a.sourceModule, a.urlStyle);
+    for (const sd of apiSubdomains(a, sys.subdomains))
+      if (!urlStyleBySubdomain.has(sd)) urlStyleBySubdomain.set(sd, a.urlStyle);
   }
   // Merge each subdomain's per-error HTTP status overrides from every api that
   // surfaces it (`httpStatus <Error> -> <Code>`).  First-declared api wins on a
@@ -192,10 +193,12 @@ function enrichSystem(
   // route translator as `ctx.errorStatusOverrides` (exception-less.md A1).
   const errorStatusesBySubdomain = new Map<string, Record<string, number>>();
   for (const a of sys.apis) {
-    const merged = errorStatusesBySubdomain.get(a.sourceModule) ?? {};
-    for (const [err, code] of Object.entries(a.errorStatuses))
-      if (!(err in merged)) merged[err] = code;
-    errorStatusesBySubdomain.set(a.sourceModule, merged);
+    for (const sd of apiSubdomains(a, sys.subdomains)) {
+      const merged = errorStatusesBySubdomain.get(sd) ?? {};
+      for (const [err, code] of Object.entries(a.errorStatuses))
+        if (!(err in merged)) merged[err] = code;
+      errorStatusesBySubdomain.set(sd, merged);
+    }
   }
   // The slots the explicit `route`s occupy, keyed by the subdomain of each
   // route's TARGET context — the auto-derived surface over that subdomain
