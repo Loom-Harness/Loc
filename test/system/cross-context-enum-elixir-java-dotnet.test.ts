@@ -29,21 +29,21 @@ system R {
     }
     context B {
       aggregate Clm with crudish {
-        kind: Kind
+        kind: A.Kind
         title: string
         derived display: string = title
         test "pos" { let c = Clm.create(kind: Fire, title: "abc")  expect(c.kind).toBe(Fire) }
       }
       repository Clms for Clm
-      criterion ClmsByKind(k: Kind) of Clm = this.kind == k
-      queryHandler ListClmsByKind(k: Kind): Clm[] {
+      criterion ClmsByKind(k: A.Kind) of Clm = this.kind == k
+      queryHandler ListClmsByKind(k: A.Kind): Clm[] {
         let r = Clms.all(ClmsByKind(k))
         return r
       }
       event Opened { clm: Clm id, title: string }
       workflow Track {
         clm: Clm id
-        kind: Kind
+        kind: A.Kind
         n: int
         create(e: Opened) by e.clm { n := 1 }
         on(e: Opened) by e.clm { n := n + 1 }

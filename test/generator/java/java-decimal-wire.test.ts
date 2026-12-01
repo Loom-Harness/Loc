@@ -145,7 +145,7 @@ system Cross {
       aggregate Shipment with crudish { orderCode: string }
       repository Shipments for Shipment { }
       workflow fulfil {
-        create(orderId: Order id) {
+        create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
           let s = Shipment.create(orderCode: o.code)
         }

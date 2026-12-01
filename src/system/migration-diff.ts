@@ -13,9 +13,14 @@ import {
   type MigrationShapeChangeError,
   type MigrationWarning,
 } from "./migrations-builder.js";
+import { renderSystemOpenApi } from "./openapi.js";
+import {
+  diffOpenApi,
+  type OpenApiChange,
+  type OpenApiDiff,
+  type OpenApiDocument,
+} from "./openapi-diff.js";
 import { memorySnapshotStore, type SnapshotStore } from "./snapshot.js";
-import { buildWireSpec } from "./wire-spec.js";
-import { diffWireSpec, type WireContractChange, type WireContractDiff } from "./wire-spec-diff.js";
 
 // ---------------------------------------------------------------------------
 // What a model change implies for the schema and the wire contract — the one
@@ -150,7 +155,7 @@ export interface SystemEvolution {
   destructive: ReadonlyMap<string, string>;
   /** The wire-contract diff; `null` without a baseline system, where every
    *  shape is new and the diff would be noise. */
-  wire: WireContractDiff | null;
+  wire: OpenApiDiff | null;
   /** A destructive delta or a breaking wire change. */
   breaking: boolean;
 }
@@ -189,7 +194,7 @@ export function evolveSystem(
     const text = refusalText(r);
     destructive.set(r.module, prior ? `${prior}\n${text}` : text);
   }
-  const wire = baseSys ? diffWireSpec(buildWireSpec(baseSys), buildWireSpec(curSys)) : null;
+  const wire = baseSys ? diffSystemContracts(baseSys, curSys) : null;
   return {
     deltas,
     destructive,
@@ -198,15 +203,29 @@ export function evolveSystem(
   };
 }
 
-const BUCKET_LABEL: Record<WireContractChange["bucket"], string> = {
-  aggregates: "aggregate",
-  parts: "part",
-  valueObjects: "value object",
-  requests: "request",
-};
+/** The reference OpenAPI documents of every backend deployable, classified
+ *  change by change.  A deployable only one side has reads as every one of
+ *  its operations removed or added. */
+function diffSystemContracts(baseSys: EnrichedSystemIR, curSys: EnrichedSystemIR): OpenApiDiff {
+  const before = renderSystemOpenApi(baseSys);
+  const after = renderSystemOpenApi(curSys);
+  const slugs = [...new Set([...before.keys(), ...after.keys()])].sort();
+  const read = (text: string | undefined): OpenApiDocument => (text ? JSON.parse(text) : {});
+  const changes: OpenApiChange[] = [];
+  for (const slug of slugs) {
+    const d = diffOpenApi(read(before.get(slug)), read(after.get(slug)));
+    for (const c of d.changes) {
+      changes.push(
+        slugs.length > 1 ? { ...c, deployable: slug, detail: `${slug}: ${c.detail}` } : c,
+      );
+    }
+  }
+  return { changes, breaking: changes.some((c) => c.breaking) };
+}
 
-/** `aggregate Order` / `value object Money` — how a wire change names the
- *  shape it touches. */
-export function wireChangeEntity(c: WireContractChange): string {
-  return `${BUCKET_LABEL[c.bucket]} ${c.entity}`;
+/** `POST /api/orders` / `schema OrderResponse` — how a wire change names what
+ *  it touches, with its deployable when the system has several. */
+export function wireChangeEntity(c: OpenApiChange): string {
+  const what = /^[A-Z]+ \//.test(c.subject) ? c.subject : `schema ${c.subject}`;
+  return c.deployable ? `${c.deployable} ${what}` : what;
 }

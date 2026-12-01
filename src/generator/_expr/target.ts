@@ -273,6 +273,22 @@ export interface ExprTarget<Ctx extends ExprCtxBase> {
   list(elements: string[], e: Extract<ExprIR, { kind: "list" }>): string;
 }
 
+/**
+ * The leaves of the `ExprIR` kinds added after the target freeze
+ * (`src/util/post-freeze-constructs.ts`).  Only the live targets' tables are
+ * typed with this half (`LiveExprTarget`), so a kind added here fails to
+ * typecheck until each live target renders it, while a frozen table — typed
+ * `ExprTarget` — needs no edit.  The dispatcher reads a live leaf off a table
+ * that may be frozen; phase ⑦ refuses the kind on every frozen target, so a
+ * frozen table never reaches that arm.
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: the post-freeze leaves join here
+export interface LiveExprLeaves<_Ctx extends ExprCtxBase> {}
+
+/** A live target's expression leaves: the frozen-era contract plus every
+ *  post-freeze leaf. */
+export type LiveExprTarget<Ctx extends ExprCtxBase> = ExprTarget<Ctx> & LiveExprLeaves<Ctx>;
+
 /** Source-level type name of a variant arm's `varType` — the comparand for a
  *  native pattern (`Order o`, `%Order{}`, `case Order`).  Named carriers
  *  (entity / value object / enum) expose their declared `name`; everything else

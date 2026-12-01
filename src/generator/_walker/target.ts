@@ -2017,3 +2017,19 @@ export interface WalkerTarget {
     args: readonly string[],
   ): string | undefined;
 }
+
+/**
+ * The seams of the page constructs added after the target freeze
+ * (`src/util/post-freeze-constructs.ts`).  Only the live framework's targets
+ * are typed with this half (`LiveWalkerTarget`), so a seam added here fails
+ * to typecheck until the live target renders it, while a frozen framework's
+ * target — typed `WalkerTarget` — needs no edit.  Phase ⑦ refuses the
+ * construct on every frozen framework and design pack, so the walker never
+ * asks a frozen target for it.
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: the post-freeze seams join here
+export interface LiveWalkerSeams {}
+
+/** A live framework's walker target: the frozen-era contract plus every
+ *  post-freeze seam. */
+export type LiveWalkerTarget = WalkerTarget & LiveWalkerSeams;

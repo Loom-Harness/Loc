@@ -44,10 +44,10 @@ const SRC = `
         repository Holders for Holder { }
       }
       context B {
-        event Opened { ledger: Ledger id, code: Code }
+        event Opened { ledger: Ledger id, code: A.Code }
         aggregate Ledger persistedAs: eventLog {
-          code: Code
-          create open(code: Code) { emit Opened { ledger: id, code: code } }
+          code: A.Code
+          create open(code: A.Code) { emit Opened { ledger: id, code: code } }
           apply(e: Opened) { code := e.code }
         }
         repository Ledgers for Ledger { }
@@ -57,7 +57,7 @@ const SRC = `
           derived display: string = label
         }
         aggregate Shipper extends Party with crudish {
-          code: Code
+          code: A.Code
         }
         repository Shippers for Shipper { }
       }

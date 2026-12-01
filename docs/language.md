@@ -265,7 +265,10 @@ is no shared-library / npm-workspace shape; duplication is the
 trade-off for simplicity.
 
 Cross-context type references (`X id`, value-object usage, enum
-values) resolve across context and subdomain boundaries.  A deployable
+values) resolve across context and subdomain boundaries.  Inside a
+context they are written `Context.Name` (`customer: Customers.Customer id`);
+a bare name there names the enclosing context's declaration or a
+root-level one ([foreign names](language-reference/02-systems-and-topology.md#foreign-names)).  A deployable
 need not host the context that DECLARES a value object or enum: when a
 hosted declaration (an aggregate or part field, an operation / find /
 workflow / handler parameter, a hosted value object's or event's field,

@@ -30,7 +30,7 @@ system R {
       repository Payments for Payment { }
     }
     context Other {
-      aggregate Claim with tenantOwned, crudish { invoice: Invoice id }
+      aggregate Claim with tenantOwned, crudish { invoice: Main.Invoice id }
       repository Claims for Claim { }
     }
   }

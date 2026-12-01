@@ -83,9 +83,9 @@ describe("ddd diff — classification rules", SPAWNING, () => {
         class: "compatible",
       });
     expect(report.wireChanges).toEqual([
-      added("aggregate Order"),
-      added("request CreateOrderCommand"),
-      added("request UpdateOrderCommand"),
+      added("schema CreateOrderRequest"),
+      added("schema OrderResponse"),
+      added("schema UpdateOrderRequest"),
     ]);
     expect(report.migrations.map((m) => m.class)).toEqual(["compatible"]);
     expect(report.breaking).toBe(false);
@@ -119,8 +119,10 @@ describe("ddd diff — classification rules", SPAWNING, () => {
     );
     expect(report.wireChanges).toContainEqual(
       expect.objectContaining({
+        entity: "schema Status",
         kind: "property-type-changed",
-        field: "status",
+        from: "enum(New|Paid|Lost)",
+        to: "enum(New|Paid)",
         class: "breaking-for-clients",
       }),
     );
@@ -182,10 +184,18 @@ describe("ddd diff — classification rules", SPAWNING, () => {
         field: "quantity",
         class: "breaking-for-clients",
       });
+    // The list's `sort` key moves with the column: a client that sorted by
+    // `qty` is refused.
     expect(report.wireChanges).toEqual([
-      renamed("aggregate Order"),
-      renamed("request CreateOrderCommand"),
-      renamed("request UpdateOrderCommand"),
+      expect.objectContaining({
+        entity: "GET /api/orders",
+        kind: "parameter-type-changed",
+        field: "query:sort",
+        class: "breaking-for-clients",
+      }),
+      renamed("schema CreateOrderRequest"),
+      renamed("schema OrderResponse"),
+      renamed("schema UpdateOrderRequest"),
     ]);
     // The data side is a RENAME COLUMN, which the destructive gate passes.
     expect(report.migrations).toEqual([
@@ -195,15 +205,85 @@ describe("ddd diff — classification rules", SPAWNING, () => {
     expect(report.breakingForData).toBe(false);
   });
 
+  // An operation is part of the contract: a client calls it by method and
+  // path, so removing or renaming one breaks every client that calls it.
+  it("a removed operation breaks clients and touches no data", () => {
+    const op = (name: string) =>
+      model(`${BASE_FIELDS}  operation ${name}(to: string) { label := to }`);
+    const { status, report } = diffJson(op("relabel"), model(BASE_FIELDS));
+    expect(report.wireChanges).toEqual([
+      expect.objectContaining({
+        entity: "POST /api/orders/{}/relabel",
+        kind: "operation-removed",
+        class: "breaking-for-clients",
+      }),
+      expect.objectContaining({ entity: "schema RelabelOrderRequest", kind: "schema-removed" }),
+    ]);
+    expect(report.migrations).toEqual([]);
+    expect(status).toBe(1);
+  });
+
+  it("a renamed operation is a removal and an addition, and breaks clients", () => {
+    const op = (name: string) =>
+      model(`${BASE_FIELDS}  operation ${name}(to: string) { label := to }`);
+    const { status, report } = diffJson(op("relabel"), op("rename"));
+    expect(report.wireChanges.filter((c) => c.kind.startsWith("operation-"))).toEqual([
+      expect.objectContaining({
+        entity: "POST /api/orders/{}/relabel",
+        kind: "operation-removed",
+        class: "breaking-for-clients",
+      }),
+      expect.objectContaining({
+        entity: "POST /api/orders/{}/rename",
+        kind: "operation-added",
+        class: "compatible",
+      }),
+    ]);
+    expect(report.breakingForClients).toBe(true);
+    expect(status).toBe(1);
+  });
+
+  it("dropping crudish removes the update operation and breaks clients", () => {
+    const { report } = diffJson(
+      model(BASE_FIELDS),
+      model(BASE_FIELDS).replace(" with crudish", ""),
+    );
+    expect(report.wireChanges).toContainEqual(
+      expect.objectContaining({
+        entity: "POST /api/orders/{}/update",
+        kind: "operation-removed",
+        class: "breaking-for-clients",
+      }),
+    );
+  });
+
+  it("an added operation is compatible", () => {
+    const op = model(`${BASE_FIELDS}  operation relabel(to: string) { label := to }`);
+    const { status, report } = diffJson(model(BASE_FIELDS), op);
+    expect(report.wireChanges).toEqual([
+      expect.objectContaining({
+        entity: "POST /api/orders/{}/relabel",
+        kind: "operation-added",
+        class: "compatible",
+      }),
+      expect.objectContaining({
+        entity: "schema RelabelOrderRequest",
+        kind: "schema-added",
+        class: "compatible",
+      }),
+    ]);
+    expect(status).toBe(0);
+  });
+
   // The request contract moves on its own: an operation parameter is no
-  // column and no read-record field, so only the `requests` bucket sees it.
+  // column and no read-record field, so only the request body sees it.
   it("a dropped operation parameter breaks clients and touches no data", () => {
     const op = (params: string) =>
       model(`${BASE_FIELDS}  operation relabel(${params}) { label := to }`);
     const { status, report } = diffJson(op("to: string, reason: string"), op("to: string"));
     expect(report.wireChanges).toEqual([
       expect.objectContaining({
-        entity: "request RelabelOrderCommand",
+        entity: "schema RelabelOrderRequest",
         kind: "property-removed",
         field: "reason",
         class: "breaking-for-clients",
@@ -291,7 +371,7 @@ describe("ddd diff — baselines", SPAWNING, () => {
     const report = JSON.parse(r.stdout) as Report;
     expect(report.baseline).toEqual({ kind: "git", ref: "HEAD", path: "app.ddd" });
     expect(report.wireChanges).toContainEqual(
-      expect.objectContaining({ field: "status", class: "breaking-for-clients" }),
+      expect.objectContaining({ entity: "schema Status", class: "breaking-for-clients" }),
     );
     expect(r.status).toBe(1);
   });

@@ -682,8 +682,8 @@ export class Elaborator {
         this.index.find("event", name, from) ??
         this.index.find("payload", name, from);
       if (!decl) return Ty.unknown("unresolved-type");
-      if (isEnumDecl(decl)) return { kind: "enum", ref: decl, name };
-      if (isValueObject(decl)) return { kind: "valueobject", ref: decl, name };
+      if (isEnumDecl(decl)) return { kind: "enum", ref: decl, name: decl.name };
+      if (isValueObject(decl)) return { kind: "valueobject", ref: decl, name: decl.name };
       if (isAggregate(decl)) return Ty.record({ of: "aggregate", ref: decl });
       if (isEntityPart(decl)) return Ty.record({ of: "part", ref: decl });
       if (isEventDecl(decl)) return Ty.record({ of: "event", ref: decl });

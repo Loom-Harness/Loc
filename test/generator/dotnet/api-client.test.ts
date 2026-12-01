@@ -117,7 +117,7 @@ describe(".NET typed in-system api client", () => {
   it("coerces a C# id argument to its wire string at the call site", async () => {
     // A C# id is a `readonly record struct`, not a string — TS and Python get
     // this for free because their branded ids ARE strings.
-    const files = await emit(system("Order id"));
+    const files = await emit(system("Orders.Order id"));
     const handler = files.get("shipping_svc/Application/Workflows/FulfilHandler.cs") ?? "";
     expect(handler).toContain("ApiClients.Orders_GetOrderById(command.OrderId.ToString())");
   });

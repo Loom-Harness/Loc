@@ -69,7 +69,7 @@ import { SECURE_TRANSPORT_ENV } from "../util/security-headers.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { SOURCE_MAP_PATH } from "../util/source-map-path.js";
 import { projectPackageName } from "../util/system-namespace.js";
-import { ARTIFACT_PATHS, messageCatalogPath } from "./artifact-paths.js";
+import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-paths.js";
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderDataSourcesMd } from "./datasources.js";
 import { type DevIdpTokenSource, renderE2EFile } from "./e2e-render.js";
@@ -96,6 +96,7 @@ import {
 } from "./migration-chain.js";
 import { migrationIntents } from "./migration-diff.js";
 import { buildMigrations, type MigrationWarning } from "./migrations-builder.js";
+import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
 import { renderSmap } from "./smap.js";
 import { memorySnapshotStore } from "./snapshot.js";
@@ -377,6 +378,8 @@ function emitSystem(
   const migrations = systemMigrations(sys, loom, options);
   const frontendContract = sys.uis.length > 0 ? buildFrontendContract(loom, sys) : undefined;
 
+  // The reference wire contract of every backend deployable (`openapi.ts`).
+  for (const [slug, text] of renderSystemOpenApi(sys)) out.set(openApiPath(slug), text);
   for (const d of sys.deployables) {
     const contexts = collectContextsFor(d, modulesByName);
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);

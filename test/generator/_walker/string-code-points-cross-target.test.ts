@@ -153,7 +153,7 @@ function sourceFiles(dir: string): string[] {
 describe("frontend string ops count code points on every target", () => {
   it("every WalkerTarget in the source is held to the probe", () => {
     const declared = sourceFiles("src/generator").flatMap((f) =>
-      [...readFileSync(f, "utf8").matchAll(/export const (\w+): WalkerTarget = /g)].map(
+      [...readFileSync(f, "utf8").matchAll(/export const (\w+): (?:Live)?WalkerTarget = /g)].map(
         (m) => m[1]!,
       ),
     );

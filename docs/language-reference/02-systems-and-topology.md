@@ -53,9 +53,46 @@ subdomain Sales {
 }
 ```
 
-The split matters for the deployment layer: deployables reference **contexts** (`contexts: [Orders]`), and an `api … from Sales` derives its contract from a **subdomain**. A `context` name must be unique across the whole project; cross-context aggregate references must spell out `X id` (a bare type ref only resolves within the same context).
+The split matters for the deployment layer: deployables reference **contexts** (`contexts: [Orders]`), and an `api … from Sales` derives its contract from a **subdomain**. A `context` name must be unique across the whole project; cross-context aggregate references must spell out `X id` (a bare type ref only resolves within the same context), and a declaration of another context is named with its context ([Foreign names](#foreign-names)).
 
 No generated tab on its own — the domain inside a context is the subject of [Aggregates & domain model](03-domain-modeling.md). What this chapter shows is how that context is *shipped*.
+
+### Foreign names
+
+Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). At system level, outside every context (`tenancy by … of X`, a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
+
+```ddd
+subdomain Sales {
+  context Customers {
+    aggregate Customer with crudish { name: string }
+    event CustomerJoined { customer: Customer id }
+  }
+  context Orders {
+    aggregate Order with crudish { customer: Customers.Customer id  total: int }
+    projection OrdersWithName {
+      total: int
+      name: string
+      from Order as o
+      join Customers.Customer as c on o.customer
+      select total = o.total, name = c.name
+    }
+    workflow welcome { on(e: Customers.CustomerJoined) { } }
+  }
+}
+```
+
+The qualifier is spelling only: the generated code is the same as for the declaration's own context.
+
+```ts
+// node — d/domain/order.ts
+  private _customer: Ids.CustomerId;
+```
+
+Writing `customer: Customer id` inside `Orders` is refused:
+
+```
+error loom.foreign-name-unqualified: 'Customer' is declared in context 'Customers', not in 'Orders'. Name it 'Customers.Customer'.
+```
 
 ## `deployable`
 

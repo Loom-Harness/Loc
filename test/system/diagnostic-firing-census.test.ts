@@ -2042,6 +2042,14 @@ system P {
       operation touch() { for n in notes { code := n } }
     }
     repository Orders for Order`),
+  // Inside a context, another context's declaration named bare (row 510).
+  "loom.foreign-name-unqualified": `
+system P {
+  subdomain D {
+    context Customers { aggregate Customer with crudish { name: string } }
+    context Orders { aggregate Order with crudish { customer: Customer id } }
+  }
+}`,
   "loom.frontend-contexts-ignored": topology(
     "deployable web { platform: web targets: api contexts: [Orders] port: 3001 }",
   ),
@@ -3331,6 +3339,16 @@ system NoStart {
       on(e: OrderPlaced) { placedAt := e.at }
     }
   } }
+}`,
+  // A projection joining a context of another subdomain (row 504).
+  "loom.projection-foreign-source": `
+system P {
+  subdomain A { context Customers { aggregate Customer with crudish { name: string } } }
+  subdomain B {
+    context Reports {
+      projection Names { n: int  from Customers.Customer as c  select n = count() }
+    }
+  }
 }`,
   // A fold assigning its own key: the row is created with the routing key.
   "loom.projection-key-assign": `
@@ -5634,6 +5652,10 @@ const LATENT_GATES: ReadonlyArray<{
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const DRIVEN_ELSEWHERE: Record<string, string> = {
+  // The frozen-target refusal fires only for a construct added after the
+  // freeze; none has been added yet, so the pointed-at file drives it with a
+  // stand-in construct on every frozen platform, framework and design pack.
+  "loom.target-frozen-unsupported": "test/system/frozen-target-refusal.test.ts",
   // `loom_diff`'s refusals: they judge the diff's INPUTS (a previous model
   // that does not load, a `migrations/` directory that does not read), which
   // `validate()` of one source never sees.  The pointed-at file drives both

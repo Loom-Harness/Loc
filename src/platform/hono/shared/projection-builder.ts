@@ -38,6 +38,7 @@ import {
   inboxClaimSql,
   inboxPurgeSql,
 } from "../../../ir/plan/index.js";
+import { projectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { isFlattenedValueObject, voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type {
   EnrichedBoundedContextIR,
@@ -54,7 +55,13 @@ import {
   orderValueObjectsByDependency,
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
-import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import {
+  reasonPhrase,
+  wireCode,
+  wireFixedDetail,
+  wireStatus,
+  wireTitle,
+} from "../../../ir/util/wire-policy.js";
 import {
   EVENT_ID_KEY,
   OUTBOX_PURGE_INTERVAL_SECONDS,
@@ -806,15 +813,15 @@ function emitProjectionRoutes(
   for (const p of projections) {
     const T = N.type(p.name);
     const slug = snake(p.name);
-    const gated = ladderPredicates(projectionLadder(p)).length > 0;
+    const statuses = projectionRouteStatuses(p, ctx);
+    const gated = statuses.list.length > 0;
     // A row needs the wire step (`<p>Wire`) when it carries a `datetime` (a JS
     // `Date` canonicalised on the way out), a flattened value object, or a
     // scoped fold's tenant columns; otherwise the rows go out as they are.
     const instants = rawInstantFields(p.wireShape);
     const nest = needsWireProjection(p.wireShape, ctx) || foldTenancyFor(p) !== undefined;
-    const forbiddenResponse = `        ${forbiddenStatus}: { description: ${JSON.stringify(
-      wireTitle("forbidden", ctx.structuralErrorStatuses),
-    )}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
+    const problemLine = (status: number): string =>
+      `        ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
     // List.
     out.push(`  app.openapi(`);
     out.push(`    createRoute({`);
@@ -829,7 +836,7 @@ function emitProjectionRoutes(
       out.push(
         `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.listResponse(p.name)} } } },`,
       );
-      out.push(forbiddenResponse);
+      out.push(...statuses.list.map(problemLine));
       out.push(`      },`);
     } else {
       out.push(
@@ -862,12 +869,7 @@ function emitProjectionRoutes(
     out.push(
       `        200: { description: "OK", content: { "application/json": { schema: ${T}Response } } },`,
     );
-    if (gated) out.push(forbiddenResponse);
-    out.push(
-      `        ${notFoundStatus}: { description: ${JSON.stringify(
-        wireTitle("not-found", ctx.structuralErrorStatuses),
-      )}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`,
-    );
+    out.push(...statuses.byKey.map(problemLine));
     out.push(`      },`);
     out.push(`    }),`);
     out.push(`    async (httpCtx) => {`);

@@ -41,7 +41,7 @@ system VoCrossContext {
     context Billing {
       aggregate Receipt with crudish {
         reference: string
-        shipTo: Addr
+        shipTo: Directory.Addr
       }
       repository Receipts for Receipt { }
     }
