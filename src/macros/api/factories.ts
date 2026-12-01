@@ -919,11 +919,12 @@ export function cloneTypeHead(t: TypeRef | TypeAtom): TypeRef {
   return carryTarget(namedType((b as NamedType).target.$refText, opts), b as NamedType);
 }
 
-/** A cloned type keeps the declaration its source names: `Customers.Customer`
- *  is resolved where it was written, not re-read by name from the clone's
- *  position. */
+/** A cloned `Context.Name` type keeps the declaration its source names: the
+ *  qualifier resolves where it was written, not from the clone's position.  A
+ *  bare name is re-read by name from the clone, as every synthesised reference
+ *  is. */
 export function carryTarget(clone: TypeRef, source: IdType | NamedType): TypeRef {
-  const target = source.target.ref;
+  const target = source.target.$refText.includes(".") ? source.target.ref : undefined;
   if (target)
     (clone.base as IdType | NamedType).target = {
       $refText: source.target.$refText,
