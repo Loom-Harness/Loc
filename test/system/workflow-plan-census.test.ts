@@ -368,7 +368,10 @@ const HANDLER_READERS: readonly string[] = [
 
 /** Each backend's reaction emitter: it opens the reaction's transaction at
  *  `bodyIsolation({ kind: "reaction", … }).level`. */
-const REACTION_LEVEL_READERS: readonly string[] = ["src/platform/hono/shared/workflow-builder.ts"];
+const REACTION_LEVEL_READERS: readonly string[] = [
+  "src/platform/hono/shared/workflow-builder.ts",
+  "src/generator/python/dispatch-builder.ts",
+];
 
 /** Each backend's hand-written (`extern`) handler emitter: it reads the plan's
  *  `handlerHatch(h, ctx)` and renders the wrapper from it. */
