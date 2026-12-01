@@ -1727,10 +1727,27 @@ ${doBody}
     end`;
 }
 
+/** A reaction's isolation pin: `pre` runs before the reaction's
+ *  `Repo.transaction`, `stmt` is the first statement inside it.  A reaction that
+ *  a reactor chains into runs inside the chaining reaction's open transaction,
+ *  where Postgres refuses a level change after the first query, so the pin only
+ *  applies to a reaction that opens its own transaction. */
+export interface ReactionPin {
+  pre: string;
+  stmt: string;
+}
+
+export function reactionPin(appModule: string, level: IsolationLevel): ReactionPin {
+  return {
+    pre: `outermost? = not ${appModule}.Repo.in_transaction?()`,
+    stmt: `if outermost?, do: ${appModule}.Repo.query!("SET TRANSACTION ISOLATION LEVEL ${elixirIsolationSql(level)}")`,
+  };
+}
+
 /** SQL-92 isolation-level name for a DSL level — Ecto has no `isolation_level:`
  *  option, so the level is set with `SET TRANSACTION ISOLATION LEVEL <NAME>`
  *  as the first statement inside the `Repo.transaction/1` fn. */
-function elixirIsolationSql(level: IsolationLevel): string {
+export function elixirIsolationSql(level: IsolationLevel): string {
   switch (level) {
     case "readUncommitted":
       return "READ UNCOMMITTED";

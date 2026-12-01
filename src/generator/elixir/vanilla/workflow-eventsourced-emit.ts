@@ -48,6 +48,7 @@ import { stateDefault } from "../state-default.js";
 import { exLogInstantType } from "./codec-spelling-ex.js";
 import { foldStmtsUseParam, renderFoldStatement } from "./fold-stmt-emit.js";
 import { withRecordsAlias } from "./records-emit.js";
+import type { ReactionPin } from "./workflow-execution-emit.js";
 import type { SentRecordResolver } from "./workflow-steps.js";
 
 const N = DOMAIN_NAMES.elixir;
@@ -374,6 +375,8 @@ export function renderEsWorkflowHandler(
   consumerKey?: string,
   /** The request each workflow `send` constructs. */
   records?: SentRecordResolver,
+  /** Pins the reaction's isolation level; first statement of its transaction. */
+  pin?: ReactionPin,
 ): { content: string; regions: { text: string; origin: OriginRef | undefined }[] } {
   const wf = sub.workflow;
   // contextModule is `<appModule>.<Context>`; strip the context segment for the
@@ -492,9 +495,9 @@ ${requireLogger}  def handle(%${channels?.foreignEventModules.get(sub.event) ?? 
     # § Reactor failures): a throw part-way rolls back every append and write
     # before it; its events re-publish only once it committed.
     ${appModule}.RequestContext.with_child_frame(fn ->
-${renderCtx.reactorPrincipal ? `    current_user = ${appModule}Web.Auth.system_principal()\n\n` : ""}    ${appModule}.PostCommit.transaction(fn ->
+${renderCtx.reactorPrincipal ? `    current_user = ${appModule}Web.Auth.system_principal()\n\n` : ""}${pin ? `    ${pin.pre}\n` : ""}    ${appModule}.PostCommit.transaction(fn ->
     ${appModule}.Repo.transaction(fn ->
-${consumerKey !== undefined ? elixirClaimWrap(appModule, consumerKey, inner) : inner}
+${pin ? `      ${pin.stmt}\n\n` : ""}${consumerKey !== undefined ? elixirClaimWrap(appModule, consumerKey, inner) : inner}
     end)
     end)
     end)
