@@ -347,6 +347,26 @@ Enum.member?(current_user.permissions, "support.ticketsReassign") or
 
 `loom.permission-implies-self` rejects `a implies a`; `loom.permission-implies-unknown` rejects a target no `permissions { … }` block in the subdomain declares. A mutual cycle (`a implies b`, `b implies a`) is allowed — the closure computation is cycle-safe.
 
+### Another subdomain's permission — `Sub.permissions.x`
+
+Inside its own subdomain a permission is `permissions.x`; from a context of another subdomain it is written with that subdomain, `Ops.permissions.seePII`. It works wherever `permissions.x` does — a `requires` gate, a `mask unless`, a `policy` rule — and expands over the same `implies` closure. The segment after the head decides what is named: `Ops.X` is a declaration, `Ops.permissions.x` a permission, which is why a context may not be named `permissions`.
+
+```ddd
+subdomain Ops { permissions { admin implies [seePII, cancel]  seePII  cancel } }
+subdomain Sales {
+  context Customers {
+    aggregate Customer with crudish {
+      email: string mask unless currentUser.permissions.contains(Ops.permissions.seePII)
+      operation close() requires currentUser.permissions.contains(Ops.permissions.cancel) { … }
+    }
+  }
+}
+```
+```ts
+// node — d/http/customer.routes.ts
+if (!(((currentUser.permissions).includes("ops.cancel") || (currentUser.permissions).includes("ops.admin")))) throw new ForbiddenError(…);
+```
+
 > The expansion is a flat `||` chain spliced into the surrounding expression, so an implied `contains(...)` inside a larger `&&` reads with `&&`'s tighter binding. Parenthesise the gate yourself when the surrounding operator matters.
 
 `.contains(x)` is an ordinary collection op (joining `count`/`sum`/`all`/`any`/`where`/`first`/`firstOrNull`) admissible on **any** array — it renders as the host's idiomatic membership test (`.includes` / `.Contains` / `in` / `Enum.member?`).

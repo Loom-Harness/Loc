@@ -1699,6 +1699,20 @@ export class Elaborator {
               : Ty.unknown("no-rule");
       return { t, consumed: hook + 1 };
     }
+    // `Sales.permissions.x` — another subdomain's permission (row 373).
+    if (!ms.call && ms.member === "permissions" && !scope.lookup(name)) {
+      const next = e.suffixes[1];
+      const sys = AstUtils.getContainerOfType(node, isSystem);
+      if (
+        next &&
+        isMemberSuffix(next) &&
+        !next.call &&
+        sys?.members.some((m) => m.$type === "Subdomain" && (m as { name?: string }).name === name)
+      ) {
+        this.types.set(ms, Ty.unknown("not-a-value"));
+        return { t: Ty.prim("string"), consumed: 2 };
+      }
+    }
     if (name === "permissions" && !ms.call && !scope.lookup("permissions")) {
       const perms = this.permissionsVisible(node);
       if (perms) return { t: Ty.prim("string"), consumed: 1 };
