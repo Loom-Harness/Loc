@@ -10,9 +10,7 @@ const finalize = (path: string, content: string): string =>
  * TypeScript module finalized as it is written — its `ref()` markers spelled
  * and the imports they need derived (`src/generator/_imports/ts.ts`).  The
  * path a module is written under is the base of its project-relative
- * specifiers, so a caller that relocates a module finalizes it first under
- * its byLayer path (`finalizeTsModule`) and the layout pass fixes the
- * specifiers up.  Readers that need the final text read it back with `get`.
+ * specifiers.  Readers that need the final text read it back with `get`.
  */
 export class TsOutputMap extends EmissionSink {
   override set(path: string, content: string): this {
