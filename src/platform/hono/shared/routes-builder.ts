@@ -3392,7 +3392,7 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
  *  leaf through the money codec, an instant leaf through the canonical instant
  *  spelling, a value object rebuilt as its own fields with those positions
  *  encoded in turn. */
-function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
+export function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
   const access = `${recv}.${k.key}`;
   const wire =
     k.kind === "vo"
@@ -3405,7 +3405,7 @@ function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
 
 /** True when `k` is, or holds, a money or instant position — a value whose
  *  JS serialization is not its wire spelling. */
-function tsNeedsEncode(k: UnionMoneyKey): boolean {
+export function tsNeedsEncode(k: UnionMoneyKey): boolean {
   if (k.kind === "money" || k.kind === "instant") return true;
   return k.fields.some((f) => f.money !== undefined && tsNeedsEncode(f.money));
 }

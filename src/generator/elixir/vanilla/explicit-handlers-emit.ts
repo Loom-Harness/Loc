@@ -464,7 +464,17 @@ function renderHandlerModule(
         taggedSubjects: opResultNames(h.statements),
       })
     : undefined;
-  const resultExpr = h.returnValue ? renderExpr(h.returnValue, renderCtx) : ":ok";
+  const rendered = h.returnValue ? renderExpr(h.returnValue, renderCtx) : ":ok";
+  // An aggregate the body saved is read back before it is answered: the save
+  // moved its row version, which the bound handle does not carry.
+  const returned = h.returnType;
+  const resultExpr =
+    h.returnValue &&
+    h.savesAtExit.length > 0 &&
+    returned?.kind === "entity" &&
+    returned.declKind === "aggregate"
+      ? `(case ${contextModuleFq}.get_${N.stem(returned.name)}(${rendered}.id) do {:ok, row} -> row end)`
+      : rendered;
   const absentIs404 = routedAbsenceAnswers404(h, ctx);
   const assembled = assembleHandlerBody(lines, resultExpr, absentIs404, outcome);
   // A body with no with-chain, no absence answer and no expected failure only
@@ -1006,11 +1016,17 @@ export function emitExplicitRoutesController(
   // Set when a route reads the client's `If-Match` (the controller then carries
   // the header parser and the 409 arm naming the row).
   let readsIfMatchRoute = false;
+  // A handler routed at several paths gets one action per route (`settle_order`,
+  // `settle_order_2`), so each route documents and answers as its own action.
+  const routedHandlers = new Map<string, number>();
   for (const r of routes) {
     const resolved = resolveRoute(r, byName);
     if (!resolved) continue;
     const { ctx, handler } = resolved;
-    const action = N.stem(handler.name);
+    const base = N.stem(handler.name);
+    const seen = (routedHandlers.get(base) ?? 0) + 1;
+    routedHandlers.set(base, seen);
+    const action = seen === 1 ? base : `${base}_${seen}`;
     const queryParams = routeQueryParams(r, handler, ctx);
     checkedParams.push(...queryParams.map((param) => ({ param, ctx })));
     // paged-run queryHandler: call the aggregate context's synthesized paged FIND

@@ -1640,7 +1640,7 @@ function _findRoute(
  *  result is a `dict[str, object]`, so a top-level read is cast to the type it
  *  holds for `mypy --strict`; a value object is rebuilt as its wire dict, every
  *  declared field present and each money position encoded in turn. */
-function pyMoneyValue(k: UnionMoneyKey, access: string, fromDict: boolean): string {
+export function pyMoneyValue(k: UnionMoneyKey, access: string, fromDict: boolean): string {
   let wire: string;
   if (k.kind === "money") {
     const typed = fromDict ? `${PY.cast}(${PY.Decimal}, ${access})` : access;

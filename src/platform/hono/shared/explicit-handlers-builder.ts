@@ -79,6 +79,7 @@ import { projectionWireName } from "./projection-builder.js";
 // body cast is deliberately loose and a typed schema would reject it.
 // ---------------------------------------------------------------------------
 
+import { claimsDerivedSlot } from "../../../generator/_api/explicit-route-mount.js";
 import { hasDomainFloorAnswer } from "../../../generator/_i18n/domain-floor.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
@@ -87,6 +88,7 @@ import {
   opUnionResponses,
   type UnionMemberField,
   unionMemberObjects,
+  unionMoneyArms,
 } from "../../../generator/_payload/union-wire.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
 import { camelId, DOMAIN_NAMES, opHandler } from "../../../generator/_symbols/plan.js";
@@ -150,6 +152,8 @@ import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
   QUERY_BOOL,
+  tsMoneyEntry,
+  tsNeedsEncode,
   txWrapperCall,
   wireToDomainExpr,
   zodFor,
@@ -231,6 +235,42 @@ export function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
     if (e) return `z.enum([${e.values.map((v) => JSON.stringify(v)).join(", ")}])`;
   }
   return "z.string()";
+}
+
+/** The wire schema and TypeScript type of a handler result whose wire value is
+ *  its in-memory value: a plain scalar, or a payload record of plain scalars
+ *  (`CanResult { allowed }`).  Money and datetime encode on the wire, so they
+ *  are not plain.  Undefined for any other result. */
+function scalarWire(
+  t: TypeIR | undefined,
+  ctx: EnrichedBoundedContextIR,
+): { schema: string; ts: string } | undefined {
+  if (t?.kind === "primitive") {
+    switch (t.name) {
+      case "string":
+      case "guid":
+        return { schema: zodForResponse(t, false), ts: "string" };
+      case "int":
+      case "long":
+        return { schema: zodForResponse(t, false), ts: "number" };
+      case "bool":
+        return { schema: zodForResponse(t, false), ts: "boolean" };
+      default:
+        return undefined;
+    }
+  }
+  if (t?.kind !== "entity" || t.declKind !== "payload") return undefined;
+  const rec = ctx.payloads.find((p) => p.name === t.name && !p.variants);
+  if (!rec || rec.fields.length === 0) return undefined;
+  const fields = rec.fields.map((f) => ({
+    name: f.name,
+    wire: f.optional ? undefined : scalarWire(f.type, ctx),
+  }));
+  if (fields.some((f) => !f.wire)) return undefined;
+  return {
+    schema: `z.object({ ${fields.map((f) => `${f.name}: ${f.wire!.schema}`).join(", ")} })`,
+    ts: `{ ${fields.map((f) => `${f.name}: ${f.wire!.ts}`).join("; ")} }`,
+  };
 }
 
 /** The aggregate a handler's return resolves to (for the `repo.toWire(...)`
@@ -500,6 +540,13 @@ function emitRouteHandler(
   // the `repo.toWire(...) as z.infer<typeof <Agg>Response>` body then agrees with
   // the schema under strict tsc (the scaffolded aggregate GET route's contract).
   const typedResponseName = hasReturn && ret && !ret.isCollection ? ret.respName : undefined;
+  // A plain scalar answer declares its own wire schema when the route takes
+  // over a slot of the derived surface, so its 200 reads as the derived route's
+  // does; any other route keeps the loose body.
+  const scalar =
+    hasReturn && !h.extern && claimsDerivedSlot(route, [ctx])
+      ? scalarWire(h.returnType, ctx)
+      : undefined;
   let out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -524,6 +571,19 @@ function emitRouteHandler(
   if (bodySlots.length > 0) {
     const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} })`;
     reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
+  }
+  // A parameterless command that takes over a slot of the derived surface
+  // answers its media-type contract: an optional JSON body, and a foreign
+  // Content-Type refused with the declared 415.
+  const bodylessCommand =
+    !h.extern &&
+    bodySlots.length === 0 &&
+    route.method.toUpperCase() === "POST" &&
+    claimsDerivedSlot(route, [ctx]);
+  if (bodylessCommand) {
+    reqParts.push(
+      `body: { content: { "application/json": { schema: z.object({}) } }, required: false }`,
+    );
   }
   if (reqParts.length > 0) {
     out.push(`    request: { ${reqParts.join(", ")} },`);
@@ -550,14 +610,24 @@ function emitRouteHandler(
     );
   } else if (success.body === "value") {
     out.push(
-      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${typedResponseName ?? "z.unknown()"} } } },`,
+      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${typedResponseName ?? scalar?.schema ?? "z.unknown()"} } } },`,
     );
   } else {
     out.push(
       `      ${success.status}: { description: "${success.status === 201 ? "Created" : "No content"}" },`,
     );
   }
-  out.push(...routedProblemResponseLines(route, h, ctx));
+  const problems = routedProblemResponseLines(route, h, ctx);
+  const unsupported = wireStatus("unsupported-media-type");
+  if (bodylessCommand && !problems.some((l) => l.trim().startsWith(`${unsupported}:`))) {
+    const at = problems.findIndex((l) => Number(l.trim().split(":")[0]) > unsupported);
+    problems.splice(
+      at < 0 ? problems.length : at,
+      0,
+      `      ${unsupported}: { description: ${JSON.stringify(reasonPhrase(unsupported))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
+    );
+  }
+  out.push(...problems);
   out.push(`    },`);
   if (split) {
     // A status an error arm answers is declared once, with the arm's problem body.
@@ -582,6 +652,8 @@ function emitRouteHandler(
     // A foreign Content-Type SKIPS hono's zod body validator (schemathesis F1).
     out.push(`    requireJsonContentType(httpCtx);`);
     out.push(`    const body = httpCtx.req.valid("json");`);
+  } else if (bodylessCommand) {
+    out.push(`    requireJsonContentType(httpCtx);`);
   }
   // Bind each handler param to a local (path/body scalar → one wire-coerced
   // local; record → an object literal of wire-coerced fields), so every param
@@ -720,14 +792,10 @@ function emitRouteHandler(
       const userArg = usesUser
         ? `, (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser")`
         : "";
-      const successName =
-        h.returnType?.kind === "union"
-          ? opUnionResponses(h.returnType.variants, ctx).successName
-          : "";
       out.push(
         `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${routeCc ? ", __cc" : ""});`,
         ...entryErrorAnswer(er, ctx, "    ", "handlerResult"),
-        `    return httpCtx.json(handlerResult as unknown as z.infer<typeof ${successName}>, 200);`,
+        ...entrySuccessAnswer(h, ctx),
       );
     } else {
       out.push(...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "route", cc));
@@ -840,7 +908,7 @@ function emitRouteHandler(
           : typedResponseName
             ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
             : `${wireRespH(retMasked, retRepoVar!, projected)}`
-        : `${retExpr} as unknown`;
+        : `${retExpr} as ${scalar?.ts ?? "unknown"}`;
     if (!inTx) out.push(...dispatchEmits);
     out.push(
       success.body === "id-object"
@@ -881,7 +949,7 @@ function emitRouteHandler(
       head.push(
         success.body === "id-object"
           ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-          : `    return httpCtx.json(__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : "unknown"}, ${success.status});`,
+          : `    return httpCtx.json(__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? "unknown")}, ${success.status});`,
       );
     } else {
       head.push(`    await ${call};`);
@@ -1098,8 +1166,27 @@ function entryHandlerBody(
   out.push(...entryErrorAnswer(er, ctx, "    ", "handlerResult"));
   out.push(`    await __deferred.flush();`);
   if (hasEmit) out.push(`    for (const ev of workflowEvents) await events.dispatch(ev);`);
-  const successName =
-    h.returnType?.kind === "union" ? opUnionResponses(h.returnType.variants, ctx).successName : "";
+  out.push(...entrySuccessAnswer(h, ctx));
+  return out;
+}
+
+/** The 200 answer of an expected-failure handler, from `handlerResult`: a
+ *  success arm holding a `money` or `datetime` position is re-encoded to its
+ *  wire spelling first, as an operation route's union answer does. */
+function entrySuccessAnswer(h: Handler, ctx: EnrichedBoundedContextIR): string[] {
+  const t = h.returnType;
+  if (t?.kind !== "union") return [];
+  const successName = opUnionResponses(t.variants, ctx).successName;
+  const out: string[] = [];
+  for (const arm of unionMoneyArms(t.variants, ctx)) {
+    const keys = arm.keys.filter(tsNeedsEncode);
+    if (keys.length === 0) continue;
+    out.push(`    if (handlerResult.type === ${JSON.stringify(arm.tag)}) {`);
+    out.push(
+      `      return httpCtx.json({ ...handlerResult, ${keys.map((k) => tsMoneyEntry(k, "handlerResult")).join(", ")} } as unknown as z.infer<typeof ${successName}>, 200);`,
+    );
+    out.push(`    }`);
+  }
   out.push(
     `    return httpCtx.json(handlerResult as unknown as z.infer<typeof ${successName}>, 200);`,
   );
@@ -1199,6 +1286,13 @@ export function buildExplicitRoutesFile(
       const split = opUnionResponses(h.returnType.variants, ctx);
       const fieldZod = (f: UnionMemberField): string =>
         f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
+      // The success arms' and error arms' own field types need their value-object
+      // and enum schemas declared here too.
+      for (const m of split.success) {
+        if (m.shape === "record") for (const f of m.fields) bodySchemaSeeds.push(f.type);
+        else if (m.shape === "scalar") bodySchemaSeeds.push(m.type);
+      }
+      for (const arm of split.errors) for (const f of arm.fields) bodySchemaSeeds.push(f.type);
       if (!unionSeen.has(split.successName)) {
         unionSeen.add(split.successName);
         const members = unionMemberObjects(split.success, fieldZod, zodForResponseInner);

@@ -979,7 +979,7 @@ function javaDispatchFiles(
   }
   if (entries.length === 0) return [];
   const imports = [...imported].sort();
-  const request = javaRequestInterface(ctx.name);
+  const request = javaRequestInterface(ctx);
   const records = entries.map(({ h, rec }) => ({
     name: `${rec.name}.java`,
     content: lines(
@@ -1108,9 +1108,23 @@ function javaDispatchFiles(
 }
 
 /** `<Ctx>Request`, the sealed interface every request record of a context
- *  implements: a `switch` over it is exhaustive or it does not compile. */
-function javaRequestInterface(context: string): string {
-  return `${DOMAIN_NAMES.java.type(context)}Request`;
+ *  implements: a `switch` over it is exhaustive or it does not compile.  A
+ *  workflow or value object whose own `<Name>Request` record shares the spelling
+ *  (compared case-insensitively, as a build on a case-insensitive filesystem
+ *  does) takes the name, and the interface becomes `<Ctx>DispatchRequest`. */
+function javaRequestInterface(
+  ctx: Pick<EnrichedBoundedContextIR, "name" | "workflows" | "valueObjects">,
+): string {
+  const base = `${DOMAIN_NAMES.java.type(ctx.name)}Request`;
+  const taken = new Set(
+    [
+      ...ctx.workflows.map((w) => `${DOMAIN_NAMES.java.type(w.name)}Request`),
+      ...ctx.valueObjects.map((v) => `${v.name}Request`),
+    ].map((n) => n.toLowerCase()),
+  );
+  return taken.has(base.toLowerCase())
+    ? `${DOMAIN_NAMES.java.type(ctx.name)}DispatchRequest`
+    : base;
 }
 
 /** `<Ctx>Bus`, the typed bus over `<Ctx>Dispatch`. */
