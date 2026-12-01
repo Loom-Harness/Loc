@@ -855,7 +855,12 @@ function emitQueryProjectionRoute(
     const join = joins[i];
     const repoVar = `${N.stem(aux.aggName)}Repo`;
     out.push(`    const ${repoVar} = new ${aux.aggName}Repository(db, events);`);
-    const idsSource = idsSourceForAux(aux, pathToMap);
+    // An optional join reference (`join V as v on o.vault`, `vault: V id?`)
+    // is absent on some rows; only present ids are loaded.
+    const optionalRef = join?.idRef.kind === "member" && join.idRef.memberType.kind === "optional";
+    const idsSource = optionalRef
+      ? `${idsSourceForAux(aux, pathToMap)}.filter((x) => x != null)`
+      : idsSourceForAux(aux, pathToMap);
     const load = `(await ${repoVar}.findManyByIds(${idsSource})).map((a) => [a.id as string, a])`;
     // The joined producer's read gate: a refused caller loads none of its rows,
     // so every field read through the join is empty.
