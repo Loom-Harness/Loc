@@ -111,7 +111,6 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../../ir/types/wire-types.js";
 import {
-  aggregatesCanTripDanglingReference,
   aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
@@ -145,6 +144,7 @@ import { workflowEmits } from "../../../ir/util/walk.js";
 import { writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import { plural, snake } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
+import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import {
   emitWireSchema,
   QUERY_BOOL,
@@ -1329,7 +1329,7 @@ export function buildExplicitRoutesFile(
   // PG foreign_key_violation — a write named a reference that does not resolve
   // (a missing row, or one outside the row's tenant: ref-admission).  Answered
   // as the aggregate router answers it: the domain floor, dangling-reference.
-  if (aggregatesCanTripDanglingReference(exAggregates)) {
+  if (writesCanTripDanglingReference(exAggregates)) {
     body.push(
       `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)})) return problem(${exDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", structuralMap))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
     );

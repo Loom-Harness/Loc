@@ -135,7 +135,6 @@ import {
   type WirePrimitive,
   wireTypeInfo,
 } from "../../../ir/types/wire-types.js";
-import { aggregateCanTripDanglingReference } from "../../../ir/util/aggregate-flags.js";
 import {
   type ApiOperationIR,
   apiStatusContext,
@@ -193,6 +192,7 @@ import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
+import { writesCanTripDanglingReference } from "./dangling-reference.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -1639,7 +1639,7 @@ export function buildRoutesFile(
   // wrong because the row is missing.  Gated on this aggregate carrying a
   // cross-aggregate `X id` (its own or a contained part's), so a
   // reference-free aggregate's router emits byte-identically.
-  if (aggregateCanTripDanglingReference(agg, new Set(ctx.aggregates.map((a) => a.name)))) {
+  if (writesCanTripDanglingReference(ctx.aggregates, [agg])) {
     // drizzle-orm wraps the driver error (DrizzleQueryError), so the pg SQLSTATE
     // rides `err.cause.code`, not `err.code`; read both, exactly as the local
     // delete-path arm and the 23505 arm below do.

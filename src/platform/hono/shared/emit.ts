@@ -2,6 +2,7 @@ import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
 import {
@@ -13,6 +14,7 @@ import {
   QUERY_PARAM_MISMATCH_MESSAGES,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { migratesAtBoot } from "../../../ir/util/databases.js";
 import { hatchStub } from "../../../util/hatch.js";
@@ -131,6 +133,7 @@ import {
   contextUsesMoney,
   type DataSourceIR,
   type DeployableIR,
+  type EnrichedAggregateIR,
   type EnrichedBoundedContextIR,
   type EventIR,
   isMaterializedProjection,
@@ -1458,6 +1461,20 @@ export function generateTypeScriptForContexts(
   // Aggregates whose drizzle repository (or polymorphic base reader) calls a
   // generated scope helper — pooled into `db/read-scopes.ts` below.
   const scopeSpecs: ReadScopeSpec[] = [];
+  // The references into another hosted context a save checks: the producer's
+  // context shares the writer's storage here (`foreignReferences`).
+  const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+  const foreignProbesFor = (
+    agg: EnrichedAggregateIR,
+    ctx: EnrichedBoundedContextIR,
+  ): ForeignProbe[] =>
+    foreignReferences(agg, ctx, sysContexts, { sys: system.sys, dep: system.deployable })
+      .filter((ref) => ref.reach === "checked")
+      .flatMap((ref) => {
+        const producer = contexts.find((c) => c.name === ref.context);
+        const target = producer?.aggregates.find((a) => a.name === ref.target);
+        return producer && target ? [{ ref, target, producer }] : [];
+      });
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
@@ -1513,14 +1530,14 @@ export function generateTypeScriptForContexts(
             ? renderMikroDocumentRepository(agg, repo, ctx)
             : shape === "embedded"
               ? renderMikroEmbeddedRepository(agg, repo, ctx)
-              : renderMikroRepository(agg, repo, ctx)
+              : renderMikroRepository(agg, repo, ctx, foreignProbesFor(agg, ctx))
         : agg.persistedAs === "eventLog"
           ? buildEventSourcedRepositoryFile(agg, repo, ctx, emitTrace)
           : shape === "document"
             ? buildDocumentRepositoryFile(agg, repo, ctx, emitTrace)
             : shape === "embedded"
               ? buildEmbeddedRepositoryFile(agg, repo, ctx, emitTrace)
-              : buildRepositoryFile(agg, repo, ctx, emitTrace);
+              : buildRepositoryFile(agg, repo, ctx, emitTrace, foreignProbesFor(agg, ctx));
       place("drizzle-repository", agg.name, repoContent, repo?.origin ?? agg.origin, construct);
       // Relational / embedded reads are SQL over the aggregate's table, so they scope
       // through the generated helper; a document or event-sourced read evaluates

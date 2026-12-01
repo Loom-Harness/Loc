@@ -9,9 +9,10 @@
 //
 // `OrderCard` joins both.  A caller the producer's gate refuses gets the order
 // rows with every field read through that join empty; a caller the mask
-// refuses gets `null` for the masked field, wherever the select reads it; a
-// row of another tenant joins as absent.  `VaultCount` reads `Vault` as its
-// `from` source: a refused caller counts none of its rows.
+// refuses gets `null` for the masked field, wherever the select reads it.
+// `VaultCount` reads `Vault` as its `from` source: a refused caller counts
+// none of its rows.  Another tenant's row never joins: the save naming it is
+// refused (the foreign-id check, `foreign-id-check`).
 system SiblingReadPolicy {
   user { id: string  tenantId: string  role: string }
 
@@ -97,7 +98,7 @@ system SiblingReadPolicy {
   }
 
   test e2e "a sibling read applies the producer's gate, row scope and masks" against d {
-    // Another tenant's customer, which acme's orders must not read.
+    // Another tenant's customer, which acme's orders may not name.
     as { id: "gina", tenantId: "globex", role: "manager" }
     let gamma = api.customers.create({ name: "Gamma", email: "g@globex.test" })
 
@@ -105,27 +106,22 @@ system SiblingReadPolicy {
     let ada = api.customers.create({ name: "Ada", email: "ada@acme.test" })
     let safe = api.vaults.create({ code: "V-1" })
     let lampOrder = api.orders.create({ item: "lamp", customer: ada.id, vault: safe.id })
-    api.orders.create({ item: "desk", customer: gamma.id })
+    expect(api.orders.create({ item: "desk", customer: gamma.id })).toThrow(422)
     // The producer's own reads, as the manager sees them.
     expect(api.customers.getById(ada).email).toBe("ada@acme.test")
     expect(api.customers.all({ sort: "name", dir: "asc" }).total).toBe(1)
     expect(api.vaults.all().total).toBe(1)
     expect(api.orders.getById(lampOrder).item).toBe("lamp")
-    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(2)
+    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
 
     // The manager passes the vault's gate and the email's mask.
     let seen = api.orderCard.list()
-    expect(seen.count()).toBe(2)
+    expect(seen.count()).toBe(1)
     let lamp = seen.where(r => r.item == "lamp").first()
     expect(lamp.customerName).toBe("Ada")
     expect(lamp.customerEmail).toBe("ada@acme.test")
     expect(lamp.emailLength).toBe(13)
     expect(lamp.vaultCode).toBe("V-1")
-    // Another tenant's customer is outside the producer's tenant floor: the
-    // order row stays, its joined fields are absent.
-    let desk = seen.where(r => r.item == "desk").first()
-    expect(desk.customerName).toBe(null)
-    expect(desk.customerEmail).toBe(null)
     expect(api.vaultCount.list().n).toBe(1)
 
     // A clerk of the same tenant: the producer's mask hides `email` at the
@@ -135,7 +131,7 @@ system SiblingReadPolicy {
     expect(api.vaults.getById(safe)).toThrow(403)
     expect(api.customers.getById(ada).email).toBe(null)
     let hidden = api.orderCard.list()
-    expect(hidden.count()).toBe(2)
+    expect(hidden.count()).toBe(1)
     let lamp2 = hidden.where(r => r.item == "lamp").first()
     expect(lamp2.customerName).toBe("Ada")
     expect(lamp2.customerEmail).toBe(null)
