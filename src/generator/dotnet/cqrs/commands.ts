@@ -348,7 +348,11 @@ export function emitCreateCommandAndHandler(
  *  stale tag throws the exception a stale save throws, so the same filter arm
  *  answers 409. */
 function destroyIfMatchCheck(agg: AggregateIR, usingDapper?: boolean): string {
-  if (!readsIfMatch(destroyVersionCheck(agg))) return "";
+  const check = destroyVersionCheck(agg);
+  if (!readsIfMatch(check)) return "";
+  // A save-time precondition compares the tag against the stored row inside the
+  // DELETE itself, so no in-memory comparison runs here.
+  if (check.checksVersion !== "none" && check.guard === "save-precondition") return "";
   const stale = usingDapper
     ? `new ConcurrencyConflictException(${JSON.stringify(agg.name)}, aggregate.Id.Value)`
     : `new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException(${csSentence("version-conflict", `${agg.name} {aggregate.Id.Value}`)})`;
@@ -356,6 +360,16 @@ function destroyIfMatchCheck(agg: AggregateIR, usingDapper?: boolean): string {
     `        if (${IF_MATCH_EXPECTED_VERSION_CS} is int __ifMatch && __ifMatch != aggregate.${ROW_VERSION_PASCAL})\n` +
     `            throw ${stale};\n`
   );
+}
+
+/** The arguments of the destroy handler's `DeleteAsync` after the aggregate:
+ *  the client's `If-Match` when a save-time precondition compares a `token`
+ *  field against the stored row, else the cancellation token alone. */
+function destroyDeleteArgs(agg: AggregateIR): string {
+  const check = destroyVersionCheck(agg);
+  return check.checksVersion !== "none" && check.guard === "save-precondition"
+    ? `${IF_MATCH_EXPECTED_VERSION_CS}, cancellationToken`
+    : "cancellationToken";
 }
 
 /** Canonical hard-delete: `Destroy<Agg>Command(<Agg>Id Id)` + handler that
@@ -464,7 +478,7 @@ export function emitDestroyCommandAndHandler(
         destroyPost.body +
         destroyIfMatchCheck(agg, usingDapper) +
         destroyAuditStage +
-        `        await _repo.DeleteAsync(aggregate, cancellationToken);\n` +
+        `        await _repo.DeleteAsync(aggregate, ${destroyDeleteArgs(agg)});\n` +
         `        return Unit.Value;\n`,
     }),
   );

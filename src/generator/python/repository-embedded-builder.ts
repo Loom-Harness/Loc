@@ -1,3 +1,4 @@
+import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   EnrichedAggregateIR,
@@ -9,7 +10,6 @@ import type {
 import { aggHasAuditedTarget } from "../../ir/util/audit-capability.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
-import { aggregateIsVersioned } from "../../ir/util/versioned-capability.js";
 import { lines } from "../../util/code-builder.js";
 import { snake } from "../../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../../util/row-version.js";
@@ -28,7 +28,10 @@ import {
   allFindIgnoring,
   byIdReadLine,
   declaredAllFilterPredicate,
+  deleteGuard,
   emittableFinds,
+  guardedWrites,
+  guardMethods,
   hydrateField,
   partWireMethod,
   persistField,
@@ -43,6 +46,7 @@ import {
   writeGuardMethod,
 } from "./repository-builder.js";
 import { entityFromDoc, entityToDoc } from "./repository-document-builder.js";
+import { takesExpectedVersion } from "./save-precondition.js";
 import { pyConflictRaise, pyNotFoundRaise } from "./wire-policy-py.js";
 
 const N = DOMAIN_NAMES.python;
@@ -75,6 +79,7 @@ export function buildPyEmbeddedRepositoryFile(
   // An embedded aggregate's root scalars are real columns, so its read
   // restrictions ride the read-scope hook exactly like the relational path's.
   const allPred = declaredAllFilterPredicate(agg, repo, ctx);
+  const deleteGuardFor = guardedWrites(agg, ctx).delete ? deleteGuard(agg) : null;
 
   const body = lines(
     // The refusal a reference-admission probe miss raises (ref-admission.ts).
@@ -126,12 +131,14 @@ export function buildPyEmbeddedRepositoryFile(
     "",
     ...(emitsDelete
       ? [
-          `    async def delete(self, id: ${pyIdType(agg.name)}) -> None:`,
+          `    async def delete(self, id: ${pyIdType(agg.name)}${deleteGuardFor?.params ?? ""}) -> None:`,
+          ...(deleteGuardFor?.call ?? []),
           `        await self._session.execute(${R.delete}(${row}).where(${row}.id == id))`,
           "        await self._session.flush()",
           "",
         ]
       : []),
+    ...guardMethods(agg, ctx).flatMap((m) => [m, ""]),
     hydrateMethod(agg, ctx),
     "",
     toWireMethod(agg, ctx),
@@ -231,13 +238,19 @@ function saveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): st
         : `(None if aggregate.${N.prop(c.name)} is None else ${toDoc}(aggregate.${N.prop(c.name)}))`,
     ]);
   }
-  const versioned = aggregateIsVersioned(agg);
+  const versioned = rowVersionGuarded(agg);
+  const takesToken = takesExpectedVersion(agg);
+  const guarded = guardedWrites(agg, ctx).update;
   const out: string[] = [
-    versioned
+    versioned || takesToken
       ? `    async def save(self, aggregate: ${aggRef(agg)}, expected_version: int | None = None) -> None:`
       : `    async def save(self, aggregate: ${aggRef(agg)}) -> None:`,
     // Reference admission runs first (ref-admission.ts).
     ...pyRefAdmissionLines(agg, ctx, "aggregate"),
+    // The save-time precondition guard locks and checks the stored row first.
+    ...(guarded
+      ? [`        await self._guard_update(aggregate${takesToken ? ", expected_version" : ""})`]
+      : []),
     "        root = {",
     ...pairs.map(([k, v]) => `            "${k}": ${v},`),
     "        }",

@@ -46,6 +46,7 @@ import {
 import { retrievalRepositoryWhere, retrievalWhereInRepository } from "../spec-emit.js";
 import { csSentence } from "../wire-policy-cs.js";
 import { documentFindCapFilter } from "./document-cap-filter.js";
+import { EF_GUARD_COMMIT, EF_GUARD_TX, efGuardLines } from "./ef-save-precondition.js";
 import { bypassableFilterNames, hasNonBypassableFilter, queryFilterNames } from "./efcore.js";
 import { csClaimStampsFor } from "./entity.js";
 import {
@@ -61,7 +62,14 @@ import {
 } from "./event-store.js";
 import { joinDbSetName, joinEntityName, joinFkPropName } from "./join-entities.js";
 import { efRefAdmissionLines } from "./ref-admission.js";
-import { handleSaveOverloadLines, saveInterfaceLines, saveParamsCs } from "./version-check-cs.js";
+import {
+  deleteInterfaceLines,
+  deleteParamsCs,
+  handleDeleteOverloadLines,
+  handleSaveOverloadLines,
+  saveInterfaceLines,
+  saveParamsCs,
+} from "./version-check-cs.js";
 
 const N = DOMAIN_NAMES.csharp;
 
@@ -158,11 +166,7 @@ export function renderRepositoryInterface(
       ...saveInterfaceLines(agg, bclTask),
       // Hard delete — only when the aggregate has a canonical `destroy`
       // (declared or via `crudish`); keeps plain repos unchanged.
-      ...(canonicalDestroy(agg)
-        ? [
-            `    ${bclTask} DeleteAsync(${agg.name} aggregate, CancellationToken cancellationToken = default);`,
-          ]
-        : []),
+      ...(canonicalDestroy(agg) ? deleteInterfaceLines(agg, bclTask) : []),
       // Drop a loaded aggregate's unsaved changes, so no later flush writes
       // them.  A store that writes only on `SaveAsync` has nothing to drop,
       // hence the no-op default; the EF impl detaches the tracked graph.
@@ -294,6 +298,24 @@ export function renderRepositoryImpl(
         "        }",
       ]
     : [];
+  // Save-time preconditions (the plan fact, `ir/plan/save-preconditions.ts`):
+  // an UPDATE of a row already in the store is guarded by a lock-and-check
+  // statement in the save's own transaction, before `SaveChanges` stamps or
+  // writes anything.  An insert is never guarded.  Empty (byte-identical) for
+  // an aggregate with no save-time precondition.
+  const guardedUpdate = efGuardLines(agg, "update", "aggregate", "            ");
+  const savePreconditionLines =
+    guardedUpdate.length > 0
+      ? [
+          `        ${EF_GUARD_TX}`,
+          "        if (entry.State != EntityState.Added && entry.State != EntityState.Detached)",
+          "        {",
+          ...guardedUpdate,
+          "        }",
+        ]
+      : [];
+  const guardedDelete = efGuardLines(agg, "delete", "aggregate", "        ");
+  const savePreconditionCommit = guardedUpdate.length > 0 ? [`        ${EF_GUARD_COMMIT}`] : [];
   // Provenance flush (provenance.md): drain the per-write lineage buffer and
   // stage one provenance_records row per write.  Added to the same scoped
   // AppDbContext as the aggregate change, BEFORE SaveChangesAsync, so the
@@ -632,6 +654,7 @@ export function renderRepositoryImpl(
       "        {",
       `            _db.${writeSet}.Add(aggregate);`,
       "        }",
+      ...savePreconditionLines,
       ...versionGuardLines,
       ...saveDiffSyncLines,
       ...provFlushLines,
@@ -696,6 +719,7 @@ export function renderRepositoryImpl(
               { name: "id", valueExpr: "aggregate.Id.Value" },
             ])}`,
           ]),
+      ...savePreconditionCommit,
       ...rowDispatchLines(ns, eventsCarryRowTenant(agg), [
         "        foreach (var ev in __deferred)",
         "        {",
@@ -720,11 +744,16 @@ export function renderRepositoryImpl(
       ...(canonicalDestroy(agg)
         ? [
             "",
-            `    public async ${bclTask} DeleteAsync(${agg.name} aggregate, CancellationToken cancellationToken = default)`,
+            ...handleDeleteOverloadLines(agg, bclTask),
+            `    public async ${bclTask} DeleteAsync(${agg.name} aggregate, ${deleteParamsCs(agg)})`,
             "    {",
+            // A save-time `onDelete` precondition guards the row in the delete's
+            // own transaction, ahead of the `Remove`.
+            ...(guardedDelete.length > 0 ? [`        ${EF_GUARD_TX}`, ...guardedDelete] : []),
             "        var __db = _db.TrackerOf(aggregate);",
             `        __db.${writeSet}.Remove(aggregate);`,
             "        await _db.SaveChangesWithAsync(__db, cancellationToken);",
+            ...(guardedDelete.length > 0 ? [`        ${EF_GUARD_COMMIT}`] : []),
             "    }",
           ]
         : []),

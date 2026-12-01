@@ -776,6 +776,12 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
   backendScopes: ["names:csharp-members"],
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
+    // Both persistence adapters guard the UPDATE / DELETE of a relational or
+    // embedded row (EF in a lock-and-check statement of the save's own
+    // transaction, Dapper in the upsert's conflict `WHERE` and the DELETE's);
+    // a document aggregate stays refused through
+    // `member:precondition@unrendered-shape`.
+    "member:precondition@save": SUPPORTED,
     // The event save and the dispatcher's outbox write are two `SaveChangesAsync`.
     "publish:event-sourced@broker-channel": refused("feature-composition-broken"),
   },
@@ -783,12 +789,26 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
 };
 
 const PYTHON_BACKEND: TargetCapabilityTable = {
-  backend: STATIC_HOST_BACKEND_ROWS,
+  backend: {
+    ...STATIC_HOST_BACKEND_ROWS,
+    // The SQLAlchemy repositories guard the UPDATE / DELETE of a relational or
+    // embedded row with a lock-and-check statement of the write's own
+    // transaction; a document or event-stream aggregate stays refused through
+    // `member:precondition@unrendered-shape`.
+    "member:precondition@save": SUPPORTED,
+  },
   compositions: COMMON_COMPOSITIONS,
 };
 
 const JAVA_BACKEND: TargetCapabilityTable = {
-  backend: STATIC_HOST_BACKEND_ROWS,
+  backend: {
+    ...STATIC_HOST_BACKEND_ROWS,
+    // The JPA adapter guards the UPDATE / DELETE of a relational or embedded row
+    // with a lock-and-check statement of the write's own transaction; a document
+    // or event-stream aggregate stays refused through
+    // `member:precondition@unrendered-shape`.
+    "member:precondition@save": SUPPORTED,
+  },
   compositions: COMMON_COMPOSITIONS,
 };
 
@@ -883,8 +903,10 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
       "stmt:requires@event-sourced-create": SUPPORTED,
       // The workflow pipeline dispatches a sent record through the context's bus and commits each step.
       "stmt:send@workflow-body": SUPPORTED,
-      // No Ecto repository renders the guarded UPDATE / DELETE yet.
-      "member:precondition@save": refused("save-precondition-unrendered"),
+      // The Ecto repository guards the UPDATE / DELETE of a table-backed row with
+      // a lock-and-check statement of the write's own transaction; a document
+      // aggregate stays refused through `member:precondition@unrendered-shape`.
+      "member:precondition@save": SUPPORTED,
       "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),
       "effect:mutate-held-row@command-body": SUPPORTED,
       "capability:tenantOwned@event-sourced": SUPPORTED,

@@ -101,6 +101,15 @@ import {
   renderCsExpr,
   renderCsType,
 } from "../render-expr.js";
+import {
+  failureLines,
+  type SavePreconditionHost,
+  type SavePreconditionSql,
+  savePreconditionSql,
+  spellBinds,
+  storedColumnName,
+  tokenExpectedExpr,
+} from "../save-precondition-sql.js";
 import { csFindAbsentException } from "../wire-policy-cs.js";
 import {
   buildDapperScope,
@@ -120,7 +129,12 @@ import {
   renderRetrievalParamsWithCt,
 } from "./repository.js";
 import { csStateHolderOf } from "./state-holder.js";
-import { handleSaveOverloadLines, saveParamsCs } from "./version-check-cs.js";
+import {
+  deleteParamsCs,
+  handleDeleteOverloadLines,
+  handleSaveOverloadLines,
+  saveParamsCs,
+} from "./version-check-cs.js";
 
 const N = DOMAIN_NAMES.csharp;
 
@@ -1867,28 +1881,73 @@ export function renderDapperRepository(
       ),
     };
   });
-  const saveUpsertLines = versioned
+  // Save-time preconditions (the plan fact, `ir/plan/save-preconditions.ts`):
+  // the ON CONFLICT branch updates the stored row only where the predicate
+  // holds, so the check is atomic with the write.  `persisted.<field>` is the
+  // stored column; a bare field binds the aggregate's value, which the stamp
+  // locals above never replace (they bind the column parameters instead), so it
+  // is the value BEFORE `stamp onUpdate`.  An insert is never guarded; a row the
+  // predicate refuses yields no `RETURNING` row and answers the declared error.
+  const preconditionHost = (writer: string): SavePreconditionHost => ({
+    stored: (field) => `${table}.${sqlIdent(storedColumnName(field))}`,
+    writer,
+    token: "__expected",
+  });
+  const updateGuard = savePreconditionSql(agg, "update", preconditionHost("aggregate"));
+  /** `, __pre0 = …, __pre1 = …` appended inside a `new { … }` that already has fields. */
+  const guardParams = (g: SavePreconditionSql): string =>
+    g.binds.map((b, i) => `, __pre${i} = ${b}`).join("");
+  const guardSql = (g: SavePreconditionSql): string => spellBinds(g, (i) => `@__pre${i}`);
+  const expectedLine = (writer: string): string[] => {
+    const token = tokenExpectedExpr(agg, writer);
+    return token ? [`        var __expected = ${token};`] : [];
+  };
+  const guardedSaveLines = updateGuard
     ? [
         `        ${dapperOpenConn(ns)}`,
         `        ${DAPPER_BEGIN_TX}`,
         ...admissionLines,
-        `        var __expected = expectedVersion ?? aggregate.${ROW_VERSION_PASCAL};`,
-        `        var __written = await conn.ExecuteScalarAsync<int?>(new CommandDefinition(${csSqlLiteral(`INSERT INTO ${table} (${insertColList}) VALUES (${versionedInsertValsTph}) ON CONFLICT (id) DO UPDATE SET ${versionedSetClause} WHERE ${table}.${versionCol} = @ExpectedVersion${tph ? ` AND ${scope.writeKindOn(table)}` : ""} RETURNING ${versionCol}`)}, new { ${saveParams}, ExpectedVersion = __expected }, transaction: __tx, cancellationToken: cancellationToken));`,
-        `        if (__written is null) throw new ConcurrencyConflictException("${agg.name}", aggregate.Id.Value);`,
-        // The aggregate now carries the version it was stored at, so a response
-        // projected after the save reads it, as on the EF path, where the change
-        // tracker writes the bumped token back.  `Version` has a private setter,
-        // reached through the declaring type's property.
-        `        typeof(${agg.name}).GetProperty("${ROW_VERSION_PASCAL}")!.DeclaringType!.GetProperty("${ROW_VERSION_PASCAL}")!.SetValue(aggregate, __written.Value);`,
+        ...expectedLine("aggregate"),
+        `        var __written = await conn.ExecuteScalarAsync<object?>(new CommandDefinition(${csSqlLiteral(`INSERT INTO ${table} (${insertColList}) VALUES (${insertValsTph}) ON CONFLICT (id) DO UPDATE SET ${upsertSet} WHERE ${tph ? `${scope.writeKindOn(table)} AND ` : ""}(${guardSql(updateGuard)}) RETURNING id`)}, new { ${saveParams}${guardParams(updateGuard)} }, transaction: __tx, cancellationToken: cancellationToken));`,
+        "        if (__written is null)",
+        "        {",
+        ...failureLines(
+          agg,
+          "update",
+          "aggregate.Id.Value",
+          "            ",
+          preconditionHost("aggregate"),
+          (g) =>
+            `await conn.ExecuteScalarAsync<bool>(new CommandDefinition(${csSqlLiteral(`SELECT EXISTS (SELECT 1 FROM ${table} WHERE id = @id AND (${guardSql(g)}))`)}, new { id = aggregate.Id.Value${guardParams(g)} }, transaction: __tx, cancellationToken: cancellationToken))`,
+        ),
+        "        }",
         ...valueCollectionSync(cols, "aggregate.Id.Value", "        "),
       ]
-    : [
-        `        ${dapperOpenConn(ns)}`,
-        `        ${DAPPER_BEGIN_TX}`,
-        ...admissionLines,
-        `        await conn.ExecuteAsync(new CommandDefinition(${csSqlLiteral(`INSERT INTO ${table} (${insertColList}) VALUES (${insertValsTph}) ON CONFLICT (id) DO UPDATE SET ${upsertSet}${tph ? ` WHERE ${scope.writeKindOn(table)}` : ""}`)}, new { ${saveParams} }, transaction: __tx, cancellationToken: cancellationToken));`,
-        ...valueCollectionSync(cols, "aggregate.Id.Value", "        "),
-      ];
+    : null;
+  const saveUpsertLines = guardedSaveLines
+    ? guardedSaveLines
+    : versioned
+      ? [
+          `        ${dapperOpenConn(ns)}`,
+          `        ${DAPPER_BEGIN_TX}`,
+          ...admissionLines,
+          `        var __expected = expectedVersion ?? aggregate.${ROW_VERSION_PASCAL};`,
+          `        var __written = await conn.ExecuteScalarAsync<int?>(new CommandDefinition(${csSqlLiteral(`INSERT INTO ${table} (${insertColList}) VALUES (${versionedInsertValsTph}) ON CONFLICT (id) DO UPDATE SET ${versionedSetClause} WHERE ${table}.${versionCol} = @ExpectedVersion${tph ? ` AND ${scope.writeKindOn(table)}` : ""} RETURNING ${versionCol}`)}, new { ${saveParams}, ExpectedVersion = __expected }, transaction: __tx, cancellationToken: cancellationToken));`,
+          `        if (__written is null) throw new ConcurrencyConflictException("${agg.name}", aggregate.Id.Value);`,
+          // The aggregate now carries the version it was stored at, so a response
+          // projected after the save reads it, as on the EF path, where the change
+          // tracker writes the bumped token back.  `Version` has a private setter,
+          // reached through the declaring type's property.
+          `        typeof(${agg.name}).GetProperty("${ROW_VERSION_PASCAL}")!.DeclaringType!.GetProperty("${ROW_VERSION_PASCAL}")!.SetValue(aggregate, __written.Value);`,
+          ...valueCollectionSync(cols, "aggregate.Id.Value", "        "),
+        ]
+      : [
+          `        ${dapperOpenConn(ns)}`,
+          `        ${DAPPER_BEGIN_TX}`,
+          ...admissionLines,
+          `        await conn.ExecuteAsync(new CommandDefinition(${csSqlLiteral(`INSERT INTO ${table} (${insertColList}) VALUES (${insertValsTph}) ON CONFLICT (id) DO UPDATE SET ${upsertSet}${tph ? ` WHERE ${scope.writeKindOn(table)}` : ""}`)}, new { ${saveParams} }, transaction: __tx, cancellationToken: cancellationToken));`,
+          ...valueCollectionSync(cols, "aggregate.Id.Value", "        "),
+        ];
 
   // Capability filters (`filter !this.isDeleted`, `filter this.tenantId ==
   // currentUser.tenantId`) AND into every read (GetById / FindManyByIds /
@@ -2447,15 +2506,40 @@ export function renderDapperRepository(
     );
   });
 
+  // The `onDelete` save-time preconditions ride the DELETE's own WHERE; a delete
+  // that matches no row answers the declared error.  The child deletes above run
+  // on the same transaction, so a refused delete leaves them rolled back.
+  const deleteGuard = savePreconditionSql(agg, "delete", preconditionHost("aggregate"));
+  const rootDeleteLines = deleteGuard
+    ? [
+        ...expectedLine("aggregate"),
+        `        var __deleted = await conn.ExecuteAsync(new CommandDefinition(${csSqlLiteral(`DELETE FROM ${table} WHERE id = @id${tph ? scope.andWriteKind() : ""} AND (${guardSql(deleteGuard)})`)}, new { id = aggregate.Id.Value${guardParams(deleteGuard)} }, ${delTx}cancellationToken: cancellationToken));`,
+        "        if (__deleted == 0)",
+        "        {",
+        ...failureLines(
+          agg,
+          "delete",
+          "aggregate.Id.Value",
+          "            ",
+          preconditionHost("aggregate"),
+          (g) =>
+            `await conn.ExecuteScalarAsync<bool>(new CommandDefinition(${csSqlLiteral(`SELECT EXISTS (SELECT 1 FROM ${table} WHERE id = @id AND (${guardSql(g)}))`)}, new { id = aggregate.Id.Value${guardParams(g)} }, ${delTx}cancellationToken: cancellationToken))`,
+        ),
+        "        }",
+      ]
+    : [
+        `        await conn.ExecuteAsync(new CommandDefinition(${csSqlLiteral(`DELETE FROM ${table} WHERE id = @id${tph ? scope.andWriteKind() : ""}`)}, new { id = aggregate.Id.Value }, ${delTx}cancellationToken: cancellationToken));`,
+      ];
   const deleteMethod = canonicalDestroy(agg)
     ? lines(
-        `    public async ${bclTask} DeleteAsync(${agg.name} aggregate, CancellationToken cancellationToken = default)`,
+        ...handleDeleteOverloadLines(agg, bclTask),
+        `    public async ${bclTask} DeleteAsync(${agg.name} aggregate, ${deleteParamsCs(agg)})`,
         `    {`,
         `        ${dapperOpenConn(ns)}`,
         delTx ? `        ${DAPPER_BEGIN_TX}` : null,
         ...assocDeleteLines,
         ...containDeleteLines,
-        `        await conn.ExecuteAsync(new CommandDefinition(${csSqlLiteral(`DELETE FROM ${table} WHERE id = @id${tph ? scope.andWriteKind() : ""}`)}, new { id = aggregate.Id.Value }, ${delTx}cancellationToken: cancellationToken));`,
+        ...rootDeleteLines,
         // Drain the staged `destroy audited` row onto the same transaction.
         // Gated on the AUDIT seam, not on `delTx` — `delTx` is now also set for
         // an un-audited multi-statement delete, which has nothing to drain.

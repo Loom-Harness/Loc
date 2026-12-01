@@ -92,11 +92,7 @@ import {
   returnCanFail,
 } from "./union-return-emit.js";
 import { valueRowFieldsOf } from "./value-collection-schema-emit.js";
-import {
-  EXPECTED_VERSION_BIND,
-  RECORD_AT_EXPECTED_VERSION,
-  savesLockVersion,
-} from "./version-check-ex.js";
+import { EXPECTED_VERSION_BIND, recordAtExpected, savesLockVersion } from "./version-check-ex.js";
 
 /** One operation body's exact emitted text plus its per-statement
  *  sub-regions — surfaced by `renderReturningOpFunction` (and the sibling
@@ -1971,7 +1967,7 @@ export function renderReturningOpControllerAction(
   // `{:error, term}` is routed through it.
   const loaded = preGate
     ? `with ${gateClause}${versionClause}{:ok, record} <- ${ctxModule}.${load.loadFn}(id${load.loadActor}) do
-      ${resultFn}(conn, ${ctxModule}.${opSnake}_${aggSnake}(${opReadsIfMatch ? RECORD_AT_EXPECTED_VERSION : "record"}, attrs${opCallActor}))
+      ${resultFn}(conn, ${ctxModule}.${opSnake}_${aggSnake}(${opReadsIfMatch ? recordAtExpected(agg) : "record"}, attrs${opCallActor}))
     else
       {:error, :not_found} ->
         ProblemDetails.not_found_response(conn, "${aggPascal}", id)
@@ -1980,7 +1976,7 @@ ${gateGuarded ? `      {:error, %Ecto.Changeset{} = changeset} ->\n        Probl
         ${resultFn}(conn, denied)
     end`
     : `with {:ok, record} <- ${ctxModule}.${load.loadFn}(id${load.loadActor}) do
-      ${resultFn}(conn, ${ctxModule}.${opSnake}_${aggSnake}(${opReadsIfMatch ? RECORD_AT_EXPECTED_VERSION : "record"}, attrs${opCallActor}))
+      ${resultFn}(conn, ${ctxModule}.${opSnake}_${aggSnake}(${opReadsIfMatch ? recordAtExpected(agg) : "record"}, attrs${opCallActor}))
     else
       {:error, :not_found} ->
         ProblemDetails.not_found_response(conn, "${aggPascal}", id)

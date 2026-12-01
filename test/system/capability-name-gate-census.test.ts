@@ -84,18 +84,10 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
   "src/generator/dotnet/emit/efcore.ts#renderConfiguration#aggregateIsVersioned": versioned(
     "The EF concurrency-token mapping",
   ),
-  "src/generator/elixir/vanilla/changeset-emit.ts#aggregateNeedsUpdateChangeset#aggregateIsVersioned":
-    versioned("The Ecto update changeset"),
-  "src/generator/elixir/vanilla/changeset-emit.ts#renderChangeset#aggregateIsVersioned": versioned(
-    "The Ecto optimistic_lock",
-  ),
   "src/generator/java/emit/entity.ts#renderJavaEntity#aggregateIsVersioned":
     versioned("The JPA @Version column"),
   "src/generator/java/emit/entity.ts#renderJavaAbstractBaseEntity#aggregateIsVersioned": versioned(
     "The JPA @Version column on a base entity",
-  ),
-  "src/generator/python/repository-builder.ts#saveMethod#aggregateIsVersioned": versioned(
-    "The SQLAlchemy guarded write",
   ),
   "src/generator/python/repository-document-builder.ts#buildPyDocumentRepositoryFile#aggregateIsVersioned":
     versioned("The document repository"),
@@ -103,9 +95,6 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
     versioned("The document read"),
   "src/generator/python/repository-document-builder.ts#entityFromDoc#aggregateIsVersioned":
     versioned("The document hydration"),
-  "src/generator/python/repository-embedded-builder.ts#saveMethod#aggregateIsVersioned": versioned(
-    "The embedded guarded write",
-  ),
   "src/generator/python/repository-eventsourced-builder.ts#buildPyEventSourcedRepositoryFile#aggregateIsVersioned":
     versioned("The event-sourced repository"),
   "src/generator/python/repository-eventsourced-builder.ts#buildPyEventSourcedRepositoryFile#aggregateIsVersioned$2":

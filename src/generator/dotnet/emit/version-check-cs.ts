@@ -16,13 +16,21 @@
 // guarded version has the first overload only.
 
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { savePreconditionTokenField } from "../../../ir/plan/index.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { CS_NAME } from "../cs-symbols.js";
+
+/** True when the repository's writes take the version the client named: a
+ *  guarded `version` counter, or the `token` field a save-time precondition
+ *  compares against the stored row. */
+function takesExpectedVersion(agg: AggregateIR): boolean {
+  return rowVersionGuarded(agg) || savePreconditionTokenField(agg) !== undefined;
+}
 
 /** The parameters after the aggregate on the repository's one real `SaveAsync`
  *  — the version-taking overload for a guarded aggregate. */
 export function saveParamsCs(agg: AggregateIR): string {
-  return rowVersionGuarded(agg)
+  return takesExpectedVersion(agg)
     ? "int? expectedVersion, CancellationToken cancellationToken = default"
     : "CancellationToken cancellationToken = default";
 }
@@ -30,7 +38,7 @@ export function saveParamsCs(agg: AggregateIR): string {
 /** The `handle` overload a guarded aggregate's repository adds beside the real
  *  save: it delegates with no named version.  Empty for an unguarded one. */
 export function handleSaveOverloadLines(agg: AggregateIR, bclTask: string): string[] {
-  if (!rowVersionGuarded(agg)) return [];
+  if (!takesExpectedVersion(agg)) return [];
   return [
     `    public ${bclTask} SaveAsync(${agg.name} aggregate, CancellationToken cancellationToken = default)`,
     "        => SaveAsync(aggregate, null, cancellationToken);",
@@ -43,8 +51,39 @@ export function handleSaveOverloadLines(agg: AggregateIR, bclTask: string): stri
 export function saveInterfaceLines(agg: AggregateIR, bclTask: string): string[] {
   return [
     `    ${bclTask} SaveAsync(${agg.name} aggregate, CancellationToken cancellationToken = default);`,
-    ...(rowVersionGuarded(agg)
+    ...(takesExpectedVersion(agg)
       ? [`    ${bclTask} SaveAsync(${agg.name} aggregate, ${saveParamsCs(agg)});`]
+      : []),
+  ];
+}
+
+/** The parameters after the aggregate on the repository's one real
+ *  `DeleteAsync`: the version the client named when a save-time precondition
+ *  compares a `token` field against the stored row. */
+export function deleteParamsCs(agg: AggregateIR): string {
+  return savePreconditionTokenField(agg)
+    ? "int? expectedVersion, CancellationToken cancellationToken = default"
+    : "CancellationToken cancellationToken = default";
+}
+
+/** The `handle` overload a token-guarded delete adds beside the real one: it
+ *  delegates with no named version.  Empty for any other aggregate. */
+export function handleDeleteOverloadLines(agg: AggregateIR, bclTask: string): string[] {
+  if (!savePreconditionTokenField(agg)) return [];
+  return [
+    `    public ${bclTask} DeleteAsync(${agg.name} aggregate, CancellationToken cancellationToken = default)`,
+    "        => DeleteAsync(aggregate, null, cancellationToken);",
+    "",
+  ];
+}
+
+/** The interface declaration(s) of the delete: the `handle` overload always,
+ *  the version-taking one for a token-guarded aggregate. */
+export function deleteInterfaceLines(agg: AggregateIR, bclTask: string): string[] {
+  return [
+    `    ${bclTask} DeleteAsync(${agg.name} aggregate, CancellationToken cancellationToken = default);`,
+    ...(savePreconditionTokenField(agg)
+      ? [`    ${bclTask} DeleteAsync(${agg.name} aggregate, ${deleteParamsCs(agg)});`]
       : []),
   ];
 }
