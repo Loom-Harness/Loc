@@ -1268,11 +1268,14 @@ describe("typescript generator", () => {
       expect(keys).not.toContain("auth/middleware.ts");
     });
 
-    it("http/index.ts mounts authMiddleware after cors() and asserts verifier registration", async () => {
+    it("http/index.ts mounts authMiddleware after cors(); boot.ts asserts verifier registration", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
       const httpIndex = files.get("http/index.ts")!;
       expect(httpIndex).toMatch(/app\.use\("\*", authMiddleware\);/);
-      expect(httpIndex).toMatch(/assertUserVerifierRegistered\(\);/);
+      // The app factory stays constructible with no verifier (document
+      // extraction); the boot path is where a missing one is refused.
+      expect(httpIndex).not.toMatch(/assertUserVerifierRegistered/);
+      expect(files.get("boot.ts")!).toMatch(/assertUserVerifierRegistered\(\);/);
       const cors = httpIndex.indexOf("cors({");
       const auth = httpIndex.indexOf('app.use("*", authMiddleware)');
       expect(cors).toBeGreaterThan(0);
@@ -1280,8 +1283,9 @@ describe("typescript generator", () => {
       // auth_enabled (info) emitted at boot whenever the verifier
       // assert clears, so every boot log advertises whether this
       // deployable expects authenticated requests.
-      expect(httpIndex).toMatch(/import \{ baseLogger \} from "\.\.\/obs\/log"/);
-      expect(httpIndex).toMatch(/baseLogger\.info\(\{ event: "auth_enabled", required: true \}\)/);
+      expect(files.get("boot.ts")!).toMatch(
+        /baseLogger\.info\(\{ event: "auth_enabled", required: true \}\)/,
+      );
     });
 
     it("middleware bypasses /health, /openapi.json, /swagger", async () => {

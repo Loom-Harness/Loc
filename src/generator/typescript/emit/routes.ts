@@ -324,20 +324,16 @@ export function renderHttpIndex(
     (r) => `  app.route("${r.mountPath}", ${ref(tsNamed(r.module, r.fn))}(db, events));`,
   );
   // Auth wiring — when the deployable opts in via `auth: required`,
-  // we import the middleware + verifier registry, assert at startup
-  // that the user supplied a verifier, and mount the middleware
-  // after CORS but before any business route.
+  // we import the middleware + verifier registry and mount the middleware
+  // after CORS but before any business route.  Whether a verifier is
+  // registered is asserted at boot (`bootApp`), not here: the app factory
+  // stays constructible with no verifier, which is what reading the served
+  // document needs.
   const authImport = [
     tsImportSlot("~/auth/middleware"),
     tsImportSlot("~/auth/verifier"),
     tsImportSlot("~/auth/handshake"),
   ];
-  // After the verifier assert, emit `auth_enabled` info so every boot's
-  // log stream advertises whether auth is on for this deployable —
-  // useful in mixed environments where the same image runs auth/no-auth.
-  const authVerifyAssert = authRequired
-    ? `  ${T.assertUserVerifierRegistered}();\n  ${renderHonoBaseLogCall("authEnabled", "required: true")}`
-    : null;
   const authMount = authRequired
     ? options?.forwardCallerCredential
       ? `  app.use("*", ${T.authMiddleware});\n  app.use("*", ${ref(tsNamed("~/resources/api-clients", "forwardCallerCredential"))});`
@@ -557,7 +553,6 @@ export function renderHttpIndex(
       // can still pass an explicit dispatcher (e.g. a broker publisher).
       `  events: ${TT.DomainEventDispatcher} = ${defaultEventsExpr},`,
       `): ${T.OpenAPIHono} {`,
-      authVerifyAssert,
       ...(options?.byIdCache
         ? [`  ${ref(tsNamed("~/cache/by-id-cache", "installByIdCacheEviction"))}();`]
         : []),
