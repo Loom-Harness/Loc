@@ -8,6 +8,13 @@ output across the five backends and six frontends so you can answer questions li
 - "Where does my `derived total: Money = …` end up in the React app?"
 - "Does the Hono backend support per-DSL `find` with a `where` clause?"
 
+**Experimental targets.** Only the reference pair — the TypeScript backend
+(`platform: node`) and the React frontend with the `shadcn` design pack —
+takes new rendering.  Every other section below describes a **frozen,
+experimental** target: what it emits today stays, a construct added after the
+freeze is refused there (`loom.target-frozen-unsupported`), and its bugs wait
+([`agent-runbook.md`](agent-runbook.md#frozen-targets)).
+
 For language syntax see [`language.md`](language.md); for architecture
 see [`technical.md`](technical.md); for CLI / Docker / Playwright
 workflow see [`tools.md`](tools.md).
@@ -333,6 +340,8 @@ field is **not** persisted as a column on the owner table.
 ---
 
 ## .NET backend (`platform: dotnet`)
+
+> **Experimental — frozen.** No new rendering and no bug fixes; a construct added after the freeze is refused here ([rules](agent-runbook.md#frozen-targets)).
 
 `generate system` for deployables marked `platform: dotnet`.
 
@@ -805,6 +814,8 @@ bundler actually loads.
 
 ## Svelte frontend (`platform: web`)
 
+> **Experimental — frozen.** No new rendering and no bug fixes; a construct added after the freeze is refused here ([rules](agent-runbook.md#frozen-targets)).
+
 The second frontend generator (`src/generator/svelte/`).  Emits a
 Svelte 5 / SvelteKit **static SPA** per `web` deployable whose ui is Svelte —
 `@sveltejs/adapter-static` with `ssr = false` and an `index.html`
@@ -828,6 +839,8 @@ generator uses (`src/generator/_walker/walker-core.ts`) with
 | CI | `generated-svelte-build.yml` — per `{example × pack}`: `npm install` + `svelte-check --fail-on-warnings` + `vite build` (`npm run test:svelte-build` locally); `generated-svelte-e2e.yml` adds the runtime preview + Playwright gate. |
 
 ## Vue frontend (`platform: web`)
+
+> **Experimental — frozen.** No new rendering and no bug fixes; a construct added after the freeze is refused here ([rules](agent-runbook.md#frozen-targets)).
 
 The structural mirror of the React frontend, driven by the SAME shared
 markup walker (`src/generator/_walker/`) through `vueTarget` and the
@@ -906,6 +919,8 @@ web_app/
 
 ## Angular frontend (`platform: web`)
 
+> **Experimental — frozen.** No new rendering and no bug fixes; a construct added after the freeze is refused here ([rules](agent-runbook.md#frozen-targets)).
+
 The fourth frontend generator (`src/generator/angular/`).  Emits a **standalone
 Angular 22 SPA** per `web` deployable whose ui is Angular — `bootstrapApplication` + `appConfig`
 (no NgModules), built with the `@angular/build:application` builder and served
@@ -938,6 +953,8 @@ suite gate this).
 
 ## Feliz frontend (`platform: feliz`)
 
+> **Experimental — frozen.** No new rendering and no bug fixes; a construct added after the freeze is refused here ([rules](agent-runbook.md#frozen-targets)).
+
 The fifth frontend generator (`src/generator/feliz/`).  Emits a **Feliz
 (F#/Fable/Elmish) SPA** per feliz deployable, built with `dotnet fable` + vite
 (not the vite-only static pipeline of the JS frontends).  Pages flow through the
@@ -961,6 +978,8 @@ consuming the wire shape only, it supplies its own F# expression leaves
 Known frontier (M-T1.16): modal open-state, typed in-flight form state, enum DU wire decoder, per-page sub-models, multi-param routes; and the interactive-`Table` sort/pagination/filter seams degrade (Elmish needs Set-Msg/update plumbing) rather than emit.
 
 ## Flutter mobile (`platform: flutter`, `framework: flutter`)
+
+> **Experimental — frozen.** No new rendering and no bug fixes; a construct added after the freeze is refused here ([rules](agent-runbook.md#frozen-targets)).
 
 The **mobile axis** — a new development branch outside the web-target matrix, not
 a sixth web SPA.  `src/generator/flutter/` emits a **Dart/Flutter (Material 3)
@@ -1013,6 +1032,8 @@ An array-of-value-object form field (`lines: LineItem[]`) renders each row as a 
 Known frontier: VO-array fields with non-scalar sub-fields, and the remaining user-component variants (extern / derived / stateful-plus-read / byId-read / store-read / async-effect actions), are deferred (fall back to a diagnostic comment — never broken Dart).  Inline `:=` state writes in render-tree lambdas are rejected upstream (`loom.effect-in-lambda`); named-action writes emit through the Riverpod Notifier — a nested target (`draft.address.zip := v`) folds into an immutable `copyWith` chain (`state.draft.copyWith(address: state.draft.address.copyWith(zip: v))`), so every wire model carries a `copyWith`.  (End-to-end record-typed page state additionally needs the `VO.create({…})` state initializer, a separate universal gap — see [`docs/old/proposals/nested-state-writes-copywith-frontends.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/nested-state-writes-copywith-frontends.md).)  See [`docs/old/plans/flutter-mobile-implementation.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/flutter-mobile-implementation.md).
 
 ## Phoenix LiveView fullstack (`platform: elixir`)
+
+> **Experimental — frozen.** No new rendering and no bug fixes; a construct added after the freeze is refused here ([rules](agent-runbook.md#frozen-targets)).
 
 `generate system` for deployables marked `platform: elixir`.
 Single project that both serves a context-derived API (when `serves:` is
@@ -1138,6 +1159,8 @@ for the full mapping table.
 
 ## Java backend (`platform: java`)
 
+> **Experimental — frozen.** No new rendering and no bug fixes; a construct added after the freeze is refused here ([rules](agent-runbook.md#frozen-targets)).
+
 Spring Boot 4.1 / Spring Data JPA (Hibernate) / Postgres, built with
 Gradle (Kotlin DSL, Boot plugin + BOM import, Java 25 toolchain; no
 wrapper jar is committed — the generator emits text only, and the
@@ -1238,6 +1261,8 @@ Emission for a keyword-free model is byte-identical to before.
 ---
 
 ## Python backend (`platform: python`)
+
+> **Experimental — frozen.** No new rendering and no bug fixes; a construct added after the freeze is refused here ([rules](agent-runbook.md#frozen-targets)).
 
 FastAPI / SQLAlchemy 2 (typed declarative, async) / asyncpg / Postgres,
 managed by **uv** (Python 3.13) and held to `ruff check` + `mypy
