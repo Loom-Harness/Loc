@@ -743,16 +743,12 @@ export function renderHttpIndex(
         ? [
             // The middleware authenticates every operation the document
             // lists, so the served document states it (auth/openapi-security.ts).
-            '  app.get("/openapi.json", (c) => {',
-            "    try {",
-            `      return c.json(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
-            '        openapi: "3.1.0",',
-            '        info: { title: "Generated API", version: "1.0.0" },',
-            "      })));",
-            "    } catch (e) {",
-            "      return c.json(e, 500);",
-            "    }",
-            "  });",
+            '  app.get("/openapi.json", (c) =>',
+            `    c.json(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
+            '      openapi: "3.1.0",',
+            '      info: { title: "Generated API", version: "1.0.0" },',
+            "    }))),",
+            "  );",
           ]
         : [
             '  app.doc31("/openapi.json", {',
