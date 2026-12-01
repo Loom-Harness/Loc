@@ -65,6 +65,7 @@ export {
   builderCall,
   callStmt,
   canExpr,
+  carryTarget,
   cloneExpr,
   cloneTypeHead,
   cloneTypeRef,

@@ -197,6 +197,17 @@ export class DeclIndex {
     name: string,
     from: AstNode | undefined,
   ): DeclKinds[K] | undefined {
+    const dot = name.indexOf(".");
+    if (dot > 0) {
+      // `Context.Name`: the declaration of that name in that context.
+      const context = name.slice(0, dot);
+      const guard = GUARDS[kind];
+      const hit = (this.byName.get(name.slice(dot + 1)) ?? []).find(
+        (n): n is DeclKinds[K] =>
+          guard(n) && AstUtils.getContainerOfType(n, isBoundedContext)?.name === context,
+      );
+      return hit ?? this.composedIndex?.find(kind, name, from);
+    }
     const all = this.byName.get(name);
     const guard = GUARDS[kind];
     const cands = (all ?? []).filter((n): n is DeclKinds[K] => guard(n));
