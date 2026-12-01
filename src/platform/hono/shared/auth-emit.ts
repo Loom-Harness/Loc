@@ -20,7 +20,12 @@ import type {
   UserIR,
 } from "../../../ir/types/loom-ir.js";
 import { type OrgContextPlan, orgContextPlan } from "../../../ir/util/org-context.js";
-import { frameworkReasonPhrase, wireCode, wireStatus } from "../../../ir/util/wire-policy.js";
+import {
+  frameworkReasonPhrase,
+  reasonPhrase,
+  wireCode,
+  wireStatus,
+} from "../../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { ORG_CONTEXT_HEADER } from "../../../util/principal.js";
@@ -77,7 +82,7 @@ export function emitAuthFiles(
   out.set("auth/user-types.ts", renderUserTypes(sys.user, plan));
   out.set("auth/verifier.ts", renderVerifier());
   out.set("auth/middleware.ts", renderMiddleware(sys.user, !!oidc, tenantClaim, plan));
-  out.set("auth/openapi-security.ts", renderOpenApiSecurity(!!oidc));
+  out.set("auth/openapi-security.ts", renderOpenApiSecurity(!!oidc, plan.gate));
   // The session routes (always `/auth/me`, plus the OIDC redirect handshake
   // when an `auth { oidc }` block is present) are emitted whenever a
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
@@ -110,8 +115,13 @@ export function emitAuthFiles(
  *  \`auth { oidc }\` the verifier also reads the \`session\` cookie the
  *  handshake issues, so that is a second, alternative scheme.  The enforcement
  *  posture (\`denyByDefault\` / \`opt\`) decides which authorization checks
- *  exist, not whether a caller is authenticated, so it does not enter here. */
-function renderOpenApiSecurity(oidc: boolean): string {
+ *  exist, not whether a caller is authenticated, so it does not enter here.
+ *
+ *  When the system declares the operating-scope switch (\`orgContext\`), the
+ *  middleware honours the \`${ORG_CONTEXT_HEADER}\` header on every request it
+ *  authenticates and refuses an org outside the caller's scope with a 403, so
+ *  each of those operations also lists the optional header and a 403. */
+function renderOpenApiSecurity(oidc: boolean, orgContext: boolean): string {
   const status = wireStatus("unauthenticated");
   const schemes = oidc
     ? `{
@@ -125,7 +135,11 @@ function renderOpenApiSecurity(oidc: boolean): string {
   return `// Auto-generated.
 import { BYPASS_PREFIXES } from "./middleware";
 
-type Operation = { security?: unknown; responses?: Record<string, unknown> };
+type Operation = {
+  security?: unknown;
+  parameters?: unknown[];
+  responses?: Record<string, unknown>;
+};
 type Document = {
   paths?: Record<string, Record<string, unknown>>;
   components?: Record<string, unknown>;
@@ -137,7 +151,27 @@ const SECURITY_SCHEMES = ${schemes};
 
 const SECURITY = ${requirement};
 
-const UNAUTHORIZED = {
+${
+  orgContext
+    ? `const ORG_CONTEXT_PARAMETER = {
+  name: ${JSON.stringify(ORG_CONTEXT_HEADER)},
+  in: "header",
+  required: false,
+  description:
+    "Operate in this org instead of the caller's home org. Admitted when the caller can read the org's registry row; any other value is refused with 403.",
+  schema: { type: "string", format: "uuid" },
+};
+
+const FORBIDDEN = {
+  description: ${JSON.stringify(reasonPhrase(wireStatus("forbidden")))},
+  content: {
+    "application/problem+json": { schema: { $ref: "#/components/schemas/ProblemDetails" } },
+  },
+};
+
+`
+    : ""
+}const UNAUTHORIZED = {
   description: ${JSON.stringify(frameworkReasonPhrase(status))},
   headers: {
     "WWW-Authenticate": {
@@ -160,10 +194,23 @@ export function withOpenApiSecurity<D extends object>(document: D): D {
       const op = item[method] as Operation | undefined;
       if (!op) continue;
       op.security = SECURITY;
-      op.responses = { ...op.responses, ${status}: UNAUTHORIZED };
+      op.responses = { ${orgContext ? `${wireStatus("forbidden")}: FORBIDDEN, ` : ""}...op.responses, ${status}: UNAUTHORIZED };${
+        orgContext
+          ? `
+      op.parameters = [...(op.parameters ?? []), { $ref: "#/components/parameters/OrgContext" }];`
+          : ""
+      }
     }
   }
-  doc.components = { ...doc.components, securitySchemes: SECURITY_SCHEMES };
+  doc.components = {
+    ...doc.components,${
+      orgContext
+        ? `
+    parameters: { ...(doc.components?.parameters as object), OrgContext: ORG_CONTEXT_PARAMETER },`
+        : ""
+    }
+    securitySchemes: SECURITY_SCHEMES,
+  };
   return document;
 }
 `;
