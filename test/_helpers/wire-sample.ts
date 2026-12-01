@@ -37,7 +37,7 @@ export interface WireSchema {
 }
 
 /** The reference OpenAPI document: named schemas under `components.schemas`. */
-export interface WireSpecDocument {
+export interface WireOpenApiDocument {
   readonly components: { readonly schemas: Readonly<Record<string, WireSchema>> };
 }
 
@@ -60,7 +60,7 @@ const STRING_BY_FORMAT: Readonly<Record<string, string>> = {
 };
 
 /** Resolve a `#/components/schemas/<name>` pointer against the document. */
-function resolveRef(doc: WireSpecDocument, ref: string): WireSchema {
+function resolveRef(doc: WireOpenApiDocument, ref: string): WireSchema {
   const m = /^#\/components\/schemas\/(.+)$/.exec(ref);
   const target = m ? doc.components.schemas[m[1]] : undefined;
   if (!target) throw new Error(`wire-sample: unresolvable $ref '${ref}'`);
@@ -72,7 +72,7 @@ function resolveRef(doc: WireSpecDocument, ref: string): WireSchema {
  *  body the frontend would reject. */
 export function sampleWireValue(
   schema: WireSchema,
-  doc: WireSpecDocument,
+  doc: WireOpenApiDocument,
   seen: readonly string[] = [],
   member?: string,
 ): WireValue {
@@ -121,7 +121,7 @@ export function sampleWireValue(
 /** Minimal valid response body for `aggregate`, per the reference document's
  *  `<aggregate>Response` component. */
 export function sampleWireBody(
-  doc: WireSpecDocument,
+  doc: WireOpenApiDocument,
   aggregate: string,
 ): { [key: string]: WireValue } {
   const schema = doc.components.schemas[`${aggregate}Response`];

@@ -20,7 +20,7 @@ import { lines } from "../util/code-builder.js";
 
 // ---------------------------------------------------------------------------
 // Mermaid artifacts derived from the Loom IR — the same source of truth
-// wire-spec.json reads.  Two complementary views:
+// the OpenAPI documents read.  Two complementary views:
 //
 //   docs/diagrams/domain.mmd     — a classDiagram of the domain: aggregates,
 //                          entity parts, value objects, events,
@@ -34,7 +34,7 @@ import { lines } from "../util/code-builder.js";
 //                          sequence (factory creates, repository loads,
 //                          aggregate operation calls, emits, guards).
 //
-// Both are derived views, not contracts — like wire-spec.json.  No DSL
+// Both are derived views, not contracts — unlike the OpenAPI documents.  No DSL
 // keyword drives them; a future `diagram { ... }` feature, if wanted,
 // would lower into these same emitters.
 //

@@ -140,7 +140,7 @@ api SalesApi {
 | Request dedupe (`Idempotency-Key`) | Every command goes through one table that stores the key, the caller, the status and where the result lives, not the response body. A repeat gets the same status and re-reads the result through the normal authorised read; 409 only while the first is still running. | coming |
 | A handler that returns a value | Must declare its result type (`loom.handler-return-untyped`). | coming |
 | A route whose send is queued | Answers 202 with no `Location`: there is no run to read. | coming |
-| OpenAPI document, `contracts/wire-spec.json`, `ddd diff` | Wire changes are classified compatible or breaking.  | today |
+| OpenAPI document, `ddd diff` | Wire changes are classified compatible or breaking.  | today |
 
 ## 4. Workflows
 
@@ -435,7 +435,7 @@ Tests are part of the model, and where a test runs is derived from its target: a
 | `ddd verify` | Joins test results onto requirements for Definition-of-Done verdicts. | today |
 | CLI: `new`, `parse`, `generate system`, `scaffold`, `migrate`, `diff`, `snapshot`, `verify`, `trace`, `breakpoints`, `patch`, `i18n`, `emit-frontend-contract` |  | today |
 | Source maps, `ddd trace`, the DAP remap layer | Map a runtime stack or a breakpoint back to `.ddd`. | today |
-| Derived artifacts: mermaid, LikeC4, traceability, wire spec, provenance snapshots | No `.loom/` folder and no read-back. | today, changing |
+| Derived artifacts: mermaid, LikeC4, traceability, OpenAPI documents, provenance snapshots | No `.loom/` folder and no read-back. | today, changing |
 | MCP server and the `loom_*` tool catalog, LSP with unfold, the browser playground | One transport-neutral toolkit under all of them. | today |
 | Observability: a neutral log-event catalog, traces, metrics, correlation ids | Per-deployable; joining across services is done in the log stack. | today |
 | Runtime image: a signed release tarball, blue/green gated by `ddd diff` | Node backends only. | coming |

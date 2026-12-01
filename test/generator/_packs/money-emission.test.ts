@@ -20,7 +20,6 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
 } from "../../../src/ir/types/loom-ir.js";
-import { responseWireFor } from "../../../src/ir/util/response-wire.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/index.js";
 
 async function billingFixture(): Promise<{
@@ -163,18 +162,5 @@ describe("money emission — repository persist drops redundant parens", () => {
     // for the receiver shape repository-builder constructs.
     expect(repo!).toContain("aggregate.subtotal.toString()");
     expect(repo!).not.toContain("(aggregate.subtotal).toString()");
-  });
-});
-
-describe("money emission — wire-spec doc", () => {
-  it("Invoice's subtotal field is {type: string, format: decimal}", async () => {
-    const { jsonPropertyForType } = await import("../../../src/system/wire-spec.js");
-    const { ctx, inv } = await billingFixture();
-    const subtotal = responseWireFor(ctx.payloads, inv).find((f) => f.name === "subtotal");
-    expect(subtotal).toBeDefined();
-    expect(jsonPropertyForType(subtotal!.type)).toEqual({
-      type: "string",
-      format: "decimal",
-    });
   });
 });

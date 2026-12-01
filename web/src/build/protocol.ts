@@ -136,7 +136,7 @@ export type SnapshotResult = SnapshotOk | SnapshotFail;
 // lowers TWO sources (a pinned git baseline + the live edit), derives the
 // migration the change implies (`buildMigrations` over a `memorySnapshot-
 // Store` seeded from the baseline), and classifies the wire-contract delta
-// (`diffWireSpec`) — the same pure cores the CLI runs, wrapped as plain
+// (`diffOpenApi`) — the same pure cores the CLI runs, wrapped as plain
 // serialisable DTOs so nothing compiler-internal crosses the worker edge.
 
 /** One derived schema-migration a source change implies, per owning
@@ -171,7 +171,7 @@ export interface SchemaTableView {
 }
 
 /** One wire-contract change, classified breaking vs additive by
- *  `diffWireSpec`. */
+ *  `diffOpenApi`. */
 export interface WireChangeView {
   /** Bucket + entity, e.g. `aggregate Order` / `valueObject Money`. */
   entity: string;

@@ -13,8 +13,9 @@ Loom already has a **structural** cross-backend contract:
 [`docs/conformance.md`](conformance.md) diffs every backend's emitted **OpenAPI
 spec** (operations, operationIds, schema names, field names, required sets,
 enum value-sets, path-param types, RFC 7807 error *shape*) and asserts
-drop-in-client equality. `wire-spec.json` (`src/system/wire-spec.ts`) is its
-per-aggregate companion.
+drop-in-client equality.
+The reference OpenAPI document (`src/system/openapi.ts`) is what each
+backend's served spec is compared against.
 
 That contract is **structural, and deliberately casing-tolerant** — it compares
 the *shape* of the spec, not the *values a running backend actually returns*.
@@ -2321,7 +2322,7 @@ nothing and the test passes vacuously.
   the same emitted api e2e, per-PR and path-scoped.
 - **Diffable spec artifact.** The registry is mirrored to a committed JSON spec at
   [`test/conformance/semantics-spec.json`](../test/conformance/semantics-spec.json)
-  (the `wire-spec.json` / `langium-generated` "derived file + CI drift gate"
+  (the `langium-generated` "derived file + CI drift gate"
   precedent) so a contract change surfaces as a reviewable JSON diff. The
   registry is a **global toolchain contract**, not a per-generated-system fact,
   so the mirror lives here — it is **not** emitted into each system's derived artifacts

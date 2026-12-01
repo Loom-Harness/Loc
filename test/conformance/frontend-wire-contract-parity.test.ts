@@ -42,7 +42,7 @@ function zodObjectKeys(content: string, constName: string): string[] {
   return keys;
 }
 
-describe("frontend zod Response ↔ canonical wire-spec parity", () => {
+describe("frontend zod Response ↔ reference OpenAPI parity", () => {
   it("every aggregate's frontend Response schema keys equal the wire contract", async () => {
     const src = readFileSync("web/src/examples/sales-system.ddd", "utf8");
     const files = await generateSystemFiles(src);

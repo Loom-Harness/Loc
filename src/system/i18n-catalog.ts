@@ -27,7 +27,7 @@ import { isModelTextKey, SYSTEM_TEXT_NS } from "../util/model-text-key.js";
 // — the translator-friendly shape from i18n.md open-question #3, and the diff
 // surface `ddd i18n sync` merges each locale against.
 //
-// Derived at emit time from the enriched IR (mirrors `wire-spec.ts`); nothing
+// Derived at emit time from the enriched IR (mirrors `traceability.ts`); nothing
 // is stamped on the model.  Emitted for every system, even an empty one — a
 // stable `{}` is a valid, mergeable catalog and keeps the artifact's presence
 // unconditional (no "sometimes there, sometimes not" for downstream tooling).
