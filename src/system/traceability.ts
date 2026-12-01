@@ -92,6 +92,11 @@ function renderTraceabilityDoc(loom: EnrichedLoomModel): string {
     const status = r.status ? ` _(${r.status})_` : "";
     const head = `${indent}- **${r.id}** [${r.type}] ${r.title}${status}`;
     const detail: string[] = [];
+    if (r.description) detail.push(`${indent}  - ${r.description.replace(/\n/g, `\n${indent}    `)}`);
+    if (r.rationale) detail.push(`${indent}  - rationale: ${r.rationale}`);
+    if (r.owner) detail.push(`${indent}  - owner: ${r.owner}`);
+    if (r.source?.length) detail.push(`${indent}  - source: ${r.source.join(" · ")}`);
+    if (r.tags?.length) detail.push(`${indent}  - tags: ${r.tags.map((x) => `\`${x}\``).join(", ")}`);
     const sol = t.solutionByRequirement[r.id];
     if (sol) detail.push(`${indent}  - solution: \`${sol}\``);
     const tests = t.testsByRequirement[r.id] ?? [];
@@ -329,6 +334,19 @@ const KIND_SHAPE: Record<CodeRefKind, [string, string]> = {
   workflow: ["{{", "}}"],
   deployable: ["[/", "/]"],
   api: ["{{", "}}"],
+  field: ["[", "]"],
+  derived: ["[", "]"],
+  invariant: ["[", "]"],
+  policy: ["{{", "}}"],
+  commandHandler: ["([", "])"],
+  queryHandler: ["([", "])"],
+  projection: ["[(", ")]"],
+  criterion: ["[", "]"],
+  domainService: ["[", "]"],
+  channel: [">", "]"],
+  payload: ["[", "]"],
+  ui: ["[/", "/]"],
+  page: ["[/", "/]"],
 };
 
 let nodeSeq = 0;

@@ -81,7 +81,32 @@ export function lowerRequirement(r: Requirement): RequirementIR {
         break;
     }
   }
-  return { id: r.name, type, title, status, priority, parentId: r.parent?.ref?.name };
+  const text = (key: string): string | undefined => {
+    const v = requirementPropValue(r.props.find((p) => p.name === key)?.value);
+    return typeof v === "string" ? v : undefined;
+  };
+  const list = (key: string): string[] | undefined => {
+    const e = r.props.find((p) => p.name === key)?.value;
+    if (!e) return undefined;
+    const items = e.$type === "ListLit" ? (e as { elements: Expression[] }).elements : [e];
+    const out = items
+      .map((i) => requirementPropValue(i))
+      .filter((v): v is string => typeof v === "string");
+    return out.length ? out : undefined;
+  };
+  return {
+    id: r.name,
+    type,
+    title,
+    status,
+    priority,
+    description: text("description"),
+    rationale: text("rationale"),
+    owner: text("owner"),
+    source: list("source"),
+    tags: list("tags"),
+    parentId: r.parent?.ref?.name,
+  };
 }
 
 export function lowerSolution(s: Solution): SolutionIR {
@@ -134,5 +159,31 @@ function codeRefKindOf(node: Targetable): CodeRefKind {
       return "deployable";
     case "Api":
       return "api";
+    case "Property":
+      return "field";
+    case "DerivedProp":
+      return "derived";
+    case "Invariant":
+      return "invariant";
+    case "PolicyDecl":
+      return "policy";
+    case "CommandHandler":
+      return "commandHandler";
+    case "QueryHandler":
+      return "queryHandler";
+    case "Projection":
+      return "projection";
+    case "Criterion":
+      return "criterion";
+    case "DomainService":
+      return "domainService";
+    case "Channel":
+      return "channel";
+    case "PayloadDecl":
+      return "payload";
+    case "Ui":
+      return "ui";
+    case "Page":
+      return "page";
   }
 }

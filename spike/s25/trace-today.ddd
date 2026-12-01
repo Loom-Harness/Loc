@@ -1,0 +1,27 @@
+requirement US-001 {
+  type: UserStory
+  title: "Customers see only their own orders"
+  status: InProgress
+  priority: 1
+}
+requirement AC-001 parent US-001 {
+  type: AcceptanceCriteria
+  title: "Order total is never negative"
+}
+system Shop {
+  subdomain Sales {
+    context Orders {
+      aggregate Order {
+        total: decimal
+        invariant nonNegative: total >= 0
+        operation place() {}
+        test "places" verifies TC-001 {}
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Orders, kind: state, use: primary }
+  deployable Api { platform: node contexts: [Orders] dataSources: [st] port: 3000 }
+}
+solution SOL-001 for US-001 { title: "Order aggregate" entitles [ Sales.Orders.Order.place, Api ] }
+testCase TC-001 verifies AC-001 { title: "places" covers [ Sales.Orders.Order.place ] }

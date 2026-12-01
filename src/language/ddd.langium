@@ -971,7 +971,7 @@ RequirementProp:
 // (`status`, `priority`) flows through the ordinary ID alternative
 // and never becomes a keyword.
 RequirementPropKey returns string:
-    ID | 'type' | 'title';
+    ID | 'type' | 'title' | 'description' | 'source';
 
 // Ticket-style identifier for traceability artefacts — `US-001`,
 // `AC-001`, `SOL-001`, `TC-001`.  Backed by the `TRACE_ID` terminal
@@ -1018,7 +1018,9 @@ ContextQualifiedName returns string:
 // down to a single operation, plus deployables and api contracts.
 type Targetable =
     Subdomain | BoundedContext | Aggregate | ValueObject | EventDecl
-  | Repository | Workflow | Operation | Deployable | Api;
+  | Repository | Workflow | Operation | Deployable | Api
+  | Property | DerivedProp | Invariant | PolicyDecl | CommandHandler | QueryHandler
+  | Projection | Criterion | DomainService | Channel | PayloadDecl | Ui | Page;
 
 // ---------------------------------------------------------------------------
 // Top-level

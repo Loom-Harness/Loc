@@ -10,7 +10,17 @@ import type { Model, Requirement } from "../generated/ast.js";
  *  `title`, `status` and `priority` keys, and that each declared
  *  `type`/`status` is one of the known enum values. */
 export function checkTraceability(model: Model, accept: ValidationAcceptor): void {
-  const ALLOWED_KEYS = new Set(["type", "title", "status", "priority"]);
+  const ALLOWED_KEYS = new Set([
+    "type",
+    "title",
+    "status",
+    "priority",
+    "description",
+    "rationale",
+    "source",
+    "owner",
+    "tags",
+  ]);
   const TYPES = new Set(["UserStory", "UseCase", "AcceptanceCriteria", "BusinessReq"]);
   const STATUSES = new Set(["Draft", "Approved", "InProgress", "Done"]);
 

@@ -1,0 +1,12 @@
+requirement US-001 {
+  type: UserStory
+  title: "User can log in"
+  description: "Users sign in with email.
+They land on Home."
+  rationale: "Self-service replaces the support-desk reset flow"
+  source: ["https://tracker.example/T-112", "workshop 2026-11-03"]
+  owner: "identity-team"
+  tags: [auth, mvp]
+}
+testCase TC-1 verifies US-001 { }
+system S { subdomain A { context B { aggregate C { x: int } } } }

@@ -491,7 +491,9 @@ export class DddScopeComputation extends DefaultScopeComputation {
       // the default computation at all, so there is no duplication;
       // aggregates / value-objects also keep their bare-name export
       // above for `X id` / named-type resolution.
-      if (isTargetable(node)) {
+      // Only a node that carries its own name is addressable: an unnamed
+      // `invariant` would otherwise export its container's qualified name.
+      if (isTargetable(node) && typeof (node as { name?: unknown }).name === "string") {
         const qn = qualifiedNameOf(node);
         if (qn) {
           exports.push(this.descriptions.createDescription(node, qn, document));

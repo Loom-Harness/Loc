@@ -12,6 +12,12 @@ export interface RequirementIR {
   title: string;
   status?: RequirementStatus;
   priority?: number;
+  /** Optional long-form body, read verbatim from the requirement's props. */
+  description?: string;
+  rationale?: string;
+  owner?: string;
+  source?: string[];
+  tags?: string[];
   /** Parent requirement id (hierarchy), or undefined for a root. */
   parentId?: string;
 }
@@ -29,7 +35,20 @@ export type CodeRefKind =
   | "repository"
   | "workflow"
   | "deployable"
-  | "api";
+  | "api"
+  | "field"
+  | "derived"
+  | "invariant"
+  | "policy"
+  | "commandHandler"
+  | "queryHandler"
+  | "projection"
+  | "criterion"
+  | "domainService"
+  | "channel"
+  | "payload"
+  | "ui"
+  | "page";
 
 /** A resolved, qualified reference from a Solution/TestCase into the
  *  domain model (`Identity.Auth.LoginSession.start`). */
