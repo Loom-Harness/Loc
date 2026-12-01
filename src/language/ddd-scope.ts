@@ -1,14 +1,18 @@
 import {
   type AstNode,
   type AstNodeDescription,
+  type AstNodeLocator,
   AstUtils,
   type Cancellation,
   DefaultScopeComputation,
   DefaultScopeProvider,
   EMPTY_SCOPE,
+  type LangiumCoreServices,
   type LangiumDocument,
+  type LangiumDocuments,
   type ReferenceInfo,
   type Scope,
+  type Stream,
 } from "langium";
 import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
 import {
@@ -52,7 +56,40 @@ import { namedTypePosition, positionAdmits } from "./type-positions.js";
  * context — and across modules / systems via the custom export below).
  */
 export class DddScopeProvider extends DefaultScopeProvider {
+  private readonly documents: LangiumDocuments;
+  private readonly locator: AstNodeLocator;
+
+  constructor(services: LangiumCoreServices) {
+    super(services);
+    this.documents = services.shared.workspace.LangiumDocuments;
+    this.locator = services.workspace.AstNodeLocator;
+  }
+
   override getScope(context: ReferenceInfo): Scope {
+    const scope = this.qualifiable(context)
+      ? new ContextQualifiedScope(this.scopeOf(context), (d) => this.nodeOf(d))
+      : this.scopeOf(context);
+    return scope;
+  }
+
+  /** The slots a declaration of another context is named in as
+   *  `Context.Name`: a type (`NamedType` / `IdType`), a projection's `from`
+   *  and `join`, and an event subscription (`on(e: …)` in a workflow or a
+   *  projection fold). */
+  private qualifiable(context: ReferenceInfo): boolean {
+    const slot = `${context.container.$type}.${context.property}`;
+    return QUALIFIABLE_SLOTS.has(slot);
+  }
+
+  private nodeOf(d: AstNodeDescription): AstNode | undefined {
+    if (d.node) return d.node;
+    const doc = this.documents.hasDocument(d.documentUri)
+      ? this.documents.getDocument(d.documentUri)
+      : undefined;
+    return doc ? this.locator.getAstNode(doc.parseResult.value, d.path) : undefined;
+  }
+
+  private scopeOf(context: ReferenceInfo): Scope {
     const scope = this.ownScope(context);
     // A type position in a context also sees the built-in declarations of the
     // libraries it uses (`ParseError`, `ShareGranteeKind`, …;
@@ -327,6 +364,53 @@ export class DddScopeProvider extends DefaultScopeProvider {
  * `BoundedContext` themselves stay scoped to the document so a
  * cross-module reference must point at a *declaration*, not a wrapper.
  */
+const QUALIFIABLE_SLOTS = new Set([
+  "NamedType.target",
+  "IdType.target",
+  "ProjectionJoin.aggregate",
+  "Projection.source",
+  "OnDecl.event",
+  "ProjectionOn.event",
+]);
+
+/** A slot's scope, widened with `Context.Name`: a qualified name resolves to
+ *  the declaration of that name the slot's own scope offers whose enclosing
+ *  context is `Context`.  A bare name resolves exactly as the slot's scope
+ *  does. */
+class ContextQualifiedScope implements Scope {
+  constructor(
+    private readonly inner: Scope,
+    private readonly nodeOf: (d: AstNodeDescription) => AstNode | undefined,
+  ) {}
+
+  getElement(name: string): AstNodeDescription | undefined {
+    const dot = name.indexOf(".");
+    if (dot < 0) return this.inner.getElement(name);
+    return this.qualified(name.slice(0, dot), name.slice(dot + 1)).head();
+  }
+
+  getElements(name: string): Stream<AstNodeDescription> {
+    const dot = name.indexOf(".");
+    if (dot < 0) return this.inner.getElements(name);
+    return this.qualified(name.slice(0, dot), name.slice(dot + 1));
+  }
+
+  getAllElements(): Stream<AstNodeDescription> {
+    return this.inner.getAllElements();
+  }
+
+  private qualified(context: string, name: string): Stream<AstNodeDescription> {
+    return this.inner
+      .getAllElements()
+      .filter((d) => d.name === name)
+      .filter((d) => {
+        const node = this.nodeOf(d);
+        return !!node && AstUtils.getContainerOfType(node, isBoundedContext)?.name === context;
+      })
+      .map((d) => ({ ...d, name: `${context}.${name}` }));
+  }
+}
+
 export class DddScopeComputation extends DefaultScopeComputation {
   override async collectExportedSymbols(
     document: LangiumDocument,

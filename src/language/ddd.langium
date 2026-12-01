@@ -1005,6 +1005,14 @@ TestCase:
 QualifiedName returns string:
     LooseName ('.' LooseName)*;
 
+// A declaration named from outside its context: `Context.Name`
+// (`customer: Customers.Customer id`, `join Customers.Customer as c …`,
+// `on(e: Orders.OrderPlaced)`).  A bare `Name` names a declaration of the
+// enclosing context or the root-level shared kernel.  The scope provider
+// resolves the qualifier against the declaring context (ddd-scope.ts).
+ContextQualifiedName returns string:
+    ID ('.' ID)?;
+
 // The family of code symbols a Solution may `entitle` or a TestCase
 // may `cover`.  Intentionally broad — anything from a whole module
 // down to a single operation, plus deployables and api contracts.
@@ -1660,7 +1668,7 @@ WorkflowCreateDecl:
 // correlation fields, and `by` collides with existing identifier usage until
 // handled as a soft keyword there).
 OnDecl:
-    CallableLeadModifiers 'on' '(' param=LooseName ':' event=[EventDecl:ID] ')'
+    CallableLeadModifiers 'on' '(' param=LooseName ':' event=[EventDecl:ContextQualifiedName] ')'
         CallableSigModifiers
         ('by' correlation=CorrelationExpr)?
         CallableGates
@@ -1757,7 +1765,7 @@ ProjectionMember:
 type ProjectionSource = Aggregate | Workflow | Projection;
 
 fragment ProjectionQueryClauses:
-    ('from' source=[ProjectionSource:ID] ('as' sourceAlias=ID)?)?
+    ('from' source=[ProjectionSource:ContextQualifiedName] ('as' sourceAlias=ID)?)?
     ('where' filter=Expression)?
     IgnoringClause?
     (joins+=ProjectionJoin)*
@@ -1769,7 +1777,7 @@ fragment ProjectionQueryClauses:
 // identity (`c.id == <idRef>`) — arbitrary join keys are rejected (by-id
 // only, boundary-respecting).
 ProjectionJoin:
-    'join' aggregate=[Aggregate:ID] 'as' alias=ID 'on' idRef=Expression;
+    'join' aggregate=[Aggregate:ContextQualifiedName] 'as' alias=ID 'on' idRef=Expression;
 
 // One `select` projection — fills a declared row field from an expression in
 // the source's candidate-rooted language (field access, aggregations, join-
@@ -1784,7 +1792,7 @@ ProjectionSelect:
 // optional `by <expr>` extracts the routing key from the event; omitted, it
 // defaults to `e.<key>` (the key field is required present on every event).
 ProjectionOn:
-    'on' '(' param=LooseName ':' event=[EventDecl:ID] ')'
+    'on' '(' param=LooseName ':' event=[EventDecl:ContextQualifiedName] ')'
         ('by' correlation=CorrelationExpr)?
     '{'
         body+=Statement*
@@ -2348,10 +2356,10 @@ SelfType:
     selfRef?='Self' 'id';
 
 IdType:
-    target=[NamedDecl:ID] 'id';
+    target=[NamedDecl:ContextQualifiedName] 'id';
 
 NamedType:
-    target=[NamedDecl:ID];
+    target=[NamedDecl:ContextQualifiedName];
 
 // EventDecl / PayloadDecl join the union so a bare name in a type position can
 // resolve to a transport type (an `event` or a `command`/`query`/… payload).

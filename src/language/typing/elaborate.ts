@@ -665,7 +665,7 @@ export class Elaborator {
       }
       const byName =
         this.index.find("aggregate", name, base) ?? this.index.find("part", name, base);
-      return { kind: "id", target: byName, name };
+      return { kind: "id", target: byName, name: byName?.name ?? name };
     }
     if (isNamedType(base)) {
       const target = base.target?.ref;

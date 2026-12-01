@@ -1068,6 +1068,12 @@ export function isContextName(item: unknown): item is ContextName {
     return item === 'permissions' || (typeof item === 'string' && (/[_a-zA-Z][\w_]*/.test(item)));
 }
 
+export type ContextQualifiedName = string;
+
+export function isContextQualifiedName(item: unknown): item is ContextQualifiedName {
+    return typeof item === 'string';
+}
+
 export interface Create extends langium.AstNode {
     readonly $container: Aggregate;
     readonly $type: 'Create';
