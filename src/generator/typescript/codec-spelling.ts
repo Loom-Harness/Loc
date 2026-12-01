@@ -68,6 +68,15 @@ export function drizzleScalarColumn(name: CodecPrimitive, colName: string): stri
   return drizzleColumn(scalarCodec(name).column, colName);
 }
 
+/** The drizzle column of a column the runtime owns (an outbox delivery
+ *  column): the same factory a declared field of that type gets, and a
+ *  `bigserial` read in `number` mode. */
+export function drizzleRuntimeColumn(c: ColumnType, colName: string): string {
+  return c.kind === "bigserial"
+    ? `bigserial(${JSON.stringify(colName)}, { mode: "number" })`
+    : drizzleColumn(c, colName);
+}
+
 /** The drizzle column for an id-shaped column (aggregate PK, `X id` reference,
  *  containment / join-table FK, workflow correlation key) — the same Postgres
  *  type the migration builder creates for it. */
