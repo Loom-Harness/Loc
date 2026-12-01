@@ -13,7 +13,7 @@ import { parseRawResult } from "../../_helpers/index.js";
 // printer, so these gate:
 //   - aggregate inheritance header modifiers (`abstract`, `extends`,
 //     `inheritanceUsing:`)
-//   - the D-REALIZATION-AXES `platform: <plat> { … }` block (`directoryLayout`)
+//   - the D-REALIZATION-AXES `platform: <plat> { … }` block (`persistence`)
 //   - the payload family (`payload` / `command` / `query` / `response` / `error`)
 //   - `channel` (context member) and `channelSource` (system member)
 // ---------------------------------------------------------------------------
@@ -134,7 +134,7 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
 `);
   });
 
-  it("deployable realization-axes block: platform { directoryLayout }", () => {
+  it("deployable realization-axes block: platform { persistence }", () => {
     expectRoundTrips(`system S {
   subdomain D {
     context C {
@@ -145,7 +145,7 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
   }
   deployable api {
     platform: dotnet {
-      directoryLayout: byFeature
+      persistence: dapper
     }
     contexts: [C]
     port: 8080

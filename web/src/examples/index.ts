@@ -382,7 +382,7 @@ export const examples: LoomExample[] = [
     label: "Persistence shapes & primitives (.NET)",
     source: persistenceShapesSource,
     blurb:
-      "Table-Per-Concrete inheritance (`inheritanceUsing: ownTable`) with an auto-emitted polymorphic reader, `shape: document` + `shape: embedded` storage, the `money` and `json` primitive types, and the realization-axes `directoryLayout: byFeature` knob. Files-only.",
+      "Table-Per-Concrete inheritance (`inheritanceUsing: ownTable`) with an auto-emitted polymorphic reader, `shape: document` + `shape: embedded` storage, and the `money` and `json` primitive types. Files-only.",
   },
   {
     id: "extern-showcase",

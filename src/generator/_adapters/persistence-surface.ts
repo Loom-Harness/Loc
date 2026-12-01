@@ -38,9 +38,6 @@ export interface PersistenceAdapter {
   //     rather than by adapter.
   // An unread declaration here would just drift from those — and a test
   // asserting it equals itself would keep the drift green.
-  //
-  // Contrast `StyleAdapter.supportedLayouts`, which IS live — it reaches the
-  // validator through the adapter-metadata mirror.  See style-surface.ts.
 }
 
 /** Capability subset a stub still answers at registration time.  Used

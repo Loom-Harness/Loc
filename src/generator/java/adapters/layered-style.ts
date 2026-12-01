@@ -25,7 +25,6 @@ const realSiblings = (): readonly string[] => ["layered"];
 
 export const layeredStyleAdapter: StyleAdapter = {
   name: "layered",
-  supportedLayouts: ["byLayer", "byFeature"],
 
   emitEndpoint(_op: OperationIR, _ctx: EmitCtx): Lines {
     // Per-op extraction is deferred exactly as on dotnet — the

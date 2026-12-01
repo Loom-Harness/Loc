@@ -9,15 +9,10 @@
 //
 // The split (capability declaration that lives forever vs. emit
 // implementation that lands per-stream) is the F3-of-the-micro-plan
-// contract.  What a stub declares is now just its `name` (plus
-// `supportedLayouts` on a style) — enough for `availableAdapterNames` to
-// keep it OUT of the validator's menu, so selecting a stub is rejected at
-// validation rather than blowing up at emit time.
-//
-// This note used to say the validator enforces capability rules "against a
-// stub's declared `supportedStrategies` / `supports`".  It never did — those
-// fields were read by nothing and have been removed (see
-// `persistence-surface.ts`).
+// contract.  What a stub declares is just its `name` — enough for
+// `availableAdapterNames` to keep it OUT of the validator's menu, so
+// selecting a stub is rejected at validation rather than blowing up at emit
+// time.
 // ---------------------------------------------------------------------------
 
 /** Adapter category — present in error messages and the registry entry
@@ -52,7 +47,7 @@ export class AdapterNotImplementedError extends Error {
 
 /** Capability declaration fields a stub still answers at registration
  *  time — `name`, and any other pure-data capability field a contract
- *  still publishes (e.g. a style's `supportedLayouts`).  Everything
+ *  publishes.  Everything
  *  starting with `emit` is the implementation surface and throws when
  *  called.
  *

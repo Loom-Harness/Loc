@@ -28,8 +28,6 @@ import {
   STATIC_BUNDLE_FRAMEWORKS,
 } from "../../surface.js";
 import { TARGET_FACTS } from "../../target-facts.js";
-import { byFeatureLayoutAdapter } from "./adapters/by-feature-layout.js";
-import { byLayerLayoutAdapter } from "./adapters/by-layer-layout.js";
 import { drizzlePersistenceAdapterFor } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { mikroOrmPersistenceAdapter } from "./adapters/mikroorm-persistence.js";
@@ -59,17 +57,16 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
       migrations,
       emitTrace,
       styleAdapter,
-      layoutAdapter,
       sourcemap,
     }): Map<string, string> {
       // The package supplies its own pins to the shared emitter —
       // edge points package → shared, never the reverse.  The deployable's
-      // resolved style / layout adapters (D-REALIZATION-AXES) are forwarded
-      // straight through into the generator's EmitCtx.
+      // resolved style adapter is forwarded straight through into the
+      // generator's EmitCtx.
       return generateTypeScriptForContexts(
         contexts,
         pins,
-        { deployable, sys, migrations, styleAdapter, layoutAdapter },
+        { deployable, sys, migrations, styleAdapter },
         { emitTrace, sourcemap },
       );
     },
@@ -107,8 +104,8 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
         internalPort: 3000,
       };
     },
-    // hono (Node backend) — `drizzle` + `mikroorm` persistence + `layered` style
-    // + `byLayer` / `byFeature` layout.  Built lazily (see PlatformSurface jsdoc).
+    // hono (Node backend) — `drizzle` + `mikroorm` persistence + `layered` style.
+    // Built lazily (see PlatformSurface jsdoc).
     adapters(): PlatformAdapters {
       const menu: PlatformAdapters = {
         persistence: {
@@ -118,10 +115,6 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
         styles: {
           layered: layeredStyleAdapter,
         },
-        layouts: {
-          byLayer: byLayerLayoutAdapter,
-          byFeature: byFeatureLayoutAdapter,
-        },
       };
       return menu;
     },
@@ -129,7 +122,6 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
       return {
         persistence: { state: "drizzle", eventLog: "drizzle" },
         style: "layered",
-        layout: "byLayer",
       };
     },
     // (Node debug wiring) — moved verbatim from the old

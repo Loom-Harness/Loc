@@ -705,7 +705,6 @@
             "name": "Api",
             "platform": "node",
             "persistence": "memory",
-            "directoryLayout": "flat",
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],

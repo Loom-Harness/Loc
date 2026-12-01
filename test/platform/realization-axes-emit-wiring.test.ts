@@ -1,25 +1,19 @@
 // Gate for D-REALIZATION-AXES (docs/decisions).
 // D-REALIZATION-AXES Phase 4 — the codegen-consumption keystone.
 //
-// Proves the per-deployable `application:` (→ style) and
-// `directoryLayout:` (→ layout) selection is THREADED end-to-end: the
-// system orchestrator resolves it via `resolve-adapters`, passes it into
+// Proves the backend's style adapter is THREADED end-to-end: the system
+// orchestrator resolves it via `resolve-adapters`, passes it into
 // `PlatformSurface.emitProject`, which forwards it into the generator's
 // `EmitCtx`, where the per-aggregate dispatch uses it instead of the
 // hardcoded sibling default.
 //
-// We can't observe a *different* output from a real selection yet (the
-// menus are size-1 — the only real style/layout IS the default; that
-// byte-identity is locked by the baseline-fixture test).  So we inject a
+// The style menu is size-1 — the only real style IS the default; that
+// byte-identity is locked by the baseline-fixture test.  So we inject a
 // SENTINEL adapter through the public `emitProject` arg and assert its
 // output reaches the emitted file map — the wiring, not the menu.
 
 import { describe, expect, it } from "vitest";
-import type {
-  EmittedArtifact,
-  LayoutAdapter,
-  StyleAdapter,
-} from "../../src/generator/_adapters/index.js";
+import type { EmittedArtifact, StyleAdapter } from "../../src/generator/_adapters/index.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { EnrichedBoundedContextIR } from "../../src/ir/types/loom-ir.js";
@@ -60,61 +54,53 @@ async function emitInputs(platform: string) {
   return { contexts, deployable, sys };
 }
 
-const SENTINEL_PATH = "Sentinel/marker.txt";
+const SENTINEL_NAME = "sentinel-marker.txt";
 const SENTINEL_BODY = "// sentinel-style-output";
 
-/** A style whose per-aggregate emit returns one marker artifact. */
-function sentinelStyle(): StyleAdapter {
+/** A style whose per-aggregate emit returns one marker artifact, filed under
+ *  `category` — a category the backend's layout routes by its bare name, so
+ *  the per-aggregate repeats land on one path with identical content (the
+ *  write-once sink accepts them). */
+function sentinelStyle(category = "sentinel"): StyleAdapter {
   return {
     name: "sentinel",
-    supportedLayouts: ["byLayer", "byFeature"],
     emitEndpoint: () => [],
     emitHandlerOrService: () => [],
     // Marker DI line — observed in the Phoenix config (which splices
     // `emitDi` output into config/config.exs).
     emitDi: () => ["# sentinel-di-line"],
-    emitForAggregate: (agg): readonly EmittedArtifact[] => [
-      { name: `${agg.name}-marker`, content: SENTINEL_BODY, category: "sentinel" },
+    emitForAggregate: (): readonly EmittedArtifact[] => [
+      { name: SENTINEL_NAME, content: SENTINEL_BODY, category },
     ],
   };
 }
 
-/** A layout that routes the sentinel style's artifacts to one fixed sentinel
- *  path (identical content, so the write-once sink accepts the per-aggregate
- *  repeats) and everything else to a distinct path of its own. */
-function sentinelLayout(): LayoutAdapter {
-  return {
-    name: "sentinel-layout",
-    pathFor: (a) => (a.category === "sentinel" ? SENTINEL_PATH : `Other/${a.category}/${a.name}`),
-  };
-}
-
 /** Backends whose orchestrator dispatches per-aggregate through the
- *  resolved style + layout (dotnet, node). */
+ *  resolved style (dotnet, node), with a layout category each routes by the
+ *  artifact's bare name and the path it lands on. */
 describe.each([
-  ["dotnet", dotnetPlatform as PlatformSurface],
-  ["node", honoPlatform as PlatformSurface],
-])("style + layout threading — %s", (platform, surface) => {
-  it("routes per-aggregate emission through the THREADED style + layout", async () => {
+  ["dotnet", dotnetPlatform as PlatformSurface, "id", `Domain/Ids/${SENTINEL_NAME}`],
+  ["node", honoPlatform as PlatformSurface, "migration", `db/migrations/${SENTINEL_NAME}`],
+])("style threading — %s", (platform, surface, category, sentinelPath) => {
+  it("routes per-aggregate emission through the THREADED style", async () => {
     const { contexts, deployable, sys } = await emitInputs(platform);
     const files = surface.emitProject({
       contexts,
       deployable,
       sys,
       migrations: [],
-      styleAdapter: sentinelStyle(),
-      layoutAdapter: sentinelLayout(),
+      styleAdapter: sentinelStyle(category),
     });
-    // The injected adapters' output reached the file map at the layout's
-    // chosen path — proving emitProject → generator → EmitCtx → dispatch.
-    expect(files.get(SENTINEL_PATH)).toBe(SENTINEL_BODY);
+    // The injected style's output reached the file map — proving
+    // emitProject → generator → EmitCtx → dispatch.
+    expect(files.get(sentinelPath)).toBe(SENTINEL_BODY);
   });
 
   it("falls back to the sibling default when no adapter is threaded", async () => {
     const { contexts, deployable, sys } = await emitInputs(platform);
     const files = surface.emitProject({ contexts, deployable, sys, migrations: [] });
-    // No sentinel; the backend's own CQRS/layered + byLayer paths emit.
-    expect(files.has(SENTINEL_PATH)).toBe(false);
+    // No sentinel; the backend's own CQRS/layered emission runs.
+    expect(files.has(sentinelPath)).toBe(false);
     expect(files.size).toBeGreaterThan(0);
   });
 });
@@ -156,10 +142,8 @@ describe("style threading — phoenix (vanilla)", () => {
 // no explicit selection is the same sibling default the generator falls
 // back to (the byte-identity the baseline-fixture test locks).
 describe("default selection keys match the sibling defaults", () => {
-  it("dotnet application default key is `cqrs`, layout `byLayer`", () => {
-    const defs = dotnetPlatform.adapterDefaults?.();
-    expect(defs?.style).toBe("cqrs");
-    expect(defs?.layout).toBe("byLayer");
+  it("dotnet application default key is `cqrs`", () => {
+    expect(dotnetPlatform.adapterDefaults?.().style).toBe("cqrs");
   });
   it("phoenix application default key is `layered` (vanilla is the only foundation)", () => {
     expect(elixirPlatform.adapterDefaults?.().style).toBe("layered");

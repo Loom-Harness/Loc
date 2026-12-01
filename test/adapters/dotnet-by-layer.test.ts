@@ -12,7 +12,6 @@ import {
   byLayerLayoutAdapter,
   type DotnetArtifact,
 } from "../../src/generator/dotnet/adapters/by-layer-layout.js";
-import { resolveLayout } from "../../src/platform/resolve-adapters.js";
 
 const ctx = {} as EmitCtx; // path routing ignores ctx today
 
@@ -23,12 +22,6 @@ function p(
 }
 
 describe("byLayer LayoutAdapter (real)", () => {
-  it("is registered as the dotnet byLayer layout adapter", () => {
-    const resolved = resolveLayout("dotnet", "byLayer");
-    expect(resolved).toBe(byLayerLayoutAdapter);
-    expect(resolved.name).toBe("byLayer");
-  });
-
   it("routes Domain/ categories under their conventional folders", () => {
     expect(p({ name: "OrderId.cs", category: "id" })).toBe("Domain/Ids/OrderId.cs");
     expect(p({ name: "Status.cs", category: "enum" })).toBe("Domain/Enums/Status.cs");

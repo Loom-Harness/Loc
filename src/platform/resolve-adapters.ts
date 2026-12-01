@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Adapter resolution — reads each backend's persistence / style / layout
+// Adapter resolution — reads each backend's persistence / style
 // adapter menu off its discovered `PlatformSurface` (`adapters()` /
 // `adapterDefaults()`), rather than a central static registry.  Replaces
 // the former `src/platform/adapter-registry.ts` per D-ADAPTER-HOME
@@ -20,7 +20,6 @@
 import {
   ADAPTER_IS_STUB,
   AdapterNotImplementedError,
-  type LayoutAdapter,
   type PlatformAdapterDefaults,
   type PlatformAdapters,
   type StyleAdapter,
@@ -71,7 +70,7 @@ export function allAdapterNames(platform: Platform, kind: AdapterAxisKind): stri
 
 /** The adapter-backed realization axes (each maps 1:1 to a `PlatformAdapters`
  *  record). */
-type AdapterAxisKind = "persistence" | "style" | "layout";
+type AdapterAxisKind = "persistence" | "style";
 
 /** The adapter record for one axis on a platform, or undefined for
  *  frontends / unknown platforms (no menu). */
@@ -86,8 +85,6 @@ function adapterBagFor(
       return adapters.persistence;
     case "style":
       return adapters.styles;
-    case "layout":
-      return adapters.layouts;
   }
 }
 
@@ -96,8 +93,8 @@ function adapterBagFor(
 // `defaultsFor`, and no emitter resolves a persistence adapter OBJECT.  The
 // live capability surface is `adaptersFor(...).persistence[name]` +
 // `defaultsFor(...)`; a caller wanting a named adapter reads the menu
-// directly.  `resolveStyle` / `resolveLayout` DO exist — style/layout
-// resolution is the shape the validator/menu code expects.
+// directly.  `resolveStyle` DOES exist — the system orchestrator resolves
+// each backend's style adapter object through it.
 
 export function resolveStyle(platform: Platform, name: string | null | undefined): StyleAdapter {
   const surface = platformFor(platform);
@@ -110,26 +107,6 @@ export function resolveStyle(platform: Platform, name: string | null | undefined
   const adapter = adapters.styles[resolved];
   if (!adapter) {
     throw new AdapterNotImplementedError("style", resolved, platform, Object.keys(adapters.styles));
-  }
-  return adapter;
-}
-
-export function resolveLayout(platform: Platform, name: string | null | undefined): LayoutAdapter {
-  const surface = platformFor(platform);
-  const adapters = surface.adapters?.();
-  const defaults = surface.adapterDefaults?.();
-  if (!adapters || !defaults) {
-    throw new AdapterNotImplementedError("layout", name ?? "<default>", platform, []);
-  }
-  const resolved = name && name.length > 0 ? name : defaults.layout;
-  const adapter = adapters.layouts[resolved];
-  if (!adapter) {
-    throw new AdapterNotImplementedError(
-      "layout",
-      resolved,
-      platform,
-      Object.keys(adapters.layouts),
-    );
   }
   return adapter;
 }

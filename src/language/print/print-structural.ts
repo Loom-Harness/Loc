@@ -506,13 +506,13 @@ function printApi(node: Api): string {
 
 function printDeployable(node: Deployable): string {
   // D-REALIZATION-AXES: `platform: <p>` may carry an optional `{ … }` block
-  // decomposing the platform bundle into orthogonal axes.  Print the block
-  // only when at least one axis is set (bare `platform: dotnet` otherwise).
+  // holding the `persistence:` axis.  Print the block only when it is set
+  // (bare `platform: dotnet` otherwise).
   const platformLine = `platform: ${enumOrString(node.platform, PLATFORM_KEYWORDS)}`;
-  const axes: string[] = [];
-  if (node.persistence) axes.push(`persistence: ${node.persistence}`);
-  if (node.directoryLayout) axes.push(`directoryLayout: ${node.directoryLayout}`);
-  const items: string[] = [axes.length > 0 ? block(platformLine, () => axes) : platformLine];
+  const persistence = node.persistence;
+  const items: string[] = [
+    persistence ? block(platformLine, () => [`persistence: ${persistence}`]) : platformLine,
+  ];
   if (node.contextRefs.length > 0) {
     items.push(`contexts: [${node.contextRefs.map((r) => r.$refText).join(", ")}]`);
   }
