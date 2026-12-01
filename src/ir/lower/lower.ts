@@ -1348,10 +1348,10 @@ function preLowerBoundApiOperations(
   if (boundApis.size === 0) return out;
 
   for (const [name, api] of boundApis) {
-    const subdomain = api.source?.ref;
-    if (!subdomain) continue;
+    const contexts = boundApiContexts(api, allMembers);
+    if (contexts.length === 0) continue;
     const ops: ApiOperationIR[] = [];
-    for (const ctx of subdomain.contexts) {
+    for (const ctx of contexts) {
       // ENRICHED, not merely lowered.  This index is what the `remote-api-op`
       // resolver consults, and the client emitters derive their method set from
       // the enriched IR — so deriving here from an un-enriched context makes the
@@ -1374,6 +1374,32 @@ function preLowerBoundApiOperations(
       ops.push(...deriveContextOperations(enrichContext(lowerContext(ctx))));
     }
     out.set(name, ops);
+  }
+  return out;
+}
+
+/** The contexts of the subdomain(s) a bound api serves — the AST twin of
+ *  `apiSubdomains` (`src/ir/util/api-scope.ts`): `from S` names one; an api
+ *  without `from` is scoped by its own routes' target contexts' subdomains.
+ *  A route a macro synthesised carries an unlinked context reference, so the
+ *  context is found by name. */
+function boundApiContexts(api: Api, allMembers: readonly AstNode[]): BoundedContext[] {
+  const from = api.source?.ref;
+  if (from) return [...from.contexts];
+  const subdomains: Subdomain[] = [];
+  const visit = (members: readonly AstNode[]): void => {
+    for (const m of members) {
+      if (isSubdomain(m)) subdomains.push(m);
+      else if ("members" in m && Array.isArray((m as { members?: unknown }).members))
+        visit((m as { members: AstNode[] }).members);
+    }
+  };
+  visit(allMembers);
+  const out: BoundedContext[] = [];
+  for (const r of api.routes ?? []) {
+    const name = (r.target ?? r.sends)?.context?.$refText;
+    const sd = subdomains.find((x) => x.contexts.some((c) => c.name === name));
+    for (const c of sd?.contexts ?? []) if (!out.includes(c)) out.push(c);
   }
   return out;
 }

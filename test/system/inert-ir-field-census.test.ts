@@ -99,7 +99,6 @@ const NO_READER_DEBT: Readonly<Record<string, string>> = {
   retain: "#4636",
   rootEnums: "#4636",
   sessions: "#4636",
-  sourceAlias: "#4636",
   testCaseId: "#4636",
   urlStyle: "#4636",
   verifiesTestCase: "#4636",

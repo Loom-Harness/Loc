@@ -48,6 +48,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { sharesStorage, stateBinding } from "./gathered-read.js";
 import { nestedSaveScopes } from "./workflow-saves.js";
 import type { BodyIsolation } from "./workflow-transaction.js";
 
@@ -198,16 +199,6 @@ export type SendDelivery =
       readonly senderStorage: string;
     };
 
-/** The dataSource that keeps `context`'s state in `deployable`, if any. */
-function stateBinding(sys: SystemIR, deployable: DeployableIR, context: string) {
-  return sys.dataSources.find(
-    (d) =>
-      d.contextName === context &&
-      d.kind === "state" &&
-      deployable.dataSourceNames.includes(d.name),
-  );
-}
-
 /** Where `send`, sent from a workflow of `sender` hosted by `deployable`, is
  *  delivered. */
 export function sendDelivery(
@@ -218,9 +209,9 @@ export function sendDelivery(
 ): SendDelivery {
   if (!deployable.contextNames.includes(send.context))
     return { kind: "outbox", reason: "other-deployable" };
-  const own = stateBinding(sys, deployable, sender.name);
-  const theirs = stateBinding(sys, deployable, send.context);
-  if (own && theirs && own.storageName !== theirs.storageName)
+  const own = stateBinding(deployable, sys, sender.name);
+  const theirs = stateBinding(deployable, sys, send.context);
+  if (own && theirs && sharesStorage(deployable, sys, sender.name, send.context) === false)
     return {
       kind: "outbox",
       reason: "other-storage",
@@ -246,12 +237,12 @@ export function stepStores(
   const add = (storage: string, reason: StoreReason) =>
     out.set(storage, [...(out.get(storage) ?? []), reason]);
   if (ownState) {
-    const own = stateBinding(sys, deployable, sender.name);
+    const own = stateBinding(deployable, sys, sender.name);
     if (own) add(own.storageName, { kind: "own-state", via: sender.name, resource: own.name });
   }
   for (const s of sends) {
     if (!deployable.contextNames.includes(s.context)) continue;
-    const ds = stateBinding(sys, deployable, s.context);
+    const ds = stateBinding(deployable, sys, s.context);
     if (ds)
       add(ds.storageName, { kind: "send", via: `${s.context}.${s.record}`, resource: ds.name });
   }

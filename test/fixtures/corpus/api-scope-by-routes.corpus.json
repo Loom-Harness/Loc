@@ -1,0 +1,5 @@
+{
+  "title": "An api without `from` is scoped by its own routes: its `httpStatus` reaches them",
+  "doc": "scaffold-macros",
+  "backends": "ALL"
+}
