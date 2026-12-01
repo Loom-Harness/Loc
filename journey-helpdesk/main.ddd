@@ -40,19 +40,17 @@ system Helpdesk {
       event TicketAssigned { ticket: Ticket id, agent: Agent id }
       event TicketResolved { ticket: Ticket id, at: datetime }
       event SlaBreached { ticket: Ticket id, priority: Priority }
-      event SlaTick { sweep: SlaSweep id, at: datetime }
+      event SlaTick { at: datetime }
 
-      aggregate SlaSweep {
-        at: datetime
-      }
       channel Ticks { carries: SlaTick }
 
       criterion Overdue(at: datetime) of Ticket = status != Resolved && status != Closed && breached == false && dueAt < at
       retrieval OverdueTickets(at: datetime) of Ticket = Overdue(at)
 
-      workflow slaWatch requires currentUser.role == "agent" {
-        sweep: SlaSweep id
-        create(t: SlaTick) by t.sweep {
+      // The three reactions below declare no state field, so they are stateless:
+      // each event runs the body once, with no saga row and no instance reads.
+      workflow slaWatch {
+        on(t: SlaTick) {
           let due = Tickets.all(OverdueTickets(t.at))
           for ticket in due {
             ticket.flagBreached()
@@ -71,9 +69,8 @@ system Helpdesk {
         }
       }
 
-      workflow escalation requires currentUser.role == "agent" {
-        ticket: Ticket id
-        create(e: SlaBreached) by e.ticket {
+      workflow escalation {
+        on(e: SlaBreached) {
           let tk = Tickets.get(e.ticket)
           tk.escalate()
         }
@@ -87,9 +84,8 @@ system Helpdesk {
         select priority = t.priority, open = count()
       }
 
-      workflow notifyResolved requires currentUser.role == "agent" {
-        ticket: Ticket id
-        create(e: TicketResolved) by e.ticket {
+      workflow notifyResolved {
+        on(e: TicketResolved) {
           let tk = Tickets.get(e.ticket)
           let c = Customers.get(tk.customer)
           mail.send(c.email, "Ticket resolved", "Your ticket " + tk.number + " was resolved.")
@@ -276,8 +272,6 @@ system Helpdesk {
       repository InternalNotes for InternalNote { }
       criterion InternalNotesForTicket(ticket: Ticket id) of InternalNote = this.ticket == ticket
       policy { read InternalNote requires currentUser.role == "agent" }
-      repository SlaSweeps for SlaSweep { }
-      policy { read SlaSweep requires currentUser.role == "agent" }
       repository Tickets for Ticket { }
       criterion TicketsMyQueue of Ticket = assignee == currentUser.agentId && status != Resolved && status != Closed
       criterion TicketsUnassigned of Ticket = assignee == null && status == Open

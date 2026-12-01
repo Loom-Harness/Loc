@@ -744,6 +744,16 @@ supplied:
 - **Python**: `await session.connection(execution_options={"isolation_level": "SERIALIZABLE"})` (etc.).
 - **Java**: `@Transactional(isolation = Isolation.SERIALIZABLE)` (etc.).
 
+## Stateless reactions
+
+A workflow that declares no state field keeps no instance, so its `on(e: Event)` handlers run directly: one body run per event, each in its own transaction, with no `by`, no starter, no state table, no instance routes and no command route. `by`, a header `requires`, `eventSourced` and `apply` on such a workflow are refused, each naming the state field that would make it stateful. Events carry no key here, so two events run concurrently; make the body safe to repeat. Full description and generated output: [`language-reference/13-workflows.md`](language-reference/13-workflows.md#stateless-reactions).
+
+```ddd
+workflow ShipOnPlacement {
+  on(e: OrderPlaced) { let s = Shipment.create(orderRef: e.ref, status: "Pending") }
+}
+```
+
 ## Reactor failures
 
 An event-triggered `create(e: Event) by …` starter or `on(e: Event)` reactor
