@@ -67,9 +67,8 @@ const elixirPlatform: PlatformSurface = {
     translations,
     frontendContract,
   }): Map<string, string> {
-    // Forward the deployable's resolved style adapter (D-REALIZATION-AXES
-    // `application:`) into the generator's EmitCtx; the layout axis has no
-    // Phoenix consumer, so it's dropped.
+    // Forward the deployable's resolved style adapter into the generator's
+    // EmitCtx.
     return generateElixirProject({
       contexts,
       deployable,

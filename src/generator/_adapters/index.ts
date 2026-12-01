@@ -5,10 +5,6 @@
 import type { PersistenceAdapter } from "./persistence-surface.js";
 import type { StyleAdapter } from "./style-surface.js";
 
-export type {
-  LayoutAdapter,
-  LayoutCapabilities,
-} from "./layout-surface.js";
 export {
   ADAPTER_IS_STUB,
   type AdapterKind,

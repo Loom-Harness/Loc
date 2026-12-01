@@ -1,10 +1,6 @@
 // ---------------------------------------------------------------------------
-// byLayer — the real LayoutAdapter for the dotnet platform.  Captures the
-// path conventions the existing dotnet emitter spells out inline in
-// `../index.ts` and `../cqrs-emit.ts`.  Today the orchestrator hard-codes
-// these paths at each emit-fn call site; this adapter exposes them as a
-// single pure `pathFor()` so the orchestrator rewire (later F5 slice) can
-// drop the inline strings and dispatch through the adapter.
+// byLayer — the dotnet platform's one directory layout: a single pure
+// `pathFor()` mapping each emitted artifact's category to its path.
 //
 // The byLayer convention groups files by ARCHITECTURAL LAYER first:
 //
@@ -24,15 +20,10 @@
 //                                  classes
 //   <root>/                      — Program.cs, <Ns>.csproj, Dockerfile,
 //                                  Middleware/, certs/, ...
-//
-// `byFeature` (the real sibling adapter, `./by-feature-layout.ts`)
-// colocates one aggregate's application + API artifacts under
-// `Features/<Plural>/` — same artifacts, different on-disk arrangement
-// (plus a post-emit namespace rewrite, `../layout-namespaces.ts`).
 // ---------------------------------------------------------------------------
 
 import { plural, upperFirst } from "../../../util/naming.js";
-import type { EmitCtx, EmittedArtifact, LayoutAdapter } from "../../_adapters/index.js";
+import type { EmitCtx, EmittedArtifact } from "../../_adapters/index.js";
 
 /** Categories every dotnet artifact carries.  The emitter at each call
  *  site sets `category` so the layout adapter can route consistently.
@@ -222,15 +213,11 @@ function pathForCategory(artifact: DotnetArtifact): string {
   }
 }
 
-export const byLayerLayoutAdapter: LayoutAdapter = {
-  name: "byLayer",
-
+export const byLayerLayoutAdapter = {
   pathFor(artifact: EmittedArtifact, _ctx: EmitCtx): string {
     // The artifact MUST carry a category (DotnetArtifactCategory) for
     // the dotnet byLayer router.  This narrows the input at the
-    // boundary so the per-category switch can be exhaustive.  Callers
-    // outside the dotnet emitter aren't supposed to reach this adapter
-    // — the validator wires `layout: byLayer` to dotnet-only.
+    // boundary so the per-category switch can be exhaustive.
     if (!artifact.category) {
       throw new Error(
         `byLayer.pathFor: artifact '${artifact.name}' is missing a category (DotnetArtifactCategory).  ` +
