@@ -41,7 +41,7 @@ import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { ORG_CONTEXT_ACCESSOR } from "../../util/principal.js";
 import { DURATION_UNITS } from "../../util/temporal.js";
-import { contextMembers, modelUsesParse, parseLibraryMembers } from "../builtin-parse.js";
+import { builtinsUsedIn, contextMembers } from "../builtin-libraries.js";
 import type { DddServices } from "../ddd-module.js";
 import {
   type BoundedContext,
@@ -121,12 +121,10 @@ function buildNameUniverse(model: Model, services?: DddServices): Set<string> {
       if (root && root !== model) roots.push(root);
     }
   }
-  // The built-in parse declarations a parsing context sees (`builtin-parse.ts`).
-  if (roots.some(modelUsesParse)) {
-    for (const m of parseLibraryMembers()) {
-      collectDeclNames(m, names);
-      for (const node of AstUtils.streamAllContents(m)) collectDeclNames(node, names);
-    }
+  // The built-in declarations the model's contexts see (`builtin-libraries.ts`).
+  for (const m of builtinsUsedIn(roots)) {
+    collectDeclNames(m, names);
+    for (const node of AstUtils.streamAllContents(m)) collectDeclNames(node, names);
   }
   for (const root of roots) {
     collectDeclNames(root, names);

@@ -1460,6 +1460,7 @@ Where a target cannot render a primitive the compiler says so — a `loom.*` err
 | `loom.target-unsupported#chart` | `Chart` on a frontend with no chart renderer — none of the seven today |
 | `loom.target-unsupported#dropdown` | `Dropdown` on a frontend with no menu-button renderer |
 | `loom.target-unsupported#money-locale-format` | `Money { …, format: "locale" }` on Phoenix LiveView, whose `Money` has no locale-aware number formatter |
+| `loom.target-unsupported#payload-array-workflow-param` | a `WorkflowForm` whose workflow takes a list of `payload` records, on Phoenix LiveView, whose form has no row editor |
 | `loom.target-unsupported#entity-history-read` | `QueryView { of: <Agg>.history(id) }` on a frontend whose read layer does not collect the history read — none of the seven today |
 | `loom.flutter-primitive-unsupported` | a primitive the Flutter pack has no renderer for — none in the current registry (the message still names `FileUpload`, which now renders) |
 | `loom.user-component-deferred-target` | a `component` shape the Angular / Feliz emitter filters out — `slot` / `action` params, a Feliz body with `Action { … }`, a `byId` or store read, an Angular read fed by an `@Input()` ([15](15-ui-pages-structure.md)) |

@@ -433,8 +433,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
 
   "src/generator/_workflow/stmt-target.ts#unrendered": {
-    guardedBy: ["loom.target-unsupported"],
-    note: "A workflow `send` / `step` is refused on every backend by the capability table (`stmt:send@workflow-body`, `#workflow-send-unrendered`) before generation.",
+    invariant:
+      "Every backend renders workflow `send` / `step` (`stmt:send@workflow-body` is SUPPORTED on all five), and each attaches the optional `send` / `step` leaves to the target of every body that can hold one.",
   },
   "src/generator/angular/api-module.ts#responseRows": {
     invariant:
@@ -693,7 +693,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/dotnet/workflow-steps-emit.ts#sendOf": {
     deferred:
       "A workflow `send` whose record's one catcher is a workflow `create` has no request type on .NET; no diagnostic refuses it yet.",
-    mission: "#6231",
+    mission: "#6774",
     reviewUntil: "2026-12-31",
   },
   "src/generator/dotnet/workflow-steps-emit.ts#step": {
@@ -978,6 +978,20 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.workflow-unknown-binding", "loom.workflow-unknown-operation"],
     note: "An op-call whose binding is not an own-context aggregate or whose op does not exist on it is an error (verified: an op-call on a foreign-context factory-let -> loom.workflow-unknown-binding).",
   },
+  "src/generator/elixir/vanilla/workflow-execution-emit.ts#send": {
+    deferred:
+      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no bus entry on Elixir; no diagnostic refuses it yet.",
+    mission: "#6774",
+    reviewUntil: "2026-12-31",
+  },
+  "src/generator/elixir/vanilla/workflow-execution-emit.ts#step": {
+    invariant:
+      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the caller derives the target's plan from that same body.",
+  },
+  "src/generator/elixir/vanilla/workflow-execution-emit.ts#stepRendering": {
+    invariant:
+      "Every body that holds a `send` or `step` is given its step plan by the command, reactor and event-sourced emitters, which compute it from `hasSendOrStep` of that body.",
+  },
   "src/generator/feliz/auth-gate.ts#renderFelizGate": {
     guardedBy: ["loom.ui-gate-expr-unsupported", "loom.page-gate-not-client-evaluable"],
     note: "renderFelizGate is only called on page.requires (feliz/from-contract.ts renderPageView / renderRootView; opActionGate catches); pageGateProblem refuses any ref other than current-user/enum-value for every mounted feliz ui.",
@@ -1255,6 +1269,16 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Only correlationWorkflows (correlationField set) reach this, and lowering derives correlationField from a member of stateFields. (src/generator/java/emit/workflow-state.ts:37-39; src/ir/lower/lower-workflow.ts:151-152)",
   },
 
+  "src/generator/java/emit/workflow-steps.ts#sentOf": {
+    deferred:
+      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no request record on Java; no diagnostic refuses it yet.",
+    mission: "#6774",
+    reviewUntil: "2026-12-31",
+  },
+  "src/generator/java/emit/workflow-steps.ts#step": {
+    invariant:
+      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the handler derives the target's plan from that same body.",
+  },
   "src/generator/java/emit/workflow.ts#factoryLet": {
     guardedBy: ["loom.workflow-create-unknown-aggregate"],
     note: "Every workflow factory-let naming an aggregate outside the context's aggregates is rejected by the IR validator.",
@@ -1365,6 +1389,16 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "loom.variant-match-placement",
     ],
     note: "The renderer covers APPLIER_STMT_KINDS (+ `expression`); validateApplierBodies refuses every other kind in a workflow applier.",
+  },
+  "src/generator/python/workflow-steps-emit.ts#sentOf": {
+    deferred:
+      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no request record on Python; no diagnostic refuses it yet.",
+    mission: "#6774",
+    reviewUntil: "2026-12-31",
+  },
+  "src/generator/python/workflow-steps-emit.ts#step": {
+    invariant:
+      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the handler derives the target's plan from that same body.",
   },
 
   "src/generator/react/from-contract.ts#generateReactFromContract": {
@@ -1663,7 +1697,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/workflow-steps-builder.ts#send": {
     deferred:
       "A workflow `send` whose record's one catcher is a workflow `create` or a paged handler has no `dispatch<Record>` entry on node; no diagnostic refuses it yet.",
-    mission: "#6231",
+    mission: "#6774",
     reviewUntil: "2026-12-31",
   },
   "src/platform/hono/shared/workflow-steps-builder.ts#step": {

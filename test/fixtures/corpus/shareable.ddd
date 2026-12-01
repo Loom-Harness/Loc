@@ -50,9 +50,9 @@ system Sharing {
         }
       }
 
-      // `with shareable` unfolds to CategoryShare (+ its events), the
-      // ShareGranteeKind enum, GranteeIsMe / SharedWithMe and the
-      // CategorySharing read/write rules; who may share is this rule.
+      // `with shareable` unfolds to CategoryShare (+ its events),
+      // CategoryGranteeIsMe / CategorySharedWithMe and the CategorySharing
+      // read/write rules; who may share is this rule.
       policy {
         allow share on Category when currentUser.role == "manager"
         allow write own on Category when currentUser.role == "manager"

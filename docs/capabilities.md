@@ -598,7 +598,7 @@ is the capability (field + filter) next to the macro (the `softDelete()` /
 capability it records its name on the host (what `allow share on X` and the
 share gates key on), and like a macro it emits declarations — as *siblings* of
 the host, into its context: the `<X>Share` aggregate, the `<X>Shared` /
-`<X>Unshared` events, the `GranteeIsMe` / `SharedWithMe` policy functions and
+`<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe` policy functions and
 the sharing rules ([`auth.md`](auth.md#sharing--shareable)).  It applies only as
 `aggregate X with shareable`; `implements shareable` and a context-level
 `with shareable` are refused.  `unfold` ejects the siblings as editable source

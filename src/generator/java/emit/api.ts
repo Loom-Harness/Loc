@@ -10,6 +10,7 @@ import {
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
 } from "../../../ir/plan/index.js";
+import { STEP_PROBLEM_MEMBER } from "../../../ir/plan/workflow-steps.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -84,6 +85,7 @@ import { declaredFinds, isPagedAutoAll } from "./repository.js";
 import { returnUnionSpec, unionWireCtorArgs } from "./unions.js";
 import { javaCommandValidatorNames } from "./validator.js";
 import { javaIdValueType, wireJavaType } from "./wire.js";
+import { STEP_REQUEST_ATTRIBUTE } from "./workflow-steps.js";
 
 const PROBLEM_DETAIL = javaRef("org.springframework.http", "ProblemDetail");
 const MEDIA_TYPE = javaRef("org.springframework.http", "MediaType");
@@ -911,6 +913,9 @@ export function renderApiExceptionAdvice(
   /** The problem document each save-time precondition error answers — the
    *  advice then carries the `SavePreconditionException` arm. */
   savePreconditionProblems: readonly SavePreconditionProblem[] = [],
+  /** True when a workflow body holds a `step` block: a refusal answered after a
+   *  named step failed then carries the step's name (`STEP_PROBLEM_MEMBER`). */
+  hasSteps = false,
 ): string {
   // A 403 never echoes the gate: the `requires` source is the model's
   // internals, so the body is the constant detail plus the `problem.forbidden`
@@ -1567,6 +1572,14 @@ export function renderApiExceptionAdvice(
     // headers so a stray one can never displace application/problem+json.
     `    private static ResponseEntity<ProblemDetail> respond(`,
     `            ProblemDetail problem, int status, org.springframework.http.HttpHeaders headers) {`,
+    ...(hasSteps
+      ? [
+          `        var request = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();`,
+          `        if (request != null && request.getAttribute(${JSON.stringify(STEP_REQUEST_ATTRIBUTE)}, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST) instanceof String step) {`,
+          `            problem.setProperty(${JSON.stringify(STEP_PROBLEM_MEMBER)}, step);`,
+          `        }`,
+        ]
+      : []),
     `        return ResponseEntity.status(status)`,
     `            .headers(headers)`,
     `            .contentType(MediaType.APPLICATION_PROBLEM_JSON)`,

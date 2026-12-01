@@ -10,7 +10,7 @@ import {
   type ReferenceInfo,
   type Scope,
 } from "langium";
-import { PARSE_LIBRARY_DOCUMENT, parseBuiltinsFor } from "./builtin-parse.js";
+import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
 import {
   type Aggregate,
   type EntityPart,
@@ -54,15 +54,14 @@ import { namedTypePosition, positionAdmits } from "./type-positions.js";
 export class DddScopeProvider extends DefaultScopeProvider {
   override getScope(context: ReferenceInfo): Scope {
     const scope = this.ownScope(context);
-    // A type position in a context that parses text also sees the built-in
-    // parse declarations (`ParseError`, …; `builtin-parse.ts`).
+    // A type position in a context also sees the built-in declarations of the
+    // libraries it uses (`ParseError`, `ShareGranteeKind`, …;
+    // `builtin-libraries.ts`).
     if (context.container.$type !== "NamedType" || context.property !== "target") return scope;
-    const builtins = parseBuiltinsFor(
-      AstUtils.getContainerOfType(context.container, isBoundedContext),
-    );
+    const builtins = builtinsFor(AstUtils.getContainerOfType(context.container, isBoundedContext));
     if (builtins.length === 0) return scope;
     const descs = builtins.map((n) =>
-      this.descriptions.createDescription(n, this.nameProvider.getName(n), PARSE_LIBRARY_DOCUMENT),
+      this.descriptions.createDescription(n, this.nameProvider.getName(n), builtinDocumentOf(n)),
     );
     return this.createScope(descs, scope);
   }

@@ -122,6 +122,15 @@ export const messages = {
     `which deployable '${p.dName}' can't serve (frontend '${p.target}'): its read layer does ` +
     `not collect the history read or render 'Timeline'. Host this page on a frontend that does, ` +
     `or read the history through a backend query.`,
+  "loom.target-unsupported#payload-array-workflow-param": (p: {
+    what: unknown;
+    dName: unknown;
+    target: unknown;
+  }) =>
+    `${p.what} takes a list of \`payload\` records, which deployable '${p.dName}' can't ` +
+    `render (frontend '${p.target}'): the form has no row editor, so the list would be one ` +
+    `text input. Take the records as a single \`payload\` that wraps the list, or host this ` +
+    `page on a frontend that renders one input group per row — react, vue, svelte or angular.`,
   "loom.target-unsupported#match-await-standard-op": (p: {
     what: unknown;
     dName: unknown;
@@ -146,14 +155,6 @@ export const messages = {
   // carry the stream tenant: it would serve every tenant every stream.
   // A workflow `send` / `step` on a backend whose workflow emitter does not
   // render steps or the command bus dispatch yet.
-  "loom.target-unsupported#workflow-send-unrendered": (p: {
-    what: unknown;
-    dName: unknown;
-    target: unknown;
-  }) =>
-    `${p.what}: deployable '${p.dName}' (backend '${p.target}') can't run a workflow \`send\` or \`step\` yet — its workflow emitter does not dispatch a sent record to its handler or commit a step on its own. Call the aggregate's operation from the workflow body instead until the backend renders it.`,
-  // A save-time precondition on a backend whose persistence adapter does not
-  // render the guarded UPDATE / DELETE.
   "loom.target-unsupported#save-precondition-unrendered": (p: {
     what: unknown;
     dName: unknown;

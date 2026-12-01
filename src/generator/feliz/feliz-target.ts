@@ -215,7 +215,7 @@ function fieldInputText(
   src: FormTextSource,
   fld: FelizFormField,
 ): FelizInputText | undefined {
-  return felizInputText(ctx, src, fld.objectKey ? [fld.objectKey] : [], fld.jsonKey, true);
+  return felizInputText(ctx, src, fld.objectKey ? fld.objectKey.split(".") : [], fld.jsonKey, true);
 }
 
 /** The `data-testid` a form field carries so the SHARED (testid-driven) page
@@ -226,7 +226,7 @@ function fieldInputText(
 function fieldTestid(base: string, fld: FelizFormField): string {
   if (fld.presenceOf) return `${base}-input-${fld.presenceOf}-present`;
   return fld.objectKey
-    ? `${base}-input-${fld.objectKey}-${fld.jsonKey}`
+    ? `${base}-input-${fld.objectKey.replaceAll(".", "-")}-${fld.jsonKey}`
     : `${base}-input-${fld.jsonKey}`;
 }
 
@@ -1045,11 +1045,13 @@ export const felizTarget: WalkerTarget = {
     const wfName = runsArg?.kind === "ref" ? runsArg.name : undefined;
     const wf = wfName ? ctx.workflowsByName.get(wfName) : undefined;
     if (!wf || !wfName) return null;
+    const home = ctx.model.homeOfWorkflow(wfName);
     const form = felizWorkflowForm(
       wf,
-      enumsFromBc(ctx.model.homeOfWorkflow(wfName)),
+      enumsFromBc(home),
       idLabelsFrom(ctx.aggregatesByName.values()),
-      vosFromBc(ctx.model.homeOfWorkflow(wfName)),
+      vosFromBc(home),
+      home ? ctx.model.formSpecEnv(home).payloadFields : undefined,
     );
     // A PARAM-LESS workflow (`run()`) renders too — an empty form with just the
     // submit (no inputs, no validity guard), matching `renderOperationForm`'s

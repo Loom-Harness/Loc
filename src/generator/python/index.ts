@@ -11,6 +11,7 @@ import {
 } from "../../ir/plan/index.js";
 import { routeContext, routeHandler } from "../../ir/plan/route-handler.js";
 import { testPrincipalShape } from "../../ir/plan/test-principal.js";
+import { STEP_PROBLEM_MEMBER } from "../../ir/plan/workflow-steps.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   DeployableIR,
@@ -148,7 +149,12 @@ import { renderPySchema } from "./emit/schema.js";
 import { buildPySeedFile } from "./emit/seed.js";
 import { renderPyServiceTestsFile, renderPyTestsFile, renderPyVoTestsFile } from "./emit/tests.js";
 import { renderPyEnumsAndValueObjects } from "./emit/value-objects.js";
-import { emitPyExplicitHandlers, emitPyExplicitRouteRouter } from "./explicit-handlers-emit.js";
+import {
+  emitPyExplicitHandlers,
+  emitPyExplicitRouteRouter,
+  sentHandlerNames,
+  sentRecordResolver,
+} from "./explicit-handlers-emit.js";
 import { buildPyExternHookModule, externHookModulePath } from "./extern-builder.js";
 import { renderPyFileRefModel, renderPyFilesRoutes } from "./files-routes-builder.js";
 import { componentRef } from "./openapi-responses-py.js";
@@ -174,6 +180,12 @@ import { buildPyRoutesFile } from "./routes-builder.js";
 import { anyPyTimerUsesCron, renderPyTimerScheduler } from "./scheduler-builder.js";
 import { renderPySecurityHeaders } from "./security-headers.js";
 import { pySentence } from "./wire-policy-py.js";
+import {
+  contextsHoldSteps,
+  renderPyWorkflowSteps,
+  STEPS_MODULE,
+  STEPS_PATH,
+} from "./workflow-steps-emit.js";
 import { buildPyWorkflowsFile, commandWorkflowsOf } from "./workflows-builder.js";
 // ---------------------------------------------------------------------------
 // Python / FastAPI generator orchestrator.
@@ -438,6 +450,8 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   out.set("app/settings.py", renderSettings(slug));
   out.set("app/db/engine.py", ENGINE_PY);
   out.set("app/db/transaction.py", TRANSACTION_PY);
+  // The session frames of a workflow `send` / `step`.
+  if (contextsHoldSteps(args.contexts)) out.set(STEPS_PATH, renderPyWorkflowSteps());
   out.set("app/obs/__init__.py", "");
   out.set("app/obs/log.py", OBS_LOG_PY);
   out.set("app/obs/middleware.py", OBS_MIDDLEWARE_PY);
@@ -704,6 +718,12 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // never gets a whole-file region — only these fragment-only statement
   // regions (mirrors `workflows_routes.py` at).
   const dispatchOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
+  // The request a workflow `send` constructs, and the handlers it reaches.
+  const sentRecord = sentRecordResolver(args.contexts, {
+    deployable: args.deployable,
+    sys: args.sys,
+  });
+  const sentHandlers = sentHandlerNames(args.contexts);
   const dispatchFile = buildPyDispatchFile(
     merged,
     args.sys,
@@ -715,6 +735,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     authRequired,
     chPlan.hasOutbox,
     chPlan.receivesDurable,
+    sentRecord,
   );
   const hasDispatch = dispatchFile != null;
   // Broker transport module (M-T4.4 slices 2b + 7a): the redis.asyncio /
@@ -795,6 +816,8 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       hasExternOperation(merged),
       aggregateRouteTypes(args.contexts),
       savePreconditionProblems(args.contexts),
+      // A failure inside a named workflow step answers with the step's name.
+      contextsHoldSteps(args.contexts, true),
     ),
   );
   out.set("app/http/wire_models.py", renderPyWireModels(merged));
@@ -809,7 +832,13 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // never gets a whole-file region — only these fragment-only statement
   // regions.
   const workflowOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
-  const workflowsFile = buildPyWorkflowsFile(merged, hasDispatch, args.sys, workflowOpFragments);
+  const workflowsFile = buildPyWorkflowsFile(
+    merged,
+    hasDispatch,
+    args.sys,
+    workflowOpFragments,
+    sentRecord,
+  );
   if (workflowsFile != null) {
     out.set("app/http/workflows_routes.py", workflowsFile);
     if (sourcemap && workflowOpFragments) {
@@ -993,10 +1022,14 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // context); no-op for a deployable with none.  The served-api routers that
   // call these were emitted before renderMain.
   for (const ctx of args.contexts)
-    emitPyExplicitHandlers(ctx, out, hasDispatch, args.sys, {
-      deployable: args.deployable,
-      sys: args.sys,
-    });
+    emitPyExplicitHandlers(
+      ctx,
+      out,
+      hasDispatch,
+      args.sys,
+      { deployable: args.deployable, sys: args.sys },
+      sentHandlers,
+    );
   // LAST — once every module is written, emit the numeric helper module if any
   // of them referenced it (see emit/numeric.ts).
   emitNumericHelpers(out);
@@ -2034,6 +2067,9 @@ function renderProblemPy(
   /** The problem document each save-time precondition error answers — the
    *  module then carries the `SavePreconditionError` handler. */
   savePreconditionProblemDocs: readonly SavePreconditionProblem[] = [],
+  /** True when a workflow body holds a `step` block: a refusal answered after a
+   *  named step failed then carries the step's name. */
+  hasSteps = false,
 ): string {
   // The 403 body is the constant `Forbidden` under every verifier: the failed
   // gate is DSL source, which stays in the `forbidden` log line only.
@@ -2298,7 +2334,7 @@ ${versionedImport}    DisallowedError,
     DomainError,
 ${externImport}    ForbiddenError,
 ${voImport}${savePreconditionImport})
-from app.http.security_headers import with_security_headers
+${hasSteps ? `from ${STEPS_MODULE} import failed_step\n` : ""}from app.http.security_headers import with_security_headers
 from app.obs.log import correlation_id, log, new_id
 from app.obs.metrics import record_domain_fault
 
@@ -2364,7 +2400,14 @@ def problem(
         "code": code,
     }
     if params:
-        body["params"] = jsonable_encoder(params)
+        body["params"] = jsonable_encoder(params)${
+          hasSteps
+            ? `
+    step = failed_step.get()
+    if step is not None:
+        body["${STEP_PROBLEM_MEMBER}"] = step`
+            : ""
+        }
     if errors is not None:
         body["errors"] = jsonable_encoder(errors)
     return JSONResponse(

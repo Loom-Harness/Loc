@@ -34,7 +34,10 @@ import {
   handlerScope,
   refsRead,
 } from "../../../ir/plan/index.js";
-import { resolveRoute as resolveRouteHandler } from "../../../ir/plan/route-handler.js";
+import {
+  resolveRoute as resolveRouteHandler,
+  sentHandler,
+} from "../../../ir/plan/route-handler.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   CommandHandlerIR,
@@ -128,6 +131,7 @@ import {
   lowerStatements,
   tagsNotFoundMiss,
 } from "./workflow-execution-emit.js";
+import { type SentRecordResolver, workflowBodies } from "./workflow-steps.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -359,6 +363,9 @@ function renderHandlerModule(
   resourceModules: Map<string, string>,
   sys?: SystemIR,
   hatchHost?: HatchHost,
+  /** A workflow `send` reaches this handler: its body also runs through
+   *  `run_in_tx`, inside a transaction the sender holds. */
+  joined = false,
 ): string {
   const hatch = handlerHatch(h, ctx, hatchHost);
   if (hatch) return renderExternHandlerModule(h, hatch, kindLabel, appModule, ctx, resourceModules);
@@ -458,32 +465,84 @@ function renderHandlerModule(
         `      result`,
         `    end)`,
       ];
-  const body = entry
-    ? [
-        `    ${appModule}.PostCommit.transaction(fn ->`,
-        ...transaction.map((l) => (l === "" ? l : `  ${l}`)),
-        `    end)`,
-      ].join("\n")
-    : bodyIsolation(handlerScope(h, kindLabel === "Command handler" ? "command" : "query"))
-          .holdsTransaction
-      ? transaction.join("\n")
-      : assembled;
+  const holdsTransaction =
+    entry !== undefined ||
+    bodyIsolation(handlerScope(h, kindLabel === "Command handler" ? "command" : "query"))
+      .holdsTransaction;
+  // A handler a send reaches runs its body through `run_in_tx/2` too, which
+  // answers `{:ok, _} | {:error, _}` and opens no transaction of its own: a
+  // rollback inside a nested Ecto transaction would abort the sender's.
+  const takesActor = handlerTakesActor(h, ctx, undefined);
+  const runInTx = `run_in_tx(params${takesActor ? ", current_user" : ""})`;
+  const transactionOf = (call: string): string[] =>
+    canAnswerError
+      ? [
+          `    ${appModule}.Repo.transaction(fn ->`,
+          `      case ${call} do`,
+          `        {:ok, result} -> result`,
+          `        {:error, reason} -> ${appModule}.Repo.rollback(reason)`,
+          `      end`,
+          `    end)`,
+        ]
+      : [
+          `    ${appModule}.Repo.transaction(fn ->`,
+          `      {:ok, result} = ${call}`,
+          `      result`,
+          `    end)`,
+        ];
+  const wrapped = (inner: string[]): string =>
+    entry
+      ? [
+          `    ${appModule}.PostCommit.transaction(fn ->`,
+          ...inner.map((l) => (l === "" ? l : `  ${l}`)),
+          `    end)`,
+        ].join("\n")
+      : inner.join("\n");
+  const body = joined
+    ? holdsTransaction
+      ? wrapped(transactionOf(runInTx))
+      : `    ${runInTx}`
+    : entry
+      ? wrapped(transaction)
+      : holdsTransaction
+        ? transaction.join("\n")
+        : assembled;
   // Emit the `Context` alias iff the body actually references the context
   // module — a `with`-clause alone is NOT proof (a handler whose `with`
   // clauses only call `D.Resources.*` references no context module, so the
   // alias would be unused and fail -Werror).  Keys on the same
   // `contextModuleFq` substring the rewrite below uses.
-  const hasContextCall = body.includes(contextModuleFq);
+  const hasContextCall = (joined ? assembled : body).includes(contextModuleFq);
   // Rewrite the fully-qualified context module to the `Context` alias (kept
   // tidy + short-line-safe), exactly as the workflow emitter does.  Only when
   // there is a context call — otherwise the alias would be unused (-Werror).
-  const aliasedBody = hasContextCall ? body.replaceAll(contextModuleFq, "Context") : body;
+  const aliasOf = (text: string): string =>
+    hasContextCall ? text.replaceAll(contextModuleFq, "Context") : text;
+  const aliasedBody = aliasOf(body);
 
   const paramDestructure =
     entries.length > 0
       ? `    %{${entries.map((d) => `"${d.key}" => ${d.var}`).join(", ")}} = params\n`
       : "";
   const contextAlias = hasContextCall ? `\n  alias ${contextModuleFq}, as: Context` : "";
+
+  const head = (fn: string): string =>
+    takesActor
+      ? `  @spec ${fn}(map(), term()) :: {:ok, term()} | {:error, term()}
+  def ${fn}(params, current_user \\\\ nil) when is_map(params) do`
+      : `  @spec ${fn}(map()) :: {:ok, term()} | {:error, term()}
+  def ${fn}(params) when is_map(params) do`;
+  const bodyDef = joined
+    ? `${head("run")}
+${aliasedBody}
+  end
+
+${head("run_in_tx")}
+${paramDestructure}${aliasOf(assembled)}
+  end`
+    : `${head("run")}
+${paramDestructure}${aliasedBody}
+  end`;
 
   return `# Auto-generated.
 defmodule ${moduleName} do
@@ -492,15 +551,7 @@ defmodule ${moduleName} do
   """
 ${contextAlias}
 
-${
-  handlerTakesActor(h, ctx, undefined)
-    ? `  @spec run(map(), term()) :: {:ok, term()} | {:error, term()}
-  def run(params, current_user \\\\ nil) when is_map(params) do`
-    : `  @spec run(map()) :: {:ok, term()} | {:error, term()}
-  def run(params) when is_map(params) do`
-}
-${paramDestructure}${aliasedBody}
-  end
+${bodyDef}
 end
 `;
 }
@@ -553,13 +604,24 @@ export function emitExplicitHandlers(
   /** The hosting deployable: a hand-written handler's plan reads it to decide
    *  whether the caller is on `ctx`. */
   hatchHost?: HatchHost,
+  /** The handlers a workflow `send` reaches (`sentHandlerNames`). */
+  sentHandlers: ReadonlySet<string> = new Set(),
 ): void {
   const ctxSnake = N.stem(ctx.name);
   const appSnake = appModule.replace(/([A-Z])/g, (_, c, i) => (i ? "_" : "") + c.toLowerCase());
   const emit = (h: Handler, kind: "Command handler" | "Query handler"): void => {
     out.set(
       `lib/${appSnake}/${ctxSnake}/handlers/${N.stem(h.name)}.ex`,
-      renderHandlerModule(h, kind, appModule, ctx, resourceModules, sys, hatchHost),
+      renderHandlerModule(
+        h,
+        kind,
+        appModule,
+        ctx,
+        resourceModules,
+        sys,
+        hatchHost,
+        sentHandlers.has(`${ctx.name}.${h.name}`),
+      ),
     );
     // Hand-written: the generated port behaviour, and the scaffold-once user
     // impl the wrapper calls through it.
@@ -599,13 +661,25 @@ export function emitExplicitHandlers(
   });
   if (dispatched.length > 0) {
     const ctxMod = `${appModule}.${N.type(ctx.name)}`;
-    const fns = dispatched.map(({ h, record }) => {
+    const sentOnes = dispatched.filter(({ h }) => sentHandlers.has(`${ctx.name}.${h.name}`));
+    const fns = dispatched.flatMap(({ h, record }) => {
       const takesActor = handlerTakesActor(h, ctx, hatchHost);
       const user = takesActor ? "current_user" : "_current_user";
       const args = takesActor ? "record, current_user" : "record";
-      return `  @spec ${elixirDispatchFn(record)}(map(), term()) :: {:ok, term()} | {:error, term()}
-  def ${elixirDispatchFn(record)}(record, ${user} \\\\ nil) when is_map(record),
-    do: ${ctxMod}.Handlers.${N.type(h.name)}.run(${args})`;
+      const fn = elixirDispatchFn(record);
+      const handler = `${ctxMod}.Handlers.${N.type(h.name)}`;
+      const entry = (name: string, call: string): string =>
+        `  @spec ${name}(map(), term()) :: {:ok, term()} | {:error, term()}
+  def ${name}(record, ${user} \\\\ nil) when is_map(record),
+    do: ${handler}.${call}(${args})`;
+      // A handler a send reaches also runs inside the sender's transaction.  A
+      // hand-written one opens its own unit of work and joins it.
+      return sentHandlers.has(`${ctx.name}.${h.name}`)
+        ? [
+            entry(fn, "run"),
+            entry(elixirJoinFn(record), handlerHatch(h, ctx, hatchHost) ? "run" : "run_in_tx"),
+          ]
+        : [entry(fn, "run")];
     });
     out.set(
       `lib/${appSnake}/${ctxSnake}/dispatch.ex`,
@@ -643,7 +717,26 @@ ${dispatched
       `  def dispatch({:${elixirDispatchFn(record)}, record}, current_user),
     do: ${ctxMod}.Dispatch.${elixirDispatchFn(record)}(record, current_user)`,
   )
-  .join("\n\n")}
+  .join("\n\n")}${
+  sentOnes.length > 0
+    ? `
+
+  @doc """
+  Run a record's handler inside the transaction the caller holds (a workflow
+  \`send\`): it opens none of its own.
+  """
+  @spec join(request(), term()) :: {:ok, term()} | {:error, term()}
+  def join(request, current_user \\\\ nil)
+
+${sentOnes
+  .map(
+    ({ record }) =>
+      `  def join({:${elixirDispatchFn(record)}, record}, current_user),
+    do: ${ctxMod}.Dispatch.${elixirJoinFn(record)}(record, current_user)`,
+  )
+  .join("\n\n")}`
+    : ""
+}
 end
 `,
     );
@@ -662,6 +755,55 @@ function elixirDispatchRecord(h: Handler, ctx: EnrichedBoundedContextIR): string
 /** The dispatch function for a record (`ShipOrder` → `ship_order`). */
 function elixirDispatchFn(record: string): string {
   return N.stem(record);
+}
+
+/** The dispatch function that runs a record's handler inside the caller's
+ *  transaction (`ship_order_in_tx`). */
+function elixirJoinFn(record: string): string {
+  return `${elixirDispatchFn(record)}_in_tx`;
+}
+
+/** The handlers the workflow bodies of `contexts` send to, as
+ *  `<context>.<handler>`. */
+export function sentHandlerNames(
+  contexts: readonly EnrichedBoundedContextIR[],
+): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const ctx of contexts)
+    for (const wf of ctx.workflows)
+      for (const body of workflowBodies(wf))
+        for (const st of body)
+          walkWorkflowStmtsDeep(st, (n) => {
+            if (n.kind !== "send") return;
+            const target = contexts.find((c) => c.name === n.context);
+            const routed = target && sentHandler(target, n.record);
+            if (routed) out.add(`${n.context}.${routed.handler.name}`);
+          });
+  return out;
+}
+
+/** The request a workflow `send` of `<context>.<record>` constructs: the
+ *  record's one handler, the context's bus that runs it and whether the handler
+ *  reads the caller.  Undefined for a record no handler catches, one a workflow
+ *  `create` catches, or a `paged` handler (neither has a bus entry). */
+export function sentRecordResolver(
+  appModule: string,
+  contexts: readonly EnrichedBoundedContextIR[],
+  hatchHost?: HatchHost,
+): SentRecordResolver {
+  return (context, record) => {
+    const ctx = contexts.find((c) => c.name === context);
+    const routed = ctx && sentHandler(ctx, record);
+    const dispatched = routed && elixirDispatchRecord(routed.handler, ctx);
+    const rec = ctx?.payloads.find((p) => p.name === dispatched);
+    if (!ctx || !routed || !rec) return undefined;
+    return {
+      bus: `${appModule}.${N.type(ctx.name)}.Bus`,
+      tag: elixirDispatchFn(rec.name),
+      fields: rec.fields,
+      takesUser: handlerTakesActor(routed.handler, ctx, hatchHost),
+    };
+  };
 }
 
 /** Recover the synthesized `repo-run` statement of a paged-run queryHandler
