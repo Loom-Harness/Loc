@@ -45,7 +45,7 @@ const CROSS_CONTEXT = `system Ports {
       repository Ships for Ship { }
     }
     context Beta {
-      aggregate Dock with crudish { name: string  berth: Berth }
+      aggregate Dock with crudish { name: string  berth: Alpha.Berth }
       repository Docks for Dock { }
     }
   }

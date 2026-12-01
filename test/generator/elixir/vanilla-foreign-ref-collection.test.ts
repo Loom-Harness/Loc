@@ -31,16 +31,16 @@ system Cover {
     }
     context Claims {
       aggregate Clm with crudish {
-        others: Pol id[]
-        operation attach(p: Pol id) {
+        others: Policies.Pol id[]
+        operation attach(p: Policies.Pol id) {
           others += p
         }
-        operation detach(p: Pol id) {
+        operation detach(p: Policies.Pol id) {
           others -= p
         }
       }
       repository Clms for Clm { }
-      criterion ClmsHolding(p: Pol id) of Clm = this.others.contains(p)
+      criterion ClmsHolding(p: Policies.Pol id) of Clm = this.others.contains(p)
     }
   }
   storage primary { type: postgres }

@@ -1116,7 +1116,7 @@ Enum.map(rows, fn record -> %{orderId: record.order_id, attempts: record.attempt
 
 ### A source in another context
 
-`from` may name an aggregate declared in another context of the subdomain (`context Reports { projection Volume { … from Order as o … } }` over `Orders.Order`). The read applies that aggregate's own read scope — its tenant floor, its capability filters, its TPH discriminator — exactly as a projection declared beside it would, and `ignoring` names the capabilities the aggregate declares there. The per-row arm reads through a find synthesised on the source's repository; node, python and .NET synthesise it only for projections in the aggregate's own context, so on those backends a cross-context per-row read is refused (`loom.projection-cross-context-source-unsupported`). The direct-table arms (whole-table aggregation, `group by`) read the table themselves and work on all five.
+`from` may name an aggregate declared in another context of the subdomain, written with its context (`context Reports { projection Volume { … from Orders.Order as o … } }`). The read applies that aggregate's own read scope — its tenant floor, its capability filters, its TPH discriminator — exactly as a projection declared beside it would, and `ignoring` names the capabilities the aggregate declares there. The per-row arm reads through a find synthesised on the source's repository; node, python and .NET synthesise it only for projections in the aggregate's own context, so on those backends a cross-context per-row read is refused (`loom.projection-cross-context-source-unsupported`). The direct-table arms (whole-table aggregation, `group by`) read the table themselves and work on all five.
 
 ### The source has to have columns
 

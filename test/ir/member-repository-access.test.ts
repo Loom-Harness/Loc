@@ -121,7 +121,7 @@ describe("IR validator — a repository named from a domain member body", () => 
       }
       context Ops {
         aggregate Job {
-          customerId: Customer id
+          customerId: Billing.Customer id
           label: string
           operation relabel() { label := Customers.get(customerId).name }
         }

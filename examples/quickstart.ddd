@@ -33,14 +33,14 @@ system Acme {
           emit OrderConfirmed { order: id, at: now() }
         }
 
-        operation addLine(productId: Product id, qty: int, price: Money) {
+        operation addLine(productId: Products.Product id, qty: int, price: Money) {
           precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
           precondition quantityMustBePositive: qty > 0
           lines += OrderLine { productId: productId, quantity: qty, unitPrice: price }
         }
 
         entity OrderLine {
-          productId: Product id
+          productId: Products.Product id
           quantity: int
           unitPrice: Money
           derived subtotal: Money =
@@ -57,7 +57,7 @@ system Acme {
     context Products {
       aggregate Product with crudish {
         sku: string check skuIsRequired: sku.trim().length > 0
-        price: Money
+        price: Orders.Money
         derived display: string = sku
       }
       repository Products for Product { }

@@ -30,7 +30,7 @@ system R {
       repository Pols for Pol { }
     }
     context B {
-      aggregate Clm with crudish { kind: Kind  addr: Addr  title: string }
+      aggregate Clm with crudish { kind: A.Kind  addr: A.Addr  title: string }
       repository Clms for Clm { }
     }
   }

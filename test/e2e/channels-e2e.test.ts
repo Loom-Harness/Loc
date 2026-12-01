@@ -76,20 +76,20 @@ system Acme {
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish {
-        orderRef: Order id
+        orderRef: Orders.Order id
         status: string
       }
       repository Shipments for Shipment {}
       workflow Fulfil {
-        orderId: Order id
-        create(p: OrderPlaced) by p.order {
+        orderId: Orders.Order id
+        create(p: Orders.OrderPlaced) by p.order {
           let s = Shipment.create(orderRef: p.order, status: "Pending")
         }
       }      aggregate Pulse with crudish { at: datetime }
       repository Pulses for Pulse {}
       workflow OnBeat {
-        orderId: Order id
-        create(b: Beat) by b.order {
+        orderId: Orders.Order id
+        create(b: Orders.Beat) by b.order {
           let p = Pulse.create(at: b.at)
         }
       }

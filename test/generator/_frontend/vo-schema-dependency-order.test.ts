@@ -98,7 +98,7 @@ system FeEnum {
     repository RH for Home { }
   } }
   subdomain S2 { context Consumer {
-    aggregate Away with crudish { g: Grade }
+    aggregate Away with crudish { g: Owner.Grade }
     repository RA for Away { }
   } }
   ui U with scaffold(subdomains: [S1, S2]) { }
