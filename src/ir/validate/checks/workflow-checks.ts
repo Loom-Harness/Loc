@@ -893,31 +893,33 @@ function validateWorkflowCorrelation(
   if (stateless) {
     // A stateless workflow has no instance, so everything that addresses one is
     // refused by name rather than silently ignored.
-    const refuse = (code: string, message: string) =>
-      diags.push({ severity: "error", code, message, source: src, origin: wf.origin });
+    const base = { severity: "error" as const, source: src, origin: wf.origin };
     if (wf.eventSourced) {
-      refuse(
-        "loom.workflow-correlation-required",
-        diagMessage("loom.workflow-correlation-required#stateless-event-sourced", {
+      diags.push({
+        ...base,
+        code: "loom.workflow-correlation-required",
+        message: diagMessage("loom.workflow-correlation-required#stateless-event-sourced", {
           name: wf.name,
         }),
-      );
+      });
     }
     for (const s of wf.subscriptions ?? []) {
       if (!s.correlation) continue;
-      refuse(
-        "loom.workflow-correlation-required",
-        diagMessage("loom.workflow-correlation-required#stateless-by", {
+      diags.push({
+        ...base,
+        code: "loom.workflow-correlation-required",
+        message: diagMessage("loom.workflow-correlation-required#stateless-by", {
           name: wf.name,
           label: `on(${s.event})`,
         }),
-      );
+      });
     }
     if (wf.instanceReadGate) {
-      refuse(
-        "loom.workflow-gate-not-current-user",
-        diagMessage("loom.workflow-gate-not-current-user#stateless", { name: wf.name }),
-      );
+      diags.push({
+        ...base,
+        code: "loom.workflow-gate-not-current-user",
+        message: diagMessage("loom.workflow-gate-not-current-user#stateless", { name: wf.name }),
+      });
     }
   }
   const consumers: { event: string; correlation?: ExprIR; label: string }[] = [

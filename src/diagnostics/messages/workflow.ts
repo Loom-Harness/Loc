@@ -115,7 +115,7 @@ export const messages = {
     `Workflow '${p.name}' declares apply(...) but is not event-sourced. ` +
     `Add 'eventSourced' to the workflow header, or remove the applier.`,
   "loom.workflow-applier-on-non-event-sourced#stateless": (p: { name: unknown }) =>
-    `Workflow '${p.name}' declares apply(...) but declares no state field, so there is no ` +
+    `Workflow '${p.name}' declares apply(...) but is not event-sourced and declares no state field, so there is no ` +
     `state for an applier to fold into. Declare state fields and mark the workflow ` +
     `'eventSourced', or remove the applier.`,
   "loom.workflow-duplicate-applier": (p: { name: unknown; ap: unknown }) =>
