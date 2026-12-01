@@ -64,7 +64,7 @@ describe("java generator — domainService", () => {
     expect(svc!).toContain("private Pricing() {");
     expect(svc!).toContain("public static BigDecimal quote(Cart cart) {");
     // The aggregate type named in the signature is imported from its
-    // (byFeature) home package.
+    // feature package.
     expect(svc!).toContain("import com.loom.pricingapi.features.carts.Cart;");
   });
 

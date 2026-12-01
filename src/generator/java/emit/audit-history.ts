@@ -71,9 +71,8 @@ export function javaHistoryMapperName(agg: EnrichedAggregateIR): string {
 }
 
 /** Package the shared history wire records + helpers live in — `<base>.api`,
- *  the `api-common` category's home under BOTH directory layouts, so the one
- *  copy is reachable from every aggregate's service and controller however
- *  they are routed. */
+ *  the `api-common` category's home, so the one copy is reachable from every
+ *  aggregate's service and controller. */
 export function javaAuditApiPkg(basePkg: string): string {
   return `${basePkg}.api`;
 }

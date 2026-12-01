@@ -1129,13 +1129,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Only called for top-level page match awaits: non-aggregate subjects, standard ops (#match-await-standard-op), and undeclared/private ops are all refused (tested delete and a private op).",
   },
 
-  "src/generator/java/adapters/by-layer-layout.ts#agg": {
+  "src/generator/java/adapters/by-feature-layout.ts#javaPackage": {
     invariant:
-      "Programmer-error precondition of an internal helper: every per-aggregate category is placed by our own emitter via place()/pkgFor with the aggregate name; no user input controls the argument. (src/generator/java/index.ts:322-341)",
+      "Programmer-error precondition of an internal helper: every per-aggregate category is placed by our own emitter via place()/pkgFor with the aggregate name; no user input controls the argument. (src/generator/java/index.ts emitProjectFromContexts)",
   },
-  "src/generator/java/adapters/by-layer-layout.ts#pathFor": {
+  "src/generator/java/adapters/by-feature-layout.ts#pathFor": {
     invariant:
-      "place() always builds the artifact as { name, content, category, aggregateName } with a required JavaArtifactCategory, so pathFor never sees a category-less artifact. (src/generator/java/index.ts:327)",
+      "place() always builds the artifact as { name, content, category, aggregateName } with a required JavaArtifactCategory, so pathFor never sees a category-less artifact. (src/generator/java/index.ts emitProjectFromContexts)",
   },
   "src/generator/java/codec-spelling.ts#assertCalendarDate": {
     invariant:
