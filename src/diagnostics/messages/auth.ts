@@ -158,13 +158,14 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.policy-read-gate-not-current-user": (p: {
     name: unknown;
+    verb: unknown;
     aggregate: unknown;
     offending: unknown;
   }) =>
-    `policy in context '${p.name}': \`read ${p.aggregate} requires …\` runs before the load ` +
-    `(no row exists yet), so it may only reference \`currentUser\` (and constants) — ` +
-    `\`${p.offending}\` is not available here. Scope which rows return with a capability ` +
-    "`filter` or a criterion; use the read gate to allow / deny the caller.",
+    `policy in context '${p.name}': \`${p.verb} ${p.aggregate} requires …\` decides on the caller ` +
+    `before any row is read, so it may only reference \`currentUser\` (and constants) — ` +
+    `\`${p.offending}\` is not available here. Scope which rows are reached with a capability ` +
+    `\`filter\`, a criterion or a row rule; use the ${p.verb} gate to allow / deny the caller.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
@@ -452,9 +453,13 @@ export const messages = {
     `policy in context '${p.name}' selects a read level for '${p.aggregate}' more ` +
     `than once for the same callers (\`${p.source}\`); keep one \`allow <level> on ` +
     `${p.aggregate}\` per \`when\` condition.`,
-  "loom.policy-duplicate-target#read-gate": (p: { name: unknown; aggregate: unknown }) =>
-    `policy in context '${p.name}' declares \`read ${p.aggregate} requires …\` more than ` +
-    `once; keep exactly one read gate per aggregate (combine the conditions with \`||\` / \`&&\`).`,
+  "loom.policy-duplicate-target#read-gate": (p: {
+    name: unknown;
+    verb: unknown;
+    aggregate: unknown;
+  }) =>
+    `policy in context '${p.name}' declares \`${p.verb} ${p.aggregate} requires …\` more than ` +
+    `once; keep exactly one ${p.verb} gate per aggregate (combine the conditions with \`||\` / \`&&\`).`,
   "loom.policy-duplicate-target#write": (p: {
     name: unknown;
     aggregate: unknown;
@@ -477,10 +482,14 @@ export const messages = {
   "loom.policy-unknown-rule#verb": (p: { word: unknown }) =>
     `'${p.word}' is not a policy verb — a row rule is \`allow [read|write] on <Aggregate> as ` +
     `<row> where …\`.`,
-  "loom.policy-unknown-aggregate#read-gate": (p: { name: unknown; aggregate: unknown }) =>
-    `policy in context '${p.name}': \`read ${p.aggregate} requires …\` names ` +
-    `'${p.aggregate}', which is not an aggregate in this context.  A read gate covers the ` +
-    `reads of an aggregate declared in the same context.`,
+  "loom.policy-unknown-aggregate#read-gate": (p: {
+    name: unknown;
+    verb: unknown;
+    aggregate: unknown;
+  }) =>
+    `policy in context '${p.name}': \`${p.verb} ${p.aggregate} requires …\` names ` +
+    `'${p.aggregate}', which is not an aggregate in this context.  A ${p.verb} gate covers the ` +
+    `${p.verb}s of an aggregate declared in the same context.`,
   "loom.policy-unknown-aggregate#write": (p: {
     name: unknown;
     source: unknown;
@@ -549,8 +558,6 @@ export const messages = {
       "record-writable": `the share record '${p.record}' may be written outside its own org, so its grants can be forged`,
       "no-tenancy-anchor": "an alternative compares no tenancy data; a role or user id never does",
     })[String(p.kind)] ?? String(p.kind),
-  "loom.policy-form-pending": (p: { source: unknown }) =>
-    `\`${p.source}\`: no backend applies this policy form yet; remove the rule.`,
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +
     `creator.  Add \`with auditable\` (its \`createdBy\` is stamped from the principal).`,

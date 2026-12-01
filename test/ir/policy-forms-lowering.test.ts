@@ -71,11 +71,11 @@ describe("narrowing policy forms", () => {
     expect(c.policyReadGates).toHaveLength(0);
   });
 
-  it("refuses `write X requires` until the backends apply it, and admits the rest", async () => {
+  it("admits every form", async () => {
     for (const rule of RULES) {
       const r = await validate(system(rule));
       const codes = r.diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
-      expect(codes, rule).toEqual(rule.startsWith("write ") ? ["loom.policy-form-pending"] : []);
+      expect(codes, rule).toEqual([]);
     }
   });
 
