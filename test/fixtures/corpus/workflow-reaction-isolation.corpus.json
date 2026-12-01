@@ -2,5 +2,12 @@
   "title": "every transaction a transactional(<level>) workflow opens runs at its level, its reactions included",
   "doc": "workflow",
   "backends": "ALL",
-  "note": "Gate for `bodyIsolation` on reactions (owner ruling row 558).  A migration trigger stamps each written Item row with `current_setting('transaction_isolation')`, so the wire shows the level of the transaction that wrote it: `serializable` for the event-started `create` and the `on` reactor of a `transactional(serializable)` workflow, `read committed` for the request's own write and for the reaction of a workflow without `transactional`."
+  "note": "Gate for `bodyIsolation` on reactions (owner ruling row 558).  A migration trigger stamps each written Item row with `current_setting('transaction_isolation')`, so the wire shows the level of the transaction that wrote it: `serializable` for the event-started `create` and the `on` reactor of a `transactional(serializable)` workflow, `read committed` for the request's own write and for the reaction of a workflow without `transactional`.",
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 3,
+      "why": "the `page: { offset, limit }` object literals of the three paged repository reads: the pass has no rule for them",
+      "issue": "#5931"
+    }
+  }
 }

@@ -42,7 +42,13 @@ public sealed class EfUnitOfWork : IUnitOfWork
     public async Task<IDomainTransaction> BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
         => await JoinAsync(cancellationToken) ?? new EfDomainTransaction(await _db.Database.BeginTransactionAsync(isolationLevel, cancellationToken), _db);
 
-    public async Task RunInTransactionAsync(Func<Task> body, CancellationToken cancellationToken = default)
+    public Task RunInTransactionAsync(Func<Task> body, CancellationToken cancellationToken = default)
+        => RunAsync(null, body, cancellationToken);
+
+    public Task RunInTransactionAsync(IsolationLevel isolationLevel, Func<Task> body, CancellationToken cancellationToken = default)
+        => RunAsync(isolationLevel, body, cancellationToken);
+
+    private async Task RunAsync(IsolationLevel? isolationLevel, Func<Task> body, CancellationToken cancellationToken)
     {
         if (_db.Database.CurrentTransaction is not null)
         {
@@ -50,7 +56,9 @@ public sealed class EfUnitOfWork : IUnitOfWork
             return;
         }
         using var deferral = DomainEventDeferral.Begin();
-        await using (var tx = await _db.Database.BeginTransactionAsync(cancellationToken))
+        await using (var tx = isolationLevel is { } level
+            ? await _db.Database.BeginTransactionAsync(level, cancellationToken)
+            : await _db.Database.BeginTransactionAsync(cancellationToken))
         {
             try
             {

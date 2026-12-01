@@ -1747,7 +1747,7 @@ export function reactionPin(appModule: string, level: IsolationLevel): ReactionP
 /** SQL-92 isolation-level name for a DSL level — Ecto has no `isolation_level:`
  *  option, so the level is set with `SET TRANSACTION ISOLATION LEVEL <NAME>`
  *  as the first statement inside the `Repo.transaction/1` fn. */
-export function elixirIsolationSql(level: IsolationLevel): string {
+function elixirIsolationSql(level: IsolationLevel): string {
   switch (level) {
     case "readUncommitted":
       return "READ UNCOMMITTED";
