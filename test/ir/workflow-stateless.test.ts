@@ -2,13 +2,15 @@
 // its `on` handlers need no `by` and no starter, and everything that addresses
 // an instance is refused by name.  Each refusal is a `#stateless` message slug
 // on an existing code, so the test pins the MESSAGE as well as the code.
+
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { workflowEmitsCommandRoute } from "../../src/ir/types/queries.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { parseString } from "../_helpers/index.js";
+import { generateSystemFiles, parseString } from "../_helpers/index.js";
 
 function source(body: string, opts: { user?: boolean } = {}) {
   return `
@@ -87,5 +89,20 @@ describe("stateless reactions — field-less workflow with only `on` handlers", 
     }`),
     );
     expect(errors.some((m) => m.includes("declares no state field"))).toBe(true);
+  });
+
+  // Absence: nothing in the emitted tree can observe "no instance machinery",
+  // so this is a string assertion by design (docs/testing.md).
+  it("emits no state table, no instance route and no command route", async () => {
+    const src = readFileSync("test/fixtures/corpus/stateless-reactor.ddd", "utf8");
+    for (const platform of ["node", "java", "python", "dotnet", "elixir"]) {
+      const files = await generateSystemFiles(src.replace("__PLATFORM__", platform));
+      const text = [...files.entries()]
+        .filter(([path]) => !path.startsWith("docs/") && !path.startsWith("contracts/"))
+        .map(([, c]) => c)
+        .join("\n");
+      expect(text, platform).not.toMatch(/ship_on_placement_state|ShipOnPlacementState/i);
+      expect(text, platform).not.toMatch(/workflows\/ship[-_]?on[-_]?placement/i);
+    }
   });
 });

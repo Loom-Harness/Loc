@@ -1,0 +1,80 @@
+// A workflow with no state field is a stateless reaction: its `on` handlers run
+// once per event, each in one transaction, with no `by`, no starter, no state
+// table and no instance routes.  Here placing an order creates a shipment.
+system StatelessReactor {
+  subdomain Sales {
+    context Sales {
+      event OrderPlaced { order: Order id, ref: string }
+
+      aggregate Order with crudish {
+        ref: string
+        status: string
+
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id, ref: ref }
+        }
+      }
+      repository Orders for Order { }
+
+      aggregate Shipment with crudish {
+        orderRef: string
+        status: string
+      }
+      repository Shipments for Shipment { }
+
+      channel SalesEvents {
+        carries: OrderPlaced
+        delivery: broadcast
+        retention: ephemeral
+      }
+
+      workflow ShipOnPlacement {
+        on(e: OrderPlaced) {
+          let s = Shipment.create(orderRef: e.ref, status: "Pending")
+        }
+      }
+    }
+  }
+
+  api SalesApi from Sales
+  storage pg { type: postgres }
+  resource salesState { for: Sales, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 4000
+  }
+
+  test e2e "an event runs the field-less workflow's handler once, with no instance" against d {
+    // No shipment exists until an order is placed.
+    expect(api.shipments.all().total).toBe(0)
+    let a = api.orders.create({ ref: "A", status: "Draft" })
+    api.orders.place(a)
+    expect(api.shipments.all().total).toBe(1)
+    let b = api.orders.create({ ref: "B", status: "Draft" })
+    api.orders.place(b)
+    // One handler run per event: two placements, two shipments.
+    let shipments = api.shipments.all()
+    expect(shipments.total).toBe(2)
+
+    // The remaining CRUD routes, on rows no reactor touches.
+    let manual = api.shipments.create({ orderRef: "M", status: "Manual" })
+    let read = api.shipments.getById(manual)
+    expect(read.orderRef).toBe("M")
+    api.shipments.update(manual, { orderRef: "M", status: "Edited" })
+    expect(api.shipments.getById(manual).status).toBe("Edited")
+    api.shipments.destroy(manual)
+    expect(api.shipments.getById(manual)).toThrow(404)
+    expect(api.orders.all().total).toBe(2)
+    let spare = api.orders.create({ ref: "S", status: "Draft" })
+    api.orders.update(spare, { ref: "S", status: "Held" })
+    expect(api.orders.getById(spare).status).toBe("Held")
+    api.orders.destroy(spare)
+    expect(api.orders.getById(spare)).toThrow(404)
+    expect(api.orders.getById(a).status).toBe("Placed")
+  }
+}
