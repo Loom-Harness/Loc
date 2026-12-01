@@ -33,6 +33,7 @@ const TS_SYM = {
   EventOrigin: tsNamed("~/auth/middleware", "EventOrigin"),
   runAsEventOrigin: tsNamed("~/auth/middleware", "runAsEventOrigin"),
   runInRowTenant: tsNamed("~/auth/middleware", "runInRowTenant"),
+  withOpenApiSecurity: tsNamed("~/auth/openapi-security", "withOpenApiSecurity"),
   registerOidcVerifier: tsNamed("~/auth/oidc", "registerOidcVerifier"),
   registerDevStubVerifier: tsNamed("~/auth/dev-stub", "registerDevStubVerifier"),
   devStubClaims: tsNamed("~/auth/dev-stub", "devStubClaims"),

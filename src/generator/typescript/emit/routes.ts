@@ -739,10 +739,27 @@ export function renderHttpIndex(
       "  // OpenAPI 3.1 spec assembled from every sub-router's createRoute()",
       "  // calls.  Diffed against the .NET-emitted /openapi.json by",
       "  // the cross-platform contract check.",
-      '  app.doc31("/openapi.json", {',
-      '    openapi: "3.1.0",',
-      '    info: { title: "Generated API", version: "1.0.0" },',
-      "  });",
+      ...(authRequired
+        ? [
+            // The middleware authenticates every operation the document
+            // lists, so the served document states it (auth/openapi-security.ts).
+            '  app.get("/openapi.json", (c) => {',
+            "    try {",
+            `      return c.json(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
+            '        openapi: "3.1.0",',
+            '        info: { title: "Generated API", version: "1.0.0" },',
+            "      })));",
+            "    } catch (e) {",
+            "      return c.json(e, 500);",
+            "    }",
+            "  });",
+          ]
+        : [
+            '  app.doc31("/openapi.json", {',
+            '    openapi: "3.1.0",',
+            '    info: { title: "Generated API", version: "1.0.0" },',
+            "  });",
+          ]),
       "  return app;",
       "}",
     ) + "\n"
