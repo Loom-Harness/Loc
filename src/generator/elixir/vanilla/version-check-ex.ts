@@ -71,3 +71,7 @@ export function expectedVersionHelper(appModule: string): string {
   end
 `;
 }
+
+/** The request-map key a route lays the client's `If-Match` version under for
+ *  an explicit handler's body to compare with the row it loads. */
+export const EXPECTED_VERSION_PARAM = "__expected_version";

@@ -65,7 +65,9 @@ describe("node dispatch<Record> (wiring)", () => {
       'import { dispatchGetOrderCarrier, dispatchShipOrder } from "./ordering-dispatch";',
     );
 
-    expect(src).toContain("await dispatchShipOrder(db, events, cmd);");
+    // The handler loads a versioned row by the path id, so the route hands the
+    // request's `If-Match` carrier to the dispatch.
+    expect(src).toContain("await dispatchShipOrder(db, events, cmd, __cc);");
     expect(src).toContain("const __result = await dispatchGetOrderCarrier(db, events, q);");
 
     // The function owns the body; the HTTP edge stays in the route.
@@ -84,12 +86,14 @@ describe("python dispatch_<record> (wiring)", () => {
     expect(handler, "no ship_order_handler.py emitted").toBeDefined();
     expect(handler).toContain("class ShipOrder:");
     expect(handler).toContain(
-      "async def dispatch_ship_order(session: AsyncSession, record: ShipOrder) -> None:",
+      "async def dispatch_ship_order(session: AsyncSession, record: ShipOrder, expected_version: int | None = None) -> None:",
     );
-    expect(handler).toContain("    await ship_order_handler(session, record.id, record.carrier)");
+    expect(handler).toContain(
+      "    await ship_order_handler(session, record.id, record.carrier, expected_version=expected_version)",
+    );
     const routes = get("app/http/sales_api_routes.py");
     expect(routes).toContain(
-      "await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier))",
+      "await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier), expected_version=_expected)",
     );
   });
 });
@@ -110,7 +114,7 @@ describe("java <Ctx>Dispatch (wiring)", () => {
     expect(bean).toContain("    public String getOrderCarrier(GetOrderCarrier record) {");
     const ctrl = get("/SalesApiRoutesController.java");
     expect(ctrl).toContain(
-      "orderingDispatch.shipOrder(new ShipOrder(new OrderId(id), body.carrier()));",
+      "orderingDispatch.shipOrder(new ShipOrder(new OrderId(id), body.carrier()), IfMatch.expectedVersion(ifMatch));",
     );
   });
 });
@@ -131,6 +135,8 @@ describe("elixir <Ctx>.Dispatch (wiring)", () => {
     expect(mod).toContain("def ship_order(record, _current_user \\\\ nil) when is_map(record),");
     expect(mod).toContain("do: D.Ordering.Handlers.ShipOrderHandler.run(record)");
     const ctrl = get("/sales_api_routes_controller.ex");
-    expect(ctrl).toContain("respond(conn, D.Ordering.Dispatch.ship_order(params))");
+    expect(ctrl).toContain(
+      'respond(conn, D.Ordering.Dispatch.ship_order(Map.put(params, "__expected_version", expected_version)))',
+    );
   });
 });

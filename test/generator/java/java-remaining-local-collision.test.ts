@@ -165,29 +165,39 @@ describe("java — explicit route actions: path/query params vs the action's own
   it("a path param named `result` moves off the `var result` local, keeping its URI key", async () => {
     const c = await file("ARoutesController.java");
     expect(c).toContain(
-      'bumpR(@PathVariable("result") UUID result_, @Valid @RequestBody BumpRBody body)',
+      'bumpR(@PathVariable("result") UUID result_, @Valid @RequestBody BumpRBody body, @Parameter(hidden = true) @RequestHeader(value = "If-Match", required = false) String ifMatch)',
     );
-    expect(c).toContain("var result = bumpRHandler.handle(new OrderId(result_), body.n());");
+    expect(c).toContain(
+      "var result = bumpRHandler.handle(new OrderId(result_), body.n(), IfMatch.expectedVersion(ifMatch));",
+    );
   });
 
   it("a path param named `body` moves off the @RequestBody record param", async () => {
     const c = await file("ARoutesController.java");
     expect(c).toContain(
-      'bumpB(@PathVariable("body") UUID body_, @Valid @RequestBody BumpBBody body)',
+      'bumpB(@PathVariable("body") UUID body_, @Valid @RequestBody BumpBBody body, @Parameter(hidden = true) @RequestHeader(value = "If-Match", required = false) String ifMatch)',
     );
-    expect(c).toContain("bumpBHandler.handle(new OrderId(body_), body.n())");
+    expect(c).toContain(
+      "bumpBHandler.handle(new OrderId(body_), body.n(), IfMatch.expectedVersion(ifMatch))",
+    );
   });
 
   it("a path param named like the injected handler field no longer shadows it", async () => {
     const c = await file("ARoutesController.java");
     expect(c).toContain('@PathVariable("bumpHHandler") UUID bumpHHandler_');
-    expect(c).toContain("var result = bumpHHandler.handle(new OrderId(bumpHHandler_), body.n());");
+    expect(c).toContain(
+      "var result = bumpHHandler.handle(new OrderId(bumpHHandler_), body.n(), IfMatch.expectedVersion(ifMatch));",
+    );
   });
 
   it("a void route has no `result` local, so its `result` path param keeps its name", async () => {
     const c = await file("ARoutesController.java");
-    expect(c).toContain("bumpV(@PathVariable UUID result)");
-    expect(c).toContain("bumpVHandler.handle(new OrderId(result));");
+    expect(c).toContain(
+      'bumpV(@PathVariable UUID result, @Parameter(hidden = true) @RequestHeader(value = "If-Match", required = false) String ifMatch)',
+    );
+    expect(c).toContain(
+      "bumpVHandler.handle(new OrderId(result), IfMatch.expectedVersion(ifMatch));",
+    );
   });
 
   it("paged-run: a query param named `result` moves off the action's `result` local", async () => {
@@ -259,7 +269,7 @@ describe("java — body `let` bindings vs the enclosing method's names", () => {
 
   it("non-colliding bindings keep the .ddd spelling", async () => {
     expect(await file("BumpRHandler.java")).toContain(
-      "public OrderId handle(OrderId result, int n) {\n        var o = ordersRepository.getById(result);",
+      "public OrderId handle(OrderId result, int n, Integer ifMatch) {\n        var o = ordersRepository.getById(result);",
     );
   });
 });

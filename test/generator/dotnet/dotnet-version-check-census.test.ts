@@ -19,11 +19,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { DOMAIN_NAMES } from "../../../src/generator/_symbols/plan.js";
 import {
   destroyVersionCheck,
   operationVersionCheck,
   readsIfMatch,
 } from "../../../src/ir/enrich/version-check.js";
+import { handlerConcurrency } from "../../../src/ir/plan/route-concurrency.js";
 import { plural, upperFirst } from "../../../src/util/naming.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 import { corpusSourceFor, generateCorpusCase } from "../../fixtures/corpus/harness.js";
@@ -148,6 +150,28 @@ describe("dotnet checksVersion census — emitted handlers and saves", () => {
           }
           checked++;
         }
+      }
+    }
+    // An explicit handler compares the request's `If-Match` with the version of
+    // the row it loads exactly where `handlerConcurrency` says so (its saves
+    // stay `handle`-checked).  A handler named like an operation of its
+    // aggregate is emitted as `<Name>EntryHandler`, or shares that operation
+    // handler's file, which saves against the `If-Match` itself.
+    const STALE_CHECK =
+      /if \(RequestContext\.Current\?\.ExpectedVersion is int __ifMatch && __ifMatch != \w+\.RowVersion\)|_repo\.SaveAsync\(aggregate, RequestContext\.Current\?\.ExpectedVersion, cancellationToken\)/;
+    for (const ctx of enrichedContexts(loom)) {
+      for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
+        if (!handlerConcurrency(ctx, h)?.readsIfMatch) continue;
+        const stem = DOMAIN_NAMES.csharp.type(h.name);
+        const found = [...files].filter(
+          ([p]) =>
+            p.includes("/Application/") &&
+            (p.endsWith(`/${stem}Handler.cs`) || p.endsWith(`/${stem}EntryHandler.cs`)),
+        );
+        expect(found.length, `${h.name} has a handler file`).toBeGreaterThan(0);
+        const file = found.find(([, text]) => STALE_CHECK.test(text));
+        expect(file, `${h.name} compares the If-Match with the loaded version`).toBeDefined();
+        for (const [p] of found) ifMatchHandlers.add(p);
       }
     }
     // The fixtures minted for this contract: every operation handler was found

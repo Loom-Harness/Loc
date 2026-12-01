@@ -1,0 +1,12 @@
+{
+  "title": "an explicit route reads If-Match and answers the 409, like the derived routes of a `versioned` aggregate",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "a handler that loads a versioned row by its path id and writes it refuses a stale `If-Match` with 409 on every backend; a read answering the loaded row sends its `ETag`."
+}

@@ -64,7 +64,11 @@ import {
 } from "../../util/api-surface.js";
 import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import { declaredResponseFor } from "../../util/declared-response.js";
-import { e2eIfMatchApplies, readE2eCallOptions } from "../../util/e2e-call-options.js";
+import {
+  e2eDestroyIfMatchApplies,
+  e2eIfMatchApplies,
+  readE2eCallOptions,
+} from "../../util/e2e-call-options.js";
 import { findWorkflowBySlug } from "../../util/e2e-workflow-accessor.js";
 import { isRequestRecordType, requestRecordFor } from "../../util/handler-contracts.js";
 import { responseWireFor } from "../../util/response-wire.js";
@@ -866,7 +870,11 @@ function checkApiPayload(
       diags,
       { kind: "operation" },
     );
-    checkCallOptions(call, agg, op.name, source, diags);
+    checkCallOptions(call, agg, 2, e2eIfMatchApplies(agg, op.name), source, diags);
+  }
+  // The canonical destroy takes the options as its second argument.
+  if (call.verb === "destroy" && canonicalDestroy(agg)) {
+    checkCallOptions(call, agg, 1, e2eDestroyIfMatchApplies(agg), source, diags);
   }
 }
 
@@ -878,13 +886,17 @@ function checkApiPayload(
 function checkCallOptions(
   call: MagicCall,
   agg: AggregateIR,
-  opName: string,
+  /** The index of the options argument: 2 after an operation's body, 1 after
+   *  a destroy's id. */
+  at: number,
+  /** Whether the call's route reads `If-Match`. */
+  applies: boolean,
   source: string,
   diags: LoomDiagnostic[],
 ): void {
-  if (call.args.length <= 2) return;
-  const options = readE2eCallOptions(call.args[2]);
-  if (call.args.length > 3 || options === "malformed") {
+  if (call.args.length <= at) return;
+  const options = readE2eCallOptions(call.args[at]);
+  if (call.args.length > at + 1 || options === "malformed") {
     diags.push({
       severity: "error",
       code: "loom.e2e-call-options",
@@ -893,7 +905,7 @@ function checkCallOptions(
     });
     return;
   }
-  if (options && !e2eIfMatchApplies(agg, opName)) {
+  if (options && !applies) {
     diags.push({
       severity: "error",
       code: "loom.e2e-call-options",

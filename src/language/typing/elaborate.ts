@@ -1372,6 +1372,7 @@ export class Elaborator {
     if (agg) {
       if (verb === "create") return index === 0 ? req(restCreate(agg)) : undefined;
       if (client === "api" && verb === "all") return index === 0 ? LIST_QUERY : undefined;
+      if (client === "api" && verb === "destroy") return index === 1 ? CALL_OPTIONS : undefined;
       const op = publicOperation(agg, verb);
       if (op) {
         if (index === 1) return req(op);

@@ -371,7 +371,7 @@ test e2e "create, add a line to, and confirm an order" against api {
 
 `api.<agg>.create(...)` → `POST /api/<plural>`, `getById` → `GET /api/<plural>/{id}`, an operation `addLine` → `POST /api/<plural>/{id}/add_line`, `destroy` → `DELETE /api/<plural>/{id}` (asserted as 204 + empty body).
 
-**Optimistic concurrency — `{ ifMatch: v }`.** The `update` of a `versioned` aggregate takes an optional third argument that sends the `If-Match` precondition header, so a stale write is drivable from an e2e body:
+**Optimistic concurrency — `{ ifMatch: v }`.** The `update` of a `versioned` aggregate takes an optional third argument that sends the `If-Match` precondition header, so a stale write is drivable from an e2e body (a named operation takes it third, after the id and body; the canonical `destroy` takes it second, after the id):
 
 ```ddd
 let read = api.notes.getById(n)

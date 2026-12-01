@@ -201,7 +201,9 @@ describe("a routed route declares the 422 its request validator answers", () => 
     for (const [subject, want] of [
       [BY_OWNER, [400, 404, 422]],
       [BY_LABEL, [400, 404, 422]],
-      [RELABEL, [400, 404, 415, 422]],
+      // The handler loads a versioned `Wallet` by the path id and saves it, so
+      // the route reads `If-Match` and declares its 409.
+      [RELABEL, [400, 404, 409, 415, 422]],
       [ANY, [400, 404]],
     ] as const) {
       const got: Record<string, number[]> = {};

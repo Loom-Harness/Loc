@@ -80,7 +80,7 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
     const h = fileEndingWith(m, "app/application/reprice_order.py");
     // Path-bound id stays a separate flat param; the record field flattens in.
     expect(h).toContain(
-      "async def reprice_order(session: AsyncSession, id: OrderId, new_total: Money) -> None:",
+      "async def reprice_order(session: AsyncSession, id: OrderId, new_total: Money, expected_version: int | None = None) -> None:",
     );
     expect(h).toContain("o.reprice(new_total)");
   });

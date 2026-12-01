@@ -17,7 +17,11 @@
 // states the contract.
 
 import { E2E_IF_MATCH_OPTION } from "../../util/e2e-call-options.js";
-import { operationVersionCheck, readsIfMatch } from "../enrich/version-check.js";
+import {
+  destroyVersionCheck,
+  operationVersionCheck,
+  readsIfMatch,
+} from "../enrich/version-check.js";
 import type { AggregateIR, ExprIR } from "../types/loom-ir.js";
 
 export { E2E_IF_MATCH_OPTION } from "../../util/e2e-call-options.js";
@@ -33,6 +37,12 @@ export function readE2eCallOptions(
   const [field] = arg.fields;
   if (field?.name !== E2E_IF_MATCH_OPTION) return "malformed";
   return { ifMatch: field.value };
+}
+
+/** Does the canonical destroy's route read `If-Match`?  Its options argument
+ *  follows the id: `api.<aggs>.destroy(id, { ifMatch: <version> })`. */
+export function e2eDestroyIfMatchApplies(agg: AggregateIR): boolean {
+  return readsIfMatch(destroyVersionCheck(agg));
 }
 
 /** Does this operation's route read `If-Match` (its write-path contract)? */

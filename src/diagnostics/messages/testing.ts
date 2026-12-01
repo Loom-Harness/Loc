@@ -349,9 +349,9 @@ export const messages = {
     `route this same compilation did not emit (405). Add 'with crudish' to '${p.aggregate}', ` +
     `or give it an explicit 'create(...) { … }'.`,
   "loom.e2e-call-options#shape": (p: { slug: unknown; verb: unknown }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(id, body, options)' — the optional third argument must be ` +
+    `e2e: 'api.${p.slug}.${p.verb}(id, body, options)' — the optional options argument (the third; the second of a 'destroy') must be ` +
     `exactly '{ ifMatch: <version> }', which sends the 'If-Match' precondition header. No other ` +
-    `key and no fourth argument is read, so anything else would be silently dropped.`,
+    `key and no further argument is read, so anything else would be silently dropped.`,
   "loom.e2e-call-options#workflow-shape": (p: { slug: unknown }) =>
     `e2e: 'api.${p.slug}.run(body, options)' — the optional second argument must be exactly ` +
     `'{ ifMatch: <version> }', which sends the 'If-Match' header. No other key and no third ` +
@@ -361,9 +361,9 @@ export const messages = {
     verb: unknown;
     aggregate: unknown;
   }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…, { ifMatch: … })' — only an operation of a 'versioned' ` +
+    `e2e: 'api.${p.slug}.${p.verb}(…, { ifMatch: … })' — only a write of a 'versioned' ` +
     `aggregate reads 'If-Match', and '${p.aggregate}.${p.verb}' is not one (an event-sourced ` +
-    `aggregate is checked against its stream version, never the header). Drop the third argument.`,
+    `aggregate is checked against its stream version, never the header). Drop the options argument.`,
   "loom.e2e-unrouted-verb#destroy": (p: { slug: unknown; aggregate: unknown }) =>
     `e2e: 'api.${p.slug}.destroy(…)' has no route — '${p.aggregate}' declares no canonical ` +
     `'destroy { }', so no backend mounts 'DELETE /api/${p.slug}/{id}'. Add 'with crudish' to ` +
