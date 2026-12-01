@@ -7,7 +7,7 @@
 // gets (deployable / contexts / sys), plus the per-deployable migration
 // slice — backends can read whatever they need without expanding the
 // signature.  Additional cross-cutting fields (observability switches,
-// per-deployable wire-spec, etc.) slot in here as they become shared.
+// per-deployable OpenAPI document, etc.) slot in here as they become shared.
 // ---------------------------------------------------------------------------
 
 import type { DeployableIR, EnrichedBoundedContextIR, SystemIR } from "../../ir/types/loom-ir.js";

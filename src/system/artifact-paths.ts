@@ -19,7 +19,6 @@ export const ARTIFACT_PATHS = {
   gaps: "docs/gaps.md",
   traceabilityMatrix: "docs/traceability-matrix.md",
   traceabilityJson: "docs/traceability.json",
-  wireSpec: "contracts/wire-spec.json",
   asyncApi: "contracts/asyncapi.yaml",
 } as const;
 

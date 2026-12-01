@@ -32,7 +32,6 @@ generator never reads them back.
 │   ├── coverage.md
 │   └── gaps.md
 ├── contracts/
-│   ├── wire-spec.json
 │   ├── <deployable>.openapi.json  # one per deployable that hosts contexts
 │   ├── asyncapi.yaml        # AsyncAPI 3.0 view of the system's channels
 │   └── messages.<source>.json
@@ -52,7 +51,6 @@ visibility on wire contracts or traceability coverage.
 
 | File | Producer | What it is |
 |---|---|---|
-| `wire-spec.json` | `src/system/wire-spec.ts` (phase ⑨) | JSON-Schema-shaped rendering of the declared contract records, in four buckets: `aggregates` and `parts` (each exposed entity's `response <X>Response` record — the read wire every backend serializes, so `internal` fields are absent), `valueObjects` (each value object's declared fields and derived values), and `requests` (every `command` / `query` record — `Create<Agg>Command`, `<Op><Agg>Command`, `Get<Agg>ByIdQuery`, … — plus a `<Workflow>Command` for each command-started workflow, from its `create` parameters).  A request entry describes the JSON **body** a client sends: a field the route carrying the record binds from the path, the query string, a header or the raw body is listed under `bound` (`"bound": {"id": ["path"]}`) instead of being a body property, so a record stating the path `id` does not claim the client posts it.  A field moving between the body and elsewhere is classified as a move (breaking either way), not as a removal and an addition.  A context no deployable exposes declares no records and contributes no read or request entry.  Language-agnostic.  The wire contract clients and the parity gate read is the reference OpenAPI document below; `test/system/wire-spec-reader-census.test.ts` holds this file's remaining readers (its producer, its own tests, two string-tier name checks) to a list.  Diffable — wire-contract drift between regens shows up as a clean JSON diff.  Carries the CONSTRAINTS the drift check needs, not just carrier types: an `enum` field publishes its declared members (`{"type":"string","enum":["New","Qualified"]}`, in declaration order, resolved in the referring context), so removing an enum value — a breaking change — moves the file instead of leaving it byte-identical. |
 | `<deployable>.openapi.json` | `src/system/openapi.ts` (phase ⑨) | The reference wire contract: the OpenAPI 3.1 document of one deployable that hosts contexts, named by its service slug.  Rendered from the plan facts every backend renders its routes from, so it is the same document whichever platform serves the api, and it needs no installed backend: the derived aggregate operations with their statuses (`contextOperations`, polymorphic base reads included), the declared create and command records, the explicit routes' parameter bindings and statuses (`routedParamBindings`, `routedErrorStatuses`), the workflow command route and instance reads (`workflowRouteErrorStatuses`, `commandCreateResult`), the projection and history reads (`src/ir/plan/read-route-status.ts`), the declared response records (`responseWireFor`), and the sign-in and operating-scope facts (`requiresSignIn`, `orgContextPlan`): every operation of a deployable that requires sign-in carries `security` and a 401, and the `x-org-context` header and its 403 where the system has the switch.  Every backend serves its own document at `/openapi.json`, and the parity gate (`conformance-parity`) compares each against its deployable's reference.  `ddd diff` and `loom_diff` classify the change between two models' documents (`src/system/openapi-diff.ts`).  `test/system/openapi-reference-census.test.ts` forbids the renderer from re-deriving a status, gate, parameter position or request field set. |
 | Frontend Contract (stdout) | `src/ir/contract/frontend-contract.ts` (`ddd emit-frontend-contract`, not `generate system`) | The Frontend Contract: one system's resolved UI (pages, components, stores, layouts, their expression trees) plus the exposed wire surface (operations, declared response / command / query records, the events a UI subscribes to, the value objects and enums they name).  Built by allowlist, so it carries nothing beyond what a frontend target needs; a masked field ships as `maskable: true`, never its predicate.  See D-FRONTEND-CONTRACT in `docs/decisions.md`. |
 
@@ -155,7 +153,7 @@ With `--sourcemap` the generated tree also gains per-file sidecars: `<file>.map`
   and the generator never reads one back.  Don't hand-edit; pin via
   `.loomignore` if you absolutely must keep a custom version.
 - **Not part of the wire contract.**  The wire contract is what
-  `wire-spec.json` *describes*, not the file itself.  Backends emit
+  `<deployable>.openapi.json` *describes*, not the file itself.  Backends emit
   the actual schemas (Zod, EF DTOs, Ecto schemas) directly into
   their own project trees.
 

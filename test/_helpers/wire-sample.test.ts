@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { renderSystemOpenApi } from "../../src/system/openapi.js";
 import { buildLoomModel } from "./index.js";
-import { sampleWireBody, sampleWireValue, type WireSpecDocument } from "./wire-sample.js";
+import { sampleWireBody, sampleWireValue, type WireOpenApiDocument } from "./wire-sample.js";
 
 // The synthesizer is only worth having if it follows the REAL emitted spec, so
 // every case here builds the document through `renderSystemOpenApi` (the function
@@ -12,10 +12,10 @@ import { sampleWireBody, sampleWireValue, type WireSpecDocument } from "./wire-s
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-async function specOf(src: string): Promise<WireSpecDocument> {
+async function specOf(src: string): Promise<WireOpenApiDocument> {
   const loom = await buildLoomModel(src);
   const docs = renderSystemOpenApi(loom.systems[0]!);
-  return JSON.parse([...docs.values()][0]!) as WireSpecDocument;
+  return JSON.parse([...docs.values()][0]!) as WireOpenApiDocument;
 }
 
 describe("sampleWireBody", () => {
@@ -76,7 +76,7 @@ system S {
   });
 
   it("fails loudly on a schema it cannot satisfy rather than guessing", () => {
-    const doc: WireSpecDocument = { components: { schemas: {} } };
+    const doc: WireOpenApiDocument = { components: { schemas: {} } };
     expect(() => sampleWireBody(doc, "Missing")).toThrow(/no 'MissingResponse' schema/);
     expect(() => sampleWireValue({ type: "string", format: "ipv6" }, doc)).toThrow(
       /unknown string format/,

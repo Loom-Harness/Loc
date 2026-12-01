@@ -24,8 +24,7 @@ import { isRelational } from "../util/source-types.js";
 //      becoming a single point of accidental shared state when a new
 //      deployable starts routing through it.
 //
-// Like every other derived artifact (`mermaid.ts`, `likec4.ts`,
-// `wire-spec.ts`, …), this is a derived view, not a contract.  No
+// Like every other derived artifact (`mermaid.ts`, `likec4.ts`, …), this is a derived view, not a contract.  No
 // DSL keyword controls it.
 // ---------------------------------------------------------------------------
 

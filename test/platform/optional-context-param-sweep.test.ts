@@ -186,13 +186,12 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   "src/generator/_walker/shared/args.ts::unwrapTextLiteral::escapeFn":
     "benign: all walker call sites pass ctx.target.escapeText; default is the JSX fallback",
 
-  // --- BENIGN at the boundary: prod callers thread it, artifact omits it ----
+  // --- BENIGN at the boundary: prod callers thread it, other callers omit it ----
   // The public api-surface entry.  Route builders pass `apiStatusContext(ctx)`;
-  // the `contracts/wire-spec.json` artifact legitimately omits it (it records types, not
-  // remapped statuses).  The #2511 bug was the INTERNAL thread (a find arm
+  // a caller that records types, not remapped statuses, legitimately omits it.  The #2511 bug was the INTERNAL thread (a find arm
   // dropping the resolver) — pinned separately by the call-site anchor below.
   "src/ir/util/api-surface.ts::deriveAggregateOperations::statuses":
-    "benign-boundary: route builders pass apiStatusContext(ctx); the wire-spec artifact omits by design",
+    "benign-boundary: route builders pass apiStatusContext(ctx); callers that need no remapped statuses omit by design",
 
   // --- BENIGN at the boundary: the production caller passes the resolver ----
   // `buildMigrations` passes all four binding-aware resolvers; the defaults
@@ -210,25 +209,6 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
     "benign-boundary: buildMigrations passes resolveContextSchema; default serves schema-only unit tests",
   "src/system/migrations-builder.ts::schemaFromModule::receivesDurable":
     "benign-boundary: buildMigrations passes contextReceivesDurable(ctx, sys); the system-less default serves schema-only unit tests",
-
-  // --- BENIGN at the boundary: the wire-spec builder passes the resolver ----
-  // `bareRef` (unqualified `$ref`) is the single-context form; the builder
-  // passes `refIn(ctx)` and the recursion threads it.  Exported, but no
-  // external caller omits it.
-  "src/system/wire-spec.ts::objectSchemaFromWireShape::ref":
-    "benign-boundary: the wire-spec builder passes refIn(ctx); bareRef is the single-context default",
-  "src/system/wire-spec.ts::jsonPropertyForType::ref":
-    "benign-boundary: called with refIn(ctx) and threaded through recursion; bareRef is the single-context default",
-  // `enumValues` is `ref`'s exact twin, added with the enum-constraint fix: the
-  // builder passes `enumsIn(ctx)` and the recursion threads it, and the
-  // `noEnums` default degrades to the SHAPE THAT SHIPPED BEFORE the fix (a bare
-  // `{"type":"string"}`), which is what the standalone `jsonPropertyForType`
-  // export — a pure type query with no context to resolve an enum name in —
-  // must keep returning.
-  "src/system/wire-spec.ts::objectSchemaFromWireShape::enumValues":
-    "benign-boundary: the wire-spec builder passes enumsIn(ctx); noEnums is the no-context default",
-  "src/system/wire-spec.ts::jsonPropertyForType::enumValues":
-    "benign-boundary: called with enumsIn(ctx) and threaded through recursion; noEnums is the no-context default",
 
   // --- BENIGN: an opt-in traversal channel, not output context -------------
   // `nestedStmt` lets a visitor descend into `variant-match` arm bodies.

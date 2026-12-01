@@ -55,7 +55,7 @@ export function checkGenericCarriers(model: Model, accept: ValidationAcceptor): 
  *  where the type-position table admits it (`type-positions.ts`).  Anywhere
  *  else (a stored property, a parameter, a function signature) is rejected,
  *  which also keeps the storage-side emitters (migrations, schema columns,
- *  wire-spec) free of `genericInstance`. */
+ *  OpenAPI schema) free of `genericInstance`. */
 function checkTypeRefPosition(t: TypeRef | TypeAtom, accept: ValidationAcceptor): void {
   if (t.ctors.length === 0) return;
   if (positionAdmits("carrier", typeRefPosition(t))) return;

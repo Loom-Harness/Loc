@@ -677,11 +677,12 @@ at the consumer.
   `WireField` / `findAll` / `moduleNames` into source on its own.
 - No knowledge of which platform consumes the shape.
 
-A separate JSON Schema artifact, `<outdir>/contracts/wire-spec.json`,
-is built from the declared contract records (response records, the
+The wire contract is the reference OpenAPI document
+`<outdir>/contracts/<deployable>.openapi.json`, rendered per backend
+deployable from the declared contract records (response records, the
 value objects they carry, and the `command`/`query` request records) by
-`src/system/wire-spec.ts` and emitted alongside every system; `ddd diff`
-compares two of them.  Diffable, language-agnostic, useful for
+`src/system/openapi.ts`; `ddd diff` classifies two of them via
+`src/system/openapi-diff.ts`.  Diffable, language-agnostic, useful for
 spotting wire-contract changes between regens without booting any
 backend.
 
@@ -1010,7 +1011,7 @@ is reachable from an explicit `page <Name> { body: … }` —
 
 **Files**: `src/system/index.ts` (orchestrator entry),
 `src/system/e2e-render.ts`, `src/system/ui-e2e-render.ts`,
-`src/system/wire-spec.ts` (writes `contracts/wire-spec.json` from
+`src/system/openapi.ts` (writes `contracts/<deployable>.openapi.json` from
 the declared contract records), and `src/system/migrations-builder.ts` (derives
 `MigrationsIR[]` from an IR snapshot diff).  The `system/` layer
 also emits the rest of the derived artefacts through
@@ -1076,8 +1077,8 @@ web_app/e2e/<System>.ui.spec.ts
   them migrates it); re-applied on every `up` by
   the compose `db-bootstrap` one-shot, so a deployable added later gets
   its database on an existing volume.
-- `contracts/wire-spec.json` — JSON Schema of the declared response and
-  request records, written by `wire-spec.ts`. Diffable, language-agnostic; useful for
+- `contracts/<deployable>.openapi.json` — OpenAPI document of the declared response and
+  request records, written by `openapi.ts`. Diffable, language-agnostic; useful for
   spotting wire-contract changes between regens.
 - E2E test routing: api tests → vitest+fetch file at
   `<outdir>/e2e/`; UI tests → Playwright spec at
@@ -1401,7 +1402,7 @@ layout mirrors the pipeline:
 | `test/macro/expansion.test.ts`, `test/macro/scaffold-equivalence.test.ts` | ② AST macro expansion |
 | `test/language/validation/validation.test.ts` (and the sensitivity / money / type-system tests) | ③ link + ④ AST validation |
 | `test/ir/lower.test.ts`, `test/ir/page-ir.test.ts`, `test/ir/properties.test.ts`, … | ⑤ lowering |
-| `test/ir/enrichments.test.ts`, `test/ir/wire/wire-shape.test.ts`, `test/ir/wire/wire-spec.test.ts` | ⑥ enrichment |
+| `test/ir/enrichments.test.ts`, `test/ir/wire/wire-shape.test.ts` | ⑥ enrichment |
 | `test/ir/multifile-validate.test.ts`, `test/ir/invariant-classify.test.ts` | ⑦ IR validation |
 | `test/system/architecture-*.test.ts`, `test/system/deployable-composition.test.ts`, `test/system/traceability.test.ts` | ⑨ system orchestration |
 | `test/generator/*` (per backend) | ⑧ per-platform output |
