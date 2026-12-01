@@ -60,6 +60,7 @@ export function mergeContexts(contexts: EnrichedBoundedContextIR[]): EnrichedBou
     policyDenies: contexts.flatMap((c) => c.policyDenies),
     policyReadGates: contexts.flatMap((c) => c.policyReadGates),
     policyShareGates: contexts.flatMap((c) => c.policyShareGates),
+    policyWriteGates: contexts.flatMap((c) => c.policyWriteGates),
     // The two error-status maps enrichment attaches.  They were MISSING from
     // this merge, and the consequence was silent: an emitter handed the merged
     // context read `undefined` for both, so `resolveErrorStatus(name, undefined)`

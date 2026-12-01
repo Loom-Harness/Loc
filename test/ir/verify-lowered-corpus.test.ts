@@ -61,6 +61,7 @@ const UNVERIFIED_KEYS = new Set([
   "policyDenies",
   "policyReadGates",
   "policyShareGates",
+  "policyWriteGates",
 ]);
 
 type Node = Record<string, unknown>;

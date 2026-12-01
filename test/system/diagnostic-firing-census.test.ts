@@ -3083,6 +3083,19 @@ system S {
     'deployable api2 { platform: "node@v999" contexts: [Orders] dataSources: [st] port: 3002 }',
   ),
 
+  // A level rule narrowed by `where` parses before the row scope applies it.
+  "loom.policy-form-pending": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Doc with tenantOwned, crudish { title: string  open: bool }
+      policy { allow local on Doc as d where d.open }
+    }
+  }
+}`,
   // Eval item 39 / ruling D9: a policy called from a context that does not declare it.
   "loom.policy-out-of-scope": `
 system S {
