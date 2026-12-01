@@ -1,1 +1,0 @@
-Workflow send and step on node: a send whose one catcher is a workflow create or a paged handler

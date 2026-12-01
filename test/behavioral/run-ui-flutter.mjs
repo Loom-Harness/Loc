@@ -52,7 +52,10 @@ import { chromiumLaunchOptions } from "./browser-fallback.mjs";
 import { copyLocales, localesBeside } from "./case-source.mjs";
 import {
   FORM_FAILURE_MESSAGES,
+  ENROL_INPUT,
+  ENROLLED_NAME,
   judgeBlankRuleRefused,
+  judgeEnrolled,
   judgeNothingPosted,
   judgePrefill,
   PREFILL_PRINCIPAL,
@@ -343,6 +346,32 @@ const FORM_SPEC_PROBES = [
       await clickSemantic(page, "Create");
       await page.waitForTimeout(3_000);
       const why = await judgeBlankRuleRefused(origin, posts, await accessibleText(page));
+      if (why.length) throw new Error(why.join("; "));
+    },
+  },
+  {
+    // A workflow parameter typed as a payload record is a nested field group:
+    // one input per field of `ContactInput` and of the `Postal` value object
+    // inside it, submitted as the nested object the run reads.
+    name: "a payload-typed workflow parameter is a field group and submits as its record",
+    route: "#/workflows/enrol_provider",
+    expect: [],
+    api: "",
+    async drive(page, origin) {
+      for (const [label, value] of [
+        [/^name/i, ENROL_INPUT.name],
+        [/contact email/i, ENROL_INPUT.email],
+        [/contact postal city/i, ENROL_INPUT.city],
+      ]) {
+        await page.getByRole("textbox", { name: label }).fill(value);
+      }
+      await clickSemantic(page, "Run");
+      let provider;
+      for (let i = 0; i < 60 && !provider; i++) {
+        provider = (await listRows(origin, "providers")).find((p) => p.name === ENROLLED_NAME);
+        if (!provider) await page.waitForTimeout(500);
+      }
+      const why = judgeEnrolled(provider);
       if (why.length) throw new Error(why.join("; "));
     },
   },

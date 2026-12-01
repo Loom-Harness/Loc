@@ -118,6 +118,12 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
       "",
       "audited with crudish ",
     ),
+  "form:payload-array-param@workflow-form": (fw) =>
+    ownedWitness(fw, {
+      contextExtra: `payload Line { sku: string  qty: int }
+      workflow Place { create(lines: Line[]) { let c = Customer.create(name: "x") } }`,
+      body: `WorkflowForm { runs: Place }`,
+    }),
   "stmt:match-await-standard-op@action": (fw) =>
     ownedWitness(fw, {
       contextExtra: `error Rejected { reason: string }`,

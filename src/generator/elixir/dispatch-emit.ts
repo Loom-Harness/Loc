@@ -44,7 +44,7 @@ import { DOMAIN_NAMES, ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
 import { lineCount, type SourceMapRecorder } from "../_trace/sourcemap.js";
 import { buildPhoenixResourceModules } from "./adapters/resource-clients.js";
 import type { ElixirChannelsCfg } from "./channels-emit.js";
-import { reactorTarget, renderReactorBody } from "./reactor-target.js";
+import { reactorSteps, reactorTarget, renderReactorBody } from "./reactor-target.js";
 import { type RenderCtx, renderExpr } from "./render-expr.js";
 import { type StateDefaultDecls, stateDefault, stateDefaultDecls } from "./state-default.js";
 import type { ByIdCacheReads } from "./vanilla/by-id-cache-emit.js";
@@ -54,6 +54,7 @@ import { bodyUsesParam, renderFunctionBodyLines } from "./vanilla/function-emit.
 import { elixirSavePlan } from "./vanilla/save-plan.js";
 import { mapTypeToEcto, renderValueColumnsFn, valueObjectColumns } from "./vanilla/schema-emit.js";
 import { elixirClaimWrap, renderEsWorkflowHandler } from "./vanilla/workflow-eventsourced-emit.js";
+import { type SentRecordResolver, sendsNeedUser } from "./vanilla/workflow-steps.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -260,6 +261,8 @@ export function emitDispatch(
   durable = false,
   /** The context's cached by-id reads: a reactor's write evicts them. */
   cached: ByIdCacheReads = new Map(),
+  /** The request each workflow `send` constructs. */
+  records?: SentRecordResolver,
 ): void {
   const ctxSnake = N.stem(ctx.name);
   const contextModule = `${appModule}.${N.type(ctx.name)}`;
@@ -308,11 +311,22 @@ export function emitDispatch(
           contextModule,
           ctx,
           sub,
-          reactorRenderCtx(appModule, contextModule, ctx, sub, sys),
+          reactorRenderCtx(appModule, contextModule, ctx, sub, sys, records),
           channels,
           keyFor(sub),
+          records,
         )
-      : renderHandler(appModule, contextModule, ctx, sub, sys, channels, keyFor(sub), cached);
+      : renderHandler(
+          appModule,
+          contextModule,
+          ctx,
+          sub,
+          sys,
+          channels,
+          keyFor(sub),
+          cached,
+          records,
+        );
     const path = `lib/${appName}/${ctxSnake}/workflows/${N.stem(sub.workflow.name)}/${verb}_${N.stem(sub.event)}.ex`;
     out.set(path, content);
     const construct = `${ctx.name}.${sub.workflow.name}`;
@@ -554,6 +568,7 @@ function renderHandler(
    *  durably delivered events; absent, it claims nothing. */
   consumerKey?: string,
   cached: ByIdCacheReads = new Map(),
+  records?: SentRecordResolver,
 ): HandlerResult {
   const wf = sub.workflow;
   const persisted = !isStatelessWorkflow(wf);
@@ -562,7 +577,7 @@ function renderHandler(
   // (ruling D1) — `<Web>.Auth.system_principal/0`, carrying the originating
   // request's tenant and recording its user as `caused_by`.  Bound only when
   // the body — or an operation it calls — reads `currentUser`.
-  const renderCtx = reactorRenderCtx(appModule, contextModule, ctx, sub, sys);
+  const renderCtx = reactorRenderCtx(appModule, contextModule, ctx, sub, sys, records);
   const bindsPrincipal = renderCtx.reactorPrincipal === true;
 
   // Body statements → one 0-indented block: the `with`-chain in source order,
@@ -571,7 +586,15 @@ function renderHandler(
   const plan = elixirSavePlan(sub.statements, sub.saves, ctx, sys);
   const { lines: body, regions } = renderReactorBody(
     sub.statements,
-    reactorTarget(ctx, renderCtx, contextModule, channels, plan, cached),
+    reactorTarget(
+      ctx,
+      renderCtx,
+      contextModule,
+      channels,
+      plan,
+      cached,
+      reactorSteps(appModule, wf, sub.statements, records, bindsPrincipal),
+    ),
     { saves: sub.saves, plan, contextModule },
   );
 
@@ -621,6 +644,7 @@ function reactorRenderCtx(
   ctx: EnrichedBoundedContextIR,
   sub: Subscription,
   sys?: SystemIR,
+  records?: SentRecordResolver,
 ): RenderCtx {
   return {
     thisName: "state",
@@ -628,7 +652,9 @@ function reactorRenderCtx(
     typesModule: `${appModule}.Types`,
     resourceModules: buildPhoenixResourceModules(sys, appModule),
     paramRenames: { [sub.param]: "event" },
-    reactorPrincipal: reactorNeedsPrincipal(sub.statements, ctx),
+    reactorPrincipal:
+      reactorNeedsPrincipal(sub.statements, ctx) ||
+      (records !== undefined && sendsNeedUser(sub.statements, records)),
   };
 }
 

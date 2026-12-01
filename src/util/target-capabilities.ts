@@ -49,6 +49,7 @@ export type TargetRefusalSlug =
   | "dropdown"
   | "money-locale-format"
   | "entity-history-read"
+  | "payload-array-workflow-param"
   | "match-await-standard-op"
   | "lifecycle-guard-event-sourced"
   | "tenant-owned-event-sourced"
@@ -58,7 +59,6 @@ export type TargetRefusalSlug =
   | "feature-composition-broken"
   | "feature-composition-unwitnessed"
   | "reference-admission-unrealized"
-  | "workflow-send-unrendered"
   | "save-precondition-unrendered";
 
 /** A target's verdict on one construct × position. */
@@ -87,6 +87,9 @@ export type RefusableUiConstruct =
    *  awaited `all`/`byId`/`create`/`update`/`delete` rather than a declared
    *  operation. */
   | "stmt:match-await-standard-op@action"
+  /** A `WorkflowForm` whose workflow takes a parameter that is a list of
+   *  `payload` records — a form with one input group per row. */
+  | "form:payload-array-param@workflow-form"
   /** An operation of a served aggregate answering `<payload> or <error>`
    *  whose success arm is a declared payload rather than the aggregate — in
    *  the ui's generated api client. */
@@ -242,6 +245,7 @@ export const UI_CONSTRUCTS: readonly RefusableUiConstruct[] = [
   "primitive:Money-locale-format@body",
   "read:entity-history@body",
   "stmt:match-await-standard-op@action",
+  "form:payload-array-param@workflow-form",
   "return:payload-or-error@api-client",
 ];
 
@@ -313,6 +317,7 @@ export const UI_CONSTRUCT_REFUSAL: Readonly<Record<RefusableUiConstruct, TargetR
   "primitive:Money-locale-format@body": "money-locale-format",
   "read:entity-history@body": "entity-history-read",
   "stmt:match-await-standard-op@action": "match-await-standard-op",
+  "form:payload-array-param@workflow-form": "payload-array-workflow-param",
   "return:payload-or-error@api-client": "feature-composition-broken",
 };
 
@@ -520,6 +525,7 @@ const JS_FRONTEND_UI: Readonly<Record<UiConstruct, CapabilityVerdict>> = {
   "primitive:Money-locale-format@body": SUPPORTED,
   "read:entity-history@body": SUPPORTED,
   "stmt:match-await-standard-op@action": SUPPORTED,
+  "form:payload-array-param@workflow-form": SUPPORTED,
   // The api module names the success payload's response type and never
   // declares it, so the client does not compile.
   "return:payload-or-error@api-client": refused("feature-composition-broken"),
@@ -738,8 +744,8 @@ const METHOD_BODY_ROWS: Pick<
 /** The table for a static-bundle backend: it renders no ui framework. */
 const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerdict>> = {
   "stmt:requires@event-sourced-create": ES_CREATE_REQUIRES_REFUSED,
-  // Node and .NET override this row; the other backends of this table render no step or send yet.
-  "stmt:send@workflow-body": refused("workflow-send-unrendered"),
+  // Every backend of this table dispatches a sent record to its handler and commits each step.
+  "stmt:send@workflow-body": SUPPORTED,
   // No persistence adapter renders the guarded UPDATE / DELETE yet.
   "member:precondition@save": refused("save-precondition-unrendered"),
   "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),
@@ -756,8 +762,6 @@ const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerd
 const NODE_BACKEND: TargetCapabilityTable = {
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
-    // The workflow emitter dispatches a sent record and commits each step.
-    "stmt:send@workflow-body": SUPPORTED,
     // Both persistence adapters guard the UPDATE / DELETE of a relational or
     // embedded row; a document or event-stream aggregate stays refused through
     // `member:precondition@unrendered-shape`.
@@ -772,8 +776,6 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
   backendScopes: ["names:csharp-members"],
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
-    // The workflow emitter dispatches a sent record through Mediator and commits each step.
-    "stmt:send@workflow-body": SUPPORTED,
     // The event save and the dispatcher's outbox write are two `SaveChangesAsync`.
     "publish:event-sourced@broker-channel": refused("feature-composition-broken"),
   },
@@ -842,6 +844,8 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
         // An in-process `load_<agg>_history/2` in the same OTP app.
         "read:entity-history@body": SUPPORTED,
         "stmt:match-await-standard-op@action": SUPPORTED,
+        // The form has no row editor: a list of records is not one input group.
+        "form:payload-array-param@workflow-form": refused("payload-array-workflow-param"),
         "return:payload-or-error@api-client": SUPPORTED,
         ...COMMON_OWNED,
         // `renderModal` handles the controlled op-form shape.
@@ -877,8 +881,8 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
     },
     backend: {
       "stmt:requires@event-sourced-create": SUPPORTED,
-      // No workflow pipeline renders a step or a send to the command bus yet.
-      "stmt:send@workflow-body": refused("workflow-send-unrendered"),
+      // The workflow pipeline dispatches a sent record through the context's bus and commits each step.
+      "stmt:send@workflow-body": SUPPORTED,
       // No Ecto repository renders the guarded UPDATE / DELETE yet.
       "member:precondition@save": refused("save-precondition-unrendered"),
       "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),
@@ -962,6 +966,7 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
         // `LoomMoney.display` splices the digit string into `intl`'s pattern.
         "primitive:Money-locale-format@body": SUPPORTED,
         "read:entity-history@body": SUPPORTED,
+        "form:payload-array-param@workflow-form": SUPPORTED,
         // `models.dart` declares every payload.
         "return:payload-or-error@api-client": SUPPORTED,
         ...COMMON_OWNED,

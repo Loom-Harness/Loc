@@ -42,12 +42,13 @@ import { DOMAIN_NAMES, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import type { WorkflowPipelineTarget } from "../../_workflow/stmt-target.js";
 import { type ElixirChannelsCfg, elixirDispatchCall } from "../channels-emit.js";
-import { reactorTarget, renderReactorBody } from "../reactor-target.js";
+import { reactorSteps, reactorTarget, renderReactorBody } from "../reactor-target.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { stateDefault } from "../state-default.js";
 import { exLogInstantType } from "./codec-spelling-ex.js";
 import { foldStmtsUseParam, renderFoldStatement } from "./fold-stmt-emit.js";
 import { withRecordsAlias } from "./records-emit.js";
+import type { SentRecordResolver } from "./workflow-steps.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -371,6 +372,8 @@ export function renderEsWorkflowHandler(
   /** The handler's consumer-inbox key when it claims: the claim and the
    *  stream append share the handler's transaction. */
   consumerKey?: string,
+  /** The request each workflow `send` constructs. */
+  records?: SentRecordResolver,
 ): { content: string; regions: { text: string; origin: OriginRef | undefined }[] } {
   const wf = sub.workflow;
   // contextModule is `<appModule>.<Context>`; strip the context segment for the
@@ -397,7 +400,15 @@ export function renderEsWorkflowHandler(
     `${contextModule}.Dispatcher.AfterCommit.dispatch(${ev})`;
   let emitted = 0;
   const target: WorkflowPipelineTarget = {
-    ...reactorTarget(ctx, renderCtx, contextModule, channels),
+    ...reactorTarget(
+      ctx,
+      renderCtx,
+      contextModule,
+      channels,
+      undefined,
+      undefined,
+      reactorSteps(appModule, wf, sub.statements, records, renderCtx.reactorPrincipal === true),
+    ),
     emit: (st) => {
       const fields = st.fields
         .map((f) => `${N.prop(f.name)}: ${renderExpr(f.value, renderCtx)}`)
