@@ -57,22 +57,22 @@ system Acme {
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish {
-        orderRef: Order id
+        orderRef: Orders.Order id
         status: string
       }
       repository Shipments for Shipment {}
-      event Tracked { order: Order id }
+      event Tracked { order: Orders.Order id }
       workflow Track eventSourced {
-        orderId: Order id
+        orderId: Orders.Order id
         seen: int
-        create(p: OrderPlaced) by p.order {
+        create(p: Orders.OrderPlaced) by p.order {
           emit Tracked { order: p.order }
         }
         apply(t: Tracked) { seen := seen + 1 }
       }
       workflow Fulfil {
-        orderId: Order id
-        create(p: OrderPlaced) by p.order {
+        orderId: Orders.Order id
+        create(p: Orders.OrderPlaced) by p.order {
           let s = Shipment.create(orderRef: p.order, status: "Pending")
         }
       }
