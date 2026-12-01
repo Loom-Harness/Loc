@@ -2,6 +2,7 @@
 // in-process (opt-in: `LOOM_HONO_OPENAPI=1`, `npm run test:hono-openapi`).
 // It installs the generated project, so it is not part of `npm test`.
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { mockSystem } from "../_helpers/mock-system.js";
 import {
@@ -93,6 +94,36 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
         expect(op.security, id).toBeUndefined();
         expect(op.responses["401"], id).toBeUndefined();
       }
+    }, 600_000);
+  });
+
+  describe("tenancy operating scope", () => {
+    type Op = { parameters?: unknown[]; responses: Record<string, unknown> };
+    const ORG_SYSTEM = readFileSync(
+      new URL("../fixtures/corpus/org-context.ddd", import.meta.url),
+      "utf8",
+    ).replace("__PLATFORM__", "node");
+
+    it("documents the x-org-context header, and its 403, on every operation the gate guards", async () => {
+      const { doc } = await extractHonoOpenApi(ORG_SYSTEM);
+      expect(doc.components.parameters).toMatchObject({
+        OrgContext: { name: "x-org-context", in: "header", required: false },
+      });
+      const ops = Object.entries(doc.paths).flatMap(([path, item]) =>
+        Object.entries(item).map(([m, op]) => ({ id: `${m} ${path}`, op: op as Op })),
+      );
+      expect(ops.length).toBeGreaterThan(0);
+      for (const { id, op } of ops) {
+        expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/OrgContext" });
+        expect(op.responses["403"], id).toBeDefined();
+      }
+      // The tenancy claim itself is never a parameter.
+      expect(JSON.stringify(doc)).not.toMatch(/tenantId/i);
+    }, 600_000);
+
+    it("documents no operating-scope header on a system without the switch", async () => {
+      const { doc } = await extractHonoOpenApi(OIDC_SYSTEM);
+      expect(JSON.stringify(doc)).not.toContain("x-org-context");
     }, 600_000);
   });
 });
