@@ -13,6 +13,7 @@ import {
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
+import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import { migratesAtBoot } from "../../../ir/util/databases.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
@@ -735,8 +736,8 @@ export function versionETag(version: number): string {
 export function parseIfMatch(header: string | undefined, current: number): number {
   if (header === undefined) return current;
   const raw = header.trim();
-  if (raw === "*") return current;
-  const match = /^(?:W\\/)?(?:"(\\d+)"|(\\d+))$/.exec(raw);
+  if (raw === ${JSON.stringify(IF_MATCH_ANY)}) return current;
+  const match = /${IF_MATCH_PATTERN}/.exec(raw);
   if (match === null) {
     throw new HTTPException(${wireStatus("malformed-if-match")}, {
       message: \`${wireSentence("malformed-if-match").prefix}\${header}\`,
