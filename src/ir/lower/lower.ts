@@ -74,7 +74,6 @@ import {
   isObjectLit,
   isOperation,
   isPayloadDecl,
-  isPermissionsBlock,
   isProjection,
   isProperty,
   isQueryHandler,
