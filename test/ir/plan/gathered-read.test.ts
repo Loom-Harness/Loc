@@ -1,0 +1,167 @@
+// `sameStorage` and `gatheredRead`: where another context's rows live, and the
+// producer's gate, scope and masks a read of them carries.
+
+import { describe, expect, it } from "vitest";
+import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
+import { lowerModel } from "../../../src/ir/lower/lower.js";
+import {
+  declaringContext,
+  gatheredRead,
+  sameStorage,
+  sharesStorage,
+  subdomainLookup,
+} from "../../../src/ir/plan/gathered-read.js";
+import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
+import { parseValid } from "../../_helpers/parse.js";
+
+const SRC = `
+system S {
+  user { id: guid  tenantId: string  role: string }
+  tenancy by user.tenantId of Organization
+  subdomain Sales {
+    context Customers {
+      aggregate Customer with tenantOwned, crudish {
+        name: string
+        email: string mask unless currentUser.role == "ops"
+      }
+      repository Customers for Customer
+      policy { read Customer requires currentUser.role == "manager" }
+    }
+    context Orders {
+      aggregate Order with crudish { customer: Customer id  total: int }
+      repository Orders for Order
+      projection OrdersWithName {
+        total: int
+        name: string
+        from Order as o
+        join Customer as c on o.customer
+        select total = o.total, name = c.name
+      }
+    }
+    context Archive {
+      aggregate Box with crudish { label: string }
+    }
+  }
+  subdomain Ops {
+    context Reports {
+      projection CustomerNames {
+        name: string
+        from Customer as c
+        select name = c.name
+      }
+    }
+    context Accounts {
+      aggregate Organization with crudish { name: string }
+    }
+  }
+  api SalesApi from Sales
+  storage pg { type: postgres }
+  storage other { type: postgres }
+  resource customersState { for: Customers, kind: state, use: pg }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource archiveState { for: Archive, kind: state, use: other }
+  resource accountsState { for: Accounts, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Customers, Orders, Archive, Reports, Accounts]
+    dataSources: [customersState, ordersState, archiveState, accountsState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+  deployable e {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    port: 4001
+    auth: required
+  }
+}`;
+
+async function load(): Promise<{ sys: SystemIR; contexts: BoundedContextIR[] }> {
+  const model = enrichLoomModel(lowerModel(await parseValid(SRC)));
+  const sys = model.systems[0]!;
+  return { sys, contexts: sys.subdomains.flatMap((s) => s.contexts) };
+}
+
+const ctx = (contexts: BoundedContextIR[], name: string) => contexts.find((c) => c.name === name)!;
+const dep = (sys: SystemIR, name: string) => sys.deployables.find((d) => d.name === name)!;
+
+describe("sameStorage", () => {
+  it("groups a deployable's hosted contexts by the storage their state lives on", async () => {
+    const { sys } = await load();
+    expect(sameStorage(dep(sys, "d"), sys)).toEqual([
+      { storage: "pg", contexts: ["Customers", "Orders", "Accounts"] },
+      { storage: "other", contexts: ["Archive"] },
+    ]);
+  });
+
+  it("answers per pair, and only for contexts the deployable hosts", async () => {
+    const { sys } = await load();
+    expect(sharesStorage(dep(sys, "d"), sys, "Orders", "Customers")).toBe(true);
+    expect(sharesStorage(dep(sys, "d"), sys, "Orders", "Archive")).toBe(false);
+    expect(sharesStorage(dep(sys, "e"), sys, "Orders", "Customers")).toBeUndefined();
+  });
+});
+
+describe("gatheredRead", () => {
+  it("resolves a sibling join to its declaring context with the producer's gate, scope and masks", async () => {
+    const { sys, contexts } = await load();
+    const orders = ctx(contexts, "Orders");
+    const p = orders.projections.find((x) => x.name === "OrdersWithName")!;
+    const read = gatheredRead(p, orders, {
+      contexts,
+      subdomainOf: subdomainLookup(sys),
+      deployment: { sys, dep: dep(sys, "d") },
+    });
+    expect(
+      read.map((s) => [s.role, s.alias, s.context, s.aggregate.name, s.relation, s.form]),
+    ).toEqual([
+      ["from", "o", "Orders", "Order", "own", "sql"],
+      ["join", "c", "Customers", "Customer", "sibling", "sql"],
+    ]);
+    const join = read[1]!;
+    expect(join.gate).toBeDefined();
+    expect(join.scope.restrictions.some((r) => r.kind === "tenancy")).toBe(true);
+    expect(join.masks.map((m) => m.name)).toEqual(["email"]);
+    const from = read[0]!;
+    expect(from.gate).toBeUndefined();
+    expect(from.masks).toEqual([]);
+  });
+
+  it("marks a source in another subdomain", async () => {
+    const { sys, contexts } = await load();
+    const reports = ctx(contexts, "Reports");
+    const p = reports.projections.find((x) => x.name === "CustomerNames")!;
+    const [from] = gatheredRead(p, reports, { contexts, subdomainOf: subdomainLookup(sys) });
+    expect(from).toMatchObject({ role: "from", context: "Customers", relation: "otherSubdomain" });
+    expect(from!.form).toBeUndefined();
+  });
+
+  it("reaches a producer on another storage through its read port, and one outside the deployable through its API", async () => {
+    const { sys, contexts } = await load();
+    const orders = ctx(contexts, "Orders");
+    const p = orders.projections.find((x) => x.name === "OrdersWithName")!;
+    const alone = gatheredRead(p, orders, { contexts, deployment: { sys, dep: dep(sys, "e") } });
+    expect(alone.map((s) => s.form)).toEqual(["sql", "api"]);
+    const split = {
+      ...sys,
+      dataSources: sys.dataSources.map((d) =>
+        d.contextName === "Customers" ? { ...d, storageName: "other" } : d,
+      ),
+    };
+    const ported = gatheredRead(p, orders, {
+      contexts,
+      deployment: { sys: split, dep: dep(sys, "d") },
+    });
+    expect(ported.map((s) => s.form)).toEqual(["sql", "readPort"]);
+  });
+
+  it("finds the declaring context in the host first", async () => {
+    const { contexts } = await load();
+    const orders = ctx(contexts, "Orders");
+    expect(declaringContext("Order", orders, contexts)?.name).toBe("Orders");
+    expect(declaringContext("Customer", orders, contexts)?.name).toBe("Customers");
+    expect(declaringContext("Nope", orders, contexts)).toBeUndefined();
+  });
+});
