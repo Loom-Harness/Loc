@@ -12,6 +12,7 @@ import { type AstNode, AstUtils, type Reference, type ValidationAcceptor } from 
 import { diagMessage } from "../../diagnostics/messages.js";
 import { builtinDocumentOf } from "../builtin-libraries.js";
 import { isBoundedContext, type Model } from "../generated/ast.js";
+import { modelContents } from "./model-contents.js";
 
 /** The reference slots a foreign declaration is named in, by container type. */
 const SLOTS: Readonly<Record<string, string>> = {
@@ -24,7 +25,7 @@ const SLOTS: Readonly<Record<string, string>> = {
 };
 
 export function checkForeignNames(model: Model, accept: ValidationAcceptor): void {
-  for (const node of AstUtils.streamAllContents(model)) {
+  for (const node of modelContents(model)) {
     const property = SLOTS[node.$type];
     if (!property || !node.$cstNode) continue;
     const ref = Reflect.get(node, property) as Reference<AstNode> | undefined;

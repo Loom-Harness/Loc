@@ -27,11 +27,11 @@ system S {
   subdomain Shop { context Sales {
     aggregate Sale with crudish { label: string }
     repository Sales for Sale { }
-    event Poked { org: Org id, at: datetime }
-    workflow record { create(org: Org id, label: string) {
+    event Poked { org: Orgs.Org id, at: datetime }
+    workflow record { create(org: Orgs.Org id, label: string) {
       let o = orgs.getOrgById(org)
       let s = Sale.create(label: o.name + ":" + label) } }
-    ${opts.reactor ? "workflow onPoke { org: Org id  create(p: Poked) by p.org { let o = orgs.getOrgById(p.org) } }" : ""}
+    ${opts.reactor ? "workflow onPoke { org: Orgs.Org id  create(p: Poked) by p.org { let o = orgs.getOrgById(p.org) } }" : ""}
   } }
   api NetApi from Net
   api ShopApi from Shop

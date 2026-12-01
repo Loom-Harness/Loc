@@ -142,9 +142,9 @@ describe("consumer inbox key", () => {
     const keysOf = async (extra: string) => {
       const loom = await buildLoomModel(
         TWO_CONTEXTS.replace(
-          "        on(q: OrderPlaced) by q.order { let i = Invoice.create(orderRef: q.order) }\n",
+          "        on(q: Orders.OrderPlaced) by q.order { let i = Invoice.create(orderRef: q.order) }\n",
           "",
-        ).replace("        on(p: OrderPlaced)", `${extra}        on(p: OrderPlaced)`),
+        ).replace("        on(p: Orders.OrderPlaced)", `${extra}        on(p: Orders.OrderPlaced)`),
       );
       const sys = loom.systems[0];
       const billing = sys.subdomains[0].contexts[1];
@@ -158,7 +158,7 @@ describe("consumer inbox key", () => {
     expect(alone).toEqual(["Billing/create/Bill.OrderPlaced", "Billing/on/Bill.OrderPlaced"]);
     // A handler for another event, declared before it, keys nothing new here.
     const withOther = await keysOf(
-      "        on(c: OrderCancelled) by c.order { let i = Invoice.create(orderRef: c.order) }\n",
+      "        on(c: Orders.OrderCancelled) by c.order { let i = Invoice.create(orderRef: c.order) }\n",
     );
     expect(withOther).toEqual(alone);
   });

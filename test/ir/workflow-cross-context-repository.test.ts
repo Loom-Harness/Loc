@@ -43,12 +43,12 @@ system WorkflowCrossContext {
     }
     context Dispatch {
       aggregate Ticket with crudish {
-        partId: C.Part id
+        partId: Inventory.Part id
         note: string
       }
       repository Tickets for Ticket { }
       workflow consume transactional {
-        create(ticketId: Ticket id, partId: C.Part id, qty: int) {
+        create(ticketId: Ticket id, partId: Inventory.Part id, qty: int) {
           let part = Parts.get(partId)
           part.decrement(qty)
         }

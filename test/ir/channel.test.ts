@@ -91,7 +91,7 @@ function wiredSrc(producerChannels: string, consumerChannels: string): string {
         context Shipping {
           workflow Fulfil {
             orderId: string
-            on(e: OrderPlaced) { let x = e.orderId }
+            on(e: Orders.OrderPlaced) { let x = e.orderId }
           }
         }
       }

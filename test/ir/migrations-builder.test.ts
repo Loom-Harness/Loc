@@ -819,7 +819,7 @@ system Shop {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment { parcels: ${aggName} id[] }
+      aggregate Shipment { parcels: Orders.${aggName} id[] }
       repository Shipments for Shipment { }
     }
   }

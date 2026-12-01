@@ -47,7 +47,7 @@ system VoXCtx {
   }
   subdomain S2 {
     context Consumer {
-      aggregate Away with crudish { spot: Code  g: Owner.Grade }
+      aggregate Away with crudish { spot: Owner.Code  g: Owner.Grade }
       repository RA for Away { }
     }
   }
