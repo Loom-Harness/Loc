@@ -448,15 +448,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The homes are built from the workflows' own contexts, so every workflow's context has one.",
   },
-  "src/generator/dotnet/adapters/by-feature-layout.ts#need": {
-    invariant:
-      "Every artifact routed through the dotnet layout adapters is built with aggregateName set (per-aggregate place() and the cqrs emitForAggregate wrapper), so the missing-aggregateName branch is an internal-caller precondition. (src/generator/dotnet/index.ts:1387 (place() always sets aggregateName: agg.name) and index.ts:1777 + adapters/cqrs-style.ts:236-243 (cqrs artifacts always carry aggregateName); these are the only pathFor callers)",
-  },
-  "src/generator/dotnet/adapters/by-feature-layout.ts#pathFor": {
-    invariant:
-      "All artifacts reaching the dotnet layout adapter are tagged with a category by our own emit sites; a missing category is a programmer error. (src/generator/dotnet/index.ts:1382-1388 (place() takes a required DotnetArtifactCategory) and adapters/cqrs-style.ts:234-241 (categoriseCqrsPath tags every CQRS artifact); no other caller reaches the dotnet layout adapters)",
-  },
-
   "src/generator/dotnet/adapters/by-layer-layout.ts#pathFor": {
     invariant:
       "All artifacts reaching byLayer.pathFor are tagged with a category by our own emit sites (byFeature delegates only already-checked artifacts). (src/generator/dotnet/index.ts:1382-1388 (place() takes a required DotnetArtifactCategory) and adapters/cqrs-style.ts:234-241 (categoriseCqrsPath tags every CQRS artifact); no other caller reaches the dotnet layout adapters)",
@@ -1579,15 +1570,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "refineClauseFor/takeSingleFieldChain screen with classifyForWire + refineRenderable before rendering; renderRefineExpr has no other production caller. (src/generator/zod-refine.ts:320, :338-339)",
   },
-  "src/platform/hono/shared/adapters/by-feature-layout.ts#pathFor": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'domain-aggregate'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
-  },
-  "src/platform/hono/shared/adapters/by-feature-layout.ts#pathFor$2": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'drizzle-repository'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
-  },
-
   "src/platform/hono/shared/adapters/by-layer-layout.ts#pathFor": {
     invariant:
       "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'any'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",

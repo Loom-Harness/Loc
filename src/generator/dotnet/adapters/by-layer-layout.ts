@@ -1,10 +1,6 @@
 // ---------------------------------------------------------------------------
-// byLayer — the real LayoutAdapter for the dotnet platform.  Captures the
-// path conventions the existing dotnet emitter spells out inline in
-// `../index.ts` and `../cqrs-emit.ts`.  Today the orchestrator hard-codes
-// these paths at each emit-fn call site; this adapter exposes them as a
-// single pure `pathFor()` so the orchestrator rewire (later F5 slice) can
-// drop the inline strings and dispatch through the adapter.
+// byLayer — the dotnet platform's one directory layout: a single pure
+// `pathFor()` mapping each emitted artifact's category to its path.
 //
 // The byLayer convention groups files by ARCHITECTURAL LAYER first:
 //
@@ -24,11 +20,6 @@
 //                                  classes
 //   <root>/                      — Program.cs, <Ns>.csproj, Dockerfile,
 //                                  Middleware/, certs/, ...
-//
-// `byFeature` (the real sibling adapter, `./by-feature-layout.ts`)
-// colocates one aggregate's application + API artifacts under
-// `Features/<Plural>/` — same artifacts, different on-disk arrangement
-// (plus a post-emit namespace rewrite, `../layout-namespaces.ts`).
 // ---------------------------------------------------------------------------
 
 import { plural, upperFirst } from "../../../util/naming.js";
