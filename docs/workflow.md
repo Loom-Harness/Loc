@@ -727,6 +727,15 @@ workflow transferCredit(...) transactional(serializable) { ... }
 | `serializable` | True serializable; commits may fail with `40001` and need retry. | Multi-aggregate balance / invariant updates where read-write skew would corrupt state. |
 | `readUncommitted` | Postgres treats as `read committed` (no dirty reads); SQL Server allows dirty reads. | Rare; usually a foot-gun. |
 
+The level is the level of **every** transaction the workflow opens: its
+command `create`s, its reactions (`on(e: …)` reactors and event-started
+`create`s) and the steps that join them.  Without a level of its own, a
+`transactional` workflow takes its state dataSource's `isolationLevel:`; a
+workflow without `transactional` pins none, and its reactions run at the
+connection default.  The plan's `bodyIsolation` states the level of each body
+and `stepTransaction` the transaction each step uses, so no backend decides
+either.
+
 Generators emit explicit settings only when the keyword is
 supplied:
 

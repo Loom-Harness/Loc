@@ -8,8 +8,14 @@
 //     in one transaction, at its closing brace;
 //   * a send outside any block is a step of its own, named after its record:
 //     it commits alone;
-//   * in a `transactional` workflow every step JOINS the body's one
-//     transaction instead, which commits at the body's end.
+//   * in a body that holds a transaction — a `transactional` workflow's
+//     command `create`, or a reaction (`bodyIsolation`) — every step JOINS
+//     the body's one transaction instead, which commits at the body's end.
+//
+// Every transaction a step uses therefore runs at the level `bodyIsolation`
+// gives its body (`stepTransaction`): a step that joins runs at the body's
+// level, and a step that commits on its own exists only in a body that holds
+// no transaction, which pins no level.
 //
 // A step that commits (it does not join) and that anything able to fail
 // follows carries `undo { … }` or `final`; a step that joins rolls back with
@@ -36,12 +42,14 @@
 import type {
   BoundedContextIR,
   DeployableIR,
+  IsolationLevel,
   StepCompensationIR,
   SystemIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { nestedSaveScopes } from "./workflow-saves.js";
+import type { BodyIsolation } from "./workflow-transaction.js";
 
 /** The member a failed named step adds to the failure's problem body
  *  (`"step": "<name>"`): the one spelling every backend writes. */
@@ -69,6 +77,28 @@ export interface WorkflowStep {
   readonly owesCompensation: boolean;
   /** The source statement. */
   readonly stmt: SendIR | StepBlockIR;
+}
+
+/** The transaction a step's sends run in, and the level it pins.
+ *
+ *  - `body`: the step joins the transaction its body holds, at the body's
+ *    level (`undefined` is the connection default);
+ *  - `enclosing-step`: the step sits inside a step block of a body that holds
+ *    no transaction, and joins that block's own transaction, which pins no
+ *    level;
+ *  - `own`: the step commits on its own, at the connection default. */
+export type StepTransaction =
+  | { readonly kind: "body"; readonly level?: IsolationLevel }
+  | { readonly kind: "enclosing-step" }
+  | { readonly kind: "own" };
+
+/** Which transaction `step` uses, given the transaction its body holds.  The
+ *  step must come from `workflowSteps(statements, body.holdsTransaction, …)`
+ *  over that same body: the body's transaction decides every step's mode. */
+export function stepTransaction(step: WorkflowStep, body: BodyIsolation): StepTransaction {
+  if (step.mode === "own-commit") return { kind: "own" };
+  if (!body.holdsTransaction) return { kind: "enclosing-step" };
+  return body.level === undefined ? { kind: "body" } : { kind: "body", level: body.level };
 }
 
 /** The sends a statement holds, at any depth, in source order. */

@@ -6,7 +6,12 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import { bodyIsolation, handlerScope } from "../../../src/ir/plan/index.js";
+import {
+  bodyIsolation,
+  handlerScope,
+  stepTransaction,
+  workflowSteps,
+} from "../../../src/ir/plan/index.js";
 import type { CommandHandlerIR, QueryHandlerIR } from "../../../src/ir/types/loom-ir.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -69,9 +74,22 @@ describe("bodyIsolation", () => {
     });
   });
 
-  it("a reaction always holds a transaction, at the connection default", async () => {
-    const { sys, ctx, wf } = await load(", isolationLevel: serializable");
+  it("a reaction of a transactional workflow runs at the workflow's level", async () => {
+    const { sys, ctx, wf } = await load(", isolationLevel: repeatableRead");
     expect(bodyIsolation({ kind: "reaction", wf: wf("ser") }, ctx, sys)).toEqual({
+      holdsTransaction: true,
+      level: "serializable",
+    });
+    // Without its own level, the state dataSource's — as for its `create`.
+    expect(bodyIsolation({ kind: "reaction", wf: wf("dflt") }, ctx, sys)).toEqual({
+      holdsTransaction: true,
+      level: "repeatableRead",
+    });
+  });
+
+  it("a reaction of a workflow without `transactional` holds a transaction at the connection default", async () => {
+    const { sys, ctx, wf } = await load(", isolationLevel: serializable");
+    expect(bodyIsolation({ kind: "reaction", wf: wf("plain") }, ctx, sys)).toEqual({
       holdsTransaction: true,
     });
   });
@@ -80,5 +98,51 @@ describe("bodyIsolation", () => {
     const h = { name: "H" } as unknown as CommandHandlerIR & QueryHandlerIR;
     expect(bodyIsolation(handlerScope(h, "command"))).toEqual({ holdsTransaction: true });
     expect(bodyIsolation(handlerScope(h, "query"))).toEqual({ holdsTransaction: false });
+  });
+});
+
+describe("stepTransaction", () => {
+  const STEPS = `
+system S {
+  subdomain M { context C {
+    aggregate A with crudish { n: int }
+    repository As for A
+    command Bump { a: A id }
+    commandHandler BumpHandler(cmd: Bump) { let x = As.get(cmd.a)  x.n := x.n + 1  As.save(x) }
+    workflow w {
+      create(a: A id) {
+        send Bump { a: a }
+        step pair { send Bump { a: a }  step inner { send Bump { a: a } } } final
+      }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+}`;
+
+  async function steps(holdsTransaction: boolean) {
+    const { model } = await parseString(STEPS, { validate: false });
+    const loom = enrichLoomModel(lowerModel(model));
+    const wf = loom.systems[0]!.subdomains[0]!.contexts[0]!.workflows[0]!;
+    return workflowSteps(wf.creates[0]!.statements, holdsTransaction);
+  }
+
+  it("every step of a body that holds a transaction joins it, at the body's level", async () => {
+    const body = { holdsTransaction: true, level: "serializable" } as const;
+    const all = await steps(true);
+    expect(all.map((s) => s.name)).toEqual(["Bump", "pair", "inner"]);
+    for (const s of all)
+      expect(stepTransaction(s, body)).toEqual({ kind: "body", level: "serializable" });
+  });
+
+  it("in a body that holds none, a step commits on its own and a nested step joins its block", async () => {
+    const body = { holdsTransaction: false } as const;
+    const all = await steps(false);
+    expect(all.map((s) => [s.name, stepTransaction(s, body).kind])).toEqual([
+      ["Bump", "own"],
+      ["pair", "own"],
+      ["inner", "enclosing-step"],
+    ]);
   });
 });
