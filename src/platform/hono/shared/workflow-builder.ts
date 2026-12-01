@@ -1873,6 +1873,7 @@ function emitSubscriptionHandlers(
     if (!handler) continue;
     const { statements, saves, correlation } = handler;
     const fn = handlerName(sub.workflow, sub.trigger, sub.event);
+    const isolation = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
     out.push(
       ...(wf.eventSourced
         ? emitEventSourcedHandlerFn(
@@ -1892,6 +1893,7 @@ function emitSubscriptionHandlers(
               ? workflowConsumerKey(sys, ctx, sub, subs)
               : undefined,
             records,
+            isolation,
           )
         : emitHandlerFn(
             fn,
@@ -1909,6 +1911,7 @@ function emitSubscriptionHandlers(
             opFragments,
             usingMikro,
             records,
+            isolation,
           )),
     );
     out.push("");
@@ -2478,7 +2481,10 @@ function emitReactionWrapper(
   /** The body sends or steps: its own-commit units run on the handles this
    *  wrapper was given, not on its transaction. */
   outer = false,
+  /** The level the reaction's transaction pins (`bodyIsolation`). */
+  isolation?: IsolationLevel,
 ): string[] {
+  const txOpts = reactionTxOpts(isolation, usingMikro);
   const out = [
     `export async function ${fn}(`,
     `  db: ${wfDbType(usingMikro)},`,
@@ -2503,7 +2509,7 @@ function emitReactionWrapper(
     }
     out.push(
       `    await ${fn}Apply(__tx, __deferred, ${paramName}${outer ? ", { db, events }" : ""});`,
-      `  });`,
+      `  }${txOpts});`,
     );
   } else {
     out.push(
@@ -2520,7 +2526,7 @@ function emitReactionWrapper(
     }
     out.push(
       `    await ${fn}Apply(__db, __deferred, ${paramName}${outer ? ", { db, events }" : ""});`,
-      `  });`,
+      `  }${txOpts});`,
     );
   }
   out.push(`  await __deferred.flush();`, `}`, ``);
@@ -2561,6 +2567,8 @@ function emitHandlerFn(
   /** `persistence: mikroorm` — the `db` handle is the EntityManager. */
   usingMikro = false,
   records: ReadonlyMap<string, SentRecord> = new Map(),
+  /** The level the reaction's transaction pins (`bodyIsolation`). */
+  isolation?: IsolationLevel,
 ): string[] {
   const out: string[] = [];
   // A durably delivered event is claimed in the consumer inbox in the same
@@ -2581,7 +2589,15 @@ function emitHandlerFn(
     records,
   );
   out.push(
-    ...emitReactionWrapper(fn, consumerKey, eventName, paramName, usingMikro, !!stepsOfBody),
+    ...emitReactionWrapper(
+      fn,
+      consumerKey,
+      eventName,
+      paramName,
+      usingMikro,
+      !!stepsOfBody,
+      isolation,
+    ),
   );
   out.push(`async function ${fn}Apply(`);
   out.push(`  db: ${wfDbType(usingMikro)},`);
@@ -2738,6 +2754,8 @@ function emitEventSourcedHandlerFn(
    *  events: the claim and the stream append commit together. */
   consumerKey?: string,
   records: ReadonlyMap<string, SentRecord> = new Map(),
+  /** The level the reaction's transaction pins (`bodyIsolation`). */
+  isolation?: IsolationLevel,
 ): string[] {
   const out: string[] = [];
   const corr = wf.correlationField as string;
@@ -2756,7 +2774,15 @@ function emitEventSourcedHandlerFn(
     records,
   );
   out.push(
-    ...emitReactionWrapper(fn, consumerKey, eventName, paramName, usingMikro, !!stepsOfBody),
+    ...emitReactionWrapper(
+      fn,
+      consumerKey,
+      eventName,
+      paramName,
+      usingMikro,
+      !!stepsOfBody,
+      isolation,
+    ),
   );
   out.push(`async function ${fn}Apply(`);
   out.push(`  db: ${wfDbType(usingMikro)},`);
@@ -3530,6 +3556,16 @@ export function collectReposForWorkflow(wf: {
 
 /** Drizzle-postgres `isolationLevel` enum values are space-cased
  *  lowercase strings.  Map DSL camelCase tokens onto them. */
+/** The transaction option pinning a level, spelled per adapter (drizzle's
+ *  space-cased string, MikroORM's `IsolationLevel` enum), or `""` for the
+ *  connection default. */
+function reactionTxOpts(isolation: IsolationLevel | undefined, usingMikro: boolean): string {
+  if (!isolation) return "";
+  return usingMikro
+    ? `, { isolationLevel: ${mikroIsolationLevel(isolation)} }`
+    : `, { isolationLevel: "${pgIsolationLevel(isolation)}" }`;
+}
+
 /** MikroORM's `IsolationLevel` enum member for an IR isolation level — the
  *  mikroorm twin of `pgIsolationLevel` (`transactional`'s option is typed by
  *  the enum, so the string spelling does not type-check). */
