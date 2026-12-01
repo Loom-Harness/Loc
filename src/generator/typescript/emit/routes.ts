@@ -744,7 +744,7 @@ export function renderHttpIndex(
       "  // OpenAPI 3.1 spec assembled from every sub-router's createRoute()",
       "  // calls.  Diffed against the .NET-emitted /openapi.json by",
       "  // the cross-platform contract check.",
-      '  app.doc("/openapi.json", {',
+      '  app.doc31("/openapi.json", {',
       '    openapi: "3.1.0",',
       '    info: { title: "Generated API", version: "1.0.0" },',
       "  });",

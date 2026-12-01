@@ -634,7 +634,7 @@ describe("typescript generator", () => {
     expect(orderRoutes).toMatch(/operationId: "getOrderById"/);
     expect(orderRoutes).toMatch(/operationId: "addLineOrder"/);
     const httpIndex = files.get("http/index.ts")!;
-    expect(httpIndex).toMatch(/app\.doc\("\/openapi\.json"/);
+    expect(httpIndex).toMatch(/app\.doc31\("\/openapi\.json"/);
     expect(httpIndex).toMatch(/openapi: "3\.1\.0"/);
     expect(httpIndex).toMatch(/from "hono\/cors"/);
     const pkg = JSON.parse(files.get("package.json")!);
