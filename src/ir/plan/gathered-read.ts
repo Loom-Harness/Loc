@@ -30,7 +30,7 @@ import type {
   WireField,
 } from "../types/loom-ir.js";
 import { byIdRouteFind } from "../util/read-gates.js";
-import { responseMaskedFields } from "./mask-points.js";
+import { aggregateWireMasked, responseMaskedFields } from "./mask-points.js";
 import { type ReadScope, rowScopeRestrictions } from "./row-scope.js";
 
 type Ctx = Pick<BoundedContextIR, "name" | "aggregates">;
@@ -169,7 +169,9 @@ export function gatheredRead<C extends BoundedContextIR>(
       ...(form ? { form } : {}),
       ...(gate ? { gate } : {}),
       scope: rowScopeRestrictions(agg, ctx.aggregates),
-      masks: responseMaskedFields(agg, ctx.payloads),
+      // Only a masked aggregate has fields to redact; an unmasked one may have
+      // no response record at all (a context no deployable hosts).
+      masks: aggregateWireMasked(agg) ? responseMaskedFields(agg, ctx.payloads) : [],
     });
   };
   if (q.source && q.sourceKind !== "workflow" && q.sourceKind !== "projection") {

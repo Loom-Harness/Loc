@@ -28,13 +28,13 @@ system S {
       policy { read Customer requires currentUser.role == "manager" }
     }
     context Orders {
-      aggregate Order with crudish { customer: Customer id  total: int }
+      aggregate Order with crudish { customer: Customers.Customer id  total: int }
       repository Orders for Order
       projection OrdersWithName {
         total: int
         name: string
         from Order as o
-        join Customer as c on o.customer
+        join Customers.Customer as c on o.customer
         select total = o.total, name = c.name
       }
     }
@@ -46,7 +46,7 @@ system S {
     context Reports {
       projection CustomerNames {
         name: string
-        from Customer as c
+        from Customers.Customer as c
         select name = c.name
       }
     }
