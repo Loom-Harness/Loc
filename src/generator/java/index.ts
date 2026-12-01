@@ -1027,6 +1027,7 @@ function emitProjectFromContexts(
       (a) => pkgFor("service", a),
       system ? { deployable: system.deployable, sys: system.sys } : undefined,
       sentHandlerNames(contexts),
+      authRequired ? (system?.sys.user?.fields ?? []).map((f) => f.name) : undefined,
     )) {
       place(f.name, "workflow-service", f.content);
       // A handler a send reaches that answers an expected failure rolls back

@@ -1,5 +1,4 @@
 import { isServerSourcedDefault } from "../../../generator/_frontend/server-default.js";
-import { hasDomainFloorAnswer } from "../../../generator/_i18n/domain-floor.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
@@ -21,11 +20,7 @@ import {
   unionMoneyArms,
   wireSurfaceTypes,
 } from "../../../generator/_payload/union-wire.js";
-import {
-  PG_FOREIGN_KEY_VIOLATION,
-  PG_REFERENCED_IN_USE_SQLSTATES,
-  PG_UNIQUE_VIOLATION,
-} from "../../../generator/_persistence/pg-sqlstate.js";
+import { PG_REFERENCED_IN_USE_SQLSTATES } from "../../../generator/_persistence/pg-sqlstate.js";
 import {
   camelId,
   DOMAIN_NAMES,
@@ -56,9 +51,7 @@ import {
 import { domainServiceNamesInExprs } from "../../../generator/typescript/emit/domain-service.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
-import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
-import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import {
   tsErrorVariantExt,
   tsNotFoundThrow,
@@ -134,7 +127,6 @@ import {
   type WirePrimitive,
   wireTypeInfo,
 } from "../../../ir/types/wire-types.js";
-import { aggregateCanTripDanglingReference } from "../../../ir/util/aggregate-flags.js";
 import {
   type ApiOperationIR,
   apiStatusContext,
@@ -183,7 +175,6 @@ import {
   noneVariantResponse,
   reasonPhrase,
   wireCode,
-  wireFixedDetail,
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
@@ -192,6 +183,7 @@ import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
+import { errorLadderLines } from "./error-ladder.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -233,14 +225,6 @@ const PROBLEM_IMPORT_PLACEHOLDER = "/* __LOOM_PROBLEM_IMPORT__ */";
  *  from a predicate about what the body ought to contain — the only form of the
  *  claim that a new render site cannot falsify. */
 const DECIMAL_IMPORT_PLACEHOLDER = "/* __LOOM_DECIMAL_IMPORT__ */";
-
-/** RFC 9110 §15.6.2 — the route exists and the request was fine, but the
- *  implementation behind it is ABSENT.  That is what an `extern` operation whose
- *  scaffold-once body is still the generated stub reports.  A RUNTIME arm only,
- *  like the generic 500 fallback: it is not part of the operation's declared
- *  error contract (filling the seam in makes it unreachable), so it stays out of
- *  `openapi-errors.ts`'s declared status sets. */
-const NOT_IMPLEMENTED_STATUS = wireStatus("not-implemented");
 
 /** Transaction wrapper for the audit / provenance history flush.  drizzle:
  *  `db.transaction`; mikroorm: the EntityManager's `db.transactional` (which
@@ -1531,233 +1515,16 @@ export function buildRoutesFile(
     lines.push("");
   }
 
-  // Structural-conflict statuses resolved through the `httpStatus` mapper
-  // (expressible-builtins.md §3 / M-T3.4a): a literal 409 by default, or the
-  // api's `httpStatus <Conflict> -> <Code>` override. Both the runtime arm and the
-  // OpenAPI declaration read the same resolved value so they can't drift. The
-  // `problem` helper's status union widens to the set actually used — with no
-  // override every value is 409, so the union stays `400 | 403 | 404 | 409 | 500`
-  // (byte-identical); an override adds its code.
-  const disallowedStatus = wireStatus("state-gate", ctx.structuralErrorStatuses);
-  const uniquenessStatus = wireStatus("unique-conflict", ctx.structuralErrorStatuses);
-  const concurrencyStatus = wireStatus("version-conflict", ctx.structuralErrorStatuses);
-  // The domain floor and the `requires` denial resolve through the api's
-  // `httpStatus` map exactly like the structural conflicts above; the defaults
-  // are the 422 / 403 literals. `denialOverridesFor`-equivalent merge: neither
-  // rung has a
-  // per-context tag (both surface in this app-global handler), so both maps
-  // are read — `errorStatusOverrides` for a directly-declared name,
-  // `structuralErrorStatuses` for the app-wide fold M-T5.20 widened to carry
-  // every mapped name, not just the four structural conflicts.
-  const domainStatus = wireStatus("domain-floor", ctx.structuralErrorStatuses);
-  const forbiddenStatus = wireStatus("forbidden", ctx.structuralErrorStatuses);
-  // The domain NOT-FOUND rung — the last literal of the ladder (M-T5.20 final
-  // slice).  Resolved here and read by BOTH the `AggregateNotFoundError` arm
-  // below and the declared response sets, which come off the shared
-  // `errorStatuses` table and now resolve the same name.
-  const notFoundStatus = wireStatus("not-found", ctx.structuralErrorStatuses);
-  // The status literals this router's `problem()` helper is actually called
-  // with — the always-present base set plus each structural-conflict status
-  // whose arm is emitted (gated exactly as the arms below). With no override
-  // every conflict is 409, so the union stays `403 | 404 | 409 | 422 | 500`.
-  const emittedProblemStatuses = new Set<number>([
-    forbiddenStatus,
-    notFoundStatus,
-    domainStatus,
-    wireStatus("internal"),
-    disallowedStatus,
-  ]);
-  if ((agg.uniqueKeys?.length ?? 0) > 0) emittedProblemStatuses.add(uniquenessStatus);
-  if (aggregateCanConflict(agg)) emittedProblemStatuses.add(concurrencyStatus);
-  // The `NotImplementedError` → 501 arm below widens the `problem()` helper's
-  // status union; without this the emitted call is a TS type error.
-  if (agg.operations.some((o) => o.extern)) emittedProblemStatuses.add(NOT_IMPLEMENTED_STATUS);
-  const problemStatusUnion = [...emittedProblemStatuses].sort((a, b) => a - b).join(" | ");
-  // Domain-error handler.  Order matters — ForbiddenError checked
-  // before DomainError so 403 wins over 400 when a `requires`
-  // clause throws; ExternHandlerError checked before the generic
-  // 500 fallback so its descriptive envelope wins.  trace_id
-  // mirrors the request id stamped on the response by the request
-  // middleware so an operator can join the response back to the
-  // structured log line.
-  lines.push(`  app.onError((err, c) => {`);
-  // The requestIdMiddleware mounts on the parent app (http/index.ts)
-  // and stashes the id on the request scope.  This sub-router's
-  // OpenAPIHono is constructed without a typed Variables block
-  // (zod-openapi's internal Env constraint rejects a custom one), so
-  // the cast bridges the untyped get to a strongly-typed read without
-  // leaking `any` into the user's surface.  Same pattern bridges the
-  // bound child logger at every log call site below — see render-hono.
-  lines.push(`    const trace_id = c.get("requestId") ?? "";`);
-  // Each error class lands a structured log line at the catalog-defined
-  // level (warn for client/domain faults; error for system faults) on
-  // the per-request child logger, so the line auto-carries request_id.
-  // No more bare console.error — pino handles serialization, redaction,
-  // and level filtering.
-  // RFC 7807 responder — `application/problem+json` body + `x-request-id`
-  // header (trace correlation moved off the body so it's byte-identical to
-  // .NET / Phoenix).  `instance` is the request path; `type` is `about:blank`
-  // (no per-error type registry).  Shared shape across all error arms.
+  // The ladder every domain router shares (`error-ladder.ts`): each fault answers,
+  // logs and counts alike wherever it is raised.
   lines.push(
-    `    const problem = (status: ${problemStatusUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    ...errorLadderLines({
+      aggregate: agg.name,
+      aggregates: [agg],
+      contexts: [ctx],
+      externBody: hasExternOp,
+    }),
   );
-  lines.push(`    if (err instanceof ${T.ForbiddenError}) {`);
-  lines.push(
-    `      ${renderHonoLogCall("forbidden", `aggregate: "${agg.name}", message: err.message, status: ${forbiddenStatus}`)}`,
-  );
-  lines.push(`      recordDomainFault("forbidden");`);
-  // `err.detail`, not `err.message` (ruling D4, #20): the log line above keeps
-  // the gate's source text; the body carries the constant `Forbidden`.
-  lines.push(
-    `      return problem(${forbiddenStatus}, ${JSON.stringify(wireTitle("forbidden", ctx.structuralErrorStatuses))}, err.detail, ${JSON.stringify(wireCode("forbidden"))});`,
-  );
-  lines.push(`    }`);
-  lines.push(`    if (err instanceof ${T.DisallowedError}) {`);
-  lines.push(
-    `      ${renderHonoLogCall("disallowed", `aggregate: "${agg.name}", message: err.message, status: ${disallowedStatus}`)}`,
-  );
-  lines.push(`      recordDomainFault("disallowed");`);
-  lines.push(
-    `      return problem(${disallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, ${JSON.stringify(wireCode("state-gate"))});`,
-  );
-  lines.push(`    }`);
-  lines.push(`    if (err instanceof ${T.DomainError}) {`);
-  lines.push(
-    `      ${renderHonoLogCall("domainError", `aggregate: "${agg.name}", message: err.message, status: ${domainStatus}`)}`,
-  );
-  lines.push(`      recordDomainFault("domain_error");`);
-  lines.push(
-    `      return ${domainFloorAnswer(hasDomainFloorAnswer(ctx), domainStatus, wireTitle("domain-floor", ctx.structuralErrorStatuses), `problem(${domainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, err.message, err.problemCode)`)};`,
-  );
-  lines.push(`    }`);
-  lines.push(`    if (err instanceof ${T.AggregateNotFoundError}) {`);
-  lines.push(
-    `      ${renderHonoLogCall("notFound", `aggregate: "${agg.name}", status: ${notFoundStatus}`)}`,
-  );
-  lines.push(`      recordDomainFault("not_found");`);
-  lines.push(
-    `      return problem(${notFoundStatus}, ${JSON.stringify(wireTitle("not-found", ctx.structuralErrorStatuses))}, err.message, ${JSON.stringify(wireCode("not-found"))});`,
-  );
-  lines.push(`    }`);
-  // PG foreign_key_violation (SQLSTATE 23503) reaching the SHARED onError is the
-  // DANGLING-reference case: a write named a well-formed id for a row that is
-  // not there.  The still-referenced DELETE trips the same SQLSTATE but is
-  // caught and answered locally on the destroy route above, so it never arrives
-  // here.  A reference that is absent is a well-formed request refused on
-  // SEMANTIC grounds — the domain floor (422 by default), which every write
-  // route already declares — not a conflict with state that exists, and not the
-  // 500 it leaked as before.  Wire validation cannot catch it: a uuid is only
-  // wrong because the row is missing.  Gated on this aggregate carrying a
-  // cross-aggregate `X id` (its own or a contained part's), so a
-  // reference-free aggregate's router emits byte-identically.
-  if (aggregateCanTripDanglingReference(agg, new Set(ctx.aggregates.map((a) => a.name)))) {
-    // drizzle-orm wraps the driver error (DrizzleQueryError), so the pg SQLSTATE
-    // rides `err.cause.code`, not `err.code`; read both, exactly as the local
-    // delete-path arm and the 23505 arm below do.
-    lines.push(
-      `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)})) {`,
-    );
-    lines.push(
-      `      ${renderHonoLogCall("domainError", `aggregate: "${agg.name}", message: ${JSON.stringify(wireFixedDetail("dangling-reference"))}, status: ${domainStatus}`)}`,
-    );
-    lines.push(`      recordDomainFault("domain_error");`);
-    lines.push(
-      `      return problem(${domainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
-    );
-    lines.push(`    }`);
-  }
-  // PG unique_violation (SQLSTATE 23505) — a `unique (...)` domain invariant
-  // was breached (the DB unique index is the enforcement contract,
-  // uniqueness-and-indexes.md D-UNIQUE-DB-AUTHORITATIVE).  Map to 409 Conflict
-  // (mirrors the local 23503 FK-violation handling on the delete route).  The
-  // constraint name (`<table>_<cols>_uq`) rides the pg error for traceability.
-  // Gated on a declared `unique` key so a model with none emits byte-identically
-  // (the proposal's strict-additivity guarantee) — only such a table can 23505.
-  if ((agg.uniqueKeys?.length ?? 0) > 0) {
-    // drizzle-orm wraps the driver error (DrizzleQueryError), so the pg
-    // SQLSTATE + constraint ride `err.cause`, not `err` directly — read both so
-    // a genuine unique breach maps to 409 under the wrapped (v5) and raw
-    // (older-drizzle) shapes alike, instead of falling through to a 500.
-    lines.push(
-      `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(PG_UNIQUE_VIOLATION)})) {`,
-    );
-    lines.push(
-      `      ${renderHonoLogCall("disallowed", `aggregate: "${agg.name}", message: (err as { constraint?: string }).constraint ?? (err as { cause?: { constraint?: string } }).cause?.constraint ?? "unique_violation", status: ${uniquenessStatus}`)}`,
-    );
-    lines.push(`      recordDomainFault("disallowed");`);
-    lines.push(
-      `      return problem(${uniquenessStatus}, ${JSON.stringify(wireTitle("unique-conflict"))}, ${JSON.stringify(wireFixedDetail("unique-conflict"))}, ${JSON.stringify(wireCode("unique-conflict"))});`,
-    );
-    lines.push(`    }`);
-  }
-  // Optimistic-concurrency conflict (`versioned` capability): the repository's
-  // guarded write affected zero rows — the expected version no longer matches
-  // the stored row (another request won the race).  Map to 409 Conflict, same
-  // status as the `when` state-gate and 23505 arms above but a DISTINCT log
-  // event (`conflict`, not `disallowed`) so a dashboard can separate a stale
-  // write from a uniqueness clash or a state-gate refusal.  Gated on the
-  // aggregate declaring `versioned` OR being event-sourced so a plain model
-  // emits byte-identically — only such a table's save ever throws
-  // ConcurrencyError (the guarded write's stale-write rejection, or the
-  // event-log append's `(stream_id, version)` 23505 collision).
-  if (aggregateCanConflict(agg)) {
-    lines.push(`    if (err instanceof ${T.ConcurrencyError}) {`);
-    lines.push(
-      `      ${renderHonoLogCall("conflict", `aggregate: "${agg.name}", message: err.message, status: ${concurrencyStatus}`)}`,
-    );
-    lines.push(`      recordDomainFault("conflict");`);
-    lines.push(
-      `      return problem(${concurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
-    );
-    lines.push(`    }`);
-  }
-  lines.push(...savePreconditionArmLines([{ ...ctx, aggregates: [agg] }]));
-  // An `extern` operation whose scaffold-once body is still the generated stub.
-  // RFC 9110 §15.6.2: the route exists and the request was well-formed — the
-  // implementation is ABSENT, which is 501, not a 500 server fault.  The
-  // response carries the constant 501 detail; the message names the file to fill
-  // in and goes to the log line only.  Placed before the ExternHandlerError arm
-  // (which wraps arbitrary USER code — RS-28) because both describe the extern seam.
-  if (hasExternOp) {
-    lines.push(`    if (err instanceof NotImplementedError) {`);
-    lines.push(
-      `      ${renderHonoLogCall("internalError", `error: err.message, status: ${NOT_IMPLEMENTED_STATUS}`)}`,
-    );
-    lines.push(
-      `      return problem(${NOT_IMPLEMENTED_STATUS}, ${JSON.stringify(wireTitle("not-implemented"))}, ${JSON.stringify(wireFixedDetail("not-implemented"))}, ${JSON.stringify(wireCode("not-implemented"))});`,
-    );
-    lines.push(`    }`);
-  }
-  lines.push(`    if (err instanceof ${T.ExternHandlerError}) {`);
-  lines.push(
-    `      ${renderHonoLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
-  );
-  // RS-28 — sanitized.  The log call above already carries aggregate + op +
-  // the inner message for the operator; the wire gets the same "internal" every
-  // other 500 arm sends, on every backend.
-  lines.push(
-    `      return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
-  );
-  lines.push(`    }`);
-  // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
-  // faults it detects itself (a malformed JSON body is the common one, at
-  // 400).  Without this arm it falls past every domain check into the generic
-  // 500 below, reporting a CLIENT fault as a server fault: java answers 400
-  // for the same request.  Placed LAST among the typed arms so no domain
-  // class it might subclass loses its own mapping.
-  lines.push(`    if (err instanceof ${T.HTTPException}) {`);
-  lines.push(`      ${renderHonoLogCall("clientError", "error: err.message, status: err.status")}`);
-  lines.push(
-    `      return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
-  );
-  lines.push(`    }`);
-  lines.push(
-    `    ${renderHonoLogCall("internalError", `error: err instanceof Error ? err.message : String(err), status: ${wireStatus("internal")}`)}`,
-  );
-  lines.push(
-    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
-  );
-  lines.push(`  });`);
   lines.push("");
   lines.push(`  return app;`);
   lines.push(`}`);

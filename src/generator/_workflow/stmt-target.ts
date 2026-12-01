@@ -1,5 +1,7 @@
 import {
   carriedInto,
+  type ObservedOperation,
+  observedOperation,
   parentFirstSaves,
   type SaveEntry,
   withParentFirstSaves,
@@ -140,6 +142,17 @@ export interface WorkflowStmtTarget extends LeafPerKind<string[]> {
     readonly cx: WriteScopeContext;
     guard(g: WriteScopeGuard, indent: string): string[];
   };
+
+  /** Announces a domain operation the body performs (`observedOperation`): the
+   *  lines the log and metric catalogs ask for, rendered at `indent`.  Present
+   *  on a handler body, whose operations a derived route would announce; the
+   *  spine places them before or after the statement as the plan says. */
+  observe?(op: ObservedOperation, indent: string): string[];
+
+  /** The audit rows the statement owes (`auditedWrite`): the lines that precede
+   *  it (a snapshot, a destroy's row) and the lines that follow it (the row of
+   *  a create or an operation).  Present on a handler body. */
+  audit?(st: WorkflowStmtIR, indent: string): { before: string[]; after: string[] } | undefined;
 
   /** The saves the plan places before a statement (`parentFirstSaves`): a
    *  created aggregate a following loop or branch writes rows against.  Each
@@ -296,7 +309,17 @@ function renderWorkflowStmt(
 ): string[] {
   const ws = target.writeScope;
   const guards = ws ? writeScopeGuards(st, ws.cx).flatMap((g) => ws.guard(g, indent)) : [];
-  const own = renderWorkflowStmtOwn(st, target, indent);
+  const rendered = renderWorkflowStmtOwn(st, target, indent);
+  const op = target.observe ? observedOperation(st) : undefined;
+  const audited = target.audit?.(st, indent);
+  const announced = op ? target.observe!(op, indent) : [];
+  const own = [
+    ...(op?.announce === "before" ? announced : []),
+    ...(audited?.before ?? []),
+    ...rendered,
+    ...(audited?.after ?? []),
+    ...(op?.announce === "before" ? [] : announced),
+  ];
   return guards.length > 0 ? [...guards, ...own] : own;
 }
 
@@ -444,6 +467,12 @@ export interface PipelineBody {
 }
 
 export interface WorkflowPipelineTarget extends LeafPerKind<PipelineStep[]> {
+  /** See `WorkflowStmtTarget.observe`: the steps announcing a domain operation
+   *  the body performs, placed before or after the statement as the plan says. */
+  observe?(op: ObservedOperation): PipelineStep[];
+  /** See `WorkflowStmtTarget.audit`: the steps recording the statement's audit
+   *  row, before and after it. */
+  audit?(st: WorkflowStmtIR): { before: PipelineStep[]; after: PipelineStep[] } | undefined;
   precondition(st: ByKind<"precondition">, scope: PipelineScope): PipelineStep[];
   requires(st: ByKind<"requires">, scope: PipelineScope): PipelineStep[];
   emit(st: ByKind<"emit">, scope: PipelineScope): PipelineStep[];
@@ -623,6 +652,25 @@ function branchCarried(
 }
 
 function lowerPipelineStmt(
+  st: WorkflowStmtIR,
+  target: WorkflowPipelineTarget,
+  scope: PipelineScope,
+): PipelineStep[] {
+  const own = lowerPipelineStmtOwn(st, target, scope);
+  const op = target.observe ? observedOperation(st) : undefined;
+  const audited = target.audit?.(st);
+  if (!op && !audited) return own;
+  const announced = op ? target.observe!(op) : [];
+  return [
+    ...(op?.announce === "before" ? announced : []),
+    ...(audited?.before ?? []),
+    ...own,
+    ...(audited?.after ?? []),
+    ...(op?.announce === "before" ? [] : announced),
+  ];
+}
+
+function lowerPipelineStmtOwn(
   st: WorkflowStmtIR,
   target: WorkflowPipelineTarget,
   scope: PipelineScope,

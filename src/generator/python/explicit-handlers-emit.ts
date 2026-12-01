@@ -105,6 +105,7 @@ import {
   entryErrorStatusesPy,
   entryResultPyLines,
 } from "./entry-result-emit.js";
+import { pyHandlerAnnouncer } from "./handler-history.js";
 import {
   hatchCtxModule,
   hatchCtxName,
@@ -142,6 +143,7 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 // Symbols beyond the shared HTTP set, as `ref()` markers (M-T9.84).
 const ANY = pyRef("typing", "Any");
 const DOMAIN_EVENT = pyRef("app.domain.events", "DomainEvent");
+
 /** A handler's application module and function name: one module per handler,
  *  named for the function it defines.  `pythonModuleFn` escapes a keyword
  *  (`Def` → `def_`, which `import` could not spell) and a builtin (`All` →
@@ -658,9 +660,15 @@ function renderHandlerModule(
         ...saveEach(save, indent),
         `${indent}await ${pyRef("app.db.transaction", "commit_save")}(session)`,
       ];
+  const announcer = pyHandlerAnnouncer(ctx, h.savesAtExit, (agg) => {
+    const repo = [...repos].find(([, a]) => a === agg)?.[0];
+    return repo === undefined ? undefined : DOMAIN_NAMES.python.binding(repo);
+  });
   const stmtLines = renderWorkflowStmtChunks(
     h.statements,
-    pyWorkflowStmtTarget(rctx, ctx, usedLets, renderSave, writeScopeContext(h.statements, ctx)),
+    announcer.wrap(
+      pyWorkflowStmtTarget(rctx, ctx, usedLets, renderSave, writeScopeContext(h.statements, ctx)),
+    ),
     "    ",
   ).flatMap((chunk, i) =>
     cc?.readsIfMatch && i === cc.loadIndex
@@ -671,7 +679,10 @@ function renderHandlerModule(
         ]
       : chunk,
   );
-  const saveLines = h.savesAtExit.flatMap((s) => renderSave(s, "    "));
+  const saveLines = h.savesAtExit.flatMap((s) => [
+    ...renderSave(s, "    "),
+    ...announcer.afterSave(s.name, "    "),
+  ]);
   // An `emit` collects onto `workflow_events`, dispatched once the body and
   // its saves have run — the workflow route's event sink.
   const hasEmit = workflowEmits(h.statements).length > 0;
