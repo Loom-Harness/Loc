@@ -880,6 +880,54 @@ export function createInProcessDispatcher(db: NodePgDatabase<typeof schema>): Do
 
 The other four backends emit the same load-or-allocate shape over a backend-mapped saga-state row (a Mediator notification handler on .NET, a dispatcher-routed coroutine on Python, a dispatch method on Java, a `Workflows.<Wf>.On<Event>` module on Phoenix); only the Node handler is excerpted here for length. Per-backend shapes: [`../workflow.md`](../workflow.md) §"Generated code".
 
+## Stateless reactions
+
+A workflow that declares **no state field** keeps no instance: nothing to correlate, nothing to persist, nothing to read back. Its `on(e: Event)` handlers are *stateless reactions* — each event runs the body once, in its own transaction, with no `by`, no `create` starter, no state table, no instance reads and no command route. Statelessness is derived from the absent fields; there is no keyword.
+
+```ddd
+workflow ShipOnPlacement {
+  on(e: OrderPlaced) { let s = Shipment.create(orderRef: e.ref, status: "Pending") }
+}
+```
+
+::: tabs backend
+== node
+```ts
+// http/workflows.ts — no load, no state save, no unrouted outcome
+export async function shipOnPlacementOnOrderPlaced(db, events, e: Events.OrderPlaced): Promise<void> {
+  const __deferred = deferredDispatcher(events);
+  await db.transaction(async (__tx) => {
+    await shipOnPlacementOnOrderPlacedApply(__tx, __deferred, e);
+  });
+  await __deferred.flush();
+}
+async function shipOnPlacementOnOrderPlacedApply(db, events, e: Events.OrderPlaced): Promise<void> {
+  const shipments = new ShipmentRepository(db, events);
+  const s = Shipment.create({ orderRef: e.ref, status: "Pending" });
+  await shipments.save(s);
+}
+```
+== java
+```java
+public void onShipOnPlacementOnOrderPlaced(OrderPlaced e) {
+    try (var _ = RequestContext.openChild()) {
+        var s = Shipment.create(e.ref(), "Pending");
+        shipmentsRepository.save(s);
+        for (var __e : s.pullEvents()) events.publishEvent(__e);
+    }
+}
+```
+::: end
+
+What follows from having no instance:
+
+- `by` on an `on` is refused (`loom.workflow-correlation-required`): there is nothing to correlate.
+- A header `requires` (`loom.workflow-gate-not-current-user`), `eventSourced` (`loom.workflow-correlation-required`) and `apply(…)` (`loom.workflow-applier-on-non-event-sourced`) are each refused with a message naming what would make the workflow stateful: declare a state field.
+- `loom.reactor-without-starter` fires only for a workflow that declares state; an event-triggered `create(e) by …` still needs a correlation field.
+- Adding a state field later makes the workflow stateful, and the correlation and starter rules then apply.
+- Delivery is the outbox's at-least-once plus the consumer inbox claim for durably delivered events. There is no key, so two events run concurrently with no ordering between them; make the body safe to repeat.
+- Like every reactor, a failure after the command committed is logged `reactor_failed` and never changes the command's answer.
+
 ## `timerSource` — time as an event source
 
 ```

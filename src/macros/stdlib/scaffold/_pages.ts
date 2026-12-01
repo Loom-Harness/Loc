@@ -148,13 +148,16 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui): Page[] {
  *  must not synthesise a form page (it would `phx-submit` / POST to a
  *  route that doesn't exist).  AST mirror of the lowered predicate: the
  *  facade create is the unnamed command create, else the first create;
- *  event-triggered iff that facade has a `by` clause. */
+ *  event-triggered iff that facade has a `by` clause.  A workflow with no
+ *  `create` and at least one `on` has no command surface either. */
 export function workflowIsEventTriggeredOnly(wf: Workflow): boolean {
   const creates = wf.members.filter(
     (m): m is Extract<Workflow["members"][number], { $type: "WorkflowCreateDecl" }> =>
       m.$type === "WorkflowCreateDecl",
   );
-  if (creates.length === 0) return false;
+  // No starter at all: a workflow of only `on` reactors (a stateless reaction)
+  // answers no call, so it has no form either.
+  if (creates.length === 0) return wf.members.some((m) => m.$type === "OnDecl");
   const facade = creates.find((c) => !c.name && !c.correlation) ?? creates[0]!;
   return !!facade.correlation;
 }
