@@ -29,10 +29,10 @@
 
 /** A construct the frozen targets do not render.  Spelled like a capability
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
-export type PostFreezeConstruct = never;
+export type PostFreezeConstruct = "stmt:asTenant@workflow";
 
 /** Every post-freeze construct, in a stable order. */
-export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [];
+export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = ["stmt:asTenant@workflow"];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
  *  does not declare them; the required-template gate asks them of the live

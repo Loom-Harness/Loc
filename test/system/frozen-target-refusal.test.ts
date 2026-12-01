@@ -73,9 +73,9 @@ async function frozenDiags(src: string): Promise<LoomDiagnostic[]> {
 }
 
 describe("loom.target-frozen-unsupported", () => {
-  it("ships with no post-freeze construct, so it fires on nothing yet", () => {
-    expect(POST_FREEZE_CONSTRUCTS).toEqual([]);
-    expect(Object.keys(POST_FREEZE_ROWS)).toEqual([]);
+  it("lists each post-freeze construct with its detector", () => {
+    expect(POST_FREEZE_CONSTRUCTS).toEqual(["stmt:asTenant@workflow"]);
+    expect(Object.keys(POST_FREEZE_ROWS)).toEqual([...POST_FREEZE_CONSTRUCTS]);
     expect(POST_FREEZE_PRIMITIVES).toEqual([]);
   });
 

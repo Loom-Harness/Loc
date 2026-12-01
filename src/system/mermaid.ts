@@ -308,6 +308,13 @@ function matchArmLabels(s: Extract<WorkflowStmtIR, { kind: "variant-match" }>): 
   return `{ ${arms.join(" | ")} }`;
 }
 
+/** The row an `as tenant` block runs as, for a node label: the binding it
+ *  names, or its aggregate when the row is a longer expression (the statement
+ *  carries no source text). */
+function asTenantRow(s: Extract<WorkflowStmtIR, { kind: "as-tenant" }>): string {
+  return s.row.kind === "ref" ? s.row.name : s.rowAggregate;
+}
+
 interface StepNode {
   id: string;
   decl: string;
@@ -376,6 +383,8 @@ function stepNode(id: string, s: WorkflowStmtIR): StepNode {
       return { id, decl: `${id}["${label(`send ${s.record}`)}"]` };
     case "step":
       return { id, decl: `${id}["${label(`step ${s.name}`)}"]` };
+    case "as-tenant":
+      return { id, decl: `${id}["${label(`as tenant ${asTenantRow(s)}`)}"]` };
     default: {
       // CR1-f: the switch was already total by case count, which `tsc` enforced
       // only as "function lacks ending return".  The explicit never-check says
@@ -651,6 +660,8 @@ function sequenceMessages(s: WorkflowStmtIR): SeqLine[] {
           ? [note("undo"), ...s.compensation.body.flatMap(sequenceMessages)]
           : []),
       ];
+    case "as-tenant":
+      return [note(`as tenant ${asTenantRow(s)}`), ...s.body.flatMap(sequenceMessages)];
     default: {
       // CR1-f — see `stepNode`.  Total by case count already; the never-check
       // makes that a stated invariant rather than an implicit one.

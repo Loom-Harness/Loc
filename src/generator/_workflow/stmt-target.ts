@@ -52,7 +52,7 @@ type UnrenderedKind = "send" | "step";
  *  (`LiveWorkflowStmtTarget`), so a kind added here needs no edit in a frozen
  *  backend; phase ⑦ refuses it on every frozen target, so the spine never asks
  *  a frozen table for it. */
-export type PostFreezeWorkflowKind = never;
+export type PostFreezeWorkflowKind = "as-tenant";
 
 function unrendered(st: ByKind<UnrenderedKind>): never {
   throw new Error(
@@ -391,7 +391,28 @@ function renderWorkflowStmtOwn(
       return target.step
         ? target.step(st, indent, (stmts, at) => renderWorkflowStmts(stmts, target, at))
         : unrendered(st);
+    case "as-tenant": {
+      const live = liveLeaf(target, "asTenant", st);
+      return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
+    }
   }
+}
+
+/** A post-freeze kind's leaf on a live target.  Phase ⑦ refuses the kind on
+ *  every frozen target (`loom.target-frozen-unsupported`), so a frozen table
+ *  never reaches here. */
+function liveLeaf<K extends PostFreezeWorkflowKind>(
+  target: WorkflowStmtTarget,
+  leaf: LeafName<K>,
+  st: ByKind<K>,
+): LiveWorkflowStmtTarget[LeafName<K>] {
+  const fn = (target as Partial<LiveWorkflowStmtTarget>)[leaf];
+  if (!fn) {
+    throw new Error(
+      `workflow \`${(st as WorkflowStmtIR).kind}\` reached a frozen backend emitter; phase ⑦ refuses it there (loom.target-frozen-unsupported)`,
+    );
+  }
+  return fn.bind(target) as LiveWorkflowStmtTarget[LeafName<K>];
 }
 
 // ---------------------------------------------------------------------------
@@ -556,6 +577,7 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "variant-match":
     case "send":
     case "step":
+    case "as-tenant":
       return false;
     default: {
       const _exhaustive: never = st;
@@ -720,6 +742,12 @@ function lowerPipelineStmt(
           ),
         ),
         lowerPipelineBody(st.elseBody ?? [], target, branchCarried(st.elseBody ?? [], scope)),
+      );
+    case "as-tenant":
+      // The pipeline strategy renders only frozen targets; phase ⑦ refuses
+      // post-freeze kinds there.
+      throw new Error(
+        "workflow `as-tenant` reached a frozen backend emitter; phase ⑦ refuses it there (loom.target-frozen-unsupported)",
       );
   }
 }

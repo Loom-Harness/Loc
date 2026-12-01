@@ -1,0 +1,7 @@
+{
+  "title": "`as tenant o { … }` — a tenant-less reaction to a `crossTenant` event creates rows in each row's tenant",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ]
+}

@@ -432,6 +432,12 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
 
+  "src/generator/_workflow/stmt-target.ts#liveLeaf": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+  },
+  "src/generator/_workflow/stmt-target.ts#lowerPipelineStmt": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+  },
   "src/generator/_workflow/stmt-target.ts#unrendered": {
     invariant:
       "Every backend renders workflow `send` / `step` (`stmt:send@workflow-body` is SUPPORTED on all five), and each attaches the optional `send` / `step` leaves to the target of every body that can hold one.",

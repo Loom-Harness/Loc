@@ -9,9 +9,48 @@
 import type { MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["tenancy", "tenant", "org", "cross", "shareable", "share"] as const;
+export const segments = [
+  "tenancy",
+  "tenant",
+  "tenantless",
+  "org",
+  "cross",
+  "shareable",
+  "share",
+] as const;
 
 export const messages = {
+  "loom.tenantless-tenant-work#create": (p: { reactor: unknown; event: unknown; what: unknown }) =>
+    `${p.reactor} reacts to '${p.event}', which carries no tenant, and creates a '${p.what}' ` +
+    `outside a tenant scope: the row has no tenant to belong to.  Wrap the work in ` +
+    `\`as tenant o { … }\` over the registry row or tenant-owned row whose tenant it is for.`,
+  "loom.tenantless-tenant-work#emit": (p: { reactor: unknown; event: unknown; what: unknown }) =>
+    `${p.reactor} reacts to '${p.event}', which carries no tenant, and raises the tenant event ` +
+    `'${p.what}' outside a tenant scope, where it would carry no tenant.  Raise it inside ` +
+    `\`as tenant o { … }\`, or declare it \`event ${p.what} crossTenant\`.`,
+  "loom.tenantless-tenant-work#send": (p: { reactor: unknown; event: unknown; what: unknown }) =>
+    `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}' outside ` +
+    `a tenant scope.  Send it inside \`as tenant o { … }\`.`,
+  "loom.tenantless-tenant-work#read": (p: { reactor: unknown; event: unknown; what: unknown }) =>
+    `${p.reactor} reacts to the \`crossTenant\` event '${p.event}' and reads '${p.what}' outside a ` +
+    `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +
+    `(every tenant's rows), or inside \`as tenant o { … }\`.`,
+  "loom.tenant-scope-outside-tenantless": (p: { body: unknown }) =>
+    `\`as tenant\` in ${p.body}: the body already runs in its caller's tenant.  A tenant scope ` +
+    `belongs to a tenant-less body — a reaction to a timer tick or a \`crossTenant\` event.`,
+  "loom.tenant-scope-row": (p: { aggregate: unknown }) =>
+    `\`as tenant\` over a '${p.aggregate}' row: it names no tenant.  Scope over a registry row ` +
+    `(its own tenant) or a tenant-owned row read under \`ignoring tenantOwned\`.`,
+  "loom.tenant-scope-without-tenancy": (p: { system: unknown }) =>
+    `\`as tenant\` in system '${p.system}', which declares no \`tenancy by …\`: there is no tenant ` +
+    `to run as.`,
+  "loom.cross-tenant-event-raised": (p: { event: unknown; place: unknown }) =>
+    `'${p.place}' raises the \`crossTenant\` event '${p.event}'.  A cross-tenant event is raised ` +
+    `only by its timer, a \`crossTenant\` aggregate, or a reaction to another \`crossTenant\` event — ` +
+    `never from one tenant's request or reaction.`,
+  "loom.cross-tenant-event-ui": (p: { ui: unknown; event: unknown }) =>
+    `ui '${p.ui}' listens to the \`crossTenant\` event '${p.event}'.  Tenants see only the ` +
+    `per-tenant events it fans out into; listen to one of those.`,
   "loom.share-create-ungated": (p: { source: unknown; aggregate: unknown; record: unknown }) =>
     `\`${p.source}\` grants write on '${p.aggregate}' through '${p.record}', so creating a ` +
     `'${p.record}' row grants write.  Every \`create\` of '${p.record}' must require that the ` +
