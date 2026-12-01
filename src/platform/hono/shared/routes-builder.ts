@@ -90,6 +90,7 @@ import {
   type QueryParamMismatchKind,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -303,8 +304,6 @@ function emitHistoryRoute(
    *  router's shared arms, which resolve the same map. */
   statuses: Record<string, number> | undefined,
 ): string[] {
-  const notFoundStatus = wireStatus("not-found", statuses);
-  const forbiddenStatus = wireStatus("forbidden", statuses);
   const out: string[] = [];
   const findGate = ladderPredicates(findLadder(find))[0];
   const aggSlug = routeSegmentFor(agg.name);
@@ -319,21 +318,11 @@ function emitHistoryRoute(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: z.array(AuditEntryResponse) } } },`,
   );
-  if (findGate) {
+  for (const status of historyRouteStatuses(find, { structuralErrorStatuses: statuses })) {
     out.push(
-      `      ${forbiddenStatus}: { description: ${JSON.stringify(reasonPhrase(forbiddenStatus))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
+      `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
     );
   }
-  out.push(
-    `      ${notFoundStatus}: { description: ${JSON.stringify(reasonPhrase(notFoundStatus))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
-  );
-  // The `{id}` uuid parse — same wire-validation tier every other `{id}` route
-  // declares.  Hand-rolled here (history is `apiSurfaceCoverage.notLifted`),
-  // but the SET is `errorStatuses("getById")`, which is literally what the
-  // .NET and python history routes render — so it moves with them.
-  out.push(
-    `      ${wireStatus("field-invalid")}: { description: ${JSON.stringify(reasonPhrase(wireStatus("field-invalid")))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
-  );
   out.push(`    },`);
   out.push(`  }),`);
   out.push(`  async (c) => {`);

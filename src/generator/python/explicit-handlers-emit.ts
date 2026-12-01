@@ -1142,7 +1142,13 @@ export function emitPyExplicitRouteRouter(
       const value = pyWireToDomain(bodyAttr(p), p.type, ctx);
       // A merge-patch field the body leaves out is `None`: the handler reads
       // `patched` for which keys were sent.
-      return request?.patched ? `(${value} if ${bodyAttr(p)} is not None else None)` : value;
+      if (!request?.patched) return value;
+      const patchedValue = `(${value} if ${bodyAttr(p)} is not None else None)`;
+      // A required field's command slot is non-optional: an absent key is never
+      // read (the handler keeps the stored value), so the `None` is cast through.
+      return p.type.kind === "optional"
+        ? patchedValue
+        : `${pyRef("typing", "cast")}(${renderPyType(p.type)}, ${patchedValue})`;
     });
     // The wire keys a merge patch carried; a route that carries every key
     // sends none.
