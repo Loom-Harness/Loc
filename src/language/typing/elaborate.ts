@@ -666,7 +666,7 @@ export class Elaborator {
         const idField = this.index.userBlock()?.fields.find((f) => f.name === "id");
         if (idField) return this.resolveType(idField.type, scope);
       }
-      return { kind: "id", target: byName, name };
+      return { kind: "id", target: byName, name: byName?.name ?? name };
     }
     if (isNamedType(base)) {
       const target = base.target?.ref;

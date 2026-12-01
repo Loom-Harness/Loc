@@ -916,9 +916,23 @@ export function cloneTypeHead(t: TypeRef | TypeAtom): TypeRef {
     return primType(b.name as Parameters<typeof primType>[0], opts);
   }
   if (b.$type === "IdType") {
-    return idRef(b.target.$refText, opts);
+    return carryTarget(idRef(b.target.$refText, opts), b);
   }
-  return namedType((b as { target: { $refText: string } }).target.$refText, opts);
+  return carryTarget(namedType((b as NamedType).target.$refText, opts), b as NamedType);
+}
+
+/** A cloned `Context.Name` type keeps the declaration its source names: the
+ *  qualifier resolves where it was written, not from the clone's position.  A
+ *  bare name is re-read by name from the clone, as every synthesised reference
+ *  is. */
+export function carryTarget(clone: TypeRef, source: IdType | NamedType): TypeRef {
+  const target = source.target.$refText.includes(".") ? source.target.ref : undefined;
+  if (target)
+    (clone.base as IdType | NamedType).target = {
+      $refText: source.target.$refText,
+      ref: target,
+    } as never;
+  return clone;
 }
 
 /**

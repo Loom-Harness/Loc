@@ -70,6 +70,7 @@ import {
   operationLadder,
   projectionLadder,
 } from "./gate-ladder.js";
+import { declaringContext } from "./gathered-read.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
 import { contextOperations } from "./repo-polymorphic.js";
 import { resolveRoute } from "./route-handler.js";
@@ -705,7 +706,7 @@ function responsePoints(
     if (!u) return;
     switch (u.kind) {
       case "entity": {
-        const home = [host, ...contexts].find((c) => c.aggregates.some((a) => a.name === u.name));
+        const home = declaringContext(u.name, host, contexts);
         if (home && !seen.has(u.name)) {
           seen.add(u.name);
           out.push({ kind: "response", context: home.name, aggregate: u.name });

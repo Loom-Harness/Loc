@@ -1,7 +1,8 @@
-import type { AggregateMember, TypeRef } from "../../language/generated/ast.js";
+import type { AggregateMember, NamedType, TypeRef } from "../../language/generated/ast.js";
 import {
   assignStmt,
   callExpr,
+  carryTarget,
   create,
   defineMacro,
   destroy,
@@ -170,8 +171,8 @@ function cloneType(t: TypeRef): TypeRef {
     return primType(b.name as Parameters<typeof primType>[0], opts);
   }
   if (b.$type === "IdType") {
-    return idRef(b.target.$refText, opts);
+    return carryTarget(idRef(b.target.$refText, opts), b);
   }
   // NamedType — value object or enum.
-  return namedType((b as { target: { $refText: string } }).target.$refText, opts);
+  return carryTarget(namedType((b as NamedType).target.$refText, opts), b as NamedType);
 }
