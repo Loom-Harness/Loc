@@ -25,5 +25,9 @@ export const ARTIFACT_PATHS = {
 
 /** The source-language message catalog (every user-visible string, keyed as
  *  D-I18N-KEY) — what translators and `ddd i18n` work from. */
+/** The reference OpenAPI document of one backend deployable (`openapi.ts`). */
+export const openApiPath = (deployableSlug: string): string =>
+  `contracts/${deployableSlug}.openapi.json`;
+
 export const messageCatalogPath = (sourceLocale: string): string =>
   `contracts/messages.${sourceLocale}.json`;
