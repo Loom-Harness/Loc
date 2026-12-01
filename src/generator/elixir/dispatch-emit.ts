@@ -10,6 +10,7 @@ import {
   foldsDedupe,
   hasStateRow,
   inboxClaimSql,
+  isStatelessWorkflow,
   reactionBoundary,
   requiredStateFields,
   subscriptionHandler,
@@ -555,7 +556,7 @@ function renderHandler(
   cached: ByIdCacheReads = new Map(),
 ): HandlerResult {
   const wf = sub.workflow;
-  const persisted = !!wf.correlationField;
+  const persisted = !isStatelessWorkflow(wf);
   const usesThis = persisted && workflowBodyUsesOwnState(sub.statements);
   // A reactor has no request principal: it runs as the SYSTEM principal
   // (ruling D1) — `<Web>.Auth.system_principal/0`, carrying the originating
