@@ -26,6 +26,7 @@ import { validateDomainServices } from "./checks/domain-service-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
+import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
 import { validateHistoryReads } from "./checks/history-read-checks.js";
@@ -305,6 +306,7 @@ export function validateLoomModel(
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).
     validateTargetCapabilities(sys, diags);
+    validateFrozenTargets(sys, diags);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);

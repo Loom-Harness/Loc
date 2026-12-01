@@ -93,6 +93,15 @@ export const messages = {
   // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
   // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
   // ----------------------------------------------------------------------
+  "loom.target-frozen-unsupported": (p: {
+    what: unknown;
+    construct: unknown;
+    dName: unknown;
+    target: unknown;
+    rendered: unknown;
+  }) =>
+    `${p.what} uses ${p.construct}, which deployable '${p.dName}' does not render: ` +
+    `its ${p.target} is frozen and takes no new rendering. Rendered on: ${p.rendered}.`,
   "loom.target-unsupported#dropdown": (p: { what: unknown; dName: unknown; target: unknown }) =>
     `${p.what} uses 'Dropdown', which deployable '${p.dName}' can't render ` +
     `(frontend '${p.target}'): the menu button has no renderer on this frontend yet. ` +

@@ -5654,6 +5654,10 @@ const LATENT_GATES: ReadonlyArray<{
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const DRIVEN_ELSEWHERE: Record<string, string> = {
+  // The frozen-target refusal fires only for a construct added after the
+  // freeze; none has been added yet, so the pointed-at file drives it with a
+  // stand-in construct on every frozen platform, framework and design pack.
+  "loom.target-frozen-unsupported": "test/system/frozen-target-refusal.test.ts",
   // `loom_diff`'s refusals: they judge the diff's INPUTS (a previous model
   // that does not load, a `migrations/` directory that does not read), which
   // `validate()` of one source never sees.  The pointed-at file drives both

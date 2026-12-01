@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
+import { lowerModel } from "../../src/ir/lower/lower.js";
+import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js";
+import {
+  POST_FREEZE_ROWS,
+  type PostFreezeRow,
+  validateFrozenTargets,
+} from "../../src/ir/validate/checks/frozen-target-checks.js";
+import {
+  POST_FREEZE_CONSTRUCTS,
+  POST_FREEZE_PRIMITIVES,
+} from "../../src/util/post-freeze-constructs.js";
+import { parseValid } from "../_helpers/index.js";
+
+// ---------------------------------------------------------------------------
+// The default refusal for a construct added after the target freeze.  No
+// construct has been added yet, so the shipped list is empty and the check
+// fires for nothing; a stand-in row (one use per aggregate, one per page)
+// drives it here, proving the verdict is read from the frozen facts: refused
+// on every frozen platform, ui framework and design pack, silent on the
+// reference pair.
+// ---------------------------------------------------------------------------
+
+const STAND_IN: PostFreezeRow = {
+  label: "`stand-in`",
+  backend: (ctx) =>
+    ctx.aggregates.map((a) => ({ what: `aggregate '${a.name}'`, source: `${ctx.name}/${a.name}` })),
+  ui: (ui) => ui.pages.map((p) => ({ what: `page '${p.name}'`, source: `${ui.name}/${p.name}` })),
+};
+
+const domain = `
+  subdomain Sales {
+    context Orders {
+      aggregate Customer { name: string }
+      repository Customers for Customer { }
+    }
+  }
+  api SalesApi from Sales
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }`;
+
+const backendSystem = (platform: string): string => `
+system W {${domain}
+  deployable api { platform: ${platform}, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+}`;
+
+const uiSystem = (framework: string, design: string | undefined): string => {
+  const designClause = design ? `, design: ${design}` : "";
+  const deployables =
+    framework === "phoenixLiveView"
+      ? `deployable app { platform: elixir, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { Sales: app }, port: 4000 }`
+      : `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable web { platform: ${framework === "feliz" || framework === "flutter" ? framework : "web"}, targets: api, port: 3001${designClause}, ui: WebApp { Sales: api } }`;
+  return `
+system W {${domain}
+  ui WebApp {
+    framework: ${framework}
+    api Sales: SalesApi
+    page X { route: "/x"  title: "X"  body: Text { "x" } }
+  }
+  ${deployables}
+}`;
+};
+
+async function frozenDiags(src: string): Promise<LoomDiagnostic[]> {
+  const loom = enrichLoomModel(lowerModel(await parseValid(src)));
+  const diags: LoomDiagnostic[] = [];
+  for (const sys of loom.systems) {
+    validateFrozenTargets(sys, diags, ["stand-in"], { "stand-in": STAND_IN });
+  }
+  return diags;
+}
+
+describe("loom.target-frozen-unsupported", () => {
+  it("ships with no post-freeze construct, so it fires on nothing yet", () => {
+    expect(POST_FREEZE_CONSTRUCTS).toEqual([]);
+    expect(Object.keys(POST_FREEZE_ROWS)).toEqual([]);
+    expect(POST_FREEZE_PRIMITIVES).toEqual([]);
+  });
+
+  it("is silent on the reference backend", async () => {
+    expect(await frozenDiags(backendSystem("node"))).toEqual([]);
+  });
+
+  it.each([
+    "dotnet",
+    "java",
+    "python",
+    "elixir",
+  ])("refuses a post-freeze construct on frozen backend %s", async (platform) => {
+    const diags = await frozenDiags(backendSystem(platform));
+    expect(diags.map((d) => d.code)).toEqual(["loom.target-frozen-unsupported"]);
+    expect(diags[0]?.message).toBe(
+      `aggregate 'Customer' uses \`stand-in\`, which deployable 'api' does not render: ` +
+        `its platform ${platform} is frozen and takes no new rendering. Rendered on: node.`,
+    );
+    expect(diags[0]?.source).toBe("Orders/Customer");
+  });
+
+  it("is silent on the reference ui (React with shadcn)", async () => {
+    expect(await frozenDiags(uiSystem("react", "shadcn"))).toEqual([]);
+  });
+
+  it.each([
+    ["react", "mantine", "design pack mantine"],
+    ["react", undefined, "design pack mantine"],
+    ["react", "chakra", "design pack chakra"],
+    ["vue", undefined, "ui framework vue"],
+    ["svelte", undefined, "ui framework svelte"],
+    ["angular", undefined, "ui framework angular"],
+    ["feliz", undefined, "ui framework feliz"],
+    ["flutter", undefined, "ui framework flutter"],
+  ])("refuses a post-freeze page construct on %s (design %s)", async (fw, design, target) => {
+    const diags = (await frozenDiags(uiSystem(fw, design))).filter((d) =>
+      d.source?.startsWith("WebApp/"),
+    );
+    expect(diags.map((d) => d.message)).toEqual([
+      `page 'X' uses \`stand-in\`, which deployable 'web' does not render: its ${target} is ` +
+        "frozen and takes no new rendering. Rendered on: react (shadcn).",
+    ]);
+  });
+
+  it("refuses both halves of a LiveView deployable", async () => {
+    const diags = await frozenDiags(uiSystem("phoenixLiveView", undefined));
+    expect(diags.map((d) => d.source).sort()).toEqual(["Orders/Customer", "WebApp/X"]);
+  });
+});

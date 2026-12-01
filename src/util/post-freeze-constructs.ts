@@ -1,0 +1,40 @@
+// ---------------------------------------------------------------------------
+// Constructs added after the target freeze — rendered on the live targets
+// only, refused on every frozen one.
+//
+// The reference pair (`platform: node`, React with the `shadcn` pack) renders
+// every construct.  A frozen target (`TargetFacts.frozen`,
+// `FrameworkFacts.frozen`, `PackFamilyFacts.frozen` in
+// `src/platform/target-facts.ts`) takes no new rendering, so a construct that
+// lands after the freeze is listed here and nowhere under a frozen target's
+// directory:
+//
+//   1. its key joins `PostFreezeConstruct` and `POST_FREEZE_CONSTRUCTS`;
+//   2. its detector joins `POST_FREEZE_ROWS`
+//      (`src/ir/validate/checks/frozen-target-checks.ts`) — a `Record` over the
+//      union, so the key cannot ship without one;
+//   3. a new leaf it needs goes on the contract's LIVE half (`LiveExprLeaves`,
+//      `LiveStmtLeaves`, `LiveWorkflowStmtLeaves`, `LiveWalkerSeams`), which
+//      only the live targets' tables are typed with — they fail to typecheck
+//      until they render it, and the frozen tables are untouched;
+//   4. a new pack primitive is required only of the live packs
+//      (`POST_FREEZE_PRIMITIVES`).
+//
+// Phase ⑦ then raises `loom.target-frozen-unsupported` wherever a model uses
+// the construct on a frozen target, so the frozen emitter's missing leaf is
+// unreachable on a validated model.  A frozen target is unfrozen by passing
+// the conformance gate, at which point it renders these constructs and the
+// list shrinks for it.
+// ---------------------------------------------------------------------------
+
+/** A construct the frozen targets do not render.  Spelled like a capability
+ *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
+export type PostFreezeConstruct = never;
+
+/** Every post-freeze construct, in a stable order. */
+export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [];
+
+/** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
+ *  does not declare them; the required-template gate asks them of the live
+ *  packs only. */
+export const POST_FREEZE_PRIMITIVES: readonly string[] = [];

@@ -248,6 +248,11 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
   },
 };
 
+/** Every ui framework with facts, in a stable order. */
+export function uiFrameworkNames(): string[] {
+  return Object.keys(FRAMEWORK_FACTS);
+}
+
 /** The facts of a ui framework, or `undefined` for an unknown name. */
 export function frameworkFacts(framework: string | undefined): FrameworkFacts | undefined {
   if (framework === undefined || !Object.hasOwn(FRAMEWORK_FACTS, framework)) return undefined;

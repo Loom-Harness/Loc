@@ -1,0 +1,1 @@
+MVP road: freeze targets (plan; owns the frozen targets' refusals until each is unfrozen)
