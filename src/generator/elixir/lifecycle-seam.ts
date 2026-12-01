@@ -38,9 +38,9 @@
 // "uncallable from a saga without fabricating a principal" failure `op-gates.ts`
 // exists to avoid.
 
+import { createLadder, destroyLadder, ladderGates } from "../../ir/plan/gate-ladder.js";
 import type { AggregateIR } from "../../ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
-import { lifecycleGates } from "../../ir/util/op-gates.js";
 import { snake } from "../../util/naming.js";
 
 /** Suffix that marks the authorization-free internal entry. */
@@ -49,12 +49,13 @@ const UNGUARDED = "_unguarded";
 /** True when the aggregate's canonical `create` carries a `requires` gate, so the
  *  context emits the guarded/`_unguarded` pair rather than one delegate. */
 export function createIsGuarded(agg: AggregateIR | undefined): boolean {
-  return lifecycleGates(canonicalCreate(agg)).length > 0;
+  return ladderGates(createLadder(canonicalCreate(agg)), "requires").length > 0;
 }
 
 /** True when the aggregate's canonical `destroy` carries a `requires` gate. */
 export function destroyIsGuarded(agg: AggregateIR | undefined): boolean {
-  return lifecycleGates(canonicalDestroy(agg)).length > 0;
+  const ladder = destroyLadder(canonicalDestroy(agg), { readsIfMatch: false });
+  return ladderGates(ladder, "requires").length + ladderGates(ladder, "row-requires").length > 0;
 }
 
 /** The context function an IN-PROCESS caller (workflow step, event dispatch,

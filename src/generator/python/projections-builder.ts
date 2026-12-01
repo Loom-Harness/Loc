@@ -1,4 +1,5 @@
 import { foldFloorTerms, foldTenancyFor } from "../../ir/enrich/fold-tenancy.js";
+import { ladderPredicates, projectionLadder } from "../../ir/plan/gate-ladder.js";
 import type { EnrichedBoundedContextIR, ProjectionIR } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../ir/types/loom-ir.js";
 import { wireStatusResolver } from "../../ir/util/wire-policy.js";
@@ -122,7 +123,7 @@ function projectionRoutes(proj: ProjectionIR, ctx: EnrichedBoundedContextIR): st
   // The `requires` gate — 403 before the read, on BOTH read-model routes.  A
   // folded projection is a table of rows a client can GET; that it is written
   // by folds rather than queried live changes nothing about who may read it.
-  const gate = proj.query?.requires;
+  const gate = ladderPredicates(projectionLadder(proj))[0];
   // Every read of a scoped fold applies its read scope (`fold-tenancy.ts`): the
   // row's tenant column equals the request principal's claim.
   const tenancy = foldTenancyFor(proj);

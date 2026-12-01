@@ -1,4 +1,5 @@
 import type { PolymorphicRead } from "../../../ir/enrich/read-scope.js";
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import type { PolymorphicReadGate } from "../../../ir/plan/index.js";
 import { type EnrichedAggregateIR, exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import type { ApiOperationIR } from "../../../ir/util/api-surface.js";
@@ -49,14 +50,14 @@ export function renderJavaBaseReadController(
   const masked = ctx.masked ?? new Set<string>();
   const forbidden = javaRef(`${ctx.basePkg}.domain.common`, "ForbiddenException");
   const accessorType = javaRef(`${ctx.basePkg}.auth`, "CurrentUserAccessor");
-  const usesUser = gates.some((g) => exprUsesCurrentUser(g.find.requires));
+  const usesUser = gates.some((g) => exprUsesCurrentUser(ladderPredicates(findLadder(g.find))[0]));
   // Every concrete's list-read gate, before the load: a caller failing any of
   // them gets that concrete's own pre-load 403.
   const gateLines: string[] = [
     ...(usesUser ? [`        var currentUser = currentUserAccessor.user();`] : []),
     ...gates.map(
       (g) =>
-        `        if (!(${renderJavaExpr(g.find.requires, { thisName: "this" })})) throw new ${forbidden}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
+        `        if (!(${renderJavaExpr(ladderPredicates(findLadder(g.find))[0], { thisName: "this" })})) throw new ${forbidden}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
     ),
   ];
   // Each mapping declares the statuses of its derived operation.

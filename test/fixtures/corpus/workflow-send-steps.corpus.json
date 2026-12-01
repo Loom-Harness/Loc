@@ -1,0 +1,60 @@
+{
+  "title": "a workflow `send` dispatches a record to its handler and a `step` commits its sends together, undoing newest first on a later failure",
+  "doc": "workflow",
+  "backends": [
+    "node",
+    "dotnet"
+  ],
+  "note": "node and dotnet until each backend renders the step: a lone send commits alone, a block is one transaction (a failing send rolls the block back and the answer names the step), a `transactional` workflow joins everything, `let r = send` binds the result, and `undo` / `final` decide what a later failure leaves behind.",
+  "behavioural": {
+    "xfail": {
+      "java": {
+        "//": "The backend's workflow emitter does not render `send` / `step` yet; the capability table refuses the fixture at generation.",
+        "issue": "#6231",
+        "expect": "error",
+        "match": "workflow `send` or `step` yet",
+        "reason": "the backend renders no workflow send or step yet"
+      },
+      "python": {
+        "//": "The backend's workflow emitter does not render `send` / `step` yet; the capability table refuses the fixture at generation.",
+        "issue": "#6231",
+        "expect": "error",
+        "match": "workflow `send` or `step` yet",
+        "reason": "the backend renders no workflow send or step yet"
+      },
+      "elixir": {
+        "//": "The backend's workflow emitter does not render `send` / `step` yet; the capability table refuses the fixture at generation.",
+        "issue": "#6231",
+        "expect": "error",
+        "match": "workflow `send` or `step` yet",
+        "reason": "the backend renders no workflow send or step yet"
+      }
+    }
+  },
+  "apiCaller": {
+    "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.blockFails.run (no such aggregate)",
+      "api.blockOk.run (no such aggregate)",
+      "api.doubled.run (no such aggregate)",
+      "api.loneFails.run (no such aggregate)",
+      "api.loneThenFail.run (no such aggregate)",
+      "api.txFails.run (no such aggregate)",
+      "api.tolerant.run (no such aggregate)",
+      "api.txOk.run (no such aggregate)",
+      "api.undoable.run (no such aggregate)"
+    ]
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "`let r = send \u2026`: the typing pass has no rule for a send expression",
+      "issue": "#6742"
+    },
+    "nobody-knows": {
+      "n": 2,
+      "why": "the reference to the name bound by `let r = send \u2026`, which the pass leaves unknown",
+      "issue": "#6742"
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import { deriveEventSubscriptions } from "../../ir/enrich/enrichments.js";
 import { foldFloorTerms, foldTenancyFor, foldTenantColumns } from "../../ir/enrich/fold-tenancy.js";
+import { ladderPredicates, projectionLadder } from "../../ir/plan/gate-ladder.js";
 import {
   type FoldRowSeed,
   type FoldStep,
@@ -471,7 +472,7 @@ function renderProjectionsController(
     // `ForbiddenException` (→ 403 via the DomainExceptionFilter).  It guards
     // BOTH routes; on the by-key route it runs before the lookup, so a caller
     // who fails it cannot learn whether the key exists.
-    const gate = proj.query?.requires;
+    const gate = ladderPredicates(projectionLadder(proj))[0];
     if (gate) {
       collectCsExprUsings(gate, usings, ns);
       usings.add(`${ns}.Domain.Common`); // ForbiddenException

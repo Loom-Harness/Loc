@@ -46,7 +46,8 @@
 // hoisting, LiveView reads inline.
 // ---------------------------------------------------------------------------
 
-import { carriesFieldMask, maskedReadPredicates } from "../../ir/enrich/mask-taint.js";
+import { maskedReadPredicates } from "../../ir/enrich/mask-taint.js";
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -1020,7 +1021,7 @@ function maskOfMember(
   if (t?.kind !== "entity") return undefined;
   const name = t.name;
   const agg = ctx.aggregatesByName.get(name);
-  if (agg) return carriesFieldMask(agg) ? maskedReadPredicates(agg).get(expr.member) : undefined;
+  if (agg) return aggregateWireMasked(agg) ? maskedReadPredicates(agg).get(expr.member) : undefined;
   // A member read off a contained part (`row.note` in a table over
   // `@data.reviews`) redacts under the part member's own predicate.
   for (const owner of ctx.aggregatesByName.values()) {

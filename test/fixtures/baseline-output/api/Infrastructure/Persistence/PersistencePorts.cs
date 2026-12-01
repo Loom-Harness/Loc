@@ -22,11 +22,25 @@ public sealed class EfUnitOfWork : IUnitOfWork
     private readonly AppDbContext _db;
     public EfUnitOfWork(AppDbContext db) => _db = db;
 
+    // A transaction already open on this scope (a workflow step block, a
+    // transactional workflow) is joined through a savepoint: the handle's commit
+    // releases it and its rollback undoes the joiner's part only, the owner
+    // commits, and the events its saves raise go out with the owner's commit.
+    private async Task<EfDomainTransaction?> JoinAsync(CancellationToken cancellationToken)
+    {
+        var open = _db.Database.CurrentTransaction;
+        if (open is null) return null;
+        DomainEventDeferral.MarkJoined();
+        var savepoint = "sp_" + Guid.NewGuid().ToString("N");
+        await open.CreateSavepointAsync(savepoint, cancellationToken);
+        return new EfDomainTransaction(null, _db, savepoint);
+    }
+
     public async Task<IDomainTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
-        => new EfDomainTransaction(await _db.Database.BeginTransactionAsync(cancellationToken), _db);
+        => await JoinAsync(cancellationToken) ?? new EfDomainTransaction(await _db.Database.BeginTransactionAsync(cancellationToken), _db);
 
     public async Task<IDomainTransaction> BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
-        => new EfDomainTransaction(await _db.Database.BeginTransactionAsync(isolationLevel, cancellationToken), _db);
+        => await JoinAsync(cancellationToken) ?? new EfDomainTransaction(await _db.Database.BeginTransactionAsync(isolationLevel, cancellationToken), _db);
 
     public async Task RunInTransactionAsync(Func<Task> body, CancellationToken cancellationToken = default)
     {
@@ -59,16 +73,27 @@ public sealed class EfUnitOfWork : IUnitOfWork
 /// <summary>Wraps an EF <see cref="IDbContextTransaction"/> as an <see cref="IDomainTransaction"/>.</summary>
 public sealed class EfDomainTransaction : IDomainTransaction
 {
-    private readonly IDbContextTransaction _tx;
+    private readonly IDbContextTransaction? _tx;
     private readonly AppDbContext _db;
-    public EfDomainTransaction(IDbContextTransaction tx, AppDbContext db)
+    private readonly string? _savepoint;
+    /// <summary>A null transaction with a savepoint is a joined handle: the owner of
+    /// the open transaction commits and rolls back, this handle only releases or
+    /// rolls back to its savepoint.</summary>
+    public EfDomainTransaction(IDbContextTransaction? tx, AppDbContext db, string? savepoint = null)
     {
         _tx = tx;
         _db = db;
+        _savepoint = savepoint;
     }
-    public Task CommitAsync(CancellationToken cancellationToken = default) => _tx.CommitAsync(cancellationToken);
-    public Task RollbackAsync(CancellationToken cancellationToken = default) => _tx.RollbackAsync(cancellationToken);
-    public ValueTask DisposeAsync() => _tx.DisposeAsync();
+    public Task CommitAsync(CancellationToken cancellationToken = default)
+        => _savepoint is null
+            ? _tx?.CommitAsync(cancellationToken) ?? Task.CompletedTask
+            : _db.Database.CurrentTransaction!.ReleaseSavepointAsync(_savepoint, cancellationToken);
+    public Task RollbackAsync(CancellationToken cancellationToken = default)
+        => _savepoint is null
+            ? _tx?.RollbackAsync(cancellationToken) ?? Task.CompletedTask
+            : _db.Database.CurrentTransaction!.RollbackToSavepointAsync(_savepoint, cancellationToken);
+    public ValueTask DisposeAsync() => _tx?.DisposeAsync() ?? ValueTask.CompletedTask;
 
     /// <summary>The dispatcher stages the outbox rows on the shared change
     /// tracker; one SaveChangesAsync writes them inside this transaction.</summary>

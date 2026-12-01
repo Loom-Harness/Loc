@@ -43,6 +43,10 @@ import type {
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { nestedSaveScopes } from "./workflow-saves.js";
 
+/** The member a failed named step adds to the failure's problem body
+ *  (`"step": "<name>"`): the one spelling every backend writes. */
+export const STEP_PROBLEM_MEMBER = "step";
+
 export type SendIR = Extract<WorkflowStmtIR, { kind: "send" }>;
 export type StepBlockIR = Extract<WorkflowStmtIR, { kind: "step" }>;
 

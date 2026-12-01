@@ -7,13 +7,10 @@
 
 import { describe, expect, it } from "vitest";
 import { spellMarkers } from "../../src/generator/_imports/symbol.js";
-import {
-  aggHasFieldMask,
-  maskedWireFields,
-  toWireMaskedMethod,
-} from "../../src/generator/typescript/repository-wire-builder.js";
+import { toWireMaskedMethod } from "../../src/generator/typescript/repository-wire-builder.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { aggregateWireMasked, responseMaskedFields } from "../../src/ir/plan/mask-points.js";
 import type { EnrichedAggregateIR, PayloadIR } from "../../src/ir/types/loom-ir.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
@@ -62,10 +59,10 @@ describe("mask unless — node wire serializer", () => {
     expect(name?.maskUnless).toBeUndefined();
   });
 
-  it("aggHasFieldMask / maskedWireFields detect the masked field", async () => {
+  it("aggregateWireMasked / responseMaskedFields detect the masked field", async () => {
     const agg = await maskedAgg();
-    expect(aggHasFieldMask(agg)).toBe(true);
-    expect(maskedWireFields(agg, payloads).map((wf) => wf.name)).toEqual(["salary"]);
+    expect(aggregateWireMasked(agg)).toBe(true);
+    expect(responseMaskedFields(agg, payloads).map((wf) => wf.name)).toEqual(["salary"]);
   });
 
   it("emits a fail-closed toWireMasked that redacts the field unless the predicate holds", async () => {

@@ -68,6 +68,8 @@ import {
   judgeUntouchedCreate,
   judgeWorkflowOpensResult,
   judgeRefusedButtons,
+  judgeWorkflowPayloadGroup,
+  PAYLOAD_GROUP_FRONTENDS,
   readPolicy,
   seedCoverage,
   seedFormSpec,
@@ -309,8 +311,8 @@ async function staticTextProbe(origin, probe) {
  * record back (`form-spec-ui.mjs`): the other fields must survive and the
  * cleared one must be `null`.
  */
-async function formSpecProbe(origin, themeFont) {
-  const name = `form-spec probe: a create form pre-filled from the clock and the session stores what it showed, update prefill, absence as null, collections, every-row pickers, the optional group, a refused action or delete as a toast, part-table columns, the event-sourced create form, an untouched create, a blank reference, a rule on a blank, and typed text sent as typed or refused${themeFont ? `, and the theme's web font ${themeFont} loaded` : ""}`;
+async function formSpecProbe(origin, themeFont, frontend) {
+  const name = `form-spec probe: a create form pre-filled from the clock and the session stores what it showed, update prefill, absence as null, collections, every-row pickers, the optional group, a payload parameter as a field group, a refused action or delete as a toast, part-table columns, the event-sourced create form, an untouched create, a blank reference, a rule on a blank, and typed text sent as typed or refused${themeFont ? `, and the theme's web font ${themeFont} loaded` : ""}`;
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
     cwd: HERE,
     stdio: "pipe",
@@ -345,6 +347,9 @@ async function formSpecProbe(origin, themeFont) {
     }
     if (why.length === 0) why.push(...(await judgeNoEarlyErrors(page, origin)));
     if (why.length === 0) why.push(...(await judgeWorkflowOpensResult(page, origin)));
+    if (why.length === 0 && PAYLOAD_GROUP_FRONTENDS.has(frontend)) {
+      why.push(...(await judgeWorkflowPayloadGroup(page, origin)));
+    }
     if (why.length === 0) why.push(...(await judgeRefusedButtons(page, origin)));
     if (why.length === 0) {
       const withVehicle = after;
@@ -482,7 +487,7 @@ async function runCase(c) {
       const results = [];
       if (c.textProbe === "form-spec") {
         results.push(
-          await formSpecProbe(`http://127.0.0.1:${server.port}`, c.themeFont).catch((err) => ({
+          await formSpecProbe(`http://127.0.0.1:${server.port}`, c.themeFont, c.frontend).catch((err) => ({
             tier: "ui-probe",
             name: "form-spec probe",
             status: "fail",

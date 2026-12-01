@@ -25,6 +25,7 @@ import {
   foldTenancyFor,
   foldTenantColumns,
 } from "../../../ir/enrich/fold-tenancy.js";
+import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import {
   contextReceivesDurable,
   type FoldRowSeed,
@@ -684,7 +685,7 @@ function emitProjectionTee(
  *  query — the same contract the query-time projection routes emit, and the
  *  reason a folded projection may now carry a gate at all. */
 function gateLines(p: ProjectionIR, pad: string): string[] {
-  const gate = p.query?.requires;
+  const gate = ladderPredicates(projectionLadder(p))[0];
   if (!gate) return [];
   const out: string[] = [];
   if (exprUsesCurrentUser(gate)) {
@@ -795,7 +796,7 @@ function emitProjectionRoutes(
   // absence is the domain `NotFound` rung and follows a `httpStatus NotFound ->
   // <code>` override — declaration and `onError` arm off the same resolved value.
   const notFoundStatus = wireStatus("not-found", ctx.structuralErrorStatuses);
-  const anyGate = projections.some((p) => p.query?.requires);
+  const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
     ...projections.flatMap((p) => emitProjectionReaders(p, usingMikro, ctx)),
     `export function projectionsRoutes(db: ${projDbType(usingMikro)}): ${TS.OpenAPIHono} {`,
@@ -805,7 +806,7 @@ function emitProjectionRoutes(
   for (const p of projections) {
     const T = N.type(p.name);
     const slug = snake(p.name);
-    const gated = !!p.query?.requires;
+    const gated = ladderPredicates(projectionLadder(p)).length > 0;
     // A row needs the wire step (`<p>Wire`) when it carries a `datetime` (a JS
     // `Date` canonicalised on the way out), a flattened value object, or a
     // scoped fold's tenant columns; otherwise the rows go out as they are.

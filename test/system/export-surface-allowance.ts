@@ -45,7 +45,6 @@ export const MODULE_LOCAL_ALLOWANCE: Readonly<Record<string, number>> = {
   "src/generator/elixir/api-client.ts": 1,
   "src/generator/elixir/api-emit.ts": 2,
   "src/generator/elixir/domain-service-emit.ts": 2,
-  "src/generator/elixir/lifecycle-seam.ts": 2,
   "src/generator/elixir/render-expr.ts": 1,
   "src/generator/elixir/vanilla/api-emit.ts": 1,
   "src/generator/elixir/vanilla/changeset-emit.ts": 1,

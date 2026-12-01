@@ -1,6 +1,7 @@
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { isRequiredCreateInput, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
 import { createRequestFields } from "../../../ir/plan/create-request.js";
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
   polymorphicReadOperations,
   routedPolymorphicRead,
@@ -853,7 +854,7 @@ function apiOperations(
             `%OpenApiSpex.Schema{type: :array, items: ${schemasModule}.${AUDIT_ENTRY_TYPE}}`,
           ),
           ...resolved(
-            historyFind.requires
+            ladderPredicates(findLadder(historyFind))[0]
               ? [denialStatus("forbidden", denialOverrides(ctx)), ...errorStatuses("getById")]
               : [...errorStatuses("getById")],
           ),

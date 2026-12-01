@@ -1,4 +1,10 @@
-import { canOpLadder, ladderGates, probeUndecided } from "../../../ir/plan/gate-ladder.js";
+import {
+  canOpLadder,
+  findLadder,
+  ladderGates,
+  ladderPredicates,
+  probeUndecided,
+} from "../../../ir/plan/gate-ladder.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
@@ -93,7 +99,7 @@ export function emitCanOpQueriesAndHandlers(
     const undecidable = probeUndecided(ladder);
     const rowFree = ladderGates(ladder, "requires");
     const rowReading = ladderGates(ladder, "row-requires");
-    const readGate = byIdFind?.requires;
+    const readGate = ladderPredicates(findLadder(byIdFind))[0];
     const readGateUsesUser = readGate && byIdFind ? findGateUsesCurrentUser(byIdFind) : false;
     const needsUser = readGateUsesUser || gates.some((g) => exprUsesCurrentUser(g.expr));
     const usings = new Set<string>([`${ns}.Domain.Common`]);
@@ -167,7 +173,7 @@ export function emitGetByIdQueryAndHandler(
   // id alike — no existence oracle), with the same carrier + `detail` label as
   // the find's own handler (`buildFindHandlerBody`).
   const byIdFind = byIdRouteFind(ctx.repositories.find((r) => r.aggregateName === agg.name));
-  const gate = byIdFind?.requires;
+  const gate = ladderPredicates(findLadder(byIdFind))[0];
   const gateUsesUser = byIdFind ? findGateUsesCurrentUser(byIdFind) : false;
   const gateUsings = new Set<string>();
   if (gate) {
@@ -252,7 +258,8 @@ export function emitHistoryQueryAndHandler(
   // gate's ForbiddenException and (for the mask pass) RequestContext.
   const usings = new Set<string>([`${ns}.Application.Common`, `${ns}.Domain.Common`]);
   if (gateUsesUser) usings.add(`${ns}.Auth`);
-  if (find.requires) collectCsExprUsings(find.requires, usings, ns);
+  const readGate = ladderPredicates(findLadder(find))[0];
+  if (readGate) collectCsExprUsings(readGate, usings, ns);
   for (const f of masked) collectCsExprUsings(f.maskUnless!, usings, ns);
   out.set(
     `Application/${aggFolder}/Queries/${historyQueryName(agg)}.cs`,
@@ -266,11 +273,11 @@ export function emitHistoryQueryAndHandler(
     }),
   );
   const body: string[] = [];
-  if (find.requires) {
+  if (readGate) {
     // (1) — the inherited read gate, before the audit table is touched.
     if (gateUsesUser) body.push(`        var currentUser = _currentUser.User;`);
     body.push(
-      `        if (!(${renderCsExpr(find.requires)}))`,
+      `        if (!(${renderCsExpr(readGate)}))`,
       `        {`,
       `            throw new ${CS_NAME.ForbiddenException}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
       `        }`,
@@ -337,9 +344,10 @@ export function emitFindQueriesAndHandlers(
     // `ForbiddenException` from `Domain.Common` (→ 403 via DomainExceptionFilter).
     const pagedUsings = pagedReturn(find.returnType) ? [`${ns}.Domain.Common`] : [];
     const gateUsings = new Set<string>();
-    if (find.requires) {
+    const findGate = ladderPredicates(findLadder(find))[0];
+    if (findGate) {
       gateUsings.add(`${ns}.Domain.Common`);
-      collectCsExprUsings(find.requires, gateUsings, ns);
+      collectCsExprUsings(findGate, gateUsings, ns);
     }
     out.set(
       `Application/${aggFolder}/Queries/${DOMAIN_NAMES.csharp.type(find.name)}Query.cs`,
@@ -395,9 +403,10 @@ function buildFindHandlerBody(
   // gate (render-stmt).  `var currentUser = _currentUser.User;` binds the local
   // the rendered predicate references (renderCsExpr → bare `currentUser`).
   let gate = "";
-  if (find.requires) {
+  const findGate = ladderPredicates(findLadder(find))[0];
+  if (findGate) {
     if (gateUsesUser) gate += `        var currentUser = _currentUser.User;\n`;
-    gate += `        if (!(${renderCsGate(find.requires)})) throw new ${CS_NAME.ForbiddenException}(${JSON.stringify(
+    gate += `        if (!(${renderCsGate(findGate)})) throw new ${CS_NAME.ForbiddenException}(${JSON.stringify(
       `Forbidden: find ${find.name}`,
     )});\n`;
   }

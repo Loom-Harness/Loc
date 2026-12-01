@@ -103,7 +103,8 @@ time with the same "no such X" diagnostic any other reference would.
 ## `expand(ctx)` — the body
 
 ```ts
-expand({ target, args, origin, invokeMacro }): MemberTypeOf[T][]
+expand({ target, args, origin, invokeMacro, warn, error, sibling, facts }):
+  (MemberTypeOf[T] | ContextMember)[]
 ```
 
 | Field | Meaning |
@@ -112,6 +113,9 @@ expand({ target, args, origin, invokeMacro }): MemberTypeOf[T][]
 | `args` | Parsed, type-checked, default-filled argument bag. |
 | `origin` | Opaque tag attached to every synthesised member by the factories so diagnostics on synthesised code point back at the `with` call site: a check that fails inside a synthesised body is reported on the macro's name in that clause, with `(in code synthesised by '<macro>')` appended to its message. |
 | `invokeMacro(name, { target, args? })` | Programmatic invocation of another registered macro.  Used by composer macros (`scaffoldContext` calls `scaffoldAggregate`; `softDeleteByDefault` calls `softDelete` per aggregate).  The returned nodes are tagged with the passed target, not the caller's host — splice-time descendant checks reject inside-out invocation (an aggregate macro can't call a context macro). |
+| `warn(code, message)` / `error(code, message)` | Report a `loom.*` warning or error against the `with` call.  The code needs a catalog entry like any other. |
+| `sibling(node)` | Mark `node` as a declaration emitted **beside** the host: the expander splices it into the host aggregate's context and expands its own `with` clause once.  See [Sibling emission](#sibling-emission). |
+| `facts` | Workspace facts read off the model's written declarations: `tenancyRegistry` (the `tenancy by … of <Registry>` name) and `userIdType` (the `user { id: <T> }` type). |
 
 The returned array's element type is enforced at the TS level:
 `target: "aggregate"` requires `AggregateMember[]`, `"ui"` requires
@@ -228,6 +232,39 @@ Macro expansion is **AST phase ②**, between parse and scope/link
 - Macros do NOT see IR.  A macro that needs to know an aggregate's
   fields inspects `target.members` (AST), not `AggregateIR.fields`.
   Use the inspection helpers (`targetFields`, etc.) for this.
+
+## Sibling emission
+
+A macro writes into the host that carries its `with`, or emits **siblings** next
+to it.  Only an aggregate inside a context has a place for siblings (its
+context); a sibling from any other host is refused with
+`loom.macro-escapes-host`.
+
+```ts
+export default defineMacro({
+  name: "noted",
+  target: "aggregate",
+  marker: true,
+  expand: (ctx) => [
+    ctx.sibling(aggregate(`${ctx.target.name}Note`, [field("text", primType("string"))])),
+  ],
+});
+```
+```ddd
+context C {
+  aggregate Doc with noted { title: string }
+  // unfolds to, beside Doc:
+  aggregate DocNote { text: string }
+}
+```
+
+- A sibling is named per host (prefixed with the host's name), so two
+  expansions never emit the same declaration and expansion order never matters.
+- Siblings splice override-by-name: a declaration the context authors under the
+  same name wins, so an unfolded sibling is kept as written.
+- `marker: true` keeps the macro's name as the host's capability tag, the way a
+  same-named marker capability records it.  `unfold` keeps a marker macro's
+  `with` and prints only the siblings the context does not already declare.
 
 ## Composability
 

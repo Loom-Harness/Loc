@@ -42,6 +42,7 @@ export {
 export type {
   ExpandContext,
   MacroDefinition,
+  MacroFacts,
   MacroTarget,
   MemberTypeOf,
   NamedDeclKind,
