@@ -598,6 +598,7 @@ function emitRouteHandler(
       paramExprs,
       hasReturn,
       usingMikro,
+      success: { status: success.status, idObject: success.body === "id-object" },
     });
     const only = materialised.length === 1 ? materialised[0] : undefined;
     const record = only?.kind === "record" ? h.params[0]!.type : undefined;
@@ -610,10 +611,14 @@ function emitRouteHandler(
       const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg})`;
       if (hasReturn) {
         out.push(`    const __result = await ${call};`);
-        out.push(`    return httpCtx.json(__result as unknown, 200);`);
+        out.push(
+          success.body === "id-object"
+            ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
+            : `    return httpCtx.json(__result as unknown, ${success.status});`,
+        );
       } else {
         out.push(`    await ${call};`);
-        out.push(`    return httpCtx.body(null, 204);`);
+        out.push(`    return httpCtx.body(null, ${success.status});`);
       }
     } else {
       if (hatch.ctx.principal) {
