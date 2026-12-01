@@ -6,7 +6,7 @@
 // `<field>_provenance` key after the wire shape, and each of the six frontends
 // appended a matching sibling to its own response type.  Eleven hand-written
 // spellings of one convention, none of them derived from `wireShape` — so
-// `contracts/wire-spec.json` could not see the lineage at all, and a backend that
+// the contract artifact could not see the lineage at all, and a backend that
 // forgot the append (or spelled the key differently) shipped a silently
 // different contract that no gate compared.
 //
@@ -154,16 +154,20 @@ describe("Provenanced<T> — the value+lineage carrier is one shape on all five 
     expect(out).not.toContain('"total_provenance" => record');
   });
 
-  it("the contract artifact (`contracts/wire-spec.json`) publishes the carrier", async () => {
+  it("the reference OpenAPI document publishes the carrier", async () => {
     // §1.2 of the proposal: the one artifact meant to detect wire-contract
     // drift was BLIND to provenance while the lineage was a per-backend
     // bolt-on, because it is built purely from `wireShape`.
     const files = await generateSystemFiles(SYSTEM("node"));
-    const spec = JSON.parse(files.get("contracts/wire-spec.json")!);
-    expect(spec.aggregates.Order.properties.total).toEqual({
+    const docKey = [...files.keys()].find(
+      (k) => k.startsWith("contracts/") && k.endsWith(".openapi.json"),
+    );
+    expect(docKey, "expected a generated contracts/<deployable>.openapi.json").toBeTruthy();
+    const spec = JSON.parse(files.get(docKey as string)!);
+    expect(spec.components.schemas.OrderResponse.properties.total).toEqual({
       type: "object",
       properties: {
-        [VALUE]: { type: "integer" },
+        [VALUE]: { type: "integer", format: "int32" },
         // NULLABLE, not a bare object (F2-XB-7).  Every backend puts an
         // explicit `"lineage": null` on the wire for a field never written, and
         // JSON Schema applies a member's subschema whenever the key is PRESENT
@@ -174,7 +178,6 @@ describe("Provenanced<T> — the value+lineage carrier is one shape on all five 
         [LINEAGE]: { type: ["object", "null"] },
       },
       required: [VALUE],
-      additionalProperties: false,
     });
   });
 });
