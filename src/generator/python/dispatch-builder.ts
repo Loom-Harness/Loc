@@ -13,6 +13,7 @@ import {
   inboxClaimSql,
   inboxDedupes,
   inboxPurgeSql,
+  isStatelessWorkflow,
   liveLetNames,
   reactionBoundary,
   reposNeeded,
@@ -839,7 +840,7 @@ function handlerFn(
     ...bindSystemPrincipal(statements, ctx),
   ];
   if (consumerKey !== undefined) out.push(...pyClaimLines(consumerKey));
-  const persisted = !!wf.correlationField;
+  const persisted = !isStatelessWorkflow(wf);
   // Persisted handlers render `this.<stateField>` against the tracked row.
   const rctx = persisted ? { thisName: "state" } : { thisName: "self" };
   if (persisted) {
