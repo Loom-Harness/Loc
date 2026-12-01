@@ -22,6 +22,7 @@ export const segments = [
   "multiple",
   "no",
   "top",
+  "foreign",
 ] as const;
 
 export const messages = {
@@ -101,6 +102,10 @@ export const messages = {
   "loom.unresolved-member": (p: { member: unknown }) => `Cannot resolve member '${p.member}'.`,
   "loom.unresolved-member#on-type": (p: { member: unknown; recv: unknown }) =>
     `Cannot resolve member '${p.member}' on type '${p.recv}'.`,
+  // src/language/validators/foreign-names.ts — row 510: inside a context, a
+  // declaration of another context is named with its context.
+  "loom.foreign-name-unqualified": (p: { name: unknown; context: unknown; here: unknown }) =>
+    `'${p.name}' is declared in context '${p.context}', not in '${p.here}'. Name it '${p.context}.${p.name}'.`,
   "loom.unresolved-lvalue-head": (p: { head: unknown }) => `Cannot resolve '${p.head}'.`,
   "loom.duplicate-let": (p: { name: unknown; what: unknown }) =>
     `'let ${p.name}' rebinds a name ${p.what} already binds in this body. Java and C# refuse a ` +

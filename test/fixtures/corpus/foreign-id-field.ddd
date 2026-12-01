@@ -27,20 +27,20 @@ system Cover {
     }
     context Claims {
       event Linked {
-        pol: Pol id
+        pol: Policies.Pol id
       }
       aggregate Clm with crudish {
-        pol: Pol id
-        others: Pol id[]
-        maybe: Pol id?
-        operation relink(p: Pol id) {
+        pol: Policies.Pol id
+        others: Policies.Pol id[]
+        maybe: Policies.Pol id?
+        operation relink(p: Policies.Pol id) {
           pol := p
           emit Linked { pol: p }
         }
       }
       repository Clms for Clm { }
-      criterion ClmsByPol(p: Pol id) of Clm = pol == p
-      queryHandler ListByPol(p: Pol id): Clm[] {
+      criterion ClmsByPol(p: Policies.Pol id) of Clm = pol == p
+      queryHandler ListByPol(p: Policies.Pol id): Clm[] {
         let r = Clms.all(ClmsByPol(p))
         return r
       }

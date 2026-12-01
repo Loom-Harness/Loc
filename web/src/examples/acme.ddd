@@ -56,7 +56,7 @@ system Acme {
 
                 function isMutable(): bool = status == Draft
 
-                operation addLine(productId: Product id, qty: int) {
+                operation addLine(productId: Products.Product id, qty: int) {
                     precondition orderMustBeDraftToAddLines: isMutable()
                     precondition quantityMustBePositive: qty > 0
                     lines += OrderLine {
@@ -72,7 +72,7 @@ system Acme {
                 }
 
                 entity OrderLine {
-                    productId: Product id
+                    productId: Products.Product id
                     quantity: int
                     invariant lineQuantityMustBePositive: quantity > 0
                 }

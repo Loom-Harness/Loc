@@ -2016,6 +2016,14 @@ system P {
       operation touch() { for n in notes { code := n } }
     }
     repository Orders for Order`),
+  // Inside a context, another context's declaration named bare (row 510).
+  "loom.foreign-name-unqualified": `
+system P {
+  subdomain D {
+    context Customers { aggregate Customer with crudish { name: string } }
+    context Orders { aggregate Order with crudish { customer: Customer id } }
+  }
+}`,
   "loom.frontend-contexts-ignored": topology(
     "deployable web { platform: web targets: api contexts: [Orders] port: 3001 }",
   ),
