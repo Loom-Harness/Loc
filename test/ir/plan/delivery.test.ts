@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   brokerStartPosition,
   DELIVERY_COLUMNS,
+  DELIVERY_KEY_INDEX,
   deliveryPickSql,
   deliveryRows,
   listenerOrderKey,
@@ -91,6 +92,12 @@ describe("deliveryRows", () => {
 });
 
 describe("the claim and the table", () => {
+  it("the key index covers the per-key probe over the undelivered rows", () => {
+    const cols = new Set(DELIVERY_COLUMNS.map((c) => c.name));
+    for (const c of DELIVERY_KEY_INDEX.columns) expect(cols.has(c), c).toBe(true);
+    expect(DELIVERY_KEY_INDEX.predicate).toBe("dispatched_at IS NULL");
+  });
+
   it("every delivery column is nullable or defaulted (ruling 655)", () => {
     for (const c of DELIVERY_COLUMNS)
       expect(c.nullable || c.type === "bigserial", c.name).toBe(true);
