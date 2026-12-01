@@ -22,6 +22,11 @@ import type { Platform } from "../ir/types/loom-ir.js";
 import type { BuiltinPackFamily, PackFormat } from "../util/builtin-formats.js";
 import { type FrontendAxes, requireFrontendAxes } from "../util/frontend-axes.js";
 
+// A design pack's facts sit beside its identity (`src/util/builtin-formats.ts`),
+// where the pack loader can read them too; re-exported so every target fact
+// has one home to import from.
+export { PACK_FAMILY_FACTS, type PackFamilyFacts } from "../util/builtin-formats.js";
+
 /** The credential a frontend's realtime subscription carries once its gate
  *  says it carries one. */
 export type RealtimeCredentialShape = "session-cookie" | "cookie-web-bearer-native";
@@ -69,6 +74,12 @@ export interface TargetFacts {
    *  checks that are about those skip it; the checks about the api surface
    *  and routing treat it as a backend. */
   readonly servesContractOnly?: boolean;
+  /** Frozen: the target takes no new rendering and no bug fixes.  Its emitter
+   *  changes only by a byte-identical refactor, by a shared change that flows
+   *  into it mechanically and passes its existing wire-golden leg, or by an
+   *  honest refusal.  The live targets are the reference pair (`docs/
+   *  agent-runbook.md` → "Frozen targets"). */
+  readonly frozen: boolean;
 }
 
 /** One ui framework's facts. */
@@ -90,9 +101,12 @@ export interface FrameworkFacts {
   /** Where the framework keeps page state, where its handlers sit, and the
    *  data access that follows (`src/util/frontend-axes.ts`). */
   readonly axes: FrontendAxes;
+  /** Frozen, as {@link TargetFacts.frozen}: a ui on this framework is rendered
+   *  by a frozen generator whatever platform hosts it. */
+  readonly frozen: boolean;
 }
 
-const NO_UI_BACKEND: TargetFacts = {
+const NO_UI_BACKEND: Omit<TargetFacts, "frozen"> = {
   rendersUiOnlyWhenBound: false,
   fullstack: false,
   servesRealtime: true,
@@ -107,6 +121,7 @@ const SPA_HOST_BACKEND: TargetFacts = {
   fullstack: false,
   servesRealtime: true,
   sharedTableInheritance: true,
+  frozen: true,
 };
 
 const frontend = (defaultUiFramework: string, rest: Partial<TargetFacts> = {}): TargetFacts => ({
@@ -117,15 +132,17 @@ const frontend = (defaultUiFramework: string, rest: Partial<TargetFacts> = {}): 
   servesRealtime: false,
   realtimeCredential: "session-cookie",
   sharedTableInheritance: false,
+  frozen: true,
   ...rest,
 });
 
-const REACT_FACTS = frontend("react");
+const REACT_FACTS = frontend("react", { frozen: false });
 
 /** Every platform's facts. */
 export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
-  node: NO_UI_BACKEND,
-  python: NO_UI_BACKEND,
+  // The reference backend.
+  node: { ...NO_UI_BACKEND, frozen: false },
+  python: { ...NO_UI_BACKEND, frozen: true },
   dotnet: SPA_HOST_BACKEND,
   java: SPA_HOST_BACKEND,
   elixir: {
@@ -140,9 +157,11 @@ export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
     // The app warms the issuer's JWKS before its Endpoint starts, so boot
     // waits on the IdP's own boot and realm import.
     oidcStartGraceSeconds: 60,
+    frozen: true,
   },
   // The static-bundle host: what it renders is its bound ui's framework;
-  // a ui that states none renders React.
+  // a ui that states none renders React.  Live, because it hosts the
+  // reference ui; a frozen framework it hosts is frozen by its own fact.
   web: REACT_FACTS,
   // Feliz renders F# procedurally; its `design:` selects a daisyUI theme.
   feliz: frontend("feliz", { selfRenderedUiFormat: "feliz" }),
@@ -161,6 +180,7 @@ export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
     servesRealtime: false,
     sharedTableInheritance: false,
     gathersWebDeployables: true,
+    frozen: false,
   },
   // Serves the api surface with no domain logic and no database.
   mock: {
@@ -169,6 +189,7 @@ export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
     servesRealtime: false,
     sharedTableInheritance: false,
     servesContractOnly: true,
+    frozen: false,
   },
 };
 
@@ -180,6 +201,7 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
     staticBundlePack: "mantine",
     designSlot: "pack",
     axes: requireFrontendAxes("react"),
+    frozen: false,
   },
   svelte: {
     webDefaultPort: 3002,
@@ -187,6 +209,7 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
     staticBundlePack: "shadcnSvelte",
     designSlot: "pack",
     axes: requireFrontendAxes("svelte"),
+    frozen: true,
   },
   vue: {
     webDefaultPort: 3003,
@@ -194,6 +217,7 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
     staticBundlePack: "vuetify",
     designSlot: "pack",
     axes: requireFrontendAxes("vue"),
+    frozen: true,
   },
   angular: {
     webDefaultPort: 3004,
@@ -202,21 +226,25 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
     designSlot: "pack",
     handBuiltFormSentences: "rows",
     axes: requireFrontendAxes("angular"),
+    frozen: true,
   },
   phoenixLiveView: {
     packFormat: "heex",
     designSlot: "pack",
     axes: requireFrontendAxes("phoenixLiveView"),
+    frozen: true,
   },
   feliz: {
     designSlot: "daisyui-theme",
     handBuiltFormSentences: "rows",
     axes: requireFrontendAxes("feliz"),
+    frozen: true,
   },
   flutter: {
     designSlot: "inert",
     handBuiltFormSentences: "rowsAndGuards",
     axes: requireFrontendAxes("flutter"),
+    frozen: true,
   },
 };
 
