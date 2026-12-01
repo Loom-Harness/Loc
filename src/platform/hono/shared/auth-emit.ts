@@ -980,13 +980,17 @@ const ISSUER = ${issuerExpr};${audienceConst}
 ${
   bootRequired.length > 0
     ? `
-// The model binds these settings to env(…), so there is no fallback: refuse to
-// boot without them rather than answer every request with a 401.
+// The model binds these settings to env(…), so there is no fallback: boot
+// refuses to register the verifier without them rather than answer every
+// request with a 401.  The check runs in \`registerOidcVerifier\`, never at
+// import, so loading this module (to read the served document) needs no env.
 const REQUIRED_AUTH_ENV: readonly (readonly [string, readonly string[]])[] = ${JSON.stringify(bootRequired.map((r) => [r.setting, r.vars]))};
-for (const [setting, vars] of REQUIRED_AUTH_ENV) {
-  if (!vars.some((v) => process.env[v])) {
-    baseLogger.error({ event: "config_missing", setting, vars: vars.join(", ") });
-    process.exit(1);
+function assertAuthEnv(): void {
+  for (const [setting, vars] of REQUIRED_AUTH_ENV) {
+    if (!vars.some((v) => process.env[v])) {
+      baseLogger.error({ event: "config_missing", setting, vars: vars.join(", ") });
+      process.exit(1);
+    }
   }
 }
 `
@@ -1109,7 +1113,7 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
 
 /** Register the generated verifier.  Called from index.ts at boot,
  *  BEFORE \`serve(...)\`.  Override by registering your own afterwards. */
-export function registerOidcVerifier(): void {
+export function registerOidcVerifier(): void {${bootRequired.length > 0 ? "\n  assertAuthEnv();" : ""}
   registerUserVerifier(oidcVerifier);
 }
 `;

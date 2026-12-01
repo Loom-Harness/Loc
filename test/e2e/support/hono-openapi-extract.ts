@@ -3,7 +3,7 @@
 // in-process, `createApp` is called with no database, and the served
 // `/openapi.json` is read back.  The result is the document a client sees.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -24,11 +24,11 @@ const res = await app.request("/openapi.json");
 writeFileSync("openapi-out.json", await res.text());
 `;
 
-/** Generate `source`, install its `api` deployable, and return its served document. */
-export async function extractHonoOpenApi(
+/** Generate `source`, install its `api` deployable and run `use` in its directory. */
+export async function withHonoProject<T>(
   source: string,
-  env: Record<string, string> = {},
-): Promise<{ doc: OpenApiDoc; text: string }> {
+  use: (dir: string) => T | Promise<T>,
+): Promise<T> {
   const root = mkdtempSync(join(tmpdir(), "loom-hono-openapi-"));
   try {
     const files = await generateSystemFiles(source);
@@ -40,17 +40,56 @@ export async function extractHonoOpenApi(
     }
     writeFileSync(join(root, "probe.mts"), PROBE);
     installGeneratedProject(root, { timeout: 300_000 });
-    execFileSync("npx", ["tsx", "probe.mts"], {
-      cwd: root,
-      stdio: "pipe",
-      timeout: 120_000,
-      env: { ...process.env, ...env },
-    });
-    const text = readFileSync(join(root, "openapi-out.json"), "utf8");
-    return { doc: JSON.parse(text) as OpenApiDoc, text };
+    return await use(root);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+/** The environment a probe runs in: the host's, minus the OIDC variables. */
+function cleanEnv(env: Record<string, string>): NodeJS.ProcessEnv {
+  const base = { ...process.env };
+  for (const k of Object.keys(base)) if (k.startsWith("OIDC_")) delete base[k];
+  return { ...base, ...env };
+}
+
+/** Read the document a project's `createApp({})` serves, with no env but `env`. */
+export function readServedDocument(
+  dir: string,
+  env: Record<string, string> = {},
+): { doc: OpenApiDoc; text: string } {
+  execFileSync("npx", ["tsx", "probe.mts"], {
+    cwd: dir,
+    stdio: "pipe",
+    timeout: 120_000,
+    env: cleanEnv(env),
+  });
+  const text = readFileSync(join(dir, "openapi-out.json"), "utf8");
+  return { doc: JSON.parse(text) as OpenApiDoc, text };
+}
+
+/** Run a `.mts` script in the project; return its exit status and output. */
+export function runScript(
+  dir: string,
+  code: string,
+  env: Record<string, string> = {},
+): { status: number; output: string } {
+  writeFileSync(join(dir, "script.mts"), code);
+  const r = spawnSync("npx", ["tsx", "script.mts"], {
+    cwd: dir,
+    encoding: "utf8",
+    timeout: 120_000,
+    env: cleanEnv(env),
+  });
+  return { status: r.status ?? -1, output: `${r.stdout}${r.stderr}` };
+}
+
+/** Generate `source`, install it, and return its served document. */
+export function extractHonoOpenApi(
+  source: string,
+  env: Record<string, string> = {},
+): Promise<{ doc: OpenApiDoc; text: string }> {
+  return withHonoProject(source, (dir) => readServedDocument(dir, env));
 }
 
 /** Every `nullable` keyword in a document (3.0 spelling; absent from 3.1). */
@@ -63,3 +102,35 @@ export function nullableKeywordPaths(node: unknown, at = "#"): string[] {
       : nullableKeywordPaths(v, `${at}/${k}`),
   );
 }
+
+/** A model with OIDC sign-in, a `requires` gate and `auth: required`. */
+export const OIDC_SYSTEM = `
+system Helpdesk {
+  user { id: string role: string email: string permissions: string[] }
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+    }
+    sessions: cookie
+    claims: { role: "realm_access.roles" }
+  }
+  subdomain S {
+    context C {
+      aggregate Ticket with crudish {
+        subject: string
+        operation close() {
+          requires currentUser.role == "agent"
+        }
+      }
+      repository Tickets for Ticket { }
+    }
+  }
+  api SApi from S
+  storage loomDb { type: postgres }
+  resource cState { for: C, kind: state, use: loomDb }
+  deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }
+}
+`;

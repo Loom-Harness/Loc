@@ -2424,7 +2424,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const seedCall = runSeedsAtBoot
     ? `\n// Apply first-boot seed data after migrations (database-seeding.md).\n// Ship-once per dataset via the ${RUNTIME_TABLES.seed} marker; idempotent across boots.\nawait ${T.runSeeds}(db);\n`
     : "";
-  // createApp() calls assertUserVerifierRegistered() when auth is required.
+  // Boot asserts a verifier is registered (below) when auth is required.
   // With an `auth { oidc }` block (D-AUTH-OIDC) we register the generated
   // OIDC verifier — unless the host asks for the dev stub (the playground,
   // which reaches no IdP); otherwise we register a permissive dev stub so the
@@ -2618,7 +2618,13 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
     stopLines.length === 0
       ? "  async stop() {},\n"
       : `  async stop() {\n${stopLines.map((l) => `    ${l}\n`).join("")}  },\n`;
-  const preamble = `${seedCall}${authStubCall}${orgRegistryRegistration}`.replace(/^\n/, "");
+  // The verifier assertion belongs to the boot path, not the app factory:
+  // `createApp` stays constructible with no verifier (document extraction), and
+  // a server that boots without one still fails here, before it serves.
+  const authAssert = userShape
+    ? `${T.assertUserVerifierRegistered}();\n${renderHonoBaseLogCall("authEnabled", "required: true")}\n`
+    : "";
+  const preamble = `${seedCall}${authStubCall}${authAssert}${orgRegistryRegistration}`.replace(/^\n/, "");
   const purge = inboxPurge ? `const stopInboxPurge = ${T.startInboxPurge}(db);\n` : "";
   const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
