@@ -32,3 +32,19 @@ export function writeCaseSource(srcPath, source, locales) {
   writeFileSync(srcPath, source);
   copyLocales(locales, dirname(srcPath));
 }
+
+/** The hand-written extern implementation tree a corpus fixture ships for one
+ *  backend — `hatches/<id>/<backend>/` beside the corpus — or `undefined`.
+ *  Its files sit at the paths `ddd scaffold` would write them under the
+ *  output dir, so copying them in first makes `scaffold` skip them and
+ *  `generate` wire them, exactly as a user's filled-in file. */
+export function hatchesBeside(dddPath, id, backend) {
+  const dir = join(dirname(dddPath), "hatches", id, backend);
+  return existsSync(dir) ? dir : undefined;
+}
+
+/** Copy a case's hatch tree into the generation output dir. */
+export function copyHatches(hatches, genDir) {
+  if (!hatches) return;
+  cpSync(hatches, genDir, { recursive: true });
+}
