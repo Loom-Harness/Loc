@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withoutNodeAuthDeclarations } from "../_helpers/openapi-auth-waiver.js";
 import {
   collectOps,
   diffSpecs,
@@ -440,7 +441,11 @@ describe.skipIf(!RUN)("e2e: docker compose smoke", () => {
         expect(diff.responseBodyDiffs, `response-body schema drift (${pair})`).toEqual([]);
         expect(diff.operationIdDiffs, `operationId drift (${pair})`).toEqual([]);
         expect(diff.enumValueDiffs, `enum value-set drift (${pair})`).toEqual([]);
-        expect(diff.errorResponseDiffs, `error-response drift (${pair})`).toEqual([]);
+        // Node declares auth the others do not yet: dated waiver, #6790.
+        expect(
+          withoutNodeAuthDeclarations(diff.errorResponseDiffs, refName),
+          `error-response drift (${pair})`,
+        ).toEqual([]);
         expect(diff.successStatusDiffs, `success-status drift (${pair})`).toEqual([]);
         expect(diff.unionDiffs, `union drift (${pair})`).toEqual([]);
       }
