@@ -1,0 +1,69 @@
+system Ops {
+  user { id: string  tenantId: string  permissions: string[] }
+  tenancy by user.tenantId of Organization
+  subdomain Sales {
+    permissions { opsRead, opsRetry }
+    context Orders {
+      aggregate Order audited with tenantOwned {
+        customerId: string
+        status: string = "Draft"
+        create(customerId: string) { }
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id, at: now() }
+        }
+      }
+      repository Orders for Order { }
+      event OrderPlaced { order: Order id, at: datetime }
+      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
+      queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
+        let h = Orders.history(orderId)
+        return h
+      }
+      
+    }
+    context Accounts {
+      aggregate Organization with crudish { name: string }
+    }
+  }
+  api SalesApi from Sales {
+    route GET "/orders/{orderId}/trail" -> Orders.OrderTrail
+//ROUTE
+  }
+  storage pg { type: postgres }
+  storage bus { type: kafka }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource accountsState { for: Accounts, kind: state, use: pg }
+  channelSource lifecycleBus { for: Lifecycle, use: bus }
+  ui Web {
+    api C: SalesApi
+    page DeadLetters {
+      route: "/ops/dead-letters"
+      body: QueryView {
+        of: C.DeadLetter.all,
+        data: rows => Table { rows: rows,
+          Column { "Type", d => d.type },
+          Column { "Error", d => d.error }
+        }
+      }
+    }
+    page Trail {
+      route: "/orders/:id/trail"
+      body: QueryView {
+        of: Order.history(id),
+        data: entries => Timeline { of: entries }
+      }
+    }
+  }
+  deployable d {
+    platform: node
+    contexts: [Orders, Accounts]
+    dataSources: [ordersState, accountsState]
+    channels: [lifecycleBus]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+  deployable web { platform: web  targets: d  ui: Web { C: d }  design: shadcn  port: 4001 }
+}

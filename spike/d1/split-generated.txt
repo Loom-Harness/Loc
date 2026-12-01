@@ -1,0 +1,18 @@
+48:      DATABASE_URL: "postgres://postgres:postgres@db:5432/second"
+69:      DATABASE_URL: "postgres://postgres:postgres@db:5432/primary"
+d:
+CREATE TABLE "audit_records" 
+CREATE TABLE "billing"."collects" 
+CREATE TABLE "billing"."invoices" 
+CREATE TABLE "accounts"."organizations" 
+d2:
+CREATE TABLE "audit_records" 
+CREATE TABLE "billing"."collects" 
+CREATE TABLE "billing"."invoices" 
+CREATE TABLE "accounts"."organizations" 
+20d19
+< ./db/repositories/organization-repository.ts
+26d24
+< ./domain/organization.ts
+32d29
+< ./http/organization.routes.ts
