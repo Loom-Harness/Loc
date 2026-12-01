@@ -661,6 +661,37 @@ system S {
 }`,
   // An api with no `from`, no `with` macro and no `route` serves nothing.
   "loom.api-no-surface": systemScope("  api Floating"),
+  // A `httpStatus` line on a sent command record may only declare 201.
+  "loom.api-status-command-code": `
+system S {
+  subdomain M { context C {
+    aggregate P with crudish { name: string }
+    repository Ps for P
+    command Rename { id: P id  name: string }
+    commandHandler RenameHandler(cmd: Rename) { let p = Ps.get(cmd.id) }
+  } }
+  api A from M {
+    httpStatus Rename -> 202
+    route POST "/ps/{id}/rename" send C.Rename
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+}`,
+  // A `httpStatus` line naming neither an error nor a sent command record.
+  "loom.api-status-unknown": `
+system S {
+  subdomain M { context C {
+    aggregate P with crudish { name: string }
+    repository Ps for P
+  } }
+  api A from M {
+    httpStatus Nothing -> 418
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+}`,
   "loom.api-unknown-subdomain": systemScope("  api Ghost from Nowhere"),
   // A second api the base's only backend never lists in `serves:` (#29).
   "loom.api-unserved": topology("api OrphanApi from D"),

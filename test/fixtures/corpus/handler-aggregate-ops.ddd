@@ -104,7 +104,7 @@ system HandlerAggregateOps {
     // DERIVED getById, so a handler that dropped the body, mis-bound the VO or
     // forgot to save answers the old values.
     let d1 = api.ordering.discount(o, { amount: 15, currency: "EUR" }, "loyalty")
-    expect(d1).toBe(o.id)
+    expect(api.orders.getById(d1).id).toBe(o.id)
     let afterDiscount = api.orders.getById(o)
     expect(afterDiscount.discount).toBe(15)
     expect(afterDiscount.discountReason).toBe("loyalty")
@@ -113,7 +113,8 @@ system HandlerAggregateOps {
     expect(api.orders.getById(o).discount).toBe(20)
 
     // load → mutate → save → return id, observed through the other handler.
-    expect(api.ordering.cancel(o)).toBe(o.id)
+    let cancelled = api.ordering.cancel(o)
+    expect(api.orders.getById(cancelled).id).toBe(o.id)
     expect(api.ordering.status(o)).toBe("cancelled")
     expect(api.orders.getById(o).status).toBe("cancelled")
 

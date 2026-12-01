@@ -1,0 +1,12 @@
+{
+  "title": "a route whose handler returns `X id` answers `{ id }` at 200 unless its api declares `httpStatus <Record> -> 201`",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "the `{ id }` body follows the result type on every route of every backend."
+}

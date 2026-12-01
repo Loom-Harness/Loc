@@ -45,8 +45,10 @@ import {
   reposNeeded,
 } from "../../ir/plan/index.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
+import { routeSuccess } from "../../ir/plan/route-success.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
+  ApiIR,
   CommandHandlerIR,
   EnrichedBoundedContextIR,
   ExprIR,
@@ -1191,7 +1193,7 @@ const HTTP_ATTR: Record<string, string> = {
  *  derived controller yields it (`_api/explicit-route-mount.ts`), so
  *  `AmbiguousMatchException` cannot fire. */
 export function emitExplicitRouteController(
-  apiName: string,
+  api: Pick<ApiIR, "name" | "routeStatuses">,
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
   ns: string,
@@ -1298,6 +1300,7 @@ export function emitExplicitRouteController(
       ctx,
     );
     let sendBlock: string;
+    const ok = routeSuccess(api, r, h);
     // The success response the action DECLARES: a single entity return names its
     // `<Agg>Response` schema (the same `[ProducesResponseType]` the derived read
     // actions carry), any other return an untyped 200, and a void handler 204.
@@ -1322,6 +1325,17 @@ export function emitExplicitRouteController(
       sendBlock =
         `        var result = await _mediator.Send(new ${rec}(${ctorArgs}));\n` +
         entryControllerAnswer(er, retType, ctx, ns, "result", "        ").join("\n");
+    } else if (retType && ok.body === "id-object") {
+      // A result of type `X id` answers `{ "id": … }` through the same
+      // `Create<Agg>Response` the derived create declares, at the route's
+      // declared status; the mediator still answers the bare id to its other
+      // callers.
+      const aggregate = ok.idOf!;
+      nsUsings.add(`${ns}.Application.${plural(aggregate)}.Responses`);
+      successDecl = `    [ProducesResponseType(typeof(Create${aggregate}Response), ${ok.status})]`;
+      sendBlock =
+        `        var ${RESULT_LOCAL} = await _mediator.Send(new ${rec}(${ctorArgs}));\n` +
+        `        return StatusCode(${ok.status}, new Create${aggregate}Response(${RESULT_LOCAL}.Value));`;
     } else if (retType) {
       // An aggregate/entity return is projected to its wire-shape `<Agg>Response`
       // — the same projection the auto-derived read endpoints use — so the route
@@ -1391,7 +1405,7 @@ export function emitExplicitRouteController(
   if (DOMAIN_COMMON_TYPE_REF.test(`${actions.join("\n")}\n${bodyRecords.join("\n")}`))
     nsUsings.add(`${ns}.Domain.Common`);
   const usings = sortedCsUsings(nsUsings);
-  const className = `${apiName}RoutesController`;
+  const className = `${api.name}RoutesController`;
   const bodyBlock = bodyRecords.length > 0 ? `${bodyRecords.join("\n")}\n\n` : "";
   out.set(
     `Api/${className}.cs`,

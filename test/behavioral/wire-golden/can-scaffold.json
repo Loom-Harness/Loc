@@ -6,8 +6,10 @@
       "seq": 0,
       "method": "POST",
       "path": "/api/tickets",
-      "status": 200,
-      "body": "<uuid>"
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
     },
     {
       "seq": 1,

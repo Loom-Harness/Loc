@@ -48,8 +48,10 @@ import {
 } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
+import { routeSuccess } from "../../ir/plan/route-success.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
+  ApiIR,
   CommandHandlerIR,
   EnrichedBoundedContextIR,
   ParamIR,
@@ -1223,6 +1225,7 @@ function projectReturn(
  *  return names its `<Agg>Response`, an entity collection an array of it, an
  *  expected-failure union (`T or E`) its split, and a void command 204. */
 function explicitRouteDoc(
+  api: Pick<ApiIR, "routeStatuses">,
   r: RouteIR,
   h: Handler,
   ctx: EnrichedBoundedContextIR,
@@ -1244,6 +1247,17 @@ function explicitRouteDoc(
     });
   }
   if (!retType) return javaRouteDocAnnotations(basePkg, { success: { status: 204 }, errors });
+  const ok = routeSuccess(api, r, h);
+  const created = ok.body === "id-object" ? { status: ok.status, aggregate: ok.idOf! } : undefined;
+  if (created) {
+    return javaRouteDocAnnotations(basePkg, {
+      success: {
+        status: created.status,
+        schemaClass: `${responsePkgOf(created.aggregate)}.Create${created.aggregate}Response`,
+      },
+      errors,
+    });
+  }
   const success: JavaRouteDoc["success"] = { status: 200 };
   if (!h.extern) {
     const info = wireTypeInfo(retType, "response");
@@ -1271,7 +1285,7 @@ function explicitRouteDoc(
  *  the auto-derived surface is this controller's alone: the derived controller
  *  yields it, so Spring never sees two handlers on one mapping. */
 export function emitExplicitRouteController(
-  apiName: string,
+  api: Pick<ApiIR, "name" | "routeStatuses">,
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
   basePkg: string,
@@ -1452,6 +1466,14 @@ export function emitExplicitRouteController(
     // Every other type (int, bool, BigDecimal, a response DTO) already routes to
     // Jackson, which is why only this arm needs it.
     if (isBareString) usesJsonString = true;
+    // A result of type `X id` answers `{ "id": … }` at the route's status
+    // through the aggregate's `Create<Agg>Response`; the inner handler bean
+    // still returns the bare id.
+    const ok = routeSuccess(api, r, h);
+    const created =
+      ok.body === "id-object" ? { status: ok.status, aggregate: ok.idOf! } : undefined;
+    const createdResponse = created ? `Create${created.aggregate}Response` : "";
+    if (created) responsePkgs.add(responsePkgOf(created.aggregate));
     // A `T?` entity return answers its miss as the find-absence 404.
     const absentIs404 = routedAbsenceAnswers404(h, ctx);
     if (absentIs404) usesNotFound = true;
@@ -1478,18 +1500,23 @@ export function emitExplicitRouteController(
                 `        return ResponseEntity.ok().contentType(${javaRef("org.springframework.http", "MediaType")}.APPLICATION_JSON)`,
                 `            .body(JSON.writeValueAsString(${projectReturn(retType, ctx, responsePkgOf, responsePkgs)}));`,
               ]
-            : [
-                `        var result = ${field}.${handle}(${callArgs});`,
-                ...absentGuard,
-                `        return ResponseEntity.ok(${projectReturn(retType, ctx, responsePkgOf, responsePkgs)});`,
-              ]
+            : created
+              ? [
+                  `        var result = ${field}.${handle}(${callArgs});`,
+                  `        return ResponseEntity.status(${created.status}).body(new ${createdResponse}(${domainToWire(retType, "result")}));`,
+                ]
+              : [
+                  `        var result = ${field}.${handle}(${callArgs});`,
+                  ...absentGuard,
+                  `        return ResponseEntity.ok(${projectReturn(retType, ctx, responsePkgOf, responsePkgs)});`,
+                ]
           : [
               `        ${field}.${handle}(${callArgs});`,
               `        return ResponseEntity.noContent().build();`,
             ];
     actions.push(
       `    @${annot}("${explicitRoutePath(r)}")`,
-      ...explicitRouteDoc(r, h, ctx, retType, basePkg, appPkg, responsePkgOf),
+      ...explicitRouteDoc(api, r, h, ctx, retType, basePkg, appPkg, responsePkgOf),
       `    public ResponseEntity<?> ${DOMAIN_NAMES.java.stem(h.name)}(${actionParams}) {`,
       ...callLines,
       `    }`,
@@ -1499,7 +1526,7 @@ export function emitExplicitRouteController(
   if (injected.size === 0) return null;
   while (actions[actions.length - 1] === "") actions.pop();
 
-  const className = `${apiName}RoutesController`;
+  const className = `${api.name}RoutesController`;
   const fields = [...injected].map(([type, field]) => `    private final ${type} ${field};`);
   const ctorParams = [...injected].map(([type, field]) => `${type} ${field}`).join(", ");
   const ctorAssigns = [...injected].map(([, field]) => `        this.${field} = ${field};`);

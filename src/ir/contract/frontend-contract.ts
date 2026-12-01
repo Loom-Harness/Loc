@@ -363,6 +363,7 @@ const apiRule = record<ApiIR>("ApiIR", {
   sourceModule: keep,
   urlStyle: keep,
   errorStatuses: (v) => ({ ...(v as Record<string, number>) }),
+  routeStatuses: drop,
   routes: list(
     record<RouteIR>("RouteIR", {
       method: keep,

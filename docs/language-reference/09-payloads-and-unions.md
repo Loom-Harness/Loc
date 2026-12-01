@@ -258,6 +258,8 @@ api A from D {
 
 The grammar fixes the clause order inside `api { … }` — `urlStyle`, then every `httpStatus`, then every `route`. A `httpStatus` line written *after* a `route` is a parse error ("Expecting token of type '}' but found `httpStatus`").
 
+A route answers `200` (`204` without a result body) unless its api declares `httpStatus <CommandRecord> -> 201` for the command record the route `send`s; `201` is the only code a command record may declare (`loom.api-status-command-code`), and a name that is neither an error this api can return nor a sent command record is `loom.api-status-unknown`. The body follows the handler's result type, not the status: a result of type `X id` answers the object `{ "id": … }` on every route, at 200 or 201. `scaffoldApi` writes the `201` line for each create it routes.
+
 For the `reserve(): string or OutOfStock` above, the error variant becomes a `409` ProblemDetails carrying `sku` as an extension — identical on every backend:
 
 ::: tabs backend

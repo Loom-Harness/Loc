@@ -583,7 +583,7 @@ function emitProjectFromContexts(
   // each route through Mediator.  Routes to non-hosted contexts are skipped.
   for (const apiName of system.deployable.serves) {
     const api = system.sys.apis.find((a) => a.name === apiName);
-    if (api) emitExplicitRouteController(api.name, api.routes, contexts, ns, out);
+    if (api) emitExplicitRouteController(api, api.routes, contexts, ns, out);
   }
   // DbContext + project shell are emitted once, with all aggregates
   // collected from the union of contexts (`mergedBase`, derived above).

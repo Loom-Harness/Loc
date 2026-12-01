@@ -38,8 +38,10 @@ import {
   resolveRoute as resolveRouteHandler,
   sentHandler,
 } from "../../../ir/plan/route-handler.js";
+import { routeSuccess } from "../../../ir/plan/route-success.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
+  ApiIR,
   CommandHandlerIR,
   EnrichedBoundedContextIR,
   ExprIR,
@@ -913,7 +915,7 @@ function phoenixPath(path: string): string {
 export function emitExplicitRoutesController(
   appName: string,
   appModule: string,
-  apiName: string,
+  api: Pick<ApiIR, "name" | "routeStatuses">,
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
   out: Map<string, string>,
@@ -924,7 +926,7 @@ export function emitExplicitRoutesController(
   if (routes.length === 0) return [];
   const byName = new Map<string, EnrichedBoundedContextIR>(contexts.map((c) => [c.name, c]));
   const webModule = `${appModule}Web`;
-  const controller = `${N.type(apiName)}RoutesController`;
+  const controller = `${N.type(api.name)}RoutesController`;
   // Every explicit route is a DOMAIN route, spliced into `scope "/api"`.  An
   // ordinary one goes `first`, ahead of the derived aggregate routes it may
   // out-specify.  One that takes over a derived slot (the derived surface
@@ -955,6 +957,8 @@ export function emitExplicitRoutesController(
   // detail — see `tagGetByIdMiss`), and when one returns nothing (204).
   let loadsById = false;
   let hasVoid = false;
+  // Set when a routed handler is a creating one (`201 { id }`).
+  let hasIdBody = false;
   // Routed handlers answering an expected failure (`T or E`).
   const entries: { r: EntryResult; ctx: EnrichedBoundedContextIR }[] = [];
   for (const r of routes) {
@@ -1101,7 +1105,14 @@ ${pagingElseArm("ProblemDetails", "    ")}
     const callee = record
       ? `${appModule}.${N.type(ctx.name)}.Dispatch.${elixirDispatchFn(record)}`
       : `${handlerMod}.run`;
-    const call = `${normalizeRouteParams(queryParams)}    ${entry ? "respond_entry" : "respond"}(conn, ${callee}(${runArgs}))`;
+    const ok = routeSuccess(api, r, handler);
+    const idBody = ok.body === "id-object";
+    if (idBody) hasIdBody = true;
+    const responder = entry ? "respond_entry" : "respond";
+    const answer = idBody
+      ? `respond_id(conn, ${callee}(${runArgs}), ${ok.status})`
+      : `${responder}(conn, ${callee}(${runArgs}))`;
+    const call = `${normalizeRouteParams(queryParams)}    ${answer}`;
     actions.push(`  def ${action}(conn, params) do
 ${checkRouteParams(queryParams, ctx, call)}
   end`);
@@ -1138,7 +1149,7 @@ ${checkRouteParams(queryParams, ctx, call)}
   );
 
   out.set(
-    `lib/${appName}_web/controllers/${N.stem(apiName)}_routes_controller.ex`,
+    `lib/${appName}_web/controllers/${N.stem(api.name)}_routes_controller.ex`,
     `# Auto-generated.
 defmodule ${webModule}.${controller} do
   use ${webModule}, :controller
@@ -1146,12 +1157,26 @@ defmodule ${webModule}.${controller} do
 
   @moduledoc """
   HTTP entry points for the explicit \`route ... -> <Ctx>.<Handler>\` bindings
-  of api \`${apiName}\`.
+  of api \`${api.name}\`.
   """
 ${renderRequiredParamsPlug(requiredBodyKeys)}${renderStrictParamsPlug(strictBodyKeys, uses)}
 ${actions.join("\n\n")}
 
-  # Shared result handler.  Each handler's run/1 result flows through here;
+${
+  hasIdBody
+    ? `  # A handler whose result is an aggregate id answers \`{"id": …}\` at the
+  # route's status; its failures take the shared error clauses.
+  def respond_id(conn, {:ok, id}, status) do
+    conn
+    |> put_status(status)
+    |> json(%{id: id})
+  end
+
+  def respond_id(conn, other, _status), do: respond(conn, other)
+
+`
+    : ""
+}  # Shared result handler.  Each handler's run/1 result flows through here;
   # keeping the dispatch in one multi-clause function (rather than a case
   # inlined per action) keeps Elixir 1.18's type checker from narrowing the
   # scrutinee to a single handler's exact result shape and flagging the error
