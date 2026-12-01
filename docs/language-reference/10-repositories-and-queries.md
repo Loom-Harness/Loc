@@ -1118,6 +1118,20 @@ Enum.map(rows, fn record -> %{orderId: record.order_id, attempts: record.attempt
 
 `from` may name an aggregate declared in another context of the subdomain, written with its context (`context Reports { projection Volume { … from Orders.Order as o … } }`). The read applies that aggregate's own read scope — its tenant floor, its capability filters, its TPH discriminator — exactly as a projection declared beside it would, and `ignoring` names the capabilities the aggregate declares there. The per-row arm reads through a find synthesised on the source's repository; node, python and .NET synthesise it only for projections in the aggregate's own context, so on those backends a cross-context per-row read is refused (`loom.projection-cross-context-source-unsupported`). The direct-table arms (whole-table aggregation, `group by`) read the table themselves and work on all five.
 
+A projection reads only its own subdomain. A `from` or `join` naming a context of **another** subdomain is refused (`loom.projection-foreign-source`): other subdomains never join in the database, so the reader folds a local copy from the producer's published events, sends one of its queries, or reads its API. A sibling the projection's deployable does not host is refused too, with the same code: a read across deployables would go through the producer's API, which no target generates. The fix is to host both contexts in one deployable.
+
+```ddd
+subdomain Sales { context Customers { aggregate Customer with crudish { name: string } } }
+subdomain Ops {
+  context Reports {
+    projection Names { n: int  from Customers.Customer as c  select n = count() }
+  }
+}
+```
+```
+error loom.projection-foreign-source: Projection 'Reports.Names' reads 'Customers.Customer', which belongs to subdomain 'Sales', not 'Ops'. A projection reads only the contexts of its own subdomain; other subdomains never join in the database. Fold a local copy from the published events of 'Customers', send one of its queries, or read it through its API.
+```
+
 ### The source has to have columns
 
 The two **direct-table** arms — the whole-table aggregation and the grouped read — name columns on the source aggregate's own table, because the arithmetic happens in SQL. Three source shapes have no such columns, and the read is refused on **every** backend (`loom.projection-columnless-source`): `persistedAs: eventLog` (no state table), `shape: document` (the table is `(id, data, version)`; refused per column named — `count()` alone is fine), and a TPC abstract base (no table of its own). The way out is a different *read* — the per-row arm, or a folded projection.

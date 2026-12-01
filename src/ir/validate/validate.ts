@@ -46,6 +46,7 @@ import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
+import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
 import {
   validatePolicyReadGates,
   validateProjectionGates,
@@ -329,6 +330,7 @@ export function validateLoomModel(
     validateColumnlessProjectionSources(sys, diags);
     validateDocumentAggregationFilters(sys, diags);
     validateCrossContextRepositoryProjections(sys, diags);
+    validateProjectionForeignSources(sys, diags);
     validateDefaultDeny(sys, diags);
     validateAuth(sys, diags);
     validatePermissions(sys, diags);

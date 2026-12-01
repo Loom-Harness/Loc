@@ -3345,6 +3345,16 @@ system NoStart {
     }
   } }
 }`,
+  // A projection joining a context of another subdomain (row 504).
+  "loom.projection-foreign-source": `
+system P {
+  subdomain A { context Customers { aggregate Customer with crudish { name: string } } }
+  subdomain B {
+    context Reports {
+      projection Names { n: int  from Customers.Customer as c  select n = count() }
+    }
+  }
+}`,
   // A fold assigning its own key: the row is created with the routing key.
   "loom.projection-key-assign": `
 system KeyAssign {
