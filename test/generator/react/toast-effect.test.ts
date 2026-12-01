@@ -84,7 +84,7 @@ describe("React `toast()` effect", () => {
       }
     `);
     const comp = files.get("web/src/components/OrderPanel.tsx")!;
-    expect(comp).toContain('.then(() => { toast("Cancelled"); })');
+    expect(comp).toContain('.then(() => { toast("Cancelled"); }, showRefusalToast)');
     expect(comp).toContain('import { toast } from "../lib/toast";');
   });
 

@@ -67,7 +67,7 @@ describe("scaffolded Detail — a soft delete redirects to the list", () => {
     // redirect — pinned as ONE expression so a redirect that lands on some other
     // handler cannot satisfy it.
     expect(src).toContain(
-      'void softDeleteProject.mutateAsync({}).then(() => { navigate("/projects"); })',
+      'void softDeleteProject.mutateAsync({}).then(() => { navigate("/projects"); }, showRefusalToast)',
     );
     // The redirect the pre-change `navigate` resolver produced for any
     // non-page-ref argument.  Its absence is the whole point.

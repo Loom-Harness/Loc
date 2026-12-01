@@ -220,7 +220,9 @@ export function emitDestroyForm(
   // saw them — they shipped untranslated on every frontend.  Now stable
   // `chrome.*` keys with the entity name as an ICU hole.
   const confirmMsg = localizedPageChromeValue(ctx, sentenceChromeName("deleteConfirm", agg.name));
-  const onClick = `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }); }`;
+  // A refused delete leaves the page as it was and shows the refusal in a toast.
+  addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+  const onClick = `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }, showRefusalToast); }`;
   const testidNamespace = stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-destroy`;
   ctx.collectedTestids.add(testidNamespace);
   return renderPrimitive(ctx, "primitive-button", {

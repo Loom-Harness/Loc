@@ -44,6 +44,7 @@ import { pageNamesOfContract } from "../_frontend/page-names.js";
 import { emitPageObjectsForUi } from "../_frontend/page-objects-emit.js";
 import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
 import { renderRealtimeClient } from "../_frontend/realtime.js";
+import { REFUSAL_TOAST_PATH, refusalToastTs } from "../_frontend/refusal-toast.js";
 import { jsxChromeText as shellChromeText } from "../_frontend/shell-chrome.js";
 import { prepareThemeFonts, withFontImports } from "../_frontend/theme-preparer.js";
 import { contractUsesMoney, contractUsesProvenance } from "../_frontend/usage-flags.js";
@@ -438,6 +439,7 @@ export function generateReactFromContract(
   out.set("src/lib/strict-field-map.ts", REACT_LIB_STRICT_FIELD_MAP_TS);
   out.set("src/lib/apply-server-errors.ts", reactLibApplyServerErrorsTs(i18nEnabled));
   out.set("src/lib/form-failure.tsx", REACT_LIB_FORM_FAILURE_TSX);
+  out.set(REFUSAL_TOAST_PATH, refusalToastTs("./apply-server-errors"));
   out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled));
   out.set("src/lib/zod-resolver.ts", REACT_LIB_ZOD_RESOLVER_TS);
   // Theme — every generated app gets a tasteful baseline (indigo

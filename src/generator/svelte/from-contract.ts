@@ -55,6 +55,7 @@ import { JSX_NAV_LABELS, withNavLabelTokens } from "../_frontend/nav-labels.js";
 import { pageNamesOfContract } from "../_frontend/page-names.js";
 import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
 import { renderRealtimeClient } from "../_frontend/realtime.js";
+import { REFUSAL_TOAST_PATH, refusalToastTs } from "../_frontend/refusal-toast.js";
 import {
   jsxChromeAttr as shellChromeAttr,
   jsxChromeText as shellChromeText,
@@ -399,6 +400,7 @@ export function generateSvelteFromContract(
   // renders a sortable `Table`; emitted unconditionally (like format.ts).
   out.set("src/lib/table-sort.ts", buildTableSortHelper());
   out.set("src/lib/forms.svelte.ts", svelteLibForms(i18nEnabled));
+  out.set(REFUSAL_TOAST_PATH, refusalToastTs("./forms.svelte"));
   out.set("src/lib/toast.svelte.ts", SVELTE_LIB_TOAST);
   // The page-effect `toast(<msg>)` module, beside the runes store above — a
   // callable the pack chrome does not own, emitted only when a page or

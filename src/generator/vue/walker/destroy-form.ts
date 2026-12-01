@@ -20,7 +20,7 @@ import { giveUp } from "../../_walker/give-up.js";
 import { sentenceChromeName } from "../../_walker/i18n-chrome.js";
 import { localizedPageChromeText, localizedPageChromeValue } from "../../_walker/i18n-emit.js";
 import { emitActionThen } from "../../_walker/primitives/controls.js";
-import { renderPrimitive } from "../../_walker/render-primitive.js";
+import { addImport, renderPrimitive } from "../../_walker/render-primitive.js";
 import { namedArgValue, stringNamed } from "../../_walker/shared/args.js";
 import type { WalkContext } from "../../_walker/walker-core.js";
 export function renderVueDestroyForm(
@@ -83,9 +83,11 @@ export function renderVueDestroyForm(
   const confirmMsg = localizedPageChromeValue(ctx, sentenceChromeName("deleteConfirm", agg.name));
 
   const handlerName = `onDelete${agg.name}`;
+  // A refused delete leaves the page as it was and shows the refusal in a toast.
+  addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
   ctx.hoistedHandlers ??= [];
   ctx.hoistedHandlers.push(
-    `const ${handlerName} = () => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }); };`,
+    `const ${handlerName} = () => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }, showRefusalToast); };`,
   );
 
   const testidNamespace = stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-destroy`;

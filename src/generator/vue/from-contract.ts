@@ -82,6 +82,7 @@ import { pageNamesOfContract } from "../_frontend/page-names.js";
 import { emitPageObjectsForUi } from "../_frontend/page-objects-emit.js";
 import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
 import { renderRealtimeClient } from "../_frontend/realtime.js";
+import { REFUSAL_TOAST_PATH, refusalToastTs } from "../_frontend/refusal-toast.js";
 import {
   vueChromeAttr as shellChromeAttr,
   vueChromeText as shellChromeText,
@@ -656,6 +657,7 @@ export function generateVueFromContract(
   // Interactive-table sort helper (M-T1.1) — imported by a page only when it
   // renders a sortable `Table`; emitted unconditionally (like format.ts).
   out.set("src/lib/table-sort.ts", buildTableSortHelper());
+  out.set(REFUSAL_TOAST_PATH, refusalToastTs("./form"));
   // The vee-validate form runtime (vue/ shared source) — the
   // generated pages' field inputs and v-form handlers bind to it.
   out.set(
