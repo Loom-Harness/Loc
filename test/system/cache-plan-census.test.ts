@@ -11,6 +11,15 @@
 // bound (`IN_MEMORY_CACHE_MAX_ENTRIES`) come from the plan, and a by-id cache
 // emitter that quotes an envelope field name itself is spelling its own shape.
 //
+// Which reads go through the cache is part of the decision too.  The by-id
+// lookups (`cachedByIdRead`, `cachePlanFor`) answer per aggregate, which is
+// right for the derived `GET /{id}` route and the cache module and wrong for a
+// handler route: a handler answers the cached read only when its body is
+// exactly the by-id load it returns, and `cachedHandlerRead` is the one place
+// that matches it.  The lookups are therefore called from the files below and
+// nowhere else, and the reference backend's handler routes read
+// `cachedHandlerRead`.
+//
 // String census over emitter SOURCE (not emitted text): what it guards is an
 // import discipline, which no booted tier can observe.  The cross-backend
 // behaviour it protects is witnessed by `cache-by-id-redis`'s `effects.cache`
@@ -41,6 +50,45 @@ const CACHE_EMITTERS = [
   "src/generator/dotnet/emit/by-id-cache.ts",
   "src/generator/elixir/vanilla/by-id-cache-emit.ts",
 ] as const;
+
+/** The files that may look a cached read up by aggregate: the derived
+ *  `GET /{id}` route and cache-module emitters.  An entry no longer calling a
+ *  lookup fails the census, so the list only shrinks with the code. */
+const BY_AGGREGATE_LOOKUP_READERS = new Set([
+  "src/generator/dotnet/adapters/cqrs-style.ts",
+  "src/generator/dotnet/index.ts",
+  "src/generator/elixir/vanilla/index.ts",
+  "src/generator/java/index.ts",
+  "src/generator/python/index.ts",
+  "src/platform/hono/shared/adapters/layered-style.ts",
+  "src/platform/hono/shared/emit.ts",
+]);
+
+/** The handler-route emitters of the live targets: each reads the handler
+ *  decision. */
+const HANDLER_ROUTE_EMITTERS = ["src/platform/hono/shared/explicit-handlers-builder.ts"] as const;
+
+const BY_AGGREGATE_LOOKUP = /\b(cachedByIdRead|cachePlanFor)\(/;
+
+function lookupOffences(files: readonly { path: string; text: string }[]): string[] {
+  const out: string[] = [];
+  const calling = new Set<string>();
+  for (const { path, text } of files) {
+    const calls = text
+      .split("\n")
+      .some((line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && BY_AGGREGATE_LOOKUP.test(line));
+    if (!calls) continue;
+    calling.add(path);
+    if (!BY_AGGREGATE_LOOKUP_READERS.has(path))
+      out.push(
+        `${path} looks a cached read up by aggregate; a handler route asks cachedHandlerRead`,
+      );
+  }
+  for (const path of BY_AGGREGATE_LOOKUP_READERS)
+    if (!calling.has(path) && files.some((f) => f.path === path))
+      out.push(`${path} is listed as a by-aggregate reader but calls no lookup — drop the entry`);
+  return out;
+}
 
 /** A quoted envelope field name: `"body"`, `'etag'`, or `\"body\"` inside a
  *  string of emitted source. */
@@ -102,6 +150,32 @@ describe("cache plan census", () => {
       'const read = { evictOn: ["save"] };',
     ].map((text, i) => ({ path: `seed${i}.ts`, text }));
     expect(cachePlanOffences(seeded)).toHaveLength(5);
+  });
+
+  it("only the derived-route and cache-module emitters look a cached read up by aggregate", () => {
+    const files = SCANNED.flatMap((d) => tsFiles(join(ROOT, d))).map((p) => ({
+      path: relative(ROOT, p),
+      text: readFileSync(p, "utf8"),
+    }));
+    expectReach("emitter source files", files.length, 500);
+    expect(lookupOffences(files)).toEqual([]);
+  });
+
+  it("the reference backend's handler routes read the handler decision", () => {
+    for (const p of HANDLER_ROUTE_EMITTERS) {
+      expect(readFileSync(join(ROOT, p), "utf8"), p).toMatch(/\bcachedHandlerRead\(/);
+    }
+  });
+
+  it("bites on a handler emitter's by-aggregate lookup and on a stale reader entry", () => {
+    const seeded = [
+      {
+        path: "src/generator/java/explicit-handlers-emit.ts",
+        text: "const c = cachedByIdRead(sys, ctx, load.aggName);",
+      },
+      { path: "src/platform/hono/shared/emit.ts", text: "const x = 1;" },
+    ];
+    expect(lookupOffences(seeded)).toHaveLength(2);
   });
 
   it("every by-id cache emitter spells the entry and the inMemory bound through the plan", () => {
