@@ -6,6 +6,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { defaultsFor } from "../../src/platform/resolve-adapters.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // D-REALIZATION-AXES lowering — an absent axis normalizes to the platform
@@ -19,7 +20,7 @@ async function lowerDeployable(platformClause: string, name = "api") {
   const src = `
     system S {
       subdomain M { context C { } }
-      deployable api { platform: ${platformClause}, contexts: [C], port: 3000 }
+      deployable api { platform: ${platformSource(platformClause)}, contexts: [C], port: 3000 }
     }
   `;
   const doc = await parseHelper(services.Ddd)(src, { validation: false });
@@ -66,7 +67,7 @@ describe("realization axes — lowering defaults", () => {
         subdomain M { context C { } }
         ui W { page Home() { route: "/" body: Heading { "hi" } } }
         deployable api { platform: node, contexts: [C], port: 3000 }
-        deployable web { platform: web, targets: api, ui: W, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: W, port: 3001 }
       }
     `,
       { validation: false },

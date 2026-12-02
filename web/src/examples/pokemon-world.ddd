@@ -265,6 +265,7 @@ system PokemonWorld {
 
     deployable web {
         platform: web
+        design: mantine
         targets: api
         ui: Trainerdex { Roster: api, Combat: api }
         port: 3001

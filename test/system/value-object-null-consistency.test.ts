@@ -69,7 +69,7 @@ system VO {
   deployable d { platform: dotnet contexts: [C] dataSources: [cState] serves: SApi port: 8080 }
   deployable j { platform: java   contexts: [C] dataSources: [cState] serves: SApi port: 8081 }
   deployable y { platform: python contexts: [C] dataSources: [cState] serves: SApi port: 8000 }
-  deployable p { platform: elixir contexts: [C] dataSources: [cState] serves: SApi port: 4000 }
+  deployable p { platform: elixir design: coreComponents contexts: [C] dataSources: [cState] serves: SApi port: 4000 }
 }
 `;
 

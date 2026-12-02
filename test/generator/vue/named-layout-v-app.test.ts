@@ -44,6 +44,7 @@ system Acme {
   }
   deployable webApp {
     platform: web
+    design: vuetify
     targets: api
     ui: WebApp { Sales: api }
     port: 5173

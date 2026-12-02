@@ -29,7 +29,7 @@ ${buttons}
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable p { platform: elixir, contexts: [C], dataSources: [st], serves: A, ui: U, port: 4000 }
+  deployable p { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: U, port: 4000 }
 }`;
 
 async function landing(buttons: string): Promise<string> {

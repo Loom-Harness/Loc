@@ -48,12 +48,14 @@ system Cover {
   resource clmState { for: Claims, kind: state, use: primary }
   deployable policies {
     platform: elixir
+    design: coreComponents
     contexts: [Policies]
     dataSources: [polState]
     port: 4000
   }
   deployable desk {
     platform: elixir
+    design: coreComponents
     contexts: [Claims]
     dataSources: [clmState]
     port: 4001

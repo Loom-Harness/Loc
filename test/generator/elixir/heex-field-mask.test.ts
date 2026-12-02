@@ -29,7 +29,7 @@ system R {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   ui W with scaffold(subdomains: [S]) { api S: A }
-  deployable api { platform: elixir contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ui: W { S: api } }
+  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ui: W { S: api } }
 }`;
 
 const PRED = `@current_user != nil and (Enum.member?(@current_user.permissions, "s.readClinical"))`;

@@ -5,13 +5,14 @@ import { allPlatforms } from "../../src/platform/registry.js";
 import { STATIC_BUNDLE_FRAMEWORKS } from "../../src/platform/surface.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const system = (uiFramework: string, platform = "web"): string => `
   system S {
     subdomain M { context C { aggregate A { x: int } } }
     ui Web { ${uiFramework} }
     deployable api { platform: node, contexts: [C], port: 3000 }
-    deployable web { platform: ${platform}, targets: api, ui: Web }
+    deployable web { platform: ${platform}${designClauseFor(platform === "web" ? uiFramework.replace(/framework:\s*/, "") || "react" : platform)}, targets: api, ui: Web }
   }
 `;
 
@@ -73,7 +74,7 @@ describe("D-WEB-PLATFORM", () => {
         subdomain M { context C { aggregate A { x: int } } }
         ui web { }
         deployable api { platform: node, contexts: [C], port: 3000 }
-        deployable site { platform: web, targets: api, ui: web }
+        deployable site { platform: web design: mantine, targets: api, ui: web }
       }
     `);
     expect(errors).toEqual([]);
@@ -85,7 +86,7 @@ describe("D-WEB-PLATFORM", () => {
         subdomain M { context C { aggregate A { x: int } } }
         ui W { }
         deployable api { platform: node, contexts: [C], port: 3000 }
-        deployable site { platform: web, framework: vue, targets: api, ui: W }
+        deployable site { platform: web design: mantine, framework: vue, targets: api, ui: W }
       }
     `);
     expect(

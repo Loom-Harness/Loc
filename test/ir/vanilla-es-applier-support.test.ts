@@ -16,6 +16,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseRawResult, parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The IR-level error codes.  Every assertion here is a NEGATIVE, so a source
  *  that stopped parsing would pass them all on its recovered remainder — the
@@ -57,7 +58,7 @@ system Shop {
   api OrdersApi from Sales
   storage pg { type: postgres }
   resource orderLog { for: Orders, kind: eventLog, use: pg }
-  deployable api { platform: ${platform}, contexts: [Orders], dataSources: [orderLog], serves: OrdersApi, port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [orderLog], serves: OrdersApi, port: 4000 }
 }`;
 }
 

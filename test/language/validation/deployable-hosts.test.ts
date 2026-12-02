@@ -21,7 +21,7 @@ describe("validator: deployable hosts: clause (D-PHOENIX-SURFACE)", () => {
         subdomain M { context C { aggregate A { x: int } } }
         ui WebApp { framework: react }
         deployable api { platform: node, contexts: [C], port: 3000 }
-        deployable web { platform: web, targets: api, hosts: WebApp, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, hosts: WebApp, port: 3001 }
       }
     `);
     expect(
@@ -49,7 +49,7 @@ describe("validator: deployable hosts: clause (D-PHOENIX-SURFACE)", () => {
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui Admin { framework: phoenixLiveView }
-        deployable app { platform: dotnet, contexts: [C], hosts: Admin, port: 8080 }
+        deployable app { platform: dotnet design: coreComponents, contexts: [C], hosts: Admin, port: 8080 }
       }
     `);
     expect(
@@ -63,7 +63,7 @@ describe("validator: deployable hosts: clause (D-PHOENIX-SURFACE)", () => {
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui WebApp { framework: react }
-        deployable app { platform: dotnet, contexts: [C], hosts: WebApp, port: 8080 }
+        deployable app { platform: dotnet design: mantine, contexts: [C], hosts: WebApp, port: 8080 }
       }
     `);
     expect(
@@ -78,7 +78,7 @@ describe("validator: deployable hosts: clause (D-PHOENIX-SURFACE)", () => {
         subdomain M { context C { aggregate A { x: int } } }
         ui Web { framework: react }
         ui Admin { framework: phoenixLiveView }
-        deployable app { platform: dotnet, contexts: [C], hosts: [Web, Admin], port: 8080 }
+        deployable app { platform: dotnet design: mantine, contexts: [C], hosts: [Web, Admin], port: 8080 }
       }
     `);
     // Web (react) is fine on dotnet; Admin (LiveView) is not.

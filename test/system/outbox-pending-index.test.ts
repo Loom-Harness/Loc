@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // The relay polls `_outbox WHERE dispatched_at IS NULL ... ORDER BY
 // occurred_at`.  Dispatched rows accumulate, so the shared companion-table
@@ -27,7 +28,7 @@ system Acme {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  deployable api { platform: ${platform} contexts: [Orders] dataSources: [ordersState] port: 3000 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] port: 3000 }
 }
 `;
 

@@ -13,6 +13,7 @@
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
 
@@ -36,7 +37,7 @@ system Crm {
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Parties]
     dataSources: [partiesState]
     serves: CrmApi

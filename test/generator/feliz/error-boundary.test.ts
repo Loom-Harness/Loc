@@ -32,7 +32,7 @@ system ErrBoundary {
     page Home { route: "/"  body: Heading { "Home", level: 1 } }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 ${auth ? "auth: required" : ""} }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 ${auth ? "auth: ui" : ""} }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 ${auth ? "auth: ui" : ""} }
 }
 `;
 

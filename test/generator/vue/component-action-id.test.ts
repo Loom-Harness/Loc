@@ -29,7 +29,7 @@ system Shop {
       body: Toolbar { Action { order.confirm } }
     }
   }
-  deployable web { platform: web targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: vuetify targets: api ui: WebApp port: 3001 }
 }
 `;
 

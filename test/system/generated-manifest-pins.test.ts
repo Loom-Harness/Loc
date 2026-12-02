@@ -26,7 +26,7 @@ import { describe, expect, it } from "vitest";
 import { BUILTIN_PACK_LATEST, packFormatForBuiltin } from "../../src/util/builtin-formats.js";
 import { REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { BACKENDS, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
+import { BACKENDS, PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
 
 const EXACT = /^\d+(\.\d+){1,3}([.-][0-9A-Za-z]+)*$/;
 
@@ -212,7 +212,7 @@ function cases(): Case[] {
     for (const b of BACKENDS)
       out.push({
         label: `${ddd} [${b}]`,
-        source: text.replaceAll("__PLATFORM__", PLATFORM_CLAUSE[b]),
+        source: text.replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[b])),
       });
   }
   for (const family of Object.keys(BUILTIN_PACK_LATEST)) {

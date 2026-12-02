@@ -42,5 +42,5 @@ system K8sSmoke {
   deployable dotnetApi  { platform: dotnet contexts: [Inventory] dataSources: [dotnetState]  serves: InventoryApi port: 8080 }
   deployable pythonApi  { platform: python contexts: [Inventory] dataSources: [pythonState]  serves: InventoryApi port: 8000 }
   deployable javaApi    { platform: java   contexts: [Inventory] dataSources: [javaState]    serves: InventoryApi port: 8081 }
-  deployable phoenixApi { platform: elixir contexts: [Inventory] dataSources: [phoenixState] serves: InventoryApi port: 4000 }
+  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Inventory] dataSources: [phoenixState] serves: InventoryApi port: 4000 }
 }

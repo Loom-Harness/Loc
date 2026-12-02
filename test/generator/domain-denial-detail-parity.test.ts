@@ -29,6 +29,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One aggregate with BOTH guard kinds on one operation, so a single emission
  *  carries the `requires` (403) and the `precondition` (422) arm. */
@@ -69,7 +70,7 @@ system Denials {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
@@ -213,7 +214,7 @@ system Denials2 {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
@@ -283,7 +284,7 @@ system Denials3 {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

@@ -204,7 +204,7 @@ system S {
   }
   storage pg { type: postgres }
   resource ordersState { for: C, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [C], dataSources: [ordersState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [ordersState], port: 4000 }
 }
 `;
     fs.writeFileSync(dddPath, withExtern);

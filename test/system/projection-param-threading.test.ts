@@ -24,6 +24,7 @@
 // HTTP surface accepts it and passes it down.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string) => `
   system P {
@@ -48,7 +49,7 @@ const system = (platform: string) => `
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
     deployable api {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [C]
       dataSources: [s]
       serves: PApi

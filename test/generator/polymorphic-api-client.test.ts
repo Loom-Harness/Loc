@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { snake, upperFirst } from "../../src/util/naming.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (caller: string): string => `
 system Poly {
@@ -45,7 +46,7 @@ system Poly {
     platform: node contexts: [Fleet] dataSources: [fleetState] serves: FleetApi port: 4000
   }
   deployable yardSvc {
-    platform: ${caller} contexts: [Yard] dataSources: [yardState, fleet] port: 4001
+    platform: ${platformSource(caller)} contexts: [Yard] dataSources: [yardState, fleet] port: 4001
   }
 }
 `;

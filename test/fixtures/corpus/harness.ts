@@ -7,7 +7,7 @@ import { type LoomDiagnostic, validateLoomModel } from "../../../src/ir/validate
 import { generateSystems, withHatchStubs } from "../../../src/system/index.js";
 import { parseString } from "../../_helpers/parse.js";
 import { overridesBeside, readWithOverrides } from "../../_helpers/source-overrides.js";
-import { type Backend, PLATFORM_CLAUSE } from "./backends.js";
+import { type Backend, PLATFORM_CLAUSE, platformSource } from "./backends.js";
 import { CORPUS } from "./manifest.js";
 
 const CORPUS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -37,7 +37,7 @@ export function corpusSourceFor(
   }
   const clause = persistence
     ? `${PLATFORM_CLAUSE[backend]} { persistence: ${persistence} }`
-    : PLATFORM_CLAUSE[backend];
+    : platformSource(PLATFORM_CLAUSE[backend]);
   // The source-language text beside the corpus (`locales/en/`) travels with the
   // string, so every shared generate helper applies it (`source-overrides.ts`).
   return readWithOverrides(

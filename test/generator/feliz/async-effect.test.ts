@@ -52,7 +52,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
 }`;
 
 async function appFs(): Promise<string> {
@@ -161,7 +161,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
 }`;
 
 async function hardFs(): Promise<string> {

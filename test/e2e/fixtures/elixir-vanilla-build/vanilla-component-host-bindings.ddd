@@ -103,6 +103,7 @@ system ComponentHostBindings {
 
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState, salesBlobs]
     serves: SalesApi

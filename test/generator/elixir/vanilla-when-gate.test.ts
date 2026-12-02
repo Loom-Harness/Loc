@@ -34,7 +34,7 @@ system Shop {
   api ShopApi from Sales
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Orders], dataSources: [ordersState], serves: ShopApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [ordersState], serves: ShopApi, port: 4000 }
 }
 `;
 

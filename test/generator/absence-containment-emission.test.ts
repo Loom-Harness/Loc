@@ -35,6 +35,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const UNIT_SOURCE = (platform: string) => `
 system Probe {
@@ -63,7 +64,7 @@ system Probe {
   resource workState { for: Work, kind: state, use: primary }
 
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Work]
     dataSources: [workState]
     serves: WorkApi

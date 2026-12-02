@@ -46,6 +46,7 @@ system Catalog {
   resource storefrontState { for: Storefront, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Storefront]
     dataSources: [storefrontState]
     serves: StorefrontApi

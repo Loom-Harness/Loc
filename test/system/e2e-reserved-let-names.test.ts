@@ -33,6 +33,7 @@ system KwE2e {
   }
   deployable web {
     platform: web
+    design: mantine
     targets: d
     ui: WebApp { Work: d }
     port: 3000

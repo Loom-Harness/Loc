@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // A component `derived` that reads an id-TYPED member (`item.parent`, whose
 // memberType is the TypeIR `{ kind: "id" }`) is not a route-`id` read.  The
@@ -30,7 +31,7 @@ system S {
     }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: ${platform} targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: ${platform}${designClauseFor(platform)} targets: api1 ui: App { Shop: api1 } port: 3006 }
 }`;
 
 describe("component derived over an id-typed member", () => {

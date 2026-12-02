@@ -53,6 +53,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { PlatformOperations } from "../../src/platform/operations.js";
 import { platformFor } from "../../src/platform/registry.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { declareRunPrecondition } from "./support/run-precondition.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -170,7 +171,7 @@ system Lifecycle {
   timerSource sweep { for: SweepTick, every: 2s }
   api A from Sales
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Orders, Shipping]
     dataSources: [ordersState, shippingState, shippingFiles]
     channels: [lifecycleBus, pingBus]
@@ -661,7 +662,7 @@ system Gate {
   resource st { for: C, kind: state, use: pg }
   api GateApi from M
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [st]
     serves: GateApi

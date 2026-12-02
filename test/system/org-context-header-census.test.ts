@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ORG_CONTEXT_HEADER } from "../../src/util/principal.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The operating-org request header has ONE spelling, `ORG_CONTEXT_HEADER`.
@@ -92,7 +93,9 @@ describe("api clients forward the org switch alongside the credential", () => {
   );
   for (const platform of ["node", "dotnet", "java", "python", "elixir"]) {
     it(platform, async () => {
-      const files = await generateSystemFiles(src.replaceAll("__PLATFORM__", platform));
+      const files = await generateSystemFiles(
+        src.replaceAll("__PLATFORM__", platformSource(platform)),
+      );
       const carriers = [...files].filter(
         ([, c]) => c.includes("x-dev-claims") && c.includes(ORG_CONTEXT_HEADER),
       );

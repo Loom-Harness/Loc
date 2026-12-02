@@ -66,7 +66,7 @@ system Shop {
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp { Sales: api } port: 3000 }
 }
 `;
 
@@ -144,7 +144,7 @@ describe("svelte projection client", () => {
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp { Sales: api } port: 3000 }
 }`;
     expect((await files(plain)).has("src/lib/api/projections.ts")).toBe(false);
   });
@@ -193,9 +193,9 @@ describe("the shared projections module across React, Vue and Svelte", () => {
     // here, THAT is the signal to fork (angular/feliz/flutter) rather than
     // grow this list — see the decision comment at the head of the module.
     const svelte = (await files()).get("src/lib/api/projections.ts")!;
-    const react = (await files(SRC.replace("    framework: svelte\n", "")))!.get(
-      "src/api/projections.ts",
-    )!;
+    const react = (await files(
+      SRC.replace("    framework: svelte\n", "").replace("design: shadcnSvelte", "design: mantine"),
+    ))!.get("src/api/projections.ts")!;
     const undone = svelte
       .replace("@tanstack/svelte-query", "@tanstack/react-query")
       .replace("import { createQuery }", "import { useQuery }")

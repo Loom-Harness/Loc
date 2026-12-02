@@ -16,6 +16,7 @@ import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFilesUnchecked } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 type Layout = "sharedTable" | "ownTable";
 
@@ -42,7 +43,7 @@ system Fleets {
   }
   storage primary { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: primary }
-  deployable api { platform: ${platform} contexts: [Fleet] dataSources: [fleetState] port: 3000 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Fleet] dataSources: [fleetState] port: 3000 }
 }`;
 }
 

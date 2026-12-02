@@ -52,6 +52,7 @@ system Wallet {
 
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Accounts]
     dataSources: [acctLog]
     serves: WalletApi

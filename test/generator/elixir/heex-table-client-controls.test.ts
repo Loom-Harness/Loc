@@ -45,11 +45,11 @@ system Sales {
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
-    platform: elixir, contexts: [C], dataSources: [cState], serves: SalesApi,
+    platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: SalesApi,
     ui: SalesUi, port: 4000
   }
   deployable web {
-    platform: web, targets: phoenixApp, ui: SalesUi, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: SalesUi, port: 3000
   }
 }
 `;
@@ -93,11 +93,11 @@ system Shop {
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
-    platform: elixir, contexts: [C], dataSources: [cState], serves: ShopApi,
+    platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
     ui: ShopUi { ShopApi: phoenixApp }, port: 4000
   }
   deployable web {
-    platform: web, targets: phoenixApp, ui: ShopUi { ShopApi: phoenixApp }, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: ShopUi { ShopApi: phoenixApp }, port: 3000
   }
 }
 `;
@@ -119,7 +119,7 @@ system Depot {
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
-    platform: elixir, contexts: [C], dataSources: [cState], serves: DepotApi,
+    platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DepotApi,
     ui: DepotUi, port: 4000
   }
 }

@@ -40,7 +40,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
 }
 `;
 
@@ -99,7 +99,7 @@ describe("feliz create forms", () => {
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     `);
     // Each cell is encoded through the rule of its own kind…
@@ -224,7 +224,7 @@ describe("feliz create forms", () => {
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     `);
     expect(app).toContain(
@@ -271,7 +271,7 @@ describe("feliz create forms", () => {
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     `);
     // The FK field renders a select over the target list, blank-first, labelled
@@ -329,7 +329,7 @@ describe("feliz create forms", () => {
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     `);
     // The optional fields ARE in the form record + rendered as inputs.
@@ -386,7 +386,7 @@ describe("feliz create forms", () => {
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     `);
     // Required enum → a select of all values, NO blank option, and no inline
@@ -447,7 +447,7 @@ describe("feliz create forms", () => {
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     `);
     // Flat form record — one string field per VO sub-field.
@@ -495,7 +495,7 @@ describe("feliz create forms", () => {
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     `);
     // The array field is a flat STRING in the form record (comma-separated).
@@ -534,7 +534,7 @@ describe("feliz create forms", () => {
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     `);
     expect(app).not.toContain("module Encoders");

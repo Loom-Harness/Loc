@@ -101,10 +101,10 @@ describe("analyzeDeployables lists every frontend", () => {
   resource st { for: Sales, kind: state, use: primary }
   deployable writer { platform: node, contexts: [Sales], dataSources: [st], port: 3000 }
   deployable reader { platform: node, contexts: [Sales], dataSources: [st], port: 3002 }
-  deployable shopWeb { platform: web, targets: reader, ui: ShopApp, port: 3003 }
-  deployable adminWeb { platform: web, targets: writer, ui: WebApp, port: 3001 }
-  deployable kiosk { platform: web, targets: reader, ui: KioskApp, port: 3004 }
-  deployable ops { platform: web, targets: writer, ui: OpsApp, port: 3005 }
+  deployable shopWeb { platform: web design: vuetify, targets: reader, ui: ShopApp, port: 3003 }
+  deployable adminWeb { platform: web design: mantine, targets: writer, ui: WebApp, port: 3001 }
+  deployable kiosk { platform: web design: shadcnSvelte, targets: reader, ui: KioskApp, port: 3004 }
+  deployable ops { platform: web design: angularMaterial, targets: writer, ui: OpsApp, port: 3005 }
 }`;
     const out = analyzeDeployables(await tree(source));
     expect(out.frontends).toEqual([
@@ -160,7 +160,7 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
   resource st { for: Sales, kind: state, use: primary }
   deployable jvApi { platform: java, contexts: [Sales], dataSources: [st], port: 3000 }
   deployable pyApi { platform: python, contexts: [Sales], dataSources: [st], port: 3002 }
-  deployable fzWeb { platform: feliz, targets: jvApi, ui: WebApp, port: 3001 }
+  deployable fzWeb { platform: feliz design: corporate, targets: jvApi, ui: WebApp, port: 3001 }
   deployable flWeb { platform: flutter, targets: pyApi, ui: WebApp, port: 3003 }
 }`;
     const out = analyzeDeployables(await tree(source));

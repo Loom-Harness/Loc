@@ -49,7 +49,7 @@ system Demo {
   resource salesState { for: Sales, kind: state, use: primary }
   api MApi from M
   deployable api { platform: node, contexts: [Sales], serves: MApi, dataSources: [salesState], port: 3000 }
-  deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+  deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 }
 `;
 

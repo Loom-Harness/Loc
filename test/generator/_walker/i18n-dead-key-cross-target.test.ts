@@ -29,6 +29,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const UI = `
     ui Web {
@@ -79,7 +80,7 @@ const spa = (frontend: string): string => {
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: ${selfHosted ? frontend : "web"}, targets: api, ui: Web { Ops: api }, port: 3001 }
+    deployable web { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)}, targets: api, ui: Web { Ops: api }, port: 3001 }
   }
 `;
 };
@@ -90,7 +91,7 @@ const phoenix = `
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable phoenixApp {
-      platform: elixir, contexts: [C], dataSources: [cState], serves: DemoApi,
+      platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
       ui: Web { Ops: phoenixApp }, port: 4000
     }
   }
@@ -250,7 +251,7 @@ describe("a label with no catalog key stays raw", () => {
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: web, targets: api, ui: Web { Ops: api }, port: 3001 }
+    deployable web { platform: web design: mantine, targets: api, ui: Web { Ops: api }, port: 3001 }
   }
 `;
 

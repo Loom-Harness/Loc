@@ -42,6 +42,7 @@ system Acme {
   resource salesState { for: Tickets, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Tickets]
     dataSources: [salesState]
     serves: SalesApi

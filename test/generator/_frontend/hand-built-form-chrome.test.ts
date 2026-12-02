@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SYS = (platform: string, framework: string, literals: boolean) => `
 system Shop {
@@ -41,7 +42,7 @@ system Shop {
     page Blank { route: "/blank" }
   }
   deployable api { platform: node contexts: [Ctx] dataSources: [st, fs] serves: ShopApi port: 3000 }
-  deployable app { platform: ${platform} targets: api ui: App { Shop: api } port: 3006 }
+  deployable app { platform: ${platform}${designClauseFor(framework)} targets: api ui: App { Shop: api } port: 3006 }
 }`;
 
 const find = (files: Map<string, string>, suffix: string): string => {

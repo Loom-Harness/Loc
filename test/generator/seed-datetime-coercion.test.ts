@@ -8,6 +8,7 @@
 // (.NET and Java have the same coercion, pinned in their own seed tests).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string, port: number): string => `
   system S {
@@ -26,7 +27,7 @@ const src = (platform: string, port: number): string => `
     api A from Core
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
-    deployable svc { platform: ${platform}  contexts: [Catalog]  serves: A  dataSources: [catalogState]  port: ${port} }
+    deployable svc { platform: ${platformSource(platform)}  contexts: [Catalog]  serves: A  dataSources: [catalogState]  port: ${port} }
   }
 `;
 

@@ -118,6 +118,7 @@ system VueStoreShowcase {
 
   deployable web {
     platform: web
+    design: vuetify
     targets: api
     ui: WebApp { Sales: api }
     port: 3001

@@ -30,6 +30,7 @@ system DerivedThis {
   resource st { for: Sales, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [st]
     serves: SalesApi

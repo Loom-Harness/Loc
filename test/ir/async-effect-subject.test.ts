@@ -28,6 +28,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.async-effect-subject-unsupported";
 const FELIZ_CODE = "loom.feliz-async-effect-unsupported";
@@ -72,7 +73,7 @@ ${actionBody}
 }
   }
   deployable api { platform: node contexts: [Ordering] dataSources: [orderingState] serves: SalesApi port: 3000 }
-  deployable web { platform: ${platform} targets: api ui: Web { Sales: api } port: ${port} }
+  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: Web { Sales: api } port: ${port} }
 }`;
 
 async function codes(source: string): Promise<string[]> {
@@ -187,7 +188,7 @@ ${actionBody}
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable web { platform: web, targets: api, ui: App { Shop: api }, port: 3006 }
+  deployable web { platform: web design: mantine, targets: api, ui: App { Shop: api }, port: 3006 }
 }`;
 
 const CENSUS_ARMS = `{

@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { mockSystem } from "../_helpers/mock-system.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import {
   extractHonoOpenApi,
   nullableKeywordPaths,
@@ -102,7 +103,7 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
     const ORG_SYSTEM = readFileSync(
       new URL("../fixtures/corpus/org-context.ddd", import.meta.url),
       "utf8",
-    ).replace("__PLATFORM__", "node");
+    ).replace("__PLATFORM__", platformSource("node"));
 
     it("documents the x-org-context header, and its 403, on every operation the gate guards", async () => {
       const { doc } = await extractHonoOpenApi(ORG_SYSTEM);

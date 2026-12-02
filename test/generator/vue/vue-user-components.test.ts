@@ -30,7 +30,7 @@ ${uiBody}
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
-    deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3001 }
   }
 `;
 
@@ -122,7 +122,7 @@ describe("user-defined components — Vue", () => {
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
-        deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3001 }
       }
     `);
     const props = files.get("src/components/_extern/OrderChart.props.ts")!;
@@ -178,7 +178,7 @@ describe("user-defined components — Vue", () => {
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
-        deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3001 }
       }`);
     const comp = files.get("src/components/Panel.vue")!;
     expect(comp).toBeDefined();

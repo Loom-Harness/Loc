@@ -28,6 +28,7 @@ import { describe, expect, it } from "vitest";
 import { buildCreateInput } from "../../src/ir/enrich/wire-projection.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One aggregate covering every reachable `= default` shape plus the bare
  *  `bool` implicit default, so the required set is a strict subset of the
@@ -55,7 +56,7 @@ system DefaultParity {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [st]
     serves: A

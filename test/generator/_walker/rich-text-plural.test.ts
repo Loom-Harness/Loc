@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
 import { validateTranslation } from "../../../src/i18n/icu.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const PLURAL = "{count, plural, one {# order} other {# orders}}";
 const SENTENCE = `You have <b>${PLURAL}</b> waiting`;
@@ -42,7 +43,7 @@ const system = (framework: string, pack: string): string => `
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
-      platform: ${framework === "flutter" ? "flutter" : "web"} ${pack ? `design: "${pack}"` : ""} targets: api
+      platform: ${framework === "flutter" ? "flutter" : "web"} ${pack ? `design: "${pack}"` : designClauseFor(framework === "flutter" ? "flutter" : "web")} targets: api
       ui: WebApp { Shop: api } port: 3005
     }
   }

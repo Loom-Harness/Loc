@@ -19,6 +19,7 @@ import { isCapability, type Model } from "../../../src/language/generated/ast.js
 import { printStructural } from "../../../src/language/print/index.js";
 import { defaultErrorStatus } from "../../../src/util/error-defaults.js";
 import { parseErrorsOf, parseRawResult, parseString } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 /** The owner's motivating capability, verbatim. */
 const CAPABILITY = `capability optimisticallyConcurrent {
@@ -61,7 +62,7 @@ system S {
   }
   storage pg { type: postgres }
   resource sr { for: Sales, kind: state, use: pg }
-  deployable api { platform: ${opts.platform ?? "node"}, contexts: [Sales], dataSources: [sr], port: 3000 }
+  deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Sales], dataSources: [sr], port: 3000 }
 }`;
 
 async function load(opts: Parameters<typeof model>[0] = {}) {

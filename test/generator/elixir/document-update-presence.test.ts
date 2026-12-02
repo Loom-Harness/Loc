@@ -57,6 +57,7 @@ const DOC_SYSTEM = `system DocPresence {
   resource st { for: C, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A

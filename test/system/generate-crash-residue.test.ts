@@ -9,6 +9,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles, lspCodes, parseString } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Every error code a `.ddd` earns from phase ④ (AST) and, when that is clean,
  *  phase ⑦ (IR) — what `ddd parse` reports. */
@@ -24,7 +25,7 @@ const STORAGE = `
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }`;
 const deploy = (platform: string): string =>
-  `deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }`;
+  `deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }`;
 
 /** One emitted file whose path ends with `suffix`. */
 function file(files: Map<string, string>, suffix: string): string {
@@ -413,7 +414,7 @@ system StoreCollide {
     }
   }
   ${STORAGE}
-  deployable phoenixApp { platform: elixir, contexts: [C], dataSources: [st], serves: A, ui: WebApp { Sales: phoenixApp }, port: 4000 }
+  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: WebApp { Sales: phoenixApp }, port: 4000 }
 }`);
     const live = file(files, "cart_page_live.ex");
     expect(live).toContain(`def handle_event("store-cart-clear", _params, socket) do`);
@@ -447,7 +448,7 @@ system MatchAwait {
   resource orderState { for: Orders, kind: state, use: pg }
   resource invState { for: Invoices, kind: state, use: pg }
   deployable billing { platform: node, contexts: [Invoices], dataSources: [invState], serves: BillingApi, port: 4001 }
-  deployable phoenixApp { platform: elixir, contexts: [Orders], dataSources: [orderState], serves: OrdersApi, ui: Console { Orders: phoenixApp }, port: 4000 }
+  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [orderState], serves: OrdersApi, ui: Console { Orders: phoenixApp }, port: 4000 }
 }`);
     expect(codes).toContain("loom.ui-aggregate-unserved");
   });

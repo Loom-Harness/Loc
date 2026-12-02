@@ -19,7 +19,7 @@
 // ---------------------------------------------------------------------------
 
 import type { Platform } from "../ir/types/loom-ir.js";
-import type { BuiltinPackFamily, PackFormat } from "../util/builtin-formats.js";
+import type { PackFormat } from "../util/builtin-formats.js";
 import { type FrontendAxes, requireFrontendAxes } from "../util/frontend-axes.js";
 
 // A design pack's facts sit beside its identity (`src/util/builtin-formats.ts`),
@@ -40,10 +40,12 @@ export interface TargetFacts {
    *  (it embeds an SPA beside its api); false where the platform always renders
    *  its ui (a frontend, or a fullstack server-render runtime). */
   readonly rendersUiOnlyWhenBound: boolean;
-  /** The design pack a deployable falls back to when its ui framework names no
-   *  static-bundle pack of its own (`FrameworkFacts.staticBundlePack`).  Absent
-   *  on a platform that carries no `design:` at all. */
-  readonly defaultDesignPack?: BuiltinPackFamily;
+  /** True where a deployable that renders a ui must state its `design:` (a
+   *  pack, or a daisyUI theme on Feliz).  No pack is ever picked for it: the
+   *  clause is required, so lowering and the generators never default one.
+   *  False on a platform that carries no `design:` (a backend that renders no
+   *  ui, the gateway, the mock, Flutter). */
+  readonly carriesDesign: boolean;
   /** Hosts both a server api and a server-rendered ui in one deployable, so an
    *  e2e block against it follows the block's own call root (`api` or `ui`). */
   readonly fullstack: boolean;
@@ -87,8 +89,6 @@ export interface FrameworkFacts {
   /** The format a `design:` pack on this framework must declare.  Absent on a
    *  framework with no `.hbs` pack pipeline. */
   readonly packFormat?: PackFormat;
-  /** The design pack a static bundle of this framework defaults to. */
-  readonly staticBundlePack?: BuiltinPackFamily;
   /** The port a `web` deployable rendering this framework listens on when it
    *  states none.  Present exactly on the static-bundle frameworks. */
   readonly webDefaultPort?: number;
@@ -108,6 +108,7 @@ export interface FrameworkFacts {
 
 const NO_UI_BACKEND: Omit<TargetFacts, "frozen"> = {
   rendersUiOnlyWhenBound: false,
+  carriesDesign: false,
   fullstack: false,
   servesRealtime: true,
   sharedTableInheritance: true,
@@ -117,7 +118,7 @@ const NO_UI_BACKEND: Omit<TargetFacts, "frozen"> = {
 const SPA_HOST_BACKEND: TargetFacts = {
   defaultUiFramework: "react",
   rendersUiOnlyWhenBound: true,
-  defaultDesignPack: "mantine",
+  carriesDesign: true,
   fullstack: false,
   servesRealtime: true,
   sharedTableInheritance: true,
@@ -127,7 +128,7 @@ const SPA_HOST_BACKEND: TargetFacts = {
 const frontend = (defaultUiFramework: string, rest: Partial<TargetFacts> = {}): TargetFacts => ({
   defaultUiFramework,
   rendersUiOnlyWhenBound: false,
-  defaultDesignPack: "mantine",
+  carriesDesign: true,
   fullstack: false,
   servesRealtime: false,
   realtimeCredential: "session-cookie",
@@ -142,14 +143,15 @@ const REACT_FACTS = frontend("react", { frozen: false });
 export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
   // The reference backend.
   node: { ...NO_UI_BACKEND, frozen: false },
-  python: { ...NO_UI_BACKEND, frozen: true },
+  // Embeds an SPA when the deployable binds a ui, like the other hosts.
+  python: { ...NO_UI_BACKEND, rendersUiOnlyWhenBound: true, carriesDesign: true, frozen: true },
   dotnet: SPA_HOST_BACKEND,
   java: SPA_HOST_BACKEND,
   elixir: {
     // LiveView renders server-side; an embedded SPA picks its own pack.
     defaultUiFramework: "phoenixLiveView",
     rendersUiOnlyWhenBound: false,
-    defaultDesignPack: "coreComponents",
+    carriesDesign: true,
     fullstack: true,
     servesRealtime: true,
     sharedTableInheritance: true,
@@ -168,7 +170,7 @@ export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
   // Flutter renders Material widgets procedurally, so it carries no design,
   // and its native build has no HttpOnly cookie jar (D-FLUTTER-BEARER).
   flutter: frontend("flutter", {
-    defaultDesignPack: undefined,
+    carriesDesign: false,
     realtimeCredential: "cookie-web-bearer-native",
     selfRenderedUiFormat: "flutter",
   }),
@@ -176,6 +178,7 @@ export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
   // no database.
   gateway: {
     rendersUiOnlyWhenBound: false,
+    carriesDesign: false,
     fullstack: false,
     servesRealtime: false,
     sharedTableInheritance: false,
@@ -185,6 +188,7 @@ export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
   // Serves the api surface with no domain logic and no database.
   mock: {
     rendersUiOnlyWhenBound: false,
+    carriesDesign: false,
     fullstack: false,
     servesRealtime: false,
     sharedTableInheritance: false,
@@ -198,7 +202,6 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
   react: {
     webDefaultPort: 3001,
     packFormat: "tsx",
-    staticBundlePack: "mantine",
     designSlot: "pack",
     axes: requireFrontendAxes("react"),
     frozen: false,
@@ -206,7 +209,6 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
   svelte: {
     webDefaultPort: 3002,
     packFormat: "svelte",
-    staticBundlePack: "shadcnSvelte",
     designSlot: "pack",
     axes: requireFrontendAxes("svelte"),
     frozen: true,
@@ -214,7 +216,6 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
   vue: {
     webDefaultPort: 3003,
     packFormat: "vue",
-    staticBundlePack: "vuetify",
     designSlot: "pack",
     axes: requireFrontendAxes("vue"),
     frozen: true,
@@ -222,7 +223,6 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
   angular: {
     webDefaultPort: 3004,
     packFormat: "angular",
-    staticBundlePack: "angularMaterial",
     designSlot: "pack",
     handBuiltFormSentences: "rows",
     axes: requireFrontendAxes("angular"),

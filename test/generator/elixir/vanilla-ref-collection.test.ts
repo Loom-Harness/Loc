@@ -36,6 +36,7 @@ system RC {
   resource st { for: Roster, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Roster]
     dataSources: [st]
     serves: RApi
@@ -130,7 +131,7 @@ system RC2 {
   api RApi from Roster
   storage pg { type: postgres }
   resource st { for: Roster, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Roster], dataSources: [st], serves: RApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Roster], dataSources: [st], serves: RApi, port: 4000 }
 }`;
     const ctxMod = file(await generateSystemFiles(src), "/roster.ex");
     expect(ctxMod).toContain("Enum.member?(__ref_id_list(record.party), pokemon)");
@@ -162,7 +163,7 @@ system RC3 {
   api RApi from Roster
   storage pg { type: postgres }
   resource st { for: Roster, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Roster], dataSources: [st], serves: RApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Roster], dataSources: [st], serves: RApi, port: 4000 }
 }`;
     const ctxMod = file(await generateSystemFiles(src), "/roster.ex");
     expect(ctxMod).toContain("Enum.member?(__ref_id_list(record.party), pokemon)");
@@ -208,7 +209,7 @@ system EsRC {
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }
   resource fleetLog { for: Fleet, kind: eventLog, use: pg }
-  deployable api { platform: elixir, contexts: [Fleet], dataSources: [fleetState, fleetLog], serves: FleetApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Fleet], dataSources: [fleetState, fleetLog], serves: FleetApi, port: 4000 }
 }`;
 
 describe("vanilla elixir — ES aggregate with a reference collection serializes its wireShape", () => {

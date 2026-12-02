@@ -9,11 +9,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) =>
   readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8").replace(
     "__PLATFORM__",
-    platform,
+    platformSource(platform),
   );
 
 const cache = new Map<string, Promise<Map<string, string>>>();
@@ -120,7 +121,7 @@ describe("an operation answering its own aggregate — .NET", () => {
   // namespace import would make its `AccountOrInsufficient` return type ambiguous.
   it("imports the contained parts' response records by alias, not the namespace", async () => {
     const src = readFileSync("test/fixtures/corpus/op-return-this.ddd", "utf8")
-      .replace("__PLATFORM__", "dotnet")
+      .replace("__PLATFORM__", platformSource("dotnet"))
       .replace(
         "balance: int\n",
         "balance: int\n        contains holds: Hold[]\n        entity Hold { amount: int }\n",
@@ -143,7 +144,7 @@ describe("expected-failure entry result — node on MikroORM", () => {
     const all = await generateSystemFiles(
       readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8").replace(
         "__PLATFORM__",
-        "node { persistence: mikroorm }",
+        platformSource("node { persistence: mikroorm }"),
       ),
     );
     const key = [...all.keys()].find(

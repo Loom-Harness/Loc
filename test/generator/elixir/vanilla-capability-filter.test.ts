@@ -35,6 +35,7 @@ system Catalog {
   resource orderState { for: Shop, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     dataSources: [orderState]
     serves: CatalogApi
@@ -118,6 +119,7 @@ system Bill {
   resource st { for: Ledger, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Ledger]
     dataSources: [st]
     serves: BillApi

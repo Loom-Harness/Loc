@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // No backend ships a message catalog.
@@ -41,7 +42,7 @@ ${domain}
     api CatApi from Sales
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
-    deployable api { platform: ${platform} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
+    deployable api { platform: ${platformSource(platform)} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
   }
 `;
 

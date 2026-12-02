@@ -28,6 +28,7 @@ describe("expressions in text positions", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -62,6 +63,7 @@ describe("expressions in text positions", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -91,6 +93,7 @@ describe("expressions in text positions", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -121,6 +124,7 @@ describe("expressions in text positions", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -150,6 +154,7 @@ describe("expressions in text positions", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -176,6 +181,7 @@ describe("expressions in text positions", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -201,6 +207,7 @@ describe("expressions in text positions", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001

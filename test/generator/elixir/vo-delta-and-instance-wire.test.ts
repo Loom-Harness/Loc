@@ -26,7 +26,7 @@ const system = (billBody: string, money = "amount: decimal  currency: string") =
   api A from C
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: elixir  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
 }`;
 
 const WITHOUT = system("label: string");
@@ -111,7 +111,7 @@ const WORKFLOW = `system S {
   api A from C
   storage pg { type: postgres }
   resource sagaState { for: C, kind: state, use: pg }
-  deployable d { platform: elixir  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }
+  deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }
 }`;
 
 describe("elixir workflow-instance read — typed wire, not the raw row (B-A3b)", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // Lifecycle-stamp rejections.  Every backend applies `contextStamps` (java /
 // dotnet entity hooks + interceptor, node Hono write hooks, python persist-time
@@ -35,7 +36,7 @@ const src = (platformDecl: string, authLine = ", auth: required") => `
     api A from D
     storage primary { type: postgres }
     resource st { for: Shop, kind: state, use: primary }
-    deployable api { platform: ${platformDecl}, contexts: [Shop], dataSources: [st], serves: A, port: 8081${authLine} }
+    deployable api { platform: ${platformSource(platformDecl)}, contexts: [Shop], dataSources: [st], serves: A, port: 8081${authLine} }
   }
 `;
 
@@ -120,7 +121,7 @@ describe("lifecycle-stamp backend support gate", () => {
       storage pg { type: postgres }
       resource st { for: C, kind: eventLog, use: pg }
       resource st2 { for: C, kind: state, use: pg }
-      deployable d { platform: ${platform} contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required }
+      deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required }
     }
   `;
 

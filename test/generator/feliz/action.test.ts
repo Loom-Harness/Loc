@@ -39,7 +39,7 @@ system Storefront {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 ${auth ? "auth: required" : ""} }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 ${auth ? "auth: ui" : ""} }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 ${auth ? "auth: ui" : ""} }
 }
 `;
 
@@ -113,7 +113,7 @@ system S {
         loading: Text { "x" }, error: Text { "x" }, empty: Text { "x" },
         data: p => Action { p.bump } } } }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz targets: api ui: W { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: W { Shop: api } port: 3005 }
 }`;
     await expect(generateSystemFiles(src)).rejects.toThrow(/loom\.action-op-has-params/);
     const files = await generateSystemFilesUnchecked(

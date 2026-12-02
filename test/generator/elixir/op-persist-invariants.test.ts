@@ -17,10 +17,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(__dirname, "../../fixtures/corpus");
 const corpus = (name: string): string =>
-  fs.readFileSync(path.join(CORPUS, `${name}.ddd`), "utf8").replaceAll("__PLATFORM__", "elixir");
+  fs
+    .readFileSync(path.join(CORPUS, `${name}.ddd`), "utf8")
+    .replaceAll("__PLATFORM__", platformSource("elixir"));
 
 const file = (files: Map<string, string>, suffix: string): string => {
   const k = [...files.keys()].find((p) => p.endsWith(suffix));
@@ -65,7 +68,7 @@ const source = (invariant: string, TESTS: string): string => `system T {
   api A from S
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
-  deployable e { platform: elixir  contexts: [C]  dataSources: [cs]  serves: A  port: 4000 }
+  deployable e { platform: elixir design: coreComponents  contexts: [C]  dataSources: [cs]  serves: A  port: 4000 }
 }`;
 
 describe("elixir operation persist re-runs single-field invariants (E11)", () => {

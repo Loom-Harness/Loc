@@ -68,6 +68,7 @@ ${members}
   resource s { for: Selling, kind: state, use: pg }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Selling]
     dataSources: [s]
     serves: A

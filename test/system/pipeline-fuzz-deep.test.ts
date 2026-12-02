@@ -58,6 +58,7 @@ import { describe, expect, it } from "vitest";
 import { genModel, genSpec } from "../_helpers/ddd-model-generator.js";
 import { shrinkModel, specSize } from "../_helpers/ddd-model-shrink.js";
 import { generateSystemResult } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const ENABLED = process.env.LOOM_FUZZ_DEEP === "1";
 
@@ -163,7 +164,10 @@ async function check(source: string, platform: string): Promise<Verdict> {
 /** Run one model across all five backends, returning the first failure. */
 async function checkAllBackends(base: string): Promise<Verdict> {
   for (const platform of PLATFORMS) {
-    const verdict = await check(base.replaceAll("__PLATFORM__", platform), platform);
+    const verdict = await check(
+      base.replaceAll("__PLATFORM__", platformSource(platform)),
+      platform,
+    );
     if (!verdict.ok) return verdict;
   }
   return { ok: true };
@@ -201,7 +205,7 @@ describe.skipIf(!ENABLED)(
         // validation error and print a repro for a bug nobody hit.
         const shrunk = await shrinkModel(genSpec(seed), async (candidate) => {
           const v = await check(
-            candidate.replaceAll("__PLATFORM__", verdict.platform),
+            candidate.replaceAll("__PLATFORM__", platformSource(verdict.platform)),
             verdict.platform,
           );
           return !v.ok && v.key === verdict.key;
@@ -216,7 +220,7 @@ describe.skipIf(!ENABLED)(
             `  replay: LOOM_FUZZ_DEEP=1 LOOM_FUZZ_SEEDS=${seed} npm run test:fuzz-deep`,
             "  ---8<--- corpus-ready .ddd (shrunk) ---",
             shrunk.source
-              .replaceAll("__PLATFORM__", verdict.platform)
+              .replaceAll("__PLATFORM__", platformSource(verdict.platform))
               .split("\n")
               .map((l) => `  ${l}`)
               .join("\n"),

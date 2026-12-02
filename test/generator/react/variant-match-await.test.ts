@@ -52,6 +52,7 @@ const STAGE2 = `
     }
     deployable web {
       platform: web
+      design: mantine
       targets: api
       ui: Web { Sales: api }
       port: 3001
@@ -154,6 +155,7 @@ const MULTI = `
     }
     deployable web {
       platform: web
+      design: mantine
       targets: api
       ui: Web { Sales: api }
       port: 3001

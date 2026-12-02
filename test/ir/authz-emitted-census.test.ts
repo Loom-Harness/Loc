@@ -44,7 +44,12 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
-import { BACKENDS, type Backend, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
+import {
+  BACKENDS,
+  type Backend,
+  PLATFORM_CLAUSE,
+  platformSource,
+} from "../fixtures/corpus/backends.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 import {
   type AggFacts,
@@ -246,7 +251,7 @@ interface Case {
 const clauseFor = (v: Variant): string =>
   v.persistence
     ? `${PLATFORM_CLAUSE[v.backend]} { persistence: ${v.persistence} }`
-    : PLATFORM_CLAUSE[v.backend];
+    : platformSource(PLATFORM_CLAUSE[v.backend]);
 
 async function loadCases(): Promise<Case[]> {
   const sources: { key: string; tokenized: string; backends: readonly Backend[] }[] = [];
@@ -259,7 +264,9 @@ async function loadCases(): Promise<Case[]> {
   sources.push({ key: "census/gate-shapes", tokenized: GATE_SHAPES, backends: BACKENDS });
   const out: Case[] = [];
   for (const s of sources) {
-    const model = await buildLoomModel(s.tokenized.replaceAll("__PLATFORM__", "node"));
+    const model = await buildLoomModel(
+      s.tokenized.replaceAll("__PLATFORM__", platformSource("node")),
+    );
     const c = {
       ...s,
       model,
@@ -285,7 +292,7 @@ function cell(c: Case, v: Variant): Promise<Cell> {
   const hit = CELLS.get(key);
   if (hit) return hit;
   const made = (async (): Promise<Cell> => {
-    const source = c.tokenized.replaceAll("__PLATFORM__", clauseFor(v));
+    const source = c.tokenized.replaceAll("__PLATFORM__", platformSource(clauseFor(v)));
     const { model, errors } = await parseString(source);
     if (errors.length > 0) throw new Error(`${key}: parse errors\n${errors.join("\n")}`);
     const refused = validateLoomModel(enrichLoomModel(lowerModel(model)))

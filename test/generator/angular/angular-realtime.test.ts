@@ -45,6 +45,7 @@ system RealtimeNgShop {
   }
   deployable webApp {
     platform: web
+    design: angularMaterial
     targets: backend
     ui: WebApp { Fulfillment: backend }
     port: 3001

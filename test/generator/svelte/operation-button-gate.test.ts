@@ -32,7 +32,7 @@ system Shop {
       body: Toolbar { Action { order.confirm }, Action { order.cancel } }
     }
   }
-  deployable web { platform: web targets: api ui: WebApp port: 3001${opts.authUi ? " auth: ui" : ""} }
+  deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp port: 3001${opts.authUi ? " auth: ui" : ""} }
 }
 `;
 

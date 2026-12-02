@@ -11,6 +11,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = fs.readFileSync(
   path.join(import.meta.dirname, "..", "fixtures", "corpus", "optional-let.ddd"),
@@ -18,7 +19,9 @@ const FIXTURE = fs.readFileSync(
 );
 
 async function emitted(platform: string): Promise<string> {
-  const files = await generateSystemFiles(FIXTURE.replace("__PLATFORM__", platform));
+  const files = await generateSystemFiles(
+    FIXTURE.replace("__PLATFORM__", platformSource(platform)),
+  );
   return [...files.values()].join("\n");
 }
 

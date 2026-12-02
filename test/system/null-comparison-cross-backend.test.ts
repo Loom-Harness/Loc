@@ -28,6 +28,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 function system(platform: string): string {
   return `system Acme {
@@ -50,7 +51,7 @@ function system(platform: string): string {
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable opsSvc {
-    platform: ${platform}  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  port: 3000
+    platform: ${platformSource(platform)}  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  port: 3000
   }
 }`;
 }

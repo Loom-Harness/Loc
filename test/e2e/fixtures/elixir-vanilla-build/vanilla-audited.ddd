@@ -47,6 +47,7 @@ system VanillaAudited {
   resource orderState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi

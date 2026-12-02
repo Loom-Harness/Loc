@@ -46,18 +46,40 @@ const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "
 
 const sha = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex").slice(0, 16);
 
-/** Mirrors `injectDesign` in `test/e2e/generated-react-build.test.ts`. */
+/** Mirrors `injectDesign` in `test/_helpers/design-inject.ts`: the first
+ *  `platform: web` deployable that states a `design:` has it rewritten in
+ *  place, else the first `platform: web` deployable gains the clause. */
 function injectDesign(src, qualified) {
-  const existing = /(\bdesign:\s*)(?:"[^"]*"|\w+)/;
-  if (existing.test(src)) return src.replace(existing, `$1"${qualified}"`);
-  const multiLine = /(deployable webApp \{)([^}]*?)\n(\s*)\}/;
-  if (multiLine.test(src)) {
-    return src.replace(multiLine, (_, head, body, indent) => {
-      return `${head}${body}\n${indent}design: "${qualified}"\n${indent}}`;
-    });
+  const slot = /(\bdesign:\s*)(?:"[^"]*"|\w+)/;
+  const end = (open) => {
+    let depth = 0;
+    for (let i = open; i < src.length; i++) {
+      if (src[i] === "{") depth++;
+      else if (src[i] === "}" && --depth === 0) return i;
+    }
+    return src.length - 1;
+  };
+  const heads = [...src.matchAll(/\bdeployable\s+(\w+)\s*\{/g)];
+  for (const head of heads) {
+    const open = head.index + head[0].length - 1;
+    const close = end(open);
+    const block = src.slice(open, close + 1);
+    if (/\bplatform:\s*web\b/.test(block) && slot.test(block)) {
+      return src.slice(0, open) + block.replace(slot, `$1"${qualified}"`) + src.slice(close + 1);
+    }
   }
-  const singleLine = /(deployable webApp \{[^}\n]+?)(\s*)\}/;
-  return src.replace(singleLine, `$1, design: "${qualified}"$2}`);
+  const web = heads.find((h) =>
+    /\bplatform:\s*web\b/.test(src.slice(h.index, end(h.index + h[0].length - 1))),
+  );
+  if (!web) return src;
+  const open = web.index + web[0].length - 1;
+  const close = end(open);
+  const block = src.slice(open, close + 1);
+  return (
+    src.slice(0, open) +
+    block.replace(/\s*\}$/, `, design: "${qualified}" }`) +
+    src.slice(close + 1)
+  );
 }
 
 /** The self-hosting frontends every web frontend is retargeted to.  Feliz and
@@ -72,10 +94,19 @@ const WEB_FRONTEND = /\bplatform:\s*web\b/;
  *  and its ui's `framework:` name `platform`, and a `design:` pack (a web pack
  *  the self-hosting frontends do not take) is dropped with its separator. */
 function retarget(src, platform) {
-  return src
+  // Only the web frontends' own `design:` changes (a backend's names its own
+  // pack): a Feliz frontend names a theme, a Flutter one names nothing.
+  const swapped = src.replace(/\bdeployable\s+\w+\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, (block) =>
+    WEB_FRONTEND.test(block)
+      ? block.replace(
+          /\bdesign:\s*(?:"[^"]*"|[\w@.]+)/g,
+          platform === "feliz" ? "design: corporate" : "",
+        )
+      : block,
+  );
+  return swapped
     .replace(/\bplatform:\s*web\b/g, `platform: ${platform}`)
     .replace(/\bframework:\s*(react|vue|svelte|angular)\b/g, `framework: ${platform}`)
-    .replace(/\bdesign:\s*(?:"[^"]*"|[\w@.]+)/g, "")
     .replace(/,(\s*),/g, ",$1")
     .replace(/,(\s*)\}/g, "$1}")
     .replace(/\{(\s*),/g, "{$1");

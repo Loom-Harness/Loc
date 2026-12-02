@@ -32,6 +32,7 @@ import {
 } from "../../src/ir/validate/checks/ui-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const FILTER_PAGED = "loom.table-filter-server-paged";
 const FILTER_UNSUPPORTED = "loom.table-filter-unsupported";
@@ -67,7 +68,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: ${HOST[framework]}  targets: api  port: 3001  ui: Web { Shop: api } }
+  deployable web { platform: ${HOST[framework]}${designClauseFor(framework)}  targets: api  port: 3001  ui: Web { Shop: api } }
 }`;
 
 const heexSystem = (uiBody: string) => `
@@ -90,7 +91,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api {
-    platform: elixir  contexts: [C]  dataSources: [st]  serves: A
+    platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  serves: A
     ui: Web { Shop: api }  port: 4000
   }
 }`;

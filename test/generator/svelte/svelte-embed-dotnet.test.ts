@@ -29,6 +29,7 @@ system EmbedShop {
     }
     deployable app {
         platform: dotnet
+        design: shadcnSvelte
         contexts: [Orders]
         dataSources: [ordersState]
         serves: SalesApi

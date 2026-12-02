@@ -22,7 +22,7 @@ system VA {
   deployable api { platform: node            contexts: [C] dataSources: [cState] serves: SApi port: 3000 }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
-  deployable px  { platform: elixir contexts: [C] dataSources: [cState] serves: SApi port: 4000 }
+  deployable px  { platform: elixir design: coreComponents contexts: [C] dataSources: [cState] serves: SApi port: 4000 }
 }
 `;
 

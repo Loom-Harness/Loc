@@ -36,7 +36,7 @@ system Multi {
 
   deployable apiNode { platform: node   contexts: [C] dataSources: [cState] auth: required port: 3001 }
   deployable apiNet  { platform: dotnet contexts: [C] dataSources: [cState] auth: required port: 3002 }
-  deployable apiEx   { platform: elixir contexts: [C] dataSources: [cState] auth: required port: 3003 }
+  deployable apiEx   { platform: elixir design: coreComponents contexts: [C] dataSources: [cState] auth: required port: 3003 }
   deployable apiPy   { platform: python contexts: [C] dataSources: [cState] auth: required port: 3004 }
   deployable apiJv   { platform: java   contexts: [C] dataSources: [cState] auth: required port: 3005 }
 }`;

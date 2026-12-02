@@ -17,6 +17,7 @@ import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string): string => `
 system Desk {
@@ -43,7 +44,7 @@ system Desk {
   }
   storage primary { type: postgres }
   resource st { for: T, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [T], dataSources: [st], auth: required, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [T], dataSources: [st], auth: required, port: 3000 }
 }
 `;
 

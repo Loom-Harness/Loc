@@ -15,11 +15,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { readWithOverrides } from "../_helpers/source-overrides.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS_FILE = join(__dirname, "..", "fixtures", "corpus", "create-contract.ddd");
 // Stamped with its translator tree, so the generate helper applies `locales/en`.
 const FIXTURE = readWithOverrides(CORPUS_FILE, readFileSync(CORPUS_FILE, "utf8"));
-const on = (p: string) => generateSystemFiles(FIXTURE.replace("__PLATFORM__", p));
+const on = (p: string) => generateSystemFiles(FIXTURE.replace("__PLATFORM__", platformSource(p)));
 
 function file(files: Map<string, string>, suffix: string): string {
   const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));

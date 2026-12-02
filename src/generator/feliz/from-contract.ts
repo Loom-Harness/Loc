@@ -2380,19 +2380,18 @@ ${serve}});
 `;
 };
 
-// The default daisyUI theme applied on <html data-theme="…">.  `corporate` is a
-// clean, flat, professional light theme; `business` is its dark sibling (wired
-// as `darkTheme` so `prefers-color-scheme: dark` degrades gracefully).
-const DEFAULT_FELIZ_THEME = "corporate";
+/** The theme an embedded Feliz ui renders under when its host's `design:` names
+ *  a pack rather than a theme (a LiveView host). */
+const EMBEDDED_FELIZ_THEME = "corporate";
 
-/** The daisyUI theme a feliz deployable renders under, chosen by its `design:`
- *  slot.  A `design:` naming a built-in daisyUI theme (`design: dracula`) selects
- *  it; anything else (unset → the lowered `mantine@v9` default, or a non-theme
- *  value) falls back to `corporate`.  The validator (Rule 14, feliz branch)
- *  already rejects a user-written non-theme `design:`, so the fallback only ever
- *  fires for the unset default. */
+/** The daisyUI theme a feliz deployable renders under: its `design:` slot,
+ *  which names a built-in daisyUI theme (`design: dracula`).  A Feliz ui
+ *  embedded in a host whose `design:` names that host's pack renders under
+ *  {@link EMBEDDED_FELIZ_THEME}.  A feliz deployable's own `design:` is
+ *  required and checked against the theme set (`loom.design-required`,
+ *  `loom.design-theme-unknown`). */
 function felizThemeFor(design: string | undefined): string {
-  return design && DAISYUI_THEMES.includes(design) ? design : DEFAULT_FELIZ_THEME;
+  return design && DAISYUI_THEMES.includes(design) ? design : EMBEDDED_FELIZ_THEME;
 }
 
 // PostCSS config — Vite auto-discovers this and runs Tailwind + Autoprefixer

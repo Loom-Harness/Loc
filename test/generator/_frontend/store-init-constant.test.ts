@@ -8,6 +8,7 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const sys = (framework: string, state: string) => `
 enum Theme { light, dark }
@@ -34,7 +35,7 @@ ${state}
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: web targets: api ui: App port: 3007 }
+  deployable app { platform: web${designClauseFor(framework)} targets: api ui: App port: 3007 }
 }`;
 
 const CONSTANTS = `

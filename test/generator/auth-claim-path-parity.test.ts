@@ -30,6 +30,7 @@
 // rather than at someone's login screen.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A claim field whose name is MULTI-WORD — single-word fields (`role`,
  *  `email`) are identical under every casing convention, which is exactly why
@@ -49,7 +50,7 @@ system FieldOps {
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
   api OpsApi from Ops
-  deployable api { platform: ${platform}, contexts: [Work], dataSources: [r], serves: OpsApi, auth: required, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Work], dataSources: [r], serves: OpsApi, auth: required, port: 3000 }
 }
 `;
 

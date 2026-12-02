@@ -25,7 +25,7 @@ system TV {
   deployable d { platform: dotnet          contexts: [C] dataSources: [cState] serves: SApi port: 8080 }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
-  deployable p { platform: elixir contexts: [C] dataSources: [cState] serves: SApi port: 4000 }
+  deployable p { platform: elixir design: coreComponents contexts: [C] dataSources: [cState] serves: SApi port: 4000 }
 }
 `;
 

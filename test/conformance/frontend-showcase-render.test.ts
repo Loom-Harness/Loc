@@ -5,6 +5,7 @@ import { GIVE_UP_SENTINEL } from "../../src/generator/_walker/give-up.js";
 import { analyzeFlutterParity } from "../../src/generator/flutter/parity.js";
 import { repoRoot } from "../_helpers/examples.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Cross-frontend FEATURE-COMPLETENESS matrix — the frozen who-renders-what gate.
@@ -152,7 +153,7 @@ interface Frontend {
 const spa =
   (platform: string) =>
   (ui: string): string =>
-    `    deployable feCell { platform: ${platform} targets: ${UIS[ui]!.api} ${UIS[ui]!.bind} port: 3900 auth: ui }`;
+    `    deployable feCell { platform: ${platform}${designClauseFor(platform)} targets: ${UIS[ui]!.api} ${UIS[ui]!.bind} port: 3900 auth: ui }`;
 
 /** A `web` cell rendering `framework`.  A ui renders in exactly one framework
  *  and the showcase's own uis render React, so a non-React cell binds a copy
@@ -162,7 +163,7 @@ const web =
   (ui: string): string => {
     const bind =
       framework === "react" ? UIS[ui]!.bind : UIS[ui]!.bind.replace(`ui: ${ui}`, `ui: ${ui}Cell`);
-    return `    deployable feCell { platform: web targets: ${UIS[ui]!.api} ${bind} port: 3900 auth: ui }`;
+    return `    deployable feCell { platform: web${designClauseFor(framework)} targets: ${UIS[ui]!.api} ${bind} port: 3900 auth: ui }`;
   };
 
 /** The showcase's `ui <name>` declaration, copied as `<name>Cell` rendering
@@ -224,6 +225,7 @@ const FRONTENDS: ReadonlyArray<Frontend> = [
     name: "heex",
     deployable: (ui) => `    deployable feCell {
         platform: elixir
+        design: coreComponents
         contexts: [Catalog, Builds, People]
         dataSources: [catalogState, buildsState, peopleState, catalogCache]
         serves: ProjectsApi, DeliveryApi, AccountsApi

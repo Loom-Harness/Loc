@@ -29,13 +29,15 @@ import {
   systemReadsOrgContext,
 } from "../../../src/ir/util/org-context.js";
 import { parseValid } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = fs.readFileSync(
   path.resolve(here, "../../fixtures/corpus/org-context.ddd"),
   "utf8",
 );
-const on = (platform: string, src = FIXTURE): string => src.replace("__PLATFORM__", platform);
+const on = (platform: string, src = FIXTURE): string =>
+  src.replace("__PLATFORM__", platformSource(platform));
 
 async function codes(src: string): Promise<string[]> {
   return (await validate(src)).diagnostics.map((d) => d.code ?? "?");
@@ -141,7 +143,7 @@ describe("organizationContext — lowering (one frame underneath)", () => {
       path.resolve(here, "../../fixtures/corpus/tenancy-hierarchy.ddd"),
       "utf8",
     );
-    const model = await parseValid(plain.replace("__PLATFORM__", "node"));
+    const model = await parseValid(plain.replace("__PLATFORM__", platformSource("node")));
     const loom = enrichLoomModel(mergeLoomModels([lowerModel(model)]));
     expect(systemReadsOrgContext(loom.systems[0]!)).toBe(true);
   });
@@ -151,7 +153,7 @@ describe("organizationContext — lowering (one frame underneath)", () => {
       path.resolve(here, "../../fixtures/corpus/auth-simple.ddd"),
       "utf8",
     );
-    const model = await parseValid(plain.replace("__PLATFORM__", "node"));
+    const model = await parseValid(plain.replace("__PLATFORM__", platformSource("node")));
     const loom = enrichLoomModel(mergeLoomModels([lowerModel(model)]));
     expect(systemReadsOrgContext(loom.systems[0]!)).toBe(false);
   });

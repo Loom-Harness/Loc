@@ -13,10 +13,11 @@ import { type CommandHandler, isCommandHandler } from "../../src/language/genera
 import { printStructural } from "../../src/language/print/index.js";
 import { lspCodes } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = readFileSync("test/fixtures/corpus/scaffold-handlers-or-e.ddd", "utf8").replace(
   "__PLATFORM__",
-  "node",
+  platformSource("node"),
 );
 
 const WITH_PLAIN_OPS = SOURCE.replace(

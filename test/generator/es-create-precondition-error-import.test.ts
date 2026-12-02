@@ -15,6 +15,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
 system S {
@@ -37,7 +38,7 @@ system S {
   resource cState { for: C, kind: state, use: pg }
   resource cLog { for: C, kind: eventLog, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [cState, cLog]
     serves: A

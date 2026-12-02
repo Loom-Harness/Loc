@@ -78,10 +78,10 @@ const TWO_AGGREGATE_SCAFFOLD = (extraDeployables: string) => `
   }
 `;
 
-const REACT = `deployable web { platform: web, targets: api, ui: WebApp { Sales: api }, port: 3001 }`;
-const ANGULAR = `deployable ng { platform: web, targets: api, ui: WebApp { Sales: api }, port: 3002 }`;
-const FELIZ = `deployable fs { platform: feliz, targets: api, ui: WebApp { Sales: api }, port: 3003 }`;
-const SVELTE = `deployable sv { platform: web, targets: api, ui: WebApp { Sales: api }, port: 3004 }`;
+const REACT = `deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }`;
+const ANGULAR = `deployable ng { platform: web design: angularMaterial, targets: api, ui: WebApp { Sales: api }, port: 3002 }`;
+const FELIZ = `deployable fs { platform: feliz design: corporate, targets: api, ui: WebApp { Sales: api }, port: 3003 }`;
+const SVELTE = `deployable sv { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3004 }`;
 const FLUTTER_APP = `deployable fl { platform: flutter, targets: api, ui: App { Shop: api }, port: 3005 }`;
 const FLUTTER_WEB = `deployable fl { platform: flutter, targets: api, ui: WebApp { Sales: api }, port: 3005 }`;
 
@@ -280,7 +280,7 @@ describe("D4 — Phoenix emits one LiveView module per page", () => {
         }
       }
       deployable phx {
-        platform: elixir, contexts: [Orders], dataSources: [ordersState],
+        platform: elixir design: coreComponents, contexts: [Orders], dataSources: [ordersState],
         serves: SalesApi, ui: WebApp { Sales: phx }, port: 4000
       }
     }

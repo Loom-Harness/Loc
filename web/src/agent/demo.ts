@@ -51,6 +51,7 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
 
   deployable board {
     platform: web
+    design: mantine
     targets: api
     ui: Board
     port: 3001

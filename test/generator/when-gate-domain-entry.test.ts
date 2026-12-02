@@ -26,6 +26,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A `when`-gated operation reached from TWO directions: the HTTP route, and an
  *  event-triggered workflow starter that loads the aggregate and calls the
@@ -71,7 +72,7 @@ ${WORKFLOW}
   storage primary { type: postgres }
   resource salesState { for: Orders, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Orders]
     dataSources: [salesState]
     serves: SalesApi

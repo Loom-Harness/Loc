@@ -18,6 +18,7 @@ import { diagText } from "../../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { hostSource, responseRows } from "../../_helpers/ir.js";
 import { parseValid } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function parse(src: string) {
   const { parseHelper } = await import("langium/test");
@@ -519,7 +520,7 @@ system Sys {
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
   api PartiesApi from Parties
-  deployable api { platform: ${platform} contexts: [Parties] dataSources: [partiesState] port: ${port} serves: PartiesApi }
+  deployable api { platform: ${platformSource(platform)} contexts: [Parties] dataSources: [partiesState] port: ${port} serves: PartiesApi }
 }`;
 
   it("emits a .NET polymorphic reader: abstract Party base + delegating PartyRepository", async () => {

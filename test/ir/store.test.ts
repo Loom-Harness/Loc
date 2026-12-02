@@ -21,6 +21,7 @@ import type { ExprIR, StmtIR, StoreIR } from "../../src/ir/types/loom-ir.js";
 import { validateStores } from "../../src/ir/validate/checks/store-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 /** Feliz and Flutter are their own platform; every other frontend is the ui's
  *  `framework:` on a `platform: web` host. */
@@ -47,7 +48,7 @@ system Demo {
     port: 3000
   }
   deployable web {
-    platform: ${hostOf(frontend)}
+    platform: ${hostOf(frontend)}${designClauseFor(frontend)}
     targets: api
     ui: Web { C: api }
     port: 3001
@@ -271,6 +272,7 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A
@@ -316,6 +318,7 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A
@@ -386,7 +389,7 @@ ${arms}
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(frontend)} targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web { C: api } port: 3001 }
 }`;
     const V1_ARMS =
       '          Order o => { draftName := o.customerId }\n          else    => { draftName := "unavailable" }';
@@ -459,7 +462,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(frontend)} targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web { C: api } port: 3001 }
 }`;
     expect(await codesOf(compSys("feliz"))).toContain(GATE);
     expect(await codesOf(compSys("react"))).not.toContain(GATE);

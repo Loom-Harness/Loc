@@ -49,7 +49,7 @@ system Notes {
   deployable dotnetApi { platform: dotnet, contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3001 }
   deployable javaApi   { platform: java,   contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3002 }
   deployable pyApi     { platform: python, contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3003 }
-  deployable exApi     { platform: elixir, contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3004 }
+  deployable exApi     { platform: elixir design: coreComponents, contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3004 }
 }
 `;
 

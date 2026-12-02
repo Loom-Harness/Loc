@@ -29,7 +29,7 @@ system Shop {
   api CatalogApi with scaffoldGetApi(of: ItemsBySku) from Sales
   storage pg { type: postgres }
   resource s { for: Catalog, kind: state, use: pg }
-  deployable d { platform: elixir, contexts: [Catalog], dataSources: [s], serves: CatalogApi, port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [s], serves: CatalogApi, port: 4000 }
 }
 `;
 

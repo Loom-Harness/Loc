@@ -24,6 +24,7 @@ import { snake } from "../../src/util/naming.js";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FAMILIES = [...new Set(defaultBuiltInBackends().map((b) => b.manifest.family))].sort();
 
@@ -80,7 +81,7 @@ system RoutedDecl {
   resource st { for: R, kind: state, use: pg }
 ${FAMILIES.map(
   (f, i) =>
-    `  deployable ${f}Api { platform: ${f}, contexts: [R], dataSources: [st], serves: RApi, port: ${4000 + i} }`,
+    `  deployable ${f}Api { platform: ${platformSource(f)}, contexts: [R], dataSources: [st], serves: RApi, port: ${4000 + i} }`,
 ).join("\n")}
 }
 `;

@@ -35,6 +35,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The overrides this suite declares.  `451` is chosen for `Forbidden`
  *  precisely because `problemTitle` has NO entry for it — it falls to the
@@ -85,7 +86,7 @@ system TitleCensus {
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [S]
     dataSources: [st]
     serves: A

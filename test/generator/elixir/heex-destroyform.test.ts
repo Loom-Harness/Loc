@@ -31,7 +31,7 @@ system Shop {
   storage loomDb { type: postgres }
   resource salesState { for: Sales, kind: state, use: loomDb }
   deployable phoenixApp {
-    platform: elixir, contexts: [Sales], dataSources: [salesState], serves: ShopApi,
+    platform: elixir design: coreComponents, contexts: [Sales], dataSources: [salesState], serves: ShopApi,
     ui: ShopUi, port: 4000
   }
 }

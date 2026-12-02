@@ -77,7 +77,7 @@ system Ops {
     }
   }
   deployable api { platform: node contexts: [Maint] dataSources: [maintState] serves: OpsApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Ops: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Ops: api } port: 3005 }
 }
 `;
 
@@ -110,7 +110,7 @@ system Ops {
     }
   }
   deployable api { platform: node contexts: [Maint] dataSources: [maintState] serves: OpsApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Ops: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Ops: api } port: 3005 }
 }
 `;
 
@@ -152,7 +152,7 @@ system Ops {
     }
   }
   deployable api { platform: node contexts: [Maint] dataSources: [maintState] serves: OpsApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Ops: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Ops: api } port: 3005 }
 }
 `;
 

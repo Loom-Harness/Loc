@@ -45,6 +45,7 @@ const SOURCE = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3005
