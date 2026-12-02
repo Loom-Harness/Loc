@@ -122,7 +122,7 @@ system Lifecycle {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id, customerId: string, at: datetime }
+      published event OrderPlaced { order: Order id, customerId: string, at: datetime }
       event OrderPinged { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       channel Pings { carries: OrderPinged  delivery: broadcast  retention: ephemeral }
