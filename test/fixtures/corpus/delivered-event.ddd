@@ -23,7 +23,7 @@ system DeliveredEventSys {
         placed: int
         on(e: OrderPlaced) {
           customer := e.customer
-          placed := placed + 1
+          placed += 1
         }
       }
     }
