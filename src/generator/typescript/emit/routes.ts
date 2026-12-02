@@ -37,6 +37,7 @@ import {
   TEST_RESET_PATH,
   TEST_RESET_TOKEN_ENV,
 } from "../../../util/test-reset.js";
+import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
@@ -44,6 +45,7 @@ import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
+import { BUILD_HASH_FILE, MIGRATION_JOURNAL_PATH } from "./build-info.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the
@@ -188,10 +190,6 @@ export function renderHttpIndex(
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
-    /** What `GET /info` reports, baked in at generation: the model fingerprint
-     *  (`modelFingerprint`) and the toolchain version.  Absent (a
-     *  single-context emit) → no `/info` route. */
-    info?: { model: string; toolchain: string };
   },
 ): string {
   const authRequired = !!options?.authRequired;
@@ -540,6 +538,7 @@ export function renderHttpIndex(
       tsImportSlot("~/db/schema"),
       tsImportSlot("~/db/seed"),
       'import { timingSafeEqual } from "node:crypto";',
+      'import { promises as fs } from "node:fs";',
       tsImportSlot("~/domain/events", {
         inlineType: true,
       }),
@@ -655,15 +654,43 @@ export function renderHttpIndex(
       "    const body = await registry.metrics();",
       '    return c.text(body, 200, { "Content-Type": registry.contentType });',
       "  });",
-      // Which generation is running: the model and the toolchain that
-      // generated this deployable, behind the scrape token.
-      ...(options?.info
+      // What is running, behind the scrape token: `build` is the hash of the
+      // generated project the image was built from (the Dockerfile writes it
+      // next to the bundle; outside an image there is none), `schema` the last
+      // migration this database applied (its migration ledger, named through
+      // the shipped journal), `toolchain` the version that generated it.
+      `  app.get(${JSON.stringify(INFO_PATH)}, async (c) => {`,
+      `    const build = await fs.readFile(new URL("./${BUILD_HASH_FILE}", import.meta.url), "utf8").then(`,
+      "      (text) => text.trim() || null,",
+      "      () => null,",
+      "    );",
+      "    let schema: string | null = null;",
+      "    try {",
+      ...(usingMikro
         ? [
-            `  app.get(${JSON.stringify(INFO_PATH)}, (c) =>`,
-            `    c.json({ model: ${JSON.stringify(options.info.model)}, toolchain: ${JSON.stringify(options.info.toolchain)} }),`,
-            "  );",
+            "      const found = (await db.getConnection().execute(",
+            `        'select created_at::text as at from "drizzle"."__drizzle_migrations" order by created_at desc limit 1',`,
+            "      )) as Array<{ at?: string }>;",
+            "      const at = found[0]?.at;",
           ]
-        : []),
+        : [
+            "      const found = await db.execute(",
+            `        ${T.sql}.raw('select created_at::text as at from "drizzle"."__drizzle_migrations" order by created_at desc limit 1'),`,
+            "      );",
+            "      const at = (found.rows[0] as { at?: string } | undefined)?.at;",
+          ]),
+      "      if (at !== undefined) {",
+      "        const journal = JSON.parse(",
+      `          await fs.readFile(${JSON.stringify(MIGRATION_JOURNAL_PATH)}, "utf8"),`,
+      "        ) as { entries: Array<{ when: number; tag: string }> };",
+      "        schema = journal.entries.find((e) => String(e.when) === at)?.tag ?? null;",
+      "      }",
+      "    } catch {",
+      "      // No ledger yet (nothing applied), or no database: no schema.",
+      "      schema = null;",
+      "    }",
+      `    return c.json({ build, schema, toolchain: ${JSON.stringify(TOOLCHAIN_VERSION)} });`,
+      "  });",
       ...testResetRoute,
       // Explicit routes mount AHEAD of the aggregate routers: Hono answers with
       // the first registered match, so `GET /api/orders/{id}` would otherwise

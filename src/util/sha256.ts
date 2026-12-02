@@ -1,12 +1,11 @@
 // Synchronous, dependency-free SHA-256 (FIPS 180-4).
 //
 // The toolchain needs a hash at GENERATION time (RabbitMQ definitions.json
-// carries `password_hash`, the salted-SHA-256 scheme; the model fingerprint
-// a backend's `/info` serves),
+// carries `password_hash`, the salted-SHA-256 scheme),
 // and `src/system/` must stay browser-safe for the playground, so
 // `node:crypto` is off the table and `crypto.subtle` is async (the compose
-// renderers are sync).  This is the textbook compression loop: fine for one
-// model's worth of input per generation, not a general-purpose hashing service.
+// renderers are sync).  This is the textbook compression loop — fine for
+// the few short inputs it sees; not a general-purpose hashing service.
 
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,

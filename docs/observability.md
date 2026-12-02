@@ -335,17 +335,24 @@ generated compose sets `SCRAPE_TOKEN` on each such backend, and
 `authorization` block.  That value is a development one, like the stack's
 database password; a real deployment replaces it in both places.
 
-`GET /info` names the generation that is running, baked in when the project
-was generated:
+`GET /info` names what is running:
 
 ```json
-{ "model": "a350e04a…f9a2f16", "toolchain": "0.1.0" }
+{ "build": "9fa38644…5e1918a9e3", "schema": "20260102000000_sales_initial", "toolchain": "0.1.0" }
 ```
 
-`model` is the SHA-256 of the lowered model without source positions
-(`modelFingerprint`, `src/ir/plan/model-fingerprint.ts`), so reformatting the
-`.ddd` keeps it and any change to what the model says changes it; `toolchain`
-is the version of the toolchain that generated the project.
+- `build` — the hash of the generated project the image was built from: the
+  Dockerfile's build stage hashes every file of the project as copied in
+  (paths sorted; dependencies and build output left out) and writes it next to
+  the bundle, so the same generated tree always builds the same hash.  It is
+  never a committed file, so two branches that regenerated still merge
+  cleanly.  Run from source (`npm run dev`), there is no image and `build` is
+  `null`.
+- `schema` — the last migration the database applied, read from its migration
+  ledger and named by the shipped migration journal; `null` when the database
+  has applied none.  A deployable that shares another's database reads the
+  same ledger.
+- `toolchain` — the version of the toolchain that generated the project.
 
 On Kubernetes the token is a key of the generated `Secret` (and of the Helm
 chart's `secrets:` values).  A `prometheus.io/*` annotation cannot carry a

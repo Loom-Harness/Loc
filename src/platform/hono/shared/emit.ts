@@ -1,3 +1,4 @@
+import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
@@ -15,14 +16,12 @@ import {
   QUERY_PARAM_MISMATCH_MESSAGES,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
-import { modelFingerprint } from "../../../ir/plan/model-fingerprint.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import { migratesAtBoot } from "../../../ir/util/databases.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
-import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
 // Hono platform surface and drives the shared neutral emitter library
@@ -1387,9 +1386,6 @@ export function generateTypeScriptForContexts(
       // captured on the request path exactly when the relay runs.
       outbox: chPlan.hasOutbox,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
-      info: system
-        ? { model: modelFingerprint(system.sys), toolchain: TOOLCHAIN_VERSION }
-        : undefined,
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
@@ -2837,6 +2833,10 @@ COPY . .
 # ships in an image that builds green and fails only at runtime.
 RUN npm run typecheck
 RUN npm run build
+# The build's identity, served by GET /info: one hash over every file of the
+# generated project as copied in (paths sorted; dependencies and the build
+# output left out), so the same generated tree always builds the same hash.
+RUN find . -type f ! -path './node_modules/*' ! -path './dist/*' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64 > dist/${BUILD_HASH_FILE}
 
 FROM ${NODE_RUNTIME_IMAGE} AS runtime
 WORKDIR /app

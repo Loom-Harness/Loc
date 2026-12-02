@@ -19,6 +19,7 @@ import { CustomerRepository } from "../db/repositories/customer-repository";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type * as schema from "../db/schema";
 import { timingSafeEqual } from "node:crypto";
+import { promises as fs } from "node:fs";
 import { type DomainEventDispatcher, NoopDomainEventDispatcher } from "../domain/events";
 
 // The verbs a method-mismatch probe asks about (see `allowedFor` below).
@@ -140,9 +141,29 @@ export function createApp(
     const body = await registry.metrics();
     return c.text(body, 200, { "Content-Type": registry.contentType });
   });
-  app.get("/info", (c) =>
-    c.json({ model: "a350e04a85dbea921eafe42cefb9f4bb994ab3066775bfd6f30f28d22f9a2f16", toolchain: "0.1.0" }),
-  );
+  app.get("/info", async (c) => {
+    const build = await fs.readFile(new URL("./build-hash", import.meta.url), "utf8").then(
+      (text) => text.trim() || null,
+      () => null,
+    );
+    let schema: string | null = null;
+    try {
+      const found = await db.execute(
+        sql.raw('select created_at::text as at from "drizzle"."__drizzle_migrations" order by created_at desc limit 1'),
+      );
+      const at = (found.rows[0] as { at?: string } | undefined)?.at;
+      if (at !== undefined) {
+        const journal = JSON.parse(
+          await fs.readFile("db/migrations/meta/_journal.json", "utf8"),
+        ) as { entries: Array<{ when: number; tag: string }> };
+        schema = journal.entries.find((e) => String(e.when) === at)?.tag ?? null;
+      }
+    } catch {
+      // No ledger yet (nothing applied), or no database: no schema.
+      schema = null;
+    }
+    return c.json({ build, schema, toolchain: "0.1.0" });
+  });
   // Dev-only state reset for the emitted e2e suite — see the note on
   // `renderTestResetRoute`.  Registered only when an operator opts in by
   // name AND supplies a shared secret; never inferred from a profile.

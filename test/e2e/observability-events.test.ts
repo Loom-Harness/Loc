@@ -272,12 +272,17 @@ describe.skipIf(!ENABLED)(
         }
         const spec = await fetch(`http://127.0.0.1:${port}/openapi.json`, { headers: SCRAPE_AUTH });
         expect(spec.status).toBe(200);
-        // `/info` names the generation: the model fingerprint and the
-        // toolchain version, baked in when the project was generated.
+        // `/info` names what is running.  Run from source (no image), there is
+        // no build hash; the schema is the migration this boot applied, read
+        // back from the database's migration ledger.
         const info = await fetch(`http://127.0.0.1:${port}/info`, { headers: SCRAPE_AUTH });
         expect(info.status).toBe(200);
+        const journal = JSON.parse(
+          fs.readFileSync(path.join(outDir, "db/migrations/meta/_journal.json"), "utf8"),
+        ) as { entries: Array<{ tag: string }> };
         expect(await info.json()).toEqual({
-          model: expect.stringMatching(/^[0-9a-f]{64}$/),
+          build: null,
+          schema: journal.entries.at(-1)?.tag,
           toolchain: TOOLCHAIN_VERSION,
         });
 
