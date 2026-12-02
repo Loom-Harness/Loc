@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // AdapterNotImplementedError + stubAdapter helper.
 //
-// A platform's adapter menu (`persistence` / `styles` / `layouts` in the
+// A platform's adapter menu (`persistence` / `styles` in the
 // registry) carries ONE entry per name the platform claims to support.
 // Real adapters do the emit work; stub adapters declare a capability slot
 // the platform RESERVES but doesn't ship yet — invoking any `emit*` method
@@ -17,7 +17,7 @@
 
 /** Adapter category — present in error messages and the registry entry
  *  name, so the user sees which slot they tripped. */
-export type AdapterKind = "persistence" | "style" | "layout";
+export type AdapterKind = "persistence" | "style";
 
 /** Brand stamped on every stub's capability target so a pure lookup can
  *  tell stubs from real adapters WITHOUT invoking an `emit*` method
@@ -52,7 +52,7 @@ export class AdapterNotImplementedError extends Error {
  *  called.
  *
  *  Constructed via `stubAdapter` (below) — see PersistenceAdapter /
- *  StyleAdapter / LayoutAdapter `Partial<T>` capability subsets each
+ *  StyleAdapter `Partial<T>` capability subsets each
  *  contract's `Capabilities` alias publishes. */
 export function stubAdapter<T extends object>(
   adapterKind: AdapterKind,
@@ -85,7 +85,7 @@ export function stubAdapter<T extends object>(
       // are part of the implementation surface.
       if (typeof prop !== "string") return undefined;
       // Every other string-keyed access is treated as an implementation
-      // method (`emit*` on persistence / style, `pathFor` on layout, …).
+      // method (`emit*` on persistence / style, …).
       // Return a thunk that throws the user-facing error on call —
       // surfaces as a clean `AdapterNotImplementedError` at the call
       // site instead of a `TypeError: x is not a function`.

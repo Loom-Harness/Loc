@@ -523,6 +523,11 @@ function mergePatchRequestFile(
     `    public boolean has(String key) {`,
     `        return present.contains(key);`,
     `    }`,
+    ``,
+    `    /** The wire keys the body carried. */`,
+    `    public Set<String> keys() {`,
+    `        return Set.copyOf(present);`,
+    `    }`,
     `}`,
     ``,
   );

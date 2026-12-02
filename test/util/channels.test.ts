@@ -5,6 +5,7 @@
 // changing it is a wire-breaking change and must be deliberate.
 
 import { describe, expect, it } from "vitest";
+import { DELIVERY_ENVELOPE } from "../../src/ir/plan/delivery.js";
 import {
   brokerTopology,
   CHANNEL_COMPATIBILITY,
@@ -12,8 +13,6 @@ import {
   channelAddress,
   channelSourceEnvVar,
   consumerGroup,
-  ENVELOPE_OPTIONAL,
-  ENVELOPE_REQUIRED,
   SHIPPED_COMBOS,
 } from "../../src/util/channels.js";
 
@@ -68,7 +67,7 @@ describe("channel transport vocabulary", () => {
   });
 
   it("pins the CloudEvents 1.0 envelope attribute set (wire contract)", () => {
-    expect([...ENVELOPE_REQUIRED]).toEqual([
+    expect([...DELIVERY_ENVELOPE.required]).toEqual([
       "specversion",
       "id",
       "type",
@@ -78,7 +77,7 @@ describe("channel transport vocabulary", () => {
       "channel",
       "data",
     ]);
-    expect([...ENVELOPE_OPTIONAL]).toEqual([
+    expect([...DELIVERY_ENVELOPE.optional]).toEqual([
       "partitionkey",
       "correlationid",
       "scopeid",

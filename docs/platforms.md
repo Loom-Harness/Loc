@@ -27,6 +27,17 @@ versioning works.
 | `gateway` (one front door over the web deployables its `gathers:` lists) | `src/platform/gateway.ts` | 8080 | ✗ | ✗ |
 | `mock` (contract-class backend — hosts contexts and `serves:` apis with no domain logic or database) | `src/platform/mock.ts` | 3000 | ✗ | ✗ |
 
+**Live and frozen.** `node` is the reference backend and `web` with
+`framework: react` and `design: shadcn` the reference ui; they take new
+rendering.  `dotnet`, `elixir`, `python`, `java`, `feliz` and `flutter`, the
+`vue`, `svelte`, `angular` and `phoenixLiveView` frameworks, and every design
+pack but `shadcn` are **frozen and experimental**: they keep compiling and keep
+their behaviour, take no new rendering and no bug fixes, and refuse a construct
+added after the freeze with `loom.target-frozen-unsupported`.  A
+target's `frozen` fact says which (`src/platform/target-facts.ts`); the rules
+are in [`agent-runbook.md`](agent-runbook.md#frozen-targets).  `gateway` and
+`mock` render no domain or ui and are live.
+
 A `gateway` is neither a frontend nor a backend: it hosts no context, ui or
 database, and its `gathers:` clause lists the web deployables it serves, each
 under a base path (`gathers: [ backoffice at "/", ops at "/ops" ]`).  Its

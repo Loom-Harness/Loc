@@ -232,7 +232,7 @@ describe("merge-patch update — elixir", () => {
     // Keyed by the rule's identity key (its wire code), never its text.
     expect(changeset).toMatch(/defp __patch_members\("[^"]+"\), do: \["min_pages", "pages"\]/);
     const controller = fileEndingWith(files, "controllers/memo_controller.ex");
-    expect(controller).toContain("@patch_required ~w(title pages minPages)");
+    expect(controller).toContain("@patch_required %{update: ~w(title pages minPages)}");
     expect(controller).not.toMatch(/@required_params %\{[^}]*update:/);
   });
 });

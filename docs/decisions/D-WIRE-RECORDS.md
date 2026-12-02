@@ -22,9 +22,9 @@ declare:
   declared in source or added by enrichment (`requestTargets`,
   `src/macros/stdlib/scaffold/_handlers-shared.ts`), because the deployable
   serves both.
-- **The artefact.** `contracts/wire-spec.json` renders the same records
-  (`aggregates`, `parts`, `valueObjects`, `requests`) and is what `ddd diff`
-  compares.
+- **The artefact.** The reference OpenAPI document
+  (`contracts/<deployable>.openapi.json`, `src/system/openapi.ts`) renders the
+  same records and is what `ddd diff` compares.
 
 There is no second, derived wire shape: no helper computes an entity's wire
 from its members. `src/ir/enrich/wire-projection.ts` keeps the access
@@ -37,11 +37,9 @@ did not declare, and a spec built from the derived shape published `internal`
 fields no serializer sent. With one source, a backend, a frontend and the
 diffed artefact cannot describe different JSON.
 
-**Held by.** `test/system/wire-spec-requests-census.test.ts` (every served
-create, operation and command-started workflow has a request record) and
-`test/system/create-request-census.test.ts` (every served creatable aggregate
-has a declared create record), both at zero;
+**Held by.** `test/system/create-request-census.test.ts` (every served creatable
+aggregate has a declared create record), at zero;
 `test/ir/contract/frontend-contract-census.test.ts` (the Frontend Contract
 names no derived-wire helper).
 
-**Enforced by:** `test/system/wire-spec-requests-census.test.ts`, `test/ir/contract/frontend-contract-census.test.ts`, `test/system/create-request-census.test.ts`
+**Enforced by:** `test/ir/contract/frontend-contract-census.test.ts`, `test/system/create-request-census.test.ts`

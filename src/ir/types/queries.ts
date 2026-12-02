@@ -34,7 +34,7 @@ import type { WorkflowStmtIR } from "./workflow-stmt.js";
 // ---------------------------------------------------------------------------
 // Workspace traversal helpers — dedupe the systems-vs-contexts dual
 // iteration that every consumer (validator, system orchestrator,
-// wire-spec emitter) had to spell out.  A `LoomModel` carries
+// OpenAPI renderer) had to spell out.  A `LoomModel` carries
 // bounded contexts in two places: under each system's modules, and
 // at the top level (legacy single-deployable mode).  These helpers
 // flatten both into a single iterator.

@@ -99,7 +99,7 @@ which are direct children of `system`, resolve by their bare name.
 ## Generated documentation
 
 `ddd generate system <file> -o <out>` emits a set of derived views under
-`<out>/docs/` (same status as `domain.mmd` / `wire-spec.json` — derived,
+`<out>/docs/` (same status as `domain.mmd` — derived,
 not contracts; regenerated every build):
 
 | Artifact | Content |

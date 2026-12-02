@@ -111,55 +111,6 @@ export function channelSourceEnvVar(channelSourceName: string): string {
   return channelUrlEnv(snake);
 }
 
-/** The CloudEvents 1.0 envelope attribute set every broker-published Loom
- *  event carries (M-T4.4 design §3).  Pinned here (and by the conformance
- *  test) so every backend's envelope builder/parser derives from one list —
- *  a Hono producer's envelope must parse in a Python consumer byte-for-byte.
- *
- *  `data` is the event's existing wire-shape JSON; `id` is the outbox row id
- *  and doubles as the consumer-side idempotency key. */
-export const ENVELOPE_REQUIRED = [
-  "specversion", // literal "1.0"
-  "id",
-  "type", // `<Context>.<EventName>`
-  "source", // `/<namespace>/<context>`
-  "time",
-  "datacontenttype", // literal "application/json"
-  "channel", // `<Context>.<Channel>`
-  "data",
-] as const;
-
-export const ENVELOPE_OPTIONAL = [
-  "partitionkey", // value of the channel's `key:` field, if declared
-  "correlationid",
-  "scopeid",
-  "tenantid", // the triggering event's tenant — the consumer's reactor runs as
-  // the system principal OF this tenant (ruling D1); never a user grant
-  "causedby", // the originating user id — audit and logs only
-] as const;
-
-/** The reserved key a durable event's outbox row payload carries its EVENT
- *  ORIGIN under (ruling D1, D-REACTOR-SYSTEM-PRINCIPAL): `{ tenant, causedBy }`,
- *  snapshotted from the raising principal at capture time, so the relay —
- *  which runs long after the request is gone — can open the reactor's frame as
- *  the system principal of that tenant and stamp the same two attributes onto
- *  the broker envelope.  Lives inside the JSON payload
- *  (no outbox schema change); every backend strips it before decoding. */
-export const OUTBOX_ORIGIN_KEY = "__origin";
-
-/** The CloudEvents extension attributes the envelope carries beyond the
- *  core set (named in `ENVELOPE_REQUIRED` / `ENVELOPE_OPTIONAL`).  `partitionkey`
- *  is the CloudEvents Partitioning extension's own attribute. */
-export const ENVELOPE_ATTR = {
-  channel: "channel",
-  partitionKey: "partitionkey",
-  causedBy: "causedby",
-} as const;
-
-/** The key a consumed event carries its envelope id under on its way to a
- *  handler, so the inbox claim and the outbox row share one id. */
-export const EVENT_ID_KEY = "__eventId";
-
 /** The `_outbox` rows a relay still owes delivery: neither dispatched
  *  nor dead-lettered.  Every backend's poll filters on exactly this, and the
  *  shared migration's partial index `_outbox_pending_idx` carries it as

@@ -128,7 +128,7 @@ function withResolvedNotFound(statuses: readonly number[], notFoundStatus: numbe
 //   lib/<app>_web/api/schemas/<name>.ex      — per request/response schema module
 //   lib/<app>_web/controllers/openapi_controller.ex — JSON spec controller
 //
-// Schema naming convention (mirrors wire-spec.json for the parity test):
+// Schema naming convention (the reference document, `contracts/<deployable>.openapi.json`, names them the same):
 //   Aggregate response:        <Agg>Response
 //   Aggregate list response:   <Agg>ListResponse
 //   Entity part response:      <Part>Response
@@ -1106,7 +1106,7 @@ const INT32_SCHEMA =
 
 /** Wire-primitive → OpenApiSpex %Schema{} literal.  Money crosses as
  *  `{type: string, format: decimal}` for cross-backend wire parity
- *  (see `contracts/wire-spec.json`).  Datetime is `:'date-time'`, guid is
+ *  (the reference document publishes the same).  Datetime is `:'date-time'`, guid is
  *  `:uuid`, decimal is `:double` — matching .NET's Swashbuckle mapping for
  *  `System.Decimal` (double is the least-lossy JSON-number hint; `:float`
  *  diverged from .NET and threw away precision). */

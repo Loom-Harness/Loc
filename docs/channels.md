@@ -161,7 +161,7 @@ derives these answers itself; the count only goes down.
 
 Every broker-published event rides a [CloudEvents 1.0](https://cloudevents.io)
 JSON envelope, built and parsed per backend from one pinned field list
-(`LOOM_ENVELOPE_REQUIRED`/`OPTIONAL` in `src/util/channels.ts`): `specversion`,
+(`DELIVERY_ENVELOPE` in `src/ir/plan/delivery.ts`): `specversion`,
 `id`, `type` (`<Context>.<Event>`), `source` (`/<namespace>/<Context>`),
 `time`, `datacontenttype`, `channel` (`<namespace>.<Context>.<Channel>`, the broker address), `data` (the event's existing wire
 shape — no second DTO), plus optional `partitionkey` (the `key:` field value),
@@ -273,8 +273,8 @@ its offsets) picks a start point, and that pick follows the channel:
 | `delivery: queue` / `retention: work` | **earliest** — an event published before the consuming deployable first booted is still delivered (envelope-id idempotency makes the replay safe) | node `fromBeginning: true` · java `auto.offset.reset=earliest` · dotnet `AutoOffsetReset.Earliest` · python `auto_offset_reset="earliest"` · elixir `begin_offset: :earliest` |
 | `delivery: broadcast` / `retention: log` | **latest** — a fresh deployable does not replay the whole log (arbitrary-offset replay is the unshipped replay cursor, below) | the `latest` twin of each |
 
-The choice is one predicate, `kafkaStartsAtEarliest` in
-`src/generator/_channels/bindings.ts`, carried on each generated binding row. Every park emits
+The choice is one plan fact, `brokerStartPosition` in
+`src/ir/plan/delivery.ts`, carried on each generated binding row. Every park emits
 the `channel_dead_lettered` obs event (catalog: `channel_published`,
 `channel_consumed`, `channel_consume_failed`, `channel_dead_lettered`).
 

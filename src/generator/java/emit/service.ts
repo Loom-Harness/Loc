@@ -139,6 +139,55 @@ export interface ServiceCtx {
 const NULL_NODE = javaRef("tools.jackson.databind.node", "NullNode");
 const OFFSET_DATE_TIME = javaRef("java.time", "OffsetDateTime");
 
+const effOptional = (t: TypeIR, optional: boolean): TypeIR =>
+  optional && t.kind !== "optional" ? { kind: "optional", inner: t } : t;
+
+/** The domain value a create request's field converts to, read off
+ *  `<receiver>.<field>()`.  The derived service and an explicit route that
+ *  carries the same request convert alike. */
+export function createFieldValue(
+  f: { name: string; type: TypeIR; optional?: boolean; default?: FieldIR["default"] },
+  receiver: string,
+  esCreate: boolean,
+): string {
+  const raw = `${receiver}.${DOMAIN_NAMES.java.prop(f.name)}()`;
+  // A create-input field with a declared default (`field: T = <expr>`) is
+  // boxed/nullable in the request record (see dto.ts): an omitted key arrives
+  // null, so materialize the declared default here — parity with node/python
+  // (RS-6 / RST-10).  Fields without a default keep their existing mapping.
+  const dflt = esCreate ? undefined : f.default;
+  // A SERVER-SOURCED default (`now()`, `currentUser.*`) is supplied here, at
+  // the request boundary, because that is where the clock and the principal
+  // are — it is not a construction rule the domain could apply.
+  if (dflt && isServerSourcedDefault(dflt)) {
+    return `${raw} != null ? ${wireToDomain(f.type, raw, `/${f.name}`)} : ${renderJavaExpr(dflt)}`;
+  }
+  // Every OTHER default belongs to the factory (`javaFactoryDefault` in
+  // emit/entity.ts), which reads `null` as "the caller omitted this".  The
+  // service deliberately does NOT coalesce as well: restating one rule in two
+  // places is what produces cross-backend default drift.  So an omittable
+  // input passes straight through, null and all.
+  if (!esCreate && !isRequiredCreateInput(f as FieldIR)) {
+    return wireToDomain(effOptional(f.type, true), raw, `/${f.name}`);
+  }
+  return wireToDomain(effOptional(f.type, !!f.optional), raw, `/${f.name}`);
+}
+
+/** The domain value an operation request's parameter converts to, read off
+ *  `<receiver>.<param>()`.  A merge-patch update (RS-47): an absent key reads
+ *  null, so a required field converts only when carried. */
+export function operationParamValue(
+  op: OperationIR,
+  p: OperationIR["params"][number],
+  receiver: string,
+): string {
+  const raw = `${receiver}.${DOMAIN_NAMES.java.prop(p.name)}()`;
+  const parsed = wireToDomain(p.type, raw, `/${p.name}`);
+  return isMergePatchUpdate(op) && p.type.kind !== "optional" && parsed !== raw
+    ? `${raw} == null ? null : ${parsed}`
+    : parsed;
+}
+
 export function renderJavaService(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
@@ -162,8 +211,6 @@ export function renderJavaService(
   // dispatch seam ready for an out-of-process relay (the outbox upgrade path).
   const dispatches = true;
   const createInputs = createInputFields(agg);
-  const eff = (t: TypeIR, optional: boolean): TypeIR =>
-    optional && t.kind !== "optional" ? { kind: "optional", inner: t } : t;
   // A `mask unless` aggregate projects RESPONSE reads through the redacting
   // `fromMasked` mapper (authorization.md §5); audit before/after snapshots keep
   // the unmasked `from`.  Byte-identical (`from`) when no field is masked.
@@ -181,27 +228,7 @@ export function renderJavaService(
   );
   const createLets = createParams.map((f) => {
     const local = localOf(createLocals, f.name);
-    const raw = `request.${DOMAIN_NAMES.java.prop(f.name)}()`;
-    // A create-input field with a declared default (`field: T = <expr>`) is
-    // boxed/nullable in the request record (see dto.ts): an omitted key arrives
-    // null, so materialize the declared default here — parity with node/python
-    // (RS-6 / RST-10).  Fields without a default keep their existing mapping.
-    const dflt = ctx.esCreateParams ? undefined : (f as FieldIR).default;
-    // A SERVER-SOURCED default (`now()`, `currentUser.*`) is supplied here, at
-    // the request boundary, because that is where the clock and the principal
-    // are — it is not a construction rule the domain could apply.
-    if (dflt && isServerSourcedDefault(dflt)) {
-      return `        var ${local} = ${raw} != null ? ${wireToDomain(f.type, raw, `/${f.name}`)} : ${renderJavaExpr(dflt)};`;
-    }
-    // Every OTHER default belongs to the factory (`javaFactoryDefault` in
-    // emit/entity.ts), which reads `null` as "the caller omitted this".  The
-    // service deliberately does NOT coalesce as well: restating one rule in two
-    // places is what produces cross-backend default drift.  So an omittable
-    // input passes straight through, null and all.
-    if (!ctx.esCreateParams && !isRequiredCreateInput(f as FieldIR)) {
-      return `        var ${local} = ${wireToDomain(eff(f.type, true), raw, `/${f.name}`)};`;
-    }
-    return `        var ${local} = ${wireToDomain(eff(f.type, !!f.optional), raw, `/${f.name}`)};`;
+    return `        var ${local} = ${createFieldValue(f as FieldIR, "request", !!ctx.esCreateParams)};`;
   });
   const createArgs = createParams.map((f) => localOf(createLocals, f.name)).join(", ");
   // A `currentUser.*` create-field default coalesces to the ambient principal
@@ -592,13 +619,8 @@ export function renderJavaService(
       // field converts only when carried, and the call passes the stored value
       // for every key outside `request.has(...)`.
       const patch = isMergePatchUpdate(op);
-      const letValue = (p: (typeof op.params)[number]): string => {
-        const raw = `request.${DOMAIN_NAMES.java.prop(p.name)}()`;
-        const parsed = wireToDomain(p.type, raw, `/${p.name}`);
-        return patch && p.type.kind !== "optional" && parsed !== raw
-          ? `${raw} == null ? null : ${parsed}`
-          : parsed;
-      };
+      const letValue = (p: (typeof op.params)[number]): string =>
+        operationParamValue(op, p, "request");
       const lets = op.params.map(
         (p) => `        var ${localOf(opLocals, p.name)} = ${letValue(p)};`,
       );
@@ -823,7 +845,7 @@ export function renderJavaService(
     const args = fields
       .map((f) =>
         wireToDomain(
-          eff(f.type, f.optional),
+          effOptional(f.type, f.optional),
           `request.${DOMAIN_NAMES.java.prop(f.name)}()`,
           `/${f.name}`,
           undefined,

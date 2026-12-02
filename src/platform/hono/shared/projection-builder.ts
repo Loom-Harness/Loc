@@ -25,6 +25,7 @@ import {
   foldTenancyFor,
   foldTenantColumns,
 } from "../../../ir/enrich/fold-tenancy.js";
+import { DELIVERY_ENVELOPE, projectionOrderKey } from "../../../ir/plan/delivery.js";
 import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import {
   contextReceivesDurable,
@@ -63,7 +64,6 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import {
-  EVENT_ID_KEY,
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
@@ -385,9 +385,11 @@ function emitFoldHandler(
   const T = N.type(p.name);
   const corr = p.correlationField;
   // Key: the `by <expr>` extractor, else the event field name-matching the key.
-  const keyExpr = h.correlation
-    ? renderTsExpr(h.correlation, { thisName: "state" })
-    : `${N.binding(h.param)}.${corr}`;
+  const orderKey = projectionOrderKey(p, h);
+  const keyExpr =
+    orderKey?.kind === "expr"
+      ? renderTsExpr(orderKey.expr, { thisName: "state" })
+      : `${N.binding(h.param)}.${corr}`;
   // Allocate for a not-yet-seen key: the correlation column plus each column's
   // starting value (`foldRowSeeds`); every other column starts null.  Under
   // MikroORM the state type is the `<Proj>Row` class (definite-assignment
@@ -455,7 +457,7 @@ function emitFoldHandler(
   // The inbox claim and the row save commit together: a redelivered event
   // finds its claim and changes nothing; a failed save releases it.
   out.push(
-    `  const __eventId = (${N.binding(h.param)} as { ${EVENT_ID_KEY}?: string }).${EVENT_ID_KEY};`,
+    `  const __eventId = (${N.binding(h.param)} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey};`,
   );
   if (usingMikro) {
     out.push(
@@ -642,7 +644,7 @@ function emitProjectionTee(
         `try {`,
         `            await ${fn}(db, event as Events.${h.event});`,
         `          } catch (err) {`,
-        `            const event_id = (event as { ${EVENT_ID_KEY}?: string }).${EVENT_ID_KEY} ?? ${TS.randomUUID}();`,
+        `            const event_id = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${TS.randomUUID}();`,
         `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
         `          }`,
       ].join("\n");

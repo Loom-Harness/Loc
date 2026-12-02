@@ -52,9 +52,10 @@ carrier argument projects through when it names an aggregate.
 What a route accepts is a declared `command` / `query` record too:
 `Create<Agg>Command` for each `create`, `<Op><Agg>Command` for each public
 operation, `Get<Agg>ByIdQuery` for the by-id read (spliced by `scaffoldHandlers`
-beside the response record, or written by hand). `contracts/wire-spec.json` carries
-every one in its `requests` bucket, with a `<Workflow>Command` entry for each
-command-started workflow built from its `create` parameters. So
+beside the response record, or written by hand). The reference OpenAPI document
+(`contracts/<deployable>.openapi.json`) carries every one as a request schema, with
+a `<Workflow>Command` entry for each command-started workflow built from its
+`create` parameters. So
 
 ```
 aggregate Order with crudish {
@@ -154,7 +155,7 @@ export const InvoiceResponse = z.object({
 }).openapi("InvoiceResponse");
 ```
 
-and `contracts/wire-spec.json` carries it as the contract artifact:
+and the reference OpenAPI document (`contracts/<deployable>.openapi.json`) carries it as:
 
 ```json
 "amount":  { "type": "string", "format": "decimal" },

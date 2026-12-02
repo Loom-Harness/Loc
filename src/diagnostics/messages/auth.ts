@@ -536,6 +536,24 @@ export const messages = {
     `may only compare \`currentUser\` claims with each other, literals or enum values ` +
     `(\`==\` / \`!=\`, combined with \`&&\` / \`||\` / \`!\`) — ${p.why}.  A condition on ` +
     `the row is a row rule: \`allow on <Aggregate> as x where …\`.`,
+  "loom.policy-cross-tenant-unanchored": (p: { source: unknown; why: unknown }) =>
+    `\`${p.source}\`: a \`crossTenant\` rule must tie each alternative to the caller's tenancy data ` +
+    `(the tenancy claim, \`organizationContext\`, or a share record), but ${p.why}.`,
+  "loom.policy-cross-tenant-unanchored#share": (p: { source: unknown; why: unknown }) =>
+    `\`${p.source}\`: a row rule outside the caller's level must go through a share record its row's ` +
+    `org wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
+    `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  To narrow the caller's own rows, write ` +
+    `a level rule: \`allow local on X as x where …\`.`,
+  "loom.policy-cross-tenant-unanchored#why": (p: { kind: unknown; record: unknown }) =>
+    ({
+      "no-record": "an alternative opens rows without an `exists` over a share record",
+      unanchored: `the share record '${p.record}' is not tied to the shared row's org (add \`s.tenantId == x.tenantId\`)`,
+      unaddressed: `the share record '${p.record}' names no caller, so it opens the row to everyone`,
+      "record-writable": `the share record '${p.record}' may be written outside its own org, so its grants can be forged`,
+      "no-tenancy-anchor": "an alternative compares no tenancy data; a role or user id never does",
+    })[String(p.kind)] ?? String(p.kind),
+  "loom.policy-form-pending": (p: { source: unknown }) =>
+    `\`${p.source}\`: no backend applies this policy form yet; remove the rule.`,
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +
     `creator.  Add \`with auditable\` (its \`createdBy\` is stamped from the principal).`,

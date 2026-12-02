@@ -10,12 +10,15 @@
 //              registry's own-row self-scope.
 //   - Reach  — the caller's level: the union of the `allow <level> on X when …`
 //              arms whose `when` holds.  `local` reaches the whole floor, `own`
-//              the floor's rows the caller created.  With no level rule, and
-//              for a caller no `when` admits, the reach is `local`.
+//              the floor's rows the caller created, and a level rule's `where`
+//              narrows its arm to the rows the predicate admits.  With no level
+//              rule the reach is `local`; once level rules exist, a caller no
+//              `when` admits reaches nothing.
 //   - Shares — row rules (`allow on X as x where …`, the `shareable` unfold's
 //              share rules).  A live share addressed to the caller shows the
 //              row whatever the caller's reach; only `deny` hides it.
-//   - CrossTenantRules — rows reached outside the floor, still through Reach.
+//   - CrossTenantRules — `allow crossTenant [read|write] on X as x where …`:
+//              rows reached outside the floor, still through Reach.
 //   - Deny   — `deny [write] on X`.  Deny wins over everything; a denied read
 //              denies writes too.
 //
@@ -71,12 +74,14 @@ export type RowScopePolicy = Pick<
 /** One arm of the caller's reach. */
 export interface ReachArm {
   level: PolicyLevel;
-  /** The caller condition, as a conjunction: the declared `when` (one term),
-   *  or — on the fallback arm — every declared `when`, negated.  Empty when the
-   *  arm admits every caller. */
+  /** The caller condition, as a conjunction: the declared `when` (one term).
+   *  Empty when the arm admits every caller. */
   when: readonly ExprIR[];
-  /** The arm no rule declared: `local` for the callers no `when` admits (all
-   *  callers when no level rule exists). */
+  /** The declared `where`: the row predicate (over `this`) the arm narrows
+   *  its level to.  Absent when the arm reaches the whole level. */
+  rows?: ExprIR;
+  /** The arm no rule declared: `local` for every caller, present only when
+   *  the aggregate declares no level rule for this access. */
   fallback: boolean;
 }
 
@@ -90,7 +95,8 @@ export interface RowScope {
   floor?: ExprIR;
   /** Where the floor came from: `tenantOwned`, or the registry self-scope. */
   floorOrigin?: string;
-  /** The caller's reach, one arm per level rule plus the fallback. */
+  /** The caller's reach: one arm per level rule, or the `local` fallback when
+   *  there is none.  A caller no arm admits reaches nothing. */
   reachArms: readonly ReachArm[];
   /** `this.createdBy == currentUser.id` — the row narrowing `own` adds, or
    *  undefined when the aggregate has no creator column (phase ⑦ refuses an
@@ -142,30 +148,20 @@ export function rowScope(
         (l) => l.aggregate === agg.name,
       )
     : [];
-  const shares = shaped
-    ? policy.policyRowRules
-        .filter((r) => r.aggregate === agg.name && r.access === access)
-        .map((r) => r.where)
+  const rules = shaped
+    ? policy.policyRowRules.filter((r) => r.aggregate === agg.name && r.access === access)
     : [];
+  const shares = rules.filter((r) => !r.crossTenant).map((r) => r.where);
+  const crossTenantRules = rules.filter((r) => r.crossTenant).map((r) => r.where);
   const denies = policy.policyDenies.filter((d) => d.aggregate === agg.name);
   const declared: ReachArm[] = levels.map((l) => ({
     level: l.level,
     when: l.when ? [paren(l.when)] : [],
+    ...(l.where ? { rows: paren(l.where) } : {}),
     fallback: false,
   }));
   const reachArms =
-    declared.length === 0
-      ? [{ level: "local" as const, when: [], fallback: true }]
-      : declared.every((a) => a.when.length > 0)
-        ? [
-            ...declared,
-            {
-              level: "local" as const,
-              when: levels.map((l) => negate(l.when!)),
-              fallback: true,
-            },
-          ]
-        : declared;
+    declared.length === 0 ? [{ level: "local" as const, when: [], fallback: true }] : declared;
   const creator = agg.fields.find((f) => f.name === OWN_CREATOR_FIELD);
   return {
     target: agg.name,
@@ -176,19 +172,24 @@ export function rowScope(
     reachArms,
     ...(creator ? { ownCreator: ownCreatorTerm(agg.name, creator.type, idType) } : {}),
     shares,
-    crossTenantRules: [],
+    crossTenantRules,
     deny: denies.some((d) => d.access === access || d.access === "read"),
   };
 }
 
 /** True when the scope differs from the bare floor: a level other than an
- *  unconditional `local`, a share, or a cross-tenant rule. */
+ *  unconditional, unnarrowed `local`, a share, or a cross-tenant rule. */
 export function isPolicyShaped(scope: RowScope): boolean {
   return (
     scope.shares.length > 0 ||
     scope.crossTenantRules.length > 0 ||
-    scope.reachArms.some((a) => !a.fallback && (a.level !== "local" || a.when.length > 0))
+    !scope.reachArms.some(admitsWholeFloor)
   );
+}
+
+/** An arm that admits every caller to every row of the floor. */
+function admitsWholeFloor(a: ReachArm): boolean {
+  return a.level === "local" && a.when.length === 0 && a.rows === undefined;
 }
 
 export interface ComposeOptions {
@@ -205,8 +206,7 @@ export function composeRowScope(scope: RowScope, opts: ComposeOptions = {}): Exp
   if (floor === undefined) return undefined;
   const arms: readonly ReachArm[] =
     opts.principal === "system" ? [{ level: "local", when: [], fallback: true }] : scope.reachArms;
-  const levelTerm = (a: ReachArm): ExprIR =>
-    a.level === "own" && scope.ownCreator ? allOf([floor, scope.ownCreator]) : floor;
+  const levelTerm = (a: ReachArm): ExprIR => allOf([floor, ...armNarrowing(a, scope.ownCreator)]);
   const reachFloor = anyOf(arms.map((a) => allOf([...a.when, levelTerm(a)])));
   const terms = [reachFloor, ...scope.shares];
   if (scope.crossTenantRules.length > 0) {
@@ -254,12 +254,20 @@ export function rowScopeParts(
 function reachTerm(arms: readonly ReachArm[], ownCreator: ExprIR | undefined): ExprIR | undefined {
   const terms: ExprIR[] = [];
   for (const a of arms) {
-    const narrow = a.level === "own" && ownCreator ? [ownCreator] : [];
-    const conj = [...a.when, ...narrow];
+    const conj = [...a.when, ...armNarrowing(a, ownCreator)];
     if (conj.length === 0) return undefined;
     terms.push(allOf(conj));
   }
   return anyOf(terms);
+}
+
+/** The row terms an arm narrows the floor by: `own`'s creator test and the
+ *  declared `where`. */
+function armNarrowing(a: ReachArm, ownCreator: ExprIR | undefined): ExprIR[] {
+  return [
+    ...(a.level === "own" && ownCreator ? [ownCreator] : []),
+    ...(a.rows !== undefined ? [a.rows] : []),
+  ];
 }
 
 // ---------------------------------------------------------------------------

@@ -156,7 +156,7 @@ tells you when it applies.
 
 ### ⑨ System / artifacts — only if the feature changes a TypeIR kind or migrations
 - Each sibling of `src/system/index.ts` handles new TypeIR kinds in its `.loom/`
-  artifact: `wire-spec.ts`, `mermaid.ts`, `loomsnap.ts`, `migrations-builder.ts`
+  artifact: `openapi.ts`, `mermaid.ts`, `loomsnap.ts`, `migrations-builder.ts`
   (derives `MigrationsIR`; the Postgres-SQL renderer it feeds is
   `src/generator/sql-pg.ts`), `traceability.ts`, `likec4.ts`.
 
@@ -186,7 +186,7 @@ tells you when it applies.
 | Feature kind | Backends | Frontends |
 |---|---|---|
 | New expr / stmt / type (domain logic) | all 5 (`render-expr`/`render-stmt`) | — |
-| Wire-shape / payload | all 5 DTO emitters + `system/wire-spec.ts` | all 5 (consume `wireShape`) |
+| Wire-shape / payload | all 5 DTO emitters + `system/openapi.ts` | all 5 (consume `wireShape`) |
 | Persistence / capability (stamps, soft-delete, stores) | per-backend emit; often one backend per PR, narrowing the `validate.ts` gate as each lands | — |
 | UI page primitive | — | React/Vue/Svelte/Feliz via shared walker (Feliz emits F#) + Phoenix HEEx (separate); Angular via optional seams |
 | Validate-only gate | none (just `ir/validate/checks/*` + `validate.ts`) | — |

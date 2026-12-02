@@ -999,7 +999,7 @@ expander rewrites it to `<Host> id` when the capability is spliced in.
 `json` is an **opaque JSON blob** — Loom does not model its interior.
 It maps to Postgres `JSONB` (Drizzle `jsonb`, EF `System.Text.Json.JsonElement`,
 Ecto `:map`), TS `unknown`, Zod `z.unknown()`, and a freeform `object`
-in the OpenAPI/wire spec (a leaf — never expanded or structurally
+in the OpenAPI document (a leaf — never expanded or structurally
 diffed).  Reach for a `valueobject` instead when the shape is known.
 See [`document-and-json-hierarchies.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/document-and-json-hierarchies.md)
 (D-DOCUMENT-AXIS).

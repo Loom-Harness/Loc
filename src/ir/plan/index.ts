@@ -37,7 +37,6 @@ export {
   type BrokerTransport,
   brokerChannelBindings,
   channelTransportStorageNames,
-  kafkaStartsAtEarliest,
   uniqueBindings,
 } from "./channel-bindings.js";
 export {

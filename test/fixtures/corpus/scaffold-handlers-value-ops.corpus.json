@@ -1,0 +1,5 @@
+{
+  "title": "`scaffoldHandlers` over operations that answer a value: the handler returns it",
+  "doc": "scaffold-macros",
+  "backends": "ALL"
+}

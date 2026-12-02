@@ -801,7 +801,7 @@ export function buildRoutesFile(
     const createReqName = reqNameFor({ kind: "create", aggregate: agg.name });
     lines.push(
       ...emitWireSchema(
-        `const ${createReqName}`,
+        `export const ${createReqName}`,
         createReqName,
         requiredFields.map((f) => {
           // An explicit `= default` field is optional input: omitted → the
@@ -865,7 +865,7 @@ export function buildRoutesFile(
     const mergePatch = isMergePatchUpdate(op);
     lines.push(
       ...emitWireSchema(
-        `const ${reqName}`,
+        `export const ${reqName}`,
         reqName,
         // A merge-patch update (RS-47) takes every key as optional; `null`
         // stays legal only where the type is `T?`, whose `zodFor` is already
@@ -3381,7 +3381,7 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
  *  leaf through the money codec, an instant leaf through the canonical instant
  *  spelling, a value object rebuilt as its own fields with those positions
  *  encoded in turn. */
-function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
+export function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
   const access = `${recv}.${k.key}`;
   const wire =
     k.kind === "vo"
@@ -3394,7 +3394,7 @@ function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
 
 /** True when `k` is, or holds, a money or instant position — a value whose
  *  JS serialization is not its wire spelling. */
-function tsNeedsEncode(k: UnionMoneyKey): boolean {
+export function tsNeedsEncode(k: UnionMoneyKey): boolean {
   if (k.kind === "money" || k.kind === "instant") return true;
   return k.fields.some((f) => f.money !== undefined && tsNeedsEncode(f.money));
 }

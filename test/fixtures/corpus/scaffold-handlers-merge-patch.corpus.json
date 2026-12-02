@@ -1,0 +1,11 @@
+{
+  "title": "an explicit route judges its request like a derived one: named schema, boundary rules, merge-patch update, 404 before a body is judged",
+  "doc": "scaffold-macros",
+  "backends": "ALL",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` literal in the `estimate == null` invariant: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
+}
