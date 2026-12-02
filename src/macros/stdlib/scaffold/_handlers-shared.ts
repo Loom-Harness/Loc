@@ -328,15 +328,16 @@ function targetsOf(
 /** The members a create request carries, matching the IR input every
  *  backend's request DTO renders: an event-sourced aggregate's create takes its
  *  action's params (there is no field-derived factory), any other the
- *  create-input fields.  The command record lists the inherited fields too; the
- *  handler that reads it passes only the aggregate's own (`inherited: false`),
- *  because the AST factory-call check does not see inherited create inputs. */
+ *  create-input fields, the ones a concrete inherits from its `extends` chain
+ *  included (root-most first) — the record the command carries and the
+ *  factory-let its handler passes on. */
 export function createRequestMembers(
   agg: Aggregate,
   create: Create,
-  opts: { inherited: boolean } = { inherited: true },
 ): readonly (Property | Parameter)[] {
-  return agg.persistedAs === "eventLog" ? create.params : createInputProperties(agg, opts);
+  return agg.persistedAs === "eventLog"
+    ? create.params
+    : createInputProperties(agg, { inherited: true });
 }
 
 /** The derived handler name for a target — the single source of truth both
