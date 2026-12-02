@@ -20,6 +20,7 @@
 
 import {
   applyPatches,
+  conformanceProbes,
   diff,
   findSymbol,
   generate,
@@ -457,6 +458,27 @@ export const TOOLS: ToolDef[] = [
     },
     handler: (args) =>
       hatches(reqString(args, "source"), { existing: optStrings(args, "existing") }),
+  },
+  {
+    name: "loom_conformance_probes",
+    description:
+      "What the conformance gate checks on a server built for this model, in any stack: per backend deployable, every tenant, authorization and rule probe (the principals it presents, the requests it makes, the answers it requires, and the model rule it names), the rules it cannot probe with the reason, and the harness contract a server must meet to be judged (base URL, trust of the gate's own OIDC issuer, claims as the principal, UUID ids). `ddd conform` runs them against a server; this tool runs nothing.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        source: { type: "string", description: "The .ddd model source." },
+        deployable: { type: "string", description: "Only this backend deployable." },
+      },
+      required: ["source"],
+      additionalProperties: false,
+    },
+    handler: (args) => {
+      const deployable = args.deployable;
+      if (deployable !== undefined && typeof deployable !== "string") {
+        throw new Error("'deployable' must be a string");
+      }
+      return conformanceProbes(reqString(args, "source"), deployable ? { deployable } : {});
+    },
   },
 ];
 

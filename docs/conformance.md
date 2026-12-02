@@ -46,7 +46,59 @@ list of architectural decisions that led to the current design see the
 
 ## The conformance gate
 
-The parity harness above compares the servers Loom generates with one another. The **conformance gate** judges a server Loom did not generate — written by hand or by an agent, in any stack — against the model itself. It needs only the model, the server's base URL and a harness config; what it needs from the server beyond HTTP is the [harness contract](harness-contract.md). Callers are presented as signed tokens from the gate's own mock OIDC issuer, which the server trusts through its issuer setting; there is no bypass header.
+The parity harness below compares the servers Loom generates with one another. The **conformance gate** judges a server Loom did not generate — written by hand or by an agent, in any stack — against the model itself. It needs the model, the server's base URL and a harness config; what it needs from the server beyond HTTP is the [harness contract](harness-contract.md). Callers are presented as signed tokens from the gate's own mock OIDC issuer, which the server trusts through its issuer setting; there is no bypass header.
+
+```bash
+ddd conform model.ddd --config harness.json --json conformance.json
+```
+
+```json
+{
+  "harnessContract": 1,
+  "baseUrl": "http://127.0.0.1:4000",
+  "server": {
+    "command": "./bin/server",
+    "env": { "PORT": "4000", "OIDC_ISSUER": "{issuer}", "OIDC_CLIENT_ID": "{clientId}" }
+  }
+}
+```
+
+The gate starts its issuer, starts the server when the config names `server.command` (with the issuer's URL in the variables the config names), runs every probe, and stops both. Exit 0 when every binding tier passes, 1 on a binding failure, 2 when it cannot run.
+
+### The probes
+
+The probes are generated from the plan facts the compiler already keeps — `entrySurface` (every entry with its principal, tenancy stance, gate ladder and mask points), `entryRules` (gates with their source, invariants, references, merge-patch, the concurrency rung) — with request bodies from the reference OpenAPI document (`src/conformance/probes.ts`). Each probe names the model rule it tests, so a failure reads as the rule:
+
+```text
+FAIL P028 [requires: Invoice.writeOff requires currentUser.role == "agent"] POST /api/invoices/{id}/write_off
+     expected 403, got 204 — POST /api/invoices/0f3…/write_off as R answered 204
+```
+
+| Rule | What the probe does |
+|---|---|
+| `tenancy` | A row one tenant wrote is answered to another tenant (same role) like a missing row: 404 on every entry that loads it, absent from its lists (`total` 0), and unchanged afterwards; a foreign row and a missing row answer the same problem `code`; a create naming another tenant in its body still writes the caller's tenant; declared reads (handlers, projections) are scanned for the row's values. `crossTenant` rows are read across tenants as a control; a registry row is visible only to the tenant it is. |
+| `reference` | A write naming another tenant's row in a `row-tenant` reference is refused with 422, on every write path that takes one (create, update, operation and workflow parameters). |
+| `requires` | A caller the gate refuses gets 403 and changes nothing; one it grants passes; a gate that reads no row refuses an absent id with 403, not 404 (gate order). A delete is admitted by its own gate, not the read gate (row 718). |
+| `deny-by-default` | Under `enforcement: denyByDefault`, an ungated read refuses every caller with 403. |
+| `invariant` | A create or a merge-patch update that breaks exactly one rule is refused with 422 and stores nothing. |
+| `mask` | A caller the mask refuses never sees the value on the by-id read or the list; one it admits does. |
+| `authn` | No token, a forged, an expired, a foreign-issuer and a malformed token are each refused with 401. |
+| `concurrency`, `merge-patch` | The by-id read sends an `ETag`; a stale `If-Match` answers 409 and a malformed one 400; an update naming one field keeps the others. |
+
+Every probe uses its own tenant claims and principal ids, so probes never see each other's rows and a run needs no reset. A rule the generator cannot turn into requests (a gate outside the predicates it evaluates, an aggregate no operation creates) is listed as **not probed** with the reason. `test/conformance/probe-census.test.ts` keeps the decisions complete: each entry kind, gate rung, mask point and row-scope route has a probe decision, and every rung an entry kind promises is probed or waived with a reason.
+
+### Tiers
+
+| Tier | Binding | Judges |
+|---|---|---|
+| model | yes | the model's own rules: the probes above except the oracle ones |
+| oracle | yes | behaviour beyond the model the owner made binding (row 662): optimistic concurrency and merge-patch updates |
+| contract | yes | every answer the probes received against the reference OpenAPI document: a declared status, a body matching its schema (id formats, required fields) |
+| convention | no, reported | Loom conventions a foreign server need not follow: the rule's key in a 422 body, `application/problem+json` on every refusal |
+
+### Known failures
+
+`--expect-fail <file>` takes a JSON list of `{ "rule": "<statement>", "entry": "<METHOD> <path>", "issue": "#N" }`. A probe that fails as listed is reported `XFAIL` with its issue; one that passes again is a **stale** expectation and fails the gate, so a fixed hole cannot stay excused.
 
 ## Architecture
 
