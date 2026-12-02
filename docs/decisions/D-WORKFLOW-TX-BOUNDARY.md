@@ -27,9 +27,9 @@ hold its transaction, so without the keyword it is refused
 (`loom.workflow-implicit-transaction`).  Each `on(...)` handler is always its
 own transaction.  A live backend renders the write point and no fact of the
 saves-where-reached route (the `write-point` rule of
-`test/system/workflow-plan-census.test.ts`); a frozen backend, which saves where
-the body reaches each write, refuses a workflow whose loop or branch writes
-(`loom.target-frozen-unsupported`, `write:endCommit@workflow`).
+`test/system/workflow-plan-census.test.ts`).  The frozen backends still save
+where the body reaches each write; that is a listed known difference, and the
+two fixtures below record it as expected failures on their legs.
 
 **Rationale.** A retry is safe only when a failed run kept nothing.  Writing once
 at the end keeps the transaction short — no lock is held across the body's reads,

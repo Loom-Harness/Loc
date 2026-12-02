@@ -33,17 +33,11 @@ export type PostFreezeConstruct =
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
-  | "read:producerPolicy@projection"
-  /** A workflow command body that reaches a write before its end (a loop or
-   *  branch that changes rows, with work after it): it writes once, at its
-   *  one end commit (`workflowWritePoint`).  A frozen backend saves where the
-   *  body reaches each write, so a later failure would keep them. */
-  | "write:endCommit@workflow";
+  "read:producerPolicy@projection";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:producerPolicy@projection",
-  "write:endCommit@workflow",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

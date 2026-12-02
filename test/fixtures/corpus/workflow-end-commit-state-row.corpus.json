@@ -1,10 +1,9 @@
 {
+  "//": "Gate for D-WORKFLOW-TX-BOUNDARY (docs/decisions): a workflow body writes once, at its end (workflowWritePoint).",
   "title": "a non-transactional stateful workflow that fails part-way keeps none of its writes and leaves no instance row",
   "doc": "workflow",
-  "backends": [
-    "node"
-  ],
-  "note": "The workflow's state row commits with the body's writes, at its one end commit.  The frozen backends save at the end of each loop iteration, so they refuse this workflow with `loom.target-frozen-unsupported` (`write:endCommit@workflow`).",
+  "backends": "ALL",
+  "note": "Node writes the body once, at its end.  The frozen backends save at the end of each loop iteration and branch (a listed known difference), so on them the failure keeps the earlier writes: tracked below as expected failures.",
   "apiCaller": {
     "//": "The workflow command and its instance read — the not-lifted workflow-route class.",
     "unattributed": [
@@ -17,6 +16,55 @@
       "n": 1,
       "why": "the `page: { offset, limit }` object literal of a paged repository read: the pass has no rule for it",
       "issue": "#5931"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
+        "issue": "#6914",
+        "expect": "fail",
+        "tests": {
+          "a workflow that fails part-way keeps none of its writes and leaves no instance row": "archived"
+        },
+        "reason": "frozen target: a workflow body's one end commit renders on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
+        "issue": "#6914",
+        "expect": "fail",
+        "tests": {
+          "a workflow that fails part-way keeps none of its writes and leaves no instance row": "archived"
+        },
+        "reason": "frozen target: a workflow body's one end commit renders on node only"
+      },
+      "java": {
+        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
+        "issue": "#6914",
+        "expect": "fail",
+        "tests": {
+          "a workflow that fails part-way keeps none of its writes and leaves no instance row": "archived"
+        },
+        "reason": "frozen target: a workflow body's one end commit renders on node only"
+      },
+      "python": {
+        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
+        "issue": "#6914",
+        "expect": "fail",
+        "tests": {
+          "a workflow that fails part-way keeps none of its writes and leaves no instance row": "archived"
+        },
+        "reason": "frozen target: a workflow body's one end commit renders on node only"
+      },
+      "elixir": {
+        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
+        "issue": "#6914",
+        "expect": "fail",
+        "tests": {
+          "a workflow that fails part-way keeps none of its writes and leaves no instance row": "archived"
+        },
+        "reason": "frozen target: a workflow body's one end commit renders on node only"
+      }
     }
   }
 }

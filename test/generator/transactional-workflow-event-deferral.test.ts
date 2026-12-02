@@ -15,8 +15,9 @@
 //       `BeginTransactionAsync` and flushes it after `CommitAsync`; the
 //       repository dispatch loops route through it.
 //
-// A non-transactional workflow keeps per-save dispatch: each save commits on
-// its own, so its events are already post-commit.
+// A non-transactional workflow writes once, at its end, through repositories
+// on that transaction with the same buffering dispatcher, flushed after it
+// commits.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
@@ -78,11 +79,14 @@ describe("node: transactional workflow defers aggregate events past commit", () 
   // reactor's PGlite deadlock and never passes.  A string copy would only add
   // to the string tier (string-tier-ratchet.test.ts) under a stronger gate.
 
-  it("keeps per-save dispatch on a non-transactional workflow", async () => {
+  it("buffers a non-transactional workflow's events past its end commit", async () => {
     const files = await generateSystemFiles(source("node", false));
     const route = payRoute(fileEnding(files, "http/workflows.ts"));
     expect(route).toContain("new AcctRepository(db, events)");
-    expect(route).not.toContain("deferredDispatcher");
+    expect(route).toContain("await new AcctRepository(tx, __deferred).save(");
+    expect(route.indexOf("await __deferred.flush();")).toBeGreaterThan(
+      route.indexOf("await db.transaction("),
+    );
   });
 });
 

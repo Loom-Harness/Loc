@@ -5,15 +5,12 @@
 // query handler), both from the read/effect flag on each resource verb and the
 // method of a remote api call.  Both ride the `Suggestions:` channel, so
 // neither fails a build.  A workflow body writes once, at its end, so a
-// writing loop or branch earns no hint on a live backend; a frozen backend,
-// which would save where the body reaches each write, refuses it
-// (`loom.target-frozen-unsupported`, `write:endCommit@workflow`).
+// writing loop or branch earns no hint.
 
 import { describe, expect, it } from "vitest";
 import { isAdvisoryCode } from "../../src/diagnostics/advisory.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { workflowPartialCommits } from "../../src/ir/plan/index.js";
 import { RESOURCE_VERBS } from "../../src/ir/resource-verbs.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
@@ -217,62 +214,15 @@ system S {
 
 const LOOP = `for x in Items.all(Any, page: { offset: 0, limit: 50 }) { x.take() }`;
 
-async function points(wf: string) {
-  const loom = await lowered(wfSys(wf));
-  const w = loom.systems[0]!.subdomains[0]!.contexts[0]!.workflows[0]!;
-  return workflowPartialCommits(w);
-}
-
-describe("workflowPartialCommits (where a frozen backend would save before the end)", () => {
-  it("a writing loop saves as it goes", async () => {
-    expect(await points(`workflow drain { create() { ${LOOP} } }`)).toEqual([
-      { kind: "loop", aggregates: ["Item"] },
-    ]);
-  });
-
-  it("earns no hint on a live backend, and is refused on a frozen one", async () => {
+describe("a workflow body that writes in a loop", () => {
+  it("earns no hint: it writes once, at its end", async () => {
     const src = wfSys(`workflow drain { create() { ${LOOP} } }`);
-    expect(await hints(src, "loom.target-frozen-unsupported")).toEqual([]);
-    const frozen = await hints(
-      src.replace("platform: node", "platform: dotnet"),
-      "loom.target-frozen-unsupported",
-    );
-    expect(frozen).toHaveLength(1);
-    expect(frozen[0]!.severity).toBe("error");
-    expect(frozen[0]!.message).toContain("workflow 'C.drain'");
-  });
-
-  it("a writing branch followed by more work commits before that work", async () => {
+    expect(await hints(src, "loom.effect-in-transaction")).toEqual([]);
     expect(
-      await points(`workflow bump {
-        create(a: Item id, b: Item id) {
-          let x = Items.get(a)
-          if x.qty > 0 { x.take() }
-          let y = Items.get(b)
-          y.take()
-        }
-      }`),
-    ).toEqual([{ kind: "branch", aggregates: ["Item"] }]);
-  });
-
-  it("a writing branch as the last step commits last: no partial commit", async () => {
-    expect(
-      await points(`workflow bump {
-        create(a: Item id) {
-          let x = Items.get(a)
-          if x.qty > 0 { x.take() }
-        }
-      }`),
+      await hints(
+        src.replace("platform: node", "platform: dotnet"),
+        "loom.target-frozen-unsupported",
+      ),
     ).toEqual([]);
-  });
-
-  it("a straight-line body saves at exit, after every guard: none", async () => {
-    expect(
-      await points(`workflow bump { create(a: Item id) { let x = Items.get(a)  x.take() } }`),
-    ).toEqual([]);
-  });
-
-  it("a transactional workflow rolls back as a whole: none", async () => {
-    expect(await points(`workflow drain transactional { create() { ${LOOP} } }`)).toEqual([]);
   });
 });

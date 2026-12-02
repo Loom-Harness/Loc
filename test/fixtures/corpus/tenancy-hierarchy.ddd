@@ -57,7 +57,7 @@ system TenantHierarchy {
       criterion AnyAccount of Account = amount >= 0
       criterion AnyNote of Note = hits >= 0
       // Bulk mutation over every row the caller can READ.
-      workflow touchAccounts transactional {
+      workflow touchAccounts {
         create() {
           let rows = Accounts.all(AnyAccount, sort: [label asc], page: { offset: 0, limit: 100 })
           for a in rows { a.touch() }

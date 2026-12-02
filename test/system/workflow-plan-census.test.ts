@@ -216,10 +216,10 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               no file of a live backend (`LIVE_BACKEND_ROOTS`, the
 //               non-frozen rows of `TARGET_FACTS`) may call a fact of the
 //               saves-where-reached route: `workflowPostBody`,
-//               `workflowCapturesDurableEmits`, `deferredCreates` or
-//               `workflowPartialCommits`.  A workflow body writes once, at its
-//               write point; only the frozen backends still render the saves
-//               where the body reaches them (their unfreeze debt).
+//               `workflowCapturesDurableEmits` or `deferredCreates`.  A
+//               workflow body writes once, at its write point; only the frozen
+//               backends still render the saves where the body reaches them (a
+//               listed known difference).
 //               → render `workflowWritePoint`.
 //
 // READERS.  The two facts above are also checked from the other side: each
@@ -482,7 +482,6 @@ const SAVES_WHERE_REACHED = new Set([
   "workflowPostBody",
   "workflowCapturesDurableEmits",
   "deferredCreates",
-  "workflowPartialCommits",
 ]);
 
 /** A live backend file calling a fact of the saves-where-reached route. */

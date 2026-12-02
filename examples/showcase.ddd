@@ -312,7 +312,7 @@ system DevPlatform {
             }
 
             // ForStmt + Repo.run (named retrieval) + RetrievalLiteral (inline).
-            workflow scanProjects transactional {
+            workflow scanProjects {
               create(needle: string) {
                   let matched = Projects.all(ByActiveName(needle), page: { offset: 0, limit: 100 })
                   for p in matched {

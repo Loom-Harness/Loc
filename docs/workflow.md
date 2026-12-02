@@ -647,7 +647,7 @@ change it makes and the outbox rows of its durable `emit`s commit together, in
 one transaction; nothing is written before that point.  A failure anywhere in
 the body keeps nothing of the body's own, and a client may simply retry.
 
-<!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd`, `test/fixtures/corpus/workflow-end-commit-state-row.ddd`, `test/behavioral/delivery-relay.mjs` (end-commit) -->
+<!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd`, `test/fixtures/corpus/workflow-end-commit-state-row.ddd` -->
 
 What the body sends is not its own write: a lone `send` and a `step` block
 commit on their own when the body reaches them, and stay committed when the
@@ -677,11 +677,13 @@ handlers.  Two shapes need one: a `create` that answers an expected failure
 re-checks a held row's write scope.  Either without the keyword is refused with
 `loom.workflow-implicit-transaction`, which asks for `transactional`.
 
-**Frozen backends.**  The one end commit renders on node.  The frozen backends
-(.NET, Java, Python, Elixir) save at the end of each loop iteration and branch
-that changes rows, so a workflow with such a loop or branch is refused on them
-with `loom.target-frozen-unsupported`; declare it `transactional` to deploy it
-there.
+**Frozen backends — a known difference.**  The one end commit renders on node.
+The frozen backends (.NET, Java, Python, Elixir) save at the end of each loop
+iteration and branch that changes rows, a created parent ahead of its children's
+loop, and a delete where the body reaches it, so on them a failure after such a
+write keeps it.  A `transactional` workflow keeps nothing on every backend.
+
+<!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd` -->
 
 ### Command handlers
 

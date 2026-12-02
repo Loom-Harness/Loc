@@ -93,7 +93,7 @@ describe("a `let` in a workflow `for` body is in scope after it", () => {
    *  `/save/i` assertion reported elixir as broken when it was the assertion
    *  that was wrong about elixir. */
   const EMITS: Record<string, readonly [load: RegExp, mutate: RegExp, persist: RegExp]> = {
-    node: [/parts\.getById\(/, /p\.consume\(/, /parts\.save\(p\)/],
+    node: [/parts\.getById\(/, /p\.consume\(/, /new PartRepository\(tx, __deferred\)\.save\(p\)/],
     dotnet: [/_parts\.GetByIdAsync\(/, /p\.Consume\(/, /_parts\.SaveAsync\(p/],
     java: [/partsRepository\.getById\(/, /p\.consume\(/, /partsRepository\.save\(p\)/],
     python: [/parts\.get_by_id\(/, /p\.consume\(/, /parts\.save\(p\)/],
