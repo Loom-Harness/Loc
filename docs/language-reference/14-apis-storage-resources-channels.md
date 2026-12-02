@@ -316,7 +316,7 @@ resource bad { for: Orders, kind: state, use: blobs }
 //        inMemory, mysql, postgres, or sqlite.
 ```
 
-A deployable connects to one database of each storage type, so the `state`, `snapshot` and `eventLog` resources it lists must bind one storage per type; a second storage of the same type is refused (`loom.datasource-multiple-storages`). Contexts that need another database go on their own deployable.
+A deployable connects to one database of each storage type, so the `state`, `snapshot` and `eventLog` resources it lists must bind one storage per type; a second storage of the same type is refused (`loom.datasource-multiple-storages`). Contexts that need another database go on their own deployable. A context itself has one database: every deployable that hosts it binds that context's `state`, `snapshot` and `eventLog` resources to the same storage, or the model is refused (`loom.datasource-context-split`).
 
 ### The knobs and their guards
 

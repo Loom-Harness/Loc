@@ -1,8 +1,8 @@
-// Two Node backends and one message broker of each kind.  Both `admin` and
-// `storefront` run the Catalog, each on its own storage.  Launching a product
-// raises three events, each on its own channel and broker, and both backends
-// react to all three, so the Sightings each backend lists show what its own
-// consumers received:
+// Two Node backends and one message broker of each kind.  `admin` runs the
+// Catalog and `storefront` the Storefront, each context on its own storage.
+// Launching a product raises three events, each on its own channel and broker,
+// and both contexts react to all three, so the Sightings each backend lists
+// show what its own consumers received:
 //
 //   Announcements  broadcast / ephemeral  → redis    every subscriber, nothing kept
 //   Listings       queue / ephemeral      → rabbitmq one consumer per group; a
@@ -62,6 +62,33 @@ system BrokerChannels {
         }
       }
     }
+    context Storefront {
+      // One row per envelope the storefront's consumers received.
+      aggregate Sighting with crudish {
+        channel: string
+        sku: string
+        invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
+      }
+
+      workflow Announced {
+        productId: Catalog.Product id
+        create(e: Catalog.ProductAnnounced) by e.product {
+          let s = Sighting.create(channel: "redis", sku: e.sku)
+        }
+      }
+      workflow Listed {
+        productId: Catalog.Product id
+        create(e: Catalog.ProductListed) by e.product {
+          let s = Sighting.create(channel: "rabbitmq", sku: e.sku)
+        }
+      }
+      workflow Logged {
+        productId: Catalog.Product id
+        create(e: Catalog.ProductLogged) by e.product {
+          let s = Sighting.create(channel: "kafka", sku: e.sku)
+        }
+      }
+    }
   }
 
   storage adminDb { type: postgres }
@@ -71,7 +98,7 @@ system BrokerChannels {
   storage log { type: kafka }
 
   resource adminState { for: Catalog, kind: state, use: adminDb }
-  resource shopState { for: Catalog, kind: state, use: shopDb }
+  resource shopState { for: Storefront, kind: state, use: shopDb }
 
   channelSource announcementsBus { for: Announcements, use: cache }
   channelSource listingsBus { for: Listings, use: queues }
@@ -87,7 +114,7 @@ system BrokerChannels {
 
   deployable storefront {
     platform: node
-    contexts: [Catalog]
+    contexts: [Storefront]
     dataSources: [shopState]
     channels: [announcementsBus, listingsBus, historyBus]
     port: 3002

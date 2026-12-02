@@ -1179,6 +1179,23 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
   deployable web { platform: web targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  "loom.datasource-context-split": `
+system P {
+  subdomain D {
+    context Orders {
+      aggregate Order with crudish { name: string }
+      repository Orders for Order
+    }
+  }
+  api OrdersApi from D
+  storage pg { type: postgres }
+  storage pg2 { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  resource st2 { for: Orders, kind: state, use: pg2 }
+  deployable a { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
+  deployable b { platform: node contexts: [Orders] dataSources: [st2] serves: OrdersApi port: 3001 }
+}`,
+
   "loom.datasource-context-unlisted": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002 }",
     { secondContext: true },

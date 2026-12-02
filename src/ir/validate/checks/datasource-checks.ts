@@ -175,6 +175,55 @@ export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnosti
 }
 
 // ---------------------------------------------------------------------------
+// One context, one storage.  A context's tables have one home: its migration
+// chain, its history and its runtime rows are written to one database.  Two
+// deployables that host the same context against two storages would split
+// those rows — each storage holds half the context's audit, workflow and
+// aggregate rows, and neither is the context.  Refused per (context, kind):
+// every deployable hosting the context binds its state, snapshot or eventLog
+// resource of that context to the same storage.
+// ---------------------------------------------------------------------------
+
+export function validateContextSingleStorage(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const dsByName = new Map<string, DataSourceIR>();
+  for (const d of sys.dataSources) dsByName.set(d.name, d);
+  /** `<ctx>:<kind>` → storage → the deployables binding it, in order. */
+  const homes = new Map<string, Map<string, string[]>>();
+  for (const dep of sys.deployables) {
+    if (!platformOwnsBackend(dep.platform)) continue;
+    for (const dsName of dep.dataSourceNames ?? []) {
+      const ds = dsByName.get(dsName);
+      if (!ds || !DATABASE_RESOURCE_KINDS.has(ds.kind)) continue;
+      if (!dep.contextNames.includes(ds.contextName)) continue;
+      const key = `${ds.contextName}:${ds.kind}`;
+      const byStorage = homes.get(key) ?? homes.set(key, new Map()).get(key)!;
+      const deps =
+        byStorage.get(ds.storageName) ?? byStorage.set(ds.storageName, []).get(ds.storageName)!;
+      if (!deps.includes(dep.name)) deps.push(dep.name);
+    }
+  }
+  for (const [key, byStorage] of homes) {
+    if (byStorage.size < 2) continue;
+    const [ctxName, kind] = key.split(":") as [string, string];
+    const where = [...byStorage].map(
+      ([storage, deps]) => `${deps.map((d) => `'${d}'`).join(", ")} on '${storage}'`,
+    );
+    const firstDep = sys.deployables.find((d) => d.name === [...byStorage.values()][1]![0]);
+    diags.push({
+      severity: "error",
+      code: "loom.datasource-context-split",
+      message: diagMessage("loom.datasource-context-split", {
+        ctxName,
+        kind,
+        where: where.join("; "),
+      }),
+      source: `${sys.name}/${firstDep?.name ?? ctxName}`,
+      origin: firstDep?.origin,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
 // File-field object-storage coverage.  A `File` primitive is passive/
 // wire-only: it stores a `FileRef` reference in the row (JSONB), while the
 // bytes live in an object store.  A backend deployable that hosts a
