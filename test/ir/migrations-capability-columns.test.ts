@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { MigrationStep, SchemaSnapshot } from "../../src/ir/types/migrations-ir.js";
-import { buildMigrations, MigrationDestructiveError } from "../../src/system/migrations-builder.js";
-import { canonicalSnapshot, memorySnapshotStore } from "../../src/system/snapshot.js";
+import { MigrationDestructiveError } from "../../src/system/migrations-builder.js";
+import { canonicalSnapshot } from "../../src/system/snapshot.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 
 // #3229 follow-ups, on the migration builder:
 //
@@ -38,13 +39,13 @@ system Bank {
 
 async function snapshotOf(source: string): Promise<SchemaSnapshot> {
   const loom = await buildLoomModel(source);
-  return buildMigrations(loom.systems[0]!, memorySnapshotStore({}), {})[0]!.next;
+  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
 }
 
 async function evolve(v1: string, v2: string): Promise<readonly MigrationStep[]> {
   const base = await snapshotOf(v1);
   const loom = await buildLoomModel(v2);
-  return buildMigrations(loom.systems[0]!, memorySnapshotStore({ Banking: base }), {
+  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, { Banking: base }), {
     backfillIntents: loom.backfillIntents,
     allowDestructive: false,
   })[0]!.steps;
@@ -199,7 +200,7 @@ describe("versioned on every table layout", () => {
     const machines = base.tables.find((t) => t.name === "machines")!;
     machines.columns = machines.columns.filter((c) => c.name !== "row_version");
     const loom = await buildLoomModel(tph(false));
-    const steps = buildMigrations(loom.systems[0]!, memorySnapshotStore({ Floor: base }), {
+    const steps = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, { Floor: base }), {
       allowDestructive: false,
     })[0]!.steps;
     const add = steps.find((s) => s.op === "addColumn" && s.column.name === "row_version");

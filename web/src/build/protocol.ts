@@ -306,11 +306,10 @@ export interface DeclaredResource {
   config: Record<string, string>;
 }
 
-/** One playground database: a `storage` (or, for a Node deployable bound to
- *  no postgres storage, that deployable's own database) and the deployables
- *  that read and write it. */
+/** One playground database: a Node deployable's own, and the deployable that
+ *  reads and writes it. */
 export interface StoragePlan {
-  /** The storage's name, or `deployable:<slug>` for a deployable's own. */
+  /** `deployable:<slug>`: every Node deployable has a database of its own. */
   key: string;
   /** Slugs (generated folder names) of the Node deployables bound to it. */
   deployables: string[];

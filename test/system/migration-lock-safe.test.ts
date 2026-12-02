@@ -18,7 +18,7 @@ import { describe, expect, it } from "vitest";
 import type { MigrationStep } from "../../src/ir/types/migrations-ir.js";
 import {
   type ChainEntry,
-  entryFileName,
+  entryPath,
   type MigrationChain,
   parseChain,
   serializeEntry,
@@ -188,25 +188,25 @@ describe("CREATE INDEX CONCURRENTLY on a table that already exists", () => {
     const expectations: Record<string, (units: { path: string; content: string }[]) => void> = {
       node: (u) => {
         expect(u.map((f) => f.path.split("/").at(-1))).toEqual([
-          "20260101000000_commerce_initial.sql",
-          "20260102000000_commerce_gen1.sql",
-          "20260102000000_commerce_gen1_concurrent.sql",
+          "20260101000000_store_initial.sql",
+          "20260102000000_store_gen1.sql",
+          "20260102000000_store_gen1_concurrent.sql",
         ]);
         expect(u[2]!.content.split("\n")[0]).toBe("-- migrate:no-transaction");
       },
       python: (u) => {
         expect(u.map((f) => f.path.split("/").at(-1))).toEqual([
-          "20260101000000_commerce_initial.sql",
-          "20260102000000_commerce_gen1.sql",
-          "20260102000000_commerce_gen1_concurrent.sql",
+          "20260101000000_store_initial.sql",
+          "20260102000000_store_gen1.sql",
+          "20260102000000_store_gen1_concurrent.sql",
         ]);
         expect(u[2]!.content.split("\n")[0]).toBe("-- migrate:no-transaction");
       },
       java: (u) => {
         expect(u.map((f) => f.path.split("/").at(-1))).toEqual([
-          "V20260101000000.1__Commerce_Initial.sql",
-          "V20260102000000.2__Commerce_Gen1.sql",
-          "V20260102000000.2.1__Commerce_Gen1Concurrent.sql",
+          "V20260101000000.1__Store_Initial.sql",
+          "V20260102000000.2__Store_Gen1.sql",
+          "V20260102000000.2.1__Store_Gen1Concurrent.sql",
         ]);
         // Flyway runs a script holding only CONCURRENTLY statements outside a
         // transaction, and refuses one that mixes them with others.
@@ -217,11 +217,11 @@ describe("CREATE INDEX CONCURRENTLY on a table that already exists", () => {
       },
       dotnet: (u) => {
         expect(u.map((f) => f.path.split("/").at(-1))).toEqual([
-          "20260101000000_Commerce_Initial.cs",
-          "20260102000000_Commerce_Gen1.cs",
-          "20260102000000_Commerce_Gen1_Concurrent.cs",
+          "20260101000000_Store_Initial.cs",
+          "20260102000000_Store_Gen1.cs",
+          "20260102000000_Store_Gen1_Concurrent.cs",
         ]);
-        expect(u[2]!.content).toContain('[Migration("20260102000000_Commerce_Gen1_Concurrent")]');
+        expect(u[2]!.content).toContain('[Migration("20260102000000_Store_Gen1_Concurrent")]');
         // One suppressTransaction command per statement: Npgsql sends a
         // command's statements as one batch, an implicit transaction.
         const calls = u[2]!.content.match(/migrationBuilder\.Sql\(.*\);/g)!;
@@ -230,9 +230,9 @@ describe("CREATE INDEX CONCURRENTLY on a table that already exists", () => {
       },
       "dotnet { persistence: dapper }": (u) => {
         expect(u.map((f) => f.path.split("/").at(-1))).toEqual([
-          "20260101000000_Commerce_Initial.cs",
-          "20260102000000_Commerce_Gen1.cs",
-          "20260102000000_Commerce_Gen1_Concurrent.cs",
+          "20260101000000_Store_Initial.cs",
+          "20260102000000_Store_Gen1.cs",
+          "20260102000000_Store_Gen1_Concurrent.cs",
         ]);
         expect(u[2]!.content).toContain("public override bool InTransaction => false;");
         expect(u[1]!.content).not.toContain("InTransaction");
@@ -242,8 +242,8 @@ describe("CREATE INDEX CONCURRENTLY on a table that already exists", () => {
           .map((f) => f.path.split("/").at(-1)!)
           .filter((n) => !n.includes("_create_"));
         expect(names).toEqual([
-          "20260102000000_commerce_gen1.exs",
-          "20260102000001_commerce_gen1_concurrent.exs",
+          "20260102000000_store_gen1.exs",
+          "20260102000001_store_gen1_concurrent.exs",
         ]);
         const conc = u.find((f) => f.path.endsWith("_concurrent.exs"))!.content;
         expect(conc).toContain("@disable_ddl_transaction true");
@@ -283,8 +283,8 @@ describe("CREATE INDEX CONCURRENTLY on a table that already exists", () => {
       migrationChain: await recordChain([noBackfill(false), noBackfill(true)]),
     });
     expect(applyOrder(files).map((f) => f.path.split("/").at(-1))).toEqual([
-      "20260101000000_commerce_initial.sql",
-      "20260102000000_commerce_gen1_concurrent.sql",
+      "20260101000000_store_initial.sql",
+      "20260102000000_store_gen1_concurrent.sql",
     ]);
   });
 
@@ -303,8 +303,8 @@ describe("CREATE INDEX CONCURRENTLY on a table that already exists", () => {
     const files = await generateSystemFiles(shop("node", true), { migrationChain: legacy });
     const units = applyOrder(files);
     expect(units.map((f) => f.path.split("/").at(-1))).toEqual([
-      "20260101000000_commerce_initial.sql",
-      "20260102000000_commerce_gen1.sql",
+      "20260101000000_store_initial.sql",
+      "20260102000000_store_gen1.sql",
     ]);
     expect(units[1]!.content).toContain(
       `CREATE INDEX "orders_status_idx" ON "store"."orders" ("status");`,
@@ -326,7 +326,7 @@ describe("the migration chain reserves a version for the non-transactional unit"
     const gen1 = chain.entries[1]!;
     const clash: ChainEntry = { ...chain.entries[2]!, version: String(BigInt(gen1.version) + 1n) };
     const files = [...chain.entries.slice(0, 2), clash].map((e) => ({
-      name: entryFileName(e),
+      name: entryPath(e),
       content: serializeEntry(e),
     }));
     expect(() => parseChain(files)).toThrow(/reserves version 20260102000001/);

@@ -1,7 +1,6 @@
 import { channelPlan, deployableNeedsInbox } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
-import { migratesAtBoot } from "../../../ir/util/databases.js";
 import { aggregateRouteTypes } from "../../../ir/util/wire-policy.js";
 import { frontendAxesOf } from "../../../util/frontend-axes.js";
 import { systemNamespace } from "../../../util/system-namespace.js";
@@ -1064,7 +1063,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   out.set(".dockerignore", renderDockerignore());
   out.set("certs/.gitkeep", "");
   out.set("rel/env.sh.eex", renderRelEnv(appName));
-  out.set("rel/overlays/bin/server", renderRelServer(appName, migratesAtBoot(sys, deployable)));
+  out.set("rel/overlays/bin/server", renderRelServer(appName));
   out.set(`lib/${appName}/release.ex`, renderRelease(appName, appModule));
 
   // The strict-ingress responders are emitted iff a controller's plug calls

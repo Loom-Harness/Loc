@@ -130,19 +130,18 @@ export function resolveDataSourceConfig(
  *
  *  Resolution mirrors {@link resolveDataSourceConfig}: prefer the
  *  `state`-kind dataSource for the context, else any dataSource for it;
- *  `schema:` from the DSL wins, otherwise the `snake(ctx.name)` default.
- *  Returns `undefined` when the context has NO dataSource binding at all —
- *  the same condition under which aggregate tables stay unqualified, so a
- *  binding-free system emits byte-identically.
+ *  `schema:` from the DSL wins, otherwise the `snake(ctx.name)` default —
+ *  also for a context no dataSource binds (one with workflows or
+ *  projections but no aggregate), so every table a context owns carries its
+ *  schema and belongs to the context's migration chain.
  *
  *  Shared by the migrations builder and every backend's schema emitter so
  *  the migration DDL and each ORM mapping agree on the qualifier (a
  *  divergence here is a boot break, not a compile error). */
-export function resolveContextSchema(ctx: BoundedContextIR, sys: SystemIR): string | undefined {
+export function resolveContextSchema(ctx: BoundedContextIR, sys: SystemIR): string {
   const forCtx = sys.dataSources.filter((d) => d.contextName === ctx.name);
-  if (forCtx.length === 0) return undefined;
-  const ds = forCtx.find((d) => d.kind === "state") ?? forCtx[0]!;
-  return ds.schema ?? snake(ctx.name);
+  const ds = forCtx.find((d) => d.kind === "state") ?? forCtx[0];
+  return ds?.schema ?? snake(ctx.name);
 }
 
 /** Effective saving shape for an aggregate's primary read model.

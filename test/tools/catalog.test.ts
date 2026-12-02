@@ -11,7 +11,7 @@ import type {
   SnapshotReport,
   ValidateReport,
 } from "../../src/api/index.js";
-import { entryFileName, serializeEntry } from "../../src/system/migration-chain.js";
+import { entryPath, serializeEntry } from "../../src/system/migration-chain.js";
 import { callTool, TOOLS, TOOLS_BY_NAME } from "../../src/tools/index.js";
 import { recordChain } from "../_helpers/generate.js";
 
@@ -205,7 +205,7 @@ describe("agent-tool catalog", () => {
     const v2 = v1.replace("reference: string", "reference: string\n    note: string?");
     const chain = await recordChain([v1]);
     const migrations = chain.entries.map((e) => ({
-      name: entryFileName(e),
+      name: entryPath(e),
       content: serializeEntry(e),
     }));
     const r = (await callTool("loom_diff", { source: v2, migrations })) as DiffReport;
@@ -242,21 +242,25 @@ describe("agent-tool catalog", () => {
     const asChain = (r: RecordMigrationReport) =>
       r.files.map((f) => ({ name: f.name, content: f.content }));
 
-    it("a model with no chain is wholly unrecorded and records as each module's Initial", async () => {
+    it("a model with no chain is wholly unrecorded and records as each chain's Initial", async () => {
       const v1 = shop("reference: string");
       const before = await status({ source: v1 });
       expect(before.ok).toBe(true);
       expect(before.recorded).toBe(false);
       expect(before.unrecorded).toBe(true);
       expect(before.destructive).toBe(false);
-      expect(before.modules.map((m) => [m.module, m.head, m.unrecordedSteps > 0])).toEqual([
-        ["Selling", undefined, true],
-      ]);
+      // The deployable's chain has no runtime tables to record.
+      expect(before.modules.map((m) => [m.chain, m.module, m.head, m.unrecordedSteps > 0])).toEqual(
+        [
+          ["deployable", "api", undefined, false],
+          ["context", "Sales", undefined, true],
+        ],
+      );
 
       const initial = await record({ source: v1, name: "initial" });
       expect(initial.ok).toBe(true);
       expect(initial.files.map((f) => f.path)).toEqual([
-        "migrations/20260301000000_selling_initial.json",
+        "migrations/contexts/Sales/20260301000000_initial.json",
       ]);
       expect(JSON.parse(initial.files[0]!.content).name).toBe("Initial");
 
@@ -265,7 +269,8 @@ describe("agent-tool catalog", () => {
       expect(after.unrecorded).toBe(false);
       expect(after.head).toEqual({
         version: "20260301000000",
-        module: "Selling",
+        chain: "context",
+        module: "Sales",
         name: "Initial",
       });
       // Nothing changed since the head: an empty recording, still ok.
@@ -282,7 +287,9 @@ describe("agent-tool catalog", () => {
       const pending = await status({ source: v2, migrations: chain });
       expect(pending.unrecorded).toBe(true);
       expect(pending.destructive).toBe(true);
-      expect(pending.modules[0]?.destructiveMessage).toMatch(/destructive/);
+      expect(pending.modules.find((m) => m.module === "Sales")?.destructiveMessage).toMatch(
+        /destructive/,
+      );
 
       const refused = await record({ source: v2, migrations: chain, name: "drop-note" });
       expect(refused.ok).toBe(false);

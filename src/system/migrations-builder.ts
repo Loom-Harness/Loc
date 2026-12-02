@@ -3,6 +3,7 @@ import { qIdent } from "../generator/sql-pg.js";
 import { renderSqlScalarExpr } from "../generator/sql-pg-expr.js";
 import { idColumn, scalarCodec } from "../ir/enrich/codec.js";
 import { foldTenancyFor } from "../ir/enrich/fold-tenancy.js";
+import { timerOwner } from "../ir/enrich/hosting-facts.js";
 import {
   aggregateTableName,
   associationTables,
@@ -20,7 +21,7 @@ import {
   INBOX_TABLE,
   inboxDedupes,
 } from "../ir/plan/index.js";
-import { migrationChains } from "../ir/plan/migration-chains.js";
+import { chainKey, type MigrationChainUnit, migrationChains } from "../ir/plan/migration-chains.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -126,7 +127,8 @@ import type { SnapshotStore } from "./snapshot.js";
 // ordered op list.  Idempotent: same snapshot in ⇒ empty steps.
 //
 // `buildMigrations` wires the two together at system scope, one entry
-// per owning module.
+// per migration chain (`src/ir/plan/migration-chains.ts`): each context's
+// tables, and each deployable's runtime tables.
 // ---------------------------------------------------------------------------
 
 export function schemaFromModule(
@@ -185,8 +187,15 @@ export function schemaFromModule(
    *  table.  Timers are system-scope, so `buildMigrations` resolves this from
    *  the system; defaults to false for schema-only callers. */
   ownsIntervalTimer = false,
+  /** Which tables to derive: the contexts' own (every table stamped with a
+   *  context schema — what a context chain records), the runtime tables that
+   *  carry no context schema (outbox, inbox, timer claims, audit and
+   *  provenance records — what a deployable chain records), or both. */
+  include: "all" | "context" | "runtime" = "all",
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
+  const withContext = include !== "runtime";
+  const withRuntime = include !== "context";
   const aggPairs = collectAggregatePairs(module);
   const pool = aggPairs.map((p) => p.agg);
   // Owning context per aggregate INSTANCE (identity, not name) so the
@@ -311,7 +320,7 @@ export function schemaFromModule(
     return out;
   };
 
-  for (const agg of pool) {
+  for (const agg of withContext ? pool : []) {
     const produced = withTenantIndex(agg, tablesForOneAggregate(agg), pool);
     const schema = schemaOf(agg, ctxFor(agg));
     if (schema !== undefined) {
@@ -335,7 +344,7 @@ export function schemaFromModule(
   // the saga state fields as columns.  Emitted in the (unqualified) public
   // schema, matching the plain `pgTable(...)` the Drizzle schema emitter uses
   // for these, so the runtime DDL and the ORM mapping line up.
-  for (const ctx of module.contexts) {
+  for (const ctx of withContext ? module.contexts : []) {
     // The workflow's saga tables are context-owned (a workflow belongs to a
     // context), so they live in that context's schema — beside its aggregate
     // tables — not in `public`, where two contexts each with a `Tracker`
@@ -381,13 +390,14 @@ export function schemaFromModule(
   // when any context's channel asks for durability (`retention: log | work`).
   // The dispatcher records durable events here; the relay drains rows in
   // insert order (the serial id) through the in-process dispatcher.
-  if (module.contexts.some((c) => hasDurableEvents(c))) {
+  const runtimeContexts = withRuntime ? module.contexts : [];
+  if (runtimeContexts.some((c) => hasDurableEvents(c))) {
     tables.push(outboxTableShape(module.name));
   }
   // Consumer inbox (D-CONSUMER-INBOX): one shared table when some consumer
   // of the module claims a durably delivered event, on the plan's answer.
   // Machinery, like the outbox, so it takes no context schema.
-  if (module.contexts.some((c) => inboxDedupes(c, receivesDurable(c)))) {
+  if (runtimeContexts.some((c) => inboxDedupes(c, receivesDurable(c)))) {
     tables.push(inboxTableShape(module.name));
   }
   // Command audit (audit-and-logging.md): one shared append-only table when any
@@ -403,7 +413,7 @@ export function schemaFromModule(
   // backend failed at runtime with `relation "audit_records" does not exist`
   // while compiling clean and passing the emitted-string tests.  Deriving the
   // shape once is what keeps the DDL and the writers in agreement.
-  if (module.contexts.some((c) => contextHasAuditedTarget(c))) {
+  if (runtimeContexts.some((c) => contextHasAuditedTarget(c))) {
     tables.push(auditTableShape(module.name));
   }
   // Provenance history (provenance.md): the append-only per-write lineage log,
@@ -416,13 +426,13 @@ export function schemaFromModule(
   // two runtime paths that build the table from different definitions (the
   // `.sql` migration on real Postgres, `synthDDL` over the Drizzle table on
   // PGlite), so a gate that disagreed would create it on one and not the other.
-  if (module.contexts.some((c) => contextsHaveProvenancedField([c]))) {
+  if (runtimeContexts.some((c) => contextsHaveProvenancedField([c]))) {
     tables.push(provenanceTableShape(module.name));
   }
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
-  if (ownsIntervalTimer) tables.push(timerClaimTableShape(module.name));
+  if (withRuntime && ownsIntervalTimer) tables.push(timerClaimTableShape(module.name));
   // Cross-context id references get NO foreign key (M-T4.4): the SQL
   // renderer qualifies an FK with the REFERENCING table's schema, so a
   // reference into another context would point at a table that doesn't
@@ -2722,8 +2732,13 @@ export function buildMigrations(
   // OTHER intents pin.  A block naming aggregates across several modules — or
   // none, in a multi-owner system — cannot be pinned and raises
   // MigrationSqlScopeError at the sql-filter below.
+  const chains = migrationChains(sys);
+  // Chains are keyed by `chainKey` (kind + name): a context and a deployable
+  // may share a name.
+  const keyOf = (u: MigrationChainUnit): string => chainKey(u.kind, u.name);
+  const nameOfKey = new Map(chains.map((u) => [keyOf(u), u.name]));
   const ctxModule = new Map<string, string>();
-  for (const md of sys.subdomains) for (const c of md.contexts) ctxModule.set(c.name, md.name);
+  for (const u of chains) if (u.kind === "context") ctxModule.set(u.name, keyOf(u));
   const blockModules = new Map<string, Set<string>>();
   const pin = (block: string, ctxName: string): void => {
     const mod = ctxModule.get(ctxName);
@@ -2737,8 +2752,9 @@ export function buildMigrations(
     if (r.ok) pin(tr.migration, r.target.ctx.name);
   }
   for (const bi of options.backfillIntents ?? []) pin(bi.migration, bi.context);
-  const chains = migrationChains(sys);
-  const ownerModules = chains.map((c) => c.name);
+  // A raw `sql` step with no other affinity runs on the system's one context
+  // chain; a deployable chain records runtime tables, never authored sql.
+  const contextKeys = chains.filter((u) => u.kind === "context").map(keyOf);
   // Per-block spent tracking for `loom.migration-block-applied`: a block is
   // spent when, in every module it touches, each of its steps is already
   // reflected in that module's BASELINE snapshot.  `judged` guards the
@@ -2781,24 +2797,34 @@ export function buildMigrations(
   // log's fate depends on whether any module still declares it).
   const receivesDurable = (ctx: EnrichedBoundedContextIR): boolean =>
     contextReceivesDurable(ctx, sys);
-  const owning = chains.map((c) => c.module);
+  // The view the authored intents (renames, moves, backfills, enum renames)
+  // resolve against: a context chain's own context, and nothing for a
+  // deployable chain, whose runtime tables no intent names.
+  const intentView = (u: MigrationChainUnit): EnrichedSubdomainIR =>
+    u.kind === "context" ? u.module : { ...u.module, contexts: [] };
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
-  for (const md of owning) {
-    baselineOf.set(md.name, snapshots.read(md.name));
-    const ownsIntervalTimer = (sys.timerSources ?? []).some(
-      (ts) => ts.cadence.kind === "every" && md.contexts.some((c) => c.name === ts.context),
-    );
+  for (const u of chains) {
+    const key = keyOf(u);
+    baselineOf.set(key, snapshots.read(key));
+    // The `_timer` claim table sits in the database of the deployable that
+    // runs the timer.
+    const ownsIntervalTimer =
+      u.kind === "deployable" &&
+      (sys.timerSources ?? []).some(
+        (ts) => ts.cadence.kind === "every" && timerOwner(sys, ts) === u.host,
+      );
     nextOf.set(
-      md.name,
+      key,
       schemaFromModule(
-        md,
+        u.module,
         shapeOf,
         schemaOf,
         manualIndexesOf,
         contextSchemaOf,
         receivesDurable,
         ownsIntervalTimer,
+        u.kind === "context" ? "context" : "runtime",
       ),
     );
   }
@@ -2810,18 +2836,20 @@ export function buildMigrations(
     string,
     { intent: EnumValueRenameIntentIR; jsonPlaces: string[] }[]
   >();
-  for (const md of owning) {
+  for (const u of chains) {
+    if (u.kind !== "context") continue;
+    const key = keyOf(u);
     const touching: { intent: EnumValueRenameIntentIR; jsonPlaces: string[] }[] = [];
     for (const intent of options.enumValueRenameIntents ?? []) {
-      const jsonPlaces = enumJsonPlaces(md, intent.enum, shapeOf, schemaOf, contextSchemaOf);
-      if (!moduleStoresEnum(nextOf.get(md.name)!, intent.enum) && jsonPlaces.length === 0) continue;
+      const jsonPlaces = enumJsonPlaces(u.module, intent.enum, shapeOf, schemaOf, contextSchemaOf);
+      if (!moduleStoresEnum(nextOf.get(key)!, intent.enum) && jsonPlaces.length === 0) continue;
       touching.push({ intent, jsonPlaces });
       (
         blockModules.get(intent.migration) ??
         blockModules.set(intent.migration, new Set()).get(intent.migration)!
-      ).add(md.name);
+      ).add(key);
     }
-    enumRenamesOf.set(md.name, touching);
+    enumRenamesOf.set(key, touching);
   }
   const holds = (
     snap: SchemaSnapshot | null | undefined,
@@ -2830,14 +2858,14 @@ export function buildMigrations(
   ) => snap?.tables.some((t) => t.name === name && t.schema === schema) ?? false;
   const tableStepEnv: TableStepEnv = {
     contexts: sysContexts,
-    inBaseline: (schema, name) => owning.some((md) => holds(baselineOf.get(md.name), schema, name)),
-    inNext: (schema, name) => owning.some((md) => holds(nextOf.get(md.name), schema, name)),
+    inBaseline: (schema, name) => chains.some((u) => holds(baselineOf.get(keyOf(u)), schema, name)),
+    inNext: (schema, name) => chains.some((u) => holds(nextOf.get(keyOf(u)), schema, name)),
   };
   const tableStepPlans = new Map(
-    owning.map((md) => [
-      md.name,
+    chains.map((u) => [
+      keyOf(u),
       resolveTableRenames(
-        md,
+        intentView(u),
         options.tableRenameIntents ?? [],
         schemaOf,
         contextSchemaOf,
@@ -2845,52 +2873,59 @@ export function buildMigrations(
       ),
     ]),
   );
-  // A move whose source tables another module's baseline records crosses
-  // modules: the table's history is in the source module's chain, its future
-  // in the target's.  The TARGET module's generation records the move — the
+  // A move whose source tables another chain's baseline records crosses
+  // chains: the table's history is in the source context's chain, its future
+  // in the target's.  The TARGET chain's generation records the move — the
   // one whose schema gains the table — so its baseline is given the source
-  // tables (under their old names) to move, and the source module's baseline
+  // tables (under their old names) to move, and the source chain's baseline
   // stops counting them, so it neither drops them nor diffs them again.  The
-  // source module still records a generation — one comment step per table
-  // handed off — so its own schema in the chain stops listing them.
+  // source chain still records a generation — one comment step per table
+  // handed off — so its own schema in the chain stops listing them.  Both
+  // chains are in one database only when one deployable hosts both contexts
+  // (`loom.migration-move-across-databases` refuses any other move).
   const received = new Map<string, TableShape[]>();
-  /** source module → (old qualified key → the hand-off comment). */
+  /** source chain key → (old qualified key → the hand-off comment). */
   const handedOff = new Map<string, Map<string, string>>();
   const routedFixups = new Map<string, TableStepFixup[]>();
-  const moduleHolding = (schema: string | undefined, name: string) =>
-    owning.find((md) => holds(baselineOf.get(md.name), schema, name));
-  for (const md of owning) {
-    const plan = tableStepPlans.get(md.name)!;
+  const chainHolding = (schema: string | undefined, name: string): string | undefined => {
+    const u = chains.find((c) => holds(baselineOf.get(keyOf(c)), schema, name));
+    return u ? keyOf(u) : undefined;
+  };
+  for (const u of chains) {
+    const key = keyOf(u);
+    const plan = tableStepPlans.get(key)!;
     for (const tr of plan.tableRenames) {
       if (tr.fromSchema === undefined) continue;
       const fromSchema = tr.fromSchema ?? undefined;
-      if (holds(baselineOf.get(md.name), fromSchema, tr.from)) continue; // within the module
-      if (holds(baselineOf.get(md.name), tr.schema, tr.to)) continue; // already recorded
-      const source = moduleHolding(fromSchema, tr.from);
+      if (holds(baselineOf.get(key), fromSchema, tr.from)) continue; // within the chain
+      if (holds(baselineOf.get(key), tr.schema, tr.to)) continue; // already recorded
+      const source = chainHolding(fromSchema, tr.from);
       if (!source) continue;
       const table = baselineOf
-        .get(source.name)!
+        .get(source)!
         .tables.find((t) => t.name === tr.from && t.schema === fromSchema)!;
-      (received.get(md.name) ?? received.set(md.name, []).get(md.name)!).push(table);
-      (handedOff.get(source.name) ?? handedOff.set(source.name, new Map()).get(source.name)!).set(
+      (received.get(key) ?? received.set(key, []).get(key)!).push(table);
+      (handedOff.get(source) ?? handedOff.set(source, new Map()).get(source)!).set(
         qkey(fromSchema, tr.from),
-        `${qualifiedName(fromSchema, tr.from)} moves to module ${md.name} (${qualifiedName(tr.schema, tr.to)}), whose migration moves it`,
+        `${qualifiedName(fromSchema, tr.from)} moves to context ${u.name} (${qualifiedName(tr.schema, tr.to)}), whose migration moves it`,
       );
     }
     for (const f of plan.dataFixups) {
       const home = f.withSource
-        ? (moduleHolding(f.withSource.schema, f.withSource.name) ?? md)
-        : md;
-      (routedFixups.get(home.name) ?? routedFixups.set(home.name, []).get(home.name)!).push(f);
+        ? (chainHolding(f.withSource.schema, f.withSource.name) ?? key)
+        : key;
+      (routedFixups.get(home) ?? routedFixups.set(home, []).get(home)!).push(f);
     }
   }
-  for (const { module: m, owner } of chains) {
-    let next = nextOf.get(m.name)!;
-    const baseline = baselineOf.get(m.name) ?? null;
-    // The baseline this module's diff runs against: less the tables a move
-    // hands to another module, plus the ones a move brings in.
-    const leaving = handedOff.get(m.name);
-    const arriving = received.get(m.name) ?? [];
+  for (const unit of chains) {
+    const key = keyOf(unit);
+    const m = intentView(unit);
+    let next = nextOf.get(key)!;
+    const baseline = baselineOf.get(key) ?? null;
+    // The baseline this chain's diff runs against: less the tables a move
+    // hands to another chain, plus the ones a move brings in.
+    const leaving = handedOff.get(key);
+    const arriving = received.get(key) ?? [];
     const diffBaseline: SchemaSnapshot | null =
       leaving === undefined && arriving.length === 0
         ? baseline
@@ -2982,7 +3017,7 @@ export function buildMigrations(
     // target's tables, plus the FK-column renames the cascade implies.  The
     // column renames join the column-rename list; the table renames feed
     // `diffSchema` so a renamed or moved table pairs with its new self.
-    const tableRenamePlan = tableStepPlans.get(m.name)!;
+    const tableRenamePlan = tableStepPlans.get(key)!;
     const allRenames = [...renames, ...tableRenamePlan.columnRenames];
     // Backfills (M-T2.3): woven into the policy pass so a NOT-NULL add /
     // flip with a declared backfill is the safe sequence, not a gate trip.
@@ -3021,10 +3056,15 @@ export function buildMigrations(
     const sqlForModule = (options.sqlSteps ?? []).filter((step) => {
       const mods = blockModules.get(step.migration);
       if (mods && mods.size > 0) {
-        if (mods.size > 1) throw new MigrationSqlScopeError(step.migration, [...mods]);
-        return mods.has(m.name);
+        if (mods.size > 1) {
+          throw new MigrationSqlScopeError(
+            step.migration,
+            [...mods].map((k) => nameOfKey.get(k) ?? k),
+          );
+        }
+        return mods.has(key);
       }
-      if (ownerModules.length === 1) return ownerModules[0] === m.name;
+      if (contextKeys.length === 1) return contextKeys[0] === key;
       throw new MigrationSqlScopeError(step.migration, []);
     });
     const newData: { key: string; sql: string; before?: boolean }[] = [
@@ -3033,7 +3073,7 @@ export function buildMigrations(
         sql: step.sql,
         before: step.before === true && baseline !== null,
       })),
-      ...(routedFixups.get(m.name) ?? []).map((f) => ({
+      ...(routedFixups.get(key) ?? []).map((f) => ({
         key: f.key,
         sql: f.sql,
         before: f.before === true && diffBaseline !== null,
@@ -3043,7 +3083,7 @@ export function buildMigrations(
     // generation no row exists to remap, so the step is recorded as applied
     // with no UPDATE; afterwards it runs ahead of the trailing `sql` steps, so
     // a raw statement of the same generation already sees the new spelling.
-    const enumRenames = (enumRenamesOf.get(m.name) ?? []).filter(
+    const enumRenames = (enumRenamesOf.get(key) ?? []).filter(
       (r) => !applied.has(enumRenameKey(r.intent)),
     );
     const enumKeys = enumRenames.map((r) => enumRenameKey(r.intent));
@@ -3079,7 +3119,7 @@ export function buildMigrations(
       baseline,
       options,
       sqlForModule,
-      (enumRenamesOf.get(m.name) ?? []).map((r) => r.intent),
+      (enumRenamesOf.get(key) ?? []).map((r) => r.intent),
       structuralSteps,
       markBlock,
       {
@@ -3149,7 +3189,7 @@ export function buildMigrations(
       ],
       baseline,
     );
-    const storageName = findPrimaryStorageBinding(sys, m, owner) ?? "";
+    const storageName = findPrimaryStorageBinding(sys, unit.module, unit.host) ?? "";
     // The version is NOT decided here: it belongs to the migration chain,
     // which numbers a generation when it is recorded (`migration-chain.ts`).
     // The derivation only says what changed.
@@ -3167,7 +3207,8 @@ export function buildMigrations(
     const stamped: SchemaSnapshot =
       appliedOut.length > 0 ? { ...next, appliedDataMigrations: appliedOut } : next;
     out.push({
-      module: m.name,
+      chain: unit.kind,
+      module: unit.name,
       storageName,
       baseline,
       next: stamped,
@@ -3179,7 +3220,7 @@ export function buildMigrations(
     if (!e.judged || e.live) continue;
     options.warnings?.push({
       code: "loom.migration-block-applied",
-      module: [...(blockModules.get(block) ?? [])].join(", "),
+      module: [...(blockModules.get(block) ?? [])].map((k) => nameOfKey.get(k) ?? k).join(", "),
       message: diagMessage("loom.migration-block-applied", { block }),
       severity: "suggestion",
     });

@@ -16,7 +16,6 @@ import {
 } from "../../../ir/plan/index.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
-import { migratesAtBoot } from "../../../ir/util/databases.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 // This orchestrator (project assembly: which files, framework wiring,
@@ -1869,10 +1868,7 @@ export function generateTypeScriptForContexts(
   // The single job of this file is to stop the upward search.
   out.set("vitest.config.ts", renderVitestConfig(projectImportsDecimalJs));
   const entryConfig: ProjectEntryConfig = {
-    // A deployable on a database another deployable migrates carries the
-    // migrations (its integration tests build the schema from them) but leaves
-    // the boot run to that migrator.
-    runMigrationsAtBoot: hasMigrations && migratesAtBoot(system.sys, system.deployable),
+    runMigrationsAtBoot: hasMigrations,
     userShape: authRequired ? system.sys.user : undefined,
     resourceImports,
     runSeedsAtBoot: hasSeeds,

@@ -218,7 +218,7 @@ function emitInitial(
   const takeoverBase = BASE_TIMESTAMP + baseOffset;
   if (takeover.length > 0) {
     const lines = takeover.flatMap((s) => renderEctoStep(s)).map((l) => `    ${l}`);
-    const name = `${upperFirst(m.module)}TakeOverTables`;
+    const name = `${ectoChainName(m)}TakeOverTables`;
     out.set(
       `priv/repo/migrations/${takeoverBase}_${snake(m.module)}_take_over_tables.exs`,
       [
@@ -320,7 +320,7 @@ function emitInitial(
     // to be unique across the shared dir, and every module with data steps
     // lands one of these files.
     const body = [
-      `defmodule ${appModule}.Repo.Migrations.DataMigrations${tableToPascal(snake(m.module))} do`,
+      `defmodule ${appModule}.Repo.Migrations.DataMigrations${m.chain === "deployable" ? ectoChainName(m) : tableToPascal(snake(m.module))} do`,
       `  use Ecto.Migration`,
       ``,
       `  def change do`,
@@ -479,6 +479,14 @@ function keyedColumnLines(table: TableShape, pk: ReadonlySet<string>): string[] 
   });
 }
 
+/** A chain's part of an Ecto migration module name.  A context and a
+ *  deployable may share a name, and both chains can record a migration of
+ *  the same name, so a deployable chain's carries a `Deployable` suffix that
+ *  no context chain's does. */
+function ectoChainName(m: Pick<MigrationsIR, "chain" | "module">): string {
+  return m.chain === "deployable" ? `${upperFirst(m.module)}Deployable` : upperFirst(m.module);
+}
+
 function emitDelta(m: MigrationsIR, appModule: string, out: Map<string, string>): void {
   // A generation whose every step renders to nothing on this backend would
   // otherwise land an `.exs` with an empty `change/0`: a migration version
@@ -486,8 +494,8 @@ function emitDelta(m: MigrationsIR, appModule: string, out: Map<string, string>)
   const { transactional, nonTransactional } = splitTransactionalSteps(m.steps);
   const stem = `${snake(m.module)}_${snake(m.name)}`;
   // Ecto names every migration module app-wide, and a migration name is only
-  // unique within its module's chain — so the module is part of the name.
-  const migrationName = `${upperFirst(m.module)}${upperFirst(m.name)}`;
+  // unique within its chain — so the chain is part of the name.
+  const migrationName = `${ectoChainName(m)}${upperFirst(m.name)}`;
   const mainLines = transactional.flatMap((s) => renderEctoStep(s));
   if (mainLines.length > 0) {
     out.set(

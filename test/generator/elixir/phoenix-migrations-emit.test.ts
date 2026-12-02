@@ -25,6 +25,7 @@ function emit(ir: MigrationsIR): Map<string, string> {
 describe("phoenix migrations-emit — delta path", () => {
   it("renders one alter table block per addColumn step", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -50,6 +51,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("renders references(...) for an FK-carrying addColumn", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -74,6 +76,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("renders dropColumn / dropTable / addIndex steps", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -98,6 +101,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("renders a renameTable step as an Ecto `rename table(...), to: table(...)` (M-T2.1)", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -126,6 +130,7 @@ describe("phoenix migrations-emit — delta path", () => {
     // on Phoenix alone.  `execute/1` with the shared renderer's statement makes
     // the DDL bit-identical cross-backend.
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -155,6 +160,7 @@ describe("phoenix migrations-emit — delta path", () => {
     // have to guess (the pre-fix bug hardcoded `:text`, silently
     // converting the column's type).
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -177,6 +183,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("is a no-op when steps is empty", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -191,6 +198,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("renders initial-migration createTable steps as one file per top-level table", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: null,
@@ -253,6 +261,7 @@ describe("phoenix migrations-emit — delta path", () => {
     // then hit `relation "<schema>.widgets" does not exist`.  The referenced table
     // must get the earlier timestamp.
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Catalog",
       storageName: "",
       baseline: null,
@@ -309,6 +318,7 @@ describe("phoenix migrations-emit — delta path", () => {
     // stream_id, version) PK, the bigserial `seq` cursor + its unique index,
     // and NO timestamps() — its time column is the explicit `occurred_at`.
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Ledger",
       storageName: "",
       baseline: null,
@@ -372,6 +382,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("creates the Postgres schema and prefixes table / FK / index when the table is schema-qualified", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Catalog",
       storageName: "",
       baseline: null,
@@ -440,6 +451,7 @@ describe("phoenix migrations-emit — SQL-expression column defaults", () => {
   // stays bare.
   it("wraps SQL-function defaults in fragment(...) and leaves literals bare", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: null,
@@ -497,6 +509,7 @@ describe("phoenix migrations-emit — multi-module initial versions are unique",
   // duplicated version (`migration version ... is duplicated`), crashing the
   // release migrate-on-boot.  This pins that each module's block is offset.
   const initialModule = (module: string, table: string, version: string): MigrationsIR => ({
+    chain: "context",
     module,
     storageName: "",
     baseline: null,
@@ -541,6 +554,7 @@ describe("initial data-migrations file (M-T2.3)", () => {
   it("emits sqlExec steps from an INITIAL generation into a trailing per-module data file", () => {
     const out = new Map<string, string>();
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: null,
@@ -590,6 +604,7 @@ describe("initial data-migrations file (M-T2.3)", () => {
 describe("phoenix migrations-emit — a defaulted column add (M-T2.16)", () => {
   const addWithDefault = (def: string): string => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,

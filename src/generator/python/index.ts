@@ -35,7 +35,6 @@ import {
 import { apiResourceBindings } from "../../ir/util/api-resource-binding.js";
 import { contextStaticSubpathRoutes, deriveContextOperations } from "../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../ir/util/channels.js";
-import { migratesAtBoot } from "../../ir/util/databases.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../ir/util/denial-detail.js";
 import { entryResult } from "../../ir/util/entry-result.js";
 import { aggregateHasFileField } from "../../ir/util/file-field.js";
@@ -605,7 +604,6 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       hasFileRoutes,
       contextStaticSubpathRoutes(args.contexts),
       forwardsCallerCredential(args.deployable, args.sys),
-      migratesAtBoot(args.sys, args.deployable),
       byIdCacheModule !== null,
       inboxPurge,
     ),
@@ -1429,9 +1427,6 @@ function renderMain(
   // A typed call to an `auth: required` callee forwards the caller's
   // credential, captured per request by this middleware.
   forwardCallerCredential = false,
-  // False on a deployable whose storage's database another deployable
-  // migrates: it carries the migrations but leaves the boot run to that one.
-  runsMigrations = true,
   // A cache resource caches a by-id read: the lifespan installs its eviction.
   installsByIdCache = false,
   // Some consumer claims in the inbox: the lifespan runs `start_inbox_purge`.
@@ -1599,7 +1594,7 @@ function renderMain(
     // A missing verifier registration surfaces as a clear boot error
     // instead of a 401 storm on the first request.
     authRequired ? `    ${M.assert_user_verifier_registered}()` : null,
-    runsMigrations ? `    await ${M.run_migrations}()` : null,
+    `    await ${M.run_migrations}()`,
     hasSeeds ? `    await ${M.run_seeds}()` : null,
     installsByIdCache ? `    ${PY_INSTALL_BY_ID_CACHE_EVICTION}()` : null,
     // Broker transport (channels.md; M-T4.4): one shared redis connection set

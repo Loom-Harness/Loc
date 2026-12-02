@@ -128,11 +128,16 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
     const sqlFiles = [...files.keys()].filter(
       (p) => p.includes("db/migrations/") && p.endsWith(".sql"),
     );
-    // One generation, no out-of-chain migration beside it.
-    expect(sqlFiles).toEqual([expect.stringMatching(/_sales_initial\.sql$/)]);
-    const initial = files.get(sqlFiles[0]!)!;
-    expect(initial).toContain('CREATE TABLE "provenance_records"');
-    expect(initial).toContain('CREATE INDEX "provenance_records_correlation_idx"');
+    // One generation per chain, no out-of-chain migration beside them: the
+    // deployable's carries the history table (no context schema).
+    expect(sqlFiles.sort()).toEqual([
+      expect.stringMatching(/_api_initial\.sql$/),
+      expect.stringMatching(/_s_initial\.sql$/),
+    ]);
+    const runtime = files.get(sqlFiles[0]!)!;
+    const initial = files.get(sqlFiles[1]!)!;
+    expect(runtime).toContain('CREATE TABLE "provenance_records"');
+    expect(runtime).toContain('CREATE INDEX "provenance_records_correlation_idx"');
     // The co-located lineage column is a nullable jsonb on the aggregate's own
     // table, on both runtime paths: the SQL CREATE and the Drizzle `orders`
     // table `synthDDL` reads.

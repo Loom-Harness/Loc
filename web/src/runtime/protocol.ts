@@ -141,7 +141,7 @@ export type StartResult = { ok: true } | { ok: false; message: string };
 /** One storage of a boot: where its database lives and what the boot may do
  *  to it. */
 export interface StorageBootPlan {
-  /** `StoragePlan.key` — the storage's name, or `deployable:<slug>`. */
+  /** `StoragePlan.key` — `deployable:<slug>`, one database per deployable. */
   key: string;
   /** PGlite data-dir.  Default `:memory:` (wiped on close).  Pass
    *  `opfs-ahp://<some-name>` for OPFS-backed persistence — data survives

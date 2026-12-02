@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
-// The playground's `migrations/` directory — the committed migration chain,
-// held in the VFS in the same format the CLI keeps on disk (one JSON file per
-// recorded generation, beside the entry `.ddd`).  `src/system/
+// The playground's `migrations/` directory — the committed migration chains,
+// held in the VFS in the same layout the CLI keeps on disk (one directory per
+// chain, one JSON file per recorded generation, beside the entry `.ddd`).  `src/system/
 // migration-chain.ts` owns the format and every rule; this file only finds
 // the files.
 // ---------------------------------------------------------------------------
@@ -21,16 +21,16 @@ export function chainDir(entryPath: string): string {
   return `${slash <= 0 ? "" : entryPath.slice(0, slash)}/${MIGRATIONS_DIR}`;
 }
 
-/** True when `path` is one chain file of `dir` — a `.json` directly inside it
- *  (the CLI reads no subdirectory either). */
+/** True when `path` is a chain file of `dir` — any `.json` under it, the way
+ *  the CLI reads it (`parseChain` refuses one outside a chain directory). */
 export function isChainFile(dir: string, path: string): boolean {
-  if (!path.startsWith(`${dir}/`) || !path.endsWith(".json")) return false;
-  return !path.slice(dir.length + 1).includes("/");
+  return path.startsWith(`${dir}/`) && path.endsWith(".json");
 }
 
-/** The chain files beside `entryPath`, as `parseChain` takes them, sorted by
- *  name; `undefined` when there are none — no chain recorded yet, so every
- *  module gets its initial migration derived from the model. */
+/** The chain files beside `entryPath`, as `parseChain` takes them (paths
+ *  relative to `migrations/`), sorted by path; `undefined` when there are
+ *  none — no chain recorded yet, so every chain gets its initial migration
+ *  derived from the model. */
 export function readChainFiles(
   vfs: ReadableVfs,
   entryPath: string,

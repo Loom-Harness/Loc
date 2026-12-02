@@ -194,7 +194,7 @@ describe("java generator — Flyway migrations (S4)", () => {
   it("emits versioned SQL from the shared MigrationsIR and ships the flyway deps", async () => {
     const files_ = await files();
     const sql = files_.get(
-      "shop_api/src/main/resources/db/migration/V20260101000000.1__Sales_Initial.sql",
+      "shop_api/src/main/resources/db/migration/V20260101000000.1__Orders_Initial.sql",
     )!;
     expect(sql).toContain('CREATE SCHEMA IF NOT EXISTS "orders";');
     expect(sql).toContain('CREATE TABLE "orders"."orders" (');

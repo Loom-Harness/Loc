@@ -30,7 +30,7 @@ Each deployable is an ordinary project and runs on its own, without compose. Eac
 
 ```bash
 cd api
-ConnectionStrings__Default='Host=localhost;Port=5432;Database=primary_sql;Username=postgres;Password=postgres' ASPNETCORE_URLS=http://localhost:8080 dotnet run
+ConnectionStrings__Default='Host=localhost;Port=5432;Database=api;Username=postgres;Password=postgres' ASPNETCORE_URLS=http://localhost:8080 dotnet run
 ```
 
 `web_app/` — web:

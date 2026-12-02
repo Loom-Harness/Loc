@@ -45,7 +45,7 @@ services:
       db-bootstrap:
         condition: service_completed_successfully
     environment:
-      ConnectionStrings__Default: "Host=db;Port=5432;Database=primary_sql;Username=postgres;Password=postgres"
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=api;Username=postgres;Password=postgres"
       LOG_LEVEL: "info"
       SECURE_TRANSPORT: "false"
       CORS_ORIGIN: "http://localhost:3001"

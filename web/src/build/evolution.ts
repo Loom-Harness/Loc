@@ -9,9 +9,9 @@
 // is just the one-entry case.  The diff itself is `evolveSystem`
 // (`src/system/migration-diff.ts`), the one the toolkit's `diff` runs too.
 //
-// The current tree may carry the workspace's committed chain
-// (`migrations/*.json` beside the entry).  When it reads as one list, the
-// chain's heads are the SCHEMA baseline — the migrations shown are what
+// The current tree may carry the workspace's committed chains
+// (`migrations/<contexts|deployables>/<chain>/*.json` beside the entry).  When
+// every chain reads as one list, the chains' heads are the SCHEMA baseline — the migrations shown are what
 // recording would write — and the baseline source only drives the wire diff.
 //
 // CRUCIAL: each side loads on a FRESH, isolated `createDddServices` + VFS.  If
@@ -29,7 +29,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerProject } from "../../../src/ir/lower/lower.js";
 import type { EnrichedLoomModel } from "../../../src/ir/types/loom-ir.js";
 import type { MigrationStep, TableShape } from "../../../src/ir/types/migrations-ir.js";
-import { databaseOf, hostedModules } from "../../../src/ir/util/databases.js";
+import { chainKey, migrationChains } from "../../../src/ir/plan/migration-chains.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
@@ -40,9 +40,10 @@ import {
   STATEMENT_BREAKPOINT,
 } from "../../../src/generator/typescript/emit/migrations.js";
 import {
+  type ChainEntry,
   chainMigrations,
   EMPTY_CHAIN,
-  entryFileName,
+  entryPath,
   headSnapshots,
   type MigrationChain,
   MigrationChainError,
@@ -235,9 +236,14 @@ export async function runEvolution(params: EvolutionParams): Promise<EvolutionRe
   let chainEntries = 0;
   if (curLoaded.chainFiles) {
     try {
-      const fork = parseForkedChain(curLoaded.chainFiles);
-      if (fork) {
-        forkHeads = [entryFileName(fork.tails[0].at(-1)!), entryFileName(fork.tails[1].at(-1)!)];
+      const forked = parseForkedChain(curLoaded.chainFiles);
+      if (forked) {
+        const fork = forked.forks[0]!;
+        const head = (t: readonly ChainEntry[]) => t.at(-1) ?? fork.base.at(-1) ?? t[0];
+        forkHeads = [
+          entryPath(head(fork.tails[0]) ?? fork.tails[1][0]!),
+          entryPath(fork.tails[1].at(-1)!),
+        ];
         chainEntries = curLoaded.chainFiles.length;
       } else {
         chain = parseChain(curLoaded.chainFiles);
@@ -342,7 +348,7 @@ export async function recordMigration(
     const dir = chainDir(params.current.entryPath);
     return {
       ok: true,
-      files: entries.map((e) => ({ path: `${dir}/${entryFileName(e)}`, content: serializeEntry(e) })),
+      files: entries.map((e) => ({ path: `${dir}/${entryPath(e)}`, content: serializeEntry(e) })),
       diagnostics: loaded.diagnostics,
     };
   } catch (err) {
@@ -400,7 +406,7 @@ export async function migrationPlan(params: MigrationPlanParams): Promise<Migrat
   const storages: StoragePlan[] = [];
   for (const sys of loaded.loom.systems) {
     for (const s of storageGroups(sys, serviceSlug)) {
-      const units = unitPlans(all.filter((m) => s.modules.has(m.module)));
+      const units = unitPlans(all.filter((m) => s.chains.has(chainKey(m.chain, m.module))));
       storages.push({ key: s.key, deployables: s.deployables, plan: { kind: "chain", units, unrecorded } });
     }
   }
@@ -444,26 +450,26 @@ function unitPlans(migrations: ReturnType<typeof chainMigrations>): MigrationUni
 
 type SystemOf = EnrichedLoomModel["systems"][number];
 
-/** The playground's databases for one system: the Node deployables grouped by
- *  the database they run on (`databaseOf` — the one the generated compose file
- *  gives them), each group carrying the modules (subdomains) its deployables
- *  host — the migrations that database receives.  A group's key is its postgres
- *  `storage`, or `deployable:<slug>` for a Node deployable bound to none. */
+/** The playground's databases for one system: one per Node deployable, the
+ *  way the generated compose file gives each backend its own database
+ *  (`src/ir/util/databases.ts`), each carrying the chains the deployable hosts
+ *  (`migrationChains` keys) — the migrations that database receives.  A
+ *  group's key is `deployable:<slug>`. */
 export function storageGroups(
   sys: SystemOf,
   slugOf: (deployableName: string) => string,
-): Array<{ key: string; deployables: string[]; modules: Set<string> }> {
-  const groups = new Map<string, { key: string; deployables: string[]; modules: Set<string> }>();
+): Array<{ key: string; deployables: string[]; chains: Set<string> }> {
+  const units = migrationChains(sys);
+  const groups: Array<{ key: string; deployables: string[]; chains: Set<string> }> = [];
   for (const d of sys.deployables) {
     if (d.platform !== "node") continue;
     const slug = slugOf(d.name);
-    const key = databaseOf(sys, d)?.storage ?? `deployable:${slug}`;
-    const group = groups.get(key) ?? { key, deployables: [], modules: new Set<string>() };
-    group.deployables.push(slug);
-    for (const m of hostedModules(sys, d)) group.modules.add(m);
-    groups.set(key, group);
+    const chains = new Set(
+      units.filter((u) => u.host === d.name).map((u) => chainKey(u.kind, u.name)),
+    );
+    groups.push({ key: `deployable:${slug}`, deployables: [slug], chains });
   }
-  return [...groups.values()];
+  return groups;
 }
 
 /** The bare table a migration step targets, or `undefined` for the ops that

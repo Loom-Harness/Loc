@@ -52,20 +52,25 @@ async function record(source: string, name: string, chain: VfsEntry[] = []): Pro
 }
 
 describe("chain files in the VFS", () => {
-  it("live beside the entry, one level deep, .json only", () => {
+  it("live beside the entry, in chain directories, .json only", () => {
     expect(chainDir("/workspace/main.ddd")).toBe("/workspace/migrations");
     expect(chainDir("/workspace/app/main.ddd")).toBe("/workspace/app/migrations");
     const dir = "/workspace/migrations";
+    expect(isChainFile(dir, "/workspace/migrations/contexts/A/1_initial.json")).toBe(true);
+    // A stray `.json` is still a chain file, so `parseChain` refuses it.
     expect(isChainFile(dir, "/workspace/migrations/1_a_initial.json")).toBe(true);
-    expect(isChainFile(dir, "/workspace/migrations/old/1_a_initial.json")).toBe(false);
+    expect(isChainFile(dir, "/workspace/other/1_initial.json")).toBe(false);
     expect(isChainFile(dir, "/workspace/migrations/notes.md")).toBe(false);
     const vfs = new MemoryVfs();
     vfs.hydrate([
       { kind: "file", path: ENTRY, content: V1 },
-      { kind: "file", path: "/workspace/migrations/b.json", content: "{}" },
-      { kind: "file", path: "/workspace/migrations/a.json", content: "{}" },
+      { kind: "file", path: "/workspace/migrations/contexts/B/b.json", content: "{}" },
+      { kind: "file", path: "/workspace/migrations/contexts/A/a.json", content: "{}" },
     ]);
-    expect(readChainFiles(vfs, ENTRY)?.map((f) => f.name)).toEqual(["a.json", "b.json"]);
+    expect(readChainFiles(vfs, ENTRY)?.map((f) => f.name)).toEqual([
+      "contexts/A/a.json",
+      "contexts/B/b.json",
+    ]);
     expect(readChainFiles(vfs, "/workspace/app/main.ddd")).toBeUndefined();
   });
 });
@@ -74,7 +79,7 @@ describe("recordMigration — the playground's `ddd migrate add`", () => {
   it("starts the chain with Initial, then records a named generation on top", async () => {
     const first = await record(V1, "initial");
     expect(first.map((f) => f.path)).toEqual([
-      "/workspace/migrations/20261025120000_sales_initial.json",
+      "/workspace/migrations/contexts/Sales/20261025120000_initial.json",
     ]);
     const both = await record(V2_ADDED, "add-phone", first);
     const chain = parseChain(

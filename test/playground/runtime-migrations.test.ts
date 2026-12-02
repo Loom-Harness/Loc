@@ -159,7 +159,7 @@ describe("migrationPlan — what a boot may do to the database", () => {
     const files = await generateSystemFiles(source, {
       migrationChain: parseChain(
         evolved.map((f) => ({
-          name: f.path.slice(f.path.lastIndexOf("/") + 1),
+          name: f.path.slice("/workspace/migrations/".length),
           content: (f as { content: string }).content,
         })),
       ),

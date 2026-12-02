@@ -23,6 +23,7 @@
 // ---------------------------------------------------------------------------
 
 import { TOOLS_BY_NAME, type ToolDef } from "../../../src/tools/index.js";
+import { MIGRATIONS_DIR } from "../../../src/system/migration-chain.js";
 import type { RecordMigrationResult } from "../build/protocol.js";
 import type { BlockingMigrationState } from "../runtime/protocol.js";
 
@@ -85,7 +86,12 @@ function requireWorkspaceSource(host: MigrationHost, args: Record<string, unknow
   }
 }
 
-const baseName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
+/** A chain file's path inside `migrations/` (`contexts/<Context>/<file>`) —
+ *  the `name` the `migrations` input of the next call takes. */
+const chainFileName = (path: string): string => {
+  const at = path.lastIndexOf(`/${MIGRATIONS_DIR}/`);
+  return at < 0 ? path : path.slice(at + MIGRATIONS_DIR.length + 2);
+};
 
 /** The migration tools bound to `host`, to layer over the catalog with
  *  `withHostTools`. */
@@ -149,7 +155,7 @@ export function migrationHostTools(host: MigrationHost): ToolDef[] {
         return {
           ok: result.ok,
           written: result.ok,
-          files: result.ok ? result.files.map((f) => ({ name: baseName(f.path), path: f.path })) : [],
+          files: result.ok ? result.files.map((f) => ({ name: chainFileName(f.path), path: f.path })) : [],
           needsAcknowledgement:
             !result.ok && result.diagnostics.some((d) => d.code && ACKNOWLEDGEABLE.has(d.code)),
           diagnostics: result.diagnostics,

@@ -134,8 +134,8 @@ describe("toolkit: diff (evolution)", () => {
     const r = await diff(twoModules(""), twoModules("note: string?"));
     expect(r.ok).toBe(true);
     expect(r.migrations.map((m) => [m.module, m.class]).sort()).toEqual([
-      ["Selling", "breaking-for-data"],
-      ["Stocking", "breaking-for-data"],
+      ["Sales", "breaking-for-data"],
+      ["Stock", "breaking-for-data"],
     ]);
     expect(r.breakingForData).toBe(true);
   });

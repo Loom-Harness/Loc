@@ -1446,12 +1446,14 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     expect(billingInitial, `journal: ${v1Journal.map((e) => e.tag).join(", ")}`).toBeDefined();
     expect(
       fs.readFileSync(path.join(appDir, "db", "migrations", `${billingInitial!.tag}.sql`), "utf8"),
-      "the provenanced field's lineage column ships in the module's Initial",
+      "the provenanced field's lineage column ships in the context's Initial",
     ).toContain('"total_provenance"');
     expect(
-      new Set(v1Journal.filter((e) => e.tag.endsWith("_initial")).map((e) => e.tag)).size,
-      "fixture must span two modules (two initial migrations)",
-    ).toBe(2);
+      ["_catalog_initial", "_billing_initial"].filter((t) =>
+        v1Journal.some((e) => e.tag.endsWith(t)),
+      ),
+      "fixture must span two contexts (two context-chain initial migrations)",
+    ).toHaveLength(2);
 
     const v1 = await boot(pg);
     const id = await seedV1Product(v1.base);

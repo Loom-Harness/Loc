@@ -24,7 +24,7 @@ import { buildFrontendContract, type FrontendContract } from "../ir/contract/fro
 import { enrichLoomModel } from "../ir/enrich/enrichments.js";
 import { lowerModel } from "../ir/lower/lower.js";
 import { cacheStoragesOf } from "../ir/plan/cache.js";
-import { migrationChains } from "../ir/plan/migration-chains.js";
+import { chainKey, migrationChains } from "../ir/plan/migration-chains.js";
 import type {
   DeployableIR,
   EnrichedBoundedContextIR,
@@ -40,7 +40,7 @@ import type {
 import { sourceLocaleOf } from "../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../ir/types/migrations-ir.js";
 import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
-import { awaitedMigrator, carriedModules, systemDatabases } from "../ir/util/databases.js";
+import { systemDatabases } from "../ir/util/databases.js";
 import {
   bundlesDevKeycloak,
   DEMO_TENANT_DATASET,
@@ -164,7 +164,7 @@ export interface GenerateSystemOptions {
    *  by the caller).  Every backend renders its migration files from the
    *  whole chain, and a model that has changed since the chain's head is
    *  refused with a `MigrationDriftError`.  Omitted when the source has no
-   *  chain yet: every owning module then gets one initial migration derived
+   *  chain yet: every chain then gets one initial migration derived
    *  from the model, with nothing to drift from.  See docs/migrations.md. */
   migrationChain?: MigrationChain;
   /** What a model that has moved past `migrationChain`'s head does.
@@ -718,9 +718,8 @@ function emitDeployable(
 export { pendingMigrations } from "./migration-diff.js";
 
 /** The migrations every backend renders for `sys`.  With a committed chain:
- *  the whole chain, after checking the model has not moved past its head.
- *  Without one: each owning module's initial migration, derived from the
- *  model. */
+ *  every chain, after checking the model has not moved past their heads.
+ *  Without one: each chain's initial migration, derived from the model. */
 function systemMigrations(
   sys: EnrichedSystemIR,
   loom: EnrichedLoomModel,
@@ -746,25 +745,28 @@ function systemMigrations(
     ...migrationIntents(loom),
     allowDestructive: true,
   });
-  const drifted = drift.filter((d) => d.steps.length > 0).map((d) => d.module);
+  const drifted = drift.filter((d) => d.steps.length > 0).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
   }
-  const owned = new Set(migrationChains(sys).map((c) => c.name));
-  return chainMigrations(chain).filter((m) => owned.has(m.module));
+  const owned = new Set(migrationChains(sys).map((c) => chainKey(c.kind, c.name)));
+  return chainMigrations(chain).filter((m) => owned.has(chainKey(m.chain, m.module)));
 }
 
-/** Filter system-level migrations to just those this deployable carries: the
- *  modules of its whole database (`carriedModules`).  Frontend platforms (no
- *  DB) get nothing.  Whether it also applies them at boot is the backend's
- *  `migratesAtBoot` read. */
+/** Filter system-level migrations to the chains this deployable hosts — its
+ *  deployable chain and its contexts' chains — which it applies to its own
+ *  database at boot.  Frontend platforms (no DB) host none. */
 function migrationsForDeployable(
   d: DeployableIR,
   all: MigrationsIR[],
   sys: EnrichedSystemIR,
 ): MigrationsIR[] {
-  const modules = carriedModules(sys, d);
-  return all.filter((m) => modules.has(m.module));
+  const hosted = new Set(
+    migrationChains(sys)
+      .filter((c) => c.host === d.name)
+      .map((c) => chainKey(c.kind, c.name)),
+  );
+  return all.filter((m) => hosted.has(chainKey(m.chain, m.module)));
 }
 
 /** A docker-compose-safe slug: lowercase, no characters outside the
@@ -1596,8 +1598,7 @@ function renderStorageSidecars(sys: SystemIR): { services: string[][]; volumes: 
   return { services, volumes };
 }
 
-/** The databases the compose stack provisions — one per postgres `storage`
- *  a backend binds, plus one for each backend that binds none
+/** The databases the compose stack provisions — one per backend deployable
  *  (`systemDatabases`). */
 function dbInitDatabases(sys: SystemIR): string[] {
   return systemDatabases(sys);
@@ -1621,8 +1622,8 @@ function renderDbInit(sys: SystemIR): string {
     "-- every `docker compose up` (the db-bootstrap service), so a deployable",
     "-- added in a later generation still gets its database.",
   ];
-  // The name is quoted: a storage is often named after a word Postgres
-  // reserves (`primary`, `user`, `order`), which it refuses bare.
+  // The name is quoted: a deployable may be named after a word Postgres
+  // reserves (`user`, `order`), which it refuses bare.
   for (const slug of dbInitDatabases(sys)) {
     lines.push(
       `SELECT 'CREATE DATABASE "${slug}"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${slug}')\\gexec`,
@@ -1717,7 +1718,6 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
   const sidecarServices = [...new Set(sidecarBindings.map((b) => b.slug))];
   const s3Bindings = s3SidecarBindings(d, sys);
   const s3Services = [...new Set(s3Bindings.map((b) => b.slug))];
-  const migrator = awaitedMigrator(sys, d);
   const lines: string[] = [];
   lines.push(`${slug}:`);
   lines.push(`  build: ./${slug}`);
@@ -1728,8 +1728,8 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
   // `always`, so a deliberate `docker compose stop` stays stopped.
   lines.push(`  restart: unless-stopped`);
   // One map keyed by compose service: every dependency source adds through
-  // `addDependency`, so a service reached by two routes (the database's
-  // migrator AND an api it calls, say) still renders ONE `depends_on` key —
+  // `addDependency`, so a service reached by two routes (an api it calls
+  // AND a sidecar it shares, say) still renders ONE `depends_on` key —
   // duplicate YAML keys are invalid.  When two sources disagree on the
   // condition the stricter wins: `service_healthy` and
   // `service_completed_successfully` beat `service_started`.
@@ -1744,10 +1744,6 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
     addDependency("db", "service_healthy");
     // The service's own database may be new on this volume.
     if (hasDbBootstrap(sys)) addDependency(DB_BOOTSTRAP_SERVICE, "service_completed_successfully");
-    // A deployable sharing its storage's database with an earlier one runs
-    // no migrations of its own: it starts once the database's migrator is
-    // healthy, which every backend reports only after its boot migration.
-    if (migrator) addDependency(serviceSlug(migrator.name), "service_healthy");
   }
   if (oidc) addDependency("keycloak", "service_started");
   for (const svc of brokerServices) addDependency(svc, "service_healthy");

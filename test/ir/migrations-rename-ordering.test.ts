@@ -37,7 +37,7 @@ migration "rename-emp" { Employee -> Staff }
 
 async function deltaSteps(v2: string): Promise<MigrationStep[]> {
   const chain = await recordChain([V1, v2]);
-  const entries = chain.entries.filter((e) => e.module === "HR");
+  const entries = chain.entries.filter((e) => e.module === "People");
   expect(entries.length).toBe(2);
   return entries[1]!.steps;
 }

@@ -19,6 +19,7 @@ function ir(
   opts: { version?: string; name?: string } = {},
 ): MigrationsIR {
   return {
+    chain: "context",
     module: "Sales",
     storageName: "",
     baseline: EMPTY_SNAP,
