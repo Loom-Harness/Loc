@@ -60,6 +60,17 @@ describe("validator: extern handler ↔ body pairing", () => {
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
+  it("accepts a `T or E` result on an extern handler", async () => {
+    const { errors } = await parseString(
+      wrap(`
+        error OutOfStock { code: string }
+        extern commandHandler Reserve(code: string): Order id or OutOfStock;
+        extern queryHandler   Peek(code: string): string or OutOfStock { requires true }
+      `),
+    );
+    expect(errors, errors.join("\n")).toEqual([]);
+  });
+
   it("rejects any other statement in an extern handler's body (loom.extern-handler-has-body)", async () => {
     const found = await codes(
       wrap(
