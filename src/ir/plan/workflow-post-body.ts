@@ -46,7 +46,7 @@ import { commandCreateCorrelationParam } from "../util/workflow-own-state.js";
 import { callsAuditedOp } from "./workflow-needs.js";
 import { parentFirstSaves } from "./workflow-parent-saves.js";
 import type { SaveEntry } from "./workflow-saves.js";
-import { workflowCapturesDurableEmits, workflowRunsInTransaction } from "./workflow-transaction.js";
+import { workflowEmitsDurable, workflowRunsInTransaction } from "./workflow-transaction.js";
 
 /** One step of a workflow command route's post-body, in route order.  `entry`
  *  is true when the route answers an expected-failure result (`T or E`), whose
@@ -90,9 +90,22 @@ export function provenancedExitSaves(wf: WorkflowIR, ctx: BoundedContextIR): Sav
 }
 
 /** The steps the workflow's command route runs after its body, in the order
- *  every backend runs them.  `ctx` is the workflow's owning context. */
+ *  every backend runs them.  `ctx` is the workflow's owning context.  This is
+ *  the route of a body whose saves commit where they are reached: the frozen
+ *  backends render it.  A live backend renders the body's one write point
+ *  (`workflowWritePoint`), which builds on the same steps. */
 export function workflowPostBody(wf: WorkflowIR, ctx: BoundedContextIR): PostBodyStep[] {
-  const inTx = workflowRunsInTransaction(wf, ctx);
+  return postBodySteps(wf, ctx, workflowRunsInTransaction(wf, ctx));
+}
+
+/** The post-body steps of a body whose writes commit in one transaction
+ *  (`inTx`: the commit, the buffered aggregate events and the durable
+ *  outbox capture join the list) or that commits each save on its own. */
+export function postBodySteps(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  inTx: boolean,
+): PostBodyStep[] {
   const entry = commandCreateEntryResult(wf) !== undefined;
   const steps: PostBodyStep[] = [];
   const exitSaves = parentFirstSaves(wf.statements, wf.savesAtExit).remaining;
@@ -101,7 +114,7 @@ export function workflowPostBody(wf: WorkflowIR, ctx: BoundedContextIR): PostBod
   if (commandCreateCorrelationParam(wf)) steps.push({ kind: "state-row-save" });
   const prov = provenancedExitSaves(wf, ctx);
   if (prov.length > 0) steps.push({ kind: "provenance-flush", saves: prov });
-  if (workflowCapturesDurableEmits(wf, ctx)) steps.push({ kind: "durable-capture" });
+  if (inTx && workflowEmitsDurable(wf, ctx)) steps.push({ kind: "durable-capture" });
   if (commandCreateResult(wf)) steps.push({ kind: "result", entry });
   if (inTx) steps.push({ kind: "commit", entry });
   if (inTx) steps.push({ kind: "aggregate-events-flush", entry });
