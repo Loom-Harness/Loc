@@ -18,6 +18,7 @@
 // The list states what every backend mounts and starts; a change to an entry
 // (who it runs as, whether it is mounted) lands here and every reader follows.
 
+import { factsFor } from "../../platform/metadata.js";
 import {
   API_BASE_PATH,
   AUTH_BASE_PATH,
@@ -332,6 +333,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   if (d.gathers !== undefined) return gatewaySurface(d);
   const signIn = requiresSignIn(d, sys);
   const caller: EntryPrincipal = signIn ? "caller" : "anonymous";
+  // A frozen backend still signs the caller in on a `requires true` route (a
+  // known difference that fails closed), so only a live one opens it.
+  const opensAnonymous = factsFor(d.platform)?.frozen === false;
   const tenancyOn = !!sys.tenancy;
   const callerTenant: EntryTenancy = tenancyOn ? "callerTenant" : "none";
   const entries: Entry[] = [];
@@ -344,7 +348,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     > & { checks?: readonly LadderCheck[] } = {},
   ): void => {
     const gates = rest.gates ?? [];
-    const principal = rest.principal ?? (admitsAnonymous(gates) ? "anonymous" : caller);
+    const principal =
+      rest.principal ?? (opensAnonymous && admitsAnonymous(gates) ? "anonymous" : caller);
     entries.push({
       kind,
       role: ENTRY_KINDS[kind].role,

@@ -43,6 +43,44 @@
     },
     {
       "seq": 3,
+      "method": "POST",
+      "path": "/api/notices/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/notices/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "text": "office open friday"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "DELETE",
+      "path": "/api/notices/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/notices",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 7,
       "method": "PATCH",
       "path": "/api/notices",
       "status": 405,
@@ -56,7 +94,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 8,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -70,7 +108,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 9,
       "method": "POST",
       "path": "/api/notices",
       "status": 400,
@@ -84,7 +122,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 10,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -98,7 +136,24 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/notices/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Notice {id} not found",
+        "instance": "/api/notices/{id}/update",
+        "params": {
+          "type": "Board.Notice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
       "method": "POST",
       "path": "/api/notices",
       "status": 201,
@@ -107,112 +162,97 @@
       }
     },
     {
-      "seq": 8,
-      "method": "GET",
-      "path": "/api/notices/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "text": "ladder"
-      }
-    },
-    {
-      "seq": 9,
-      "method": "GET",
-      "path": "/api/notices/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "text": "ladder"
-      }
-    },
-    {
-      "seq": 10,
-      "method": "GET",
-      "path": "/api/notices/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "text": "ladder"
-      }
-    },
-    {
-      "seq": 11,
-      "method": "GET",
-      "path": "/api/notices",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "office closed friday"
-          },
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "ladder"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 12,
-      "method": "GET",
-      "path": "/api/notices",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "office closed friday"
-          },
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "ladder"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
-        "totalPages": 1
-      }
-    },
-    {
       "seq": 13,
       "method": "GET",
-      "path": "/api/notices",
+      "path": "/api/notices/{id}",
       "status": 200,
       "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "office closed friday"
-          },
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "ladder"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
-        "totalPages": 1
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "text": "ladder"
       }
     },
     {
       "seq": 14,
+      "method": "GET",
+      "path": "/api/notices/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "text": "ladder"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/notices/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "text": "ladder"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/notices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "ladder"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/notices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "ladder"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/notices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "ladder"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
       "method": "POST",
       "path": "/api/notices",
       "status": 401,
@@ -226,7 +266,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 20,
       "method": "POST",
       "path": "/api/notices",
       "status": 403,
@@ -240,13 +280,83 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 21,
       "method": "POST",
       "path": "/api/notices",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/notices/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/notices/{id}/update",
+        "instance": "/api/notices/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/notices/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/notices/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/notices/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "DELETE",
+      "path": "/api/notices/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/notices/{id}",
+        "instance": "/api/notices/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "DELETE",
+      "path": "/api/notices/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/notices/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "DELETE",
+      "path": "/api/notices/{id}",
+      "status": 204,
+      "body": ""
     }
   ]
 }

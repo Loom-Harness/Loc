@@ -38,17 +38,13 @@ export type PostFreezeConstruct =
   /** A built-in aggregate (`DeadLetter`; `src/util/builtin-aggregates.ts`)
    *  named anywhere in a context or a page: its reader and its operations'
    *  runtime effects render on the live targets only. */
-  | "aggregate:builtin@context"
-  /** A route whose only gate is `requires true` on an `auth: required`
-   *  deployable: it answers an anonymous caller (`admitsAnonymous`). */
-  | "gate:anonymous@route";
+  | "aggregate:builtin@context";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:asTenant@workflow",
   "read:producerPolicy@projection",
   "aggregate:builtin@context",
-  "gate:anonymous@route",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

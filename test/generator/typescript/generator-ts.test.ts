@@ -1291,12 +1291,15 @@ describe("typescript generator", () => {
       );
     });
 
-    it("middleware bypasses /health, /openapi.json, /swagger", async () => {
+    // Wiring nothing boots in this suite: the list the middleware lets through
+    // is the plan's `anonymousRoutes`, keyed by method and route.
+    it("middleware lets the probes through, keyed by method and route", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
       const mw = files.get("auth/middleware.ts")!;
-      expect(mw).toMatch(/"\/health"/);
-      expect(mw).toMatch(/"\/openapi\.json"/);
-      expect(mw).toMatch(/"\/swagger"/);
+      expect(mw).toContain('"GET /health"');
+      expect(mw).toContain('"GET /ready"');
+      expect(mw).toContain('"GET /openapi.json"');
+      expect(mw).not.toContain("/swagger");
     });
 
     it("auth middleware attaches the principal to the ambient RequestContext + exposes requireCurrentUser", async () => {

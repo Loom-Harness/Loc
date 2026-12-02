@@ -48,5 +48,9 @@ system AnonymousRoutes {
     let n = api.notices.create({ text: "office closed friday" })
     expect(api.notices.getById(n).text).toBe("office closed friday")
     expect(api.notices.all().items.length).toBe(1)
+    api.notices.update(n, { text: "office open friday" })
+    expect(api.notices.getById(n).text).toBe("office open friday")
+    api.notices.destroy(n)
+    expect(api.notices.all().items.length).toBe(0)
   }
 }

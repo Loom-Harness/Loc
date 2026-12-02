@@ -482,7 +482,7 @@ policy {
 }
 ```
 
-An anonymous caller has no tenant, so under a `tenancy by` system such a route may not reach tenant-owned rows — its own aggregate's, or any its body reads or writes (`loom.anonymous-route-tenant-data`). The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend refuses a `requires true` route (`loom.target-frozen-unsupported`).
+An anonymous caller has no tenant, so under a `tenancy by` system such a route may not reach tenant-owned rows — its own aggregate's, or any its body reads or writes (`loom.anonymous-route-tenant-data`). The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
 
 **No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `with auditable`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
 

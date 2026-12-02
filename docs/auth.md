@@ -2324,7 +2324,8 @@ The match is on the route the router dispatched (method and path pattern), in
 the path's canonical spelling, and the served OpenAPI document marks no
 security on those operations.  The frozen backends keep their fixed list of
 infrastructure paths (`/health`, `/ready`, `/openapi.json`, `/swagger`) and
-refuse a `requires true` route.
+sign the caller in on a `requires true` route too: a known difference that
+fails closed (an anonymous caller gets 401 there).
 
 ## Errors
 
