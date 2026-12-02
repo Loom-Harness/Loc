@@ -55,6 +55,7 @@ system Denials {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
@@ -206,6 +207,7 @@ system Denials2 {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

@@ -464,8 +464,10 @@ class Generator {
     return t.via === "http" ? operationOf(this.a.openapi, t.method, t.path) : undefined;
   }
 
+  /** The gates that can refuse a caller.  A `requires true` refuses none: it
+   *  opens its route to every caller, the anonymous one included. */
   private refusingGates(entry: Entry): RuleGate[] {
-    return this.rulesOf(entry).gates.filter((g) => !g.folds);
+    return this.rulesOf(entry).gates.filter((g) => !g.folds && !isLiteralTrue(g.expr));
   }
 
   // ── principals ──
@@ -1566,6 +1568,10 @@ function dedupe(xs: unknown[]): unknown[] {
     seen.add(k);
     return true;
   });
+}
+
+function isLiteralTrue(e: ExprIR): boolean {
+  return e.kind === "literal" && e.lit === "bool" && e.value === "true";
 }
 
 function isLiteralFalse(e: ExprIR): boolean {

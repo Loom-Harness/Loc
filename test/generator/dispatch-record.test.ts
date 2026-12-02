@@ -124,7 +124,7 @@ describe("java <Ctx>Dispatch (wiring)", () => {
 describe("elixir <Ctx>.Dispatch (wiring)", () => {
   it("emits the dispatch module, and the route calls it", async () => {
     const files = await generateSystemFiles(
-      SOURCE.replace("platform: node", "platform: elixir").replace(
+      SOURCE.replace("platform: node", "platform: elixir design: coreComponents").replace(
         /\n\s*route POST "\/orders\/\{id\}\/dispatch-again".*/,
         "",
       ),

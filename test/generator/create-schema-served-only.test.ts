@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (backend: string, frontend: string) => `
 system S {
@@ -22,8 +23,8 @@ system S {
   ui Web with scaffold(subdomains: [Sub]) { framework: ${frontend} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${backend} contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web targets: api ui: Web port: 3001 }
+  deployable api { platform: ${platformSource(backend)} contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable web { platform: web${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
 }`;
 
 describe("create request schema only for a served create", () => {

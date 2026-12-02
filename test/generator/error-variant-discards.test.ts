@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The `if` early return is the shape node/dotnet/java/python accept; Elixir
  *  has no early exit, so its op fails at the tail instead. */
@@ -30,7 +31,7 @@ ${body}
   api A from S { httpStatus InsufficientCredit -> 409 }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platform}  contexts: [C]  dataSources: [st]  serves: A }
+  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: A }
 }
 `;
 

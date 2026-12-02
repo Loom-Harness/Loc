@@ -10,6 +10,7 @@ import { applyHandlerReadGates } from "../../src/ir/enrich/policy-read-gates.js"
 import { lowerModel, mergeLoomModels } from "../../src/ir/lower/lower.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "dotnet", "python", "java", "elixir"] as const;
 const GATE = 'currentUser.role == "agent"';
@@ -44,7 +45,7 @@ const SRC = (
     }
     storage pg { type: postgres }
     resource st { for: Shop, kind: state, use: pg }
-    deployable d { platform: ${platform}, contexts: [Shop], dataSources: [st], serves: A, port: 5001, auth: required }
+    deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 5001, auth: required }
   }
 `;
 

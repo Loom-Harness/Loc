@@ -41,6 +41,7 @@ const SOURCE = `
     resource cState { for: C, kind: state, use: primary }
     deployable phoenixApp {
       platform: elixir
+      design: coreComponents
       contexts: [C]
       dataSources: [cState]
       serves: CApi
@@ -109,6 +110,7 @@ describe("HEEx `match await` (Stage 2) — server-side variant-match", () => {
         resource cState { for: C, kind: state, use: primary }
         deployable phoenixApp {
           platform: elixir
+          design: coreComponents
           contexts: [C]
           dataSources: [cState]
           serves: CApi
@@ -156,6 +158,7 @@ describe("HEEx `match await` — subject shapes", () => {
         resource cState { for: C, kind: state, use: primary }
         deployable phoenixApp {
           platform: elixir
+          design: coreComponents
           contexts: [C]
           dataSources: [cState]
           serves: CApi
@@ -243,6 +246,7 @@ describe("HEEx `match await` — subject shapes", () => {
         resource cState { for: C, kind: state, use: primary }
         deployable phoenixApp {
           platform: elixir
+          design: coreComponents
           contexts: [C]
           dataSources: [cState]
           serves: CApi

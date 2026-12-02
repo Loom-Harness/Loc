@@ -34,6 +34,7 @@
 import { describe, expect, it } from "vitest";
 import { errorStatuses, UNPROCESSABLE_ENTITY } from "../../src/ir/util/openapi-errors.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system MPI {
@@ -46,7 +47,7 @@ system MPI {
   api A from D
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
 }
 `;
 

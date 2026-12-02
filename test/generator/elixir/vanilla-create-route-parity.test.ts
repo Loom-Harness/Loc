@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { elixirOperationsText } from "../../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Router ⟺ OpenAPI create-surface parity (vanilla Phoenix).
@@ -68,6 +69,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -96,7 +98,7 @@ describe("vanilla create-route ⟺ OpenAPI parity", () => {
   it("parity holds across a multi-aggregate tenancy system (crudish + registry)", async () => {
     const src = readFileSync("test/fixtures/corpus/tenancy-owned.ddd", "utf8").replace(
       "__PLATFORM__",
-      "elixir",
+      platformSource("elixir"),
     );
     const files = await generateSystemFiles(src);
     const router = file(files, "/router.ex");

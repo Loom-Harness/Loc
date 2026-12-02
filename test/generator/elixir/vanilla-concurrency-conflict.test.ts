@@ -30,6 +30,7 @@ system Shop {
   resource ordState { for: Ordering, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Ordering]
     dataSources: [ordState]
     serves: SalesApi

@@ -30,7 +30,7 @@ const SYSTEM = (body: string) => `
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: web targets: api ui: Web { Sales: api } port: 3100 }
+    deployable web { platform: web design: vuetify targets: api ui: Web { Sales: api } port: 3100 }
   }
 `;
 

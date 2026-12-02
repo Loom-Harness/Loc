@@ -49,7 +49,7 @@ system Shop {
   api CatalogApi from Sales
   storage pg { type: postgres }
   resource s { for: Catalog, kind: state, use: pg }
-  deployable d { platform: elixir, contexts: [Catalog], dataSources: [s], port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [s], port: 4000 }
 }
 `;
 

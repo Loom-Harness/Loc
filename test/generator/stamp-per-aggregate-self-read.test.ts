@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string, shape = ""): string => `system Desk {
   user { id: string  role: string }
@@ -47,7 +48,7 @@ const source = (platform: string, shape = ""): string => `system Desk {
   storage primary { type: postgres }
   resource st { for: Support, kind: state, use: primary }
   deployable api1 {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Support]
     dataSources: [st]
     serves: A

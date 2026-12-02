@@ -5,7 +5,12 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystems } from "../../src/system/index.js";
 import type { LspDiagnostic as Diagnostic } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
-import { BACKEND_LABEL, type Backend, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
+import {
+  BACKEND_LABEL,
+  type Backend,
+  PLATFORM_CLAUSE,
+  platformSource,
+} from "../fixtures/corpus/backends.js";
 import { corpusSource } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 import { mutationsFor } from "../fixtures/corpus/mutations.js";
@@ -73,7 +78,7 @@ function loomCodes(diagnostics: readonly Diagnostic[]): string[] {
 async function validateOnce(
   source: string,
 ): Promise<{ ok: true } | { ok: false; codes: string[]; errors: string[] }> {
-  const specialised = source.replaceAll("__PLATFORM__", "node");
+  const specialised = source.replaceAll("__PLATFORM__", platformSource("node"));
   const { model, diagnostics, errors } = await parseString(specialised);
   if (errors.length > 0) return { ok: false, codes: loomCodes(diagnostics), errors };
   // Phase ⑦ — the same call the CLI and the api toolkit make.
@@ -90,7 +95,7 @@ async function validateOnce(
 
 /** Emit an already-validated mutated source on one backend, in-memory. */
 async function emitOn(source: string, backend: Backend): Promise<Map<string, string>> {
-  const specialised = source.replaceAll("__PLATFORM__", PLATFORM_CLAUSE[backend]);
+  const specialised = source.replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[backend]));
   const { model } = await parseString(specialised, { validate: false });
   return generateSystems(model).files;
 }
@@ -104,9 +109,12 @@ describe("corpus mutation — reject with a loom.* code, or emit on every declar
         // The mutation needs the fixture's AST to pick its site; parse the
         // canonical source on `node` (the platform token is irrelevant to the
         // domain shape the mutation edits).
-        const { model } = await parseString(source.replaceAll("__PLATFORM__", "node"), {
-          validate: false,
-        });
+        const { model } = await parseString(
+          source.replaceAll("__PLATFORM__", platformSource("node")),
+          {
+            validate: false,
+          },
+        );
         const mutated = mutation.apply(source, model);
         if (mutated === null) return; // seam absent from this fixture
 

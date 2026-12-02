@@ -51,7 +51,7 @@ system Shop {
       }
     }
   }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api } port: 3004${opts.authUi ? " auth: ui" : ""} }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp { Sales: api } port: 3004${opts.authUi ? " auth: ui" : ""} }
 }
 `;
 

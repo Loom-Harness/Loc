@@ -167,6 +167,7 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
         resource peopleState { for: People, kind: state, use: primary }
         deployable elixirApi {
           platform: elixir
+          design: coreComponents
           contexts: [People]
           dataSources: [peopleState]
           serves: PeopleApi

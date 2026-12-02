@@ -34,7 +34,12 @@ describe("variantFor — the same model, one backend per variant", () => {
       const v = variantFor(src, m.key);
       expect(v.deployable).toBe("d");
       expect(v.source).not.toContain("__PLATFORM__");
-      expect(v.source).toBe(src.replace("platform: __PLATFORM__", `platform: ${m.clause}`));
+      expect(v.source).toBe(
+        src.replace(
+          "platform: __PLATFORM__",
+          `platform: ${m.clause === "elixir" ? "elixir design: coreComponents" : m.clause}`,
+        ),
+      );
       const file = join(dir, `${m.key}.ddd`);
       writeFileSync(file, v.source);
       const r = spawnSync("node", [CLI, "parse", file], { encoding: "utf8" });

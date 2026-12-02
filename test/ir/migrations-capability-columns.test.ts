@@ -146,7 +146,7 @@ system Shop {
   api FloorApi from Floor
   storage pg { type: postgres }
   resource st { for: Floor, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Floor], dataSources: [st], serves: FloorApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Floor], dataSources: [st], serves: FloorApi, port: 4000 }
 }
 `;
 

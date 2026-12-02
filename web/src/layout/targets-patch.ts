@@ -213,9 +213,8 @@ function bodyIndent(text: string, open: number, close: number): string {
 // Patch construction
 // ---------------------------------------------------------------------------
 
-/** Design-pack family every framework defaults to — the same table
- *  `src/ir/lower/lower-deployment.ts` uses when a deployable omits `design:`,
- *  mirrored here so a framework swap can carry the design with it. */
+/** The design-pack family each framework swaps to when the pinned pack's
+ *  format no longer matches it, so a framework swap carries the design with it. */
 export const DEFAULT_PACK_BY_FRAMEWORK: Readonly<Record<string, string>> = {
   react: "mantine",
   svelte: "shadcnSvelte",

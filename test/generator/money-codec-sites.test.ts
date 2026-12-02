@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // Money call sites that must spell a `money` value through the shared Codec
 // fact (src/ir/enrich/codec.ts): a seed-row literal is a Decimal, never a float.
@@ -14,7 +15,7 @@ ${body}
   api A from S
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform} contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }
 }
 `;
 }
@@ -130,7 +131,7 @@ describe("ui e2e money literals (#3434)", () => {
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000 }
-  deployable webApp { platform: web, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   test e2e "money round trip" against webApp {
     let r = ui.rates.create({ label: "x", hourly: money("98.7654") })
     let s = ui.rates.create({ label: "y", hourly: money("42.00") })

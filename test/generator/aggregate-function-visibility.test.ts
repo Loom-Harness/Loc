@@ -37,6 +37,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `operation … when <function>()` — the route re-check + the `can_<op>` companion. */
 const WHEN_GATE = (platform: string) => `system R06 {
@@ -53,7 +54,7 @@ const WHEN_GATE = (platform: string) => `system R06 {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   api SApi from S
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
 }`;
 
 /** A workflow reusing a named rule declared on ANOTHER aggregate. */
@@ -84,7 +85,7 @@ const CROSS_AGGREGATE = (platform: string) => `system R16 {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   api SApi from S
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
 }`;
 
 /** Every emitted file whose path ends with one of `suffixes`, concatenated. */

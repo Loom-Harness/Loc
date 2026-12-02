@@ -30,6 +30,7 @@ system WireKeys {
   resource orderState { for: Shop, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     dataSources: [orderState]
     serves: ShopApi

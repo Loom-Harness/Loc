@@ -336,6 +336,9 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     mission: "#6200",
     reviewUntil: "2027-01-31",
   },
+  "src/generator/_packs/require-design.ts#requireDesign": {
+    guardedBy: ["loom.design-required"],
+  },
 
   "src/generator/_packs/shell-emits.ts#emitShellFiles": {
     guardedBy: ["loom.design-pack-invalid"],

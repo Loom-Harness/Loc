@@ -6,11 +6,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = readFileSync(
   new URL("../../fixtures/corpus/factory-param-local-collision.ddd", import.meta.url),
   "utf8",
-).replaceAll("__PLATFORM__", "java");
+).replaceAll("__PLATFORM__", platformSource("java"));
 
 /** The `public static <T> create(...)` factory — params and body. */
 function createFactory(java: string): { params: string[]; body: string } {

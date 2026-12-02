@@ -191,6 +191,7 @@ system Tasks {
   resource files       { for: Tracker, kind: objectStore, use: objects }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Tracker]
     dataSources: [trackerState, files]
     serves: TrackerApi

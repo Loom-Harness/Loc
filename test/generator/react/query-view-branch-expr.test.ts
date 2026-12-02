@@ -26,6 +26,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 async function pageFor(framework: string, body: string): Promise<string> {
   const files = await generateSystemFiles(`
@@ -45,7 +46,7 @@ async function pageFor(framework: string, body: string): Promise<string> {
       storage loomDb { type: postgres }
       resource st { for: C, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-      deployable web { platform: web, targets: api, ui: Web { C: api }, port: 3001 }
+      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { C: api }, port: 3001 }
     }
   `);
   for (const [path, src] of files) {

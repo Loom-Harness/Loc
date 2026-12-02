@@ -48,7 +48,7 @@ system NP {
   api A from Shop
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
-  deployable d { platform: elixir, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
 }
 `;
 

@@ -79,6 +79,7 @@ system StoreShowcaseElixir {
 
   deployable webApp {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

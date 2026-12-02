@@ -1,6 +1,7 @@
 // Gate for D-MESSAGELESS-RULE-WIRE-MESSAGE (docs/decisions).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // #15d / ruling D10 — a MESSAGE-LESS single-field rule answers the SAME
@@ -61,7 +62,7 @@ const fixture = (platform: string) => `system S {
   api BillingApi from Sales
   storage db { type: postgres }
   resource st { for: Billing, kind: state, use: db }
-  deployable api { platform: ${platform} contexts: [Billing] dataSources: [st] serves: BillingApi port: 8080 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Billing] dataSources: [st] serves: BillingApi port: 8080 }
 }
 `;
 

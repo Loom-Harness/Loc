@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
 system S {
@@ -19,7 +20,7 @@ system S {
   api A from D
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable d { platform: ${platform} contexts: [Shop] dataSources: [st] serves: A }
+  deployable d { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: A }
 }
 `;
 

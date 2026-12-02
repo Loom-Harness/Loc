@@ -30,7 +30,7 @@ system Demo {
   storage s { type: postgres }
   resource st { for: Teams, kind: state, use: s }
   api CoreApi from Core
-  deployable api { platform: elixir  contexts: [Teams]  dataSources: [st]  port: 8080 serves: CoreApi }
+  deployable api { platform: elixir design: coreComponents  contexts: [Teams]  dataSources: [st]  port: 8080 serves: CoreApi }
 }
 `;
 

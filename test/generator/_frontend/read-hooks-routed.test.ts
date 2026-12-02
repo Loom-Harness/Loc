@@ -19,6 +19,7 @@ import { deriveContextOperations } from "../../../src/ir/util/api-surface.js";
 import { API_BASE_PATH } from "../../../src/util/api-base.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 /** `GET <path>` slots the backend deployable serves, path tokens as `{}`. */
 async function servedGets(src: string, backend: string): Promise<Set<string>> {
@@ -108,7 +109,7 @@ system P {
   storage primary { type: postgres }
   resource s { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [s]  serves: PApi  port: 3000 }
-  deployable web { platform: web  targets: api  ui: WebApp  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: WebApp  port: 3001 }
 }`;
 
   it("scaffoldPaged + scaffoldPagedApi: the paged hook calls the projections route", async () => {
@@ -136,10 +137,10 @@ system P {
   }`,
       )
       .replace(
-        "deployable web { platform: web  targets: api  ui: WebApp  port: 3001 }",
+        "deployable web { platform: web design: mantine  targets: api  ui: WebApp  port: 3001 }",
         webPlatform === "elixir"
           ? ""
-          : `deployable web { platform: ${webPlatform}  targets: api  ui: WebApp  port: 3001 }`,
+          : `deployable web { platform: ${platformSource(webPlatform)}  targets: api  ui: WebApp  port: 3001 }`,
       )
       .replace(
         "serves: PApi  port: 3000 }",
@@ -149,7 +150,7 @@ system P {
       )
       .replace(
         "platform: node  contexts",
-        `platform: ${webPlatform === "elixir" ? "elixir" : "node"}  contexts`,
+        `platform: ${platformSource(webPlatform === "elixir" ? "elixir" : "node")}  contexts`,
       );
 
   async function unrouted(src: string): Promise<string[]> {

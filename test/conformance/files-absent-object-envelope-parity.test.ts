@@ -37,6 +37,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One canonical single-backend system per platform carrying the route: a
  *  `File`-typed field (which is what makes a backend emit `/files`) plus a bound
@@ -59,7 +60,7 @@ system FS {
   resource docsState { for: Docs, kind: state, use: primary }
   resource docsFiles { for: Docs, kind: objectStore, use: uploads }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Docs]
     dataSources: [docsState, docsFiles]
     serves: A

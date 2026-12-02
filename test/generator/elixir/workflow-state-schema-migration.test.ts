@@ -46,7 +46,7 @@ const SRC = `system S {
   api A from C
   storage pg { type: postgres }
   resource sagaState { for: C, kind: state, use: pg }
-  deployable d { platform: elixir  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }
+  deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }
 }`;
 
 /** The Ecto schema type that loads each migration column type. */

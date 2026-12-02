@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 interface Target {
   readonly id: string;
@@ -142,7 +143,7 @@ system Docs {
     }
   }
   deployable api { platform: node contexts: [Documents] dataSources: [docState, docFiles] serves: DocsApi port: 3000 }
-  deployable web { platform: ${t.platform} targets: api ui: WebApp { Docs: api } port: 3005 ${t.design ? `design: ${t.design}` : ""} }
+  deployable web { platform: ${t.platform} targets: api ui: WebApp { Docs: api } port: 3005 ${t.design ? `design: ${t.design}` : designClauseFor(t.platform)} }
 }
 `;
 

@@ -223,7 +223,7 @@ describe("elixir wire-policy census — emitted guard", () => {
   api A from S
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable d { platform: elixir contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 4000 }
 }`;
   let files: Map<string, string> | undefined;
   const emitted = async (suffix: string): Promise<string> => {

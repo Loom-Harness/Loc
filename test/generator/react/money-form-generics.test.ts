@@ -58,7 +58,7 @@ system MoneyForm {
     platform: web
     targets: svc
     ui: Web { ops: svc }
-    port: 3000${design ? `\n    design: "${design}"` : ""}
+    port: 3000\n    design: "${design ?? "mantine"}"
   }
 }
 `;

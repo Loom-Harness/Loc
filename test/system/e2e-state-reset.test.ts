@@ -31,6 +31,7 @@ import {
   TEST_RESET_TOKEN_ENV,
 } from "../../src/util/test-reset.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (extra = "") => `
   system Shop {
@@ -447,7 +448,7 @@ describe("the backend only registers the reset route when told to", () => {
         storage pg { type: postgres }
         resource s { for: Orders, kind: state, use: pg }
         deployable d {
-          platform: ${platform}
+          platform: ${platformSource(platform)}
           contexts: [Orders]
           dataSources: [s]
           serves: OrdersApi
@@ -461,10 +462,10 @@ describe("the backend only registers the reset route when told to", () => {
       }
     `);
     const mw = out.get(path)!;
-    // The three spell the list differently (a TS array, a python tuple, a C#
-    // `new[]` initializer over several lines), so the assertion is on the
-    // list REGION rather than one line of it.
-    const start = mw.search(/BYPASS_PREFIXES|BypassPrefixes/);
+    // The three spell the list differently (node's anonymous-route set, a
+    // python tuple, a C# `new[]` initializer over several lines), so the
+    // assertion is on the list REGION rather than one line of it.
+    const start = mw.search(/ANONYMOUS_ROUTES|BYPASS_PREFIXES|BypassPrefixes/);
     expect(start, `${platform} declares a bypass list`).toBeGreaterThan(-1);
     // A fixed window, because the three close the list differently (`] as
     // const;`, `)`, `};`) and there is no one terminator to search for.
@@ -561,7 +562,9 @@ describe("the reset preserves every backend's migration ledger", () => {
       },
     ];
     for (const { platform, path, gate, compare, inferred } of backends) {
-      const out = await files(WITH_E2E.replace("platform: node", `platform: ${platform}`));
+      const out = await files(
+        WITH_E2E.replace("platform: node", `platform: ${platformSource(platform)}`),
+      );
       const src = out.get(path)!;
       expect(src, `${platform} emits the reset`).toContain(TEST_RESET_PATH);
       expect(src, `${platform} preserves the ledgers`).toContain(resetTableDiscoverySql());
@@ -608,7 +611,7 @@ describe("the reset re-applies seed data", () => {
       storage pg { type: postgres }
       resource s { for: Orders, kind: state, use: pg }
       deployable d {
-        platform: ${platform}
+        platform: ${platformSource(platform)}
         contexts: [Orders]
         dataSources: [s]
         serves: OrdersApi
@@ -652,7 +655,9 @@ describe("the elixir build bakes no reset default", () => {
     ["dev"],
     ["test"],
   ])("config/%s.exs carries no loom_test_reset_default", async (env) => {
-    const out = await files(WITH_E2E.replace("platform: node", "platform: elixir"));
+    const out = await files(
+      WITH_E2E.replace("platform: node", "platform: elixir design: coreComponents"),
+    );
     const cfg = out.get(`d/config/${env}.exs`)!;
     expect(cfg, `config/${env}.exs is emitted`).toBeDefined();
     expect(cfg).not.toContain("loom_test_reset_default");
@@ -672,7 +677,9 @@ describe("the generated compose file never enables the reset (H-30)", () => {
     ["java"],
     ["elixir"],
   ])("a %s system with e2e tests gets no TEST_RESET in compose", async (platform) => {
-    const out = await files(WITH_E2E.replace("platform: node", `platform: ${platform}`));
+    const out = await files(
+      WITH_E2E.replace("platform: node", `platform: ${platformSource(platform)}`),
+    );
     expect(out.has("e2e/Shop.e2e.test.ts"), "the e2e suite that calls the reset is emitted").toBe(
       true,
     );

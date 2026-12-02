@@ -16,6 +16,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { javaRequiredSets } from "../../_helpers/java-openapi-annotations.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const source = (platform: string) => `
 system L {
@@ -39,7 +40,7 @@ system L {
   api A from S
   storage db { type: postgres }
   resource log { for: Ledger, kind: eventLog, use: db }
-  deployable api { platform: ${platform} contexts: [Ledger] dataSources: [log] serves: A port: 3000 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Ledger] dataSources: [log] serves: A port: 3000 }
 }`;
 
 describe("the OpenAPI create request of an event-sourced aggregate is its create params", () => {

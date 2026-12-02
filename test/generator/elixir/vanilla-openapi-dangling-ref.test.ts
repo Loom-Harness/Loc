@@ -22,6 +22,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 import { CORPUS } from "../../fixtures/corpus/manifest.js";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -82,7 +83,9 @@ describe("vanilla Phoenix OpenAPI — no dangling component $ref", () => {
         continue;
       }
       scanned++;
-      const files = await generateSystemFiles(src.replace(/__PLATFORM__/g, "elixir"));
+      const files = await generateSystemFiles(
+        src.replace(/__PLATFORM__/g, platformSource("elixir")),
+      );
       for (const [, b] of files)
         refs += (b.match(/"\$ref": "#\/components\/schemas\//g) ?? []).length;
       for (const d of danglingRefs(files)) offenders.push(`${feature.id}: ${d.ref} in ${d.path}`);

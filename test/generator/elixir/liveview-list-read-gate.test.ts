@@ -53,6 +53,7 @@ system Shop {
   }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: SalesApi

@@ -88,6 +88,7 @@ system Shop {
   }
   deployable webApp {
     platform: web
+    design: mantine
     targets: api
     auth: ui
     ui: WebApp { Warehouse: api }

@@ -18,6 +18,7 @@ import {
   type Operation,
 } from "../../src/language/generated/ast.js";
 import { parseRaw, parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = `
   context Shop {
@@ -75,7 +76,7 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
       }
       storage pg { type: postgres }
       resource shopState { for: Shop, kind: state, use: pg }
-      deployable api { platform: ${platform}, contexts: [Shop], dataSources: [shopState], port: 4000 }
+      deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000 }
     }`;
 
   const gateDiags = async (platform: string): Promise<string[]> => {
@@ -114,7 +115,7 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
         }
         storage pg { type: postgres }
         resource shopState { for: Shop, kind: state, use: pg }
-        deployable api { platform: elixir, contexts: [Shop], dataSources: [shopState], port: 4000 }
+        deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
       }`;
     const { model } = await parseString(sys, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
@@ -139,7 +140,7 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
         }
         storage pg { type: postgres }
         resource shopState { for: Shop, kind: state, use: pg }
-        deployable api { platform: elixir, contexts: [Shop], dataSources: [shopState], port: 4000 }
+        deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
       }`;
     const { model } = await parseString(sys, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
@@ -163,7 +164,7 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
         }
         storage pg { type: postgres }
         resource shopState { for: Shop, kind: state, use: pg }
-        deployable api { platform: elixir, contexts: [Shop], dataSources: [shopState], port: 4000 }
+        deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
       }`;
     const { model } = await parseString(sys, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(

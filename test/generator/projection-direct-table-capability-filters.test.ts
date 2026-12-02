@@ -24,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `softDeletable` contributes a NON-principal filter (`!this.isDeleted`). */
 const softDeleteSystem = (platform: string) => `
@@ -53,7 +54,7 @@ const softDeleteSystem = (platform: string) => `
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable api {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [Orders]
       dataSources: [ordersState]
       serves: SalesApi
@@ -95,7 +96,7 @@ const tenancySystem = (platform: string) => `
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable api {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [Orders]
       dataSources: [ordersState]
       serves: SalesApi

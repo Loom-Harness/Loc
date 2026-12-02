@@ -35,6 +35,7 @@ system EmbedFeliz {
   }
   deployable app {
     platform: dotnet
+    design: corporate
     contexts: [Orders]
     dataSources: [ordersState]
     serves: SalesApi

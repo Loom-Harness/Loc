@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The exact reported shape: a `let wo = Repo.getById(…)` repo bind — which
  *  lowers to an `if-let` — with the gated `wo.annotate(…)` call INSIDE its
@@ -67,7 +68,7 @@ const system = (platform: string): string => `
     storage primary { type: postgres }
     resource workState { for: Work, kind: state, use: primary }
     deployable api {
-      platform: ${platform}, contexts: [Work], dataSources: [workState],
+      platform: ${platformSource(platform)}, contexts: [Work], dataSources: [workState],
       serves: OpsApi, port: 4300, auth: required
     }
   }

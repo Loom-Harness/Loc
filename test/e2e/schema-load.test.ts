@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSource } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 import {
@@ -57,7 +58,7 @@ const ENABLED = process.env.LOOM_SCHEMA_LOAD === "1";
 async function migrationChains(
   featureId: string,
 ): Promise<Map<string, { name: string; sql: string }[]>> {
-  const source = corpusSource(featureId).replaceAll("__PLATFORM__", "node");
+  const source = corpusSource(featureId).replaceAll("__PLATFORM__", platformSource("node"));
   const files = await generateSystemFiles(source);
   const byDeployable = new Map<string, { name: string; sql: string }[]>();
   for (const [p, sql] of [...files].sort(([a], [b]) => a.localeCompare(b))) {

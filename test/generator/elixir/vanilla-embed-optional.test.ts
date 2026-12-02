@@ -29,7 +29,7 @@ system EmbOpt {
   api ShopApi from Core
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
-  deployable d { platform: elixir, contexts: [Shop], dataSources: [orderState], serves: ShopApi, port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [orderState], serves: ShopApi, port: 4000 }
 }
 `;
 

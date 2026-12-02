@@ -11,6 +11,7 @@ import { DEAD_LETTER_AGGREGATE } from "../../src/util/builtin-aggregates.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, buildLoomModelUnchecked, enrichedContexts } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (
   opts: { platform?: string; durable?: boolean; ctx?: string; top?: string } = {},
@@ -29,7 +30,7 @@ system S {
   api A from M
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${opts.platform ?? "node"} contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: ${platformSource(opts.platform ?? "node")} contexts: [C] dataSources: [st] serves: A port: 4000 }
 }`;
 
 const codes = async (src: string): Promise<string[]> =>
@@ -99,7 +100,7 @@ describe("built-in aggregates", () => {
   }
   api B from N
   resource et { for: E, kind: state, use: pg }
-  deployable e { platform: elixir contexts: [E] dataSources: [et] serves: B port: 4001 }`,
+  deployable e { platform: elixir design: coreComponents contexts: [E] dataSources: [et] serves: B port: 4001 }`,
     });
     const files = await generateSystemFiles(src);
     const elixir = [...files].filter(

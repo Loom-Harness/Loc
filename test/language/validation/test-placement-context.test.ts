@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LspDiagnostic as Diagnostic } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Phase 3-core placement (test-placement.md): a `test` nested in a `context`
@@ -54,7 +55,7 @@ describe("validator: context integration test placement (Phase 3-core)", () => {
   const hosted = (platform: string): string =>
     build({ ctxBody: `test "cross" { expect(1).toBe(1) }` }).replace(
       "    } }\n  }",
-      `    } }\n    deployable d { platform: ${platform}, contexts: [Ordering], port: 4000 }\n  }`,
+      `    } }\n    deployable d { platform: ${platformSource(platform)}, contexts: [Ordering], port: 4000 }\n  }`,
     );
   for (const platform of ["node", "dotnet", "python", "java", "elixir", '"node@v5"']) {
     it(`no context-test warning when a ${platform} deployable hosts the context`, async () => {

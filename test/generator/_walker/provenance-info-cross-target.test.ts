@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** The static-bundle frameworks render on `platform: web`, named by the ui's
  *  `framework:`; feliz and flutter are their own platforms. */
@@ -57,7 +58,7 @@ const provScaffoldSystem = (frontend: string): string => `
     deployable api {
       platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000
     }
-    deployable web { platform: ${hostFor(frontend)}, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
 `;
 
@@ -241,7 +242,7 @@ const provScaffoldHeex = `
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     deployable api {
-      platform: elixir, contexts: [Ordering], dataSources: [orderingState], port: 3000, ui: Web
+      platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [orderingState], port: 3000, ui: Web
     }
   }
 `;
@@ -362,7 +363,7 @@ const bareReadSystem = (frontend: string): string => `
       platform: node, contexts: [Orders], dataSources: [ordersState],
       serves: SalesApi, port: 3000
     }
-    deployable web { platform: ${hostFor(frontend)}, targets: api, ui: Web { A: api }, port: 3001 }
+    deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web { A: api }, port: 3001 }
   }
 `;
 
@@ -393,7 +394,7 @@ const bareReadHeex = `
     }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable app {
-      platform: elixir, contexts: [Orders], dataSources: [ordersState],
+      platform: elixir design: coreComponents, contexts: [Orders], dataSources: [ordersState],
       serves: SalesApi, ui: Web { A: app }, port: 4000
     }
   }

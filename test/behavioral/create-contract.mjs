@@ -42,6 +42,9 @@ import * as schema from ${J(join(deplDir, "db/schema.ts"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 
+/** The platform clause as source text: Elixir renders its ui, so it names its design. */
+const platformSource = (p) => (p === "elixir" ? "elixir design: coreComponents" : p);
+
 export async function boot() {
   const pglite = new PGlite();
   const db = drizzle(pglite, { schema });
@@ -70,7 +73,7 @@ async function main() {
   mkdirSync(workDir, { recursive: true });
   try {
     const ddd = join(workDir, "create-contract.ddd");
-    writeFileSync(ddd, readFileSync(CORPUS_DDD, "utf8").replace("__PLATFORM__", "node"));
+    writeFileSync(ddd, readFileSync(CORPUS_DDD, "utf8").replace("__PLATFORM__", platformSource("node")));
     copyLocales(localesBeside(CORPUS_DDD), workDir);
     process.stdout.write(`▶ generating ${CORPUS_DDD} (platform: node)\n`);
     execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", ddd, "-o", genDir], { stdio: "pipe" });

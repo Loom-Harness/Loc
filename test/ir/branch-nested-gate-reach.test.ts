@@ -26,6 +26,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 async function codes(source: string): Promise<string[]> {
   const { model } = await parseString(source, { validate: false });
@@ -110,7 +111,7 @@ ${stmts}
   api CoreApi from Core
   storage pg { type: postgres }
   resource coreState { for: Core, kind: state, use: pg }
-  deployable d { platform: ${platform}  contexts: [Core]  dataSources: [coreState]  serves: CoreApi  port: 4000 }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Core]  dataSources: [coreState]  serves: CoreApi  port: 4000 }
 }`;
 }
 
@@ -159,7 +160,7 @@ ${stmts}
   api CmsApi from Cms
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: state, use: primary }
-  deployable d { platform: elixir  contexts: [Cms]  dataSources: [cmsState]  serves: CmsApi  port: 4000 }
+  deployable d { platform: elixir design: coreComponents  contexts: [Cms]  dataSources: [cmsState]  serves: CmsApi  port: 4000 }
 }`;
 }
 
@@ -183,7 +184,7 @@ function page(slot: string): string {
     }
   }
   deployable d { platform: node  contexts: [Core]  dataSources: [coreState]  serves: CoreApi  port: 4000 }
-  deployable web { platform: web  contexts: [Core]  mounts: WebApp  targets: [d]  port: 3000 }
+  deployable web { platform: web design: mantine  contexts: [Core]  mounts: WebApp  targets: [d]  port: 3000 }
 }`;
 }
 

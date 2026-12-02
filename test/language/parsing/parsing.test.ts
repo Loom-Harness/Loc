@@ -434,6 +434,7 @@ describe("page metamodel — grammar smoke tests", () => {
         ui WebApp { }
         deployable api {
           platform: dotnet
+          design: mantine
           ui: WebApp
           port: 8080
         }
@@ -455,6 +456,7 @@ describe("page metamodel — grammar smoke tests", () => {
         ui WebApp { }
         deployable api {
           platform: web
+          design: mantine
           targets: api
           ui WebApp { framework: react }
           port: 3001
@@ -471,6 +473,7 @@ describe("page metamodel — grammar smoke tests", () => {
         ui WebApp { framework: react }
         deployable api {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -679,6 +682,7 @@ describe("page metamodel — grammar smoke tests", () => {
         }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: A
           port: 3001

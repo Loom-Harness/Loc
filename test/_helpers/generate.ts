@@ -21,6 +21,7 @@ import {
   type MigrationChain,
   recordGeneration,
 } from "../../src/system/migration-chain.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import {
   type AnyBackendPlatform,
   type BackendPlatform,
@@ -391,7 +392,7 @@ export async function generateBackendFiles(
     "  storage pg { type: postgres }",
     ...resources,
     "  deployable app {",
-    `    platform: ${platform}`,
+    `    platform: ${platformSource(platform)}`,
     `    contexts: [${names.join(", ")}]`,
     `    dataSources: [${dataSources.join(", ")}]`,
     "    serves: FixtureApi",

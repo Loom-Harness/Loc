@@ -23,6 +23,7 @@
 import { describe, expect, it } from "vitest";
 import { MONEY_WIRE_SCALE, MONEY_WIRE_ZERO } from "../../src/generator/money-scale.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system MoneyAgg {
   subdomain Sales { context Orders {
@@ -64,7 +65,7 @@ const SYSTEM = (platform: string) => `system MoneyAgg {
   api SalesApi from Sales
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable api { platform: ${platform} contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
 }`;
 
 async function build(platform: string): Promise<Map<string, string>> {

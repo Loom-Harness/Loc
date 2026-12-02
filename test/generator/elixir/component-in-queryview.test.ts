@@ -35,7 +35,7 @@ system Shop {
       }
     }
   }
-  deployable app { platform: elixir contexts: [Orders] dataSources: [st] serves: SalesApi ui: WebApp { Orders: app } port: 4000 }
+  deployable app { platform: elixir design: coreComponents contexts: [Orders] dataSources: [st] serves: SalesApi ui: WebApp { Orders: app } port: 4000 }
 }
 `;
 

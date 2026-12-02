@@ -22,6 +22,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The audit's probe, reduced: ONE operation carrying BOTH rungs — a
  *  `precondition` and a guarded collection `invariant` that trips on the same
@@ -62,7 +63,7 @@ system Probe {
   resource workState { for: Work, kind: state, use: primary }
 
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Work]
     dataSources: [workState]
     serves: WorkApi

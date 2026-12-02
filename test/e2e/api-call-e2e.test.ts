@@ -57,6 +57,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
@@ -360,7 +361,7 @@ system Acme {
     platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 3000 auth: required
   }
   deployable shippingSvc {
-    platform: ${CALLER} contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 3001 auth: required
+    platform: ${platformSource(CALLER)} contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 3001 auth: required
   }
 }
 `;

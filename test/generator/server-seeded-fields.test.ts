@@ -17,6 +17,7 @@
 // legs; these are the emitted-code assertions per backend.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system Seeds {
@@ -39,7 +40,7 @@ system Seeds {
   api A from D
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Desk], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: A, port: 4000 }
 }
 `;
 
@@ -120,7 +121,7 @@ system Stamps {
   api A from D
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Desk], dataSources: [st], serves: A, auth: required, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: A, auth: required, port: 4000 }
 }
 `;
 

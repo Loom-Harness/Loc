@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One enum + a field that carries it, per backend. `Confirmed` is the
  *  multi-... no — a single distinctive PascalCase value whose re-casing
@@ -38,7 +39,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Orders]
     dataSources: [s]
     serves: OrdersApi

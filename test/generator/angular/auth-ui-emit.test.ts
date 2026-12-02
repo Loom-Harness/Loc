@@ -28,7 +28,7 @@ system Helpdesk {
   api SupportApi from Support
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp with scaffold(subdomains: [Support]) { framework: angular }
-  deployable web { platform: web targets: api ui: WebApp port: 3004${authUi ? " auth: ui" : ""} }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp port: 3004${authUi ? " auth: ui" : ""} }
 }
 `;
 

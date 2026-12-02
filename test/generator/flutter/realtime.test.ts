@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SYS = (backend = "node") => `
 system RtFlutterShop {
@@ -58,7 +59,7 @@ system RtFlutterShop {
     }
   }
   deployable backend {
-    platform: ${backend}
+    platform: ${platformSource(backend)}
     contexts: [Fulfillment]
     serves: FulfillmentApi
     dataSources: [st]

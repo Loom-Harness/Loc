@@ -71,6 +71,7 @@ import {
 } from "../../src/util/target-capabilities.js";
 import { USER_VISIBLE_SLOTS } from "../../src/util/user-visible-slots.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // --- targets ---------------------------------------------------------------
 
@@ -402,7 +403,7 @@ const system = (t: Target, body: string, state: string): string => `
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${t.platform}
-      ${t.pack ? `design: "${t.pack}"` : ""}
+      ${t.pack ? `design: "${t.pack}"` : designClauseFor(t.platform)}
       targets: api
       ui: WebApp { Shop: api }
       port: 3005

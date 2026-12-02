@@ -46,6 +46,7 @@ system Auditing {
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi
@@ -72,6 +73,7 @@ system Plain {
   resource itemState { for: Stock, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Stock]
     dataSources: [itemState]
     serves: StockApi
@@ -102,6 +104,7 @@ system DocAudit {
   resource cartState { for: Carts, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Carts]
     dataSources: [cartState]
     serves: CartsApi
@@ -132,6 +135,7 @@ system MaskedAudit {
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi
@@ -162,6 +166,7 @@ system WireAudit {
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi

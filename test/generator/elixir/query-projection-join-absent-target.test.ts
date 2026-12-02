@@ -55,6 +55,7 @@ system ProjectionJoinSys {
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -89,6 +90,7 @@ system PlainProjSys {
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi

@@ -18,6 +18,7 @@
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (persistence: string) => `
   system S {
@@ -68,7 +69,7 @@ const SRC = (persistence: string) => `
     resource cState { for: C, kind: state, use: primary }
     resource aState { for: A, kind: state, use: primary }
     deployable d {
-      platform: ${persistence}
+      platform: ${platformSource(persistence)}
       contexts: [C, A]
       dataSources: [cState, aState]
       serves: Api

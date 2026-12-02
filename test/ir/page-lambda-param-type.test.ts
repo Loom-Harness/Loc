@@ -64,6 +64,7 @@ ${projection}
   }
   deployable webapp {
     platform: web
+    design: mantine
     targets: api
     ui: web { Ap: api }
     port: 3000

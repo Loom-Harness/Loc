@@ -73,6 +73,7 @@ system FulfillmentSys {
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi

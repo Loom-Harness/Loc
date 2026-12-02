@@ -19,6 +19,7 @@ import type { ExprIR, WorkflowStmtIR } from "../../src/ir/types/loom-ir.js";
 import { walkWorkflowStmtExprsDeep } from "../../src/ir/util/walk.js";
 import type { CallOf } from "../_helpers/call-kind.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 function system(body: string, opts: { bindApi?: boolean; callerPlatform?: string } = {}): string {
   const bindApi = opts.bindApi ?? true;
@@ -48,7 +49,7 @@ ${body}
     platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 3000
   }
   deployable shippingSvc {
-    platform: ${callerPlatform} contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
+    platform: ${platformSource(callerPlatform)} contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
   }
 }
 `;

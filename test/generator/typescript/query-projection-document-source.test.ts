@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
   system S {
@@ -47,7 +48,7 @@ const SRC = (platform: string) => `
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     deployable d {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [C]
       dataSources: [cState]
       serves: Api

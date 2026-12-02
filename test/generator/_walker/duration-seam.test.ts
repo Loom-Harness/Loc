@@ -32,6 +32,7 @@ import { vueTarget } from "../../../src/generator/vue/walker/vue-target.js";
 import type { ExprIR } from "../../../src/ir/types/loom-ir.js";
 import { DURATION_UNIT_MS } from "../../../src/util/temporal.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** One page whose body and action both compute `until + days(7)`, hosted on
  *  `platform` with `framework` naming the ui's frontend.
@@ -63,7 +64,7 @@ system Sched {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable web { platform: ${platform} targets: api ui: Web port: 3007 }
+  deployable web { platform: ${platform}${designClauseFor(framework)} targets: api ui: Web port: 3007 }
 }`;
 
 /** Concatenate every generated file so assertions stay path-agnostic. */

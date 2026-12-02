@@ -290,6 +290,7 @@ system HeexUiSystem {
 
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Catalog]
     dataSources: [catalogState, catalogLog]
     serves: CatalogApi

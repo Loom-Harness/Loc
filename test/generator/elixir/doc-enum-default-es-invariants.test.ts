@@ -56,6 +56,7 @@ const ES = `system Bank {
   resource ev { for: Ledger, kind: eventLog, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Ledger]
     dataSources: [ev]
     serves: LedgerApi

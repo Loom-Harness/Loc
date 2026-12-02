@@ -53,7 +53,7 @@ const SRC = (frontend: string) => {
     storage loomDb { type: postgres }
     resource cartState { for: Cart, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Cart], dataSources: [cartState], serves: ShopApi, port: 3000 }
-    deployable web { platform: web${rest}, targets: api, ui: Web { Cart: api }, port: 3001 }
+    deployable web { platform: web design: mantine${rest}, targets: api, ui: Web { Cart: api }, port: 3001 }
   }
 `;
 };

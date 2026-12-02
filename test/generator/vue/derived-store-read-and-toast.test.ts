@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const STORE = `
     store Cart {
@@ -29,7 +30,7 @@ async function files(framework: "vue" | "angular", uiBody: string): Promise<Map<
       subdomain S { context C { } }
       ui Web { framework: ${framework} ${uiBody} }
       deployable api { platform: node, contexts: [C], port: 3000 }
-      deployable web { platform: web, targets: api, ui: Web, port: 3001 }
+      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
   `);
 }

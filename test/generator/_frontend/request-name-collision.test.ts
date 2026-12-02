@@ -85,10 +85,10 @@ ${FRONTENDS.map(
 ).join(
   "",
 )}  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Pub, port: 3000 }
-  deployable web { platform: web, targets: api, ui: W { P: api }, port: 3001 }
-  deployable webv { platform: web, targets: api, ui: WV { P: api }, port: 3002 }
-  deployable webs { platform: web, targets: api, ui: WS { P: api }, port: 3003 }
-  deployable weba { platform: web, targets: api, ui: WA { P: api }, port: 3004 }
+  deployable web { platform: web design: mantine, targets: api, ui: W { P: api }, port: 3001 }
+  deployable webv { platform: web design: vuetify, targets: api, ui: WV { P: api }, port: 3002 }
+  deployable webs { platform: web design: shadcnSvelte, targets: api, ui: WS { P: api }, port: 3003 }
+  deployable weba { platform: web design: angularMaterial, targets: api, ui: WA { P: api }, port: 3004 }
 }
 `;
 

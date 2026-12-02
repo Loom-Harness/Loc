@@ -211,6 +211,7 @@ system RealtimeShop {
   }
   deployable webApp {
     platform: web
+    design: mantine
     targets: backend
     ui: WebApp { Fulfillment: backend }
     port: 3001

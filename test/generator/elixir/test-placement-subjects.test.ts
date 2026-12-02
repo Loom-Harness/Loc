@@ -25,7 +25,7 @@ system Shop {
   api ShopApi from Sales
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
-  deployable api { platform: elixir contexts: [Orders] serves: ShopApi dataSources: [st] port: 8085 }
+  deployable api { platform: elixir design: coreComponents contexts: [Orders] serves: ShopApi dataSources: [st] port: 8085 }
 }`;
 
 const file = (files: Map<string, string>, suffix: string): string | undefined => {

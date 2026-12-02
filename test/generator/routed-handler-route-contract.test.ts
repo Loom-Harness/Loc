@@ -9,6 +9,7 @@
 // through the identifier escaper, and a java criterion run logs `find_executed`.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const PLATFORMS = ["node", "python", "dotnet", "java", "elixir"] as const;
 type Platform = (typeof PLATFORMS)[number];
@@ -43,7 +44,7 @@ system S {
   }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
 `;
 

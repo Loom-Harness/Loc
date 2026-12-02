@@ -48,6 +48,7 @@ system P {
   resource st { for: Orders, kind: state, use: pg }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [st]
     serves: SalesApi
@@ -157,7 +158,7 @@ system P {
   api SalesApi from D { }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: elixir contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
+  deployable d { platform: elixir design: coreComponents contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
 }
 `;
     const files = await generateSystemFiles(src);

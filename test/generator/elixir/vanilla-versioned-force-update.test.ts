@@ -48,6 +48,7 @@ system Vers {
   resource st { for: C, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A

@@ -18,6 +18,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.ui-aggregate-unserved";
 
@@ -71,7 +72,7 @@ system S {
     ${opts.uiMembers ?? ""}
   }
   deployable web {
-    platform: ${selfHosted(opts.frontend) ? opts.frontend : "web"}
+    platform: ${selfHosted(opts.frontend) ? opts.frontend : "web"}${designClauseFor(opts.frontend ?? "react")}
     targets: api
     ui: Web${opts.binding ?? ""}
     port: 3001

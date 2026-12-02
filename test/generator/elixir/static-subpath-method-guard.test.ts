@@ -43,6 +43,7 @@ system Blog {
   resource contentState { for: Content, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Content]
     dataSources: [contentState]
     serves: ContentApi
@@ -122,7 +123,7 @@ system Bare {
   api CApi from W
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: elixir contexts: [C] dataSources: [st] serves: CApi port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: CApi port: 4000 }
 }
 `);
     const key = [...files.keys()].find((k) => k.endsWith("_web/router.ex"))!;

@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { EXTERN_FUNCTION_DIR } from "../../src/generator/_frontend/extern-shim.js";
+import { injectDesign as rewriteDesign } from "../_helpers/design-inject.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
 import {
   reactBuildExamples as examples,
@@ -65,28 +66,7 @@ const ENABLED = process.env.LOOM_REACT_BUILD === "1" || SHARD !== undefined;
  *  "whatever BUILTIN_PACK_LATEST resolves to today".  Pre-existing
  *  bareword slots and pinned slots both get rewritten in place. */
 function injectDesign(src: string, qualified: string): string {
-  return withoutRefusedThemeTokens(retargetDesign(src, qualified), qualified.split("@")[0]!);
-}
-
-function retargetDesign(src: string, qualified: string): string {
-  // Existing slot — either bareword (`design: mantine`) or pinned
-  // (`design: "mantine@v9"`).  Match both shapes and rewrite to the
-  // quoted pinned form.
-  const existing = /(\bdesign:\s*)(?:"[^"]*"|\w+)/;
-  const replacement = `$1"${qualified}"`;
-  if (existing.test(src)) {
-    return src.replace(existing, replacement);
-  }
-  // Multi-line:  deployable webApp {\n  platform: web\n  …\n}
-  const multiLine = /(deployable webApp \{)([^}]*?)\n(\s*)\}/;
-  if (multiLine.test(src)) {
-    return src.replace(multiLine, (_, head, body, indent) => {
-      return `${head}${body}\n${indent}design: "${qualified}"\n${indent}}`;
-    });
-  }
-  // Single-line:  deployable webApp { platform: web, targets: api, port: 3001 }
-  const singleLine = /(deployable webApp \{[^}\n]+?)(\s*)\}/;
-  return src.replace(singleLine, `$1, design: "${qualified}"$2}`);
+  return withoutRefusedThemeTokens(rewriteDesign(src, qualified), qualified.split("@")[0]!);
 }
 
 /** Materialise stub impls for any frontend `function … extern from "<path>"`

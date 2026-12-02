@@ -13,6 +13,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_TENANT_DATASET, DEMO_TENANT_ID } from "../../src/ir/util/demo-tenant.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, authBlock: string) => `
 system Billing {
@@ -32,7 +33,7 @@ system Billing {
   resource invState { for: Invoicing, kind: state, use: primary }
   api MoneyApi from Money
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Invoicing]
     serves: MoneyApi
     dataSources: [invState]

@@ -35,7 +35,7 @@ const SRC = `system Freight {
   storage primary { type: postgres }
   resource opsState { for: Booking, kind: state, use: primary }
   deployable api {
-    platform: elixir, contexts: [Booking], dataSources: [opsState],
+    platform: elixir design: coreComponents, contexts: [Booking], dataSources: [opsState],
     serves: OpsApi, hosts: Web, port: 4300
   }
 }`;

@@ -14,6 +14,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const FIXTURE = new URL("../../fixtures/corpus/stamps-principal.ddd", import.meta.url);
 
@@ -29,7 +30,7 @@ function insertFn(files: Map<string, string>): string {
 
 describe("elixir repository — claim guards close one `end` each", () => {
   it("two claim-valued create stamps emit two nested guards and two matching ends", async () => {
-    const source = readFileSync(FIXTURE, "utf8").replace(/__PLATFORM__/g, "elixir");
+    const source = readFileSync(FIXTURE, "utf8").replace(/__PLATFORM__/g, platformSource("elixir"));
     const fn = insertFn(await generateSystemFiles(source));
     const guards = fn.match(/^ {4}if current_user == nil or is_nil\(current_user\.\w+\)/gm) ?? [];
     expect(guards).toHaveLength(2);

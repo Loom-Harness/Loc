@@ -27,6 +27,7 @@ import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoBaseWhere, ectoModule } from "../_helpers/ecto-scope.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus/projection-tph-source.ddd"),
@@ -34,7 +35,9 @@ const FIXTURE = readFileSync(
 );
 
 async function projectionSource(platform: string, pathRe: RegExp): Promise<string> {
-  const files = await generateSystemFiles(FIXTURE.replace("__PLATFORM__", platform));
+  const files = await generateSystemFiles(
+    FIXTURE.replace("__PLATFORM__", platformSource(platform)),
+  );
   const src = [...files.entries()]
     .filter(([p]) => pathRe.test(p))
     .map(([, c]) => inlineDrizzleScope(files, inlineDapperScope(c)))
@@ -89,7 +92,9 @@ describe("projection over a TPH concrete reads the shared table, scoped by `kind
     expect(grouped).toMatch(/from\(record in D\.Claims\.AutoClaim\.base_query\(\), group_by:/);
     const volume = await projectionSource("elixir", /query_projections\/auto_claim_volume\.ex$/);
     expect(volume).toMatch(/from\(record in D\.Claims\.AutoClaim\.base_query\(\), select:/);
-    const files = await generateSystemFiles(FIXTURE.replace("__PLATFORM__", "elixir"));
+    const files = await generateSystemFiles(
+      FIXTURE.replace("__PLATFORM__", platformSource("elixir")),
+    );
     expect(ectoBaseWhere(ectoModule(files, "D.Claims.AutoClaim"))).toBe(
       'record.kind == "AutoClaim"',
     );

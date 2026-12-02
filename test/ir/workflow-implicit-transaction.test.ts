@@ -12,6 +12,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { workflowRunsInTransaction } from "../../src/ir/plan/index.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.workflow-implicit-transaction";
 
@@ -42,7 +43,7 @@ system S {
 const recheck = (keyword: string) =>
   fs
     .readFileSync("test/fixtures/corpus/tenancy-hierarchy.ddd", "utf8")
-    .replaceAll("__PLATFORM__", "node")
+    .replaceAll("__PLATFORM__", platformSource("node"))
     .replace("workflow touchNotes transactional {", `workflow touchNotes${keyword} {`);
 
 async function lowered(src: string) {

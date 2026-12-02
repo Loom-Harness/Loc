@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** Which deployable platform hosts a given ui framework. */
 const HOST: Record<string, string> = {
@@ -60,7 +61,7 @@ system CardSlot {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: ${HOST[framework]} targets: api ui: App port: 3007 }
+  deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }
 }`;
 
 /** The emitted source of the `Panel` component, whatever file the framework
@@ -134,7 +135,7 @@ system CardSlotHeex {
   }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
-  deployable phoenixApp { platform: elixir, contexts: [C], dataSources: [cState], serves: DemoApi, ui: DemoUi, port: 4000 }
+  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi, ui: DemoUi, port: 4000 }
 }`);
     const comps = [...files.entries()].find(([p]) => p.endsWith("/ui_components.ex"))![1];
     expect(comps).toContain("{render_slot(@inner_block)}");

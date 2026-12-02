@@ -17,6 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** A scaffolded aggregate with a required `File` (`blob`) and an optional
  *  `File?` (`thumbnail`), rendered by `frontend`. */
@@ -46,7 +47,7 @@ const scaffoldFileSystem = (frontend: string): string => `
       platform: node, contexts: [Docs], dataSources: [docsState, docsFiles],
       serves: DocsApi, port: 4300
     }
-    deployable web { platform: ${isFeliz(frontend) ? "feliz" : "web"}, targets: api, hosts: Web }
+    deployable web { platform: ${isFeliz(frontend) ? "feliz" : "web"}${designClauseFor(frontend)}, targets: api, hosts: Web }
   }
 `;
 
@@ -71,7 +72,7 @@ const phoenixFileSystem = (): string => `
     resource docsState { for: Docs, kind: state, use: primary }
     resource docsFiles { for: Docs, kind: objectStore, use: uploads }
     deployable phoenixApp {
-      platform: elixir, contexts: [Docs], dataSources: [docsState, docsFiles],
+      platform: elixir design: coreComponents, contexts: [Docs], dataSources: [docsState, docsFiles],
       serves: DocsApi, ui: Web, port: 4000
     }
   }

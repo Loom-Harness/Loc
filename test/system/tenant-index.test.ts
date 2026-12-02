@@ -68,7 +68,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     const files = await generateSystemFiles(
       tenancySystem(`aggregate Invoice with tenantOwned { number: string }`).replace(
         "platform: node",
-        "platform: elixir",
+        "platform: elixir design: coreComponents",
       ),
     );
     const exs = [...files.entries()]
