@@ -30,7 +30,7 @@ system Extern501Scaffolded {
     port: 4000
   }
 
-  test e2e "an unimplemented extern operation answers 501 through its scaffolded handler" against d {
+  test e2e "an extern operation with no body answers 501 through its scaffolded handler" against d {
     let p = api.parcels.create({ label: "box" })
     // problem.not-implemented — the handler reached the unfilled stub.
     expect(api.parcels.ship(p)).toThrow(501)
