@@ -141,6 +141,7 @@ export {
   observedOperation,
   observesOperations,
 } from "./handler-observation.js";
+export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
 export { lookupOp } from "./operation-lookup.js";
 export {
   assignsFoldKey,

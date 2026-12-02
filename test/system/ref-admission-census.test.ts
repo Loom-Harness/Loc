@@ -37,6 +37,7 @@ const FIXTURES = [
   "tenancy-owned",
   "tenancy-gated",
   "policy-row-rules",
+  "policy-row-rules-scaffolded",
   "shareable",
   "org-context",
 ] as const;
