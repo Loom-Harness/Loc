@@ -41,7 +41,7 @@ const CROSS_CONTEXT = `system Ports {
   subdomain Harbour {
     context Alpha {
       aggregate Ship { name: string  create(name: string) { } }
-      valueobject Berth { ship: Ship id  position: int }
+      published valueobject Berth { ship: Ship id  position: int }
       repository Ships for Ship { }
     }
     context Beta {
@@ -72,7 +72,7 @@ const CROSS_CONTEXT = `system Ports {
 const SIBLING = (platform: string) => `system Ports {
   subdomain Harbour { context Docking {
     aggregate Ship with crudish { name: string }
-    valueobject Berth { ship: Ship id  position: int }
+    published valueobject Berth { ship: Ship id  position: int }
     aggregate Dock with crudish {
       name: string
       berth: Berth
@@ -135,7 +135,7 @@ describe("A — a unit-test body may name a second aggregate", () => {
       await generateSystemFiles(`system Ports {
   subdomain Harbour { context Docking {
     aggregate Ship { name: string  create(name: string) { } }
-    valueobject Berth { ship: Ship id  position: int }
+    published valueobject Berth { ship: Ship id  position: int }
     aggregate Dock with crudish {
       name: string
       berth: Berth

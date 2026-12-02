@@ -1,0 +1,367 @@
+{
+  "case": "tph-scaffolded",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/cars",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/cars/{id}",
+      "status": 200,
+      "body": {
+        "capacity": 5,
+        "doors": 4,
+        "id": "<volatile:key>",
+        "name": "Sedan",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/cars/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/cars/{id}",
+      "status": 200,
+      "body": {
+        "capacity": 5,
+        "doors": 2,
+        "id": "<volatile:key>",
+        "name": "Sedan",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/cars/{id}/refit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/cars/{id}",
+      "status": 200,
+      "body": {
+        "capacity": 5,
+        "doors": 3,
+        "id": "<volatile:key>",
+        "name": "Sedan",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/trucks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/trucks/{id}",
+      "status": 200,
+      "body": {
+        "capacity": 2,
+        "id": "<volatile:key>",
+        "name": "Hauler",
+        "payloadKg": 5000,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/trucks/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/trucks/{id}",
+      "status": 200,
+      "body": {
+        "capacity": 2,
+        "id": "<volatile:key>",
+        "name": "Hauler",
+        "payloadKg": 7000,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/trucks",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "capacity": 2,
+            "id": "<volatile:key>",
+            "name": "Hauler",
+            "payloadKg": 7000,
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/cars",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "capacity": 5,
+            "doors": 3,
+            "id": "<volatile:key>",
+            "name": "Sedan",
+            "rowVersion": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "capacity": 5,
+            "doors": 3,
+            "id": "<volatile:key>",
+            "name": "Sedan",
+            "rowVersion": 3,
+            "type": "Car"
+          },
+          {
+            "capacity": 2,
+            "id": "<volatile:key>",
+            "name": "Hauler",
+            "payloadKg": 7000,
+            "rowVersion": 2,
+            "type": "Truck"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/vehicles/{id}",
+      "status": 200,
+      "body": {
+        "capacity": 2,
+        "id": "<volatile:key>",
+        "name": "Hauler",
+        "payloadKg": 7000,
+        "rowVersion": 2,
+        "type": "Truck"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/cars",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "DELETE",
+      "path": "/api/cars/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/cars/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Car {id} not found",
+        "instance": "/api/cars/{id}",
+        "params": {
+          "type": "Fleet.Car"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/cars",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "capacity": 5,
+            "doors": 3,
+            "id": "<volatile:key>",
+            "name": "Sedan",
+            "rowVersion": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "DELETE",
+      "path": "/api/trucks/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/trucks/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Truck {id} not found",
+        "instance": "/api/trucks/{id}",
+        "params": {
+          "type": "Fleet.Truck"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/trucks",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/cars",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "capacity": 5,
+            "doors": 3,
+            "id": "<volatile:key>",
+            "name": "Sedan",
+            "rowVersion": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "PATCH",
+      "path": "/api/cars",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/cars",
+        "instance": "/api/cars",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/cars",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/cars",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/cars/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Car {id} not found",
+        "instance": "/api/cars/{id}/update",
+        "params": {
+          "type": "Fleet.Car"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

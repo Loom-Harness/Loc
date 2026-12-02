@@ -1,0 +1,22 @@
+{
+  "title": "TPH (sharedTable) hierarchy through scaffolded handlers — a concrete's create handler passes the abstract base's fields to the factory",
+  "doc": "inheritance",
+  "backends": [
+    "node",
+    "dotnet",
+    "python",
+    "vanilla"
+  ],
+  "note": "the twin of `tph` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`",
+  "behavioural": {
+    "xfail": {
+      "java": {
+        "//": "Every scaffolded handler that loads a TPH concrete by id (get-by-id, update, refit, destroy) hands the concrete's id to a repository that takes the base's id, so the generated project fails javac.",
+        "issue": "#6899",
+        "expect": "error",
+        "match": "TruckId cannot be converted to VehicleId",
+        "reason": "frozen target: a TPH concrete's scaffolded load-by-id handlers do not compile on java"
+      }
+    }
+  }
+}

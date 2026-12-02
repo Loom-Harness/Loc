@@ -20,7 +20,7 @@ system Acme {
     context Orders {
       aggregate Order { customerId: string }
       repository Orders for Order {}
-      event OrderPlaced { orderId: Order id, total: money }
+      published event OrderPlaced { orderId: Order id, total: money }
       channel Lifecycle { carries: OrderPlaced }
       workflow placeOrder {
         orderId: Order id
