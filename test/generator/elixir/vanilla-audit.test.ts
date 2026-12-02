@@ -30,7 +30,7 @@ system Auditing {
         operation cancel() audited {
           status := "cancelled"
         }
-        operation settle() audited: Order or NotFound {
+        operation settle(): Order or NotFound audited {
           status := "settled"
         }
         create(status: string) audited {

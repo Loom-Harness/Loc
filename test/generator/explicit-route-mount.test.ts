@@ -294,8 +294,8 @@ system ExternHandlerSys {
         status: string
       }
       repository Orders for Order { }
-      extern commandHandler PlaceOrder(customerId: string): Order id;
-      extern queryHandler   GetQuote(sku: string): string;
+      commandHandler PlaceOrder(customerId: string): Order id extern;
+      queryHandler   GetQuote(sku: string): string extern;
     }
   }
   api SalesApi from Sales {

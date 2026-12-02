@@ -428,7 +428,7 @@ ui Web with scaffold(api: SalesApi) {
 
 ## 10. Integration: hand-written code, ports, resources
 
-Anything Loom does not model is reached through a typed seam, and the generated wrapper keeps the guarantees around it. `extern` has one place in every signature: after the whole signature, right before the body or `from`. Today's prefix spelling (`extern commandHandler …`) stops parsing.
+Anything Loom does not model is reached through a typed seam, and the generated wrapper keeps the guarantees around it. `extern` has one place in every signature: after the whole signature (parameters, then return type), together with `audited`, before the gates and the body or `from` — `operation pay(x: int): Receipt extern audited requires canPay { … }`.
 
 ```text
 context Billing {

@@ -8140,16 +8140,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "arguments": []
           },
           {
-            "$type": "Assignment",
-            "feature": "extern",
-            "operator": "?=",
-            "terminal": {
-              "$type": "Keyword",
-              "value": "extern"
-            },
-            "cardinality": "?"
-          },
-          {
             "$type": "Keyword",
             "value": "commandHandler"
           },
@@ -8214,13 +8204,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Group",
             "elements": [
               {
@@ -8241,6 +8224,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               }
             ],
             "cardinality": "?"
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "RuleCall",
@@ -8302,16 +8292,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               "$ref": "#/rules@182"
             },
             "arguments": []
-          },
-          {
-            "$type": "Assignment",
-            "feature": "extern",
-            "operator": "?=",
-            "terminal": {
-              "$type": "Keyword",
-              "value": "extern"
-            },
-            "cardinality": "?"
           },
           {
             "$type": "Keyword",
@@ -8378,13 +8358,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Keyword",
             "value": ":"
           },
@@ -8399,6 +8372,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               },
               "arguments": []
             }
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "RuleCall",
@@ -12154,13 +12134,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Group",
             "elements": [
               {
@@ -12181,6 +12154,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               }
             ],
             "cardinality": "?"
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "Group",
@@ -13877,13 +13857,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Group",
             "elements": [
               {
@@ -13904,6 +13877,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               }
             ],
             "cardinality": "?"
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "RuleCall",
@@ -14734,13 +14714,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Keyword",
             "value": ":"
           },
@@ -14755,6 +14728,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               },
               "arguments": []
             }
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "RuleCall",
@@ -14928,13 +14908,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Group",
             "elements": [
               {
@@ -14955,6 +14928,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               }
             ],
             "cardinality": "?"
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "RuleCall",

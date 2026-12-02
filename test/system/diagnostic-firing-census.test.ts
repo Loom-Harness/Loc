@@ -890,7 +890,7 @@ system S {
 system P {
   subdomain S { context C {
     domainService Pricing {
-      operation quote(base: int) audited : int { return base }
+      operation quote(base: int): int audited { return base }
     }
     aggregate Thing { name: string }
     repository Things for Thing
