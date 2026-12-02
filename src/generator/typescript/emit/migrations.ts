@@ -114,16 +114,17 @@ export function emitTypescriptMigrations(
   // imports it on exactly that condition.
   out.set("db/migrate.ts", persistence === "mikroorm" ? MIGRATE_MIKRO_TS : MIGRATE_TS);
   out.set("db/migrate-cli.ts", persistence === "mikroorm" ? MIGRATE_MIKRO_CLI_TS : MIGRATE_CLI_TS);
+  const root = "db/migrations";
   const chains = chainHistories(sys, migrations);
   for (const h of chains) {
     const units = migrationUnits(h.migrations);
-    const folder = chainFolder(h);
-    for (const u of units) out.set(`db/migrations/${folder}/${u.tag}.sql`, u.sql);
-    out.set(`db/migrations/${folder}/meta/_journal.json`, renderJournal(units));
+    const folder = `${root}/${chainFolder(h)}`;
+    for (const u of units) out.set(`${folder}/${u.tag}.sql`, u.sql);
+    out.set(`${folder}/meta/_journal.json`, renderJournal(units));
   }
   // The manifest ships even when no chain has a step, so the runner and every
   // reader of the folder find the same (empty) answer.
-  out.set(`db/migrations/${CHAIN_MANIFEST}`, renderChainManifest(chains));
+  out.set(`${root}/${CHAIN_MANIFEST}`, renderChainManifest(chains));
 }
 
 function renderJournal(units: readonly MigrationUnit[]): string {
