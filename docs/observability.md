@@ -338,7 +338,11 @@ database password; a real deployment replaces it in both places.
 `GET /info` names what is running:
 
 ```json
-{ "build": "9fa38644…5e1918a9e3", "schema": "20260102000000_sales_initial", "toolchain": "0.1.0" }
+{
+  "build": "9fa38644…5e1918a9e3",
+  "schema": { "deployable": "20260101000000_api_runtime", "contexts": { "Accounts": "20260102000000_accounts_initial", "Sales": null } },
+  "toolchain": "0.1.0"
+}
 ```
 
 - `build` — the hash of the generated project the image was built from: the
@@ -348,10 +352,14 @@ database password; a real deployment replaces it in both places.
   never a committed file, so two branches that regenerated still merge
   cleanly.  Run from source (`npm run dev`), there is no image and `build` is
   `null`.
-- `schema` — the last migration the database applied, read from its migration
-  ledger and named by the shipped migration journal; `null` when the database
-  has applied none.  A deployable that shares another's database reads the
-  same ledger.
+- `schema` — for each migration chain, the last migration the database
+  applied, read from that chain's ledger and named by its shipped journal:
+  `deployable` for the deployable's own chain, and `contexts` by context name
+  when the migrations split into one chain per context
+  (`db/migrations/chains.json` lists them).  Without that manifest there is
+  one chain, reported as `deployable`.  A chain that has applied nothing, or a
+  deployable with no database, reports `null`.  A deployable that shares
+  another's database reads the same ledgers.
 - `toolchain` — the version of the toolchain that generated the project.
 
 On Kubernetes the token is a key of the generated `Secret` (and of the Helm

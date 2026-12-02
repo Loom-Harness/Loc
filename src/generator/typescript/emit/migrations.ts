@@ -32,9 +32,19 @@ import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sq
 /** Separator between the statements of one migration file. */
 export const STATEMENT_BREAKPOINT = "--> statement-breakpoint";
 
+/** The migrations folder, shipped in the image. */
+export const MIGRATIONS_DIR = "db/migrations";
+
 /** The migrator's journal: it names each migration the ledger records by its
- *  `when`.  Shipped in the image, so `GET /info` reads it too. */
-export const MIGRATION_JOURNAL_PATH = "db/migrations/meta/_journal.json";
+ *  `when`.  `GET /info` reads it too. */
+export const MIGRATION_JOURNAL_PATH = `${MIGRATIONS_DIR}/meta/_journal.json`;
+
+/** The chain manifest of a deployable whose migrations split into several
+ *  chains (`{ chains: [{ folder, schema }] }`, apply order): each chain's
+ *  files and journal sit under `<MIGRATIONS_DIR>/<folder>/`, and its ledger is
+ *  `"<schema>".__drizzle_migrations`.  Absent, there is one chain: the
+ *  journal above and the `drizzle` ledger. */
+export const CHAIN_MANIFEST_PATH = `${MIGRATIONS_DIR}/chains.json`;
 
 /** Migration file/journal tag.  Qualified with the module: the version
  *  alone is unique, but every module's first generation is named

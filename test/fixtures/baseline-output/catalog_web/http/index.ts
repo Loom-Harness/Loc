@@ -146,21 +146,41 @@ export function createApp(
       (text) => text.trim() || null,
       () => null,
     );
-    let schema: string | null = null;
-    try {
-      const found = await db.execute(
-        sql.raw('select created_at::text as at from "drizzle"."__drizzle_migrations" order by created_at desc limit 1'),
-      );
-      const at = (found.rows[0] as { at?: string } | undefined)?.at;
-      if (at !== undefined) {
-        const journal = JSON.parse(
-          await fs.readFile("db/migrations/meta/_journal.json", "utf8"),
-        ) as { entries: Array<{ when: number; tag: string }> };
-        schema = journal.entries.find((e) => String(e.when) === at)?.tag ?? null;
+    const lastApplied = async (ledger: string, journalPath: string): Promise<string | null> => {
+      try {
+        const found = await db.execute(
+          sql.raw('select created_at::text as at from ' + ledger + ' order by created_at desc limit 1'),
+        );
+        const at = (found.rows[0] as { at?: string } | undefined)?.at;
+        if (at === undefined) return null;
+        const journal = JSON.parse(await fs.readFile(journalPath, "utf8")) as {
+          entries: Array<{ when: number; tag: string }>;
+        };
+        return journal.entries.find((e) => String(e.when) === at)?.tag ?? null;
+      } catch {
+        return null;
       }
-    } catch {
-      // No ledger yet (nothing applied), or no database: no schema.
-      schema = null;
+    };
+    const schema: { deployable: string | null; contexts: Record<string, string | null> } = {
+      deployable: null,
+      contexts: {},
+    };
+    const manifest = await fs.readFile("db/migrations/chains.json", "utf8").then(
+      (text) => JSON.parse(text) as { chains: Array<{ folder: string; schema: string }> },
+      () => null,
+    );
+    if (manifest) {
+      for (const chain of manifest.chains) {
+        const tag = await lastApplied(
+          '"' + chain.schema + '"."__drizzle_migrations"',
+          "db/migrations/" + chain.folder + "/meta/_journal.json",
+        );
+        const [kind, name] = chain.folder.split("/");
+        if (kind === "contexts" && name) schema.contexts[name] = tag;
+        else schema.deployable = tag;
+      }
+    } else {
+      schema.deployable = await lastApplied('"drizzle"."__drizzle_migrations"', "db/migrations/meta/_journal.json");
     }
     return c.json({ build, schema, toolchain: "0.1.0" });
   });

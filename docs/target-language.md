@@ -156,7 +156,7 @@ api SalesApi {
 | A handler that returns a value | Must declare its result type (`loom.handler-return-untyped`). | today |
 | A route whose send is queued | Answers 202 with no `Location`: there is no run to read. | coming |
 | The reference OpenAPI document | Rendered by the compiler from the same facts the backends render their routes from. The tag of an operation is its `api` block; its status codes are exactly what the handler and its gates can answer; its rules (gates, tenancy stance, invariants) are carried in the `x-rules` extension; `x-org-context` is declared only where the model reads `organizationContext`. Each backend serves its own document, and the parity gate compares it with the reference. `ddd diff` reads it: a removed operation is breaking. There is no separate `wire-spec.json`. | today, changing |
-| Infrastructure routes | `/metrics`, `/info` and `/openapi.json` answer only with the scrape token. `/info` reports the build (a hash of the generated project, written at image build), the schema (the last migration the database applied) and the toolchain version. `/health` and `/ready` stay anonymous through a declared infrastructure role. | today |
+| Infrastructure routes | `/metrics`, `/info` and `/openapi.json` answer only with the scrape token. `/info` reports the build (a hash of the generated project, written at image build), the schema (the last migration each migration chain applied) and the toolchain version. `/health` and `/ready` stay anonymous through a declared infrastructure role. | today |
 
 ## 4. Workflows
 

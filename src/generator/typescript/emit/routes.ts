@@ -46,7 +46,7 @@ import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
-import { MIGRATION_JOURNAL_PATH } from "./migrations.js";
+import { CHAIN_MANIFEST_PATH, MIGRATION_JOURNAL_PATH, MIGRATIONS_DIR } from "./migrations.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the
@@ -665,30 +665,54 @@ export function renderHttpIndex(
       "      (text) => text.trim() || null,",
       "      () => null,",
       "    );",
-      "    let schema: string | null = null;",
-      "    try {",
+      // `schema` is the last migration each chain applied, by kind: the
+      // deployable's own chain and each context's (named by the chain
+      // manifest, when the migrations split into chains); `null` for a chain
+      // that applied none, or when there is no database.
+      "    const lastApplied = async (ledger: string, journalPath: string): Promise<string | null> => {",
+      "      try {",
       ...(usingMikro
         ? [
-            "      const found = (await db.getConnection().execute(",
-            `        'select created_at::text as at from "drizzle"."__drizzle_migrations" order by created_at desc limit 1',`,
-            "      )) as Array<{ at?: string }>;",
-            "      const at = found[0]?.at;",
+            "        const found = (await db.getConnection().execute(",
+            "          'select created_at::text as at from ' + ledger + ' order by created_at desc limit 1',",
+            "        )) as Array<{ at?: string }>;",
+            "        const at = found[0]?.at;",
           ]
         : [
-            "      const found = await db.execute(",
-            `        ${T.sql}.raw('select created_at::text as at from "drizzle"."__drizzle_migrations" order by created_at desc limit 1'),`,
-            "      );",
-            "      const at = (found.rows[0] as { at?: string } | undefined)?.at;",
+            "        const found = await db.execute(",
+            `          ${T.sql}.raw('select created_at::text as at from ' + ledger + ' order by created_at desc limit 1'),`,
+            "        );",
+            "        const at = (found.rows[0] as { at?: string } | undefined)?.at;",
           ]),
-      "      if (at !== undefined) {",
-      "        const journal = JSON.parse(",
-      `          await fs.readFile(${JSON.stringify(MIGRATION_JOURNAL_PATH)}, "utf8"),`,
-      "        ) as { entries: Array<{ when: number; tag: string }> };",
-      "        schema = journal.entries.find((e) => String(e.when) === at)?.tag ?? null;",
+      "        if (at === undefined) return null;",
+      '        const journal = JSON.parse(await fs.readFile(journalPath, "utf8")) as {',
+      "          entries: Array<{ when: number; tag: string }>;",
+      "        };",
+      "        return journal.entries.find((e) => String(e.when) === at)?.tag ?? null;",
+      "      } catch {",
+      "        return null;",
       "      }",
-      "    } catch {",
-      "      // No ledger yet (nothing applied), or no database: no schema.",
-      "      schema = null;",
+      "    };",
+      "    const schema: { deployable: string | null; contexts: Record<string, string | null> } = {",
+      "      deployable: null,",
+      "      contexts: {},",
+      "    };",
+      `    const manifest = await fs.readFile(${JSON.stringify(CHAIN_MANIFEST_PATH)}, "utf8").then(`,
+      "      (text) => JSON.parse(text) as { chains: Array<{ folder: string; schema: string }> },",
+      "      () => null,",
+      "    );",
+      "    if (manifest) {",
+      "      for (const chain of manifest.chains) {",
+      "        const tag = await lastApplied(",
+      "          '\"' + chain.schema + '\".\"__drizzle_migrations\"',",
+      `          ${JSON.stringify(MIGRATIONS_DIR + "/")} + chain.folder + "/meta/_journal.json",`,
+      "        );",
+      '        const [kind, name] = chain.folder.split("/");',
+      '        if (kind === "contexts" && name) schema.contexts[name] = tag;',
+      "        else schema.deployable = tag;",
+      "      }",
+      "    } else {",
+      `      schema.deployable = await lastApplied('"drizzle"."__drizzle_migrations"', ${JSON.stringify(MIGRATION_JOURNAL_PATH)});`,
       "    }",
       `    return c.json({ build, schema, toolchain: ${JSON.stringify(TOOLCHAIN_VERSION)} });`,
       "  });",

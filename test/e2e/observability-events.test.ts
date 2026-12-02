@@ -274,7 +274,8 @@ describe.skipIf(!ENABLED)(
         expect(spec.status).toBe(200);
         // `/info` names what is running.  Run from source (no image), there is
         // no build hash; the schema is the migration this boot applied, read
-        // back from the database's migration ledger.
+        // back from the database's migration ledger (one chain: the
+        // deployable's).
         const info = await fetch(`http://127.0.0.1:${port}/info`, { headers: SCRAPE_AUTH });
         expect(info.status).toBe(200);
         const journal = JSON.parse(
@@ -282,7 +283,7 @@ describe.skipIf(!ENABLED)(
         ) as { entries: Array<{ tag: string }> };
         expect(await info.json()).toEqual({
           build: null,
-          schema: journal.entries.at(-1)?.tag,
+          schema: { deployable: journal.entries.at(-1)?.tag, contexts: {} },
           toolchain: TOOLCHAIN_VERSION,
         });
 
