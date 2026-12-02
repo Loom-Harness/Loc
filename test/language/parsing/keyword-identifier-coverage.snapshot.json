@@ -1555,6 +1555,16 @@
     "paramName",
     "stateField"
   ],
+  "published": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "python": [
     "fieldName",
     "fieldNameAfterField",

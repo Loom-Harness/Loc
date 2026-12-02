@@ -50,7 +50,7 @@ describe("F-022 — a generated Prometheus job can actually scrape the generated
   // sliced to the declaration itself — not grepped for `/metrics` across the
   // project, which the routes file alone would satisfy.
   const BYPASS_SITES: Record<string, { file: string; from: string; to: string }> = {
-    node: { file: "api/auth/middleware.ts", from: "BYPASS_PREFIXES", to: "] as const" },
+    node: { file: "api/auth/middleware.ts", from: "ANONYMOUS_ROUTES", to: "]);" },
     dotnet: { file: "api/Auth/UserMiddleware.cs", from: "BypassPrefixes", to: "};" },
     java: {
       file: "api/src/main/java/com/loom/api/auth/UserFilter.java",
@@ -98,8 +98,8 @@ describe("F-022 — a generated Prometheus job can actually scrape the generated
     const files = await filesFor("node");
     const middleware = [...files.entries()].find(([p]) => p.endsWith("auth/middleware.ts"))![1];
     const list = middleware.slice(
-      middleware.indexOf("BYPASS_PREFIXES"),
-      middleware.indexOf("] as const"),
+      middleware.indexOf("ANONYMOUS_ROUTES"),
+      middleware.indexOf("]);", middleware.indexOf("ANONYMOUS_ROUTES")),
     );
     expect(list).toContain("/metrics");
     // The two that would make the bypass a hole rather than a scrape door.

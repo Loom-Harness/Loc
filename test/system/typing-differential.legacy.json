@@ -143,7 +143,7 @@
   "test/generator/_frontend/server-error-acl-parity.test.ts#315b4f4695 :: ir-differs": 1,
   "test/generator/_frontend/smoke-spec.test.ts#acbd080d6a :: ir-differs": 3,
   "test/generator/_frontend/toast-effect-wiring.test.ts#1593ce87fc :: ir-differs": 2,
-  "test/generator/_frontend/vo-schema-dependency-order.test.ts#7fd65b8e3d :: ir-differs": 2,
+  "test/generator/_frontend/vo-schema-dependency-order.test.ts#ce6f4dee48 :: ir-differs": 2,
   "test/generator/_packs/button-navigation.test.ts#164485d022 :: ir-differs": 3,
   "test/generator/_packs/button-navigation.test.ts#710d940aa7 :: ir-differs": 1,
   "test/generator/_packs/button-navigation.test.ts#7fb15bf86b :: ir-differs": 3,

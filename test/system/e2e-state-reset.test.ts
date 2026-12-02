@@ -461,10 +461,10 @@ describe("the backend only registers the reset route when told to", () => {
       }
     `);
     const mw = out.get(path)!;
-    // The three spell the list differently (a TS array, a python tuple, a C#
-    // `new[]` initializer over several lines), so the assertion is on the
-    // list REGION rather than one line of it.
-    const start = mw.search(/BYPASS_PREFIXES|BypassPrefixes/);
+    // The three spell the list differently (node's anonymous-route set, a
+    // python tuple, a C# `new[]` initializer over several lines), so the
+    // assertion is on the list REGION rather than one line of it.
+    const start = mw.search(/ANONYMOUS_ROUTES|BYPASS_PREFIXES|BypassPrefixes/);
     expect(start, `${platform} declares a bypass list`).toBeGreaterThan(-1);
     // A fixed window, because the three close the list differently (`] as
     // const;`, `)`, `};`) and there is no one terminator to search for.

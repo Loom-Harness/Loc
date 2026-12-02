@@ -75,21 +75,22 @@ function cacheRef(read: CachedByIdRead): string {
 
 /** `responseType` is the route's declared 200 body type: the stored answer is
  *  that body, so the hit is answered as it, keeping the route's typed
- *  response contract. */
+ *  response contract.  `http` is the route's Hono context variable. */
 export function renderCacheHit(
   read: CachedByIdRead,
   idExpr: string,
   responseType: string,
   indent: string,
+  http = "c",
 ): string[] {
   const cache = cacheRef(read);
   return [
     `${indent}const __scope = ${scopeFingerprintTs(read)};`,
     `${indent}const __hit = await ${cache}.read(${idExpr}, __scope);`,
     `${indent}if (__hit) {`,
-    `${indent}  if (__hit.${CACHE_ENTRY.etag} !== null) c.header("${CACHE_ETAG_HEADER}", __hit.${CACHE_ENTRY.etag});`,
-    `${indent}  c.header("${CACHE_STATUS_HEADER}", "hit");`,
-    `${indent}  return c.json(__hit.wire as ${responseType}, 200);`,
+    `${indent}  if (__hit.${CACHE_ENTRY.etag} !== null) ${http}.header("${CACHE_ETAG_HEADER}", __hit.${CACHE_ENTRY.etag});`,
+    `${indent}  ${http}.header("${CACHE_STATUS_HEADER}", "hit");`,
+    `${indent}  return ${http}.json(__hit.wire as ${responseType}, 200);`,
     `${indent}}`,
   ];
 }
@@ -102,10 +103,11 @@ export function renderCacheStore(
   outExpr: string,
   etagExpr: string,
   indent: string,
+  http = "c",
 ): string[] {
   return [
     `${indent}await ${cacheRef(read)}.write(${idExpr}, __scope, JSON.stringify(${outExpr}), ${etagExpr});`,
-    `${indent}c.header("${CACHE_STATUS_HEADER}", "miss");`,
+    `${indent}${http}.header("${CACHE_STATUS_HEADER}", "miss");`,
   ];
 }
 

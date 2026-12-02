@@ -11,7 +11,7 @@ system Acme {
   subdomain Sales {
     context Orders {
       aggregate Order { customerId: string }
-      event OrderPlaced  { order: string, at: string }
+      published event OrderPlaced  { order: string, at: string }
       event OrderShipped { order: string, at: string }
       channel Lifecycle {
         carries: OrderPlaced, OrderShipped
@@ -85,7 +85,7 @@ function wiredSrc(producerChannels: string, consumerChannels: string): string {
     system Acme {
       subdomain Sales {
         context Orders {
-          event OrderPlaced { orderId: string }
+          published event OrderPlaced { orderId: string }
           channel Lifecycle { carries: OrderPlaced }
         }
         context Shipping {
@@ -140,7 +140,7 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
       system Acme {
         subdomain Sales {
           context Orders {
-            event OrderPlaced { orderId: string }
+            published event OrderPlaced { orderId: string }
             channel Lifecycle { carries: OrderPlaced }
           }
           context Shipping {
@@ -168,7 +168,7 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
       system Acme {
         subdomain Sales {
           context Orders {
-            event OrderPlaced { orderId: string }
+            published event OrderPlaced { orderId: string }
             channel Lifecycle { carries: OrderPlaced }
           }
           context Billing {
@@ -197,7 +197,7 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
           context Orders {
             aggregate Order { customerId: string }
             repository Orders for Order {}
-            event OrderPlaced { order: Order id, at: datetime }
+            published event OrderPlaced { order: Order id, at: datetime }
             channel Lifecycle { carries: OrderPlaced }
           }
           context Shipping {

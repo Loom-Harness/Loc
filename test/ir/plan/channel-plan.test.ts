@@ -23,7 +23,7 @@ system Acme {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id }
+      published event OrderPlaced { order: Order id }
       event OrderAudited { order: Order id }
       event OrderNoted { order: Order id }
       channel Lifecycle {

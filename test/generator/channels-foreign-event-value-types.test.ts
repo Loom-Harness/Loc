@@ -25,10 +25,10 @@ const FIXTURE = `
 system Acme {
   subdomain Sales {
     context Orders {
-      enum Level { Low, High }
-      enum Tier { Basic, Gold }
-      valueobject Band { tier: Tier  since: datetime }
-      valueobject Price { amount: money  currency: string  band: Band  placedBy: Order id }
+      published enum Level { Low, High }
+      published enum Tier { Basic, Gold }
+      published valueobject Band { tier: Tier  since: datetime }
+      published valueobject Price { amount: money  currency: string  band: Band  placedBy: Order id }
       aggregate Order with crudish {
         customerId: string
         status: string
@@ -42,7 +42,7 @@ system Acme {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced {
+      published event OrderPlaced {
         order: Order id
         at: datetime
         price: Price

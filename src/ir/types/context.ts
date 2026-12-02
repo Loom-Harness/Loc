@@ -15,6 +15,10 @@ export interface EnumIR extends Sourced {
    *  keys file under `_system` (`src/util/model-text-key.ts`), not under
    *  whichever context happens to render it. */
   systemLevel: boolean;
+  /** `published` on the declaration: other contexts may use it.  Absent on
+   *  a declaration internal to its context.  Read only through
+   *  `src/ir/plan/published-part.ts`. */
+  declaredPublished?: true;
 }
 
 export interface ValueObjectIR extends Sourced {
@@ -22,6 +26,10 @@ export interface ValueObjectIR extends Sourced {
   fields: FieldIR[];
   /** Declared outside every bounded context — see {@link EnumIR.systemLevel}. */
   systemLevel: boolean;
+  /** `published` on the declaration: other contexts may use it.  Absent on
+   *  a declaration internal to its context.  Read only through
+   *  `src/ir/plan/published-part.ts`. */
+  declaredPublished?: true;
   derived: DerivedIR[];
   invariants: InvariantIR[];
   functions: FunctionIR[];
@@ -37,6 +45,10 @@ export interface EventIR extends Sourced {
   /** `event X crossTenant { … }` — the event carries no tenant; a reaction to
    *  it is a tenant-less body.  Absent on a tenant event. */
   crossTenant?: true;
+  /** `published` on the declaration: other contexts may use it.  Absent on
+   *  a declaration internal to its context.  Read only through
+   *  `src/ir/plan/published-part.ts`. */
+  declaredPublished?: true;
 }
 
 /** A channel — the publisher-side contract for how a context's events are
@@ -83,6 +95,10 @@ export interface PayloadIR {
    *  emit it as a DTO and resolve a `genericInstance` reference to this
    *  payload's name.  Absent on author payloads. */
   generic?: { ctor: GenericCtorName; arg: TypeIR };
+  /** `published` on the declaration: other contexts may use it.  Absent on
+   *  a declaration internal to its context.  Read only through
+   *  `src/ir/plan/published-part.ts`. */
+  declaredPublished?: true;
 }
 
 /** A read's `ignoring` stance (named-filter-bypass.md §11), shared by every

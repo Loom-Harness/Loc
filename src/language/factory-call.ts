@@ -43,6 +43,7 @@ import {
   type MemberSuffix,
   type Parameter,
   type PostfixChain,
+  type Property,
 } from "./generated/ast.js";
 import { originOf } from "./macro-origin.js";
 
@@ -68,12 +69,26 @@ export function factoryInputNames(agg: Aggregate): string[] {
   return declared ? declared.map((p) => p.name) : factoryInputFieldNames(agg);
 }
 
-/** The aggregate's client-writable properties — its create input when it
- *  declares no `create(…)` parameters. */
+/** The properties an aggregate carries through its full `extends` chain,
+ *  root-most ancestor first, a nearer declaration shadowing a like-named
+ *  ancestor one — the merge the enrich pass applies to the IR's field list,
+ *  so a concrete's factory takes its abstract base's fields exactly as every
+ *  backend's emitted `create` does.  `seen` keeps a malformed `extends` cycle
+ *  finite (the cycle itself is `loom.extends-cycle`). */
+export function chainProperties(agg: Aggregate, seen: Set<Aggregate> = new Set()): Property[] {
+  const own = agg.members.filter(isProperty);
+  const base = agg.superType?.ref;
+  if (!base || seen.has(agg)) return own;
+  seen.add(agg);
+  const ownNames = new Set(own.map((p) => p.name));
+  return [...chainProperties(base, seen).filter((p) => !ownNames.has(p.name)), ...own];
+}
+
+/** The aggregate's client-writable properties, inherited ones included — its
+ *  create input when it declares no `create(…)` parameters. */
 export function factoryInputFieldNames(agg: Aggregate): string[] {
   const names: string[] = [];
-  for (const m of agg.members) {
-    if (!isProperty(m)) continue;
+  for (const m of chainProperties(agg)) {
     const access = typeof m.access === "string" ? m.access : "";
     if (!SERVER_OWNED.has(access)) names.push(m.name);
   }
