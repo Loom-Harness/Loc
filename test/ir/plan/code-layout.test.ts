@@ -5,11 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import {
-  codeLayout,
-  isPublishedDecl,
-  sharedPlace,
-} from "../../../src/ir/plan/code-layout.js";
+import { codeLayout, isPublishedDecl, sharedPlace } from "../../../src/ir/plan/code-layout.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
