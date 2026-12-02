@@ -59,7 +59,7 @@ const SERVER_OWNED: ReadonlySet<string> = new Set(["managed", "token", "internal
  *  stays the full writable field set, capability fields included — exactly as
  *  `declaredCreateParamNames` (`ir/enrich/wire-projection.ts`) decides for the
  *  emitted factory. */
-export function declaredCreateParams(agg: Aggregate): readonly Parameter[] | undefined {
+function declaredCreateParams(agg: Aggregate): readonly Parameter[] | undefined {
   const declared = agg.members.find((m) => isCreate(m) && !m.name);
   if (!declared || !isCreate(declared) || declared.params.length === 0) return undefined;
   if (agg.persistedAs === "eventLog") return undefined;
