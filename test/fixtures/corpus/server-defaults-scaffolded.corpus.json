@@ -10,7 +10,7 @@
     "xfail": {
       "java": {
         "//": "The frozen handler route requires both defaulted fields on the wire, so the create that omits them answers 422.",
-        "issue": "#6895-FROZEN",
+        "issue": "#6895",
         "expect": "fail",
         "tests": {
           "a scaffolded create fills its server-sourced defaults per request": "openedAt is required"
@@ -19,7 +19,7 @@
       },
       "python": {
         "//": "The frozen handler route passes the omitted fields on as absent, so the insert violates the NOT NULL column and the create answers 500.",
-        "issue": "#6895-FROZEN",
+        "issue": "#6895",
         "expect": "fail",
         "tests": {
           "a scaffolded create fills its server-sourced defaults per request": "500 Internal Server Error"
@@ -28,7 +28,7 @@
       },
       "elixir": {
         "//": "The frozen handler route requires both defaulted fields on the wire, so the create that omits them answers 422.",
-        "issue": "#6895-FROZEN",
+        "issue": "#6895",
         "expect": "fail",
         "tests": {
           "a scaffolded create fills its server-sourced defaults per request": "openedAt is required"
