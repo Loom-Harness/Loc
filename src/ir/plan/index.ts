@@ -159,6 +159,7 @@ export {
   type QueryParamMismatchKind,
   queryParamCheck,
 } from "./projection-params.js";
+export { isPublishedDecl, type PublishableDeclIR } from "./published-part.js";
 export {
   admittedReferences,
   type ContainStep,

@@ -8435,6 +8435,16 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "$type": "Group",
         "elements": [
           {
+            "$type": "Assignment",
+            "feature": "published",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "published"
+            },
+            "cardinality": "?"
+          },
+          {
             "$type": "Keyword",
             "value": "enum"
           },
@@ -8546,6 +8556,16 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "definition": {
         "$type": "Group",
         "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "published",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "published"
+            },
+            "cardinality": "?"
+          },
           {
             "$type": "Keyword",
             "value": "valueobject"
@@ -10947,6 +10967,16 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "$type": "Group",
         "elements": [
           {
+            "$type": "Assignment",
+            "feature": "published",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "published"
+            },
+            "cardinality": "?"
+          },
+          {
             "$type": "Keyword",
             "value": "event"
           },
@@ -11581,6 +11611,16 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "definition": {
         "$type": "Group",
         "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "published",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "published"
+            },
+            "cardinality": "?"
+          },
           {
             "$type": "Assignment",
             "feature": "kind",
@@ -15978,6 +16018,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "provider"
+          },
+          {
+            "$type": "Keyword",
+            "value": "published"
           },
           {
             "$type": "Keyword",

@@ -65,7 +65,7 @@ Inside a context, a declaration of **another** context is written with its conte
 subdomain Sales {
   context Customers {
     aggregate Customer with crudish { name: string }
-    event CustomerJoined { customer: Customer id }
+    published event CustomerJoined { customer: Customer id }
   }
   context Orders {
     aggregate Order with crudish { customer: Customers.Customer id  total: int }
@@ -92,6 +92,51 @@ Writing `customer: Customer id` inside `Orders` is refused:
 
 ```
 error loom.foreign-name-unqualified: 'Customer' is declared in context 'Customers', not in 'Orders'. Name it 'Customers.Customer'.
+```
+
+### Published declarations
+
+A declaration inside a context is internal to it. Another context may use only the context's **published part**: every aggregate's id, without a word, and the events, enums, value objects and records (`command`, `query`, `response`, `payload`, `error`) declared with `published` in front. Operations, handlers, workflows, repositories, projections and criteria are never published. A root-level declaration is the shared kernel: every context uses it without a word, so `published` on it is redundant and draws a warning (`loom.published-root-level`).
+
+```ddd
+subdomain Sales {
+  context Orders {
+    published enum Priority { Low, High }
+    enum Stage { Draft, Placed }                       // internal
+    published event OrderPlaced { order: Order id  priority: Priority }
+    aggregate Order with crudish { priority: Priority  stage: Stage }
+  }
+  context Shipping {
+    projection Queue keyed by order {
+      order: Orders.Order id                           // an id: always usable
+      priority: Orders.Priority?                       // published
+      on(e: Orders.OrderPlaced) { priority := e.priority }
+    }
+  }
+}
+```
+
+`published` decides what another context may use; the generated code of the declaration is the same with or without it.
+
+```ts
+// node — api/domain/events.ts
+export interface OrderPlaced {
+  readonly type: "OrderPlaced";
+  readonly order: Ids.OrderId;
+  readonly priority: Priority;
+}
+```
+
+A published declaration carries only built-ins, ids, root-level types and published types. A field, a list or optional element, or a union arm naming a type its context keeps internal is refused:
+
+```
+error loom.published-carries-internal: Published event 'Orders.OrderPlaced' carries 'Stage', which is internal to Orders. Mark it `published enum Stage`, move it to root level, or leave it out of 'Orders.OrderPlaced'.
+```
+
+Using another context's internal declaration — in a type, an `on(e: …)` subscription or a `send` — is refused:
+
+```
+error loom.foreign-internal-declaration: Shipping uses 'Orders.Stage', which is internal to Orders. Another context may use only Orders's aggregate ids and its published declarations: mark it `published enum Stage`, or move it to root level.
 ```
 
 ## `deployable`

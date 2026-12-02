@@ -56,6 +56,7 @@ import {
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
   checkFileUploadBinding,
+  checkForeignInternal,
   checkForeignNames,
   checkGenericCarriers,
   checkHandlerBodies,
@@ -83,6 +84,7 @@ import {
   checkPredicateSlotArgs,
   checkPrimitiveConversions,
   checkProjectSingletons,
+  checkPublished,
   checkReadGates,
   checkRecordTypeCalls,
   checkRepoKeyLookups,
@@ -449,6 +451,9 @@ export class DddValidator {
     guard("unknown-name-refs", model, () => checkUnknownNameRefs(model, accept, this.services));
     // Row 510: a declaration of another context is named `Context.Name`.
     guard("foreign-names", model, () => checkForeignNames(model, accept));
+    // `published`: what a context opens to the others, and what it requires.
+    guard("published", model, () => checkPublished(model, accept));
+    guard("foreign-internal", model, () => checkForeignInternal(model, accept));
     // `organizationContext` — the operating-scope accessor admits `.org`
     // only, and never on a `ui` (no switch gate there).
     guard("org-context-surface", model, () => checkOrgContextSurface(model, accept));
