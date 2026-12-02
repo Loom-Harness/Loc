@@ -47,6 +47,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.policy-row-not-queryable": "17-auth.md#row-rules-when-and-own",
   "loom.policy-share-not-shareable": "17-auth.md#sharing--shareable",
   "loom.policy-when-not-caller-only": "17-auth.md#row-rules-when-and-own",
+  "loom.policy-form-pending": "17-auth.md#row-rules-when-and-own",
   "loom.policy-own-no-creator": "17-auth.md#row-rules-when-and-own",
   "loom.policy-scope-inheritance-unsupported": "17-auth.md#row-rules-when-and-own",
   "loom.policy-row-cycle": "17-auth.md#row-rules-when-and-own",

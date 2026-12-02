@@ -33,7 +33,7 @@ const SYSTEM = `
       context Things {
         aggregate Thing with crudish {
           title: string
-          owner: Owner id
+          owner: Owners.Owner id
         }
         repository Things for Thing { }
       }

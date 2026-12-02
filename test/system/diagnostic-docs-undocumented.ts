@@ -188,7 +188,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.permission-implies-unknown",
   "loom.datasource-binding-missing",
   "loom.platform-knob-out-of-menu",
-  "loom.platform-knob-style-layout-mismatch",
   "loom.policy-deny-duplicate",
   "loom.policy-deny-shadows-allow",
   "loom.policy-deny-unknown-aggregate",

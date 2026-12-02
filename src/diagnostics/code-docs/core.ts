@@ -28,6 +28,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.unknown-primitive-member": "05-expressions.md#member-access--calls",
 
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
+  "loom.foreign-name-unqualified": "02-systems-and-topology.md#foreign-names",
   "loom.unresolved-call": "06-behavior-and-statements.md#operation--a-mutating-method",
   "loom.unresolved-member": "05-expressions.md#member-access--calls",
   "loom.unresolved-lvalue-head": "06-behavior-and-statements.md#assignment-----",

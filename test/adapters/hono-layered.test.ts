@@ -51,14 +51,6 @@ describe("layered StyleAdapter — hono (real)", () => {
     expect(resolved.name).toBe("layered");
   });
 
-  it("declares the layouts the validator gates against", () => {
-    // Both layouts — style/layout are orthogonal (the layout adapter only
-    // remaps paths); `layered` emits identically into either.  `supportedLayouts`
-    // is LIVE via the adapter-metadata mirror; the dead `supportedStrategies`
-    // that used to be asserted here is gone.
-    expect(layeredStyleAdapter.supportedLayouts).toEqual(["byLayer", "byFeature"]);
-  });
-
   it("emitDi returns no lines (hono wiring lives inline in createApp)", async () => {
     const ctx = await buildCtx();
     expect(layeredStyleAdapter.emitDi(ctx)).toEqual([]);

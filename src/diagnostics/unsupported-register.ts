@@ -755,6 +755,19 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   // sprint work until its mission starts.
   // -------------------------------------------------------------------------
   {
+    // The frozen targets' honest half: a construct added after the freeze is
+    // rendered on the reference pair only.  Each construct it refuses is a
+    // fixture a frozen target's manifest row has lost — the unfreeze debt.
+    code: "loom.target-frozen-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/frozen-target-checks.ts#refuse",
+    what:
+      "a construct added after the target freeze (`src/util/post-freeze-constructs.ts`) on a " +
+      "frozen platform, ui framework or design pack.  Lifted per target when it passes the " +
+      "conformance gate and is unfrozen",
+    mission: "#6842",
+  },
+  {
     code: "loom.entity-part-param-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/entity-part-param-checks.ts#validateEntityPartParams",

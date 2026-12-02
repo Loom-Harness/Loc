@@ -174,8 +174,8 @@ function chevrotainRuleName(name: string): string {
  *
  *  Two shapes, and the difference is the whole point.  A keyword the grammar
  *  refuses in BOTH name positions is simply reserved — rename and move on.  A
- *  `declareOnly` one (`from`, `await`, `id`, `transactional`,
- *  `directoryLayout`) was ACCEPTED as the declaration name and is refused only
+ *  `declareOnly` one (`from`, `await`, `id`, `transactional`)
+ *  was ACCEPTED as the declaration name and is refused only
  *  here, at the read:
  *
  *      criterion InWindow(from: datetime) of A = startAt >= from

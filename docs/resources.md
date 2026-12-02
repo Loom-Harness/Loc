@@ -166,7 +166,7 @@ resource mail  { for: Sales, kind: mailer,      use: mailServer }
 
 // inside `context Sales { … }` — a workflow's body lives in a member
 workflow archiveOrder {
-  create(orderId: Order id) {
+  create(orderId: Orders.Order id) {
     let order = Orders.get(orderId)
     let prev = files.get("orders/" + order.id)        // objectStore
     files.put("orders/" + order.id, { id: order.id }) // json payload
@@ -500,7 +500,7 @@ system Acme {
       aggregate Shipment with crudish { orderCode: string  status: string }
       repository Shipments for Shipment { }
       workflow fulfil {
-        create(orderId: Order id) {
+        create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)     // typed in-system call
           let s = Shipment.create(orderCode: o.code, status: "Pending")
         }

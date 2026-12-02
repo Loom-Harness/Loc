@@ -302,12 +302,18 @@ describe.skipIf(!RUN)("e2e: docker compose smoke", () => {
     900_000,
   );
 
-  it("cross-check (5-way): Hono / .NET / Phoenix / Python / Java OpenAPI parity", async () => {
-    // All five backends serve the same modules from showcase.ddd, so
-    // their OpenAPI specs should describe the same contract.  Hono via
-    // @hono/zod-openapi, .NET via Swashbuckle, Phoenix via OpenApiSpex,
-    // Python via FastAPI,
-    // Java via springdoc-openapi.
+  it("cross-check: every backend's served OpenAPI document against the reference contract", async () => {
+    // All five backends serve the same modules from showcase.ddd, so their
+    // OpenAPI documents describe the same contract.  The reference is the
+    // compiler's: `contracts/<deployable>.openapi.json`, rendered from the
+    // plan facts every backend renders its routes from.  Each backend's
+    // served document is compared against its own deployable's reference.
+    // Hono via @hono/zod-openapi, .NET via Swashbuckle, Phoenix via
+    // OpenApiSpex, Python via FastAPI, Java via springdoc-openapi.
+    const referenceOf = (deployable: string): OpenApiSpec =>
+      JSON.parse(
+        fs.readFileSync(path.join(outDir, "contracts", `${deployable}.openapi.json`), "utf8"),
+      ) as OpenApiSpec;
     let specs: Record<string, OpenApiSpec>;
     try {
       specs = {
@@ -361,36 +367,18 @@ describe.skipIf(!RUN)("e2e: docker compose smoke", () => {
       expect(collectOps(spec).size, `${name} emits at least one operation`).toBeGreaterThan(0);
     }
 
-    // Compare every pair of backends — the full 10 (5 choose 2: node, dotnet,
-    // python, phoenix, java).  The all-pairs (not just node-vs-each) form catches
-    // drift where two NON-node backends diverge from each other in a way that's
-    // NOT a node divergence (e.g. both Phoenix and .NET shipping a contract change
-    // the node backend hasn't picked up yet).  Java was historically spec-fetched +
-    // sanity-checked but NEVER diffed (an oversight from #1530, which added java's
-    // fetch + this "ten pairs" comment but not the java pairs); now wired in so the
-    // gate is a genuine 5-way contract check, not 4-way.
+    // Every backend against the reference.  Two backends that both match the
+    // reference agree with each other, so the reference pairs are the whole
+    // check.
     //
     // `diffSpecs` is pure — see test/_helpers/openapi-normalize.test.ts
     // for the unit-test coverage of each divergence class.
-    const pairs: Array<[keyof typeof specs, keyof typeof specs]> = (
-      [
-        ["node", "dotnet"],
-        ["node", "phoenix"],
-        ["dotnet", "phoenix"],
-        ["node", "python"],
-        ["dotnet", "python"],
-        ["phoenix", "python"],
-        ["node", "java"],
-        ["dotnet", "java"],
-        ["python", "java"],
-        ["phoenix", "java"],
-      ] as Array<[keyof typeof specs, keyof typeof specs]>
-    ).filter(([a, b]) => !SKIP_PHOENIX || (a !== "phoenix" && b !== "phoenix"));
     let cleanOverall = true;
-    for (const [refName, otherName] of pairs) {
+    for (const [otherName, spec] of Object.entries(specs)) {
+      const refName = "reference";
       const diff = diffSpecs(
-        { name: refName, spec: specs[refName] },
-        { name: otherName, spec: specs[otherName] },
+        { name: refName, spec: referenceOf(REFERENCE_DEPLOYABLE[otherName] as string) },
+        { name: otherName, spec },
       );
 
       if (!isCleanDiff(diff)) {
@@ -441,9 +429,11 @@ describe.skipIf(!RUN)("e2e: docker compose smoke", () => {
         expect(diff.responseBodyDiffs, `response-body schema drift (${pair})`).toEqual([]);
         expect(diff.operationIdDiffs, `operationId drift (${pair})`).toEqual([]);
         expect(diff.enumValueDiffs, `enum value-set drift (${pair})`).toEqual([]);
-        // Node declares auth the others do not yet: dated waiver, #6790.
+        // The reference declares auth, as node does; the other four do not
+        // yet: dated waiver, #6790.  The waiver's declaring side is the
+        // reference here.
         expect(
-          withoutNodeAuthDeclarations(diff.errorResponseDiffs, refName),
+          withoutNodeAuthDeclarations(diff.errorResponseDiffs, "node"),
           `error-response drift (${pair})`,
         ).toEqual([]);
         expect(diff.successStatusDiffs, `success-status drift (${pair})`).toEqual([]);
@@ -453,7 +443,7 @@ describe.skipIf(!RUN)("e2e: docker compose smoke", () => {
 
     if (cleanOverall) {
       console.info(
-        "[parity] all five backends agree across all ten pairs (ops / cardinality / schemas / fields / required).",
+        "[parity] every backend agrees with the reference contract (ops / cardinality / schemas / fields / required).",
       );
     }
 
@@ -682,6 +672,15 @@ async function fetchSpec(url: string): Promise<OpenApiSpec> {
   }
   throw lastErr;
 }
+
+/** The showcase deployable each backend's served document is compared against. */
+const REFERENCE_DEPLOYABLE: Readonly<Record<string, string>> = {
+  node: "hono_api",
+  dotnet: "dotnet_api",
+  python: "python_api",
+  java: "java_api",
+  phoenix: "phoenix_api",
+};
 
 /** Base origin per backend — the same ports pollHealthy/fetchSpec use above. */
 const DIFF_BASES: Readonly<Record<string, string>> = {

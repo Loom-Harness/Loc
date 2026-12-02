@@ -567,16 +567,6 @@
     "memberAccess",
     "nameRef"
   ],
-  "directoryLayout": [
-    "fieldName",
-    "fieldNameAfterField",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "paramName",
-    "stateField"
-  ],
   "document": [
     "fieldName",
     "fieldNameAfterField",

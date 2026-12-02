@@ -28,39 +28,34 @@ async function lowerDeployable(platformClause: string, name = "api") {
 }
 
 describe("realization axes — lowering defaults", () => {
-  it("bare dotnet → full default axis set", async () => {
+  it("bare dotnet → efcore default", async () => {
     const d = await lowerDeployable("dotnet");
     expect(d.persistence).toBe("efcore");
-    expect(d.directoryLayout).toBe("byLayer");
   });
 
-  it("bare node → drizzle/byLayer defaults", async () => {
+  it("bare node → drizzle default", async () => {
     const d = await lowerDeployable("node");
     expect(d.persistence).toBe("drizzle");
-    expect(d.directoryLayout).toBe("byLayer");
   });
 
-  it("bare elixir → ecto/byFeature (plain Phoenix, D-VANILLA-DEFAULT)", async () => {
+  it("bare elixir → ecto (plain Phoenix, D-VANILLA-DEFAULT)", async () => {
     // D-ELIXIR-PLATFORM: `platform: elixir` is the canonical (and only)
     // name — the legacy `phoenix` / `phoenixLiveView` platform aliases
     // were retired.  D-VANILLA-DEFAULT: `platform: elixir` always emits
     // plain Phoenix LiveView on Ecto; the Ash foundation was removed.
     const d = await lowerDeployable("elixir");
     expect(d.persistence).toBe("ecto");
-    expect(d.directoryLayout).toBe("byFeature");
   });
 
   it("defaults are sourced from the adapter menu, not hardcoded literals", async () => {
     const d = await lowerDeployable("dotnet");
     const def = defaultsFor("dotnet")!;
     expect(d.persistence).toBe(def.persistence.state);
-    expect(d.directoryLayout).toBe(def.layout);
   });
 
-  it("an explicit axis overrides the default; the rest stay default", async () => {
-    const d = await lowerDeployable("dotnet { directoryLayout: byFeature }");
-    expect(d.directoryLayout).toBe("byFeature");
-    expect(d.persistence).toBe("efcore");
+  it("an explicit axis overrides the default", async () => {
+    const d = await lowerDeployable("dotnet { persistence: dapper }");
+    expect(d.persistence).toBe("dapper");
   });
 
   it("a frontend deployable carries no realization axes", async () => {
@@ -79,7 +74,6 @@ describe("realization axes — lowering defaults", () => {
     const loom = lowerModel(doc.parseResult.value as Model);
     const web = loom.systems[0]!.deployables.find((x) => x.name === "web")!;
     expect(web.persistence).toBeUndefined();
-    expect(web.directoryLayout).toBeUndefined();
   });
 
   it("an explicit persistence override still lowers to its value on elixir", async () => {

@@ -448,15 +448,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The homes are built from the workflows' own contexts, so every workflow's context has one.",
   },
-  "src/generator/dotnet/adapters/by-feature-layout.ts#need": {
-    invariant:
-      "Every artifact routed through the dotnet layout adapters is built with aggregateName set (per-aggregate place() and the cqrs emitForAggregate wrapper), so the missing-aggregateName branch is an internal-caller precondition. (src/generator/dotnet/index.ts:1387 (place() always sets aggregateName: agg.name) and index.ts:1777 + adapters/cqrs-style.ts:236-243 (cqrs artifacts always carry aggregateName); these are the only pathFor callers)",
-  },
-  "src/generator/dotnet/adapters/by-feature-layout.ts#pathFor": {
-    invariant:
-      "All artifacts reaching the dotnet layout adapter are tagged with a category by our own emit sites; a missing category is a programmer error. (src/generator/dotnet/index.ts:1382-1388 (place() takes a required DotnetArtifactCategory) and adapters/cqrs-style.ts:234-241 (categoriseCqrsPath tags every CQRS artifact); no other caller reaches the dotnet layout adapters)",
-  },
-
   "src/generator/dotnet/adapters/by-layer-layout.ts#pathFor": {
     invariant:
       "All artifacts reaching byLayer.pathFor are tagged with a category by our own emit sites (byFeature delegates only already-checked artifacts). (src/generator/dotnet/index.ts:1382-1388 (place() takes a required DotnetArtifactCategory) and adapters/cqrs-style.ts:234-241 (categoriseCqrsPath tags every CQRS artifact); no other caller reaches the dotnet layout adapters)",
@@ -699,35 +690,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/dotnet/workflow-steps-emit.ts#step": {
     invariant:
       "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the handler derives the target's plan from that same body.",
-  },
-
-  "src/generator/elixir/adapters/by-feature-layout.ts#pathFor": {
-    invariant:
-      "The elixir byFeature layout adapter's pathFor is never invoked: the platform's emitProject drops the layout axis ('the layout axis has no Phoenix consumer') and no elixir emitter calls layout.pathFor, so no artifact ever reaches pathForCategory. (src/platform/elixir.ts:63-74 (emitProject never forwards layoutAdapter to generateElixirProject); no src/generator/elixir code calls pathFor)",
-  },
-  "src/generator/elixir/adapters/by-feature-layout.ts#pathForCategory": {
-    invariant:
-      "The elixir byFeature layout adapter's pathFor is never invoked: the platform's emitProject drops the layout axis ('the layout axis has no Phoenix consumer') and no elixir emitter calls layout.pathFor, so no artifact ever reaches pathForCategory. (src/platform/elixir.ts:63-74 (emitProject never forwards layoutAdapter to generateElixirProject); no src/generator/elixir code calls pathFor)",
-  },
-  "src/generator/elixir/adapters/by-feature-layout.ts#pathForCategory$2": {
-    invariant:
-      "The elixir byFeature layout adapter's pathFor is never invoked: the platform's emitProject drops the layout axis ('the layout axis has no Phoenix consumer') and no elixir emitter calls layout.pathFor, so no artifact ever reaches pathForCategory. (src/platform/elixir.ts:63-74 (emitProject never forwards layoutAdapter to generateElixirProject); no src/generator/elixir code calls pathFor)",
-  },
-  "src/generator/elixir/adapters/by-feature-layout.ts#pathForCategory$3": {
-    invariant:
-      "The elixir byFeature layout adapter's pathFor is never invoked: the platform's emitProject drops the layout axis ('the layout axis has no Phoenix consumer') and no elixir emitter calls layout.pathFor, so no artifact ever reaches pathForCategory. (src/platform/elixir.ts:63-74 (emitProject never forwards layoutAdapter to generateElixirProject); no src/generator/elixir code calls pathFor)",
-  },
-  "src/generator/elixir/adapters/by-feature-layout.ts#pathForCategory$4": {
-    invariant:
-      "The elixir byFeature layout adapter's pathFor is never invoked: the platform's emitProject drops the layout axis ('the layout axis has no Phoenix consumer') and no elixir emitter calls layout.pathFor, so no artifact ever reaches pathForCategory. (src/platform/elixir.ts:63-74 (emitProject never forwards layoutAdapter to generateElixirProject); no src/generator/elixir code calls pathFor)",
-  },
-  "src/generator/elixir/adapters/by-feature-layout.ts#pathForCategory$5": {
-    invariant:
-      "The elixir byFeature layout adapter's pathFor is never invoked: the platform's emitProject drops the layout axis ('the layout axis has no Phoenix consumer') and no elixir emitter calls layout.pathFor, so no artifact ever reaches pathForCategory. (src/platform/elixir.ts:63-74 (emitProject never forwards layoutAdapter to generateElixirProject); no src/generator/elixir code calls pathFor)",
-  },
-  "src/generator/elixir/adapters/by-feature-layout.ts#pathForCategory$6": {
-    invariant:
-      "The elixir byFeature layout adapter's pathFor is never invoked: the platform's emitProject drops the layout axis ('the layout axis has no Phoenix consumer') and no elixir emitter calls layout.pathFor, so no artifact ever reaches pathForCategory. (src/platform/elixir.ts:63-74 (emitProject never forwards layoutAdapter to generateElixirProject); no src/generator/elixir code calls pathFor)",
   },
 
   "src/generator/elixir/domain-service-emit.ts#renderOperation": {
@@ -1138,13 +1100,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Only called for top-level page match awaits: non-aggregate subjects, standard ops (#match-await-standard-op), and undeclared/private ops are all refused (tested delete and a private op).",
   },
 
-  "src/generator/java/adapters/by-layer-layout.ts#agg": {
+  "src/generator/java/adapters/by-feature-layout.ts#javaPackage": {
     invariant:
-      "Programmer-error precondition of an internal helper: every per-aggregate category is placed by our own emitter via place()/pkgFor with the aggregate name; no user input controls the argument. (src/generator/java/index.ts:322-341)",
+      "Programmer-error precondition of an internal helper: every per-aggregate category is placed by our own emitter via place()/pkgFor with the aggregate name; no user input controls the argument. (src/generator/java/index.ts emitProjectFromContexts)",
   },
-  "src/generator/java/adapters/by-layer-layout.ts#pathFor": {
+  "src/generator/java/adapters/by-feature-layout.ts#pathFor": {
     invariant:
-      "place() always builds the artifact as { name, content, category, aggregateName } with a required JavaArtifactCategory, so pathFor never sees a category-less artifact. (src/generator/java/index.ts:327)",
+      "place() always builds the artifact as { name, content, category, aggregateName } with a required JavaArtifactCategory, so pathFor never sees a category-less artifact. (src/generator/java/index.ts emitProjectFromContexts)",
   },
   "src/generator/java/codec-spelling.ts#assertCalendarDate": {
     invariant:
@@ -1579,15 +1541,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "refineClauseFor/takeSingleFieldChain screen with classifyForWire + refineRenderable before rendering; renderRefineExpr has no other production caller. (src/generator/zod-refine.ts:320, :338-339)",
   },
-  "src/platform/hono/shared/adapters/by-feature-layout.ts#pathFor": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'domain-aggregate'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
-  },
-  "src/platform/hono/shared/adapters/by-feature-layout.ts#pathFor$2": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'drizzle-repository'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
-  },
-
   "src/platform/hono/shared/adapters/by-layer-layout.ts#pathFor": {
     invariant:
       "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'any'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",

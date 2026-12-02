@@ -3,9 +3,9 @@
 **Status:** PINNED (2026-09-13, wave C2 packet 2e).
 
 **Question.** Ledger row `G2646-open-python-no-realization-axes` reads python's
-absence from `src/platform/adapter-metadata.ts` as debt: `persistence:` and
-`directoryLayout:` "offer no choice on that backend while node (drizzle/mikroorm)
-and dotnet (EF/dapper) do". Sized **L**, unowned, and re-opened by every parity
+absence from `src/platform/adapter-metadata.ts` as debt: `persistence:` "offers
+no choice on that backend while node (drizzle/mikroorm) and dotnet (EF/dapper)
+do". Sized **L**, unowned, and re-opened by every parity
 sweep.
 
 **Measured, on fresh `main`.** The asymmetry the row describes is not

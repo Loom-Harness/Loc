@@ -2,31 +2,32 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { buildWireSpec } from "../../src/system/wire-spec.js";
+import { renderSystemOpenApi } from "../../src/system/openapi.js";
 import { buildLoomModel } from "./index.js";
-import { sampleWireBody, sampleWireValue, type WireSpecDocument } from "./wire-sample.js";
+import { sampleWireBody, sampleWireValue, type WireOpenApiDocument } from "./wire-sample.js";
 
 // The synthesizer is only worth having if it follows the REAL emitted spec, so
-// every case here builds the spec through `buildWireSpec` (the function behind
-// `contracts/wire-spec.json`) rather than a hand-written schema.
+// every case here builds the document through `renderSystemOpenApi` (the function
+// behind `contracts/<deployable>.openapi.json`) rather than a hand-written schema.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-async function specOf(src: string): Promise<WireSpecDocument> {
+async function specOf(src: string): Promise<WireOpenApiDocument> {
   const loom = await buildLoomModel(src);
-  return buildWireSpec(loom.systems[0]!);
+  const docs = renderSystemOpenApi(loom.systems[0]!);
+  return JSON.parse([...docs.values()][0]!) as WireOpenApiDocument;
 }
 
 describe("sampleWireBody", () => {
-  it("covers every wire-spec vocabulary member, required members only", async () => {
+  it("covers every reference-document vocabulary member, required members only", async () => {
     const spec = await specOf(`
 system S {
   subdomain D {
     context C {
       enum Status { Draft, Live }
       valueobject Address { street: string  zip: string? }
-      aggregate Other { name: string }
-      aggregate Thing {
+      aggregate Other with crudish { name: string }
+      aggregate Thing with crudish {
         title: string
         status: Status
         price: money
@@ -43,22 +44,23 @@ system S {
       repository Things for Thing { }
     }
   }
+  api A from D
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
 }`);
     expect(sampleWireBody(spec, "Thing")).toEqual({
       id: "00000000-0000-4000-8000-000000000001",
       title: "sample",
       status: "Draft",
-      price: "1.00",
+      price: "sample",
       ratio: 1,
       count: 1,
       ok: false,
-      at: "2026-01-01T00:00:00.000Z",
+      at: "sample",
       tags: [],
       home: { street: "sample" },
-      other: "00000000-0000-4000-8000-000000000001",
+      other: "sample",
       rowVersion: 1,
     });
   });
@@ -74,12 +76,14 @@ system S {
   });
 
   it("fails loudly on a schema it cannot satisfy rather than guessing", () => {
-    const doc: WireSpecDocument = { system: "S", aggregates: {}, parts: {}, valueObjects: {} };
-    expect(() => sampleWireBody(doc, "Missing")).toThrow(/no aggregate 'Missing'/);
+    const doc: WireOpenApiDocument = { components: { schemas: {} } };
+    expect(() => sampleWireBody(doc, "Missing")).toThrow(/no 'MissingResponse' schema/);
     expect(() => sampleWireValue({ type: "string", format: "ipv6" }, doc)).toThrow(
       /unknown string format/,
     );
-    expect(() => sampleWireValue({ $ref: "#/valueObjects/Gone" }, doc)).toThrow(/unresolvable/);
+    expect(() => sampleWireValue({ $ref: "#/components/schemas/Gone" }, doc)).toThrow(
+      /unresolvable/,
+    );
     expect(() => sampleWireValue({ type: "object", properties: {}, required: ["x"] }, doc)).toThrow(
       /required member 'x'/,
     );

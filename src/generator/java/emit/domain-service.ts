@@ -119,7 +119,7 @@ export function renderJavaDomainServices(
   basePkg: string,
   /** Resolves the package an aggregate's entity class lives in — so a
    *  signature naming an aggregate (`quote(cart: Cart, …)`) imports it
-   *  from its (byFeature) home package. */
+   *  from its feature package. */
   entityPkgOf: (aggName: string) => string,
   /** Resolves the package an aggregate's repository INTERFACE lives in — a
    *  `reading`-tier service (domain-services.md rev. 4) is a `@Service` bean
@@ -169,7 +169,7 @@ function renderService(
   const body = methodBlocks.flat();
   while (body.length > 0 && body[body.length - 1] === "") body.pop();
 
-  // Aggregate types named in any signature live in their own (byFeature)
+  // Aggregate types named in any signature live in their own feature
   // package; import each one whose home differs from this services package.
   const sigAggs = new Set<string>();
   for (const op of svc.operations) {

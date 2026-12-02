@@ -27,6 +27,17 @@ versioning works.
 | `gateway` (one front door over the web deployables its `gathers:` lists) | `src/platform/gateway.ts` | 8080 | ✗ | ✗ |
 | `mock` (contract-class backend — hosts contexts and `serves:` apis with no domain logic or database) | `src/platform/mock.ts` | 3000 | ✗ | ✗ |
 
+**Live and frozen.** `node` is the reference backend and `web` with
+`framework: react` and `design: shadcn` the reference ui; they take new
+rendering.  `dotnet`, `elixir`, `python`, `java`, `feliz` and `flutter`, the
+`vue`, `svelte`, `angular` and `phoenixLiveView` frameworks, and every design
+pack but `shadcn` are **frozen and experimental**: they keep compiling and keep
+their behaviour, take no new rendering and no bug fixes, and refuse a construct
+added after the freeze with `loom.target-frozen-unsupported`.  A
+target's `frozen` fact says which (`src/platform/target-facts.ts`); the rules
+are in [`agent-runbook.md`](agent-runbook.md#frozen-targets).  `gateway` and
+`mock` render no domain or ui and are live.
+
 A `gateway` is neither a frontend nor a backend: it hosts no context, ui or
 database, and its `gathers:` clause lists the web deployables it serves, each
 under a base path (`gathers: [ backoffice at "/", ops at "/ops" ]`).  Its
@@ -138,13 +149,13 @@ in-flight tracker in
 [`plans/realization-axes-rollout.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/realization-axes-rollout.md)):
 
 ```ddd
-deployable api { platform: dotnet { persistence: dapper }                  ... }
-deployable web { platform: node   { persistence: mikroorm, directoryLayout: byFeature } ... }
+deployable api { platform: dotnet { persistence: dapper }   ... }
+deployable web { platform: node   { persistence: mikroorm } ... }
 ```
 
 Each axis has a per-platform **menu** of real adapters; an out-of-menu or
 not-yet-implemented value is a validation error that lists what's
-available. The matured axis today is **`persistence:`**:
+available. The one axis is **`persistence:`**:
 
 | Platform | `persistence:` | Default |
 |---|---|---|
@@ -153,7 +164,7 @@ available. The matured axis today is **`persistence:`**:
 | `elixir` | `ecto` | `ecto` |
 | `java` | `jpa` | `jpa` |
 
-`python` has no adapter menu. `directoryLayout:` offers `byLayer \| byFeature` on dotnet, node and java; elixir's only layout is `byFeature`.
+`python` has no adapter menu.
 
 - **The default (`efcore` / `drizzle`) is the full-surface adapter** — every
   aggregate shape, inheritance, associations, audit/provenance, etc.
@@ -183,15 +194,15 @@ document/event-store backend is **3rd priority (if ever)**: `D-DOCUMENT-AXIS`
 (see [`decisions.md`](decisions.md)) currently pins *no new Marten backend* —
 the event log lives on the existing relational stores.
 
-The only other user-selectable axis is **`directoryLayout: byLayer | byFeature`**
-(the fully adapter-consumed axis — it routes each artifact's path via
-`layout.pathFor`). The former `style` / `application`, `transport`, and `runtime`
-axes were **removed** — style is now one fixed emission per backend (`cqrs` on
-dotnet, `layered` elsewhere), kept internally but no longer user-selectable, and
-the name-only `transport` / `runtime` registries were deleted whole. So a
-`platform { … }` block accepts only `persistence:` and `directoryLayout:` today
-(`ddd.langium`; validator `RealizationAxis`). See the D-REALIZATION-AXES
-supersession note in `decisions.md`.
+`persistence:` is the only user-selectable axis. Each backend has one fixed
+emission style (`cqrs` on dotnet, `layered` elsewhere) and one directory layout,
+neither selectable: node and dotnet lay out by layer (`domain/` · `db/` ·
+`http/` on node; `Domain/` · `Application/` · `Infrastructure/` · `Api/` on
+dotnet), java packages by feature (`features/<plural>/`), elixir follows
+Phoenix contexts (`lib/<app>/<context>/`), and python lays out by layer
+(`app/domain/` · `app/db/` · `app/http/`). So a `platform { … }` block accepts
+only `persistence:` (`ddd.langium`; validator `RealizationAxis`). See
+D-REALIZATION-AXES in `decisions/`.
 
 ### Phoenix backend (plain Ecto/Phoenix)
 

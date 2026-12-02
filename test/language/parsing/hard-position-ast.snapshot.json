@@ -63,18 +63,21 @@
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "level": "local",
-                "target": "Claim"
+                "target": "Claim",
+                "crossTenant": false
               },
               {
                 "$type": "PolicyReadRule",
                 "effect": "deny",
-                "target": "Payment"
+                "target": "Payment",
+                "crossTenant": false
               },
               {
                 "$type": "PolicyReadRule",
                 "effect": "deny",
                 "verb": "write",
-                "target": "Claim"
+                "target": "Claim",
+                "crossTenant": false
               }
             ],
             "params": []
@@ -145,14 +148,16 @@
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "level": "local",
-                "target": "Claim"
+                "target": "Claim",
+                "crossTenant": false
               },
               {
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "verb": "write",
                 "level": "local",
-                "target": "Claim"
+                "target": "Claim",
+                "crossTenant": false
               }
             ],
             "params": []
@@ -216,14 +221,16 @@
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "level": "local",
-                "target": "Claim"
+                "target": "Claim",
+                "crossTenant": false
               },
               {
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "verb": "write",
                 "level": "local",
-                "target": "Claim"
+                "target": "Claim",
+                "crossTenant": false
               }
             ],
             "params": []
@@ -572,7 +579,8 @@
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "level": "local",
-                "target": "Claim"
+                "target": "Claim",
+                "crossTenant": false
               }
             ],
             "params": []
@@ -585,7 +593,8 @@
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "level": "local",
-                "target": "Claim"
+                "target": "Claim",
+                "crossTenant": false
               }
             ],
             "params": []
@@ -705,7 +714,6 @@
             "name": "Api",
             "platform": "node",
             "persistence": "memory",
-            "directoryLayout": "flat",
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],

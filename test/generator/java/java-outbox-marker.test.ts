@@ -61,9 +61,9 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderRef: Order id  status: string }
+      aggregate Shipment with crudish { orderRef: Orders.Order id  status: string }
       repository Shipments for Shipment {}
-      workflow Fulfil { orderId: Order id  status: string  create(p: OrderPlaced) by p.order { status := "Pending" } }
+      workflow Fulfil { orderId: Orders.Order id  status: string  create(p: Orders.OrderPlaced) by p.order { status := "Pending" } }
     }
   }
   storage primary { type: postgres }
@@ -173,9 +173,9 @@ system Acme {
       aggregate Note with crudish { text: string }
       repository Notes for Note {}
       workflow Feed {
-        productId: Product id
+        productId: Catalog.Product id
         seen: int
-        create(e: Logged) by e.product { seen := 1 }
+        create(e: Catalog.Logged) by e.product { seen := 1 }
       }
     }
   }

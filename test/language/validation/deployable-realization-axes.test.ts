@@ -6,14 +6,12 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { diagText } from "../../_helpers/diagnostics.js";
 
 // ---------------------------------------------------------------------------
-// D-REALIZATION-AXES — the `platform: <name> { … }` block carries three
-// optional realization axes (application / persistence / directoryLayout).
-// This is DSL-surface + validation only: the grammar admits the block,
-// lowering normalizes defaults, and the validator enforces R1 (out-of-menu,
-// against the live adapter menu).  Every menu is now stub-free, so any
-// out-of-menu value is rejected as "not available" (the transport / runtime
-// axes and every reserved stub were removed).  (The `foundation:` axis was
-// removed — it was a single-value knob, `vanilla` everywhere.)
+// D-REALIZATION-AXES — the `platform: <name> { … }` block carries the one
+// realization axis, `persistence:`.  This is DSL-surface + validation only:
+// the grammar admits the block, lowering normalizes the default, and the
+// validator enforces R1 (out-of-menu, against the live adapter menu).  Every
+// menu is stub-free, so any out-of-menu value is rejected as "not available".
+// Each backend has one directory layout, so the block takes no layout clause.
 // ---------------------------------------------------------------------------
 
 async function parse(source: string) {
@@ -34,19 +32,30 @@ const sys = (platformClause: string) => `
 `;
 
 describe("realization axes — grammar admits the block", () => {
-  it("parses a full two-axis block (values gated by validator, not parser)", async () => {
-    const { errors, model } = await parse(
-      sys("dotnet { persistence: efcore, directoryLayout: byLayer }"),
-    );
+  it("parses a `persistence:` block (values gated by validator, not parser)", async () => {
+    const { errors, model } = await parse(sys("dotnet { persistence: efcore }"));
     expect(errors).toEqual([]);
     expect(model).toBeDefined();
   });
 
-  it("parses a reordered / trailing-comma block", async () => {
-    const { errors } = await parse(
-      sys("dotnet { directoryLayout: byLayer, persistence: efcore, }"),
-    );
+  it("parses a trailing-comma block", async () => {
+    const { errors } = await parse(sys("dotnet { persistence: efcore, }"));
     expect(errors).toEqual([]);
+  });
+
+  it("refuses a `directoryLayout:` clause — the layout is not a knob", async () => {
+    // Each backend has one layout; the clause is gone from the grammar, so it
+    // is a parse error on its own and beside `persistence:`.
+    for (const clause of [
+      "node { directoryLayout: byFeature }",
+      "dotnet { persistence: efcore, directoryLayout: byLayer }",
+    ]) {
+      const { errors } = await parse(sys(clause));
+      expect(
+        errors.some((e) => /directoryLayout/.test(e)),
+        clause,
+      ).toBe(true);
+    }
   });
 
   it("bare `platform: dotnet` still parses with zero errors (regression)", async () => {
@@ -107,18 +116,13 @@ describe("realization axes — R1 out-of-menu", () => {
     expect(errors.some((e) => /'efcore'/.test(e))).toBe(true);
   });
 
-  it("accepts `directoryLayout: byFeature` on dotnet (real since Phase 5a)", async () => {
-    const { errors } = await parse(sys("dotnet { directoryLayout: byFeature }"));
-    expect(errors).toEqual([]);
-  });
-
   it("rejects a wholly-unknown value as unknown", async () => {
     const { errors } = await parse(sys("dotnet { persistence: bogusdb }"));
     expect(errors.some((e) => /persistence: bogusdb.*is not available/.test(e))).toBe(true);
   });
 
   it("accepts the real default values on dotnet", async () => {
-    const { errors } = await parse(sys("dotnet { persistence: efcore, directoryLayout: byLayer }"));
+    const { errors } = await parse(sys("dotnet { persistence: efcore }"));
     expect(errors).toEqual([]);
   });
 
@@ -134,32 +138,6 @@ describe("realization axes — R1 out-of-menu", () => {
     expect(errors.some((e) => /persistence: efcore.*not available on platform 'web'/.test(e))).toBe(
       true,
     );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// R3 — the backend's fixed emission STYLE must support the resolved
-// directoryLayout (StyleAdapter.supportedLayouts).  Style is no longer a user
-// knob (one fixed style per backend), so R3 pairs the platform DEFAULT style
-// with the chosen `directoryLayout`.  Every backend's default style supports
-// every layout in its own menu, so R3 has no reachable rejection today; these
-// tests pin that it does NOT false-fire on the valid combinations.
-// ---------------------------------------------------------------------------
-describe("realization axes — R3 style ↔ directoryLayout compatibility", () => {
-  it("accepts node default style + either layout — style/layout orthogonal", async () => {
-    expect((await parse(sys("node { directoryLayout: byLayer }"))).errors).toEqual([]);
-    expect((await parse(sys("node { directoryLayout: byFeature }"))).errors).toEqual([]);
-  });
-
-  it("accepts dotnet default style (cqrs) + either layout", async () => {
-    expect((await parse(sys("dotnet { directoryLayout: byLayer }"))).errors).toEqual([]);
-    expect((await parse(sys("dotnet { directoryLayout: byFeature }"))).errors).toEqual([]);
-  });
-
-  it("bare platforms (default style × default layout) never trip R3", async () => {
-    expect((await parse(sys("node"))).errors).toEqual([]);
-    expect((await parse(sys("dotnet"))).errors).toEqual([]);
-    expect((await parse(sys("elixir"))).errors).toEqual([]);
   });
 });
 

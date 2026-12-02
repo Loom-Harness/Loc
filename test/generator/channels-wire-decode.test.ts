@@ -68,14 +68,14 @@ system Ops {
     }
     context Notify {
       aggregate Notification with crudish {
-        workOrder: WorkOrder id
+        workOrder: Work.WorkOrder id
         sentAt: datetime
         derived display: string = \`n {workOrder}\`
       }
       repository Notifications for Notification { }
       workflow onCompleted {
-        workOrderId: WorkOrder id
-        create(e: WorkOrderCompleted) by e.workOrder {
+        workOrderId: Work.WorkOrder id
+        create(e: Work.WorkOrderCompleted) by e.workOrder {
           let n = Notification.create(workOrder: e.workOrder, sentAt: e.at)
         }
       }
@@ -300,14 +300,14 @@ system Multi {
     }
     context Consumer {
       aggregate Receipt with crudish {
-        job: Job id
+        job: Producer.Job id
         seenAt: datetime
         derived display: string = \`r {job}\`
       }
       repository Receipts for Receipt { }
       workflow onDone {
-        jobId: Job id
-        create(e: Done) by e.job { let r = Receipt.create(job: e.job, seenAt: e.at) }
+        jobId: Producer.Job id
+        create(e: Producer.Done) by e.job { let r = Receipt.create(job: e.job, seenAt: e.at) }
       }
     }
   }

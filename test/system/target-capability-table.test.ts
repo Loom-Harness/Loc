@@ -538,7 +538,7 @@ system W {
     context B {
       projection DocCount {
         n: int
-        from Doc as d
+        from A.Doc as d
         select n = count()
       }
     }
@@ -561,7 +561,7 @@ system OrgAnc {
     context Books {
       aggregate Note with tenantOwned, crudish {
         under: bool?
-        operation probe(org: Org id) { under := organizationContext.ancestors.contains(org) }
+        operation probe(org: Registry.Org id) { under := organizationContext.ancestors.contains(org) }
       }
       repository Notes for Note
     }
@@ -580,7 +580,7 @@ system S {
   subdomain Shop { context Sales {
     aggregate Sale with crudish { label: string }
     repository Sales for Sale { }
-    workflow record { create(org: Org id, label: string) {
+    workflow record { create(org: Orgs.Org id, label: string) {
       let o = orgs.getOrgById(org)
       let s = Sale.create(label: o.name + ":" + label) } } } }
   api NetApi from Net
@@ -603,8 +603,8 @@ system T {
   subdomain Down { context Billing {
     aggregate Cut with crudish { at: datetime }
     repository Cuts for Cut { }
-    workflow OnTick { run: Run id
-      create(t: Tick) by t.run { let c = Cut.create(at: t.at) } } } }
+    workflow OnTick { run: Clock.Run id
+      create(t: Clock.Tick) by t.run { let c = Cut.create(at: t.at) } } } }
   api ClockApi from Up
   api BillApi from Down
   storage pg { type: postgres }

@@ -28,10 +28,10 @@ system R {
       repository Pols for Pol { }
     }
     context B {
-      aggregate Clm with crudish { kind: Kind  title: string  derived display: string = title }
+      aggregate Clm with crudish { kind: A.Kind  title: string  derived display: string = title }
       repository Clms for Clm { }
       workflow fileClm transactional {
-        create(kind: Kind, title: string) {
+        create(kind: A.Kind, title: string) {
           let c = Clm.create(kind: kind, title: title)
         }
       }

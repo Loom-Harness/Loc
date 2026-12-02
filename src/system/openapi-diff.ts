@@ -61,7 +61,11 @@ export type OpenApiChangeKind =
   | "property-added-optional"
   | "property-made-required"
   | "property-made-optional"
-  | "property-type-changed";
+  | "property-type-changed"
+  // Never produced by `diffOpenApi` (a document carries no rename intent):
+  // `ddd diff` folds a declared rename's removed and added pair into one.
+  | "property-renamed"
+  | "entity-renamed";
 
 /** One classified change between two OpenAPI documents. */
 export interface OpenApiChange {
@@ -70,6 +74,8 @@ export interface OpenApiChange {
   readonly breaking: boolean;
   /** `METHOD /path` for an operation-scoped change, the schema name otherwise. */
   readonly subject: string;
+  /** The deployable whose document changed, when a system has several. */
+  readonly deployable?: string;
   /** The parameter (`in:name`) or property, when the change is scoped to one. */
   readonly field?: string;
   /** One-line human-readable description. */

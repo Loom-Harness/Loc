@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { StyleAdapter } from "../../src/generator/_adapters/index.js";
 import type { Platform } from "../../src/ir/types/loom-ir.js";
 import * as data from "../../src/platform/adapter-metadata.js";
 import * as live from "../../src/platform/resolve-adapters.js";
@@ -15,10 +14,10 @@ import * as live from "../../src/platform/resolve-adapters.js";
 // which IS allowed to import the registry — it's server-side), exactly as
 // `descriptor-consistency.test.ts` pins the `PlatformDescriptor` table.  A
 // surface that grows / renames an adapter, flips a stub to real, or changes a
-// default or a style's `supportedLayouts` fails here until the mirror follows.
+// default fails here until the mirror follows.
 // ---------------------------------------------------------------------------
 
-const AXES = ["persistence", "style", "layout"] as const;
+const AXES = ["persistence", "style"] as const;
 
 // Every `platform:` spelling the front half may see — backends (with menus),
 // python (backend, no menu yet), frontends (no menu), and the `node@v5` pin.
@@ -48,18 +47,5 @@ describe("adapter-metadata mirror agrees with the live surfaces", () => {
 
   it.each(PLATFORMS)("defaultsFor(%s) matches", (p) => {
     expect(data.defaultsFor(p)).toEqual(live.defaultsFor(p));
-  });
-
-  it.each(PLATFORMS)("styleSupportedLayouts(%s, …) matches every style", (p) => {
-    const menu = live.adaptersFor(p);
-    if (!menu) {
-      // No live menu → the mirror must report `undefined` for any style key.
-      expect(data.styleSupportedLayouts(p, "layered")).toBeUndefined();
-      return;
-    }
-    for (const [name, adapter] of Object.entries(menu.styles)) {
-      const liveLayouts = (adapter as StyleAdapter).supportedLayouts as readonly string[];
-      expect(data.styleSupportedLayouts(p, name)).toEqual(liveLayouts);
-    }
   });
 });

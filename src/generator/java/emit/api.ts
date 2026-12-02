@@ -572,15 +572,14 @@ export function renderJavaController(
     // — both paged arms (declared find + auto-findAll) return `<Agg>Paged` and
     // bind the service's `Paged<T>` through `var`.
     // Optimistic concurrency: the shared `If-Match` entity-tag parser.  Guarded
-    // on the package so a byLayer layout (controller already in `<base>.api`)
-    // does not import from its own package.
+    // on the package so a controller in `<base>.api` does not import from its
+    // own package.
     versioned && ctx.pkg !== `${ctx.basePkg}.api` ? `import ${ctx.basePkg}.api.IfMatch;` : null,
     anyFindGate ? `import ${ctx.basePkg}.domain.common.ForbiddenException;` : null,
     needsAccessor ? `import ${ctx.basePkg}.auth.CurrentUserAccessor;` : null,
     cache ? `import ${ctx.basePkg}.config.ByIdCaches;` : null,
-    // Entity history — the shared `AuditEntry` wire record.  Under byLayer the
-    // controller already lives in `<base>.api`, so the import is emitted only
-    // when the layout routes it elsewhere (byFeature).
+    // Entity history — the shared `AuditEntry` wire record, imported only
+    // when the controller lives outside `<base>.api`.
     historyFind && ctx.pkg !== javaAuditApiPkg(ctx.basePkg)
       ? `import ${javaAuditApiPkg(ctx.basePkg)}.AuditEntry;`
       : null,

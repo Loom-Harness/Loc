@@ -48,7 +48,7 @@ const testRoot = path.join(repoRoot, "test");
  */
 const PINNED: Record<string, number> = {
   // TYPE-LEVEL — one per adapter contract (persistence / style / layout).
-  "test/adapters/contract-shape.test.ts": 3,
+  "test/adapters/contract-shape.test.ts": 2,
   // NARROW-SCOPE — walker/IR shape probes whose subject is "this does not throw".
   "test/generator/_walker/builder-page-model.test.ts": 1,
   "test/ir/util/walk.test.ts": 3,

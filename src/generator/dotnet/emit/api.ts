@@ -1950,9 +1950,8 @@ public static class ValidationProblem
  *  ProblemDetails` and writes the extension members through `Extensions`,
  *  which serialize to the same JSON. */
 export function renderProblemResponse(ns: string): string {
-  // The alias is a `global using`: a `directoryLayout: byFeature` controller
-  // lives in `<ns>.Features.<Agg>`, outside `<ns>.Api`, and names this type in
-  // its `[ProducesResponseType]` attributes too.
+  // The alias is a `global using`, so every file in the project names this
+  // type unqualified, whatever namespace it sits in.
   return `// Auto-generated.
 global using ProblemResponse = ${ns}.Api.ProblemResponse;
 

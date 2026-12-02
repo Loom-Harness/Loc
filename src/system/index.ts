@@ -52,7 +52,7 @@ import { assertLoomModelVerifies } from "../ir/verify/verify-ir.js";
 import type { Model } from "../language/generated/ast.js";
 import { descriptorFor, factsFor } from "../platform/metadata.js";
 import { platformFor } from "../platform/registry.js";
-import { hasAdapters, resolveLayout, resolveStyle } from "../platform/resolve-adapters.js";
+import { hasAdapters, resolveStyle } from "../platform/resolve-adapters.js";
 import { AUTH_BASE_PATH } from "../util/api-base.js";
 import { DEV_AUTH_ENV } from "../util/dev-claims.js";
 import { type EmissionSink, emissionSink } from "../util/emission-sink.js";
@@ -97,7 +97,7 @@ import {
 } from "./migration-chain.js";
 import { migrationIntents } from "./migration-diff.js";
 import { buildMigrations, type MigrationWarning } from "./migrations-builder.js";
-import { renderOpenApi } from "./openapi.js";
+import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
 import { renderSmap } from "./smap.js";
 import { memorySnapshotStore } from "./snapshot.js";
@@ -105,7 +105,6 @@ import { renderSourceMap } from "./sourcemap.js";
 import { renderSourceMapV3 } from "./sourcemap-v3.js";
 import { renderTraceabilityArtifacts } from "./traceability.js";
 import { renderUIE2EFile } from "./ui-e2e-render.js";
-import { renderWireSpec } from "./wire-spec.js";
 
 // ---------------------------------------------------------------------------
 // System-mode generation.
@@ -379,15 +378,12 @@ function emitSystem(
   const migrations = systemMigrations(sys, loom, options);
   const frontendContract = sys.uis.length > 0 ? buildFrontendContract(loom, sys) : undefined;
 
+  // The reference wire contract of every backend deployable (`openapi.ts`).
+  for (const [slug, text] of renderSystemOpenApi(sys)) out.set(openApiPath(slug), text);
   for (const d of sys.deployables) {
     const contexts = descriptorFor(d.platform).isFrontend
       ? collectContextsFor(d, modulesByName)
       : mountedSurfaceView(d, sys, collectContextsFor(d, modulesByName));
-    // The reference wire contract of every backend deployable that hosts
-    // contexts (a frontend inherits its backend's modules but serves no api).
-    if (contexts.length > 0 && d.gathers === undefined && descriptorFor(d.platform).needsDb) {
-      out.set(openApiPath(serviceSlug(d.name)), renderOpenApi(sys, d, contexts));
-    }
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);
     emitDeployable(sys, d, contexts, out, {
       emitTrace: options.emitTrace,
@@ -461,9 +457,6 @@ function emitSystem(
   // Bundled dev Keycloak realm import (D-AUTH-OIDC §4.2) — loaded by the
   // compose `keycloak` service's `--import-realm` on first boot.
   if (bundlesKeycloak(sys)) out.set("keycloak/realm.json", renderKeycloakRealm(sys));
-  // Wire-spec artifact — diffable record of every aggregate / part /
-  // value object's canonical wire shape.  See `wire-spec.ts`.
-  out.set(ARTIFACT_PATHS.wireSpec, renderWireSpec(sys));
   // Source-language message catalog — every user-visible string extracted
   // from the system's UIs, keyed by content hash (D-I18N-KEY): what
   // translators and `ddd i18n` work from.  See `i18n-catalog.ts`.
@@ -695,19 +688,13 @@ function emitDeployable(
   // `d.platform` — they're version-independent.  (Before multiple node
   // versions existed, family→default coincided with the only version.)
   const platform = platformFor(d.platformRef as Platform);
-  // D-REALIZATION-AXES: resolve the deployable's `application:`
-  // (→ style) and `directoryLayout:` (→ layout) selections to concrete
-  // adapters HERE — the system layer is the one allowed to import
-  // `resolve-adapters` (generators must not reach into `src/platform/`).
-  // The resolved adapters thread down through `emitProject` into each
+  // Resolve the backend's style adapter HERE — the system layer is the one
+  // allowed to import `resolve-adapters` (generators must not reach into
+  // `src/platform/`).  It threads down through `emitProject` into each
   // backend's `EmitCtx`.  Backends only (`hasAdapters`); frontends carry
-  // no axes, so both stay undefined.  The style is the backend's single
-  // fixed emission style (no user knob) — `resolveStyle(_, null)` picks
-  // the default; `directoryLayout` is the one user-selectable layout axis.
+  // none.  The style is the backend's single fixed emission style (no user
+  // knob) — `resolveStyle(_, null)` picks the default.
   const resolvedStyle = hasAdapters(d.platform) ? resolveStyle(d.platform, null) : undefined;
-  const resolvedLayout = hasAdapters(d.platform)
-    ? resolveLayout(d.platform, d.directoryLayout)
-    : undefined;
   const files = platform.emitProject({
     contexts,
     deployable: d,
@@ -717,7 +704,6 @@ function emitDeployable(
     topLevelComponents: options.topLevelComponents,
     frontendContract: options.frontendContract,
     styleAdapter: resolvedStyle,
-    layoutAdapter: resolvedLayout,
     // Scoped so paths the platform records land pre-prefixed with `sub`,
     // matching the final written path exactly (see the loop below).
     sourcemap: options.sourcemap?.scope(sub),

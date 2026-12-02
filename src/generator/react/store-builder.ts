@@ -37,7 +37,7 @@ import { storeStorageKey } from "../../util/system-namespace.js";
 import { storeFieldInitJs } from "../_frontend/store-field-init.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import { defaultInitForJs, storeHookName } from "../_walker/js-target-helpers.js";
-import type { StateRef, WalkerTarget } from "../_walker/target.js";
+import type { LiveWalkerTarget, StateRef } from "../_walker/target.js";
 import { emitStmt, type WalkContext } from "../_walker/walker-core.js";
 import { emptyWalkerModel } from "../_walker/walker-model.js";
 import { tsxTarget } from "./walker/tsx-target.js";
@@ -99,7 +99,7 @@ function initIsTypeZero(field: StateFieldIR): boolean {
  *  `s.lines` (the `set` callback's draft).  Everything else throws — a store
  *  action body is restricted (state writes + store-action calls + lets), so
  *  the markup / api / match seams are unreachable. */
-function zustandTarget(): WalkerTarget {
+function zustandTarget(): LiveWalkerTarget {
   // Spread the real TSX target and override ONLY the state seam, so the store
   // action body lowers byte-for-byte like a page action everywhere else (lets,
   // store-action calls, expressions) and diverges solely at the write.

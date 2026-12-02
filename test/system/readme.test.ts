@@ -324,7 +324,7 @@ describe("README.md — it is derived, not a static blob", () => {
   it("only lists the derived artifacts this model actually produced", async () => {
     const md = await readme(BACKEND_ONLY);
     expect(md).toContain("## `docs/` and `contracts/`");
-    expect(md).toContain("the wire spec");
+    expect(md).toContain("the OpenAPI document");
     // No requirement / solution / testCase in this model, so no traceability
     // artifact is emitted — and the README must not advertise one.
     const files = await generateSystemFiles(BACKEND_ONLY);

@@ -82,23 +82,15 @@ export function lowerDeployable(d: Deployable): DeployableIR {
   const contextNames = (d.contextRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
   const dataSourceNames = (d.dataSourceRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
   const channelSourceNames = (d.channelRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
-  // D-REALIZATION-AXES: normalize the three realization axes.  Backends fill
-  // every axis with a concrete value (an absent knob → the platform default);
-  // frontends carry none — `defaultsFor` is undefined for
-  // them, the validator rejects any axis written on a frontend.  Each sources
-  // its default from the live adapter menu (`adapterDefaults`).
-  // `application`↔adapter `style`, `directoryLayout`↔`layout`.
+  // D-REALIZATION-AXES: normalize the `persistence:` axis.  Backends get a
+  // concrete value (an absent knob → the platform default from the live
+  // adapter menu); frontends carry none — `defaultsFor` is undefined for
+  // them, and the validator rejects the clause written on a frontend.
   const adapterDefaults = defaultsFor(platform);
-  const axes =
+  const persistence =
     adapterDefaults !== undefined
-      ? {
-          persistence: d.persistence ?? adapterDefaults.persistence.state,
-          directoryLayout: d.directoryLayout ?? adapterDefaults.layout,
-        }
-      : {
-          persistence: undefined,
-          directoryLayout: undefined,
-        };
+      ? (d.persistence ?? adapterDefaults.persistence.state)
+      : undefined;
   return {
     name: d.name,
     platform,
@@ -110,8 +102,7 @@ export function lowerDeployable(d: Deployable): DeployableIR {
     targetName: d.targets?.ref?.name,
     auth,
     design,
-    persistence: axes.persistence,
-    directoryLayout: axes.directoryLayout,
+    persistence,
     uiName,
     uiFramework,
     hostedUiNames,

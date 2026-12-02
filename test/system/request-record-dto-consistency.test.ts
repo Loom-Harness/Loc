@@ -1,7 +1,7 @@
 // The declared command records and the backend request DTOs describe the same
 // request, from two sources.
 //
-// `contracts/wire-spec.json` and `ddd diff` read a request's contract off its
+// The reference OpenAPI document and `ddd diff` read a request's contract off its
 // declared `command` record (`Create<Agg>Command`, `<Op><Agg>Command`).  Every
 // backend's request-DTO / request-schema emitter reads the IR inputs
 // instead: a state-based aggregate's canonical create takes
@@ -77,8 +77,8 @@ describe("command records agree with the request DTOs (corpus census)", () => {
               ctx.payloads.find((p) => p.kind === "command" && p.name === name);
             const compare = (name: string, dto: readonly Input[]) => {
               const rec = record(name);
-              // A served request with no record at all is the wire-spec request
-              // census's to report; this one compares the records that exist.
+              // A served request with no record at all is not this test's to report;
+              // it compares the records that exist.
               if (!rec) return;
               compared++;
               const want = dtoInputs(dto);

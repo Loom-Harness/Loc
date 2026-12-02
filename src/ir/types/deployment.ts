@@ -230,19 +230,14 @@ export interface DeployableIR extends Sourced {
    *  (`resolvePackDir(design, designBaseDir)`).  Absent for built-in packs
    *  and for a model with no file location (an in-memory source). */
   designBaseDir?: string;
-  /** Realization axes (D-REALIZATION-AXES).  Each decomposes the
-   *  platform bundle into one orthogonal concern.  All optional in the
-   *  type but **always concrete on backend deployables post-lowering**
-   *  (normalized to the platform's default, mirroring how `design` is
-   *  resolved via `BUILTIN_PACK_LATEST`); left `undefined` on frontend
-   *  (`react`/`static`) deployables, which carry no domain realization.
-   *
-   *  `directoryLayout` maps onto the D-ADAPTER-HOME adapter kind `layout`;
-   *  `persistence` onto the `persistence` adapter.  Both carry real
-   *  per-backend choice.  There is no application/style axis: each backend
-   *  has one fixed emission style, resolved internally by `resolveStyle`. */
+  /** The `persistence:` realization axis (D-REALIZATION-AXES), mapped onto
+   *  the D-ADAPTER-HOME `persistence` adapter.  Optional in the type but
+   *  **always concrete on backend deployables post-lowering** (normalized to
+   *  the platform's default, mirroring how `design` is resolved via
+   *  `BUILTIN_PACK_LATEST`); left `undefined` on frontend deployables, which
+   *  carry no domain realization.  Each backend has one fixed emission style
+   *  and one directory layout; neither is an axis. */
   persistence?: string;
-  directoryLayout?: string;
   /** Per-deployable auth opt-in.  Populated when the source declares
    *  `auth: required` or `auth: ui` on the deployable.  Backends with
    *  `auth.required === true` emit JWT-decode middleware + a verifier

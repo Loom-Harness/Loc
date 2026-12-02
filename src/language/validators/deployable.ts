@@ -37,7 +37,6 @@ import {
   platformServesApi,
   type RealizationAxis,
   realizationAxisMenu,
-  resolveStyleLayoutCompat,
 } from "./data/platform-rules.js";
 import { checkGatewayDeployable, isGatewayPlatform } from "./gateway.js";
 
@@ -353,62 +352,31 @@ function resolveAxisFamily(platform: string): Platform {
   return (parseBuiltinPlatformRef(platform)?.family ?? platform) as Platform;
 }
 
-/** D-REALIZATION-AXES gating.  Ships **R1** (out-of-menu, incl. reserved
- *  stubs) and **R3** (application style ↔ directoryLayout compatibility).
- *  R2/R7 still have no reachable trigger and are deferred (see
- *  `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/platform-realization-axes.md` §7). */
+/** D-REALIZATION-AXES gating (**R1**): the `persistence:` value must be in
+ *  the platform's menu of real adapters. */
 export function checkDeployableRealizationAxes(d: Deployable, accept: ValidationAcceptor): void {
   if (d.platform == null) return;
   const family = resolveAxisFamily(d.platform);
-  const axes: { name: RealizationAxis; value: string | undefined }[] = [
-    { name: "persistence", value: d.persistence },
-    { name: "directoryLayout", value: d.directoryLayout },
-  ];
-
-  // R1 — every set axis value must be in its platform menu.
-  for (const { name, value } of axes) {
-    if (value == null) continue;
-    const menu = realizationAxisMenu(family, name);
-    if (menu.includes(value)) continue;
-    const reason = isReservedStub(family, name, value)
-      ? `is reserved on platform '${family}' but not yet implemented`
-      : `is not available on platform '${family}'`;
-    const avail = menu.length
-      ? `Available: ${menu.map((v) => `'${v}'`).join(", ")}.`
-      : `Platform '${family}' exposes no '${name}:' choices (realization axes apply to backend deployables).`;
-    accept(
-      "error",
-      diagMessage("loom.platform-knob-out-of-menu", { name, value, dName: d.name, reason, avail }),
-      {
-        node: d,
-        property: name,
-        code: "loom.platform-knob-out-of-menu",
-      },
-    );
-  }
-
-  // R3 — the backend's fixed emission STYLE must support the resolved
-  // directoryLayout (StyleAdapter.supportedLayouts).  Uses the platform's
-  // default style + the effective layout (explicit knob or platform default);
-  // only fires for a REAL layout — an unknown value already errored under R1.
-  // Reachable via elixir (`layered`, byFeature-only) + `directoryLayout: byLayer`.
-  const styleLayout = resolveStyleLayoutCompat(family, d.directoryLayout ?? undefined);
-  if (styleLayout && !styleLayout.ok) {
-    accept(
-      "error",
-      diagMessage("loom.platform-knob-style-layout-mismatch", {
-        layout: styleLayout.layout,
-        name: d.name,
-        style: styleLayout.style,
-        supported: styleLayout.supported.map((v) => `'${v}'`).join(", "),
-      }),
-      {
-        node: d,
-        property: "directoryLayout",
-        code: "loom.platform-knob-style-layout-mismatch",
-      },
-    );
-  }
+  const name: RealizationAxis = "persistence";
+  const value = d.persistence;
+  if (value == null) return;
+  const menu = realizationAxisMenu(family, name);
+  if (menu.includes(value)) return;
+  const reason = isReservedStub(family, name, value)
+    ? `is reserved on platform '${family}' but not yet implemented`
+    : `is not available on platform '${family}'`;
+  const avail = menu.length
+    ? `Available: ${menu.map((v) => `'${v}'`).join(", ")}.`
+    : `Platform '${family}' exposes no '${name}:' choices (realization axes apply to backend deployables).`;
+  accept(
+    "error",
+    diagMessage("loom.platform-knob-out-of-menu", { name, value, dName: d.name, reason, avail }),
+    {
+      node: d,
+      property: name,
+      code: "loom.platform-knob-out-of-menu",
+    },
+  );
 }
 
 /** Rule 14 — design-pack format must match the deployable's

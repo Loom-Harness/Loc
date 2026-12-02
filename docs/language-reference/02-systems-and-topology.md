@@ -2,7 +2,7 @@
 
 The outermost shells: a `system` groups `subdomain`s and `context`s (the pure domain) and then describes how to *ship* that domain as one or more `deployable`s — each pinned to a backend or frontend platform, bound to its contexts and data sources, and composed into a single `docker compose` stack. Reach for this chapter when you're deciding what runs where, on which stack, behind which UI, and how the pieces wire together.
 
-> **Grammar:** `System`, `SystemMember`, `Subdomain`, `BoundedContext`, `Deployable`, `UiSugarBinding` / `UiComposeBinding`, `Platform`, `Framework`, `DesignPack`, `ThemeBlock`, `I18nBlock`, `TenancyDecl` · **Validators:** `checkDeployable` / `checkDeployablePlatform` / `checkDeployableRealizationAxes` (`src/language/validators/deployable.ts`) — `loom.ui-binding-unmountable-platform`, `loom.ui-framework-unhostable`, `loom.<framework>-deployable-missing-ui`, `loom.platform-knob-out-of-menu`, `loom.platform-knob-style-layout-mismatch`; `loom.top-level-domain-needs-single-system`, `loom.duplicate-theme-block` (`composition.ts`); `checkTheme` + `loom.a11y-theme-contrast` (`ui.ts`, `a11y.ts`); `checkI18nBlock` — `loom.i18n-source-invalid`, `loom.i18n-duplicate` (`ui.ts`, `ddd-validator.ts`); `loom.duplicate-host-port`, `loom.duplicate-service-slug`, `loom.channelsource-unbound`, `loom.deployable-channel-unrelated`, `loom.file-field-needs-object-storage` (`src/ir/validate/checks/system-checks.ts`); `loom.tenancy-*` (`tenancy.ts`) · **Docs:** [`../architecture.md`](../architecture.md), [`../platforms.md`](../platforms.md), [`../design-packs.md`](../design-packs.md), [`../tenancy.md`](../tenancy.md), [`../channels.md`](../channels.md)
+> **Grammar:** `System`, `SystemMember`, `Subdomain`, `BoundedContext`, `Deployable`, `UiSugarBinding` / `UiComposeBinding`, `Platform`, `Framework`, `DesignPack`, `ThemeBlock`, `I18nBlock`, `TenancyDecl` · **Validators:** `checkDeployable` / `checkDeployablePlatform` / `checkDeployableRealizationAxes` (`src/language/validators/deployable.ts`) — `loom.ui-binding-unmountable-platform`, `loom.ui-framework-unhostable`, `loom.<framework>-deployable-missing-ui`, `loom.platform-knob-out-of-menu`; `loom.top-level-domain-needs-single-system`, `loom.duplicate-theme-block` (`composition.ts`); `checkTheme` + `loom.a11y-theme-contrast` (`ui.ts`, `a11y.ts`); `checkI18nBlock` — `loom.i18n-source-invalid`, `loom.i18n-duplicate` (`ui.ts`, `ddd-validator.ts`); `loom.duplicate-host-port`, `loom.duplicate-service-slug`, `loom.channelsource-unbound`, `loom.deployable-channel-unrelated`, `loom.file-field-needs-object-storage` (`src/ir/validate/checks/system-checks.ts`); `loom.tenancy-*` (`tenancy.ts`) · **Docs:** [`../architecture.md`](../architecture.md), [`../platforms.md`](../platforms.md), [`../design-packs.md`](../design-packs.md), [`../tenancy.md`](../tenancy.md), [`../channels.md`](../channels.md)
 
 Everything below was generated from one scratch system (`system Shop` — one `Orders` context served by five backend deployables, one per platform, plus a React, a Feliz and a Flutter frontend) via `node bin/cli.js generate system shop.ddd -o out`. The compose stanzas and directory trees are excerpted verbatim from that run.
 
@@ -53,9 +53,46 @@ subdomain Sales {
 }
 ```
 
-The split matters for the deployment layer: deployables reference **contexts** (`contexts: [Orders]`), and an `api … from Sales` derives its contract from a **subdomain**. A `context` name must be unique across the whole project; cross-context aggregate references must spell out `X id` (a bare type ref only resolves within the same context).
+The split matters for the deployment layer: deployables reference **contexts** (`contexts: [Orders]`), and an `api … from Sales` derives its contract from a **subdomain**. A `context` name must be unique across the whole project; cross-context aggregate references must spell out `X id` (a bare type ref only resolves within the same context), and a declaration of another context is named with its context ([Foreign names](#foreign-names)).
 
 No generated tab on its own — the domain inside a context is the subject of [Aggregates & domain model](03-domain-modeling.md). What this chapter shows is how that context is *shipped*.
+
+### Foreign names
+
+Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). At system level, outside every context (`tenancy by … of X`, a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
+
+```ddd
+subdomain Sales {
+  context Customers {
+    aggregate Customer with crudish { name: string }
+    event CustomerJoined { customer: Customer id }
+  }
+  context Orders {
+    aggregate Order with crudish { customer: Customers.Customer id  total: int }
+    projection OrdersWithName {
+      total: int
+      name: string
+      from Order as o
+      join Customers.Customer as c on o.customer
+      select total = o.total, name = c.name
+    }
+    workflow welcome { on(e: Customers.CustomerJoined) { } }
+  }
+}
+```
+
+The qualifier is spelling only: the generated code is the same as for the declaration's own context.
+
+```ts
+// node — d/domain/order.ts
+  private _customer: Ids.CustomerId;
+```
+
+Writing `customer: Customer id` inside `Orders` is refused:
+
+```
+error loom.foreign-name-unqualified: 'Customer' is declared in context 'Customers', not in 'Orders'. Name it 'Customers.Customer'.
+```
 
 ## `deployable`
 
@@ -523,34 +560,31 @@ A `STRING` value points at a **custom pack** — a directory with a `pack.json`,
 
 ## Realization axes
 
-`platform:` can carry an optional `{ … }` block that decomposes the platform bundle into **two orthogonal realization axes** — finer control over *how* a backend realizes its layers, without changing the platform:
+`platform:` can carry an optional `{ … }` block holding **one realization axis**, `persistence:` — which data layer a backend renders, without changing the platform:
 
 ```ddd
 deployable apiDotnet {
   platform: dotnet {
-    persistence: dapper          // data layer
-    directoryLayout: byFeature   // on-disk shape
+    persistence: dapper   // data layer
   }
   contexts: [Orders]
   // …
 }
 ```
 
-The two axes: `persistence`, `directoryLayout`. The bare `platform: dotnet` form is unchanged — the block is additive and every axis is optional, defaulting to the platform's primary value. Axis *values* are validated against a per-platform menu (`src/platform/adapter-metadata.ts`, read by `src/language/validators/data/platform-rules.ts`), not the grammar:
+The bare `platform: dotnet` form is unchanged — the block is optional, and an absent `persistence:` takes the platform's default. Its *value* is validated against a per-platform menu (`src/platform/adapter-metadata.ts`, read by `src/language/validators/data/platform-rules.ts`), not the grammar. Every backend has one emission style and one directory layout; neither is selectable:
 
-| Backend | `persistence:` | `directoryLayout:` (default) |
+| Backend | `persistence:` | Directory layout |
 |---|---|---|
-| `node` | `drizzle` (default), `mikroorm` | `byLayer` (default), `byFeature` |
-| `dotnet` | `efcore` (default), `dapper` | `byLayer` (default), `byFeature` |
-| `java` | `jpa` | `byLayer`, `byFeature` (default) |
-| `elixir` | `ecto` | `byFeature` |
-| `python` | no adapter menu — any axis is rejected | — |
+| `node` | `drizzle` (default), `mikroorm` | by layer — `domain/`, `db/`, `http/` |
+| `dotnet` | `efcore` (default), `dapper` | by layer — `Domain/`, `Application/`, `Infrastructure/`, `Api/` |
+| `java` | `jpa` | by feature — `features/<plural>/` |
+| `elixir` | `ecto` | by Phoenix context — `lib/<app>/<context>/` |
+| `python` | no adapter menu — the clause is rejected | by layer — `app/domain/`, `app/db/`, `app/http/` |
 
-An out-of-menu value is `loom.platform-knob-out-of-menu` (`'persistence: efcore' on deployable 'apiNode' is not available on platform 'node'. Available: 'drizzle', 'mikroorm'.`); a layout the backend's emission style can't produce is `loom.platform-knob-style-layout-mismatch`. Frontends carry **no** axes — `platform: web { persistence: drizzle }` is rejected with the same out-of-menu code (`Platform 'web' exposes no 'persistence:'`).
+An out-of-menu value is `loom.platform-knob-out-of-menu` (`'persistence: efcore' on deployable 'apiNode' is not available on platform 'node'. Available: 'drizzle', 'mikroorm'.`). Frontends carry **no** axis — `platform: web { persistence: drizzle }` is rejected with the same out-of-menu code (`Platform 'web' exposes no 'persistence:'`). Any other clause in the block — `directoryLayout:`, `application:`, `foundation:`, `transport:`, `runtime:` — does not parse (`Expecting token of type '}' but found 'directoryLayout'`).
 
-Only these two axes offer real per-backend choice. The former `foundation:` / `application:` / `transport:` / `runtime:` clauses were removed as inert (one fixed emission style per backend — `cqrs` on dotnet, `layered` elsewhere — is kept internally, not user-selectable); writing any of them no longer parses (`Expecting token of type '}' but found 'application'`). `platform: elixir` emits plain Ecto/Phoenix (the Ash foundation was removed).
-
-No generated tab here — the axes select *which* emitter subtree runs (e.g. `byFeature` vs `byLayer` reorganises the directory tree shown under [`deployable`](#deployable)); the divergence is structural across whole projects, not a single excerptable line.
+No generated tab here — `persistence:` selects *which* emitter subtree renders the data layer; the divergence is structural across whole projects, not a single excerptable line.
 
 ## `theme`
 

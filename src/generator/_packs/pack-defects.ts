@@ -23,10 +23,22 @@
 // ---------------------------------------------------------------------------
 
 import Handlebars from "handlebars";
-import type { PackFormat } from "../../util/builtin-formats.js";
+import {
+  type BuiltinPackFamily,
+  PACK_FAMILY_FACTS,
+  type PackFormat,
+} from "../../util/builtin-formats.js";
 import type { PackDefect } from "../../util/design-pack-defects.js";
+import { POST_FREEZE_PRIMITIVES } from "../../util/post-freeze-constructs.js";
 import type { PackManifest } from "./loader.js";
 import { flattenRequired, REQUIRED_PRIMITIVES } from "./required-primitives.js";
+
+/** True for a built-in design-pack family the freeze holds. */
+function isBuiltinFrozenPack(name: unknown): boolean {
+  return typeof name === "string" && Object.hasOwn(PACK_FAMILY_FACTS, name)
+    ? PACK_FAMILY_FACTS[name as BuiltinPackFamily].frozen
+    : false;
+}
 
 export {
   type DesignPackInspector,
@@ -228,7 +240,12 @@ export function manifestDefects(
   }
   const available = new Set([...Object.keys(manifest.emits), ...Object.keys(sharedSources)]);
   if (options.validateRequired ?? true) {
-    const missing = flattenRequired(REQUIRED_PRIMITIVES[format]).filter((n) => !available.has(n));
+    // A frozen pack is not asked for the primitives added after the freeze:
+    // phase ⑦ refuses them on it (`src/util/post-freeze-constructs.ts`).
+    const frozen = isBuiltinFrozenPack(manifest.name);
+    const missing = flattenRequired(REQUIRED_PRIMITIVES[format]).filter(
+      (n) => !available.has(n) && !(frozen && POST_FREEZE_PRIMITIVES.includes(n)),
+    );
     if (missing.length > 0) {
       out.push({
         kind: "required-missing",

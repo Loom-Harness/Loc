@@ -1,6 +1,4 @@
 import type { PlatformAdapterDefaults, PlatformAdapters } from "../generator/_adapters/index.js";
-import { byFeatureLayoutAdapter } from "../generator/java/adapters/by-feature-layout.js";
-import { byLayerLayoutAdapter } from "../generator/java/adapters/by-layer-layout.js";
 import { jpaPersistenceAdapter } from "../generator/java/adapters/jpa-persistence.js";
 import { layeredStyleAdapter } from "../generator/java/adapters/layered-style.js";
 import { generateJavaForContexts } from "../generator/java/index.js";
@@ -62,14 +60,13 @@ const javaPlatform: PlatformSurface = {
     migrations,
     emitTrace,
     styleAdapter,
-    layoutAdapter,
     sourcemap,
     frontendContract,
   }): Map<string, string> {
     return generateJavaForContexts(
       contexts,
       deployable.name,
-      { deployable, sys, migrations, styleAdapter, layoutAdapter, frontendContract },
+      { deployable, sys, migrations, styleAdapter, frontendContract },
       { emitTrace, sourcemap },
     );
   },
@@ -114,7 +111,7 @@ const javaPlatform: PlatformSurface = {
     };
   },
   // java — JPA persistence; `layered` is the Spring style (controller →
-  // service → repository); byLayer / byFeature layout.
+  // service → repository).
   adapters(): PlatformAdapters {
     const menu: PlatformAdapters = {
       persistence: {
@@ -122,10 +119,6 @@ const javaPlatform: PlatformSurface = {
       },
       styles: {
         layered: layeredStyleAdapter,
-      },
-      layouts: {
-        byLayer: byLayerLayoutAdapter,
-        byFeature: byFeatureLayoutAdapter,
       },
     };
     return menu;
@@ -136,9 +129,6 @@ const javaPlatform: PlatformSurface = {
       // `["state","eventLog"]` and emits the fold/append repository).
       persistence: { state: "jpa", eventLog: "jpa" },
       style: "layered",
-      // Package-by-feature is the idiomatic Spring arrangement
-      // (java-backend.md adapter menu).
-      layout: "byFeature",
     };
   },
   // M26: `--sourcemap`-gated `java` launch config, pointing the editor's

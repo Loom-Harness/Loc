@@ -34,12 +34,13 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
-  // find, a policy rule's `when` (absent = every caller), a channel's key, a
+  // find, a policy rule's `when` (absent = every caller) and `where` (absent = the
+  // whole level), a row rule's `crossTenant` mark (absent = a share), a channel's key, a
   // union payload's variants, a monomorphized payload's carrier, a domain
   // service op's return, a retrieval's criterion, the shared `Bypassing`
   // stance, `readsDefaultDenied`, and the enrichment-derived maps and sibling
   // pools (absent on a loose, single-context lowering).
-  "context.ts": 17,
+  "context.ts": 20,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -47,7 +48,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // the subdomain's `migrationsOwner` (absent for a frontend-only subdomain),
   // and a gateway's `gathers` / `apps` (absent on every other deployable, and
   // `apps` on a gateway that lists none).
-  "deployment.ts": 22,
+  "deployment.ts": 21,
 
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read).

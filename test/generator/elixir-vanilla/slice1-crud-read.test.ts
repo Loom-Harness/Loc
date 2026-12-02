@@ -12,7 +12,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 //   - Per-aggregate controller with GET /<aggs> + GET /<aggs>/:id
 //   - Router with routes spliced into /api scope
 //
-// The vanilla wire-spec / OpenAPI parity assertions live in a sibling
+// The vanilla OpenAPI parity assertions live in a sibling
 // test (slice1-wire-parity.test.ts) once the openapi-emit reuse path
 // lands; Slice 1 here pins the file structure only.
 // ---------------------------------------------------------------------------

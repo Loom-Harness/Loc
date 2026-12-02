@@ -432,6 +432,22 @@ export interface BoundedContextIR extends Sourced {
    *  (D-SHARING).  Consumed by the share-aggregate's lifecycle gate
    *  (`shareGateOf`).  Empty when the context declares none. */
   policyShareGates: PolicyShareGateIR[];
+  /** Per-aggregate WRITE gates declared by `policy { write X requires <expr> }`
+   *  in this context — who may write the aggregate at all, the write twin of
+   *  {@link policyReadGates}.  Empty when the context declares none. */
+  policyWriteGates: PolicyWriteGateIR[];
+}
+
+/** One `write <Aggregate> requires <expr>` rule lowered from a `policy {}`
+ *  block.  Lowered in the bare context scope like {@link PolicyReadGateIR}:
+ *  it runs before the load, so it may read `currentUser` and constants only. */
+export interface PolicyWriteGateIR extends Sourced {
+  /** The aggregate the gate applies to (by name, in this context). */
+  aggregate: string;
+  /** The gate, evaluated before the load; failure → 403. */
+  gate: ExprIR;
+  /** Source span text for diagnostics (`write DeadLetter requires …`). */
+  source: string;
 }
 
 /** One `allow share on <Aggregate> [when <expr>]` rule lowered from a
@@ -475,6 +491,9 @@ export interface PolicyReadLevelIR extends CallerConditioned {
   aggregate: string;
   /** The read level. */
   level: PolicyLevel;
+  /** `allow <level> on X as x … where P` — the row predicate over `this` that
+   *  narrows the level to the rows it admits.  Absent on a plain level rule. */
+  where?: ExprIR;
   /** Source span text for diagnostics (`allow own on Note when …`). */
   source: string;
 }
@@ -487,6 +506,8 @@ export interface PolicyWriteLevelIR extends CallerConditioned {
   aggregate: string;
   /** The write level. */
   level: PolicyLevel;
+  /** The narrowing row predicate over `this`; see {@link PolicyReadLevelIR.where}. */
+  where?: ExprIR;
   /** Source span text for diagnostics (`allow write local on Invoice`). */
   source: string;
 }
@@ -501,6 +522,10 @@ export interface PolicyRowRuleIR {
   aggregate: string;
   /** Which scope the rule widens. */
   access: "read" | "write";
+  /** `allow crossTenant … on X as x where …` — the rule reaches rows outside
+   *  the tenant floor, through the caller's level (a CrossTenantRules term of
+   *  the row-scope law).  Absent on a share rule. */
+  crossTenant?: true;
   /** The `as <row>` binding, kept for diagnostics.  The predicate names the
    *  row as `this`: lowering resolves the binding to the filtered row. */
   binding: string;

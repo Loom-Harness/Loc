@@ -12,31 +12,9 @@
 import type { AggregateIR, OperationIR } from "../../ir/types/loom-ir.js";
 import type { EmitCtx, EmittedArtifact, Lines } from "./types.js";
 
-/** Coarse layout-shape constraints a style requires.  Validator pairs
- *  this with the resolved `LayoutAdapter.name` to reject combinations
- *  the style can't fit (e.g. `cqrs` without a per-feature folder). */
-export type LayoutShape = "byLayer" | "byFeature";
-
 export interface StyleAdapter {
   /** Registry key — `style: <name>` resolves to this entry. */
   readonly name: string;
-  /** Layouts this style supports.  LIVE, but reached indirectly — a grep
-   *  for `.supportedLayouts` finds no read in `src/`, because the value
-   *  travels through the D-ADAPTER-HOME mirror rather than being read off
-   *  this object:
-   *
-   *    this declaration
-   *      → `adapter-metadata-consistency.test.ts` pins it against …
-   *      → `styleSupportedLayouts` in `platform/adapter-metadata.ts` (the
-   *        client-safe pure-data mirror the validator may import) …
-   *      → `resolveStyleLayoutCompat` (validators/data/platform-rules.ts)
-   *      → the deployable R3 check → `loom.platform-knob-style-layout-mismatch`.
-   *
-   *  Changing a value here fails the consistency test until the mirror
-   *  follows, and then changes what the validator rejects.  (This is the one
-   *  live capability declaration on an adapter surface — see
-   *  persistence-surface.ts for why the others do not exist.) */
-  readonly supportedLayouts: readonly LayoutShape[];
   /** HTTP / message-bus endpoint for an aggregate operation —
    *  controller / route entry that hands off to a handler or service.
    *
@@ -72,4 +50,4 @@ export interface StyleAdapter {
 }
 
 /** Capability subset a stub still answers at registration time. */
-export type StyleCapabilities = Pick<StyleAdapter, "name" | "supportedLayouts">;
+export type StyleCapabilities = Pick<StyleAdapter, "name">;

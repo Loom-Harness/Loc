@@ -71,7 +71,7 @@ describe("buildExportReadme", () => {
     "api/package.json",
     "api/src/index.ts",
     "webApp/package.json",
-    "contracts/wire-spec.json",
+    "contracts/api.openapi.json",
   ];
 
   it("leads with the project name and the one command that runs it", () => {

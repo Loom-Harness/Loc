@@ -47,7 +47,7 @@ system VoXCtx {
   }
   subdomain S2 {
     context Consumer {
-      aggregate Away with crudish { spot: Code  g: Grade }
+      aggregate Away with crudish { spot: Owner.Code  g: Owner.Grade }
       repository RA for Away { }
     }
   }
@@ -136,15 +136,15 @@ system EnumXCtx {
   subdomain S2 {
     context Consumer {
       aggregate Away with crudish {
-        g: Grade
+        g: Owner.Grade
         title: string
         invariant title.length > 2
         test "neg" { expect(Away.create(g: A, title: "x")).toThrow() }
         test "pos" { let a = Away.create(g: Grade.B, title: "abc")  expect(a.g).toBe(B) }
       }
       repository RA for Away { }
-      criterion AwaysByGrade(k: Grade) of Away = this.g == k
-      queryHandler ListAwaysByGrade(k: Grade): Away[] {
+      criterion AwaysByGrade(k: Owner.Grade) of Away = this.g == k
+      queryHandler ListAwaysByGrade(k: Owner.Grade): Away[] {
         let r = RA.all(AwaysByGrade(k))
         return r
       }

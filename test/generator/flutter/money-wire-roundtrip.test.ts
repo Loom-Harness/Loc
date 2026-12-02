@@ -3,7 +3,7 @@
 //
 // `money` rides the wire as a decimal STRING at `MONEY_WIRE_SCALE` fractional
 // digits — `repository-wire-builder.ts` formats it with `.toFixed(4)`, the
-// emitted `wire-spec.json` declares `{"type":"string","format":"decimal"}`, and
+// reference OpenAPI document declares `{"type":"string","format":"decimal"}`, and
 // every backend's request schema validates it as `z.string()` over
 // `^-?\d+(\.\d+)?$` (`money-scale.ts`, RS-12).  Feliz agrees
 // (`Decode.decimal`/`Encode.decimal`, an F# `decimal`), and the four JS
