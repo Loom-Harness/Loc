@@ -99,13 +99,7 @@ function fixtureFor(c: Case): string {
       )
       .replace(/ {2}deployable webApp \{[\s\S]*?\n {2}\}\n/, "");
   }
-  const src = applyFrontend(FIXTURE, c.framework);
-  return c.pack
-    ? src.replace(
-        "    ui: WebApp { C: api }\n",
-        `    ui: WebApp { C: api }\n    design: ${c.pack}\n`,
-      )
-    : src;
+  return applyFrontend(FIXTURE, c.framework, c.pack || undefined);
 }
 
 /** The F# module named `name` in `app` (up to the next top-level module). */

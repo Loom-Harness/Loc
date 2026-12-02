@@ -42,7 +42,7 @@ system R {
   resource a { for: A, kind: state, use: primary }
   resource b { for: B, kind: state, use: primary }
   deployable api { platform: node, contexts: [A, B], dataSources: [a, b], port: 3000 }
-  deployable web { platform: web${rest}, targets: api, ui: W, port: 3001 }
+  deployable web { platform: web design: mantine${rest}, targets: api, ui: W, port: 3001 }
 }
 `;
 };

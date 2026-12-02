@@ -79,7 +79,7 @@ const MINIMAL: Case = {
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
-      deployable web { platform: web, targets: api, ui: WebApp, port: 3004 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
@@ -146,7 +146,7 @@ const SCAFFOLD: Case = {
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
-      deployable web { platform: web, targets: api, ui: WebApp, port: 3004 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
@@ -338,6 +338,7 @@ const SHOWCASE: Case = {
       }
       deployable web {
         platform: web
+        design: angularMaterial
         targets: api
         ui: WebApp { Sales: api }
         port: 3004
@@ -435,6 +436,7 @@ const STORE: Case = {
       }
       deployable web {
         platform: web
+        design: angularMaterial
         targets: api
         ui: WebApp { Sales: api }
         port: 3004
@@ -473,7 +475,7 @@ const FILE: Case = {
       resource docsState { for: Docs, kind: state, use: primary }
       resource docsFiles { for: Docs, kind: objectStore, use: uploads }
       deployable api { platform: node, contexts: [Docs], dataSources: [docsState, docsFiles], serves: DocsApi, port: 3000 }
-      deployable web { platform: web, targets: api, ui: WebApp, port: 3004 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
@@ -538,6 +540,7 @@ const GRID: Case = {
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web {
         platform: web
+        design: angularMaterial
         targets: api
         ui: WebApp { Sales: api }
         port: 3004
@@ -597,6 +600,7 @@ const HISTORY: Case = {
       }
       deployable web {
         platform: web
+        design: angularMaterial
         targets: api
         ui: WebApp
         port: 3004
@@ -664,6 +668,7 @@ const OPTIONAL: Case = {
       }
       deployable web {
         platform: web
+        design: angularMaterial
         targets: api
         ui: WebApp { Tracking: api }
         port: 3004
@@ -720,6 +725,7 @@ const NESTED_VO: Case = {
       }
       deployable web {
         platform: web
+        design: angularMaterial
         targets: api
         ui: WebApp { Places: api }
         port: 3004
@@ -779,6 +785,7 @@ const NESTED_ARRAY: Case = {
       }
       deployable web {
         platform: web
+        design: angularMaterial
         targets: api
         ui: WebApp { Places: api }
         port: 3004
@@ -833,6 +840,7 @@ const I18N_TEXT: Case = {
       }
       deployable web {
         platform: web
+        design: angularMaterial
         targets: api
         ui: WebApp { Sales: api }
         port: 3004
@@ -877,7 +885,7 @@ const OPTIONAL_VO_ENUM_REF: Case = {
       storage primary { type: postgres }
       resource coverState { for: Cover, kind: state, use: primary }
       deployable api { platform: node, contexts: [Cover], dataSources: [coverState], serves: CoverApi, port: 3000 }
-      deployable web { platform: web, targets: api, ui: WebApp, port: 3004 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };

@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `
     subdomain S {
@@ -39,7 +40,7 @@ const spa = (framework: string): string => {
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable webApp { platform: ${selfHosted ? framework : "web"}, targets: api, ui: Web { Ops: api }, port: 3001 }
+    deployable webApp { platform: ${selfHosted ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web { Ops: api }, port: 3001 }
   }
 `;
 };
@@ -86,7 +87,7 @@ describe("a page's own static title still wins", () => {
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable webApp { platform: web, targets: api, ui: Web { Ops: api }, port: 3001 }
+    deployable webApp { platform: web design: mantine, targets: api, ui: Web { Ops: api }, port: 3001 }
   }
 `);
     const html = [...files].find(([p]) => p.endsWith("web_app/index.html"))![1];

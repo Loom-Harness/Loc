@@ -22,6 +22,7 @@ system C {
   ${opts.cache ? "resource catalogCache { for: Catalog, kind: cache, use: hot, ttl: 120 }" : ""}
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Catalog]
     dataSources: [catalogState${opts.cache ? ", catalogCache" : ""}]
     port: 4000

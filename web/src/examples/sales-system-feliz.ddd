@@ -164,6 +164,7 @@ system SalesSystem {
   // Feliz frontend — the only structural difference from the react twin.
   deployable webApp {
     platform: feliz
+    design: corporate
     targets: api
     ui: WebApp
     port: 3001

@@ -50,7 +50,7 @@ system TypedLits {
   deployable dotnetApi { platform: dotnet contexts: [Fulfilment] dataSources: [st] serves: A port: 8080 }
   deployable javaApi   { platform: java   contexts: [Fulfilment] dataSources: [st] serves: A port: 8082 }
   deployable pyApi     { platform: python contexts: [Fulfilment] dataSources: [st] serves: A port: 8083 }
-  deployable exApi     { platform: elixir contexts: [Fulfilment] dataSources: [st] serves: A port: 4000 }
+  deployable exApi     { platform: elixir design: coreComponents contexts: [Fulfilment] dataSources: [st] serves: A port: 4000 }
 }
 `;
 

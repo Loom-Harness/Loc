@@ -67,6 +67,7 @@ system Grouping {
   resource st { for: Shop, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     dataSources: [st]
     serves: ShopApi

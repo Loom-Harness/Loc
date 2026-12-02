@@ -131,6 +131,7 @@ const FIXTURE_DDD = `system VoRoundTrip {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

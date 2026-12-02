@@ -65,6 +65,7 @@ system Sales {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -130,6 +131,7 @@ describe("vanilla — key-lookup find functions on the repository module", () =>
         resource trackerState { for: Tracker, kind: state, use: primary }
         deployable api {
           platform: elixir
+          design: coreComponents
           contexts: [Tracker]
           dataSources: [trackerState]
           serves: TrackerApi

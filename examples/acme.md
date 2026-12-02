@@ -216,6 +216,7 @@ deployable catalogApi {
 
 deployable webApp {
     platform: web
+    design: mantine
     targets: api
     ui: WebApp { Catalog: api, Sales: api, CustomerMgmt: api }
     port: 3001

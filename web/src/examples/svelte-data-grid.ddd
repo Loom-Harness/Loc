@@ -82,6 +82,7 @@ system SGrid {
   // silently leaves the project on its default pack.
   deployable web {
     platform: web
+    design: shadcnSvelte
     targets: api
     ui: WebApp { Sales: api }
     port: 3005

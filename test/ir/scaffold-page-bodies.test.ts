@@ -110,6 +110,7 @@ const SCAFFOLD_AGGREGATE_DDD = `
     }
     deployable web {
       platform: web
+      design: mantine
       targets: api
       ui: App { Sales: api }
       port: 3001
@@ -140,6 +141,7 @@ const SCAFFOLD_WORKFLOW_DDD = `
     }
     deployable web {
       platform: web
+      design: mantine
       targets: api
       ui: App { Sales: api }
       port: 3001

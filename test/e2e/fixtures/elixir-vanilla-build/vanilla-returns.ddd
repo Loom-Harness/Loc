@@ -29,6 +29,7 @@ system Orders {
 
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Reservations]
     dataSources: [orderState]
     serves: OrdersApi

@@ -62,7 +62,7 @@ export function expandFixture(source, order) {
     const m = member(key);
     return whole
       .replace(`deployable ${name}`, `deployable ${serviceOf(key)}`)
-      .replace(/platform:\s*__PLATFORM__/, `platform: ${m.clause}`)
+      .replace(/platform:\s*__PLATFORM__/, `platform: ${m.clause === "elixir" ? "elixir design: coreComponents" : m.clause}`)
       .replace(/port:\s*\d+/, `port: ${m.port}`);
   });
   return dropE2eBlocks(source.replace(whole, copies.join("")));

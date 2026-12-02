@@ -36,6 +36,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string) => `
   system ClaimIntake {
@@ -72,7 +73,7 @@ const system = (platform: string) => `
     storage pg { type: postgres }
     resource claimsState { for: Claims, kind: state, use: pg }
     deployable d {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [Claims]
       dataSources: [claimsState]
       serves: ClaimsApi
@@ -239,7 +240,7 @@ const voFieldSystem = (platform: string) => `
     api A from S
     storage pg { type: postgres }
     resource st { for: S, kind: state, use: pg }
-    deployable d { platform: ${platform} contexts: [S] dataSources: [st] serves: A port: 4000 }
+    deployable d { platform: ${platformSource(platform)} contexts: [S] dataSources: [st] serves: A port: 4000 }
   }
 `;
 

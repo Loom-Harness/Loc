@@ -26,6 +26,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
 system Framework {
@@ -42,7 +43,7 @@ system Framework {
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Ops]
     dataSources: [opsState]
     serves: OpsApi

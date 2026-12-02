@@ -28,6 +28,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // --- the oracle: a 422 a booted backend returned -----------------------------
 
@@ -370,7 +371,7 @@ const system = (t: Target) => `
     deployable api { platform: node contexts: [Tracker] dataSources: [st] serves: WorkApi port: 3000 }
     deployable web {
       platform: ${t.platform}
-      ${t.design ? `design: ${t.design}` : ""}
+      ${t.design ? `design: ${t.design}` : designClauseFor(t.platform)}
       targets: api
       ui: Web { Work: api }
       port: 3005

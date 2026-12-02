@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system FieldOps {
@@ -38,7 +39,7 @@ system FieldOps {
   api OpsApi from Ops
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
-  deployable app { platform: ${platform}, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 4000 }
+  deployable app { platform: ${platformSource(platform)}, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 4000 }
 }
 `;
 

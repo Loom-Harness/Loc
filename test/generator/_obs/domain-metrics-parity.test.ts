@@ -12,6 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { Metrics } from "../../../src/generator/_obs/metrics.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 /** One canonical single-backend system per platform — an aggregate with a
  *  named operation (→ operation_invoked) and crudish create (→ aggregate_created)
@@ -33,7 +34,7 @@ system S {
   storage primary { type: postgres }
   resource ordersState { for: C, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [ordersState]
     serves: OrdersApi

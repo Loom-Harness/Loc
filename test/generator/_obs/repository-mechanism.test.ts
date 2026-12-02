@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // S5 of the domain-seam log-parity drain (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/domain-seam-log-parity.md):
@@ -35,7 +36,7 @@ system S {
   storage primary { type: postgres }
   resource ordersState { for: C, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [ordersState]
     serves: OrdersApi

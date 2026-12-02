@@ -39,7 +39,7 @@ const SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
-    deployable web { platform: web, targets: api, ui: Web, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
 `;
 

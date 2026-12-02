@@ -23,5 +23,5 @@ system Acme {
   api OrdersApi from Sales
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  deployable salesApi { platform: elixir contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
 }

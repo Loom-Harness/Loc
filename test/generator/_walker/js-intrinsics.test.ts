@@ -32,6 +32,7 @@ import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { TS_INTRINSIC_RENDERERS } from "../../../src/generator/typescript/render-expr.js";
 import { INTRINSIC_SIGNATURES, intrinsicKey } from "../../../src/util/intrinsics.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const PAGE_OF: Record<string, string> = {
   react: "web/src/pages/x.tsx",
@@ -82,7 +83,7 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
       }
       resource ordersState { for: Orders, kind: state, use: pg }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web { platform: web, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp { Sales: api }, port: 3001 }
     }
   `);
   let page = "";

@@ -52,8 +52,8 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: elixir contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  deployable shipApi  { platform: elixir contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+  deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
+  deployable shipApi  { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;
 
@@ -125,7 +125,7 @@ system Bare {
   }
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  deployable api { platform: elixir contexts: [C] dataSources: [cState] port: 3000 }
+  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [cState] port: 3000 }
 }
 `;
     const files = await generateSystemFiles(bare);

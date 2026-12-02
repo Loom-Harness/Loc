@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 const API_PORT = 4105;
 const WEB_PORT = 4106;
@@ -37,13 +38,13 @@ function model(backend: string, frontend?: { framework: string; design?: string 
         : ""
     }
     deployable api {
-      platform: ${backend}, contexts: [Scheduling], dataSources: [state], port: ${API_PORT}
+      platform: ${platformSource(backend)}, contexts: [Scheduling], dataSources: [state], port: ${API_PORT}
     }
     ${
       frontend
         ? `deployable web {
       platform: ${felizHost ? "feliz" : "web"}, targets: api, ui: Front, port: ${WEB_PORT}${
-        frontend.design ? `, design: ${frontend.design}` : ""
+        frontend.design ? `, design: ${frontend.design}` : designClauseFor(frontend.framework)
       }
     }`
         : ""

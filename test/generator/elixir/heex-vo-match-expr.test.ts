@@ -80,6 +80,7 @@ system Shop {
   }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [st]
     serves: SalesApi

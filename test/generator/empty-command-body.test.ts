@@ -24,6 +24,7 @@ import { UNSUPPORTED_MEDIA_TYPE_DETAIL } from "../../src/ir/util/openapi-errors.
 import { fieldSentenceSuffix } from "../../src/ir/util/wire-policy.js";
 import { elixirOperationsText } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system Rs43 {
@@ -62,7 +63,7 @@ system Rs43 {
   api A from D
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
 }
 `;
 
@@ -267,7 +268,7 @@ describe("RS-39 — elixir `route`d handlers refuse an absent required body key"
   it("the routes controller carries the plug for a POST handler's body params", async () => {
     const source = readFileSync("test/fixtures/corpus/extern-handlers.ddd", "utf8").replace(
       "__PLATFORM__",
-      "elixir",
+      platformSource("elixir"),
     );
     const m = await generateSystemFiles(source);
     const controller =

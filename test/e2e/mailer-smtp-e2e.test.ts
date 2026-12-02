@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import {
   assertMailDelivered,
   freePort,
@@ -60,7 +61,10 @@ describe.skipIf(!ENABLED)(
       let child: ReturnType<typeof spawn> | undefined;
       try {
         const dddPath = path.join(outDir, "mailer-node.ddd");
-        fs.writeFileSync(dddPath, fs.readFileSync(fixture, "utf8").replace("__PLATFORM__", "node"));
+        fs.writeFileSync(
+          dddPath,
+          fs.readFileSync(fixture, "utf8").replace("__PLATFORM__", platformSource("node")),
+        );
         execSync(
           `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
           {

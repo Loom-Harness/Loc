@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = `system Guarded {
   user { id: string  permissions: string[]  seat: int }
@@ -48,7 +49,7 @@ const SOURCE = `system Guarded {
 }`;
 
 async function filesFor(platform: string): Promise<Map<string, string>> {
-  return await generateSystemFiles(SOURCE.replace("__PLATFORM__", platform));
+  return await generateSystemFiles(SOURCE.replace("__PLATFORM__", platformSource(platform)));
 }
 
 /** The one emitted file carrying the dev-stub verifier, per backend. */

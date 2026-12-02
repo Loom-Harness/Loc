@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 type Backend = "node" | "dotnet" | "java" | "python" | "elixir";
@@ -144,7 +145,9 @@ describe("M-T5.1 — a value object refused inside a body answers 422 with error
       .replace("invariant quantityPositive: value > 0", "")
       .replace("invariant text.length > 0", "");
     for (const backend of ["node", "dotnet", "java", "python", "elixir"] as const) {
-      const fs = await generateSystemFiles(src.replace("platform: node", `platform: ${backend}`));
+      const fs = await generateSystemFiles(
+        src.replace("platform: node", `platform: ${platformSource(backend)}`),
+      );
       const all = [...fs.values()].join("\n");
       expect(all, backend).not.toMatch(
         /ValueObjectInvariant|domainFloorProblem|validate_body_value_objects|body_value_object_error/,

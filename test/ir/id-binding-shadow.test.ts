@@ -254,7 +254,7 @@ system IdShadow {
   deployable dotnetApi  { platform: dotnet contexts: [Work] dataSources: [workState] serves: WorkApi port: 8080 }
   deployable javaApi    { platform: java   contexts: [Work] dataSources: [workState] serves: WorkApi port: 8081 }
   deployable pyApi      { platform: python contexts: [Work] dataSources: [workState] serves: WorkApi port: 8000 }
-  deployable phoenixApi { platform: elixir contexts: [Work] dataSources: [workState] serves: WorkApi port: 4000 }
+  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Work] dataSources: [workState] serves: WorkApi port: 4000 }
 }
 `;
 

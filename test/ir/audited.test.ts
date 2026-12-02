@@ -12,6 +12,7 @@ import {
 } from "../../src/language/generated/ast.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // `audited` operation modifier — per-invocation audit records instrumented
@@ -58,7 +59,7 @@ ${extra}
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: ${platform}, ${targets || "contexts: [C], dataSources: [cState],"} port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, ${targets || "contexts: [C], dataSources: [cState],"} port: 3000 }
 }
 `;
 

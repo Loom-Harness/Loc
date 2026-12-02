@@ -36,6 +36,7 @@ import { dirname, normalize, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { parseRawResult, parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const REPO = resolve(import.meta.dirname, "..", "..");
 
@@ -54,9 +55,10 @@ function trackedDddFiles(): string[] {
  *  (`test/behavioral/frontend-fixture.mjs`); here they read as a React ui. */
 function sourceOf(file: string): string {
   return readFileSync(resolve(REPO, file), "utf8")
-    .replaceAll("__PLATFORM__", "node")
+    .replaceAll("__PLATFORM__", platformSource("node"))
     .replaceAll("__FRONTEND__", "web")
-    .replaceAll("__FRAMEWORK__", "");
+    .replaceAll("__FRAMEWORK__", "")
+    .replaceAll("__DESIGN__", "mantine");
 }
 
 /** Every participant in a multi-file project — BOTH directions of the import

@@ -46,6 +46,7 @@ system WF {
   resource cs { for: C, kind: state, use: primary }
   deployable e {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [cs]
     serves: CApi

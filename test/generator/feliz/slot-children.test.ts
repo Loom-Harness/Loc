@@ -41,7 +41,7 @@ system SlotDemo {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable web { platform: feliz targets: api ui: Web port: 3007 }
+  deployable web { platform: feliz design: corporate targets: api ui: Web port: 3007 }
 }`;
 
 async function appFs(pageBody: string): Promise<string> {
@@ -93,7 +93,7 @@ system NoSlot {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable web { platform: feliz targets: api ui: Web port: 3007 }
+  deployable web { platform: feliz design: corporate targets: api ui: Web port: 3007 }
 }`);
     const fs = [...files.entries()].find(([k]) => k.endsWith("App.fs"))![1];
     expect(fs).toContain("let Plaque (props: {| title: string |}) =");

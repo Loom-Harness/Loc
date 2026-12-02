@@ -95,6 +95,15 @@ export const messages = {
   "loom.design-pack-invalid#load": (p: { pack: unknown; defects: unknown }) =>
     `Design pack '${p.pack}' cannot be rendered: ${p.defects}. ` +
     `See docs/design-packs.md for the pack.json manifest and the required templates.`,
+  "loom.design-required": (p: {
+    name: unknown;
+    framework: unknown;
+    kind: unknown;
+    menu: unknown;
+  }) =>
+    `Deployable '${p.name}' renders a ui but declares no 'design:'. ` +
+    `Name one — no default is chosen for you. Valid ${p.kind} for ${p.framework}: ${p.menu}. ` +
+    `Example: \`deployable ${p.name} { …  design: <name> }\`.`,
   "loom.design-pack-unknown": (p: {
     design: unknown;
     name: unknown;

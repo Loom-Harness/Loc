@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One `auth: required` backend on `platform`, with a system `user {}` block
  *  (without one no backend emits an auth middleware at all). */
@@ -35,7 +36,7 @@ system Shop {
   api OrdersApi from Sales
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  deployable api { platform: ${platform} contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 auth: required }
 }`;
 
 async function filesFor(platform: string): Promise<Map<string, string>> {

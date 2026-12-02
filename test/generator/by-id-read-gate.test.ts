@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const GATE = 'requires currentUser.role == "admin"';
 
@@ -39,7 +40,7 @@ const system = (platform: string, aggMods = "", gate = "") => `system Shop {
   api SalesApi from Sales
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: ${aggMods ? "eventLog" : "state"}, use: pg }
-  deployable api { platform: ${platform} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
 }`;
 
 async function fileEndingWith(src: string, suffix: string): Promise<string> {

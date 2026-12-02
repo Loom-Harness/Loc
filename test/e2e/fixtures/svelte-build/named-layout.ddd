@@ -38,6 +38,7 @@ system S {
   }
   deployable web {
     platform: web
+    design: shadcnSvelte
     targets: api
     ui: Web { Cart: api }
     port: 3001

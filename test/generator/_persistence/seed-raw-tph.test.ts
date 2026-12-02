@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // A `raw` seed row for a TPH (`sharedTable`) concrete lands in the hierarchy's
 // one shared table, whose `kind` discriminator is NOT NULL with no default —
@@ -22,7 +23,7 @@ system F7 {
   }
   storage primary { type: postgres }
   resource s { for: Books, kind: state, use: primary }
-  deployable d { platform: ${platform} contexts: [Books] dataSources: [s] port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [Books] dataSources: [s] port: 4000 }
 }`;
 
 /** The seed file each backend writes the raw INSERT into. */

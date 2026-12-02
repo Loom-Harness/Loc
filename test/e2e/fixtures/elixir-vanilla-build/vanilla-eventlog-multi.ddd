@@ -84,6 +84,7 @@ system Banking {
 
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Banking]
     dataSources: [bankingLog]
     serves: BankingApi

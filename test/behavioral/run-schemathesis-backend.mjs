@@ -61,6 +61,7 @@ import { copyLocales, localesBeside } from "./case-source.mjs";
 import { resetDatabase } from "./cases.mjs";
 import { stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { fuzzLeg, makeLogScraper, REPO, walk } from "./schemathesis-core.mjs";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Cases
@@ -338,7 +339,7 @@ async function boot(c) {
     // Re-platform the fixture, then generate from the REWRITTEN source (written
     // into workDir, so a failing run leaves the exact input on disk).
     const raw = readFileSync(join(REPO, c.ddd), "utf8");
-    const source = c.swap ? raw.replaceAll("platform: node", `platform: ${cfg.clause}`) : raw;
+    const source = c.swap ? raw.replaceAll("platform: node", `platform: ${platformSource(cfg.clause)}`) : raw;
     const srcPath = join(workDir, "system.ddd");
     writeFileSync(srcPath, source);
     copyLocales(localesBeside(join(REPO, c.ddd)), workDir);

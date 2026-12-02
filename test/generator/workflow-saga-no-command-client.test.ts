@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { WorkflowIR } from "../../src/ir/types/loom-ir.js";
 import { frontendRequestNames } from "../../src/ir/util/request-names.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // A `web` deployable renders the framework its ui names; feliz, flutter and
 // elixir are their own platforms.
@@ -37,9 +38,9 @@ const SYS = (opts: {
     resource a { for: A, kind: state, use: primary }
     ${
       opts.target === "elixir"
-        ? "deployable api { platform: elixir, contexts: [A], dataSources: [a], port: 3000, ui: W }"
+        ? "deployable api { platform: elixir design: coreComponents, contexts: [A], dataSources: [a], port: 3000, ui: W }"
         : `deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000 }
-    deployable web { platform: ${WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target}, targets: api, ui: W, port: 3001${opts.design ? `, design: ${opts.design}` : ""} }`
+    deployable web { platform: ${WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target}, targets: api, ui: W, port: 3001${opts.design ? `, design: ${opts.design}` : designClauseFor(WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target)} }`
     }
   }
 `;

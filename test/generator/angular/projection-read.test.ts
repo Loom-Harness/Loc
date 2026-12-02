@@ -70,7 +70,7 @@ system Shop {
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp { Sales: api } port: 3000 }
 }
 `;
 
@@ -153,7 +153,7 @@ describe("angular projection client — the forked emitter", () => {
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp { Sales: api } port: 3000 }
 }`;
     expect((await files(plain)).has("src/api/projections.ts")).toBe(false);
   });

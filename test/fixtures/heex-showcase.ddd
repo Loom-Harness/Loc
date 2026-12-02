@@ -278,6 +278,7 @@ system HeexShowcase {
 
   deployable shopApp {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     dataSources: [shopState, shopBlobs]
     serves: ShopApi

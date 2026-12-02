@@ -16,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const system = (field: string) => `
   system Notes {
@@ -66,7 +67,7 @@ describe("python schema — import narrowing", () => {
     // `server_default=text(...)`.
     const src = readFileSync("test/fixtures/corpus/outbox.ddd", "utf8").replace(
       "__PLATFORM__",
-      "python",
+      platformSource("python"),
     );
     const schema = (await generateSystemFiles(src)).get("d/app/db/schema.py")!;
     expect(schema).toContain("text(");

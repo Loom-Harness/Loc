@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // M-T9.24 F2 — `match { … }` used as a VALUE.
@@ -59,7 +60,7 @@ system MatchExpr {
     port: 4000
   }
   deployable web {
-    platform: ${isWeb(framework) ? "web" : framework}
+    platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)}
     targets: svc
     ui: Web { ops: svc }
     port: 3000

@@ -420,7 +420,9 @@ system Ledger {
     // `test/generator/elixir/es-command-principal.test.ts`.  Handing it the
     // warning would quietly drop the gate requirement on the one backend that
     // honours it: a fail-open exemption, which is what this asserts against.
-    const diags = await allDiags(esSys("").replace("platform: node", "platform: elixir"));
+    const diags = await allDiags(
+      esSys("").replace("platform: node", "platform: elixir design: coreComponents"),
+    );
     const codes = diags.map((x) => x.code);
     expect(codes).not.toContain("loom.default-deny-es-create-ungateable");
     expect(
@@ -432,7 +434,10 @@ system Ledger {
     // The other half of the same fact: the gate is both REQUIRED and ACCEPTED
     // there, so the elixir model is satisfiable in the ordinary way.
     const diags = await allDiags(
-      esSys('requires currentUser.role == "admin" ').replace("platform: node", "platform: elixir"),
+      esSys('requires currentUser.role == "admin" ').replace(
+        "platform: node",
+        "platform: elixir design: coreComponents",
+      ),
     );
     expect(diags.filter((x) => x.severity === "error")).toEqual([]);
   });

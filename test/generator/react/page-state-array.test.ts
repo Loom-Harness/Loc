@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `
   subdomain Sales {
@@ -56,7 +57,7 @@ async function genPage(
       resource ordersState { for: Orders, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web {
-        platform: web,
+        platform: web${designClauseFor(framework)},
         targets: api, ui: WebApp { Sales: api }, port: 3001
       }
     }

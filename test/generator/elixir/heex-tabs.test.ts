@@ -30,7 +30,7 @@ system Demo {
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
-    platform: elixir, contexts: [C], dataSources: [cState], serves: DemoApi,
+    platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
     ui: DemoUi, port: 4000
   }
 }
@@ -110,10 +110,10 @@ system X {
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
-    platform: elixir, contexts: [C], dataSources: [cState], serves: XApi,
+    platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: XApi,
     ui: XUi, port: 4000
   }
-  deployable web { platform: web, targets: phoenixApp, ui: XUi, port: 3000 }
+  deployable web { platform: web design: mantine, targets: phoenixApp, ui: XUi, port: 3000 }
 }
 `;
 

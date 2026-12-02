@@ -205,6 +205,7 @@ describe("phoenix request-component modules (F-026)", () => {
   resource workState { for: Work, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Work]
     dataSources: [workState]
     serves: WorkApi
@@ -284,7 +285,7 @@ describe("phoenix create request is an owner too (F-026)", () => {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: elixir, contexts: [C], dataSources: [r], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [r], port: 4000 }
 }`;
 
   it("splits the create schema from a workflow named create<Agg>", async () => {

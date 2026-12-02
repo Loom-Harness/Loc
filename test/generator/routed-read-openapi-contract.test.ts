@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
 system S {
@@ -24,7 +25,7 @@ system S {
   api A with scaffoldGetApi(of: ByCode) from Sales
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
 `;
 

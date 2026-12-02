@@ -246,7 +246,7 @@ function renderDeployment(
     platform: ${platform},
     contexts: [${context}],
     dataSources: [appState],${serves}
-    port: ${BACKEND_PORT[platform]}
+    port: ${BACKEND_PORT[platform]}${platform === "elixir" ? ",\n    design: coreComponents" : ""}
   }
 
   deployable webApp {

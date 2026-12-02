@@ -29,6 +29,7 @@ system EmbedShopJava {
     }
     deployable app {
         platform: java
+        design: shadcnSvelte
         contexts: [Orders]
         dataSources: [ordersState]
         serves: SalesApi
@@ -58,7 +59,10 @@ describe("java hosts a svelte ui (fullstack embed)", () => {
   });
 
   it("a react ui keeps the dist/ copy untouched", async () => {
-    const reactSrc = SRC.replace("framework: svelte", "framework: react");
+    const reactSrc = SRC.replace("framework: svelte", "framework: react").replace(
+      "design: shadcnSvelte",
+      "design: mantine",
+    );
     const out = await generateSystemFiles(reactSrc);
     expect(out.get("app/Dockerfile")).toContain("COPY --from=spa-build /spa/dist /app/ui");
     expect(out.has("app/ClientApp/svelte.config.js")).toBe(false);

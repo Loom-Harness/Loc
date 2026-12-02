@@ -40,7 +40,12 @@ import {
   BEHAVIOURAL_XFAIL,
   hasBehaviouralBlock,
 } from "../behavioral/registers.mjs";
-import { BACKENDS, type Backend, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
+import {
+  BACKENDS,
+  type Backend,
+  PLATFORM_CLAUSE,
+  platformSource,
+} from "../fixtures/corpus/backends.js";
 import { corpusSource, corpusSourceFor } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 
@@ -123,7 +128,7 @@ system W {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
-  deployable d { platform: ${platform}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
 }
 `;
 }

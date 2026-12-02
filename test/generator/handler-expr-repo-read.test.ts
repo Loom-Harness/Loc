@@ -51,7 +51,7 @@ system S {
   deployable apy { platform: python, contexts: [Shop], dataSources: [st], serves: A, port: 3001 }
   deployable aj { platform: java, contexts: [Shop], dataSources: [st], serves: A, port: 3002 }
   deployable ad { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 3003 }
-  deployable ae { platform: elixir, contexts: [Shop], dataSources: [st], serves: A, port: 3004 }
+  deployable ae { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 3004 }
 }
 `;
 

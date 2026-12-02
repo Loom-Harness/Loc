@@ -29,7 +29,7 @@ describe("feliz control-flow seams", () => {
           }
         }
         deployable api { platform: node contexts: [C] port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
       }
     `);
     expect(app).toContain(
@@ -57,7 +57,7 @@ describe("feliz control-flow seams", () => {
           }
         }
         deployable api { platform: node contexts: [C] port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
       }
     `);
     const arm = app.split("\n").find((l) => l.includes("if (model.Step = 0) then"))!;

@@ -10,6 +10,7 @@
 // elixir.  Each case asserts the handler's call AND the method it names.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
 system Shelf {
@@ -55,7 +56,7 @@ system Shelf {
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg }
   resource ev { for: Ledger, kind: eventLog, use: pg }
-  deployable d { platform: ${platform} contexts: [Store, Ledger] dataSources: [st, ev] serves: ShelfApi port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [Store, Ledger] dataSources: [st, ev] serves: ShelfApi port: 4000 }
 }
 `;
 

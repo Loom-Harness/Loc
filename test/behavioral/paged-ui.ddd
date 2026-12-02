@@ -50,6 +50,7 @@ system PagedUiSystem {
   }
   deployable web {
     platform: web
+    design: mantine
     targets: api
     ui: Web { C: api }
     port: 3001

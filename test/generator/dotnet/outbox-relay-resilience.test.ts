@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
   system D {
@@ -19,7 +20,7 @@ const src = (platform: string) => `
     } }
     storage pg { type: postgres }
     resource s { for: O, kind: state, use: pg }
-    deployable api { platform: ${platform}  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+    deployable api { platform: ${platformSource(platform)}  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
   }`;
 
 describe("dotnet outbox relay — poll-loop resilience", () => {

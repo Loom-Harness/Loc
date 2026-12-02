@@ -48,6 +48,7 @@ system TwoReads {
   resource s { for: Shop, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     dataSources: [s]
     serves: ShopApi

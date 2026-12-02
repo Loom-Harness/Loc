@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const BASE = fs.readFileSync(
   path.resolve(__dirname, "../../e2e/fixtures/ts-build/es-tenant-owned.ddd"),
@@ -44,7 +45,7 @@ const CROSS_TENANT = (platform: string) => `system X {
   storage pg { type: postgres }
   resource st { for: C, kind: eventLog, use: pg }
   resource st2 { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform} contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required }
 }`;
 
 const SCOPE = "(x.TenantId == RequestContext.Current!.CurrentUser!.OperatingOrg)";

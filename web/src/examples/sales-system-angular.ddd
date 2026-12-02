@@ -158,6 +158,7 @@ system SalesSystem {
   // Angular frontend — the only structural difference from the react twin.
   deployable webApp {
     platform: web
+    design: angularMaterial
     targets: api
     ui: WebApp
     port: 3001

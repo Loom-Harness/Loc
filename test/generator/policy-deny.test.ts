@@ -10,6 +10,7 @@ import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoBaseWhere, ectoModule, ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // `Secret` is READ-denied (invisible); `Account` is WRITE-denied (read-only).
 // Both `with crudish` so update/destroy command-loads (the writeScopeFilter seam)
@@ -39,7 +40,7 @@ const system = (platform: string) => `
     storage primarySql { type: postgres }
     resource shopState { for: C, kind: state, use: primarySql }
     deployable api {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [C]
       dataSources: [shopState]
       serves: ShopApi

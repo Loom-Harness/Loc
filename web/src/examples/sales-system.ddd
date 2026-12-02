@@ -181,6 +181,7 @@ system SalesSystem {
   // runtime worker via the playground's postMessage shim.
   deployable webApp {
     platform: web
+    design: mantine
     targets: api
     ui: WebApp
     port: 3001

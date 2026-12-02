@@ -23,6 +23,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system Field {
@@ -49,7 +50,7 @@ system Field {
   resource jobs     { for: Ops, kind: queue, use: queue }
   resource billing  { for: Ops, kind: api, use: billingApi }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Ops]
     dataSources: [opsState, photos, jobs, billing]
     serves: A

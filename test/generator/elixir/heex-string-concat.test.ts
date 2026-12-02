@@ -43,6 +43,7 @@ const SYSTEM = `system ElxConcat {
   }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A

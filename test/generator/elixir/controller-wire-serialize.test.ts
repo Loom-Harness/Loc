@@ -34,7 +34,7 @@ system Shop {
   api SalesApi from Sales
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 
@@ -60,7 +60,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 
@@ -86,7 +86,7 @@ system Shop {
   api SalesApi from Sales
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 
@@ -196,7 +196,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 
@@ -225,7 +225,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 

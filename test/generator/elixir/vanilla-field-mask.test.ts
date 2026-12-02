@@ -26,6 +26,7 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: Api

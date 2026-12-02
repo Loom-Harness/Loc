@@ -41,6 +41,7 @@ system L {
   resource st { for: Stock, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Stock]
     dataSources: [st]
     serves: A
@@ -166,6 +167,7 @@ system L {
   resource st { for: Stock, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Stock]
     dataSources: [st]
     serves: A

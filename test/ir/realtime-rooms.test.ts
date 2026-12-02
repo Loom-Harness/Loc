@@ -18,6 +18,7 @@ import type { BoundedContextIR, SystemIR } from "../../src/ir/types/loom-ir.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../src/ir/util/realtime-rooms.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 async function diags(source: string, code: string): Promise<string[]> {
   const { model } = await parseString(source, { validate: false });
@@ -71,7 +72,7 @@ system RelayGate {
     serves: ReportsApi
     port: 3000
   }
-  deployable webApp { platform: web targets: backend ui: WebApp { Reports: backend } port: 3001 }
+  deployable webApp { platform: web design: mantine targets: backend ui: WebApp { Reports: backend } port: 3001 }
 }
 `;
 }
@@ -130,7 +131,7 @@ system TenantRt {
   resource coreSt { for: Fulfillment, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }
   deployable backend {
-    platform: ${backendPlatform}
+    platform: ${platformSource(backendPlatform)}
     contexts: [Fulfillment, Accounts]${dataSources}
     serves: FulfillmentApi
     port: 3000

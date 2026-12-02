@@ -9,6 +9,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
 
@@ -20,7 +21,9 @@ type Op = {
 type Doc = { paths: Record<string, Record<string, Op>>; components: Record<string, unknown> };
 
 const fixture = (name: string): string =>
-  fs.readFileSync(path.join(CORPUS, `${name}.ddd`), "utf8").replaceAll("__PLATFORM__", "node");
+  fs
+    .readFileSync(path.join(CORPUS, `${name}.ddd`), "utf8")
+    .replaceAll("__PLATFORM__", platformSource("node"));
 
 async function documents(name: string): Promise<Doc[]> {
   const files = await generateSystemFiles(fixture(name));

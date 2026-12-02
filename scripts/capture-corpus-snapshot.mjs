@@ -31,6 +31,9 @@ import { URI } from "vscode-uri";
 import { createDddServices } from "../out/language/ddd-module.js";
 import { generateSystems, withHatchStubs } from "../out/system/index.js";
 
+/** The platform clause as source text: Elixir renders its ui, so it names its design. */
+const platformSource = (p) => (p === "elixir" ? "elixir design: coreComponents" : p);
+
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const corpusDir = path.join(repoRoot, "test/fixtures/corpus");
 
@@ -66,7 +69,7 @@ async function capture(outFile) {
         continue;
       }
       const file = path.join(tmp, `${feature}.${backend}.ddd`);
-      fs.writeFileSync(file, src.replaceAll("__PLATFORM__", clause), "utf8");
+      fs.writeFileSync(file, src.replaceAll("__PLATFORM__", platformSource(clause)), "utf8");
       // A fresh service instance per cell: the document builder caches by URI,
       // and two cells share a feature name.
       const services = createDddServices(NodeFileSystem).Ddd;

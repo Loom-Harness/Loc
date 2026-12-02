@@ -163,7 +163,7 @@ system Acme {
   // Pick a runtime per deployable.  Switch any time.
   deployable api    { platform: node,   contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000 }
   deployable apiNet { platform: dotnet, contexts: [Orders, Products], dataSources: [orderState, productState], port: 8080 }
-  deployable apiPhx { platform: elixir, contexts: [Orders, Products], dataSources: [orderState, productState], port: 4000 }
+  deployable apiPhx { platform: elixir design: coreComponents, contexts: [Orders, Products], dataSources: [orderState, productState], port: 4000 }
 
   ui WebApp with scaffold(subdomains: [Sales, Catalog]) { }
 

@@ -27,6 +27,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** A system whose workflow takes a `Doc id` — so every frontend renders the
  *  picker — with `Doc`'s `all` either a bare array (`unpaged`: a
@@ -54,7 +55,7 @@ system FindAllShape {
     platform: node contexts: [C] dataSources: [st] auth: required port: 3000
   }
   deployable web {
-    platform: ${platform} targets: api ui: Web auth: ui port: 3001${design ? ` design: ${design}` : ""}
+    platform: ${platform} targets: api ui: Web auth: ui port: 3001${design ? ` design: ${design}` : designClauseFor(platform)}
   }
 }`;
 }

@@ -84,7 +84,7 @@ const HOSTILE = `system Hostile {
   api CatalogApi from Catalog
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable d { platform: elixir  contexts: [Catalog]  dataSources: [catalogState]  serves: CatalogApi  port: 4000 }
+  deployable d { platform: elixir design: coreComponents  contexts: [Catalog]  dataSources: [catalogState]  serves: CatalogApi  port: 4000 }
 }`;
 
 // A realtime channel subscription with a `toast(...)` whose literal carries the
@@ -118,6 +118,7 @@ const HOSTILE_TOAST = `system HostileToast {
   channelSource liveBus { for: Live, use: bus }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     channels: [liveBus]
@@ -149,7 +150,7 @@ const HOSTILE_VO = `system HostileVo {
   api CatalogApi from Catalog
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable d { platform: elixir  contexts: [Catalog]  dataSources: [catalogState]  serves: CatalogApi  port: 4000 }
+  deployable d { platform: elixir design: coreComponents  contexts: [Catalog]  dataSources: [catalogState]  serves: CatalogApi  port: 4000 }
 }`;
 
 // The page half: a `state` string initialiser (spliced into `mount/3`) and a
@@ -183,6 +184,7 @@ const HOSTILE_PAGE = `system HostilePage {
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Catalog]
     dataSources: [catalogState]
     serves: CatalogApi
@@ -226,6 +228,7 @@ const HOSTILE_AUTH = `system HostileAuth {
   resource ticketState { for: Tickets, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Tickets]
     dataSources: [ticketState]
     serves: SupportApi

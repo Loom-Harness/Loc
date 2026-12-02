@@ -20,7 +20,7 @@ const SRC = `system Market {
   }
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary }
-  deployable api { platform: elixir  contexts: [Store]  dataSources: [storeState]  port: 4000 }
+  deployable api { platform: elixir design: coreComponents  contexts: [Store]  dataSources: [storeState]  port: 4000 }
 }`;
 
 describe("elixir vanilla: enum field default", () => {

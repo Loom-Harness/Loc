@@ -17,6 +17,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 async function authUiErrors(source: string): Promise<string[]> {
   const { model } = await parseString(source, { validate: false });
@@ -41,7 +42,7 @@ system Helpdesk {
   api SupportApi from Support
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp with scaffold(subdomains: [Support]) { }
-  deployable web { platform: ${frontendPlatform} targets: api ui: WebApp port: 3001 auth: ui }
+  deployable web { platform: ${frontendPlatform}${designClauseFor(frontendPlatform)} targets: api ui: WebApp port: 3001 auth: ui }
 }
 `;
 }

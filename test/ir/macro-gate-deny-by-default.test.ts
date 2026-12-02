@@ -25,6 +25,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `ddd new --template crud`'s shape with the starter's own recommended
  *  posture turned on: the `auth {}` block its comment tells you to uncomment,
@@ -54,7 +55,7 @@ system Demo {
   resource appState { for: Projects, kind: state, use: primary }
 
   deployable api {
-    platform: ${opts.platform ?? "node"},
+    platform: ${platformSource(opts.platform ?? "node")},
     contexts: [Projects],
     dataSources: [appState],
     auth: required,

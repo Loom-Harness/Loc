@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The seven generator-throw-census sites of the event-sourced / workflow body
@@ -41,7 +42,7 @@ system Ledger {
   api LedgerApi from Core
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
-  deployable api { platform: elixir contexts: [Accounts] dataSources: [accountsLog] serves: LedgerApi port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [Accounts] dataSources: [accountsLog] serves: LedgerApi port: 4000 }
 }`;
 
 const sweep = (platform: string, applyBody: string): string => `
@@ -62,7 +63,7 @@ system Reaping {
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api OrdersApi from Ops
-  deployable d { platform: ${platform} contexts: [Orders] dataSources: [opsState] serves: OrdersApi port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [opsState] serves: OrdersApi port: 4000 }
 }`;
 
 const FOLD = `
@@ -121,7 +122,7 @@ system WFN {
   api FApi from F
   storage pg { type: postgres }
   resource st { for: F, kind: state, use: pg }
-  deployable d { platform: elixir contexts: [F] serves: FApi dataSources: [st] port: 4000 }
+  deployable d { platform: elixir design: coreComponents contexts: [F] serves: FApi dataSources: [st] port: 4000 }
 }`;
     expect(await errorCodes(src)).toEqual(["loom.cross-aggregate-entity-part"]);
   });
@@ -143,7 +144,7 @@ system WF {
   api XApi from S
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: elixir contexts: [C] dataSources: [st] serves: XApi port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: XApi port: 4000 }
 }`;
     expect(await errorCodes(src)).toEqual([]);
     const ex = allElixir(await generateSystemFiles(src));
@@ -218,7 +219,7 @@ system R {
   storage mailServer { type: smtp, config: { from: "no-reply@s.test" } }
   resource st { for: C, kind: state, use: primary }
   resource mail { for: C, kind: mailer, use: mailServer }
-  deployable api { platform: elixir contexts: [C] dataSources: [st, mail] serves: RApi port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st, mail] serves: RApi port: 4000 }
 }`;
     const files = await generateSystemFiles(src);
     const ex = fileMatching(files, /workflows\/fulfil\/on_noted\.ex$/);

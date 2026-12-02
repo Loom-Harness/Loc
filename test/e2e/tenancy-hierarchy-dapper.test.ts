@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import {
   assertHierarchyIsolation,
   freePort,
@@ -56,7 +57,7 @@ describe.skipIf(!ENABLED)(
         const dddPath = path.join(outDir, "tenancy-hierarchy-dapper.ddd");
         fs.writeFileSync(
           dddPath,
-          fixture.replace("__PLATFORM__", "dotnet { persistence: dapper }"),
+          fixture.replace("__PLATFORM__", platformSource("dotnet { persistence: dapper }")),
         );
         execSync(
           `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,

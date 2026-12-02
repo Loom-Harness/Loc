@@ -17,7 +17,7 @@ import { kName } from "../../src/system/kubernetes.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
-import { BACKENDS, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
+import { BACKENDS, PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
 
 /** Fixtures that between them reach every arm of the contract: OIDC
  *  (`auth-oidc`), `use: <Api>` resources (`api-call`), broker channels
@@ -63,7 +63,7 @@ describe("env contract × compose / k8s", () => {
       it(`${fixture} on ${backend}: every boot / deploy variable is wired by both`, async () => {
         const src = fs
           .readFileSync(path.join(corpusDir, `${fixture}.ddd`), "utf8")
-          .replaceAll("__PLATFORM__", PLATFORM_CLAUSE[backend]);
+          .replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[backend]));
         const files = await generateSystemFiles(src, { emitKubernetes: true });
         const sys = (await buildLoomModel(src)).systems[0]!;
         const compose = files.get("docker-compose.yml")!;

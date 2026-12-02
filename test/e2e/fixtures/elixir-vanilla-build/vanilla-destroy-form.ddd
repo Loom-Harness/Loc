@@ -51,6 +51,7 @@ system DestroyDemo {
 
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Inventory]
     dataSources: [invState]
     serves: InventoryApi

@@ -55,7 +55,7 @@ const SRC = `
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: web, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+    deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3001 }
   }
 `;
 

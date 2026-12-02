@@ -233,6 +233,7 @@ system FormSpecUi {
   }
   deployable webApp {
     platform: __FRONTEND__
+    design: __DESIGN__
     targets: api
     ui: WebApp { C: api }
     port: 3001

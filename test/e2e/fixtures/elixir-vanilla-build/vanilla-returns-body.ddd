@@ -36,6 +36,7 @@ system Inventory {
 
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Stock]
     dataSources: [itemState]
     serves: StockApi

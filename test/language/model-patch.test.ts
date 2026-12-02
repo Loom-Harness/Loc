@@ -177,6 +177,7 @@ describe("applyPatches", () => {
   ui WebApp with scaffold(subdomains: [Sales]) {}
   deployable web {
     platform: web
+    design: mantine
     contexts: [Sales]
   }
 }`;

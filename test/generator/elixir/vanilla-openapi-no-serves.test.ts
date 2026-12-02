@@ -36,6 +36,7 @@ ${opts.serves ? "  api OrdersApi from Sales\n" : ""}  storage primary { type: po
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
 ${opts.serves ? "    serves: OrdersApi\n" : ""}    port: 4000

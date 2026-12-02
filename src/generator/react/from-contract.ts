@@ -56,6 +56,7 @@ import {
 } from "../_frontend/workflows-module.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
+import { requireDesign } from "../_packs/require-design.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { collectUiMessages, messageKey, pageKeyPrefix } from "../_walker/i18n-extract.js";
@@ -181,10 +182,8 @@ export function generateReactFromContract(
 
   // Route list-page emission through the new template-pack
   // layer.  `deployable.design` is fully qualified by the lowering
-  // pass (e.g. "mantine@v9"); the `??` default is defensive against
-  // programmatic IR construction that bypasses lowering and matches
-  // the current toolchain's default Mantine version.
-  const design = host.design ?? "mantine@v9";
+  // pass (e.g. "mantine@v9") and is always declared.
+  const design = requireDesign(host);
   const pack = loadPack(resolvePackDir(design, host.designBaseDir));
 
   // Page metamodel routing.  Every deployable rendering a React ui declares a

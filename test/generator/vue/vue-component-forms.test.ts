@@ -36,7 +36,7 @@ ${uiBody}
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: Api, port: 3000 }
-    deployable web { platform: web, targets: api, ui: WebApp { C: api }, port: 3001 }
+    deployable web { platform: web design: vuetify, targets: api, ui: WebApp { C: api }, port: 3001 }
   }
 `;
 
@@ -85,7 +85,7 @@ describe("forms inside user components — Vue", () => {
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [C], dataSources: [cState], serves: Api, port: 3000 }
-        deployable web { platform: web, targets: api, ui: WebApp { C: api }, port: 3001 }
+        deployable web { platform: web design: vuetify, targets: api, ui: WebApp { C: api }, port: 3001 }
       }`);
     const comp = files.get("src/components/OrderPanel.vue")!;
     // The mutation hook's instance idExpr reads off the prop, not a route param.

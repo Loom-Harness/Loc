@@ -160,6 +160,7 @@ system SalesSystem {
   // Svelte (SvelteKit) frontend — the only structural difference from the react twin.
   deployable webApp {
     platform: web
+    design: shadcnSvelte
     targets: api
     ui: WebApp
     port: 3001

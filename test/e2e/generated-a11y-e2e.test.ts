@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
 import { type PackFormat, packFormatForBuiltin } from "../../src/util/builtin-formats.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 
 // ---------------------------------------------------------------------------
@@ -107,7 +108,7 @@ function scaffoldSystem(profile: FrameworkProfile): string {
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
-      deployable web { platform: ${profile.platform}, targets: api, ui: WebApp, port: 3009 }
+      deployable web { platform: ${profile.platform}${designClauseFor(profile.framework)}, targets: api, ui: WebApp, port: 3009 }
     }
   `;
 }

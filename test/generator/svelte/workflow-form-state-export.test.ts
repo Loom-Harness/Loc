@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const model = (framework: string) => `
 system Crm {
@@ -31,7 +32,7 @@ system Crm {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
-  deployable web { platform: web  targets: api  ui: Web  port: 3001 }
+  deployable web { platform: web${designClauseFor(framework)}  targets: api  ui: Web  port: 3001 }
 }
 `;
 

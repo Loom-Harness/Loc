@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
 system Bank {
@@ -77,7 +78,7 @@ system Bank {
   }
   storage primary { type: postgres }
   resource st { for: Ledger, kind: state, use: primary }
-  deployable d { platform: ${platform}, contexts: [Ledger], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], serves: A, port: 4000 }
 }
 `;
 

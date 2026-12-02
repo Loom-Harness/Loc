@@ -31,7 +31,7 @@ const SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080 }
-    deployable web { platform: web, targets: api, ui: Web, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
 `;
 
@@ -115,7 +115,7 @@ const CARD_SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080 }
-    deployable web { platform: web, targets: api, ui: Web, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
 `;
 
@@ -178,7 +178,7 @@ const BUTTON_SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080 }
-    deployable web { platform: web, targets: api, ui: Web, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
 `;
 
@@ -255,7 +255,7 @@ const DISPLAY_SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080 }
-    deployable web { platform: web, targets: api, ui: Web, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
 `;
 
@@ -337,7 +337,7 @@ const INLINE_SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080 }
-    deployable web { platform: web, targets: api, ui: Web, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
 `;
 
@@ -424,7 +424,7 @@ const NAV_SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080 }
-    deployable web { platform: web, targets: api, ui: Web, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
 `;
 
@@ -516,6 +516,7 @@ const QUERY_SOURCE = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3004
@@ -613,6 +614,7 @@ const TABLE_SOURCE = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3004
@@ -701,7 +703,7 @@ const INPUT_SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080 }
-    deployable web { platform: web, targets: api, ui: Web, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
 `;
 
@@ -792,6 +794,7 @@ const FORM_SOURCE = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3004
@@ -892,6 +895,7 @@ const DETAIL_SOURCE = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3004
@@ -1038,6 +1042,7 @@ const MODAL_SOURCE = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3004
@@ -1115,7 +1120,7 @@ const FIND_SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
-    deployable web { platform: web, targets: api, ui: WebApp { Sales: api }, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { Sales: api }, port: 3004 }
   }
 `;
 
@@ -1186,7 +1191,7 @@ const WF_FORM_SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
-    deployable web { platform: web, targets: api, ui: WebApp { Sales: api }, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { Sales: api }, port: 3004 }
   }
 `;
 
@@ -1259,6 +1264,7 @@ const OPFORM_SOURCE = (body: string) => `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3004
@@ -1355,6 +1361,7 @@ const DESTROY_SOURCE = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3004
@@ -1423,7 +1430,7 @@ const TWO_FORM_SOURCE = (body: string) => `
       serves: SalesApi
       port: 8080
     }
-    deployable web { platform: web, targets: api, ui: WebApp { Sales: api }, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { Sales: api }, port: 3004 }
   }
 `;
 

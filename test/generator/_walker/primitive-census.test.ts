@@ -34,6 +34,7 @@ import {
   WALKER_SUB_PRIMITIVES,
 } from "../../../src/util/walker-primitive-names.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // --- probes ------------------------------------------------------------------
 
@@ -315,7 +316,7 @@ function systemFor(cell: Cell, probes: readonly string[]): string {
       : `deployable api { platform: node contexts: [C] dataSources: [st, fs] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${cell.platform}
-      ${cell.pack ? `design: "${cell.pack}"` : ""}
+      ${cell.pack ? `design: "${cell.pack}"` : designClauseFor(cell.platform)}
       targets: api
       ui: Web { Shop: api }
       port: 3005

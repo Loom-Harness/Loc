@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
 system Repro {
@@ -74,7 +75,7 @@ system Repro {
   api A from Sales
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: ${platform}  contexts: [Shop]  dataSources: [st]  serves: A  port: 8080 }
+  deployable api { platform: ${platformSource(platform)}  contexts: [Shop]  dataSources: [st]  serves: A  port: 8080 }
 }
 `;
 

@@ -49,6 +49,7 @@ system Soft {
   }
   deployable web_app {
     platform: web
+    design: mantine
     targets: api
     ui: WebApp { Work: api }
     port: 4502

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The BODY-STATEMENT census: every (body position × backend × statement kind)
@@ -274,7 +275,7 @@ ${copies("track", trackHost)}
   resource st { for: C, kind: state, use: pg }
   resource log { for: C, kind: eventLog, use: pg }
   resource mail { for: C, kind: mailer, use: mailServer }
-  deployable api { platform: ${backend} contexts: [C] dataSources: [st, log, mail] serves: PA port: 4000 }
+  deployable api { platform: ${platformSource(backend)} contexts: [C] dataSources: [st, log, mail] serves: PA port: 4000 }
 }
 `;
 }

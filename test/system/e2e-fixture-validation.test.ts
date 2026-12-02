@@ -28,6 +28,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -99,7 +100,9 @@ describe("e2e fixtures validate", () => {
         if (/^\s*import\s+"/m.test(text)) continue;
         // The corpus-style platform placeholder, resolved the way every
         // harness that reads these resolves it.
-        const report = await validate(text.replaceAll("__PLATFORM__", "node"), { path: rel });
+        const report = await validate(text.replaceAll("__PLATFORM__", platformSource("node")), {
+          path: rel,
+        });
         for (const e of report.diagnostics.filter((d) => d.severity === "error")) {
           failures.push(`${rel}: ${e.code ?? "(uncoded)"} — ${e.message}`);
         }

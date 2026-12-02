@@ -46,6 +46,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One canonical single-backend system per platform, carrying BOTH read sites:
  *  a folded `projection` (→ the projections controller's show route) and a
@@ -90,7 +91,7 @@ system S {
   storage pg { type: postgres }
   resource state { for: C, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [state]
     serves: OrdersApi

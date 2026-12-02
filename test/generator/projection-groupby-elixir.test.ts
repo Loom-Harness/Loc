@@ -53,7 +53,7 @@ const SRC = `system Shop {
   api SalesApi from Sales
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
+  deployable api { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
 }`;
 
 let cache: Map<string, string> | undefined;

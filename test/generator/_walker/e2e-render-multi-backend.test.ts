@@ -50,12 +50,12 @@ const BANK_THREE_BACKEND = `
     deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000 }
     deployable dotnetApi { platform: dotnet, contexts: [Banking], dataSources: [bankingState], port: 3001 }
     resource bankingState { for: Banking, kind: state, use: loomDb }
-    deployable elixirApi { platform: elixir, contexts: [Banking], dataSources: [bankingState], port: 4000 }
+    deployable elixirApi { platform: elixir design: coreComponents, contexts: [Banking], dataSources: [bankingState], port: 4000 }
     storage loomDb { type: postgres }
     resource promoState { for: Promo, kind: state, use: loomDb }
     deployable marketingApi { platform: node, contexts: [Promo], dataSources: [promoState], port: 3010 }
     ui WebUi with scaffold(subdomains: [Accounts]) { }
-    deployable webApp { platform: web, targets: honoApi, ui: WebUi, port: 8080 }
+    deployable webApp { platform: web design: mantine, targets: honoApi, ui: WebUi, port: 8080 }
 
     test e2e "create an account" against honoApi {
       let a = api.accounts.create({ balance: 0 })

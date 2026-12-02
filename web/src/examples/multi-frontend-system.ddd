@@ -91,6 +91,7 @@ system MultiFrontend {
 
   deployable backoffice {
     platform: web
+    design: mantine
     targets: admin
     ui: Backoffice
     port: 3001
@@ -99,6 +100,7 @@ system MultiFrontend {
 
   deployable shopfront {
     platform: web
+    design: vuetify
     targets: storefront
     ui: Shop
     port: 3003
@@ -106,6 +108,7 @@ system MultiFrontend {
 
   deployable ops {
     platform: web
+    design: angularMaterial
     targets: admin
     ui: Ops
     port: 3005
@@ -114,6 +117,7 @@ system MultiFrontend {
 
   deployable kiosk {
     platform: web
+    design: shadcnSvelte
     targets: storefront
     ui: Kiosk
     port: 3004

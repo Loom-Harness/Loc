@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // A repository verb (`get` / `find` / `getBy` / `findBy` / `all` / `remove`)
 // on a name that is no repository.  The read is typed as a read — never as the
@@ -140,7 +141,9 @@ describe("`Agg.all()` in a context test is the list read", () => {
   };
   for (const [platform, [suffix, line]] of Object.entries(read)) {
     it(`${platform}: emits the repository's list read`, async () => {
-      const files = await generateSystemFiles(testModel(body).replace("PLATFORM", platform));
+      const files = await generateSystemFiles(
+        testModel(body).replace("PLATFORM", platformSource(platform)),
+      );
       const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
       expect(hit, `an emitted file ending in ${suffix}`).toBeDefined();
       expect(hit![1]).toContain(line);

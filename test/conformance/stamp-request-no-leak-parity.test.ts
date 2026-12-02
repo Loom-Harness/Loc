@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A crudish aggregate with a hand-written principal stamp on a declared
  *  editable field — the audit's `ownerStamped` shape, context-level so the
@@ -42,7 +43,7 @@ system PS {
   api A from D
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: ${platform}, contexts: [Shop], dataSources: [st], serves: A, port: 8080, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 8080, auth: required }
 }`;
 }
 

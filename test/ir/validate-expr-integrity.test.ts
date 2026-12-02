@@ -64,6 +64,7 @@ const FIXTURE = `system Mini {
   }
   deployable web {
     platform: web
+    design: mantine
     targets: api
     ui: Admin
     port: 5173

@@ -43,6 +43,7 @@ system SharedStorage {
 
   deployable backoffice {
     platform: web
+    design: mantine
     targets: admin
     ui: Backoffice
     port: 3001

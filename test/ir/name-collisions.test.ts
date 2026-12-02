@@ -20,6 +20,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { EmissionClobberError, emissionSink } from "../../src/util/emission-sink.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Phase ⑦ diagnostics (code + message) of a source, AST errors excluded. */
 async function irDiagnostics(source: string): Promise<{ code?: string; message: string }[]> {
@@ -31,7 +32,7 @@ const TAIL = (platform: string, ctxs: string, ds: string) => `
   api A from O
   storage pg { type: postgres }
 ${ds}
-  deployable d { platform: ${platform}  contexts: [${ctxs}]  serves: A  dataSources: [${ds
+  deployable d { platform: ${platformSource(platform)}  contexts: [${ctxs}]  serves: A  dataSources: [${ds
     .split("\n")
     .map((l) => l.trim().split(" ")[1])
     .filter(Boolean)
@@ -132,9 +133,9 @@ ${second}
   resource b { for: Billing, kind: state, use: pg }
 ${
   sameDeployable
-    ? `  deployable d { platform: ${depPlatform}  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080 }`
-    : `  deployable d { platform: ${depPlatform}  contexts: [Sales]  serves: A  dataSources: [s]  port: 8080 }
-  deployable e { platform: ${depPlatform}  contexts: [Billing]  dataSources: [b]  port: 8081 }`
+    ? `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080 }`
+    : `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales]  serves: A  dataSources: [s]  port: 8080 }
+  deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  dataSources: [b]  port: 8081 }`
 }
 }`;
 
@@ -213,7 +214,7 @@ system P {
   storage mailServer { type: smtp, config: { from: "no-reply@p.test" } }
   resource st { for: C, kind: state, use: pg }
   resource mail { for: C, kind: mailer, use: mailServer }
-  deployable d { platform: ${platform}  contexts: [C]  dataSources: [st, mail]  serves: A  port: 4000 }
+  deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st, mail]  serves: A  port: 4000 }
 }`;
 
 describe("loom.dotnet-name-collision — package namespaces and case-only member pairs", () => {

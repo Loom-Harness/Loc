@@ -16,6 +16,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 async function codes(src: string): Promise<string[]> {
   const { model, errors } = await parseString(src);
@@ -39,7 +40,7 @@ ${body}
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [state], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [state], port: 3000 }
 }`;
 
 const IF_BODY = `        if n > 0 {
@@ -67,7 +68,7 @@ const returningSys = (platform: string): string => `system S {
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [state], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [state], port: 3000 }
 }`;
 const GUARD_IN_BRANCH = `        if n > 0 {
           precondition count > 0
@@ -121,7 +122,7 @@ ${action}
       body: Stack { Button { label: "go", onClick: bump } }
     }
   }
-  deployable web { platform: ${webPlatform}, ui: Web, targets: api, port: 3100 }
+  deployable web { platform: ${webPlatform}${designClauseFor(framework)}, ui: Web, targets: api, port: 3100 }
 }`;
 
 const UI_IF = `        if n == 0 {
@@ -163,6 +164,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
   }
   deployable web {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [state]
     ui: Web
@@ -199,7 +201,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
     }
     page Home { body: Stack { Heading { text: "hi" } } }
   }
-  deployable web { platform: web, ui: Web, targets: api, port: 3100 }
+  deployable web { platform: web design: mantine, ui: Web, targets: api, port: 3100 }
 }`;
     expect(await codes(src)).toContain("loom.if-stmt-page-body-unsupported");
   });
