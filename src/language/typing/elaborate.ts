@@ -150,6 +150,7 @@ import {
   isStatement,
   isStore,
   isStringLit,
+  isSubdomain,
   isSystem,
   isTemplateStr,
   isTernaryExpr,
@@ -1463,12 +1464,27 @@ export class Elaborator {
     return undefined;
   }
 
+  /** The contexts an api serves: `from S` names one subdomain; an api without
+   *  `from` (`with scaffoldApi(of: S)`, or hand-written `route`s) serves the
+   *  subdomain of each route's target context (the AST twin of `apiSubdomains`). */
+  private apiContexts(api: Api): readonly BoundedContext[] {
+    const from = api.source?.ref;
+    if (from) return from.contexts;
+    const out: BoundedContext[] = [];
+    for (const r of api.routes) {
+      const name = (r.target ?? r.sends)?.context?.$refText;
+      const host = this.index.contexts.find((c) => c.name === name)?.$container;
+      for (const c of isSubdomain(host) ? host.contexts : []) if (!out.includes(c)) out.push(c);
+    }
+    return out;
+  }
+
   /** The response of the operation `opId` an api exposes — the operation set
    *  `deriveAggregateOperations` lifts (create / getById / destroy / finds /
    *  public operations and their `can<Op>` gate probes / the `all` list),
    *  named by the shared operationId tokens. */
   private apiOperationType(api: Api, opId: string, scope: Scope): Ty | undefined {
-    for (const ctx of api.source?.ref?.contexts ?? []) {
+    for (const ctx of this.apiContexts(api)) {
       for (const agg of ctx.members) {
         if (!isAggregate(agg) || agg.isAbstract) continue;
         const row = Ty.record({ of: "aggregate", ref: agg });
@@ -1523,7 +1539,7 @@ export class Elaborator {
     opId: string,
     index: number,
   ): Create | Operation | undefined {
-    for (const ctx of api.source?.ref?.contexts ?? []) {
+    for (const ctx of this.apiContexts(api)) {
       for (const agg of ctx.members) {
         if (!isAggregate(agg) || agg.isAbstract) continue;
         if (opId === camelId(opCreate(agg.name)))

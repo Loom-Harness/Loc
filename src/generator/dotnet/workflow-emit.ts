@@ -22,6 +22,7 @@ import {
   workflowRouteErrorStatuses,
   workflowRunsInTransaction,
 } from "../../ir/plan/index.js";
+import { mergePatchArgs } from "../../ir/plan/request-slot.js";
 import { isScalarVariant, unionInstanceName, variantTag } from "../../ir/stdlib/unions.js";
 import type {
   EnrichedBoundedContextIR,
@@ -2172,7 +2173,16 @@ export function csWorkflowStmtTarget(
       return [`${indent}var ${st.name} = ${call};`];
     },
     opCall: (st, indent) => {
-      const renderedArgs = st.args.map(renderArg);
+      // A merge patch (RS-47) passes the stored value for a key the request
+      // left out of `PatchedKeys` (null: every key was sent).
+      const patch = mergePatchArgs(ctx, st);
+      const renderedArgs = st.args.map((a, i) => {
+        const rendered = renderArg(a);
+        const field = patch?.[i]?.field;
+        return field === undefined
+          ? rendered
+          : `((command.PatchedKeys?.Contains(${JSON.stringify(field)}) ?? true) ? ${rendered} : ${st.target}.${DOMAIN_NAMES.csharp.prop(field)})`;
+      });
       const argList = renderedArgs.join(", ");
       const op = ctx.aggregates
         .find((a) => a.name === st.aggName)

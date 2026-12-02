@@ -1,4 +1,4 @@
-// byLayer — real LayoutAdapter for hono (F6c).  Mirrors
+// byLayer — the hono platform's one layout.  Mirrors
 // dotnet-by-layer.test.ts.  Pins every category to the exact path the
 // TypeScript/Hono emitter writes.  Verified against the `sales` project of
 // `generate system examples/sales.ddd`: every emitted file is reproducible.

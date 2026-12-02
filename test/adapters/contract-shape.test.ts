@@ -6,7 +6,6 @@
 import { describe, it } from "vitest";
 import type {
   EmitCtx,
-  LayoutAdapter,
   Lines,
   PersistenceAdapter,
   StyleAdapter,
@@ -32,14 +31,6 @@ describe("adapter contract shape (type-level)", () => {
       emitEndpoint: (_op, _ctx: EmitCtx): Lines => [],
       emitHandlerOrService: (_op, _ctx: EmitCtx) => [],
       emitDi: (_ctx: EmitCtx): Lines => [],
-    };
-    void _;
-  });
-
-  it("LayoutAdapter is name + pathFor", () => {
-    const _: LayoutAdapter = {
-      name: "x",
-      pathFor: (artifact, _ctx: EmitCtx): string => artifact.name,
     };
     void _;
   });

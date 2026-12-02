@@ -142,3 +142,11 @@ describe("the reference OpenAPI document", () => {
     }
   });
 });
+
+describe("the contracts/ directory", () => {
+  it("carries the OpenAPI documents as the wire contract, with no separate wire-spec artifact", async () => {
+    const files = await generateSystemFiles(fixture("absent-optional", "node"));
+    expect([...files.keys()].filter((p) => p.endsWith(".openapi.json")).length).toBeGreaterThan(0);
+    expect([...files.keys()].filter((p) => p.includes("wire-spec"))).toEqual([]);
+  });
+});

@@ -303,8 +303,8 @@ actual runtime behaviour. Things that slip through:
   `defimpl Jason.Encoder` outputs `createdAt` but its OpenApiSpex spec
   declares `created_at`, the harness sees no divergence (it only
   compares spec to spec). Caught instead by the per-backend wire
-  contract: `<outdir>/contracts/wire-spec.json` from
-  `src/system/wire-spec.ts`, diffed by the existing wire-spec tests.
+  contract: `<outdir>/contracts/<deployable>.openapi.json` from
+  `src/system/openapi.ts`, diffed by `ddd diff` (`src/system/openapi-diff.ts`).
 
 - **A backend that does not implement its own published spec.** The
   same blind spot, one level up: if every backend's spec agrees, the

@@ -139,7 +139,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
   // Root-level VOs / enums are visible from every context as an
   // implicit shared kernel (see docs/multi-file-source.md).  We fold
   // them into each context's effective VO / enum list so every
-  // downstream consumer (backends, wire-spec, validators) sees them
+  // downstream consumer (backends, OpenAPI document, validators) sees them
   // uniformly through the existing per-context surface.  Output
   // duplicates root types across contexts inside a single deployable
   // — acceptable for Stage A; a future stage may centralise emission

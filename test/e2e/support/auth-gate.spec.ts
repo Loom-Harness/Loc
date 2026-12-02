@@ -11,7 +11,7 @@
 import { expect, test } from "./fixtures";
 
 // The mocked Job read body, synthesized by the harness from the emitted
-// `contracts/wire-spec.json` (see `jobBodyFor` in auth-gate-ui-e2e.test.ts).  Read
+// `contracts/<deployable>.openapi.json` (see `jobBodyFor` in auth-gate-ui-e2e.test.ts).  Read
 // from the environment, never written here: a hand-written body is exactly what
 // drifted from the wire shape before.  Missing → fail every case loudly rather
 // than mock something the generated client would reject.
@@ -19,7 +19,7 @@ const JOB_BODY = process.env.AUTH_GATE_JOB_BODY;
 if (!JOB_BODY) {
   throw new Error(
     "AUTH_GATE_JOB_BODY is unset — run this spec through test/e2e/auth-gate-ui-e2e.test.ts, " +
-      "which derives the Job body from the generated wire spec",
+      "which derives the Job body from the generated OpenAPI document",
   );
 }
 
@@ -44,7 +44,7 @@ async function seed(page: any, role: string): Promise<void> {
   // plausible: a body it rejects sends the query to `isError`, which the
   // generated page renders as `null` — a BLANK page on which the Approve button
   // is missing for a reason unrelated to the role gate.  So the body is the
-  // harness's wire-spec-derived `JOB_BODY`, and the toolbar assertion below is
+  // harness's OpenAPI-derived `JOB_BODY`, and the toolbar assertion below is
   // the tripwire should the client ever reject it anyway.
   //
   // biome-ignore lint/suspicious/noExplicitAny: Playwright Route typing kept loose for portability.

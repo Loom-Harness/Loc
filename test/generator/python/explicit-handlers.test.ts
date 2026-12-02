@@ -99,10 +99,9 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
     const ctrl = fileEndingWith(m, "app/http/sales_api_routes.py");
     // The command record's fields ARE the request body fields (byte-identical to
     // the flat-param form); Money rides as its wire model MoneyModel.
-    expect(ctrl).toContain("class CreateOrderBody(BaseModel):");
-    expect(ctrl).toContain("    code: WireStr");
-    expect(ctrl).toContain("    status: WireStr");
-    expect(ctrl).toContain("    total: MoneyModel");
+    // The body is the derived router's own request model for the slot.
+    expect(ctrl).toContain("body: CreateOrderRequest");
+    expect(ctrl).not.toContain("class CreateOrderBody");
     // The record builds from the flat fields in declared order; the VO field
     // coerces to the domain class.
     expect(ctrl).toContain(
