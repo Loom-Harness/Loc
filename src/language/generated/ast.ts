@@ -3955,10 +3955,10 @@ export function isSystemMember(item: unknown): item is SystemMember {
 export interface TableRename extends langium.AstNode {
     readonly $container: Migration;
     readonly $type: 'TableRename';
-    fromContext?: string;
+    fromContext?: LooseName;
     fromTable: string;
     to: string;
-    toContext?: string;
+    toContext?: LooseName;
 }
 
 export const TableRename = {
