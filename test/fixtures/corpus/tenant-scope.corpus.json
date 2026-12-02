@@ -3,5 +3,45 @@
   "doc": "tenancy",
   "backends": [
     "node"
-  ]
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is the reactor to `PlanRepriced`; the CRUD surface `crudish` derives around it is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "createOrg": "tenantRegistryRow",
+      "getOrgById": "tenantRegistryRow",
+      "destroyOrg": "tenantRegistryRow",
+      "updateOrg": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow",
+      "getInvoiceById": "getById",
+      "destroyInvoice": "destroy",
+      "updateInvoice": "crudishUpdate",
+      "allInvoice": "autoFindAll",
+      "createReminder": "create",
+      "getReminderById": "getById",
+      "destroyReminder": "destroy",
+      "updateReminder": "crudishUpdate",
+      "getPlanById": "getById",
+      "destroyPlan": "destroy",
+      "updatePlan": "crudishUpdate",
+      "allPlan": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (each org reads only its own reminder).",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/invoices": "sharedTenancyIdentity",
+    "getById GET /api/invoices/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/invoices/{id}": "sharedTenancyIdentity",
+    "operation POST /api/invoices/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/invoices": "sharedTenancyIdentity",
+    "create POST /api/reminders": "sharedTenancyIdentity",
+    "getById GET /api/reminders/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/reminders/{id}": "sharedTenancyIdentity",
+    "operation POST /api/reminders/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/reminders": "sharedTenancyIdentity"
+  }
 }
