@@ -57,10 +57,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
 
 const ENABLED = process.env.LOOM_API_CALL_E2E === "1";
 

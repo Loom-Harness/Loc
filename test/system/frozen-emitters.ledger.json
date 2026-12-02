@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "kind": "byte-identical",
+    "why": "design: is required, so each generator reads the declared design through requireDesign instead of defaulting a pack; corpus output is byte-identical (1185 cells; 610 of 613 frontend cells, the other three differ only in contracts/messages.en.json)",
+    "reviewUntil": "2027-01-01",
+    "files": {
+      "src/generator/angular/from-contract.ts": "7d25d574187aef7f9adb8309302be7b78bd1d7c2dbee4bb99d727d537ab3c207",
+      "src/generator/elixir/index.ts": "3fbf4f9b24250dad5c5857254d8360c67d830beca8cf7b62ffd7dafb50fd07f3",
+      "src/generator/feliz/from-contract.ts": "008a3cd7adb3c2be52e277e64abf04d94e35548f82b3844bd720de04272cefe5",
+      "src/generator/svelte/from-contract.ts": "925bbda71ab93e94b0af77eace77aa05ee70283f1802f1932c5f0a7285cd2fbf",
+      "src/generator/vue/from-contract.ts": "ff3c97faeb5aecfbb7e8993b473729e858975d5dfd7eed3e4781b3bd69bcaeed"
+    }
+  }
+]

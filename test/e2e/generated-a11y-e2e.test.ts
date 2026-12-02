@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
 import { type PackFormat, packFormatForBuiltin } from "../../src/util/builtin-formats.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 
 // ---------------------------------------------------------------------------
@@ -122,7 +123,6 @@ import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join, normalize, extname } from "node:path";
-import { designClauseFor } from "../fixtures/corpus/backends.js";
 const ROOT = process.argv[2];
 const PORT = Number(process.argv[3]);
 const MIME = {
