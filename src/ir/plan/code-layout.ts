@@ -15,8 +15,8 @@
 //     order, with the path segments a backend spells for each;
 //   - `homeOf(kind, name)` — the context that declares a type, or the kernel
 //     for a root-level declaration;
-//   - `placeOf(role, home)` — the context (or kernel) and the published flag
-//     for one role of that home;
+//   - `placeOf(role, home, name)` — the context (or kernel), and whether the
+//     declaration `name` playing that role is published;
 //   - `sharedPlace(role)` — the unit for code no context owns;
 //   - `apis` — one unit per served api, holding every route of that api, and
 //     the contexts each exposes: an api unit imports only those contexts'
@@ -95,9 +95,14 @@ export type CodeRole =
   | "routes"
   | "wire-model";
 
-/** What another context may import from a context: every aggregate's id type
- *  and the context's events.  Everything else is internal to its context. */
-const PUBLISHED_ROLES: ReadonlySet<CodeRole> = new Set<CodeRole>(["aggregate-id", "event"]);
+/** The roles a publishable declaration itself plays; whether it is published
+ *  is `isPublishedDecl`'s answer for that declaration. */
+const DECL_ROLES: ReadonlySet<CodeRole> = new Set<CodeRole>([
+  "event",
+  "enum",
+  "value-object",
+  "record",
+]);
 
 /** What an api unit may import from a context its api exposes: the command
  *  and query entry points and the records they take and return. */
@@ -159,13 +164,14 @@ export interface CodeLayout {
   readonly contexts: readonly HostedContext[];
   readonly apis: readonly ServedApi[];
   /** Every type name in `context`'s published part: each aggregate (standing
-   *  for its id type),
-   *  each event, and every type an event's fields reach, transitively. */
+   *  for its id type) and each declaration `isPublishedDecl` admits. */
   publishedTypes(context: string): ReadonlySet<string>;
   /** The published groups, ordered by their first member's position. */
   readonly publishedGroups: readonly PublishedGroup[];
   homeOf(kind: TypeKind, name: string): Home | undefined;
-  placeOf(role: CodeRole, home: Home): Placement;
+  /** `name` is the declaration playing `role` (the aggregate, for
+   *  `aggregate-id`); without it nothing but an id is published. */
+  placeOf(role: CodeRole, home: Home, name?: string): Placement;
 }
 
 export interface CodeLayoutInput {
@@ -180,11 +186,6 @@ export interface CodeLayoutInput {
   readonly rootPayloads?: readonly PayloadIR[];
   /** The system's apis; the ones the deployable `serves` get a unit each. */
   readonly apis?: readonly ApiIR[];
-}
-
-/** Whether code of `role` is part of its context's published surface. */
-export function isPublished(role: CodeRole): boolean {
-  return PUBLISHED_ROLES.has(role);
 }
 
 /** The unit holding code no context owns. */
@@ -284,38 +285,30 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
     }
     return undefined;
   };
-  const fieldsOf = (name: string): readonly { type: TypeIR }[] => {
-    for (const c of ordered) {
-      const e = c.events.find((x) => x.name === name);
-      if (e) return e.fields;
-      const v = c.valueObjects.find((x) => x.name === name);
-      if (v) return v.fields;
-      const p = c.payloads.find((x) => x.name === name);
-      if (p) return p.fields;
-    }
-    return [];
-  };
-
   const published = new Map<string, Set<string>>();
   const reaches = new Map<string, Set<string>>();
   for (const c of ordered) {
     const own = new Set<string>(c.aggregates.map((a) => a.name));
     const out = new Set<string>();
-    const queue = c.events.map((e) => e.name);
-    for (const e of queue) own.add(e);
-    const seen = new Set<string>(queue);
-    while (queue.length > 0) {
-      const t = queue.shift() as string;
-      for (const f of fieldsOf(t))
+    const decls: PublishableDecl[] = [
+      ...c.events.map((d) => ({ kind: "event" as const, name: d.name, fields: d.fields })),
+      ...c.enums
+        .filter((d) => !d.systemLevel)
+        .map((d) => ({ kind: "enum" as const, name: d.name, fields: [] })),
+      ...c.valueObjects
+        .filter((d) => !d.systemLevel)
+        .map((d) => ({ kind: "value-object" as const, name: d.name, fields: d.fields })),
+      ...c.payloads
+        .filter((d) => !rootPayloads.has(d))
+        .map((d) => ({ kind: "record" as const, name: d.name, fields: d.fields })),
+    ];
+    for (const d of decls) {
+      if (!isPublishedDecl(d)) continue;
+      own.add(d.name);
+      for (const f of d.fields)
         for (const n of namedTypes(f.type)) {
           const owner = ownerOf(n);
-          if (owner === undefined) continue;
-          if (owner !== c.name) out.add(owner);
-          else if (!seen.has(n)) {
-            seen.add(n);
-            own.add(n);
-            queue.push(n);
-          }
+          if (owner !== undefined && owner !== c.name) out.add(owner);
         }
     }
     published.set(c.name, own);
@@ -331,18 +324,38 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
       (n) => [...(reaches.get(n) ?? [])],
     ).map((members) => ({ name: [...members].sort().join(""), contexts: members })),
     homeOf,
-    placeOf(role, home) {
+    placeOf(role, home, name) {
       return home.unit === "kernel"
         ? { unit: "kernel" }
         : {
             unit: "context",
             context: home.context,
             role,
-            published: PUBLISHED_ROLES.has(role),
+            published:
+              role === "aggregate-id" ||
+              (DECL_ROLES.has(role) &&
+                name !== undefined &&
+                (published.get(home.context)?.has(name) ?? false)),
             entryPoint: ENTRY_POINT_ROLES.has(role),
           };
     },
   };
+}
+
+/** A context's own declaration that can be published: an event, or a type an
+ *  event can carry. */
+export interface PublishableDecl {
+  readonly kind: "event" | "enum" | "value-object" | "record";
+  readonly name: string;
+  readonly fields: readonly { readonly type: TypeIR }[];
+}
+
+/** The one place that says whether a declaration is in its context's
+ *  published part.  Every event is published; an enum, value object or
+ *  record is not.  Everything else in this module — the published types, the
+ *  published groups, the import census — reads this answer. */
+export function isPublishedDecl(decl: PublishableDecl): boolean {
+  return decl.kind === "event";
 }
 
 /** The named types `t` mentions: `X id` names X; a value object, enum or

@@ -5,7 +5,11 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import { codeLayout, isPublished, sharedPlace } from "../../../src/ir/plan/code-layout.js";
+import {
+  codeLayout,
+  isPublishedDecl,
+  sharedPlace,
+} from "../../../src/ir/plan/code-layout.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
@@ -95,40 +99,16 @@ describe("codeLayout", () => {
     });
   });
 
-  it("publishes exactly the aggregate ids and the events", async () => {
+  it("publishes an aggregate's id and the declarations isPublishedDecl admits, nothing else", async () => {
     const l = await layout();
     const orders = l.homeOf("aggregate", "Order")!;
-    expect(l.placeOf("aggregate-id", orders)).toMatchObject({ published: true });
-    expect(l.placeOf("event", orders)).toMatchObject({ published: true });
-    const published = (
-      [
-        "aggregate",
-        "entity-part",
-        "aggregate-id",
-        "event",
-        "enum",
-        "value-object",
-        "criterion",
-        "domain-service",
-        "repository-port",
-        "domain-test",
-        "record",
-        "command-handler",
-        "query-handler",
-        "workflow",
-        "projection",
-        "event-handler",
-        "channel-consumer",
-        "timer",
-        "repository",
-        "table-mapping",
-        "seed",
-        "migration",
-        "routes",
-        "wire-model",
-      ] as const
-    ).filter(isPublished);
-    expect(published).toEqual(["aggregate-id", "event"]);
+    const products = l.homeOf("aggregate", "Product")!;
+    expect(l.placeOf("aggregate-id", orders, "Order")).toMatchObject({ published: true });
+    expect(l.placeOf("event", orders, "OrderPlaced")).toMatchObject({ published: true });
+    expect(l.placeOf("enum", products, "Tier")).toMatchObject({ published: false });
+    expect(l.placeOf("value-object", products, "Dimensions")).toMatchObject({ published: false });
+    expect(l.placeOf("aggregate", orders, "Order")).toMatchObject({ published: false });
+    expect(l.placeOf("repository", orders, "Order")).toMatchObject({ published: false });
   });
 
   it("puts code no context owns in host, platform or kernel", () => {
@@ -207,15 +187,12 @@ async function groupsLayout() {
 }
 
 describe("codeLayout: published parts", () => {
-  it("publishes the ids, the events, and every type an event's fields reach", async () => {
+  it("publishes each aggregate's id and the declarations isPublishedDecl admits", async () => {
     const l = await groupsLayout();
-    expect([...l.publishedTypes("Orders")].sort()).toEqual([
-      "Order",
-      "OrderPlaced",
-      "Priority",
-      "Stamp",
-      "Tier",
-    ]);
+    expect([...l.publishedTypes("Orders")].sort()).toEqual(["Order", "OrderPlaced"]);
+    expect(isPublishedDecl({ kind: "event", name: "E", fields: [] })).toBe(true);
+    for (const kind of ["enum", "value-object", "record"] as const)
+      expect(isPublishedDecl({ kind, name: "T", fields: [] })).toBe(false);
   });
 
   it("groups contexts whose published types name each other; names a group alphabetically", async () => {
