@@ -9,37 +9,19 @@
 //   * still-deferred — a sequence or cross-aggregate lookup: no server
 //     evaluation yet, so it keeps falling back to the type-zero seed.
 //
-// This module owns the ONE predicate (`isServerSourcedDefault`) every backend's
-// create path and the frontend seed read, so they cannot disagree on which
+// The predicate (`isServerSourcedDefault`) is a plan fact
+// (`src/ir/plan/server-default.ts`): every backend's create path and the
+// frontend seed read that one definition, so they cannot disagree on which
 // defaults the server supplies.
 
 import type { ExprIR } from "../../ir/types/loom-ir.js";
-import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
-import { renderDefaultSeed } from "./default-seed.js";
+
+export { isServerSourcedDefault } from "../../ir/plan/server-default.js";
 
 /** A field/param carrying a lowered default expression. */
 export interface FieldWithDefault {
   name: string;
   default?: ExprIR;
-}
-
-/** Whether the server can evaluate this default at prepare time — the ambient
- *  values the audit-stamp machinery already renders: `now()` and any
- *  `currentUser.*` claim.  Sequences and cross-aggregate `find`s are NOT yet
- *  server-sourced (a later slice); they return false and stay type-zero. */
-function serverEvaluable(e: ExprIR): boolean {
-  if (e.kind === "literal" && e.lit === "now") return true;
-  return exprUsesCurrentUser(e);
-}
-
-/**
- * Whether a default expression is SERVER-sourced: outside the client-evaluable
- * subset (`renderDefaultSeed` returns `null`) AND something the server can
- * evaluate ambiently (`now()` / `currentUser.*`), which every backend's create
- * path coalesces per request.
- */
-export function isServerSourcedDefault(e: ExprIR): boolean {
-  return renderDefaultSeed(e) === null && serverEvaluable(e);
 }
 
 /**

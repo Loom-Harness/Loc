@@ -1,0 +1,40 @@
+{
+  "title": "server-sourced create defaults (`now()`, `currentUser.*`) through a scaffolded create handler — the request door fills an omitted field per request, as the derived create route does",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node",
+    "dotnet"
+  ],
+  "note": "the twin of the derived create route's coalesce, spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; dotnet (EF and dapper) fills the defaults at its handler door, the other frozen backends do not",
+  "behavioural": {
+    "xfail": {
+      "java": {
+        "//": "The frozen handler route requires both defaulted fields on the wire, so the create that omits them answers 422.",
+        "issue": "#6895-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a scaffolded create fills its server-sourced defaults per request": "openedAt is required"
+        },
+        "reason": "frozen target: a handler route's command record is built without its server-sourced defaults on node and dotnet only"
+      },
+      "python": {
+        "//": "The frozen handler route passes the omitted fields on as absent, so the insert violates the NOT NULL column and the create answers 500.",
+        "issue": "#6895-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a scaffolded create fills its server-sourced defaults per request": "500 Internal Server Error"
+        },
+        "reason": "frozen target: a handler route's command record is built without its server-sourced defaults on node and dotnet only"
+      },
+      "elixir": {
+        "//": "The frozen handler route requires both defaulted fields on the wire, so the create that omits them answers 422.",
+        "issue": "#6895-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a scaffolded create fills its server-sourced defaults per request": "openedAt is required"
+        },
+        "reason": "frozen target: a handler route's command record is built without its server-sourced defaults on node and dotnet only"
+      }
+    }
+  }
+}
