@@ -28,6 +28,7 @@ system MoveEvo {
     }
   }
   api NotesApi from Notes
+  api ArchiveApi from Archive
   storage primary { type: postgres }
   resource aState { for: A, kind: state, use: primary }
   resource bState { for: B, kind: state, use: primary }
@@ -36,7 +37,7 @@ system MoveEvo {
     platform: __PLATFORM__
     contexts: [A, B]
     dataSources: [aState, bState, bLog]
-    serves: NotesApi
+    serves: NotesApi, ArchiveApi
     port: 4000
   }
 }

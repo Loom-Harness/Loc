@@ -72,12 +72,14 @@ system MultiFrontend {
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 
+  api CatalogApi from Catalog
   deployable admin {
     platform: node
     contexts: [Catalog]
     dataSources: [catalogState]
     port: 3000
     auth: required
+    serves: CatalogApi
   }
 
   deployable backoffice {

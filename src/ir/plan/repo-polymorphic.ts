@@ -62,6 +62,7 @@ export function routedPolymorphicRead(
   base: AggregateIR,
   ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
 ): PolymorphicRead | undefined {
+  if (base.derivedSurface === "unmounted") return undefined;
   const read = polymorphicReadFor(base, ctx.aggregates);
   if (!read) return undefined;
   return read.variants.every((v) => concreteAll(v.aggregate, ctx)) ? read : undefined;

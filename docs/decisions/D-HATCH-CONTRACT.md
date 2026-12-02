@@ -39,8 +39,11 @@ The generated wrapper runs, in order:
 2. **unit of work** — the transaction `bodyIsolation` gives the handler: a
    command handler holds one, a query handler none; the hand-written body reads
    and writes inside it;
-3. **call** — the hand-written body; an unimplemented body answers 501, and a
-   declared error answer keeps nothing (the unit of work rolls back);
+3. **call** — the hand-written body; an unimplemented body answers 501. A
+   handler declared `T or E` returns one variant; an `error` variant (the
+   step's `declaredErrors`) keeps nothing — the unit of work rolls back, no
+   event is dispatched — and is answered at its mapped status as
+   problem+json;
 4. **commit**;
 5. **events** — what `ctx.emit` raised is dispatched once the unit of work has
    committed.
@@ -49,13 +52,11 @@ A log event and a span go around the call, named by the hatch's owner key
 (`Ctx.Handler`). A hand-written handler that is the one catcher of a declared
 record is dispatched through the command bus like any other handler.
 
-**The gate step is a slot.** A handler cannot declare a gate yet: the gates-only
-`extern` body that carries one is a later language change. The plan's gate step
-is in the step list now, with an empty list of gates, and every backend renders
-the step from that list with the renderer its bodied handlers' `requires`
-statements use. A unit test with a synthetic gate proves the step on each
-backend. When handlers can declare gates, only the list fills; no wrapper
-changes.
+**The gate step reads the gates-only body.** An `extern` handler declares its
+gates as a body of `requires` statements in place of `;`; the plan's gate step
+lists them in order, and every backend renders the step from that list with the
+renderer its bodied handlers' `requires` statements use. Node renders it; the
+frozen backends refuse a gated hatch (`loom.target-frozen-unsupported`).
 
 The facts live once in `src/ir/plan/handler-hatch.ts` (`handlerHatch`); every
 backend's hand-written-handler wrapper renders them.

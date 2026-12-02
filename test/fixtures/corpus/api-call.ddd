@@ -12,7 +12,7 @@
 // what makes a client whose response shape drifted from the callee's wire shape
 // fail to compile instead of failing at runtime.
 system AC {
-  subdomain D {
+  subdomain Orders {
     context Orders {
       aggregate Order with crudish {
         code: string
@@ -20,6 +20,8 @@ system AC {
       }
       repository Orders for Order
     }
+  }
+  subdomain Shipping {
     context Shipping {
       aggregate Shipment with crudish {
         orderCode: string
@@ -64,7 +66,8 @@ system AC {
       }
     }
   }
-  api OrdersApi from D
+  api OrdersApi from Orders
+  api ShippingApi from Shipping
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
@@ -81,6 +84,7 @@ system AC {
     platform: __PLATFORM__
     contexts: [Shipping]
     dataSources: [shippingState, orders]
+    serves: ShippingApi
     port: 4001
   }
 }

@@ -220,12 +220,14 @@ system Helpdesk {
   resource mail { for: Ticketing, kind: mailer, use: mailServer }
   timerSource sla { for: SlaTick, cron: "*/5 * * * *" }
 
+  api SupportApi from Support
   deployable api {
     platform: node,
     contexts: [Ticketing],
     dataSources: [deskState, mail],
     auth: required,
     port: 3000
+    serves: SupportApi
   }
 
   deployable web {

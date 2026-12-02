@@ -59,6 +59,11 @@ system PolicyRowRules {
       aggregate Note with tenantOwned, auditable, crudish {
         body: string
       }
+      repository OrgRepo for Org { }
+      repository CategoryRepo for Category { }
+      repository CategoryShareRepo for CategoryShare { }
+      repository ProductRepo for Product { }
+      repository NoteRepo for Note { }
 
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy SharedWithMe(p: Product): bool =
@@ -80,12 +85,14 @@ system PolicyRowRules {
       }
     }
   }
+  api CatalogApi from Core
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
     contexts: [Catalog]
     dataSources: [catalogState]
+    serves: CatalogApi
     port: 4000
     auth: required
   }

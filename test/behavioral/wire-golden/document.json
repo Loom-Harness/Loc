@@ -492,13 +492,16 @@
       "seq": 36,
       "method": "POST",
       "path": "/api/articles/{id}/bump",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Article {id} not found",
         "instance": "/api/articles/{id}/bump",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Cms.Article"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

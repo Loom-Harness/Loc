@@ -68,7 +68,8 @@ describe("toolkit: generate", () => {
 const SYS_V1 = `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st] }
+  api SellingApi from Selling
+  deployable api { platform: node, contexts: [Sales], serves: SellingApi, dataSources: [st] }
 
   subdomain Selling {
     context Sales {

@@ -762,6 +762,10 @@ const WAIVERS: Record<string, Waiver> = {
   },
   "src/ir/util/ui-gate.ts#firstNonUiGateNode": UI_GATE_CLOSED_SUBSET,
   "src/ir/util/ui-gate.ts#printGateExpr": UI_GATE_CLOSED_SUBSET,
+  "src/conformance/eval.ts#evalExpr": {
+    standing:
+      "closed evaluator for the conformance probe generator: its default arm throws `Undecidable`, and the generator reports that rule as not probed with the reason — an unknown kind is never guessed at, so a new ExprIR kind is correctly refused until the evaluator learns it",
+  },
 
   // -- receiver-chain peelers (reachable only through a narrowed receiver) ----
   // These follow ONE spine (`member` / `method-call` / `paren` / `i18nFormat`

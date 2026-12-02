@@ -36,11 +36,13 @@ system Sys {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
+  api OrdersApi from Sales
   deployable api {
     platform: dotnet
     contexts: [Orders]
     dataSources: [ordersState]
     port: 5000
+    serves: OrdersApi
   }
 }
 `;

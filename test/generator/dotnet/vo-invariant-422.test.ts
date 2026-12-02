@@ -32,7 +32,7 @@ system Shop {
   api CatalogApi from Sales
   storage pg { type: postgres }
   resource shopState { for: Catalog, kind: state, use: pg }
-  deployable d { platform: dotnet, contexts: [Catalog], dataSources: [shopState], port: 4000 }
+  deployable d { platform: dotnet, contexts: [Catalog], dataSources: [shopState], port: 4000, serves: CatalogApi }
 }
 `;
 

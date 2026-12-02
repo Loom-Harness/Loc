@@ -23,7 +23,7 @@ const src = (platform: string): string => `
 system R {
   subdomain S {
     context A {
-      enum Kind { Fire, Theft }
+      published enum Kind { Fire, Theft }
       aggregate Pol with crudish { name: string derived display: string = name }
       repository Pols for Pol { }
     }

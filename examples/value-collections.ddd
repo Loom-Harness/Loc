@@ -2,6 +2,7 @@
 // table on relational backends (Hono/.NET) and a `{:array, :map}` column on
 // Phoenix/Ash.  Minimal single-context example so the build gates compile
 // the child-table / EF OwnsMany / Ash embedded-array paths end to end.
+subdomain Invoicing {
 context Invoicing {
     valueobject Money {
         amount: decimal
@@ -16,10 +17,12 @@ context Invoicing {
 
     repository Invoices for Invoice { }
 }
+}
 
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Invoicing {
   storage db { type: postgres }
   resource invoicingState { for: Invoicing, kind: state, use: db }
-  deployable invoicing { platform: node, contexts: [Invoicing], dataSources: [invoicingState] }
+  api InvoicingApi from Invoicing
+  deployable invoicing { platform: node, contexts: [Invoicing], dataSources: [invoicingState], serves: InvoicingApi }
 }

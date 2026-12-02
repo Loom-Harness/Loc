@@ -40,7 +40,7 @@ const kinds = (p: { steps: readonly { kind: string }[] } | undefined) =>
 
 describe("workflowWritePoint", () => {
   it("stages a branch's write for the one end transaction; the transactional twin holds its own", async () => {
-    const p = await pointsOf("workflow-partial-commit");
+    const p = await pointsOf("workflow-end-commit");
     expect(p["Shop.BumpThenFail"]).toMatchObject({ transaction: "end", stages: true });
     expect(kinds(p["Shop.BumpThenFail"])).toEqual([
       "staged-writes",
@@ -89,7 +89,7 @@ describe("workflowWritePoint", () => {
 
   it("is the legacy post-body plus the staged writes for a held body", async () => {
     for (const fixture of [
-      "workflow-partial-commit",
+      "workflow-end-commit",
       "workflow-expected-failure",
       "saga-durable-cross-context",
     ]) {

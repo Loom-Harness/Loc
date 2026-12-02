@@ -33,7 +33,7 @@ system Shop {
 | Construct | What it is | When |
 | --- | --- | --- |
 | `system`, `subdomain`, `context` (`module`) | Grouping. A subdomain groups contexts and holds the permissions and sensitivity catalogues; the one rule that depends on it is which contexts may join each other's data (section 6). | today |
-| `published event` | Only events carry a visibility word: an event is internal to its context unless marked `published`. Value objects, enums and records are usable by other contexts with no word. Operations, handlers, workflows, repositories, projections and criteria are never reachable from another context. | coming |
+| `published` | A context's event, enum, value object or record is internal to it unless declared `published` (`published event OrderPlaced { … }`, `published enum Priority { … }`); every aggregate's id is published without a word. Another context uses only ids and published declarations, and a published declaration carries only built-ins, ids, root-level types and published types. Operations, handlers, workflows, repositories, projections and criteria are never reachable from another context. | today |
 | `Context.Name` qualification | Inside a context, a declaration of another context is written qualified (`Directory.Customer id`); its own declarations are bare. At system level (tenancy `of X`, ui types, migration steps, `covers`/`entitles`, timers) a name stays bare, and an ambiguous bare name is an error. | coming |
 | Root-level declarations | The ambient shared kernel: bare names everywhere. | today |
 | `api X { route … }` | An api is exactly its lines: `route` lines and `httpStatus <Record> -> <code>` lines. `with scaffoldApi(of: …)` writes them; unfold and delete a line to stop serving it. | coming |
@@ -185,7 +185,7 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 | Unit | Transaction | A failure leaves |
 | --- | --- | --- |
 | Command handler | One; joins an open one | Nothing |
-| Workflow body, plain | Its own state and outbox rows, written once at the end | Nothing of its own; committed steps and lone sends stay |
+| Workflow body, plain | Its own state, aggregate changes and outbox rows, written once at the end | Nothing of its own; committed steps and lone sends stay |
 | `send Cmd`, target in the same database | Joins the open transaction, else its own commit; returns the handler's result now | Nothing of its own |
 | `send Cmd`, other database or deployable | An outbox row; runs exactly once later; in a workflow that has a run, the run waits for `Done / Rejected e / Exhausted x`. Inside `create` such a send is queued with a warning and its result cannot be bound | The outcome must be matched |
 | `step name { … }` | One transaction; every send joins | Nothing of the block |
@@ -213,7 +213,7 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 | Stateful workflow: fields, an instance row per key, `by` on every event entry. | today, changing |
 | Test statements: `settle`, `expect(settle).toPark(W.step)`, `crash after step s`, `fail step s with E {…}`, `fail send X`. | coming |
 
-Durable compensation, the delivery core and the unit of work run on node before `version 1`.
+Durable compensation and the delivery core run on node before `version 1`.
 
 ## 5. Events, channels and time
 
@@ -235,7 +235,7 @@ ui Web { on Sales.OrderAccepted(e) { toast(…) }   on OrderBoard.updated(k) { r
 
 | Construct | Rule | When |
 | --- | --- | --- |
-| `event`, `published event` | Internal by default; a cross-context listener on an internal event is a compile error. No `emits` clause, no context map. | coming |
+| `event`, `published event` | Internal by default; a cross-context listener on an internal event is a compile error. No `emits` clause, no context map. | today |
 | Durable listeners | Projection fold, workflow `on`, event-started `create`, reaction. Retried with backoff (5 attempts, to 30 s), then that listener's row parks. The HTTP reply does not wait. | coming |
 | Ordering | Per listener and per key (`by`); a parked row holds back later rows of that key. Keyless listeners are unordered. Order among listeners is undefined. | coming |
 | One `_outbox` for events and sent commands; `_inbox` for claims | Columns include `order_key`, `tenant`, `correlation_id`, `causation_id`, `origin`, `reply_to_run`. An existing `_outbox` reaches this shape by added nullable or defaulted columns. `_inbox` stays a separate table. | coming |
@@ -294,7 +294,7 @@ There is no lock construct and no automatic retry inside a request. An aggregate
 | Row version | Opt-in through `with optimisticallyConcurrent`: a write checks the version it read, a client `If-Match` is honoured, and a mismatch answers `ConcurrencyConflict` (409). An aggregate without it is last-write-wins, with no diagnostic. | today, changing |
 | Lost race with no `If-Match` | Answers 409; the client decides. | today |
 | Save-time preconditions | `precondition onUpdate persisted.status == Draft else AlreadySubmitted` makes a transition hold under concurrent edits. | today |
-| Unit of work | A command handler is one transaction and reads inside it. A non-`transactional` workflow writes its own state row and outbox rows once, at its end. | coming |
+| Unit of work | A command handler is one transaction and reads inside it. A non-`transactional` workflow writes its own state row, its aggregate changes and its outbox rows once, at its end, in one short transaction. | today |
 | `transactional[(level)]` on a body | Holds the transaction from the first read. `transactional(serializable)` is the documented answer for check-then-act across rows. A refused serializable commit is not retried (503). | coming |
 | Multi-aggregate atomic change | A `transactional` workflow whose sends all target the same database commits them together. | coming |
 | `unique (…)` | The only declarative cross-row guarantee. | today |
@@ -428,7 +428,7 @@ ui Web with scaffold(api: SalesApi) {
 
 ## 10. Integration: hand-written code, ports, resources
 
-Anything Loom does not model is reached through a typed seam, and the generated wrapper keeps the guarantees around it. `extern` has one place in every signature: after the whole signature, right before the body or `from`. Today's prefix spelling (`extern commandHandler …`) stops parsing.
+Anything Loom does not model is reached through a typed seam, and the generated wrapper keeps the guarantees around it. `extern` has one place in every signature: after the whole signature (parameters, then return type), together with `audited`, before the gates and the body or `from` — `operation pay(x: int): Receipt extern audited requires canPay { … }`.
 
 ```text
 context Billing {

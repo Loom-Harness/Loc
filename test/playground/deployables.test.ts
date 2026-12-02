@@ -31,10 +31,13 @@ const SHOP = `system Shop {
   resource ordersState { for: Orders, kind: state, use: primarySql }
   resource pricesState { for: Prices, kind: state, use: primarySql }
   resource productsState { for: Products, kind: state, use: primarySql }
+  api SalesApi from Sales
+  api PricingApi from Pricing
+  api CatalogApi from Catalog
   ui WebApp with scaffold(subdomains: [Sales]) { }
-  deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], port: 8080 }
-  deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], port: 8081 }
-  deployable catalogWeb { platform: node, contexts: [Products], dataSources: [productsState], port: 3000 }
+  deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
+  deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], serves: PricingApi, port: 8081 }
+  deployable catalogWeb { platform: node, contexts: [Products], dataSources: [productsState], serves: CatalogApi, port: 3000 }
   deployable webApp { platform: web, targets: api, ui: WebApp, port: 3001 }
 }`;
 

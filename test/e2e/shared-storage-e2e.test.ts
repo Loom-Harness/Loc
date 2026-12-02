@@ -47,9 +47,12 @@ system SharedStore {
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource ordersState { for: Orders, kind: state, use: primary }
   resource notesElsewhere { for: Notes, kind: state, use: separate }
-  deployable writer { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000 }
-  deployable reader { platform: python contexts: [Orders] dataSources: [ordersState] port: 3002 }
-  deployable loner { platform: node contexts: [Notes] dataSources: [notesElsewhere] port: 3004 }
+  api CatalogApi from Catalog
+  api OrdersApi from Orders
+  api NotesApi from Notes
+  deployable writer { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
+  deployable reader { platform: python contexts: [Orders] serves: OrdersApi dataSources: [ordersState] port: 3002 }
+  deployable loner { platform: node contexts: [Notes] serves: NotesApi dataSources: [notesElsewhere] port: 3004 }
 }
 `;
 

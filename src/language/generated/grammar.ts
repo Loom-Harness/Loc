@@ -586,7 +586,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@295"
+                    "$ref": "#/rules@193"
                   },
                   "arguments": []
                 }
@@ -618,7 +618,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@295"
+                    "$ref": "#/rules@193"
                   },
                   "arguments": []
                 }
@@ -8140,16 +8140,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "arguments": []
           },
           {
-            "$type": "Assignment",
-            "feature": "extern",
-            "operator": "?=",
-            "terminal": {
-              "$type": "Keyword",
-              "value": "extern"
-            },
-            "cardinality": "?"
-          },
-          {
             "$type": "Keyword",
             "value": "commandHandler"
           },
@@ -8214,13 +8204,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Group",
             "elements": [
               {
@@ -8241,6 +8224,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               }
             ],
             "cardinality": "?"
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "RuleCall",
@@ -8302,16 +8292,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               "$ref": "#/rules@182"
             },
             "arguments": []
-          },
-          {
-            "$type": "Assignment",
-            "feature": "extern",
-            "operator": "?=",
-            "terminal": {
-              "$type": "Keyword",
-              "value": "extern"
-            },
-            "cardinality": "?"
           },
           {
             "$type": "Keyword",
@@ -8378,13 +8358,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Keyword",
             "value": ":"
           },
@@ -8399,6 +8372,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               },
               "arguments": []
             }
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "RuleCall",
@@ -8454,6 +8434,16 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "definition": {
         "$type": "Group",
         "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "published",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "published"
+            },
+            "cardinality": "?"
+          },
           {
             "$type": "Keyword",
             "value": "enum"
@@ -8552,6 +8542,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             {
               "$type": "Keyword",
               "value": "final"
+            },
+            {
+              "$type": "Keyword",
+              "value": "published"
             }
           ]
         }
@@ -8566,6 +8560,16 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "definition": {
         "$type": "Group",
         "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "published",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "published"
+            },
+            "cardinality": "?"
+          },
           {
             "$type": "Keyword",
             "value": "valueobject"
@@ -10967,6 +10971,16 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "$type": "Group",
         "elements": [
           {
+            "$type": "Assignment",
+            "feature": "published",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "published"
+            },
+            "cardinality": "?"
+          },
+          {
             "$type": "Keyword",
             "value": "event"
           },
@@ -11603,6 +11617,16 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "elements": [
           {
             "$type": "Assignment",
+            "feature": "published",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "published"
+            },
+            "cardinality": "?"
+          },
+          {
+            "$type": "Assignment",
             "feature": "kind",
             "operator": "=",
             "terminal": {
@@ -12154,13 +12178,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Group",
             "elements": [
               {
@@ -12181,6 +12198,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               }
             ],
             "cardinality": "?"
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "Group",
@@ -13877,13 +13901,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Group",
             "elements": [
               {
@@ -13904,6 +13921,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               }
             ],
             "cardinality": "?"
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "RuleCall",
@@ -14734,13 +14758,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Keyword",
             "value": ":"
           },
@@ -14755,6 +14772,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               },
               "arguments": []
             }
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "RuleCall",
@@ -14928,13 +14952,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": ")"
           },
           {
-            "$type": "RuleCall",
-            "rule": {
-              "$ref": "#/rules@183"
-            },
-            "arguments": []
-          },
-          {
             "$type": "Group",
             "elements": [
               {
@@ -14955,6 +14972,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               }
             ],
             "cardinality": "?"
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@183"
+            },
+            "arguments": []
           },
           {
             "$type": "RuleCall",
@@ -15998,6 +16022,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "provider"
+          },
+          {
+            "$type": "Keyword",
+            "value": "published"
           },
           {
             "$type": "Keyword",

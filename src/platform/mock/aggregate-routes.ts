@@ -391,7 +391,7 @@ export function buildMockRoutesFile(
     const op = entry.operation!;
     if (entry.kind === "gateProbe") {
       routes.push(
-        ...routeHead(entry, tag, camelId(opOperation(agg.name, `can_${op.name}`)), [
+        ...routeHead(entry, tag, entry.id, [
           "      request: {",
           "        params: z.object({ id: UuidString }),",
           "      },",

@@ -1,5 +1,5 @@
 {
-  "case": "workflow-partial-commit",
+  "case": "workflow-end-commit",
   "oracle": "node",
   "entries": [
     {
@@ -41,13 +41,39 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "n": 1,
+        "n": 0,
         "order": "<uuid>",
-        "rowVersion": 2
+        "rowVersion": 1
       }
     },
     {
       "seq": 4,
+      "method": "POST",
+      "path": "/api/workflows/bump_all_then_fail",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/workflows/bump_all_then_fail",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/counters/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "n": 0,
+        "order": "<uuid>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 6,
       "method": "POST",
       "path": "/api/workflows/bump_then_fail_atomically",
       "status": 422,
@@ -61,7 +87,26 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/counters/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "n": 0,
+        "order": "<uuid>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/workflows/bump_all",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
       "method": "GET",
       "path": "/api/counters/{id}",
       "status": 200,
@@ -73,7 +118,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 10,
       "method": "POST",
       "path": "/api/orders/{id}/boom",
       "status": 422,
@@ -87,28 +132,28 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 11,
       "method": "POST",
       "path": "/api/counters/{id}/bump",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 8,
+      "seq": 12,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 9,
+      "seq": 13,
       "method": "POST",
       "path": "/api/counters/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
+      "seq": 14,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -127,7 +172,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 15,
       "method": "GET",
       "path": "/api/counters",
       "status": 200,
@@ -147,21 +192,21 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 16,
       "method": "DELETE",
       "path": "/api/counters/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 13,
+      "seq": 17,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 14,
+      "seq": 18,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 404,
@@ -178,7 +223,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 19,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -192,7 +237,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 20,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -206,7 +251,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 21,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -220,7 +265,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 22,
       "method": "POST",
       "path": "/api/counters/{id}/bump",
       "status": 404,
@@ -237,7 +282,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 23,
       "method": "POST",
       "path": "/api/counters/{id}/bump",
       "status": 404,
@@ -254,21 +299,24 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 24,
       "method": "POST",
       "path": "/api/counters/{id}/bump",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Counter {id} not found",
         "instance": "/api/counters/{id}/bump",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Shop.Counter"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },
     {
-      "seq": 21,
+      "seq": 25,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 404,

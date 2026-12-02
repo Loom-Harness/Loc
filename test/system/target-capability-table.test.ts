@@ -598,7 +598,7 @@ system T {
   subdomain Up { context Clock {
     aggregate Run with crudish { label: string }
     repository Runs for Run { }
-    event Tick { run: Run id, at: datetime }
+    published event Tick { run: Run id, at: datetime }
     channel Ticks { carries: Tick  delivery: queue  retention: work } } }
   subdomain Down { context Billing {
     aggregate Cut with crudish { at: datetime }

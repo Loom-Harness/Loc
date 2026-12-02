@@ -94,7 +94,12 @@ export class DddScopeProvider extends DefaultScopeProvider {
     // A type position in a context also sees the built-in declarations of the
     // libraries it uses (`ParseError`, `ShareGranteeKind`, …;
     // `builtin-libraries.ts`).
-    if (context.container.$type !== "NamedType" || context.property !== "target") return scope;
+    // An id position (`DeadLetter id`) sees a built-in aggregate the same way.
+    if (
+      (context.container.$type !== "NamedType" && context.container.$type !== "IdType") ||
+      context.property !== "target"
+    )
+      return scope;
     const builtins = builtinsFor(AstUtils.getContainerOfType(context.container, isBoundedContext));
     if (builtins.length === 0) return scope;
     const descs = builtins.map((n) =>

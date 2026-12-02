@@ -41,11 +41,13 @@ const SYSTEM = `
     storage primary { type: postgres }
     resource o { for: Owners, kind: state, use: primary }
     resource t { for: Things, kind: state, use: primary }
+    api SApi from S
     deployable api {
       platform: python
       contexts: [Owners, Things]
       dataSources: [o, t]
       port: 8000
+      serves: SApi
     }
   }
 `;

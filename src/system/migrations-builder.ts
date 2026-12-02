@@ -3846,7 +3846,8 @@ function collectAggregatePairs(module: EnrichedSubdomainIR): AggCtxPair[] {
   const ctxs = [...module.contexts].sort((a, b) => a.name.localeCompare(b.name));
   for (const ctx of ctxs) {
     const aggs = [...ctx.aggregates].sort((a, b) => a.name.localeCompare(b.name));
-    for (const agg of aggs) acc.push({ agg, ctx });
+    // A built-in's rows live in a runtime table: it derives no table.
+    for (const agg of aggs) if (!agg.builtin) acc.push({ agg, ctx });
   }
   return acc;
 }

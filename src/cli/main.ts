@@ -17,6 +17,7 @@ import { registerPatchCommand } from "./commands/patch.js";
 import { registerSnapshotCommand } from "./commands/snapshot.js";
 import { registerTraceCommand } from "./commands/trace.js";
 import { registerVerifyCommand } from "./commands/verify.js";
+import { registerConformCommand } from "./conform/index.js";
 
 const program = new Command();
 
@@ -30,6 +31,7 @@ registerRenderCommand(program);
 registerMigrateCommand(program);
 registerDiffCommand(program);
 registerVerifyCommand(program);
+registerConformCommand(program);
 registerTraceCommand(program);
 registerBreakpointsCommand(program);
 registerSnapshotCommand(program);

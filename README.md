@@ -96,7 +96,7 @@ system Acme {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-      valueobject Money {
+      published valueobject Money {
         amount: decimal
         currency: string
         invariant amountCannotBeNegative: amount >= 0
@@ -161,7 +161,9 @@ system Acme {
   resource productState { for: Products, kind: state, use: primary }
 
   // Pick the runtime: node, dotnet, python, java or elixir.  Switch any time.
-  deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000 }
+  api SalesApi from Sales
+  api CatalogApi from Catalog
+  deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: SalesApi, CatalogApi }
 
   ui WebApp with scaffold(subdomains: [Sales, Catalog]) { }
 

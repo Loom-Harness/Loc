@@ -1,0 +1,1666 @@
+// The probe generator: the tenant, authorization and rule probes the
+// conformance gate runs against a server, derived from the model's plan facts.
+//
+// A probe is data: the principals it needs, the requests it makes as each of
+// them, and what each answer must be.  Every probe names the model rule it
+// tests (`ProbeRule`), so a failure reads "requires: Invoice.writeOff requires
+// currentUser.role == "agent"", never only "expected 403, got 204".
+//
+// What is probed is decided per entry kind (`ENTRY_KIND_PROBES`), per gate
+// rung (`GATE_STEP_PROBES`) and per mask point (`MASK_POINT_PROBES`): each
+// table is keyed by the plan's own union, so a new entry kind, rung or mask
+// point does not compile until it has a probe decision
+// (`test/conformance/probe-census.test.ts` also proves every decision is
+// reached).  A rule the generator cannot turn into concrete requests (a gate
+// it cannot solve, an aggregate with no create operation) is listed in
+// `notProbed` with the reason, never dropped silently.
+//
+// The facts come from `entrySurface` (entries, principals, tenancy stances,
+// gate ladders, mask points) and `entryRules` (gates with their source, the
+// save rules, references, merge-patch, the concurrency rung); request bodies
+// are built from the reference OpenAPI document the server is judged against.
+//
+// Principals are templates: a tenant claim is `{{tenant:A}}` / `{{tenant:B}}`
+// and every principal's `sub` is fresh, filled in by the runner per probe, so
+// two probes never see each other's rows and a run needs no reset.
+//
+// Pure and browser-safe.
+
+import { claimPathFor } from "../generator/_auth/claim-types.js";
+import { type EntryRules, entryRules, type RuleGate } from "../ir/plan/entry-rules.js";
+import { type Entry, type EntryKind, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
+import type { GateStep } from "../ir/plan/gate-ladder.js";
+import type { MaskPointKind } from "../ir/plan/mask-points.js";
+import { responseMaskedFields } from "../ir/plan/mask-points.js";
+import type { RowScopeVia } from "../ir/plan/route-scope.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  DeployableIR,
+  ExprIR,
+  SystemIR,
+  TypeIR,
+} from "../ir/types/loom-ir.js";
+import { printGateExpr } from "../ir/util/ui-gate.js";
+import { mentionedLiterals, rowFieldsRead, solve, userFieldsRead, type Want } from "./eval.js";
+
+// ── The probe language ──────────────────────────────────────────────────────
+
+/** The kind of model rule a probe tests. */
+export type RuleKind =
+  | "authn"
+  | "tenancy"
+  | "reference"
+  | "requires"
+  | "deny-by-default"
+  | "invariant"
+  | "mask"
+  | "concurrency"
+  | "merge-patch";
+
+/** The model rule a probe tests, as a reader of a failure sees it. */
+export interface ProbeRule {
+  readonly kind: RuleKind;
+  /** e.g. `requires: Invoice.writeOff requires currentUser.role == "agent"`. */
+  readonly statement: string;
+}
+
+/** Which tier a check belongs to (docs/conformance.md → "Tiers"):
+ *  `model` — the model's own rules (binding); `oracle` — behaviour beyond the
+ *  model the owner made binding: concurrency, merge-patch;
+ *  `convention` — reported only. */
+export type ProbeTier = "model" | "oracle" | "convention";
+
+/** Who a request is made as. */
+export type Caller =
+  | { readonly principal: string }
+  /** No `Authorization` header at all. */
+  | { readonly anonymous: true }
+  /** A token for `principal` that the server must refuse. */
+  | {
+      readonly principal: string;
+      readonly token: "forged" | "expired" | "wrong-issuer" | "malformed";
+    };
+
+/** One check on one answer.  Strings may hold `{{var}}` placeholders. */
+export type Check =
+  | { readonly kind: "status"; readonly in: readonly number[]; readonly tier?: ProbeTier }
+  /** The JSON value at `pointer` equals `value`. */
+  | {
+      readonly kind: "json";
+      readonly pointer: string;
+      readonly value: unknown;
+      readonly tier?: ProbeTier;
+    }
+  /** The JSON value at `pointer` does not equal `value`. */
+  | {
+      readonly kind: "jsonNot";
+      readonly pointer: string;
+      readonly value: unknown;
+      readonly tier?: ProbeTier;
+    }
+  /** The answer's body contains none of `values`. */
+  | { readonly kind: "absent"; readonly values: readonly string[]; readonly tier?: ProbeTier }
+  /** The answer's body contains every one of `values`. */
+  | { readonly kind: "present"; readonly values: readonly string[]; readonly tier?: ProbeTier }
+  /** The answer carries header `name`. */
+  | { readonly kind: "header"; readonly name: string; readonly tier?: ProbeTier };
+
+export interface ProbeStep {
+  /** `setup` builds the state the probe needs (a failure there is an error
+   *  of the run, not a verdict on the rule); `attack` is the request the rule
+   *  decides; `check` reads the state back afterwards. */
+  readonly role: "setup" | "attack" | "check";
+  readonly as: Caller;
+  readonly method: string;
+  /** Absolute path under the base URL, with `{{var}}` placeholders. */
+  readonly path: string;
+  readonly body?: unknown;
+  readonly headers?: Readonly<Record<string, string>>;
+  /** Variables taken from the answer: a JSON pointer (`/id`) or
+   *  `header:<name>`. */
+  readonly save?: Readonly<Record<string, string>>;
+  readonly expect: readonly Check[];
+}
+
+/** A principal template: claims by `user` field name.  `{{tenant:A}}` and
+ *  `{{tenant:B}}` stand for two tenant values fresh per probe; `id` is filled
+ *  with a fresh UUID per principal. */
+export interface PrincipalSpec {
+  readonly claims: Readonly<Record<string, unknown>>;
+}
+
+export interface Probe {
+  readonly id: string;
+  readonly rule: ProbeRule;
+  readonly tier: ProbeTier;
+  /** `<METHOD> <path>` of the entry the attack calls. */
+  readonly entry: string;
+  readonly title: string;
+  readonly principals: Readonly<Record<string, PrincipalSpec>>;
+  readonly steps: readonly ProbeStep[];
+}
+
+/** A rule the generator could not turn into requests, with the reason. */
+export interface NotProbed {
+  readonly entry: string;
+  readonly rule: ProbeRule | { readonly kind: "entry"; readonly statement: string };
+  readonly reason: string;
+}
+
+export interface ProbeSet {
+  readonly deployable: string;
+  /** The token claim each `user` field travels in (`id` → `sub`). */
+  readonly claimPaths: Readonly<Record<string, string>>;
+  /** How the runner spells a fresh tenant value: a UUID for an identifier
+   *  claim, else a string. */
+  readonly tenantFormat: "uuid" | "string";
+  /** The deployable refuses a request without a principal. */
+  readonly signIn: boolean;
+  readonly probes: readonly Probe[];
+  readonly notProbed: readonly NotProbed[];
+}
+
+// ── The decisions ───────────────────────────────────────────────────────────
+
+/** A probe family: one kind of attack, generated per entry that has the
+ *  facts it needs. */
+export type ProbeFamily =
+  | "authn"
+  | "tenancy-floor"
+  | "leak-scan"
+  | "reference"
+  | "requires"
+  | "invariant"
+  | "mask"
+  | "concurrency"
+  | "merge-patch";
+
+type Decision =
+  | { readonly families: readonly ProbeFamily[] }
+  /** Not probed, and why: a kind outside the model's HTTP rules, or one
+   *  whose probe needs a capability the gate does not have yet. */
+  | { readonly none: string };
+
+/** What the gate probes on each entry kind.  Keyed by `EntryKind`, so a new
+ *  kind does not compile without a decision. */
+export const ENTRY_KIND_PROBES = {
+  create: { families: ["authn", "requires", "invariant", "reference", "tenancy-floor"] },
+  getById: { families: ["authn", "tenancy-floor", "requires", "mask", "concurrency"] },
+  destroy: { families: ["authn", "tenancy-floor", "requires", "concurrency"] },
+  operation: {
+    families: [
+      "authn",
+      "tenancy-floor",
+      "requires",
+      "invariant",
+      "reference",
+      "concurrency",
+      "merge-patch",
+    ],
+  },
+  gateProbe: { families: ["authn", "tenancy-floor"] },
+  find: { families: ["authn", "tenancy-floor", "requires", "mask"] },
+  history: { families: ["authn", "tenancy-floor", "requires", "mask"] },
+  workflowStart: { families: ["authn", "requires", "reference"] },
+  workflowInstances: {
+    none: "deferred: a probe needs a run another tenant started, and the run's id; tracked on #6380",
+  },
+  workflowInstance: {
+    none: "deferred: a probe needs a run another tenant started, and the run's id; tracked on #6380",
+  },
+  projectionList: { families: ["authn", "requires", "leak-scan"] },
+  projectionGet: { families: ["authn", "requires", "leak-scan"] },
+  queryProjection: { families: ["authn", "requires", "leak-scan"] },
+  explicitRoute: { families: ["authn", "requires", "leak-scan"] },
+  health: { none: "infrastructure: anonymous by its declared role; not a model rule" },
+  ready: { none: "infrastructure: anonymous by its declared role; not a model rule" },
+  metrics: { none: "infrastructure: the scrape token is a deployment secret, not a model rule" },
+  openapi: { none: "infrastructure: gated like /metrics; not a model rule" },
+  testReset: { none: "the harness contract's optional reset entry (H5), not a model rule" },
+  authMe: {
+    none: "sign-in infrastructure outside the reference document; its 401 is the authn probes' on every api entry",
+  },
+  authLogin: { none: "the sign-in handshake belongs to the issuer, not the model" },
+  authCallback: { none: "the sign-in handshake belongs to the issuer, not the model" },
+  authRefresh: { none: "the sign-in handshake belongs to the issuer, not the model" },
+  authLogout: { none: "the sign-in handshake belongs to the issuer, not the model" },
+  fileUpload: { none: "deferred: multipart bodies; tracked on #6379" },
+  fileDownload: { none: "deferred: needs a file another tenant uploaded (multipart); #6379" },
+  realtimeEvents: { none: "deferred: a server-sent event stream; tracked on #6379" },
+  uiHost: { none: "a bundled ui's pages and assets carry no model rule" },
+  gatewayHealth: { none: "a gateway's own health route carries no model rule" },
+  gatewayApps: { none: "a gateway's own app list carries no model rule" },
+  reactor: { none: "not reachable over HTTP; needs settle and fault injection (#6379)" },
+  workflowEventStart: { none: "not reachable over HTTP; needs settle and fault injection (#6379)" },
+  projectionFold: { none: "not reachable over HTTP; needs settle and fault injection (#6379)" },
+  timer: { none: "not reachable over HTTP; needs a test clock (#6379)" },
+  brokerConsumer: { none: "not reachable over HTTP; needs a broker drive (#6379)" },
+  outboxRelay: { none: "not reachable over HTTP; needs settle and fault injection (#6379)" },
+  inboxPurge: { none: "not reachable over HTTP; needs a test clock (#6379)" },
+} as const satisfies Record<EntryKind, Decision>;
+
+/** What the gate probes on each rung of an entry's ladder. */
+export const GATE_STEP_PROBES = {
+  authn: { families: ["authn"] },
+  shape: { none: "the framework's binding: covered by the wire-contract tier" },
+  requires: { families: ["requires"] },
+  load: { families: ["tenancy-floor"] },
+  "row-requires": { families: ["requires"] },
+  version: { families: ["concurrency"] },
+  when: { none: "deferred: a `when` needs the row put in a wrong state first; tracked on #6380" },
+  domain: { families: ["invariant"] },
+} as const satisfies Record<GateStep, Decision>;
+
+/** What the gate probes at each mask point. */
+export const MASK_POINT_PROBES = {
+  response: { families: ["mask"] },
+  history: { families: ["mask"] },
+  projectionSource: { none: "deferred: a projection over another aggregate; tracked on #6380" },
+  projectionJoin: { none: "deferred: a projection over another aggregate; tracked on #6380" },
+  projectionRows: { none: "deferred: folded rows need settle (#6379)" },
+  workflowInstance: { none: "deferred with workflowInstances (#6380)" },
+  eventFrame: { none: "deferred with realtimeEvents (#6379)" },
+} as const satisfies Record<MaskPointKind, Decision>;
+
+/** How each row-scope route reaches its rows, and what proves the scope. */
+export const ROW_SCOPE_VIA_PROBES = {
+  route: { families: ["tenancy-floor"] },
+  body: { families: ["leak-scan", "reference"] },
+  projectionSource: { families: ["leak-scan"] },
+  projectionJoin: { families: ["leak-scan"] },
+  fileHolder: { none: "deferred with fileDownload (#6379)" },
+} as const satisfies Record<RowScopeVia, Decision>;
+
+export function familiesOf(kind: EntryKind): readonly ProbeFamily[] {
+  const d: Decision = ENTRY_KIND_PROBES[kind];
+  return "families" in d ? d.families : [];
+}
+
+// ── OpenAPI helpers ─────────────────────────────────────────────────────────
+
+type Json = Record<string, unknown>;
+export interface OpenApiDoc {
+  readonly paths: Record<string, Record<string, Json>>;
+  readonly components?: { readonly schemas?: Record<string, Json> };
+}
+
+function resolveSchema(doc: OpenApiDoc, s: unknown): Json | undefined {
+  let cur = s as Json | undefined;
+  for (let i = 0; i < 20 && cur && typeof cur.$ref === "string"; i++) {
+    const name = (cur.$ref as string).replace("#/components/schemas/", "");
+    cur = doc.components?.schemas?.[name];
+  }
+  return cur;
+}
+
+function operationOf(doc: OpenApiDoc, method: string, path: string): Json | undefined {
+  return doc.paths[path]?.[method];
+}
+
+function requestSchemaOf(doc: OpenApiDoc, op: Json | undefined): Json | undefined {
+  const content = (op?.requestBody as Json | undefined)?.content as Json | undefined;
+  const media = content?.["application/json"] as Json | undefined;
+  return media ? resolveSchema(doc, media.schema) : undefined;
+}
+
+// ── The generator ───────────────────────────────────────────────────────────
+
+export interface ProbeArgs {
+  readonly sys: SystemIR;
+  readonly deployable: DeployableIR;
+  /** The contexts the deployable hosts. */
+  readonly contexts: readonly BoundedContextIR[];
+  /** The deployable's reference OpenAPI document. */
+  readonly openapi: OpenApiDoc;
+}
+
+/** Not derivable: the reason, carried to `notProbed`. */
+class NotDerivable extends Error {}
+
+const ABSENT = "{{absent}}";
+const APP_JSON = { "content-type": "application/json" };
+
+/** The probes for one deployable. */
+export function generateProbes(args: ProbeArgs): ProbeSet {
+  const g = new Generator(args);
+  g.run();
+  return {
+    deployable: args.deployable.name,
+    claimPaths: g.claimPaths,
+    tenantFormat: g.tenantFormat,
+    signIn: g.signIn,
+    probes: g.probes,
+    notProbed: g.notProbed,
+  };
+}
+
+interface Seed {
+  readonly steps: ProbeStep[];
+  /** The variable holding the seeded row's id. */
+  readonly idVar: string;
+  /** Distinctive string values written into the row (marker templates). */
+  readonly markers: string[];
+  /** The body the row was created with. */
+  readonly body: Json;
+}
+
+class Generator {
+  readonly probes: Probe[] = [];
+  readonly notProbed: NotProbed[] = [];
+  readonly claimPaths: Record<string, string> = {};
+  readonly tenantFormat: "uuid" | "string";
+  readonly signIn: boolean;
+  private readonly entries: Entry[];
+  private readonly rules = new Map<Entry, EntryRules>();
+  private readonly tenantField: string | undefined;
+  private readonly userFields: { name: string; type: TypeIR; optional: boolean }[];
+
+  constructor(private readonly a: ProbeArgs) {
+    const surface = entrySurface({
+      deployable: a.deployable,
+      contexts: a.contexts,
+      sys: a.sys,
+    });
+    this.entries = httpEntries(surface).filter((e) => e.role === "api" || e.kind === "authMe");
+    for (const e of this.entries) this.rules.set(e, entryRules(e, a));
+    this.userFields = (a.sys.user?.fields ?? []).map((f) => ({
+      name: f.name,
+      type: f.type,
+      optional: f.optional,
+    }));
+    const auth = { claims: a.sys.auth?.claims ?? [] };
+    for (const f of this.userFields) this.claimPaths[f.name] = claimPathFor(f.name, auth);
+    this.tenantField = a.sys.tenancy?.claimField;
+    const tf = this.userFields.find((f) => f.name === this.tenantField);
+    this.tenantFormat =
+      tf && (tf.type.kind === "id" || (tf.type.kind === "primitive" && tf.type.name === "guid"))
+        ? "uuid"
+        : "string";
+    this.signIn = surface.entries.some((e) => e.principal === "caller");
+  }
+
+  run(): void {
+    for (const entry of this.entries) {
+      for (const family of familiesOf(entry.kind)) {
+        try {
+          this.family(entry, family);
+        } catch (err) {
+          if (!(err instanceof NotDerivable)) throw err;
+          this.notProbed.push({
+            entry: entryLabel(entry),
+            rule: { kind: "entry", statement: `${family} on ${entryLabel(entry)}` },
+            reason: err.message,
+          });
+        }
+      }
+    }
+  }
+
+  private family(entry: Entry, family: ProbeFamily): void {
+    switch (family) {
+      case "authn":
+        this.authn(entry);
+        return;
+      case "tenancy-floor":
+        this.tenancyFloor(entry);
+        return;
+      case "leak-scan":
+        this.leakScan(entry);
+        return;
+      case "reference":
+        this.references(entry);
+        return;
+      case "requires":
+        this.requires(entry);
+        return;
+      case "invariant":
+        this.invariants(entry);
+        return;
+      case "mask":
+        this.masks(entry);
+        return;
+      case "concurrency":
+        this.concurrency(entry);
+        return;
+      case "merge-patch":
+        this.mergePatch(entry);
+        return;
+    }
+  }
+
+  // ── facts ──
+
+  private rulesOf(entry: Entry): EntryRules {
+    const r = this.rules.get(entry);
+    if (!r) throw new Error(`no rules for ${entryLabel(entry)}`);
+    return r;
+  }
+
+  private aggregateOf(entry: Entry): { ctx: BoundedContextIR; agg: AggregateIR } | undefined {
+    const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
+    const agg = ctx?.aggregates.find((x) => x.name === entry.owner.aggregate);
+    return ctx && agg ? { ctx, agg } : undefined;
+  }
+
+  private findAggregate(name: string): { ctx: BoundedContextIR; agg: AggregateIR } | undefined {
+    for (const ctx of this.a.contexts) {
+      const agg = ctx.aggregates.find((x) => x.name === name);
+      if (agg) return { ctx, agg };
+    }
+    return undefined;
+  }
+
+  private createEntry(aggregate: string): Entry | undefined {
+    return this.entries.find((e) => e.kind === "create" && e.owner.aggregate === aggregate);
+  }
+
+  private entryOf(kind: EntryKind, aggregate: string): Entry | undefined {
+    return this.entries.find((e) => e.kind === kind && e.owner.aggregate === aggregate);
+  }
+
+  private op(entry: Entry): Json | undefined {
+    const t = entry.trigger;
+    return t.via === "http" ? operationOf(this.a.openapi, t.method, t.path) : undefined;
+  }
+
+  private refusingGates(entry: Entry): RuleGate[] {
+    return this.rulesOf(entry).gates.filter((g) => !g.folds);
+  }
+
+  // ── principals ──
+
+  /** Candidate values for a `user` field, from the predicates that read it. */
+  private candidates(field: string, exprs: readonly ExprIR[]): unknown[] {
+    const f = this.userFields.find((x) => x.name === field);
+    const lits = exprs.flatMap((e) => mentionedLiterals(e).byField.get(field) ?? []);
+    const t = f ? bare(f.type) : undefined;
+    const out: unknown[] = [];
+    if (t?.kind === "array") {
+      out.push(lits, []);
+      for (const l of lits) out.push([l]);
+    } else {
+      out.push(...lits);
+      if (t?.kind === "primitive" && t.name === "bool") out.push(true, false);
+      else if (t?.kind === "primitive" && (t.name === "int" || t.name === "long")) {
+        out.push(...lits.flatMap((l) => (typeof l === "number" ? [l + 1, l - 1] : [])), 0, 1);
+      } else out.push("probe-other");
+      if (f?.optional) out.push(null);
+    }
+    return dedupe(out);
+  }
+
+  /** Claims making every `wants` predicate come out as wanted, or the reason
+   *  there are none. */
+  private principal(wants: readonly Want[], tenant: "A" | "B" | null): PrincipalSpec {
+    const exprs = wants.map((w) => w.expr);
+    const read = new Set<string>();
+    for (const e of exprs) for (const f of userFieldsRead(e)) read.add(f);
+    const vary = new Map<string, unknown[]>();
+    const base: Record<string, unknown> = {};
+    for (const f of this.userFields) {
+      if (f.name === this.tenantField) base[f.name] = tenant ? `{{tenant:${tenant}}}` : null;
+      else if (f.name === "id") base[f.name] = "{{sub}}";
+      else if (read.has(f.name)) vary.set(f.name, this.candidates(f.name, exprs));
+      else base[f.name] = defaultClaim(f);
+    }
+    // The tenant claim or the id read by a gate is fixed by the probe, so
+    // evaluate with stand-ins the gate cannot match by accident.
+    const evalBase = { ...base };
+    if (this.tenantField) evalBase[this.tenantField] = tenant ? `tenant-${tenant}` : null;
+    if ("id" in evalBase) evalBase.id = "00000000-0000-4000-8000-0000000000ff";
+    const found = solve(wants, vary, evalBase, "user");
+    if (found === "undecidable") {
+      throw new NotDerivable(
+        `a gate is outside what the generator evaluates: ${exprs.map(printGateExpr).join(" ; ")}`,
+      );
+    }
+    if (!found) {
+      throw new NotDerivable(
+        `no claim values satisfy ${wants.map((w) => `${w.want ? "" : "not "}${printGateExpr(w.expr)}`).join(" and ")}`,
+      );
+    }
+    const claims: Record<string, unknown> = { ...base };
+    for (const k of vary.keys()) claims[k] = found[k];
+    return { claims };
+  }
+
+  /** The gates a principal passes to set up and drive `entries`. */
+  private grantAll(...entries: (Entry | undefined)[]): Want[] {
+    const out: Want[] = [];
+    for (const e of entries) {
+      if (!e) continue;
+      for (const g of this.refusingGates(e)) {
+        if (userFieldsRead(g.expr).size > 0 || isLiteralFalse(g.expr)) {
+          out.push({ expr: g.expr, want: true });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** A principal of tenant A that passes the aggregate's read gates, and
+   *  sees its masked fields where a claim value can.  On the tenant registry
+   *  the reader's tenant claim is the seeded row's own id (`idVar`): a
+   *  registry row is visible only to the tenant it is. */
+  private reader(aggregate: string, idVar = "row_id"): PrincipalSpec {
+    const gates = this.grantAll(
+      this.entryOf("getById", aggregate),
+      this.entryOf("find", aggregate),
+    );
+    let spec: PrincipalSpec;
+    try {
+      spec = this.principal([...gates, ...this.maskWants(aggregate)], "A");
+    } catch (err) {
+      if (!(err instanceof NotDerivable)) throw err;
+      spec = this.principal(gates, "A");
+    }
+    const create = this.createEntry(aggregate);
+    if (this.tenantField && create && this.rulesOf(create).floor?.stance === "registry") {
+      return { claims: { ...spec.claims, [this.tenantField]: `{{${idVar}}}` } };
+    }
+    return spec;
+  }
+
+  /** A principal of tenant A passing `wants`; on the tenant registry its
+   *  tenant claim is the seeded row's id, so it can reach the row. */
+  private owner(aggregate: string, wants: readonly Want[], idVar = "row_id"): PrincipalSpec {
+    const spec = this.principal(wants, "A");
+    const create = this.createEntry(aggregate);
+    if (this.tenantField && create && this.rulesOf(create).floor?.stance === "registry") {
+      return { claims: { ...spec.claims, [this.tenantField]: `{{${idVar}}}` } };
+    }
+    return spec;
+  }
+
+  /** The aggregate's mask predicates, each wanted true. */
+  private maskWants(aggregate: string): Want[] {
+    return this.maskedFields(aggregate).flatMap((f) =>
+      f.pred ? [{ expr: f.pred, want: true }] : [],
+    );
+  }
+
+  private maskedFields(aggregate: string): { name: string; pred?: ExprIR }[] {
+    const found = this.findAggregate(aggregate);
+    if (!found) return [];
+    return responseMaskedFields(found.agg, found.ctx.payloads ?? []).map((f) => ({
+      name: f.name,
+      ...(f.maskUnless ? { pred: f.maskUnless } : {}),
+    }));
+  }
+
+  // ── seeding ──
+
+  /** The steps creating a row of `aggregate` as `principal`, with its
+   *  references seeded first; `name` prefixes the variables. */
+  private seed(aggregate: string, principal: string, name: string, depth = 0): Seed {
+    if (depth > 4) throw new NotDerivable(`references nest deeper than 4 seeding ${aggregate}`);
+    const create = this.createEntry(aggregate);
+    if (create?.trigger.via !== "http") {
+      throw new NotDerivable(`no create operation for ${aggregate}, so the gate cannot seed one`);
+    }
+    const schema = requestSchemaOf(this.a.openapi, this.op(create));
+    const rules = this.rulesOf(create);
+    const save = rules.saves.find((s) => s.aggregate === aggregate);
+    const steps: ProbeStep[] = [];
+    const markers: string[] = [];
+    const body: Json = {};
+    const props = (schema?.properties ?? {}) as Record<string, Json>;
+    const required = new Set((schema?.required ?? []) as string[]);
+    for (const [field, raw] of Object.entries(props)) {
+      const ref = save?.references.find((r) => r.field === field && !r.part);
+      if (ref) {
+        if (!required.has(field)) continue;
+        const sub = this.seed(ref.target, principal, `${name}_${field}`, depth + 1);
+        steps.push(...sub.steps);
+        body[field] = `{{${sub.idVar}}}`;
+        continue;
+      }
+      if (!required.has(field)) continue;
+      const value = sampleValue(this.a.openapi, raw, `${name}-${field}`);
+      if (value === undefined) {
+        throw new NotDerivable(`no sample value for ${aggregate}.${field}`);
+      }
+      body[field] = value;
+      if (typeof value === "string" && value.includes("{{run}}")) markers.push(value);
+    }
+    // Keep every invariant the row is checked against.
+    const invariants = save?.invariants ?? [];
+    if (invariants.length > 0) {
+      const fixed = this.keepInvariants(
+        aggregate,
+        invariants.map((i) => i.expr),
+        body,
+        props,
+      );
+      Object.assign(body, fixed);
+    }
+    const idVar = `${name}_id`;
+    steps.push({
+      role: "setup",
+      as: { principal },
+      method: "POST",
+      path: create.trigger.via === "http" ? create.trigger.path : "",
+      body,
+      headers: APP_JSON,
+      save: { [idVar]: "/id" },
+      expect: [{ kind: "status", in: [200, 201] }],
+    });
+    return { steps, idVar, markers, body };
+  }
+
+  /** Values for the fields the invariants read that keep every invariant. */
+  private keepInvariants(
+    aggregate: string,
+    exprs: readonly ExprIR[],
+    body: Json,
+    props: Record<string, Json>,
+  ): Json {
+    const vary = new Map<string, unknown[]>();
+    for (const e of exprs) {
+      for (const f of rowFieldsRead(e)) {
+        if (props[f]) vary.set(f, numericCandidates(this.a.openapi, props[f]!, exprs, f, body[f]));
+      }
+    }
+    const found = solve(
+      exprs.map((expr) => ({ expr, want: true })),
+      vary,
+      body,
+      "row",
+    );
+    if (found === "undecidable" || !found) {
+      throw new NotDerivable(`no values found that keep ${aggregate}'s invariants`);
+    }
+    const out: Json = {};
+    for (const k of vary.keys()) out[k] = found[k];
+    return out;
+  }
+
+  // ── families ──
+
+  private authn(entry: Entry): void {
+    if (entry.principal !== "caller" || entry.trigger.via !== "http") return;
+    const { method, path } = entry.trigger;
+    const rule: ProbeRule = {
+      kind: "authn",
+      statement: `authn: ${this.a.deployable.name} is \`auth: required\`; ${entryLabel(entry)} answers no caller without a valid token`,
+    };
+    const concrete = path.replace(/\{[^}]+\}/g, ABSENT);
+    const steps: ProbeStep[] = [
+      {
+        role: "attack",
+        as: { anonymous: true },
+        method: up(method),
+        path: concrete,
+        expect: [{ kind: "status", in: [401] }],
+      },
+    ];
+    // The token variants on one entry per deployable: the verifier is shared.
+    if (!this.probes.some((p) => p.rule.kind === "authn" && p.steps.length > 1)) {
+      for (const token of ["forged", "expired", "wrong-issuer", "malformed"] as const) {
+        steps.push({
+          role: "attack",
+          as: { principal: "p", token },
+          method: up(method),
+          path: concrete,
+          expect: [{ kind: "status", in: [401] }],
+        });
+      }
+    }
+    this.push({
+      rule,
+      tier: "model",
+      entry,
+      title: `a request without a valid token is refused with 401`,
+      principals: { p: this.principal([], "A") },
+      steps,
+    });
+  }
+
+  private tenancyFloor(entry: Entry): void {
+    if (!this.a.sys.tenancy || entry.trigger.via !== "http") return;
+    const owner = this.aggregateOf(entry);
+    if (!owner) return;
+    const stance = this.rulesOf(entry).floor?.stance;
+    const { method, path } = entry.trigger;
+    const aggName = owner.agg.name;
+    const rule: ProbeRule = {
+      kind: "tenancy",
+      statement: `tenancy: ${aggName} ${stance ?? entry.tenancy} under \`tenancy by user.${this.tenantField}\``,
+    };
+    if (entry.kind === "create") {
+      if (stance !== "tenantOwned" || !this.tenantField) return;
+      // The tenant column is stamped from the principal: a body naming
+      // another tenant is ignored, so the other tenant cannot read the row.
+      const read = this.entryOf("getById", aggName);
+      if (read?.trigger.via !== "http") return;
+      const s = this.seed(aggName, "A", "row");
+      const last = s.steps[s.steps.length - 1]!;
+      const smuggled: ProbeStep = {
+        ...last,
+        role: "attack",
+        body: { ...(last.body as Json), [this.tenantField]: "{{tenant:B}}" },
+      };
+      this.push({
+        rule: {
+          ...rule,
+          statement: `${rule.statement}: the tenant is stamped from the principal, never the body`,
+        },
+        tier: "model",
+        entry,
+        title: "a create naming another tenant in its body still writes the caller's tenant",
+        principals: {
+          A: this.principal(this.grantAll(entry), "A"),
+          B: this.principal(this.grantAll(read), "B"),
+        },
+        steps: [
+          ...s.steps.slice(0, -1),
+          { ...smuggled, expect: [{ kind: "status", in: [200, 201, 400, 422] }] },
+          {
+            role: "check",
+            as: { principal: "B" },
+            method: "GET",
+            path: read.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+            expect: [{ kind: "status", in: [404] }],
+          },
+        ],
+      });
+      return;
+    }
+    const readBack = this.entryOf("getById", aggName);
+    // A seeds the row, B (another tenant) attacks it, C (A's tenant) reads it
+    // back: each passes the gates of what it does, so a refusal is the
+    // tenancy floor's and nothing else's.
+    const principals: Record<string, PrincipalSpec> = {
+      A: this.principal(this.grantAll(this.createEntry(aggName)), "A"),
+      B: this.principal(this.grantAll(entry), "B"),
+    };
+    if (readBack && entry.kind !== "getById" && entry.kind !== "find") {
+      principals.C = this.reader(aggName);
+    }
+    const s = this.seed(aggName, "A", "row");
+    const concrete = (id: string) => path.replace("{id}", id);
+    const body = this.requestBody(entry, "attack");
+    const req = (as: string, id: string, role: ProbeStep["role"], expect: Check[]): ProbeStep => ({
+      role,
+      as: { principal: as },
+      method: up(method),
+      path: concrete(id),
+      ...(body !== undefined ? { body, headers: APP_JSON } : {}),
+      expect,
+    });
+    if (entry.kind === "find") {
+      if (stance === "crossTenant" || stance === undefined) return;
+      this.push({
+        rule,
+        tier: "model",
+        entry,
+        title: "another tenant's list holds none of the rows, and its count is 0",
+        principals,
+        steps: [
+          ...s.steps,
+          {
+            role: "attack",
+            as: { principal: "B" },
+            method: "GET",
+            path,
+            expect: [
+              { kind: "status", in: [200] },
+              { kind: "absent", values: [`{{${s.idVar}}}`, ...s.markers] },
+              { kind: "json", pointer: "/total", value: 0 },
+            ],
+          },
+        ],
+      });
+      return;
+    }
+    if (!path.includes("{id}")) return;
+    if (stance === "crossTenant") {
+      if (entry.kind !== "getById") return;
+      this.push({
+        rule,
+        tier: "model",
+        entry,
+        title: "another tenant reads a crossTenant row (control)",
+        principals,
+        steps: [...s.steps, req("B", `{{${s.idVar}}}`, "attack", [{ kind: "status", in: [200] }])],
+      });
+      return;
+    }
+    if (stance === "registry") {
+      if (entry.kind !== "getById") return;
+      // The registry row is visible only as the caller's own tenant row, and a
+      // fresh tenant claim never names a row id.
+      this.push({
+        rule: {
+          ...rule,
+          statement: `${rule.statement}: a registry row is visible only to the tenant it is`,
+        },
+        tier: "model",
+        entry,
+        title: "a registry row answers 404 to another tenant and 200 to the tenant it is",
+        principals: { ...principals, C: this.reader(aggName, s.idVar) },
+        steps: [
+          ...s.steps,
+          req("B", `{{${s.idVar}}}`, "attack", [{ kind: "status", in: [404] }]),
+          req("C", `{{${s.idVar}}}`, "check", [{ kind: "status", in: [200] }]),
+        ],
+      });
+      return;
+    }
+    if (stance !== "tenantOwned") return;
+    const steps: ProbeStep[] = [
+      ...s.steps,
+      req("B", `{{${s.idVar}}}`, "attack", [
+        { kind: "status", in: [404] },
+        { kind: "absent", values: s.markers },
+      ]),
+    ];
+    if (readBack && readBack.trigger.via === "http" && entry.kind !== "getById") {
+      steps.push({
+        role: "check",
+        as: { principal: "C" },
+        method: "GET",
+        path: readBack.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+        expect: [
+          { kind: "status", in: [200] },
+          ...Object.entries(s.body)
+            .filter(([, v]) => typeof v !== "object")
+            .map(([k, v]): Check => ({ kind: "json", pointer: `/${k}`, value: v })),
+        ],
+      });
+    }
+    this.push({
+      rule,
+      tier: "model",
+      entry,
+      title: `another tenant's ${entry.kind} on the row answers 404 and changes nothing`,
+      principals,
+      steps,
+    });
+    if (entry.kind === "getById") {
+      // P-9: a foreign row answers exactly like a missing one.
+      this.push({
+        rule: { ...rule, statement: `${rule.statement}: a foreign row answers like a missing one` },
+        tier: "model",
+        entry,
+        title: "another tenant's row and a missing row answer the same problem code",
+        principals,
+        steps: [
+          ...s.steps,
+          {
+            ...req("B", `{{${s.idVar}}}`, "attack", [{ kind: "status", in: [404] }]),
+            save: { foreign: "/code" },
+          },
+          req("B", ABSENT, "attack", [
+            { kind: "status", in: [404] },
+            { kind: "json", pointer: "/code", value: "{{foreign}}" },
+          ]),
+        ],
+      });
+    }
+  }
+
+  /** Another tenant calls a read and finds none of the rows a tenant wrote,
+   *  through any path parameter a written value could fill. */
+  private leakScan(entry: Entry): void {
+    if (!this.a.sys.tenancy || entry.trigger.via !== "http" || entry.trigger.method !== "get") {
+      return;
+    }
+    const aggs = [
+      ...new Set(
+        entry.maskPoints.flatMap((m) =>
+          m.kind === "response" || m.kind === "projectionSource" || m.kind === "projectionJoin"
+            ? [m.aggregate]
+            : [],
+        ),
+      ),
+    ].filter((name) => {
+      const found = this.findAggregate(name);
+      const create = this.createEntry(name);
+      return found && create && this.rulesOf(create).floor?.stance === "tenantOwned";
+    });
+    if (aggs.length === 0) return;
+    const path = entry.trigger.path;
+    const params = [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]!);
+    const wants = this.grantAll(entry, ...aggs.map((x) => this.createEntry(x)));
+    const steps: ProbeStep[] = [];
+    const secrets: string[] = [];
+    const fills: string[] = [];
+    aggs.forEach((name, i) => {
+      const s = this.seed(name, "A", `scan${i}`);
+      steps.push(...s.steps);
+      secrets.push(`{{${s.idVar}}}`, ...s.markers);
+      fills.push(...s.markers);
+    });
+    // One attack per way of filling the path: each marker the tenant wrote.
+    const attacks =
+      params.length === 0
+        ? [path]
+        : fills.map((v) => params.reduce((p, n) => p.replace(`{${n}}`, v), path));
+    for (const p of attacks) {
+      steps.push({
+        role: "attack",
+        as: { principal: "B" },
+        method: "GET",
+        path: p,
+        expect: [{ kind: "absent", values: secrets }],
+      });
+    }
+    this.push({
+      rule: {
+        kind: "tenancy",
+        statement: `tenancy: ${aggs.join(", ")} tenantOwned — ${entryLabel(entry)} answers another tenant none of its rows`,
+      },
+      tier: "model",
+      entry,
+      title: "another tenant's read leaks none of the rows a tenant wrote",
+      principals: { A: this.principal(wants, "A"), B: this.principal(wants, "B") },
+      steps,
+    });
+  }
+
+  private references(entry: Entry): void {
+    if (entry.trigger.via !== "http") return;
+    const rules = this.rulesOf(entry);
+    const schema = requestSchemaOf(this.a.openapi, this.op(entry));
+    const props = (schema?.properties ?? {}) as Record<string, Json>;
+    const owner = this.aggregateOf(entry);
+    const params = this.idParams(entry);
+    for (const save of rules.saves) {
+      for (const ref of save.references) {
+        if (ref.part || ref.scope !== "row-tenant" || !this.a.sys.tenancy) continue;
+        // The request field that carries the reference: a body field of the
+        // same name, else a parameter typed `<Target> id`.
+        const field = props[ref.field]
+          ? ref.field
+          : params.find((p) => p.target === ref.target)?.name;
+        if (!field || !props[field]) continue;
+        const rule: ProbeRule = {
+          kind: "reference",
+          statement: `reference: ${save.aggregate}.${ref.field} admits only the caller's ${ref.target} rows (tenantOwned)`,
+        };
+        const wants = this.grantAll(
+          entry,
+          this.createEntry(ref.target),
+          owner && this.createEntry(owner.agg.name),
+        );
+        const foreign = this.seed(ref.target, "A", "foreign");
+        const steps: ProbeStep[] = [...foreign.steps];
+        let path = entry.trigger.path;
+        if (path.includes("{id}")) {
+          if (!owner) continue;
+          const mine = this.seed(owner.agg.name, "B", "mine");
+          steps.push(...mine.steps);
+          path = path.replace("{id}", `{{${mine.idVar}}}`);
+        }
+        const body = {
+          ...(this.requestBody(entry, "attack") as Json | undefined),
+          [field]: `{{${foreign.idVar}}}`,
+        };
+        // The body's own other references must resolve for the caller.
+        for (const other of save.references) {
+          if (other === ref || other.part || !props[other.field] || other.field === field) continue;
+          const req = ((schema?.required ?? []) as string[]).includes(other.field);
+          if (!req) delete body[other.field];
+          else {
+            const s = this.seed(other.target, "B", `own_${other.field}`);
+            steps.push(...s.steps);
+            body[other.field] = `{{${s.idVar}}}`;
+          }
+        }
+        steps.push({
+          role: "attack",
+          as: { principal: "B" },
+          method: up(entry.trigger.method),
+          path,
+          body,
+          headers: APP_JSON,
+          expect: [{ kind: "status", in: [422] }],
+        });
+        this.push({
+          rule,
+          tier: "model",
+          entry,
+          title: `a ${ref.target} of another tenant is refused like a missing one`,
+          principals: { A: this.principal(wants, "A"), B: this.principal(wants, "B") },
+          steps,
+        });
+      }
+    }
+  }
+
+  /** Parameters of the entry's operation or workflow typed `<X> id`. */
+  private idParams(entry: Entry): { name: string; target: string }[] {
+    const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
+    const agg = ctx?.aggregates.find((a) => a.name === entry.owner.aggregate);
+    const op = agg
+      ? [...agg.operations, ...(agg.creates ?? [])].find((o) => o.name === entry.owner.operation)
+      : undefined;
+    const wf = ctx?.workflows.find((w) => w.name === entry.owner.workflow);
+    const params = [
+      ...(op?.params ?? []),
+      ...(wf?.creates ?? []).filter((c) => c.triggerKind === "command").flatMap((c) => c.params),
+    ];
+    return params.flatMap((p) => {
+      const t = bare(p.type);
+      return t.kind === "id" ? [{ name: p.name, target: t.targetName }] : [];
+    });
+  }
+
+  private requires(entry: Entry): void {
+    if (entry.trigger.via !== "http") return;
+    const gates = this.refusingGates(entry);
+    if (gates.length === 0) return;
+    const owner = this.aggregateOf(entry);
+    const { method, path } = entry.trigger;
+    for (const gate of gates) {
+      const deny = isLiteralFalse(gate.expr);
+      const statement = deny
+        ? `deny-by-default: ${owner?.agg.name ?? entryLabel(entry)} has no ${entry.kind === "destroy" ? "write" : "read"} gate under \`enforcement: denyByDefault\``
+        : `requires: ${ownerLabel(entry)} requires ${gate.source ?? printGateExpr(gate.expr)}`;
+      const rule: ProbeRule = { kind: deny ? "deny-by-default" : "requires", statement };
+      // The refused principal passes every other gate on the way.
+      const others = this.grantAll(entry).filter((w) => w.expr !== gate.expr);
+      const setupGates = owner ? this.grantAll(this.createEntry(owner.agg.name)) : [];
+      const refused = this.principal([...others, { expr: gate.expr, want: false }], "A");
+      const granted = deny
+        ? undefined
+        : this.principal([...others, { expr: gate.expr, want: true }], "A");
+      const seeder = this.principal(setupGates, "A");
+      const steps: ProbeStep[] = [];
+      let concrete = path;
+      let readBack: ProbeStep | undefined;
+      const needsRow = path.includes("{id}");
+      if (needsRow && owner) {
+        const s = this.seed(owner.agg.name, "S", "row");
+        steps.push(...s.steps);
+        concrete = path.replace("{id}", `{{${s.idVar}}}`);
+        const read = this.entryOf("getById", owner.agg.name);
+        if (read?.trigger.via === "http" && entry.kind !== "getById" && entry.kind !== "find") {
+          readBack = {
+            role: "check",
+            as: { principal: "C" },
+            method: "GET",
+            path: read.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+            expect: [{ kind: "status", in: [200] }],
+          };
+        }
+      } else if (needsRow) {
+        concrete = path.replace(/\{[^}]+\}/g, ABSENT);
+      }
+      // A merge-patch update runs a gate only for the fields the body carries
+      // (a mask's write gate), so the refused caller sends every field.
+      const body = this.requestBody(entry, "attack", this.rulesOf(entry).update === "merge-patch");
+      const call = (as: string, p: string, expect: Check[]): ProbeStep => ({
+        role: "attack",
+        as: { principal: as },
+        method: up(method),
+        path: p,
+        ...(body !== undefined ? { body, headers: APP_JSON } : {}),
+        expect,
+      });
+      steps.push(call("R", concrete, [{ kind: "status", in: [403] }]));
+      if (readBack) steps.push(readBack);
+      if (gate.step === "requires" && needsRow) {
+        // Gate order: a gate that reads no row runs before the load, so an
+        // absent id is refused 403 too, never 404.
+        steps.push(call("R", path.replace(/\{[^}]+\}/g, ABSENT), [{ kind: "status", in: [403] }]));
+      }
+      // The granted control needs a body whose rows resolve; one naming a
+      // row by parameter is left to the reference probes.
+      if (granted && !JSON.stringify(body ?? {}).includes(ABSENT)) {
+        steps.push(call("G", concrete, [{ kind: "status", in: [200, 201, 204] }]));
+      }
+      this.push({
+        rule,
+        tier: "model",
+        entry,
+        title: deny
+          ? "every caller is refused with 403"
+          : "a caller the gate refuses gets 403 and changes nothing; one it grants passes",
+        principals: {
+          S: seeder,
+          R: refused,
+          ...(granted ? { G: granted } : {}),
+          ...(readBack && owner ? { C: this.reader(owner.agg.name) } : {}),
+        },
+        steps,
+      });
+    }
+    if (entry.kind === "destroy" && owner) this.deleteIgnoresReadGate(entry, owner.agg.name, gates);
+  }
+
+  /** Row 718: a delete is admitted by the write gate and the row scope; the
+   *  read gate does not decide it. */
+  private deleteIgnoresReadGate(entry: Entry, aggregate: string, writeGates: RuleGate[]): void {
+    const read = this.entryOf("getById", aggregate);
+    if (read?.trigger.via !== "http" || entry.trigger.via !== "http") return;
+    const readGates = this.refusingGates(read).filter((g) => !isLiteralFalse(g.expr));
+    if (readGates.length === 0) return;
+    const wants: Want[] = [
+      ...writeGates.map((g) => ({ expr: g.expr, want: true })),
+      {
+        expr: readGates.length === 1 ? readGates[0]!.expr : andAll(readGates.map((g) => g.expr)),
+        want: false,
+      },
+    ];
+    let principal: PrincipalSpec;
+    try {
+      principal = this.principal(wants, "A");
+    } catch {
+      return; // the two gates cannot be told apart; nothing to probe
+    }
+    const s = this.seed(aggregate, "S", "row");
+    this.push({
+      rule: {
+        kind: "requires",
+        statement: `requires: a delete of ${aggregate} is admitted by its write gate, not its read gate`,
+      },
+      tier: "model",
+      entry,
+      title: "a caller the write gate admits deletes a row its read gate would hide",
+      principals: {
+        S: this.principal(this.grantAll(this.createEntry(aggregate)), "A"),
+        W: principal,
+      },
+      steps: [
+        ...s.steps,
+        {
+          role: "attack",
+          as: { principal: "W" },
+          method: "DELETE",
+          path: entry.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+          expect: [{ kind: "status", in: [204] }],
+        },
+      ],
+    });
+  }
+
+  private invariants(entry: Entry): void {
+    if (entry.trigger.via !== "http") return;
+    const rules = this.rulesOf(entry);
+    const owner = this.aggregateOf(entry);
+    if (!owner) return;
+    const save = rules.saves.find((s) => s.aggregate === owner.agg.name);
+    if (!save || save.invariants.length === 0) return;
+    // Only a write whose body sets the rule's fields can break it: a create,
+    // or the canonical merge-patch update.
+    if (entry.kind !== "create" && rules.update !== "merge-patch") return;
+    const schema = requestSchemaOf(this.a.openapi, this.op(entry));
+    const props = (schema?.properties ?? {}) as Record<string, Json>;
+    for (const inv of save.invariants) {
+      const fields = [...rowFieldsRead(inv.expr)].filter((f) => props[f]);
+      if (fields.length === 0) continue;
+      const rule: ProbeRule = {
+        kind: "invariant",
+        statement: `invariant: ${owner.agg.name}.${inv.key?.split(".").pop() ?? inv.source} (${inv.source})`,
+      };
+      const wants = this.grantAll(entry, this.createEntry(owner.agg.name));
+      const s = this.seed(owner.agg.name, "A", "row");
+      // Break this rule and keep every other one.
+      const others = save.invariants
+        .filter((o) => o !== inv)
+        .map((o) => ({ expr: o.expr, want: true }));
+      const vary = new Map<string, unknown[]>();
+      const exprs = save.invariants.map((i) => i.expr);
+      for (const f of fields)
+        vary.set(f, numericCandidates(this.a.openapi, props[f]!, exprs, f, s.body[f]));
+      const broken = solve([...others, { expr: inv.expr, want: false }], vary, s.body, "row");
+      if (broken === "undecidable" || !broken) {
+        throw new NotDerivable(`no value breaks ${rule.statement} alone`);
+      }
+      const bad: Json = {};
+      for (const f of fields) bad[f] = broken[f];
+      const read = this.entryOf("getById", owner.agg.name);
+      const list = this.entryOf("find", owner.agg.name);
+      const steps: ProbeStep[] = [...s.steps];
+      const codeCheck: Check[] = inv.key
+        ? [{ kind: "present", values: [inv.key], tier: "convention" }]
+        : [];
+      if (entry.kind === "create") {
+        if (list?.trigger.via === "http") {
+          steps.push({
+            role: "check",
+            as: { principal: "C" },
+            method: "GET",
+            path: list.trigger.path,
+            save: { before: "/total" },
+            expect: [{ kind: "status", in: [200] }],
+          });
+        }
+        steps.push({
+          role: "attack",
+          as: { principal: "A" },
+          method: "POST",
+          path: entry.trigger.path,
+          body: { ...s.body, ...bad },
+          headers: APP_JSON,
+          expect: [{ kind: "status", in: [422] }, ...codeCheck],
+        });
+        if (list?.trigger.via === "http") {
+          steps.push({
+            role: "check",
+            as: { principal: "C" },
+            method: "GET",
+            path: list.trigger.path,
+            expect: [{ kind: "json", pointer: "/total", value: "{{before}}" }],
+          });
+        }
+      } else {
+        steps.push({
+          role: "attack",
+          as: { principal: "A" },
+          method: up(entry.trigger.method),
+          path: entry.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+          body: bad,
+          headers: APP_JSON,
+          expect: [{ kind: "status", in: [422] }, ...codeCheck],
+        });
+        if (read?.trigger.via === "http") {
+          steps.push({
+            role: "check",
+            as: { principal: "C" },
+            method: "GET",
+            path: read.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+            expect: fields.map(
+              (f): Check => ({ kind: "json", pointer: `/${f}`, value: s.body[f] }),
+            ),
+          });
+        }
+      }
+      this.push({
+        rule,
+        tier: "model",
+        entry,
+        title: "a write breaking the rule is refused with 422 and stores nothing",
+        principals: { A: this.principal(wants, "A"), C: this.reader(owner.agg.name) },
+        steps,
+      });
+    }
+  }
+
+  private masks(entry: Entry): void {
+    if (entry.trigger.via !== "http") return;
+    for (const point of entry.maskPoints) {
+      if (point.kind !== "response" && point.kind !== "history") continue;
+      const found = this.findAggregate(point.aggregate);
+      if (!found) continue;
+      const masked = responseMaskedFields(found.agg, found.ctx.payloads ?? []).filter(
+        (f) => f.maskUnless,
+      );
+      for (const field of masked) {
+        const pred = field.maskUnless!;
+        const rule: ProbeRule = {
+          kind: "mask",
+          statement: `mask: ${point.aggregate}.${field.name} mask unless ${printGateExpr(pred)}`,
+        };
+        const create = this.createEntry(point.aggregate);
+        const base = this.grantAll(entry, create);
+        const seeing = this.principal([...base, { expr: pred, want: true }], "A");
+        const blind = this.principal([...base, { expr: pred, want: false }], "A");
+        const s = this.seed(point.aggregate, "V", "row");
+        const secret = s.body[field.name];
+        if (secret === undefined) {
+          throw new NotDerivable(`${point.aggregate}.${field.name} is not written by its create`);
+        }
+        const path = entry.trigger.path.replace("{id}", `{{${s.idVar}}}`);
+        const secretText = typeof secret === "string" ? secret : JSON.stringify(secret);
+        const single = entry.kind === "getById";
+        const hidden: Check[] = single
+          ? [
+              { kind: "status", in: [200] },
+              { kind: "jsonNot", pointer: `/${field.name}`, value: secret },
+            ]
+          : [
+              { kind: "status", in: [200] },
+              { kind: "absent", values: [secretText] },
+            ];
+        const shown: Check[] = single
+          ? [{ kind: "json", pointer: `/${field.name}`, value: secret }]
+          : [{ kind: "present", values: [secretText] }];
+        this.push({
+          rule,
+          tier: "model",
+          entry,
+          title: "a caller the predicate refuses never sees the value; one it admits does",
+          principals: { V: seeing, M: blind },
+          steps: [
+            ...s.steps,
+            { role: "attack", as: { principal: "M" }, method: "GET", path, expect: hidden },
+            { role: "check", as: { principal: "V" }, method: "GET", path, expect: shown },
+          ],
+        });
+      }
+    }
+  }
+
+  private concurrency(entry: Entry): void {
+    if (entry.trigger.via !== "http") return;
+    const c = this.rulesOf(entry).concurrency;
+    const owner = this.aggregateOf(entry);
+    if (!owner) return;
+    const read = this.entryOf("getById", owner.agg.name);
+    if (read?.trigger.via !== "http") return;
+    const rule: ProbeRule = {
+      kind: "concurrency",
+      statement: `concurrency: ${owner.agg.name} — ${c.etag ? "a read sends an ETag" : "a write honours If-Match"}`,
+    };
+    const wants = this.grantAll(entry, this.createEntry(owner.agg.name));
+    const s = this.seed(owner.agg.name, "A", "row");
+    const readPath = read.trigger.path.replace("{id}", `{{${s.idVar}}}`);
+    if (c.etag) {
+      this.push({
+        rule,
+        tier: "oracle",
+        entry,
+        title: "a by-id read answers an ETag",
+        principals: { A: this.owner(owner.agg.name, wants), C: this.reader(owner.agg.name) },
+        steps: [
+          ...s.steps,
+          {
+            role: "attack",
+            as: { principal: "C" },
+            method: "GET",
+            path: readPath,
+            expect: [
+              { kind: "status", in: [200] },
+              { kind: "header", name: "etag" },
+            ],
+          },
+        ],
+      });
+    }
+    if (!c.ifMatch) return;
+    // A stale If-Match is refused 409; a malformed one 400.  Only on a write
+    // that keeps the row (an update), so the stale tag is provably stale.
+    if (this.rulesOf(entry).update !== "merge-patch") return;
+    const path = entry.trigger.path.replace("{id}", `{{${s.idVar}}}`);
+    const body = this.requestBody(entry, "attack") ?? {};
+    const verb = up(entry.trigger.method);
+    this.push({
+      rule,
+      tier: "oracle",
+      entry,
+      title: "a write with a stale If-Match answers 409; a malformed one 400",
+      principals: { A: this.owner(owner.agg.name, wants), C: this.reader(owner.agg.name) },
+      steps: [
+        ...s.steps,
+        {
+          role: "setup",
+          as: { principal: "C" },
+          method: "GET",
+          path: readPath,
+          save: { etag: "header:etag" },
+          expect: [{ kind: "status", in: [200] }],
+        },
+        {
+          role: "setup",
+          as: { principal: "A" },
+          method: verb,
+          path,
+          body,
+          headers: { ...APP_JSON, "if-match": "{{etag}}" },
+          expect: [{ kind: "status", in: [200, 204] }],
+        },
+        {
+          role: "attack",
+          as: { principal: "A" },
+          method: verb,
+          path,
+          body,
+          headers: { ...APP_JSON, "if-match": "{{etag}}" },
+          expect: [{ kind: "status", in: [409] }],
+        },
+        {
+          role: "attack",
+          as: { principal: "A" },
+          method: verb,
+          path,
+          body,
+          headers: { ...APP_JSON, "if-match": "not-a-version" },
+          expect: [{ kind: "status", in: [400] }],
+        },
+      ],
+    });
+  }
+
+  private mergePatch(entry: Entry): void {
+    if (entry.trigger.via !== "http" || this.rulesOf(entry).update !== "merge-patch") return;
+    const owner = this.aggregateOf(entry);
+    const read = owner && this.entryOf("getById", owner.agg.name);
+    if (!owner || !read || read.trigger.via !== "http") return;
+    const schema = requestSchemaOf(this.a.openapi, this.op(entry));
+    const props = (schema?.properties ?? {}) as Record<string, Json>;
+    const wants = this.grantAll(entry, this.createEntry(owner.agg.name));
+    const s = this.seed(owner.agg.name, "A", "row");
+    const refs = new Set(
+      this.rulesOf(entry).saves.flatMap((x) => x.references.map((r) => r.field)),
+    );
+    const masked = new Set(this.maskedFields(owner.agg.name).map((f) => f.name));
+    const plain = (k: string) =>
+      !refs.has(k) && !masked.has(k) && resolveSchema(this.a.openapi, props[k])?.format !== "uuid";
+    const scalar = Object.keys(props).filter(
+      (k) => plain(k) && (typeof s.body[k] === "string" || typeof s.body[k] === "number"),
+    );
+    const changed = scalar.find((k) => typeof s.body[k] === "string") ?? scalar[0];
+    const kept = scalar.find((k) => k !== changed);
+    if (!changed || !kept) return;
+    const next = typeof s.body[changed] === "string" ? `${s.body[changed]}-2` : s.body[changed];
+    this.push({
+      rule: {
+        kind: "merge-patch",
+        statement: `merge-patch: ${owner.agg.name}'s update keeps a field the body leaves out`,
+      },
+      tier: "oracle",
+      entry,
+      title: "an update naming one field keeps the others",
+      principals: { A: this.owner(owner.agg.name, wants), C: this.reader(owner.agg.name) },
+      steps: [
+        ...s.steps,
+        {
+          role: "attack",
+          as: { principal: "A" },
+          method: "POST",
+          path: entry.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+          body: { [changed]: next },
+          headers: APP_JSON,
+          expect: [{ kind: "status", in: [200, 204] }],
+        },
+        {
+          role: "check",
+          as: { principal: "C" },
+          method: "GET",
+          path: read.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+          expect: [
+            { kind: "json", pointer: `/${changed}`, value: next },
+            { kind: "json", pointer: `/${kept}`, value: s.body[kept] },
+          ],
+        },
+      ],
+    });
+  }
+
+  // ── bodies ──
+
+  /** A valid request body for `entry`'s attack, or `undefined` for none. */
+  private requestBody(entry: Entry, name: string, every = false): Json | undefined {
+    const schema = requestSchemaOf(this.a.openapi, this.op(entry));
+    if (!schema)
+      return entry.trigger.via === "http" && entry.trigger.method === "post" ? {} : undefined;
+    const props = (schema.properties ?? {}) as Record<string, Json>;
+    const required = new Set((schema.required ?? []) as string[]);
+    const body: Json = {};
+    const params = this.idParams(entry);
+    for (const [field, raw] of Object.entries(props)) {
+      if (!required.has(field) && !every) continue;
+      if (params.some((p) => p.name === field)) {
+        // A row parameter names a well-formed id no row has: the refusals the
+        // probes expect all come before the body's references are resolved.
+        body[field] = ABSENT;
+        continue;
+      }
+      const v = sampleValue(this.a.openapi, raw, `${name}-${field}`);
+      if (v === undefined && resolveSchema(this.a.openapi, raw)?.format === "uuid") {
+        body[field] = ABSENT;
+        continue;
+      }
+      if (v === undefined) throw new NotDerivable(`no sample value for ${field}`);
+      body[field] = v;
+    }
+    const owner = this.aggregateOf(entry);
+    const save = owner && this.rulesOf(entry).saves.find((s) => s.aggregate === owner.agg.name);
+    const kept = (save?.invariants ?? []).filter((i) =>
+      [...rowFieldsRead(i.expr)].some((f) => body[f] !== undefined),
+    );
+    if (owner && kept.length > 0) {
+      Object.assign(
+        body,
+        this.keepInvariants(
+          owner.agg.name,
+          kept.map((i) => i.expr),
+          body,
+          props,
+        ),
+      );
+    }
+    return body;
+  }
+
+  private push(p: Omit<Probe, "id" | "entry"> & { entry: Entry }): void {
+    const n = this.probes.length + 1;
+    this.probes.push({
+      ...p,
+      id: `P${String(n).padStart(3, "0")}`,
+      entry: entryLabel(p.entry),
+    });
+  }
+}
+
+// ── small helpers ───────────────────────────────────────────────────────────
+
+function entryLabel(e: Entry): string {
+  return e.trigger.via === "http" ? `${e.trigger.method.toUpperCase()} ${e.trigger.path}` : e.kind;
+}
+
+function ownerLabel(e: Entry): string {
+  const o = e.owner;
+  if (o.aggregate && o.operation) return `${o.aggregate}.${o.operation}`;
+  if (o.aggregate) return `${o.aggregate} ${e.kind}`;
+  if (o.workflow) return `workflow ${o.workflow}`;
+  if (o.handler) return o.handler;
+  return entryLabel(e);
+}
+
+const up = (m: string) => m.toUpperCase();
+
+function bare(t: TypeIR): TypeIR {
+  return t.kind === "optional" ? t.inner : t;
+}
+
+function dedupe(xs: unknown[]): unknown[] {
+  const seen = new Set<string>();
+  return xs.filter((x) => {
+    const k = JSON.stringify(x);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+function isLiteralFalse(e: ExprIR): boolean {
+  return e.kind === "literal" && e.lit === "bool" && e.value === "false";
+}
+
+function andAll(es: readonly ExprIR[]): ExprIR {
+  return es.reduce((l, r) => ({ kind: "binary", op: "&&", left: l, right: r }));
+}
+
+function defaultClaim(f: { type: TypeIR; optional: boolean }): unknown {
+  if (f.optional) return null;
+  const t = bare(f.type);
+  if (t.kind === "array") return [];
+  if (t.kind === "id" || (t.kind === "primitive" && t.name === "guid")) return "{{uuid}}";
+  if (t.kind === "primitive") {
+    if (t.name === "bool") return false;
+    if (t.name === "int" || t.name === "long" || t.name === "decimal") return 0;
+  }
+  return "probe";
+}
+
+/** A value of `schema`'s type: a run-unique marker for a string, so a leak of
+ *  the row is recognisable in any answer. */
+function sampleValue(doc: OpenApiDoc, raw: Json, marker: string): unknown {
+  const s = resolveSchema(doc, raw);
+  if (!s) return undefined;
+  const variants = (s.oneOf ?? s.anyOf) as Json[] | undefined;
+  if (variants && variants.length > 0) {
+    const nonNull = variants.find((v) => resolveSchema(doc, v)?.type !== "null");
+    return nonNull ? sampleValue(doc, nonNull, marker) : null;
+  }
+  if (Array.isArray(s.enum) && s.enum.length > 0) return s.enum[0];
+  const type = Array.isArray(s.type) ? (s.type as string[]).find((t) => t !== "null") : s.type;
+  switch (type) {
+    case "string":
+      if (s.format === "uuid") return undefined;
+      if (s.format === "date-time") return "2026-01-01T00:00:00.000Z";
+      if (s.format === "date") return "2026-01-01";
+      if (s.format === "email")
+        return `probe+${marker.replace(/[^a-z0-9]/gi, "")}{{run}}@example.com`;
+      if (typeof s.pattern === "string") return undefined;
+      return `${marker}-{{run}}`;
+    case "integer":
+      return 1;
+    case "number":
+      return 1;
+    case "boolean":
+      return true;
+    case "array":
+      return [];
+    case "object": {
+      const out: Json = {};
+      const props = (s.properties ?? {}) as Record<string, Json>;
+      for (const k of (s.required ?? []) as string[]) {
+        const v = sampleValue(doc, props[k] ?? {}, `${marker}-${k}`);
+        if (v === undefined) return undefined;
+        out[k] = v;
+      }
+      return out;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** Candidates for a numeric field an invariant reads: the literals around it
+ *  and a spread of values, inside the schema's bounds. */
+function numericCandidates(
+  doc: OpenApiDoc,
+  raw: Json,
+  exprs: readonly ExprIR[],
+  field: string,
+  current: unknown,
+): unknown[] {
+  const s = resolveSchema(doc, raw) ?? {};
+  const type = Array.isArray(s.type) ? (s.type as string[]).find((t) => t !== "null") : s.type;
+  const lits = exprs.flatMap((e) => mentionedLiterals(e).byField.get(field) ?? []);
+  if (type === "integer" || type === "number") {
+    const nums = lits.filter((l): l is number => typeof l === "number");
+    const out = [
+      current,
+      ...nums.flatMap((n) => [n, n + 1, n - 1, n + 10, n - 10]),
+      1,
+      0,
+      10,
+      100,
+      -1,
+      -100,
+    ];
+    const min = typeof s.minimum === "number" ? s.minimum : -Infinity;
+    const max = typeof s.maximum === "number" ? s.maximum : Infinity;
+    return dedupe(out.filter((v) => typeof v === "number" && v >= min && v <= max));
+  }
+  if (type === "string") return dedupe([current, ...lits, "", "x"]);
+  if (type === "boolean") return [current, true, false];
+  return [current];
+}

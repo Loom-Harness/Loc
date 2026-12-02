@@ -28,7 +28,7 @@ system Acme {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id, at: datetime, total: money }
+      published event OrderPlaced { order: Order id, at: datetime, total: money }
       channel Lifecycle { carries: OrderPlaced }
     }
   }

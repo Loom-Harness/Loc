@@ -21,6 +21,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import type {
   Aggregate,
   BoundedContext,
+  ContextMember,
   Create,
   Destroy,
   HttpMethod,
@@ -41,6 +42,7 @@ import {
   isQueryHandler,
   isRepository,
 } from "../../../language/generated/ast.js";
+import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -168,41 +170,136 @@ export function unservedAggregateMessages(ctx: BoundedContext): string[] {
  * entirely — so a `route DELETE ...` is never emitted for a delete verb the
  * backend didn't generate. */
 export function handlerTargets(ctx: BoundedContext): HandlerTarget[] {
-  const errors = errorNames(ctx);
+  const conflicts = new Set(scaffoldNameConflicts(ctx).map((c) => c.name));
   const out: HandlerTarget[] = [];
   for (const { agg, repo } of partitionAggregates(ctx).served) {
-    // An operation a handler cannot carry has no handler, and the derived
-    // operation route keeps serving it: one answering a union a handler cannot
-    // answer, and one whose gate reads a repository (only the operation's own
-    // route evaluates that gate).
+    // A target whose handler or request record an authored declaration holds
+    // is dropped: `scaffoldHandlers` refuses the name, so no route may send a
+    // record no scaffolded handler takes.
     out.push(
-      ...targetsOf(agg, repo).filter(
-        (t) =>
-          !isOverridden(ctx, t) &&
-          !(
-            t.kind === "operation" &&
-            (isUnservedUnion(t.op.returnType, errors) || gatesReadRepository(t.op))
-          ),
+      ...selectedTargets(ctx, agg, repo).filter(
+        (t) => !conflicts.has(targetHandlerName(t)) && !conflicts.has(targetRecordName(t)),
       ),
     );
   }
   return out;
 }
 
-/** Whether the context already declares something of the target's handler
- *  name that is not the handler the scaffold would emit (a `command ShipOrder`
- *  record, a handler of another shape).  An authored declaration wins its name,
- *  so the scaffold handler is dropped and a route to it would send a record no
- *  handler takes; the derived surface keeps serving that slot. */
-function isOverridden(ctx: BoundedContext, t: HandlerTarget): boolean {
-  const taken = (ctx.members ?? []).find(
-    (m) => (m as { name?: string }).name === targetHandlerName(t),
+/** One name the scaffold would generate that the model's author already holds. */
+export interface ScaffoldNameConflict {
+  /** The contested name. */
+  readonly name: string;
+  /** The authored declaration holding it. */
+  readonly authored: ContextMember;
+  /** What the scaffold would generate under it, in words: `the handler for
+   *  operation 'ship' of Order`. */
+  readonly target: string;
+}
+
+/** The context's authored members by name — declarations written in source,
+ *  not spliced in by a macro. */
+function authoredMembers(ctx: BoundedContext): Map<string, ContextMember> {
+  const out = new Map<string, ContextMember>();
+  for (const m of ctx.members ?? []) {
+    const name = (m as { name?: string }).name;
+    if (name !== undefined && originOf(m) === undefined && !out.has(name)) out.set(name, m);
+  }
+  return out;
+}
+
+/** What kind of declaration a member is, as the author writes it: `command`,
+ *  `queryHandler`, `aggregate`, … */
+function declarationKind(m: ContextMember): string {
+  if (isPayloadDecl(m)) return m.kind;
+  if (isCommandHandler(m)) return "commandHandler";
+  if (isQueryHandler(m)) return "queryHandler";
+  return m.$type.charAt(0).toLowerCase() + m.$type.slice(1);
+}
+
+/** What a target is called in a diagnostic. */
+function describeTarget(t: HandlerTarget | RequestTarget): string {
+  switch (t.kind) {
+    case "operation":
+      return `operation '${t.op.name}' of ${t.agg.name}`;
+    case "create":
+      return t.create.name
+        ? `create '${t.create.name}' of ${t.agg.name}`
+        : `the create of ${t.agg.name}`;
+    case "getById":
+      return `the get-by-id read of ${t.agg.name}`;
+    case "destroy":
+      return `the destroy of ${t.agg.name}`;
+  }
+}
+
+/** The names `scaffoldHandlers` would generate in `ctx` — a handler and a
+ *  request record per target, a `<Agg>Response` per aggregate, the list read
+ *  and the permission queries — that an authored declaration already holds.
+ *  An authored name never gives way silently: the macro refuses it, so the
+ *  author renames one of the two declarations. */
+export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict[] {
+  const authored = authoredMembers(ctx);
+  const out: ScaffoldNameConflict[] = [];
+  const seen = new Set<string>();
+  const claim = (name: string, target: string): void => {
+    const taken = authored.get(name);
+    if (!taken || seen.has(name)) return;
+    seen.add(name);
+    out.push({ name, authored: taken, target });
+  };
+  for (const { agg, repo } of partitionAggregates(ctx).served) {
+    for (const t of selectedTargets(ctx, agg, repo)) {
+      claim(targetHandlerName(t), `the handler for ${describeTarget(t)}`);
+    }
+  }
+  for (const t of requestTargets(ctx)) {
+    claim(targetRecordName(t), `the request record for ${describeTarget(t)}`);
+  }
+  for (const agg of (ctx.members ?? []).filter(isAggregate)) {
+    claim(`${agg.name}Response`, `the response record of ${agg.name}`);
+  }
+  for (const { agg } of listReadTargets(ctx)) {
+    claim(listHandlerName(agg), `the list read of ${agg.name}`);
+  }
+  const queries = permissionQueryTargets(ctx);
+  for (const { agg, op } of queries) {
+    const target = `the permission query for '${op.name}' of ${agg.name}`;
+    claim(canHandlerName(op.name, agg.name), target);
+    claim(canRecordName(op.name, agg.name), target);
+  }
+  if (queries.length > 0) claim(CAN_RESULT, "the answer of the permission queries");
+  return out;
+}
+
+/** `loom.scaffold-name-taken` for every name of `scaffoldNameConflicts`, with
+ *  the name it is raised for. */
+export function scaffoldNameTakenMessages(
+  ctx: BoundedContext,
+): { readonly name: string; readonly message: string }[] {
+  return scaffoldNameConflicts(ctx).map((c) => ({
+    name: c.name,
+    message: diagMessage("loom.scaffold-name-taken", {
+      context: ctx.name,
+      name: c.name,
+      kind: declarationKind(c.authored),
+      target: c.target,
+    }),
+  }));
+}
+
+/** The targets of one served aggregate a handler can carry: an operation a
+ *  handler cannot answer has no handler, and the derived operation route keeps
+ *  serving it (one answering a union a handler cannot answer, and one whose
+ *  gate reads a repository, which only the operation's own route evaluates). */
+function selectedTargets(ctx: BoundedContext, agg: Aggregate, repo: Repository): HandlerTarget[] {
+  const errors = errorNames(ctx);
+  return targetsOf(agg, repo).filter(
+    (t) =>
+      !(
+        t.kind === "operation" &&
+        (isUnservedUnion(t.op.returnType, errors) || gatesReadRepository(t.op))
+      ),
   );
-  if (!taken) return false;
-  if (!isCommandHandler(taken) && !isQueryHandler(taken)) return true;
-  const only = taken.params.length === 1 ? taken.params[0]! : undefined;
-  const base = only?.type?.base as { target?: { $refText?: string } } | undefined;
-  return base?.target?.$refText !== targetRecordName(t);
 }
 
 /** The served aggregates whose every row a `List<Aggs>` query handler pages
@@ -328,15 +425,16 @@ function targetsOf(
 /** The members a create request carries, matching the IR input every
  *  backend's request DTO renders: an event-sourced aggregate's create takes its
  *  action's params (there is no field-derived factory), any other the
- *  create-input fields.  The command record lists the inherited fields too; the
- *  handler that reads it passes only the aggregate's own (`inherited: false`),
- *  because the AST factory-call check does not see inherited create inputs. */
+ *  create-input fields, the ones a concrete inherits from its `extends` chain
+ *  included (root-most first) — the record the command carries and the
+ *  factory-let its handler passes on. */
 export function createRequestMembers(
   agg: Aggregate,
   create: Create,
-  opts: { inherited: boolean } = { inherited: true },
 ): readonly (Property | Parameter)[] {
-  return agg.persistedAs === "eventLog" ? create.params : createInputProperties(agg, opts);
+  return agg.persistedAs === "eventLog"
+    ? create.params
+    : createInputProperties(agg, { inherited: true });
 }
 
 /** The derived handler name for a target — the single source of truth both

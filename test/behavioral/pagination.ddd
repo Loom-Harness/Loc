@@ -23,10 +23,12 @@ system PagingSystem {
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 
+  api CatalogApi from Catalog
   deployable api {
     platform: node
     contexts: [Catalog]
     dataSources: [catalogState]
     port: 3000
+    serves: CatalogApi
   }
 }

@@ -282,8 +282,15 @@ deployable salesApi {
 ```
 
 The `serves:` field lists api contracts implemented by this
-backend.  The `contexts:` field names which bounded contexts this
-deployable hosts.  The `dataSources:` field lists the
+backend, and a deployable mounts an api's routes **only** if it serves
+that api.  The `contexts:` field names which bounded contexts this
+deployable hosts: hosting a context gives the deployable its domain code
+and persistence, and puts nothing of it on the wire.  The derived
+`/api/<plural>` surface of a hosted context is mounted only when a served
+api covers the context's subdomain (`api X from S`, or an api whose routes
+dispatch into `S`); a hosted context no served api covers mounts no route
+of that surface.  Every route of an api is tagged with the api's name in the
+OpenAPI document, and declares exactly the statuses its handler can answer.  The `dataSources:` field lists the
 system-scope `resource` decls that route those contexts'
 persistence — see "Resource bindings" above.
 

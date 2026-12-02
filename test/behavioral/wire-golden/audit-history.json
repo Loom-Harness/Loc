@@ -739,13 +739,16 @@
       "seq": 37,
       "method": "POST",
       "path": "/api/memos/{id}/soft_delete",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Memo {id} not found",
         "instance": "/api/memos/{id}/soft_delete",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Ordering.Memo"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },
