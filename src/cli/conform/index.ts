@@ -94,7 +94,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
   }
 }
 
-export class GateSetupError extends Error {}
+class GateSetupError extends Error {}
 
 function template(s: string, issuer: GateIssuer): string {
   return s
