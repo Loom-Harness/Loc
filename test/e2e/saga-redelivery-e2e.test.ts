@@ -39,7 +39,7 @@ system SagaRedelivery {
         }
       }
       repository Products for Product { }
-      event ProductLogged { product: Product id, at: datetime }
+      published event ProductLogged { product: Product id, at: datetime }
       channel History { carries: ProductLogged delivery: queue retention: work }
 ${crossContext ? "" : feedContext("      ")}    }
   }
