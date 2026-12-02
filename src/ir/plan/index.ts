@@ -230,6 +230,7 @@ export {
   POST_BODY_ORDER,
   type PostBodyStep,
   type PostBodyStepKind,
+  postBodySteps,
   provenancedExitSaves,
   workflowPostBody,
 } from "./workflow-post-body.js";
@@ -283,7 +284,16 @@ export {
   type TransactionBody,
   type TransactionScope,
   workflowCapturesDurableEmits,
+  workflowEmitsDurable,
   workflowRequiresTransaction,
   workflowRunsInTransaction,
   workflowTransactionBodies,
 } from "./workflow-transaction.js";
+export {
+  bodyWritesBeforeEnd,
+  type WritePoint,
+  type WritePointStep,
+  type WriteScope,
+  workflowWritePoint,
+  workflowWriteScopes,
+} from "./workflow-write-point.js";

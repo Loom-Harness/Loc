@@ -692,7 +692,7 @@
     {
       "seq": 50,
       "method": "POST",
-      "path": "/api/orgs",
+      "path": "/api/categories",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -700,6 +700,90 @@
     },
     {
       "seq": 51,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/products/{id}",
+      "status": 200,
+      "body": {
+        "category": "<uuid>",
+        "id": "<volatile:key>",
+        "name": "Saw",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 53,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/products",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/products/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/products/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "DELETE",
+      "path": "/api/products/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/products/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/products/{id}",
+      "status": 200,
+      "body": {
+        "category": "<uuid>",
+        "id": "<volatile:key>",
+        "name": "Saw",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/orgs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 58,
       "method": "GET",
       "path": "/api/orgs/{id}",
       "status": 404,
@@ -716,7 +800,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 59,
       "method": "GET",
       "path": "/api/orgs",
       "status": 200,
@@ -729,7 +813,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 60,
       "method": "POST",
       "path": "/api/orgs/{id}/update",
       "status": 404,
@@ -746,7 +830,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 61,
       "method": "DELETE",
       "path": "/api/orgs/{id}",
       "status": 404,
@@ -763,7 +847,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 62,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -772,7 +856,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 63,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -781,7 +865,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 64,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -790,7 +874,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 65,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -822,7 +906,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 66,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -837,7 +921,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 67,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -854,7 +938,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 68,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -877,7 +961,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 69,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -892,7 +976,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 70,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -909,7 +993,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 71,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -926,14 +1010,14 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 72,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 66,
+      "seq": 73,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -948,7 +1032,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 74,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 404,
@@ -965,7 +1049,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 75,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -1006,7 +1090,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 76,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -1021,7 +1105,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 77,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -1034,7 +1118,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 78,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -1051,7 +1135,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 79,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -1068,14 +1152,14 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 80,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 74,
+      "seq": 81,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -1107,7 +1191,7 @@
       }
     },
     {
-      "seq": 75,
+      "seq": 82,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -1120,7 +1204,7 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 83,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -1137,7 +1221,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 84,
       "method": "PATCH",
       "path": "/api/categories",
       "status": 405,
@@ -1151,7 +1235,7 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 85,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1165,7 +1249,7 @@
       }
     },
     {
-      "seq": 79,
+      "seq": 86,
       "method": "POST",
       "path": "/api/categories",
       "status": 400,
@@ -1179,7 +1263,7 @@
       }
     },
     {
-      "seq": 80,
+      "seq": 87,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -1190,7 +1274,7 @@
       }
     },
     {
-      "seq": 81,
+      "seq": 88,
       "method": "POST",
       "path": "/api/categories/{id}/update",
       "status": 404,
@@ -1205,107 +1289,19 @@
         "title": "Not Found",
         "type": "about:blank"
       }
-    },
-    {
-      "seq": 82,
-      "method": "POST",
-      "path": "/api/categories",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 83,
-      "method": "POST",
-      "path": "/api/categories",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 84,
-      "method": "GET",
-      "path": "/api/categories/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "name": "LADDER-C",
-        "rowVersion": 1
-      }
-    },
-    {
-      "seq": 85,
-      "method": "GET",
-      "path": "/api/categories/{id}",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Category {id} not found",
-        "instance": "/api/categories/{id}",
-        "params": {
-          "type": "Catalog.Category"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 86,
-      "method": "GET",
-      "path": "/api/categories/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "name": "LADDER-C",
-        "rowVersion": 1
-      }
-    },
-    {
-      "seq": 87,
-      "method": "POST",
-      "path": "/api/categories",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 88,
-      "method": "POST",
-      "path": "/api/categories/{id}/update",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 89,
       "method": "POST",
-      "path": "/api/categories/{id}/update",
-      "status": 404,
+      "path": "/api/categories",
+      "status": 201,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Category {id} not found",
-        "instance": "/api/categories/{id}/update",
-        "params": {
-          "type": "Catalog.Category"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>"
       }
     },
     {
       "seq": 90,
       "method": "POST",
-      "path": "/api/categories/{id}/update",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 91,
-      "method": "POST",
       "path": "/api/categories",
       "status": 201,
       "body": {
@@ -1313,8 +1309,19 @@
       }
     },
     {
+      "seq": 91,
+      "method": "GET",
+      "path": "/api/categories/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "LADDER-C",
+        "rowVersion": 1
+      }
+    },
+    {
       "seq": 92,
-      "method": "DELETE",
+      "method": "GET",
       "path": "/api/categories/{id}",
       "status": 404,
       "body": {
@@ -1331,15 +1338,19 @@
     },
     {
       "seq": 93,
-      "method": "DELETE",
+      "method": "GET",
       "path": "/api/categories/{id}",
-      "status": 204,
-      "body": ""
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "LADDER-C",
+        "rowVersion": 1
+      }
     },
     {
       "seq": 94,
       "method": "POST",
-      "path": "/api/notes",
+      "path": "/api/categories",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -1347,32 +1358,22 @@
     },
     {
       "seq": 95,
-      "method": "GET",
-      "path": "/api/notes/{id}",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}",
-        "params": {
-          "type": "Catalog.Note"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
+      "method": "POST",
+      "path": "/api/categories/{id}/update",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 96,
-      "method": "GET",
-      "path": "/api/notes/{id}",
+      "method": "POST",
+      "path": "/api/categories/{id}/update",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}",
+        "detail": "Category {id} not found",
+        "instance": "/api/categories/{id}/update",
         "params": {
-          "type": "Catalog.Note"
+          "type": "Catalog.Category"
         },
         "status": 404,
         "title": "Not Found",
@@ -1381,23 +1382,15 @@
     },
     {
       "seq": 97,
-      "method": "GET",
-      "path": "/api/notes/{id}",
-      "status": 200,
-      "body": {
-        "body": "LADDER-N",
-        "createdAt": "<timestamp>",
-        "createdBy": "admin",
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
-      }
+      "method": "POST",
+      "path": "/api/categories/{id}/update",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 98,
       "method": "POST",
-      "path": "/api/notes",
+      "path": "/api/categories",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -1405,15 +1398,15 @@
     },
     {
       "seq": 99,
-      "method": "POST",
-      "path": "/api/notes/{id}/update",
+      "method": "DELETE",
+      "path": "/api/categories/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}/update",
+        "detail": "Category {id} not found",
+        "instance": "/api/categories/{id}",
         "params": {
-          "type": "Catalog.Note"
+          "type": "Catalog.Category"
         },
         "status": 404,
         "title": "Not Found",
@@ -1422,13 +1415,29 @@
     },
     {
       "seq": 100,
+      "method": "DELETE",
+      "path": "/api/categories/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 101,
       "method": "POST",
-      "path": "/api/notes/{id}/update",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 102,
+      "method": "GET",
+      "path": "/api/notes/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}/update",
+        "instance": "/api/notes/{id}",
         "params": {
           "type": "Catalog.Note"
         },
@@ -1438,24 +1447,8 @@
       }
     },
     {
-      "seq": 101,
-      "method": "POST",
-      "path": "/api/notes/{id}/update",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 102,
-      "method": "POST",
-      "path": "/api/notes",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
       "seq": 103,
-      "method": "DELETE",
+      "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
       "body": {
@@ -1472,6 +1465,97 @@
     },
     {
       "seq": 104,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "body": "LADDER-N",
+        "createdAt": "<timestamp>",
+        "createdBy": "admin",
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "updatedAt": "<timestamp>",
+        "updatedBy": "admin"
+      }
+    },
+    {
+      "seq": 105,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 106,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}/update",
+        "params": {
+          "type": "Catalog.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 107,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}/update",
+        "params": {
+          "type": "Catalog.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 108,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 109,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 110,
+      "method": "DELETE",
+      "path": "/api/notes/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}",
+        "params": {
+          "type": "Catalog.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 111,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,

@@ -745,6 +745,12 @@ await repo.delete(Ids.ShipmentId(id));
   constructs nothing and a denied destroy records nothing.
 - `errorStatuses("create" | "destroy", guarded)` declares the 403, so a generated
   client types the denial instead of treating it as an unexpected throw.
+- **A delete is a write.**  A destroy is admitted by its own `requires` or by
+  the context's `policy { write X requires … }`, which leads every create,
+  operation and destroy of X; under `enforcement: denyByDefault` it needs one
+  of them.  The read gate (`read X requires …`) never decides a delete.  Row
+  scope still decides which rows the delete reaches: a row the caller cannot
+  read is a 404.
 
 **When the body comes from a macro**, that gate statement is not yours to write
 — and neither `create` nor `destroy` has a header `requires` clause to fall back
