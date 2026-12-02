@@ -88,6 +88,7 @@ describe("codeLayout", () => {
       context: "Orders",
       role: "aggregate",
       published: false,
+      entryPoint: false,
     });
     expect(l.placeOf("value-object", l.homeOf("value-object", "Money")!)).toEqual({
       unit: "kernel",
@@ -132,8 +133,110 @@ describe("codeLayout", () => {
 
   it("puts code no context owns in host, platform or kernel", () => {
     expect(sharedPlace("composition")).toEqual({ unit: "host" });
-    expect(sharedPlace("system-api")).toEqual({ unit: "host" });
     expect(sharedPlace("runtime")).toEqual({ unit: "platform" });
     expect(sharedPlace("kernel")).toEqual({ unit: "kernel" });
+  });
+
+  it("lets an api unit import a context's entry points and records, nothing deeper", async () => {
+    const l = await layout();
+    const orders = l.homeOf("aggregate", "Order")!;
+    for (const role of ["command-handler", "query-handler", "workflow", "record"] as const)
+      expect(l.placeOf(role, orders)).toMatchObject({ entryPoint: true });
+    for (const role of ["aggregate", "repository", "table-mapping", "repository-port"] as const)
+      expect(l.placeOf(role, orders)).toMatchObject({ entryPoint: false });
+  });
+});
+
+const GROUPS = `
+system S {
+  subdomain Sales {
+    context Orders {
+      enum Priority { Low, High }
+      valueobject Stamp { by: string  tier: Tier }
+      enum Tier { A, B }
+      event OrderPlaced { order: Order id, customer: Customers.Customer id, priority: Priority, stamp: Stamp }
+      aggregate Order with crudish { note: string }
+      repository Orders for Order
+    }
+    context Customers {
+      event CustomerFlagged { customer: Customer id, lastOrder: Orders.Order id }
+      aggregate Customer with crudish { name: string }
+      repository Customers for Customer
+    }
+    context Billing {
+      event Billed { invoice: Invoice id, ledger: Ledger.Entry id }
+      aggregate Invoice with crudish { total: int }
+      repository Invoices for Invoice
+    }
+    context Ledger {
+      event Posted { entry: Entry id, shipment: Shipping.Shipment id }
+      aggregate Entry with crudish { amount: int }
+      repository Entries for Entry
+    }
+    context Shipping {
+      event Shipped { shipment: Shipment id, invoice: Billing.Invoice id }
+      aggregate Shipment with crudish { ref: string }
+      repository Shipments for Shipment
+    }
+    context Catalog {
+      event Listed { order: Orders.Order id }
+      aggregate Item with crudish { sku: string }
+      repository Items for Item
+    }
+  }
+  api SalesApi from Sales
+  deployable d {
+    platform: node
+    contexts: [Orders, Customers, Billing, Ledger, Shipping, Catalog]
+    serves: SalesApi
+    port: 3000
+  }
+}
+`;
+
+async function groupsLayout() {
+  const model = enrichLoomModel(lowerModel(await parseValid(GROUPS)));
+  const sys = model.systems[0];
+  return codeLayout({
+    deployable: sys.deployables[0],
+    contexts: sys.subdomains.flatMap((s) => s.contexts),
+    subdomains: sys.subdomains,
+    rootPayloads: model.rootPayloads,
+    apis: sys.apis,
+  });
+}
+
+describe("codeLayout: published parts", () => {
+  it("publishes the ids, the events, and every type an event's fields reach", async () => {
+    const l = await groupsLayout();
+    expect([...l.publishedTypes("Orders")].sort()).toEqual([
+      "Order",
+      "OrderPlaced",
+      "Priority",
+      "Stamp",
+      "Tier",
+    ]);
+  });
+
+  it("groups contexts whose published types name each other; names a group alphabetically", async () => {
+    const l = await groupsLayout();
+    expect(l.publishedGroups).toEqual([
+      // 2-cycle: OrderPlaced names Customer id, CustomerFlagged names Order id.
+      { name: "CustomersOrders", contexts: ["Orders", "Customers"] },
+      // 3-cycle: Billing -> Ledger -> Shipping -> Billing.
+      { name: "BillingLedgerShipping", contexts: ["Billing", "Ledger", "Shipping"] },
+      // Catalog names Orders, nobody names Catalog back: no merge.
+      { name: "Catalog", contexts: ["Catalog"] },
+    ]);
+  });
+
+  it("gives each served api a unit exposing the hosted contexts it dispatches into", async () => {
+    const l = await groupsLayout();
+    expect(l.apis).toEqual([
+      {
+        name: "SalesApi",
+        exposes: ["Orders", "Customers", "Billing", "Ledger", "Shipping", "Catalog"],
+      },
+    ]);
   });
 });

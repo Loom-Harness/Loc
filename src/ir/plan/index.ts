@@ -56,6 +56,8 @@ export {
   type HostedContext,
   isPublished,
   type Placement,
+  type PublishedGroup,
+  type ServedApi,
   type SharedRole,
   type SharedUnit,
   sharedPlace,
