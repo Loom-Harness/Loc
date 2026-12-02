@@ -72,6 +72,20 @@ export const messages = {
     `reference into '${p.targetContext}' beside '${p.target}', or reference \`crossTenant\` or ` +
     `registry data instead.  (An error under \`enforcement: denyByDefault\`; a warning under ` +
     `\`enforcement: opt\`.)`,
+  "loom.tenancy-ref-unresolvable#unreachable": (p: {
+    owner: unknown;
+    field: unknown;
+    target: unknown;
+    context: unknown;
+    targetContext: unknown;
+    deployable: unknown;
+  }) =>
+    `'${p.owner}.${p.field}' references '${p.targetContext}.${p.target}', which deployable ` +
+    `'${p.deployable}' does not host on the storage of '${p.context}': the save cannot check ` +
+    `that the row exists and the caller may read it, and \`enforcement: denyByDefault\` ` +
+    `refuses an unchecked reference.  Host '${p.targetContext}' in '${p.deployable}' on the ` +
+    `same storage as '${p.context}', move the reference into '${p.targetContext}' beside ` +
+    `'${p.target}', or carry a value the model owns instead of the id.`,
   // ----------------------------------------------------------------------
   // `shareable` (D-SHARING) — src/macros/expander.ts and
   // src/ir/validate/checks/policy-scope-checks.ts

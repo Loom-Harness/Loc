@@ -32,7 +32,7 @@ import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
-import { refAdmissionLines } from "./ref-admission.js";
+import { type ForeignProbe, refAdmissionLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { drizzleKindPredicate } from "./repository-find-predicate.js";
 import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
@@ -314,13 +314,14 @@ export function saveMethod(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
   emitTrace = false,
+  foreign: readonly ForeignProbe[] = [],
 ): string {
   // Inner body of the save transaction at 6-space indent.  Built into a
   // local array so the trace-on variant can wrap it with try/catch +
   // tx_* logs without duplicating the body.
   // Reference admission (ref-admission.ts) runs first, so a refused reference
   // rolls the transaction back before anything is written.
-  const body = [...refAdmissionLines(agg, ctx), ...saveTxBody(agg, ctx, emitTrace)];
+  const body = [...refAdmissionLines(agg, ctx, foreign), ...saveTxBody(agg, ctx, emitTrace)];
   // A versioned aggregate's save accepts the client's expected version
   // (threaded from the route's `If-Match` header) as an optional second
   // arg — optional so every other mutate route, which only ever loaded
