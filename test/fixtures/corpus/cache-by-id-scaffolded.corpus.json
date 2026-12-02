@@ -1,0 +1,97 @@
+{
+  "title": "the by-id read cache through scaffolded handlers — the `Get<Agg>ById` query handler's route answers from the cache entry the derived `GET /{id}` reads, and every write handler evicts it",
+  "doc": "resources",
+  "backends": [
+    "node"
+  ],
+  "note": "the twin of `cache-by-id` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; the frozen backends do not read a handler route through the by-id cache",
+  "apiCaller": {
+    "//": "The registry (`Org`) serves its two reads and no writes; its self-scope hides every row from the harness principal.  `api.relabel.run(...)` drives a command workflow — a write path the cache must evict on (a not-lifted workflow route).",
+    "uncalled": {
+      "getOrgById": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow"
+    },
+    "unattributed": [
+      "api.relabel.run (no such aggregate)"
+    ]
+  },
+  "authzGate": {
+    "//": "The by-id cache fixture: its isolation rungs are cross-tenant / cross-role / `own` statements in the e2e body, not refusal arms (see `sharedTenancyIdentity`).  `Item` is served by its scaffolded handlers (`explicitHandler …`) beside the derived surface the census also counts.",
+    "create POST /api/items": "sharedTenancyIdentity",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "destroy DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/items/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/rename": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/items": "sharedTenancyIdentity",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/items/{id}": "sharedTenancyIdentity",
+    "getById GET /api/notes/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/rename": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/restore": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/update": "sharedTenancyIdentity"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend's scaffolded `GetItemById` route reads the database and sets no `x-cache-status`, so the first two tests' `toBeCached()` reads find no status; `Note`, on its derived route, is cached.",
+        "issue": "#6938-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a by-id read is answered from the cache until a write evicts it against d": "expected null to be \"miss\"",
+          "one caller's cached answer is never served to another scope against d": "expected null to be \"hit\""
+        },
+        "reason": "frozen target: a handler route's read through the by-id cache is rendered on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend's scaffolded `GetItemById` route reads the database and sets no `x-cache-status`, so the first two tests' `toBeCached()` reads find no status; `Note`, on its derived route, is cached.",
+        "issue": "#6938-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a by-id read is answered from the cache until a write evicts it against d": "expected null to be \"miss\"",
+          "one caller's cached answer is never served to another scope against d": "expected null to be \"hit\""
+        },
+        "reason": "frozen target: a handler route's read through the by-id cache is rendered on node only"
+      },
+      "java": {
+        "//": "A frozen backend's scaffolded `GetItemById` route reads the database and sets no `x-cache-status`, so the first two tests' `toBeCached()` reads find no status; `Note`, on its derived route, is cached.",
+        "issue": "#6938-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a by-id read is answered from the cache until a write evicts it against d": "expected null to be \"miss\"",
+          "one caller's cached answer is never served to another scope against d": "expected null to be \"hit\""
+        },
+        "reason": "frozen target: a handler route's read through the by-id cache is rendered on node only"
+      },
+      "python": {
+        "//": "A frozen backend's scaffolded `GetItemById` route reads the database and sets no `x-cache-status`, so the first two tests' `toBeCached()` reads find no status; `Note`, on its derived route, is cached.",
+        "issue": "#6938-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a by-id read is answered from the cache until a write evicts it against d": "expected null to be \"miss\"",
+          "one caller's cached answer is never served to another scope against d": "expected null to be \"hit\""
+        },
+        "reason": "frozen target: a handler route's read through the by-id cache is rendered on node only"
+      },
+      "elixir": {
+        "//": "The frozen scaffolded `CreateItem` handler of a `tenantOwned` aggregate passes a `current_user` it never binds, so the generated project fails `mix compile --warnings-as-errors` before the cache is reached.",
+        "issue": "#6938-FROZEN",
+        "expect": "error",
+        "match": "undefined variable \"current_user\"",
+        "reason": "frozen target: the scaffolded handlers of a tenantOwned aggregate do not compile"
+      }
+    }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
+}
