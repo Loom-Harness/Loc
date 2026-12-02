@@ -11,6 +11,7 @@ import {
   tableNameFor,
 } from "../ir/enrich/storage-names.js";
 import { eventLogCarriesTenant, STREAM_TENANT_METADATA } from "../ir/enrich/stream-tenancy.js";
+import { DELIVERY_COLUMNS, DELIVERY_KEY_INDEX } from "../ir/plan/delivery.js";
 import {
   contextReceivesDurable,
   eventLogTable,
@@ -520,6 +521,14 @@ function outboxTableShape(ownerModule: string): TableShape {
       // Set by the relay when a row exhausts its attempts: a dead-lettered row
       // leaves the poll and is never purged, until an operator replays it.
       { name: "dead_at", type: { kind: "datetime" }, nullable: true },
+      // The delivery columns (`src/ir/plan/delivery.ts`): each nullable or
+      // defaulted, so an existing `_outbox` reaches this shape by added
+      // columns alone.
+      ...DELIVERY_COLUMNS.map((c) => ({
+        name: c.name,
+        type: { kind: c.type } as ColumnType,
+        nullable: c.nullable,
+      })),
     ],
     primaryKey: ["id"],
     foreignKeys: [],
@@ -534,6 +543,13 @@ function outboxTableShape(ownerModule: string): TableShape {
         columns: ["occurred_at"],
         unique: false,
         predicate: OUTBOX_PENDING_PREDICATE,
+      },
+      {
+        name: DELIVERY_KEY_INDEX.name,
+        table: RUNTIME_TABLES.outbox,
+        columns: [...DELIVERY_KEY_INDEX.columns],
+        unique: false,
+        predicate: DELIVERY_KEY_INDEX.predicate,
       },
     ],
   };
@@ -1860,7 +1876,13 @@ function emptyCollectionDefault(c: ColumnShape): string | undefined {
 }
 
 function isBlockingNotNullAdd(s: MigrationStep): boolean {
-  return s.op === "addColumn" && !s.column.nullable && s.column.default === undefined;
+  // A `bigserial` fills every existing row from its own sequence in the ADD.
+  return (
+    s.op === "addColumn" &&
+    !s.column.nullable &&
+    s.column.default === undefined &&
+    s.column.type.kind !== "bigserial"
+  );
 }
 
 /** Classify the raw diff, collapse unambiguous renames, weave declared

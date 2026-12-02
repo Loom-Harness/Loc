@@ -5,6 +5,7 @@ import {
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
 import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
+import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
 import type {
   AggregateIR,
@@ -37,7 +38,7 @@ import { lowerFirst, plural, snake, workflowStateTableName } from "../../../util
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { TS_RUNTIME } from "../../_symbols/plan.js";
-import { drizzleIdColumn, drizzleScalarColumn } from "../codec-spelling.js";
+import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
 /** Per-aggregate dataSource lookup the orchestrator passes in.  Lets
  *  the schema emitter ask "what schema / tablePrefix does THIS
  *  aggregate's storage binding say?" without coupling to the
@@ -499,7 +500,15 @@ const OUTBOX_TABLE = `export const ${TS_RUNTIME.outboxTable} = pgTable("${RUNTIM
   dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),
   attempts: integer("attempts").notNull().default(0),
   deadAt: timestamp("dead_at", { withTimezone: true }),
+${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColumn(c)},`).join("\n")}
 });`;
+
+/** A delivery column of the outbox as a drizzle column builder — on PGlite
+ *  the drizzle table is the DDL, so it carries exactly the shared columns. */
+function drizzleDeliveryColumn(c: DeliveryColumn): string {
+  const base = drizzleRuntimeColumn({ kind: c.type }, c.name);
+  return c.nullable ? base : `${base}.notNull()`;
+}
 
 const AUDIT_TABLE = `export const auditRecords = pgTable("audit_records", {
   auditId: text("audit_id").primaryKey(),
