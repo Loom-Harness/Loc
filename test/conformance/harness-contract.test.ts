@@ -21,6 +21,7 @@ import {
   HARNESS_REQUIREMENTS,
   harnessContractDigest,
   harnessContractDocument,
+  parseHarnessConfig,
 } from "../../src/conformance/harness-contract.js";
 
 const ROOT = join(__dirname, "..", "..");
@@ -75,6 +76,7 @@ describe("checkHarnessConfig", () => {
 
   it("accepts a server started beforehand that names the issuer port", () => {
     expect(checkHarnessConfig(ok)).toEqual([]);
+    expect(parseHarnessConfig(ok)).toEqual({ config: ok });
   });
 
   it("accepts a server the gate starts, with any issuer port", () => {

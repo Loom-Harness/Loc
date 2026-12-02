@@ -24,6 +24,8 @@
 //
 // Pure and browser-safe: the `loom_*` tool catalog serves it.
 
+import { RUNTIME_HEADERS, RUNTIME_ROUTES } from "../util/runtime-wire-names.js";
+
 /** The contract version a harness config names in `harnessContract`. */
 export const HARNESS_CONTRACT_VERSION = 1;
 
@@ -84,15 +86,14 @@ export const HARNESS_REQUIREMENTS: readonly HarnessRequirement[] = [
     id: "H5-reset",
     title: "Reset entry",
     level: "optional",
-    statement:
-      "`POST <baseUrl>/__test/reset` with header `x-test-reset-token: <token>` returns the server to its just-deployed state (every row the gate wrote is gone) and answers 2xx; a wrong token answers 403. Served only when the operator enables it, never in production.",
+    statement: `\`POST <baseUrl>${RUNTIME_ROUTES.testReset}\` with header \`${RUNTIME_HEADERS.testResetToken}: <token>\` returns the server to its just-deployed state (every row the gate wrote is gone) and answers 2xx; a wrong token answers 403. Served only when the operator enables it, never in production.`,
     why: "Not needed by the probes: each run writes its rows under tenant claims nobody else uses and asserts only on those rows. A reset lets one server be judged many times without the rows of earlier runs accumulating in aggregates every tenant shares (`crossTenant`, the tenant registry); when the config names `reset.token`, the gate calls it once before the run.",
     config: ["reset.token", "reset.path"],
   },
 ];
 
 /** What the gate deliberately does NOT need, each with the reason. */
-export const HARNESS_NOT_REQUIRED: readonly { readonly item: string; readonly why: string }[] = [
+const HARNESS_NOT_REQUIRED: readonly { readonly item: string; readonly why: string }[] = [
   {
     item: "A database URL, a migration runner, a schema in a given place",
     why: "The gate reaches the server only through its HTTP surface; how the server stores rows is its own business.",
@@ -149,10 +150,6 @@ export interface HarnessConfig {
     readonly readyTimeoutMs?: number;
   };
 }
-
-export const DEFAULT_ISSUER_CLIENT_ID = "loom-conformance";
-export const DEFAULT_RESET_PATH = "/__test/reset";
-export const RESET_TOKEN_HEADER = "x-test-reset-token";
 
 /** One problem with a harness config, with the key it is about. */
 export interface HarnessConfigProblem {
@@ -227,6 +224,14 @@ export function checkHarnessConfig(raw: unknown): HarnessConfigProblem[] {
   return out;
 }
 
+/** A usable harness config, or the problems that make it unusable. */
+export function parseHarnessConfig(
+  raw: unknown,
+): { readonly config: HarnessConfig } | { readonly problems: HarnessConfigProblem[] } {
+  const problems = checkHarnessConfig(raw);
+  return problems.length > 0 ? { problems } : { config: raw as HarnessConfig };
+}
+
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -254,7 +259,7 @@ export function harnessContractDocument(): Record<string, unknown> {
 }
 
 /** JSON Schema of a harness config. */
-export const HARNESS_CONFIG_SCHEMA: Record<string, unknown> = {
+const HARNESS_CONFIG_SCHEMA: Record<string, unknown> = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   title: "Loom conformance harness config",
   type: "object",
