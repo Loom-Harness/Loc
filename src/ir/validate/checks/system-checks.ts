@@ -21,6 +21,7 @@ export {
   validateTenancyFilterBypass,
 } from "./context-filter-checks.js";
 export {
+  validateContextSingleStorage,
   validateDataSourceCoverage,
   validateFileFieldObjectStorage,
   validateSavingShapeSupport,
