@@ -52,7 +52,7 @@ export function contextsHaveAudit(contexts: EnrichedBoundedContextIR[]): boolean
  *  Hono `audit_records` Drizzle table / the .NET / Java AuditRecord
  *  column-for-column: snake_case columns, jsonb on the actor / before / after
  *  blobs, indexes on (target_type, target_id) + (correlation_id). */
-function renderPyAudit(user: UserIR | undefined): string {
+function renderPyAudit(user: UserIR | undefined, schema: string | undefined): string {
   // The audit row's `actor` (RS-45): the request principal in its DECLARED
   // `user { … }` shape, by declared name — the `/auth/me` projection — or
   // None when no principal is bound (and always None without auth).
@@ -96,6 +96,7 @@ function renderPyAudit(user: UserIR | undefined): string {
     `    __table_args__ = (`,
     `        Index("audit_records_target_idx", "target_type", "target_id"),`,
     `        Index("audit_records_correlation_idx", "correlation_id"),`,
+    ...(schema !== undefined ? [`        {"schema": ${JSON.stringify(schema)}},`] : []),
     `    )`,
     ``,
     `    audit_id: Mapped[str] = mapped_column(Text, primary_key=True)`,
@@ -125,9 +126,12 @@ export function emitPyAudit(
   out: Map<string, string>,
   /** The system's `user { … }` block when this deployable is authenticated. */
   user?: UserIR,
+  /** The schema of the context the table audits (`historySchemas`); a
+   *  deployable writes one such table. */
+  schema?: string,
 ): void {
   if (!contextsHaveAudit(contexts)) return;
-  out.set("app/db/audit.py", renderPyAudit(user));
+  out.set("app/db/audit.py", renderPyAudit(user, schema));
   // Entity history (docs/audit.md) — the shared shape + helpers the per-aggregate
   // mappers call.  Emitted whenever any served repository carries the
   // enrichment-derived history read, which is the same condition the routes

@@ -44,7 +44,12 @@ describe("python migrations", () => {
   it("ships the tracked boot-time runner wired into the lifespan", async () => {
     const files = await build();
     const migrate = files.get("api/app/db/migrate.py")!;
-    expect(migrate).toContain("CREATE TABLE IF NOT EXISTS _migrations");
+    // One tracking table per chain, in the chain's schema, chains in manifest order.
+    expect(migrate).toContain('f"CREATE TABLE IF NOT EXISTS {ledger} ("');
+    expect(migrate).toContain("return f'\"{quoted}\"._migrations'");
+    expect(JSON.parse(files.get("api/migrations/chains.json")!)).toEqual({
+      chains: [{ folder: "contexts/Sales", schema: "sales" }],
+    });
     expect(migrate).toContain("split(_BREAKPOINT)");
     expect(migrate).toContain('if __name__ == "__main__":');
     const main = files.get("api/app/main.py")!;

@@ -1,6 +1,7 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import { forwardsCallerCredential } from "../../ir/enrich/hosting-facts.js";
 import { cachePlanFor } from "../../ir/plan/cache.js";
+import { historySchemas } from "../../ir/plan/history-tables.js";
 import {
   channelPlan,
   deployableNeedsInbox,
@@ -685,15 +686,15 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // repository Protocol can reference it without importing the db package.
   if (hasPaged) out.set("app/domain/paging.py", PAGING_PY);
   out.set("app/db/repositories/__init__.py", "");
-  // The runner globs migrations/ at boot; .gitkeep keeps the Docker
-  // COPY valid on systems whose snapshot is already up to date.
+  // The runner reads migrations/chains.json at boot; .gitkeep keeps the
+  // Docker COPY valid for a deployable with no chain to apply.
   out.set("migrations/.gitkeep", "");
-  emitPythonMigrations(args.migrations ?? [], out);
+  emitPythonMigrations(args.migrations ?? [], out, args.sys);
   // Provenance runtime (provenance.md): the SDK modules.  Its DDL (the
   // co-located `<field>_provenance` columns + `provenance_records`) is
   // ordinary MigrationsIR, rendered above.  No-op when no aggregate declares a
   // provenanced field, so non-provenance projects stay byte-identical.
-  emitPyProvenance(args.contexts, out);
+  emitPyProvenance(args.contexts, out, historySchemas(args.contexts, args.sys, "provenance")[0]);
   // Per-operation audit runtime (audit-and-logging.md): the AuditRecordRow
   // model (its `audit_records` DDL is MigrationsIR too).  No-op when no
   // aggregate declares an `audited` op, so non-audit projects stay
@@ -703,6 +704,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     args.contexts,
     out,
     args.deployable.auth?.required && args.sys.user ? args.sys.user : undefined,
+    historySchemas(args.contexts, args.sys, "audit")[0],
   );
   if (seedFile != null) out.set("app/db/seed.py", seedFile);
 

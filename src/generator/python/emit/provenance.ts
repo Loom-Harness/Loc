@@ -149,10 +149,12 @@ def drain() -> list[ProvLineage]:
 `;
 
 /** `app/db/provenance.py` — the append-only `provenance_records` history
- *  table (SQLAlchemy model).  Lives in the db layer (it needs `Base`), so the
+ *  table (SQLAlchemy model), in the schema of the context whose fields it
+ *  records.  Lives in the db layer (it needs `Base`), so the
  *  repository imports `ProvenanceRecord` from here.  Column-for-column parity
  *  with the Hono Drizzle table / the .NET EF entity (governance stamps). */
-export const PROVENANCE_DB_PY = `"""Append-only provenance_records history table.  Auto-generated.
+function provenanceDbPy(schema: string | undefined): string {
+  return `"""Append-only provenance_records history table.  Auto-generated.
 
 One row per provenanced write, drained from the per-request trace buffer into
 this table inside the save transaction so the history commits atomically with
@@ -172,7 +174,7 @@ class ProvenanceRecord(Base):
     __tablename__ = "provenance_records"
     __table_args__ = (
         Index("provenance_records_target_idx", "target_type", "field"),
-        Index("provenance_records_correlation_idx", "correlation_id"),
+        Index("provenance_records_correlation_idx", "correlation_id"),${schema !== undefined ? `\n        {"schema": ${JSON.stringify(schema)}},` : ""}
     )
 
     trace_id: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -187,11 +189,18 @@ class ProvenanceRecord(Base):
     actor_id: Mapped[str | None] = mapped_column(Text)
     parent_id: Mapped[str | None] = mapped_column(Text)
 `;
+}
 
 /** Emit the provenance SDK modules when any provenanced field exists.  No-op
  *  otherwise (keeps non-provenance projects byte-identical). */
-export function emitPyProvenance(contexts: BoundedContextIR[], out: Map<string, string>): void {
+export function emitPyProvenance(
+  contexts: BoundedContextIR[],
+  out: Map<string, string>,
+  /** The schema of the context whose fields the table records
+   *  (`historySchemas`); a deployable writes one such table. */
+  schema?: string,
+): void {
   if (!contextsHaveProvenanced(contexts)) return;
   out.set("app/domain/provenance.py", PROVENANCE_DOMAIN_PY);
-  out.set("app/db/provenance.py", PROVENANCE_DB_PY);
+  out.set("app/db/provenance.py", provenanceDbPy(schema));
 }
