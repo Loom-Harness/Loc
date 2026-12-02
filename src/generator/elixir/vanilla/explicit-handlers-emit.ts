@@ -630,7 +630,6 @@ function renderHandlerModule(
       : ""
   }${loose.map((d) => `    ${d.var} = Map.get(params, "${d.key}")\n`).join("")}`;
   const contextAlias = hasContextCall ? `\n  alias ${contextModuleFq}, as: Context` : "";
-  const logRequire = bodyCode.includes("Logger.") ? "\n  require Logger" : "";
 
   const head = (fn: string): string =>
     takesActor
@@ -650,6 +649,9 @@ ${paramDestructure}${aliasOf(assembled)}
 ${paramDestructure}${aliasedBody}
   end`;
 
+  // Any call in the module (the joined `run_in_tx` half included) needs the
+  // macro required.
+  const logRequire = bodyDef.includes("Logger.") ? "\n  require Logger" : "";
   return `# Auto-generated.
 defmodule ${moduleName} do
   @moduledoc """
