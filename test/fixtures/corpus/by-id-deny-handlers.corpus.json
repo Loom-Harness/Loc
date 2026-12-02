@@ -163,7 +163,7 @@
     "xfail": {
       "dotnet": {
         "//": "A frozen backend's query handler renders no default-deny read gate: the ungated by-id read through the handler answers the agent 200 (404 for a missing id) where the derived route answers 403.",
-        "issue": "#FROZEN6890",
+        "issue": "#6945",
         "expect": "fail",
         "tests": {
           "an ungated by-id read is refused through a query handler as through the derived route": "expected the call to reject, but it resolved",
@@ -174,7 +174,7 @@
       },
       "dapper": {
         "//": "A frozen backend's query handler renders no default-deny read gate: the ungated by-id read through the handler answers the agent 200 (404 for a missing id) where the derived route answers 403.",
-        "issue": "#FROZEN6890",
+        "issue": "#6945",
         "expect": "fail",
         "tests": {
           "an ungated by-id read is refused through a query handler as through the derived route": "expected the call to reject, but it resolved",
@@ -185,7 +185,7 @@
       },
       "java": {
         "//": "A frozen backend's query handler renders no default-deny read gate: the ungated by-id read through the handler answers the agent 200 (404 for a missing id) where the derived route answers 403.",
-        "issue": "#FROZEN6890",
+        "issue": "#6945",
         "expect": "fail",
         "tests": {
           "an ungated by-id read is refused through a query handler as through the derived route": "expected the call to reject, but it resolved",
@@ -196,7 +196,7 @@
       },
       "python": {
         "//": "A frozen backend's query handler renders no default-deny read gate: the ungated by-id read through the handler answers the agent 200 (404 for a missing id) where the derived route answers 403.",
-        "issue": "#FROZEN6890",
+        "issue": "#6945",
         "expect": "fail",
         "tests": {
           "an ungated by-id read is refused through a query handler as through the derived route": "expected the call to reject, but it resolved",
@@ -207,7 +207,7 @@
       },
       "elixir": {
         "//": "A frozen backend's query handler renders no default-deny read gate: the ungated by-id read through the handler answers the agent 200 (404 for a missing id) where the derived route answers 403.",
-        "issue": "#FROZEN6890",
+        "issue": "#6945",
         "expect": "fail",
         "tests": {
           "an ungated by-id read is refused through a query handler as through the derived route": "expected the call to reject, but it resolved",

@@ -507,7 +507,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (!resolved) continue;
       const ctx = resolved.context;
       const handler = resolved.routed.handler;
-      const gates = bodyGates(handler.statements, ctx, "request", resolved.routed.kind);
+      // The route's declared rules carry the body's call-site gates, not a
+      // query body's by-id read deny: the explicit route's contract lists
+      // only what the derived write ladder declares.
+      const gates = bodyGates(handler.statements, ctx, "request", "command");
       http(
         "explicitRoute",
         route.method.toLowerCase() as HttpMethod,
