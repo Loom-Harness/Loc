@@ -369,13 +369,9 @@ export const messages = {
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
   "loom.field-mask-projection-source": (p: { name: unknown; src: unknown; via?: unknown }) =>
-    p.via === "join"
-      ? `projection '${p.name}' joins aggregate '${p.src}', whose contained part has a ` +
-        `\`mask unless\` field — a join redacts only the aggregate's own fields, so this would ` +
-        `expose the masked part. Read the aggregate through its own routes, or drop the mask.`
-      : `projection '${p.name}' sources from aggregate '${p.src}', which has a \`mask unless\` ` +
-        `field — a projection's source rows are not read-masked, so this would expose the masked ` +
-        `field. Join the aggregate instead, read it through its own routes, or drop the mask.`,
+    `projection '${p.name}' ${p.via === "join" ? "joins" : "sources from"} aggregate '${p.src}', ` +
+    `${p.via === "join" ? "whose contained part has" : "which has"} a \`mask unless\` field no ` +
+    `projection read redacts. Read the aggregate through its own routes, or drop the mask.`,
   "loom.field-mask-projection-source#fold": (p: {
     name: unknown;
     event: unknown;
