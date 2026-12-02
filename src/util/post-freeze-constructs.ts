@@ -42,7 +42,11 @@ export type PostFreezeConstruct =
   /** A `requires` gate on a hand-written (`extern`) command or query handler
    *  (its gates-only body) or `extern` operation: the wrapper checks it before
    *  the hand-written code runs (`handlerHatch(…).steps`, `src/ir/plan/handler-hatch.ts`). */
-  | "gate:requires@extern";
+  | "gate:requires@extern"
+  /** A hand-written (`extern`) command or query handler declaring a `T or E`
+   *  result: the wrapper rolls a declared error back and answers it at its
+   *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
+  | "result:declaredError@externHandler";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -50,6 +54,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:producerPolicy@projection",
   "aggregate:builtin@context",
   "gate:requires@extern",
+  "result:declaredError@externHandler",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

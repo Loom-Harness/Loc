@@ -24,6 +24,9 @@ system S {
     queryHandler GetQuote(q: Quote): string extern;
     commandHandler Bump(n: int, note: string) extern;
     commandHandler Gated(code: string) extern { requires code != ""  requires true }
+    error OutOfStock { code: string }
+    error Closed { code: string }
+    commandHandler Reserve(code: string): Order id or OutOfStock or Closed extern;
     commandHandler Touch(cmd: Poke) { }
   } }
   storage pg { type: postgres }
@@ -77,6 +80,13 @@ describe("handlerHatch", () => {
     expect(gates[1]?.expr).toMatchObject({ kind: "literal" });
   });
 
+  it("the call step names a `T or E` result's error variants, and nothing otherwise", async () => {
+    const { ctx, cmd } = await load();
+    const call = (n: string) => handlerHatch(cmd(n), ctx, undefined)!.steps[2];
+    expect(call("Reserve")).toEqual({ kind: "call", declaredErrors: ["OutOfStock", "Closed"] });
+    expect(call("PlaceOrder")).toEqual({ kind: "call", declaredErrors: [] });
+  });
+
   it("a handler declaring plain parameters receives them as one object", async () => {
     const { ctx, cmd } = await load();
     const hatch = handlerHatch(cmd("Bump"), ctx, undefined)!;
@@ -120,9 +130,10 @@ describe("handlerHatch", () => {
   });
 });
 
-// A gate on hand-written code is a post-freeze construct: node's wrapper and
-// operation route render it, every frozen backend refuses it.
-describe("gate:requires@extern on the frozen backends", () => {
+// A gate on hand-written code and a declared error on a hand-written handler
+// are post-freeze constructs: node renders them, every frozen backend refuses
+// them.
+describe("hand-written code's gates and declared errors on the frozen backends", () => {
   const gated = (platform: string) => `
 system S {
   subdomain M { context C {
@@ -132,8 +143,10 @@ system S {
       operation hold() extern { precondition code != "" }
     }
     repository Orders for Order
+    error OutOfStock { code: string }
     commandHandler PlaceOrder(code: string): Order id extern { requires true }
     commandHandler Plain(code: string): Order id extern;
+    commandHandler Reserve(code: string): Order id or OutOfStock extern;
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -150,7 +163,16 @@ system S {
     expect(await frozen("node")).toEqual([]);
   });
 
-  it.each(["dotnet", "java", "python", "elixir"])("refuses each gated hatch on %s", async (p) => {
-    expect(await frozen(p)).toEqual(["C/handler/PlaceOrder", "C/Order.ship"]);
+  it.each([
+    "dotnet",
+    "java",
+    "python",
+    "elixir",
+  ])("refuses each gated hatch and each declared error on %s", async (p) => {
+    expect((await frozen(p)).sort()).toEqual([
+      "C/Order.ship",
+      "C/handler/PlaceOrder",
+      "C/handler/Reserve",
+    ]);
   });
 });
