@@ -232,8 +232,16 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
     expect(PLATFORMS.length, "LOOM_E2E_PLATFORMS selects at least one backend").toBeGreaterThan(0);
     const [first, ...rest] = PLATFORMS.map((p) => ({ p, doc: referenceContract(variant(p)) }));
     expect(collectOps(first!.doc).size, "the reference contract has operations").toBeGreaterThan(0);
+    // `info.title` names the deployable, which each variant names after its
+    // backend; everything else is the one contract.
+    const untitled = (d: OpenApiSpec) => {
+      const { info, ...rest } = d as OpenApiSpec & { info?: Record<string, unknown> };
+      return { ...rest, info: { ...info, title: undefined } };
+    };
     for (const { p, doc } of rest) {
-      expect(doc, `${p}'s reference contract ≡ ${first!.p}'s`).toEqual(first!.doc);
+      expect(untitled(doc), `${p}'s reference contract ≡ ${first!.p}'s`).toEqual(
+        untitled(first!.doc),
+      );
     }
   });
 
