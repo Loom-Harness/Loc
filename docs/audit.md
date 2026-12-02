@@ -43,8 +43,10 @@ backend gate reads one thing.
 
 One row per **successful** command, written inside the *same transaction* as
 the aggregate save — the row and the state change commit or roll back
-together. The table (`audit_records`, one per module, derived from
-`auditTableShape` in `src/system/migrations-builder.ts`) carries:
+together. The table (`audit_records`, one per context with an audited target,
+in the context's schema and migration chain, derived from `auditTableShape`
+in `src/system/migrations-builder.ts`; a row goes to its target's context's
+table) carries:
 
 | Column | Meaning |
 |---|---|

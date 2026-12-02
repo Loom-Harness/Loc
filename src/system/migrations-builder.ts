@@ -13,6 +13,7 @@ import {
 } from "../ir/enrich/storage-names.js";
 import { eventLogCarriesTenant, STREAM_TENANT_METADATA } from "../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS, DELIVERY_KEY_INDEX } from "../ir/plan/delivery.js";
+import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
   contextReceivesDurable,
   eventLogTable,
@@ -58,7 +59,6 @@ import type {
   SchemaSnapshot,
   TableShape,
 } from "../ir/types/migrations-ir.js";
-import { contextHasAuditedTarget } from "../ir/util/audit-capability.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
 import {
   isDiscriminatedTphBase,
@@ -74,7 +74,6 @@ import {
   tphConcretesOf,
   uniqueKeyIndex,
 } from "../ir/util/inheritance.js";
-import { contextsHaveProvenancedField } from "../ir/util/prov-id.js";
 import { enumPool, valueObjectPool } from "../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
@@ -188,9 +187,10 @@ export function schemaFromModule(
    *  the system; defaults to false for schema-only callers. */
   ownsIntervalTimer = false,
   /** Which tables to derive: the contexts' own (every table stamped with a
-   *  context schema — what a context chain records), the runtime tables that
-   *  carry no context schema (outbox, inbox, timer claims, audit and
-   *  provenance records — what a deployable chain records), or both. */
+   *  context schema, the audit and provenance records included — what a
+   *  context chain records), the runtime tables that carry no context schema
+   *  (outbox, inbox, timer claims — what a deployable chain records), or
+   *  both. */
   include: "all" | "context" | "runtime" = "all",
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
@@ -386,6 +386,36 @@ export function schemaFromModule(
       tables.push(t);
     }
   }
+  // Command audit (audit-and-logging.md) and provenance history
+  // (provenance.md): each context with an audited target, or a `provenanced`
+  // field, keeps its own append-only `audit_records` / `provenance_records`
+  // table in its own schema, recorded in its context chain — so the context's
+  // history moves with it when the context moves to another deployable.  A row
+  // goes to the table of the TARGET aggregate's context.  Two contexts bound to
+  // one schema share the table.
+  //
+  // Which contexts keep one is `keepsHistory` (`src/ir/plan/history-tables.ts`),
+  // the answer every backend's writers address the tables by.
+  const historyTables = new Set<string>();
+  const pushHistory = (t: TableShape): void => {
+    const key = `${t.schema ?? ""}.${t.name}`;
+    if (historyTables.has(key)) return;
+    historyTables.add(key);
+    tables.push(t);
+  };
+  for (const ctx of withContext ? module.contexts : []) {
+    const ctxSchema = contextSchemaOf(ctx);
+    if (keepsHistory(ctx, "audit")) {
+      const t = auditTableShape(module.name);
+      if (ctxSchema !== undefined) t.schema = ctxSchema;
+      pushHistory(t);
+    }
+    if (keepsHistory(ctx, "provenance")) {
+      const t = provenanceTableShape(module.name);
+      if (ctxSchema !== undefined) t.schema = ctxSchema;
+      pushHistory(t);
+    }
+  }
   // Transactional outbox (docs/channels.md): one shared table
   // when any context's channel asks for durability (`retention: log | work`).
   // The dispatcher records durable events here; the relay drains rows in
@@ -399,35 +429,6 @@ export function schemaFromModule(
   // Machinery, like the outbox, so it takes no context schema.
   if (runtimeContexts.some((c) => inboxDedupes(c, receivesDurable(c)))) {
     tables.push(inboxTableShape(module.name));
-  }
-  // Command audit (audit-and-logging.md): one shared append-only table when any
-  // hosted context declares an `audited` command action.  Like the outbox it is
-  // machinery, not domain — cross-context (rows carry `target_type`), so it
-  // takes NO context schema.
-  //
-  // This lives here rather than in per-backend emitters because it was the only
-  // companion table without a platform-neutral shape: .NET, Java, Python and
-  // Elixir each hand-wrote a late CREATE TABLE, and **Hono wrote none at all**
-  // — its `audit_records` existed only as a Drizzle `pgTable` (query-builder
-  // typing, which creates nothing), so every audited command on the DEFAULT
-  // backend failed at runtime with `relation "audit_records" does not exist`
-  // while compiling clean and passing the emitted-string tests.  Deriving the
-  // shape once is what keeps the DDL and the writers in agreement.
-  if (runtimeContexts.some((c) => contextHasAuditedTarget(c))) {
-    tables.push(auditTableShape(module.name));
-  }
-  // Provenance history (provenance.md): the append-only per-write lineage log,
-  // emitted when any hosted context declares a `provenanced` field.  Same
-  // machinery-not-domain category as the outbox and the audit table — rows
-  // carry `target_type`, so it is cross-context and takes NO context schema.
-  //
-  // Gated on the SAME predicate the Hono Drizzle schema uses
-  // (`contextsHaveProvenancedField`, which counts part fields too) — node has
-  // two runtime paths that build the table from different definitions (the
-  // `.sql` migration on real Postgres, `synthDDL` over the Drizzle table on
-  // PGlite), so a gate that disagreed would create it on one and not the other.
-  if (runtimeContexts.some((c) => contextsHaveProvenancedField([c]))) {
-    tables.push(provenanceTableShape(module.name));
   }
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
@@ -604,8 +605,8 @@ function timerClaimTableShape(ownerModule: string): TableShape {
   };
 }
 
-/** The command-audit table (audit-and-logging.md) — one per module whose
- *  contexts declare any `audited` command action.  Append-only: one row per
+/** The command-audit table (audit-and-logging.md) — one per context that
+ *  declares an `audited` command action, in the context's schema.  Append-only: one row per
  *  SUCCESSFUL public command, carrying who/what/when plus the before+after wire
  *  snapshots, written inside the same transaction as the aggregate save.
  *
@@ -638,8 +639,8 @@ function auditTableShape(ownerModule: string): TableShape {
   };
 }
 
-/** The provenance history table (provenance.md) — one per module whose contexts
- *  declare any `provenanced` field.  Append-only: one row per provenanced write
+/** The provenance history table (provenance.md) — one per context that
+ *  declares a `provenanced` field, in the context's schema.  Append-only: one row per provenanced write
  *  site, carrying the rule-snapshot id, the resolved inputs and the computed
  *  value, inserted inside the same transaction as the aggregate save.  The
  *  CURRENT lineage is also stored co-located on the aggregate row's

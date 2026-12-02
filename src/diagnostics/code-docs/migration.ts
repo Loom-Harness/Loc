@@ -32,6 +32,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.migration-step-ambiguous": "../migrations.md#table-steps--renames-and-cross-context-moves",
   "loom.migration-move-across-databases":
     "../migrations.md#table-steps--renames-and-cross-context-moves",
+  "loom.migration-move-cycle": "../migrations.md#where-output-lands-and-boot-time-application",
   "loom.migration-chain-invalid":
     "../migrations.md#the-migration-chain--migrations-beside-the-source",
   "loom.diff-baseline-invalid": "../mcp.md#the-loom_-tool-catalog",

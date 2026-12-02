@@ -255,8 +255,9 @@ describe("system / module / deployable", () => {
       const program = files.get("api/Program.cs")!;
       // EF exposes the pending ids before applying, so migration_applied
       // fires per id (no cheap per-migration duration → duration_ms omitted).
+      // Across every chain's DbContext, each migrated against its own history.
       expect(program).toMatch(
-        /var pendingMigrations = db\.Database\.GetPendingMigrations\(\)\.ToList\(\)/,
+        /var pendingMigrations = migrationChains\.SelectMany\(chain => chain\.Database\.GetPendingMigrations\(\)\)\.ToList\(\)/,
       );
       expect(program).toMatch(
         /migrationLog\.LogInformation\("\{Event\} count=\{Count\}", "migrations_starting", pendingMigrations\.Count\)/,
@@ -278,14 +279,18 @@ describe("system / module / deployable", () => {
       const files = await filesFor("test/e2e/fixtures/python-build/shell.ddd");
       const migrate = files.get("api/app/db/migrate.py")!;
       expect(migrate).toContain("from app.obs.log import log");
-      expect(migrate).toContain('log("info", "migrations_starting", count=len(pending))');
+      expect(migrate).toContain(
+        'log("info", "migrations_starting", count=sum(len(p) for _, p in pending))',
+      );
       // per-file applied (id/name/duration_ms) inside the loop
       expect(migrate).toContain('"migration_applied",');
       expect(migrate).toContain("duration_ms=round((time.monotonic() - started) * 1000, 3),");
       expect(migrate).toContain(
         'log("error", "migration_failed", id=tag, name=tag, error=str(exc))',
       );
-      expect(migrate).toContain('log("info", "migrations_complete", applied=count)');
+      expect(migrate).toContain(
+        'log("info", "migrations_complete", applied=sum(len(p) for _, p in pending))',
+      );
     });
   });
 

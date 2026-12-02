@@ -58,3 +58,34 @@ describe("migration-chain census", () => {
     expect(code("web/src/build/evolution.ts")).toMatch(/\bmigrationChains\(/);
   });
 });
+
+// Each backend's migration emitter lays its chains out, and its runner keeps
+// their histories, from ONE answer: `chainHistories` — the chains a deployable
+// applies, in apply order, each with the schema its own history lives in.  An
+// emitter that walked the flat generation list itself would put every chain's
+// files back into one history.
+const BACKEND_EMITTERS = [
+  "src/generator/typescript/emit/migrations.ts",
+  "src/generator/python/emit/migrations.ts",
+  "src/generator/java/emit/migrations.ts",
+  "src/generator/dotnet/emit/migrations.ts",
+  "src/generator/dotnet/emit/dapper-migrations.ts",
+  "src/generator/elixir/migrations-emit.ts",
+];
+
+describe("migration-history census", () => {
+  it("reaches every backend migration emitter", () => {
+    expectReach(
+      "backend migration emitters",
+      BACKEND_EMITTERS.filter((f) => fs.existsSync(path.join(repo, f))).length,
+      6,
+    );
+  });
+
+  it.each(BACKEND_EMITTERS)("%s lays its chains out from chainHistories", (file) => {
+    const src = code(file);
+    expect(src).toMatch(/\bchainHistories\(/);
+    // Walking the generations it was handed, rather than a chain's own.
+    expect(src).not.toMatch(/for \(const \w+ of migrations\)/);
+  });
+});

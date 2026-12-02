@@ -5907,6 +5907,11 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // (#30: the text moved out of an inline literal); the pointed-at file drives
   // it and asserts the top-level placement hint.
   "loom.migration-ambiguous-rename": "test/ir/migrations-builder.test.ts",
+  // Phase ⑨: the apply order of a deployable's chains is judged over the
+  // RECORDED generations (two chains each moving a table in from the other),
+  // which `validate()` of one source never sees.  The pointed-at file drives
+  // it through `chainHistories` and asserts the code.
+  "loom.migration-move-cycle": "test/ir/plan/migration-history.test.ts",
   // Phase ⑨, and not reachable from a `.ddd` at all: the discarded-backfill
   // invariant (F-018 §4) needs a BASELINE SNAPSHOT to diff against — one
   // generation's schema plus a second source that adds the backfilled column.

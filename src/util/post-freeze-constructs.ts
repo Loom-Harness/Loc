@@ -34,12 +34,18 @@ export type PostFreezeConstruct =
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
-  | "read:producerPolicy@projection";
+  | "read:producerPolicy@projection"
+  /** One deployable writing the audit (or provenance) history of contexts in
+   *  more than one schema: each context keeps its own history table in its
+   *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
+   *  one table per deployable. */
+  | "history:multiSchema@deployable";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:asTenant@workflow",
   "read:producerPolicy@projection",
+  "history:multiSchema@deployable",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

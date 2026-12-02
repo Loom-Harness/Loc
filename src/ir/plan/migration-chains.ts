@@ -6,10 +6,17 @@
 //
 //   - one CONTEXT chain per context it hosts, named after the context: every
 //     table stamped with that context's schema (aggregates, parts, joins,
-//     value collections, workflow state, projections, the `<ctx>_events` log);
+//     value collections, workflow state, projections, the `<ctx>_events` log,
+//     the context's audit and provenance records);
 //   - one DEPLOYABLE chain, named after the deployable: every table with no
-//     context schema (`_outbox`, `_inbox`, `_timer`, the audit and provenance
-//     records).
+//     context schema (`_outbox`, `_inbox`, `_timer`).
+//
+// Each chain keeps its own migration history: a context chain's in the
+// context's schema, the deployable chain's in `public`
+// (`chainHistorySchema`), so a context's chain can move to another
+// deployable whole.  A backend applies its deployable chain first, then its
+// context chains in declaration order, each after the chains it moves tables
+// in from (`chainHistories`).
 //
 // The deployable chain is a unit whenever the deployable hosts a context,
 // whether or not it has runtime tables: which runtime tables exist is a fact
@@ -25,12 +32,16 @@
 // `test/system/migration-chains-census.test.ts` refuses a re-derivation in
 // the migration pipeline.
 
+import { snake } from "../../util/naming.js";
 import type {
   EnrichedBoundedContextIR,
   EnrichedSubdomainIR,
   EnrichedSystemIR,
 } from "../types/loom-ir.js";
+import type { MigrationsIR } from "../types/migrations-ir.js";
+import type { SystemIR } from "../types/system.js";
 import { databaseOf } from "../util/databases.js";
+import { resolveContextSchema } from "../util/resolve-datasource.js";
 
 /** Which tables a chain records: one context's, or its host's runtime
  *  tables. */
@@ -105,4 +116,153 @@ export function contextHosts(
   const out = new Map<string, string>();
   for (const u of migrationChains(sys)) if (u.kind === "context") out.set(u.name, u.host);
   return out;
+}
+
+/** The Postgres schema a deployable chain keeps its migration history in.  Its
+ *  runtime tables carry no context schema either. */
+export const DEPLOYABLE_HISTORY_SCHEMA = "public";
+
+/** The Postgres schema a chain keeps its migration history in: a context
+ *  chain's is the context's own schema (where every table it records lives),
+ *  so the history moves with the context; a deployable chain's is
+ *  {@link DEPLOYABLE_HISTORY_SCHEMA}. */
+function chainHistorySchema(
+  unit: Pick<MigrationChainUnit, "kind" | "contexts">,
+  sys: Pick<SystemIR, "dataSources">,
+): string {
+  if (unit.kind === "deployable") return DEPLOYABLE_HISTORY_SCHEMA;
+  return resolveContextSchema(unit.contexts[0]!, sys as SystemIR);
+}
+
+/** One chain a backend applies at boot, with its own migration history. */
+export interface ChainHistory {
+  readonly kind: MigrationChainKind;
+  /** The chain's name — the context's or the deployable's. */
+  readonly name: string;
+  /** The schema its history table lives in ({@link chainHistorySchema}). */
+  readonly schema: string;
+  /** The chain's generations that carry steps, in version order. */
+  readonly migrations: readonly MigrationsIR[];
+}
+
+/** Thrown when two context chains each move a table in from the other: no
+ *  order applies either chain whole before the other, so a fresh database
+ *  cannot replay them.  `generate system` turns it into its refusal
+ *  (`MigrationMoveCycleError`, `loom.migration-move-cycle`) before any backend
+ *  renders a chain. */
+export class ChainOrderCycle extends Error {
+  constructor(
+    readonly first: string,
+    readonly second: string,
+  ) {
+    super(`the chains of contexts '${first}' and '${second}' each move a table in from the other`);
+    this.name = "ChainOrderCycle";
+  }
+}
+
+/** The chains a deployable applies, from the generations it renders, in apply
+ *  order: its deployable chain first, then its context chains in context
+ *  declaration order — except that a chain whose generations move a table IN
+ *  from another context's chain (a `renameTable` with a `fromSchema`) applies
+ *  after that source chain, because each runner applies a chain whole before
+ *  the next, and on a fresh database the move needs the table the source
+ *  chain creates.  Two chains moving tables into each other have no such
+ *  order: `ChainOrderCycle`.  A chain
+ *  whose generations carry no step is left out — it has nothing to apply and
+ *  keeps no history.  Every backend's runner reads this one answer, so the
+ *  set, the order and the history schemas cannot disagree across backends.
+ *
+ *  Without a system (an emitter driven by hand-built generations), the
+ *  context chains are declared in the order of their first version and a
+ *  context's history schema is the default one, `snake(<context>)`. */
+export function chainHistories(
+  sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
+  migrations: readonly MigrationsIR[],
+): ChainHistory[] {
+  const withSteps = migrations.filter((m) => m.steps.length > 0);
+  const ownOf = (kind: MigrationChainKind, name: string): MigrationsIR[] =>
+    withSteps
+      .filter((m) => m.chain === kind && m.module === name)
+      .sort((a, b) => compareVersions(a.version, b.version));
+  const declared: ChainHistory[] = [];
+  if (sys) {
+    // Only names and contexts are read, which an un-enriched system carries.
+    for (const u of migrationChains(sys as Pick<EnrichedSystemIR, "subdomains" | "deployables">)) {
+      const own = ownOf(u.kind, u.name);
+      if (own.length === 0) continue;
+      declared.push({
+        kind: u.kind,
+        name: u.name,
+        schema: chainHistorySchema(u, sys),
+        migrations: own,
+      });
+    }
+  } else {
+    const seen = new Set<string>();
+    const byFirstVersion = [...withSteps].sort((a, b) => compareVersions(a.version, b.version));
+    for (const kind of ["deployable", "context"] as const) {
+      for (const m of byFirstVersion) {
+        const key = chainKey(m.chain, m.module);
+        if (m.chain !== kind || seen.has(key)) continue;
+        seen.add(key);
+        declared.push({
+          kind,
+          name: m.module,
+          schema: kind === "deployable" ? DEPLOYABLE_HISTORY_SCHEMA : snake(m.module),
+          migrations: ownOf(kind, m.module),
+        });
+      }
+    }
+  }
+  return [
+    ...declared.filter((h) => h.kind === "deployable"),
+    ...afterTheirMoveSources(declared.filter((h) => h.kind === "context")),
+  ];
+}
+
+/** `contexts` in declaration order, each moved after every chain it moves a
+ *  table in from (a topological order over the move edges; ties keep
+ *  declaration order). */
+function afterTheirMoveSources(contexts: readonly ChainHistory[]): ChainHistory[] {
+  const bySchema = new Map(contexts.map((h) => [h.schema, h] as const));
+  /** chain → the chains it moves tables in from. */
+  const sources = new Map<ChainHistory, Set<ChainHistory>>();
+  for (const target of contexts) {
+    const from = new Set<ChainHistory>();
+    for (const m of target.migrations) {
+      for (const step of m.steps) {
+        if (step.op !== "renameTable" || typeof step.fromSchema !== "string") continue;
+        const source = bySchema.get(step.fromSchema);
+        if (source && source !== target) from.add(source);
+      }
+    }
+    sources.set(target, from);
+  }
+  const out: ChainHistory[] = [];
+  const placed = new Set<ChainHistory>();
+  while (out.length < contexts.length) {
+    const next = contexts.find(
+      (h) => !placed.has(h) && [...sources.get(h)!].every((s) => placed.has(s)),
+    );
+    if (!next) {
+      // Every unplaced chain waits on another unplaced one: walk the waits
+      // until one repeats, and name two chains of that cycle.
+      let at = contexts.find((h) => !placed.has(h))!;
+      const walked: ChainHistory[] = [];
+      while (!walked.includes(at)) {
+        walked.push(at);
+        at = [...sources.get(at)!].find((s) => !placed.has(s))!;
+      }
+      const waitsOn = [...sources.get(at)!].find((s) => !placed.has(s))!;
+      throw new ChainOrderCycle(waitsOn.name, at.name);
+    }
+    out.push(next);
+    placed.add(next);
+  }
+  return out;
+}
+
+function compareVersions(a: string, b: string): number {
+  const d = BigInt(a) - BigInt(b);
+  return d === 0n ? 0 : d < 0n ? -1 : 1;
 }

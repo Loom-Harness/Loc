@@ -420,7 +420,7 @@ describe("the backend only registers the reset route when told to", () => {
     // and cannot drift from a migration chain that moved on.
     expect(http).toContain("from pg_tables");
     // …while the migration ledger and the scheduler watermark survive it.
-    expect(http).toContain("'drizzle'");
+    expect(http).toContain("'__drizzle_migrations'");
     expect(http).toContain("'_timer_runs'");
   });
 
@@ -489,8 +489,11 @@ describe("the reset preserves every backend's migration ledger", () => {
   // corrupted database one restart later.
   it("excludes the ledger table of all five backends", () => {
     const sql = resetTableDiscoverySql();
+    // Each chain keeps its ledger beside the tables it migrates, so every
+    // ledger is excluded by table name, node's included.
     for (const ledger of [
-      "_migrations", // python
+      "__drizzle_migrations", // node / drizzle
+      "_migrations", // python, .NET Dapper
       "__EFMigrationsHistory", // .NET / EF Core
       "schema_migrations", // elixir / Ecto
       "flyway_schema_history", // java / Flyway
@@ -498,8 +501,6 @@ describe("the reset preserves every backend's migration ledger", () => {
       expect(RESET_PRESERVED_TABLES).toContain(ledger);
       expect(sql).toContain(`'${ledger}'`);
     }
-    // node / drizzle is the one that IS covered by a schema exclusion.
-    expect(sql).toContain("'drizzle'");
   });
 
   it("emits those exclusions into every backend that carries the route", async () => {

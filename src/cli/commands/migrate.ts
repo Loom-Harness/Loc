@@ -9,6 +9,7 @@ import {
   MIGRATIONS_DIR,
   MigrationChainError,
   MigrationDriftError,
+  MigrationMoveCycleError,
   parseChain,
   parseForkedChain,
   utcVersionNow,
@@ -45,6 +46,7 @@ export function isMigrationRefusal(err: unknown): err is Error {
     err instanceof MigrationDestructiveError ||
     err instanceof MigrationBackfillDiscardedError ||
     err instanceof MigrationShapeChangeError ||
+    err instanceof MigrationMoveCycleError ||
     err instanceof MigrationSqlScopeError
   );
 }

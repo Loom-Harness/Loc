@@ -25,6 +25,7 @@ import {
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
+import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -99,6 +100,21 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/projection/${p.name}`,
           origin: p.origin,
         });
+      }
+      return uses;
+    },
+  },
+  "history:multiSchema@deployable": {
+    label: "audit or provenance history in more than one context schema of one deployable",
+    backend: (ctx, sys, d) => {
+      const hosted = new Set(d.contextNames);
+      const contexts = sys.subdomains
+        .flatMap((sd) => sd.contexts)
+        .filter((c) => hosted.has(c.name));
+      const uses: ConstructUse[] = [];
+      for (const kind of ["audit", "provenance"] as const) {
+        if (!keepsHistory(ctx, kind) || historySchemas(contexts, sys, kind).length < 2) continue;
+        uses.push({ what: `context '${ctx.name}' (its ${kind} history)`, source: ctx.name });
       }
       return uses;
     },
