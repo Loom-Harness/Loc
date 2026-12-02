@@ -107,6 +107,13 @@ Walk these in order; stop at the first match.
      `test e2e` block to a corpus fixture with a node-minted wire golden
      (`test/behavioral/wire-golden/README.md`). Every backend's per-PR
      `behavioral-e2e*` leg replays it and diffs against the golden.
+   - a hand-written `extern` body's runtime behaviour → a corpus fixture
+     that ships the filled-in implementation under
+     `test/fixtures/corpus/hatches/<id>/<backend>/`, at the paths
+     `ddd scaffold` writes it to under the output dir. The runner copies
+     the tree in before `scaffold`, so `scaffold` keeps it and `generate`
+     wires it; nothing generated changes. `extern-handlers-impl` is the
+     node example.
 
 5. **Cross-backend contract (OpenAPI / wire shape)** → **conformance
    parity** (per-PR). It's mostly automatic from `wireShape`; a new
