@@ -1,4 +1,5 @@
 import { type AstNode, AstUtils } from "langium";
+import { macroNameOf, type OriginRef } from "../types/origin.js";
 import { factoryRecordFields } from "../../language/factory-call.js";
 import type {
   Aggregate,
@@ -381,6 +382,7 @@ export function lowerCommandHandler(
     ...(returnValue ? { returnValue } : {}),
     returnTags: returnTags ?? [],
     extern: false,
+    ...macroOrigin(h),
   };
 }
 
@@ -430,7 +432,15 @@ export function lowerQueryHandler(
     ...(returnValue ? { returnValue } : {}),
     returnTags: returnTags ?? [],
     extern: false,
+    ...macroOrigin(h),
   };
+}
+
+/** The origin of a handler a macro wrote (`scaffoldHandlers`), so a check can
+ *  tell it from an authored one; an authored handler carries none. */
+function macroOrigin(h: AstNode): { origin?: OriginRef } {
+  const origin = originFor(h);
+  return macroNameOf(origin) ? { origin } : {};
 }
 
 /** Lower a routed entry point's body — a workflow `create`, a `commandHandler`,

@@ -394,6 +394,11 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
       const handler = routed.handler;
       const cmd = routed.kind === "command";
       if (isGated(handler.statements)) continue;
+      // A `scaffoldHandlers` handler only dispatches into an aggregate action or
+      // read, and the arms above already demand that action's `requires` or the
+      // context's read policy — the one gate the author can write.  Reporting
+      // the handler as well would name a body that exists only after `unfold`.
+      if (macroNameOf(handler.origin) === "scaffoldHandlers") continue;
       const params = {
         kind: cmd ? "commandHandler" : "queryHandler",
         ctx: c.name,

@@ -1,4 +1,5 @@
 import type { ExprIR } from "./expr.js";
+import type { OriginRef } from "./origin.js";
 import type { ApplyIR, FieldIR, FunctionIR, ParamIR, Returns, WireField } from "./members.js";
 import type { Sourced, TypeIR } from "./types.js";
 import type { WorkflowStmtIR } from "./workflow-stmt.js";
@@ -121,6 +122,9 @@ export interface WorkflowIR extends Sourced, Correlating {
  *  `create`.  Every backend's explicit-handlers emitter reads these. */
 export interface CommandHandlerIR extends Answering {
   name: string;
+  /** Set only on a handler a macro emitted (`scaffoldHandlers`): where the
+   *  author would edit it.  An authored handler carries no origin. */
+  origin?: OriginRef;
   params: ParamIR[];
   /** Stamped SOURCE FACT — the user wrote `extern commandHandler … ;`.  An
    *  extern handler is BODYLESS: its implementation is a scaffold-once,
@@ -150,6 +154,9 @@ export interface CommandHandlerIR extends Answering {
  *  must not mutate/save (validator `loom.query-handler-saves`). */
 export interface QueryHandlerIR extends Answering {
   name: string;
+  /** Set only on a handler a macro emitted (`scaffoldHandlers`): where the
+   *  author would edit it.  An authored handler carries no origin. */
+  origin?: OriginRef;
   params: ParamIR[];
   returnType: TypeIR;
   /** Stamped SOURCE FACT — the user wrote `extern queryHandler … ;`.  See
