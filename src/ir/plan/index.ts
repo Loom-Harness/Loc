@@ -229,6 +229,7 @@ export {
   handlerNeedsCurrentUser,
   workflowNeedsCurrentUser,
 } from "./workflow-needs.js";
+export { ownCopyAggregates } from "./workflow-own-reads.js";
 export {
   type DeferredCreate,
   deferredCreates,

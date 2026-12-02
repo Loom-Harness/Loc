@@ -86,6 +86,7 @@ import {
   isStatelessWorkflow,
   lookupOp,
   nestedSaves,
+  ownCopyAggregates,
   type PostBodyStep,
   provenancedExitSaves,
   reactionBoundary,
@@ -530,6 +531,8 @@ export function buildWorkflowsFile(
   // the helpers carry the step through to the file's one `onError`.
   const hasSteps = ctx.workflows.some((w) => hasSendOrStep(workflowBodyStmts(w)));
   if (hasSteps) body.push(...stepHelperLines(), "");
+  // Where `ownCopies` goes, once a route is known to read through it.
+  const ownCopiesAt = body.length;
   body.push(`export function workflowsRoutes(`);
   body.push(`  ${hasHttpRoutes ? "db" : "_db"}: ${wfDbType(usingMikro)},`);
   body.push(`  ${hasHttpRoutes ? "events" : "_events"}: ${TT.DomainEventDispatcher},`);
@@ -554,6 +557,9 @@ export function buildWorkflowsFile(
     );
     body.push("");
   }
+
+  if (body.some((l) => l.includes("ownCopies(new ")))
+    body.splice(ownCopiesAt, 0, ...ownCopiesHelperLines(), "");
 
   // Read-only instance routes (workflow-instance-visibility.md): GET the
   // running instances + GET one by correlation id, over the saga-state table.
@@ -794,7 +800,7 @@ export function buildWorkflowsFile(
   // still drops anything not referenced so the file stays dead-import-free.
   const allAggNames = ctx.aggregates.map((a) => a.name);
   const aggsReferenced = allAggNames.filter((n) =>
-    new RegExp(`\\bnew\\s+${n}\\(|\\b${n}\\.\\w`).test(bodyStr),
+    new RegExp(`\\bnew\\s+${n}\\(|\\b${n}\\.\\w|\\binstanceof\\s+${n}\\b`).test(bodyStr),
   );
   const reposReferenced = allAggNames.filter((n) =>
     new RegExp(`\\bnew\\s+${n}Repository\\(`).test(bodyStr),
@@ -1439,12 +1445,22 @@ function emitWorkflowRoute(
     if (er) out.push(`${bi}try {`);
     out.push(`${bi}await ${txWrapperCall(usingMikro)}`);
   }
+  // An `end` body reads the aggregates it changes through its own copies
+  // (`ownCopyAggregates`): a later read returns the row as the body changed it.
+  const ownCopies = ownCopyAggregates(wf, ctx);
+  const ownCopyRepos = new Map<string, string>();
   for (const r of reposNeeded) {
-    out.push(
-      inTx
-        ? `${bodyInd}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`
-        : `${bodyInd}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(db, events);`,
-    );
+    const stem = DOMAIN_NAMES.ts.stem(r.repoName);
+    if (inTx) {
+      out.push(`${bodyInd}const ${stem} = new ${r.aggName}Repository(tx, __deferred);`);
+    } else if (ownCopies.has(r.aggName)) {
+      ownCopyRepos.set(r.aggName, stem);
+      out.push(
+        `${bodyInd}const ${stem} = ownCopies(new ${r.aggName}Repository(db, events), (row): row is ${r.aggName} => row instanceof ${r.aggName});`,
+      );
+    } else {
+      out.push(`${bodyInd}const ${stem} = new ${r.aggName}Repository(db, events);`);
+    }
   }
   out.push(...stateLoad(inTx ? "tx" : "db", bodyInd));
   const stmtChunks = renderWorkflowStmtChunks(
@@ -1458,6 +1474,7 @@ function emitWorkflowRoute(
       handle,
       stepsOfBody?.cx,
       endTx,
+      ownCopyRepos,
     ),
     bodyInd,
     wf.savesAtExit,
@@ -3232,6 +3249,52 @@ function collectReposFromStmts(
  *  call inside a loop body queues one row per iteration. */
 const AUDIT_AFTER_SAVE = "__auditAfterSave";
 
+/** The module helper `ownCopies`: a repository an `end` body reads through
+ *  (`ownCopyAggregates`).  The first read of a row keeps that copy; every later
+ *  read of the same id returns it, so the body sees its own changes.  `keep`
+ *  adds a row the body created and staged, `forget` marks a row it deleted,
+ *  which then reads as absent. */
+function ownCopiesHelperLines(): string[] {
+  return [
+    `/** A repository read through the copies a workflow body already holds: the first read of a`,
+    ` *  row keeps that copy, every later read of the same id returns it with the changes made to it,`,
+    ` *  a row the body created is found by its id and a row it deleted reads as absent. */`,
+    `function ownCopies<R extends object, A extends { id: unknown }>(repo: R, isRow: (v: unknown) => v is A): R & { keep(row: A): void; forget(id: unknown): void } {`,
+    `  const rows = new Map<string, A | null>();`,
+    `  const own = (v: unknown): unknown => {`,
+    `    if (Array.isArray(v)) return v.map(own).filter((r) => r !== null);`,
+    `    if (isRow(v)) {`,
+    `      const key = String(v.id);`,
+    `      if (rows.has(key)) return rows.get(key);`,
+    `      rows.set(key, v);`,
+    `      return v;`,
+    `    }`,
+    `    if (v !== null && typeof v === "object" && Array.isArray((v as { items?: unknown }).items))`,
+    `      return { ...v, items: own((v as { items: unknown[] }).items) };`,
+    `    return v;`,
+    `  };`,
+    `  const byId = new Set(["findById", "getById"]);`,
+    `  const view: R & { keep(row: A): void; forget(id: unknown): void } = new Proxy(repo, {`,
+    `    get(target, prop, receiver) {`,
+    `      if (prop === "keep") return (row: A) => void rows.set(String(row.id), row);`,
+    `      if (prop === "forget") return (id: unknown) => void rows.set(String(id), null);`,
+    `      const member = Reflect.get(target, prop, receiver);`,
+    `      if (typeof member !== "function") return member;`,
+    `      return (...args: unknown[]) => {`,
+    `        if (typeof prop === "string" && byId.has(prop) && rows.has(String(args[0]))) {`,
+    `          const row = rows.get(String(args[0])) ?? null;`,
+    `          if (row !== null || prop === "findById") return Promise.resolve(row);`,
+    `        }`,
+    `        const result: unknown = member.apply(view, args);`,
+    `        return result instanceof Promise ? result.then(own) : own(result);`,
+    `      };`,
+    `    },`,
+    `  }) as R & { keep(row: A): void; forget(id: unknown): void };`,
+    `  return view;`,
+    `}`,
+  ];
+}
+
 /** The queue a workflow body that writes at its end stages its writes on: one
  *  thunk per write it reaches, run in order inside the write point's
  *  transaction. */
@@ -3275,6 +3338,10 @@ export function honoWorkflowStmtTarget(
    *  is staged on `__writes` in the order it is reached, and the write point
    *  runs them inside its one transaction. */
   staging = false,
+  /** The repositories a staging body reads through its own copies
+   *  (`ownCopyAggregates`), aggregate name → repository variable: a created or
+   *  staged row is kept there, a staged delete forgets it. */
+  ownCopyRepos: ReadonlyMap<string, string> = new Map(),
 ): LiveWorkflowStmtTarget {
   // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
@@ -3304,6 +3371,10 @@ export function honoWorkflowStmtTarget(
     if (saves.length === 0) return [];
     const inner = `${pad}  `;
     return [
+      ...saves.flatMap((sv) => {
+        const repo = ownCopyRepos.get(sv.aggName);
+        return repo ? [`${pad}${repo}.keep(${DOMAIN_NAMES.ts.binding(sv.name)});`] : [];
+      }),
       `${pad}${STAGED_WRITES}.push(async (tx) => {`,
       ...saves.map(
         (sv) =>
@@ -3364,8 +3435,10 @@ export function honoWorkflowStmtTarget(
     },
     factoryLet: (st, indent) => {
       const fields = st.fields.map((f) => `${f.name}: ${renderArg(f.value)}`).join(", ");
+      const repo = ownCopyRepos.get(st.aggName);
       return [
         `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${st.aggName}.create({ ${fields} });`,
+        ...(repo ? [`${indent}${repo}.keep(${DOMAIN_NAMES.ts.binding(st.name)});`] : []),
       ];
     },
     repoLet: (st, indent) => {
@@ -3478,6 +3551,9 @@ export function honoWorkflowStmtTarget(
       // repo-let arm (the repository stem).
       if (staging) {
         return [
+          ...(ownCopyRepos.has(st.aggName)
+            ? [`${indent}${ownCopyRepos.get(st.aggName)}.forget(${renderArg(st.entity)}.id);`]
+            : []),
           `${indent}${STAGED_WRITES}.push(async (tx) => {`,
           `${indent}  await new ${st.aggName}Repository(tx, __deferred).delete(${renderArg(st.entity)}.id);`,
           `${indent}});`,
