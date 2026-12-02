@@ -52,7 +52,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 
@@ -119,7 +119,7 @@ system Shop {
   api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 
@@ -166,7 +166,7 @@ system HandlerScaffold {
   api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: elixir  contexts: [Ordering]  dataSources: [st]  serves: SalesApi  port: 5001 }
+  deployable api { platform: elixir design: coreComponents  contexts: [Ordering]  dataSources: [st]  serves: SalesApi  port: 5001 }
 }
 `;
 
@@ -255,7 +255,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 describe("elixir — extern commandHandler / queryHandler", () => {
@@ -301,7 +301,7 @@ system S {
   api A from Sales { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: elixir, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
 `;
 describe("elixir — paged-run queryHandler over run(criterion)", () => {
@@ -360,7 +360,7 @@ system Delivery {
   }
   storage pg { type: postgres }
   resource st { for: Builds, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Builds], dataSources: [st], serves: CiApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Builds], dataSources: [st], serves: CiApi, port: 5001 }
 }
 `;
 
@@ -407,7 +407,7 @@ system Catalog {
   }
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Shop], dataSources: [orderState], serves: CatalogApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [orderState], serves: CatalogApi, port: 4000 }
 }
 `;
 
@@ -484,7 +484,7 @@ system Ledger {
   }
   storage pg { type: postgres }
   resource st { for: Books, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Books], dataSources: [st], serves: LedgerApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Books], dataSources: [st], serves: LedgerApi, port: 4000 }
 }
 `;
 

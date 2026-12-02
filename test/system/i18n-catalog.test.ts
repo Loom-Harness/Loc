@@ -31,6 +31,7 @@ const UI_SYSTEM = `
     }
     deployable web {
       platform: web
+      design: mantine
       targets: api
       ui: Web { Sales: api }
       port: 3100

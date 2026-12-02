@@ -1,3 +1,4 @@
+import { platformSource } from "../fixtures/corpus/backends.js";
 // The smallest scaffolded model with its backend on a chosen platform: the
 // `ddd new --template crud` shape, a `node` backend swapped for `mock`.
 
@@ -30,7 +31,7 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable api {
-    platform: ${platform},
+    platform: ${platformSource(platform)},
     contexts: [Projects],
     dataSources: [appState],
     serves: TasksApi,

@@ -36,6 +36,7 @@ import { allPlatforms } from "../../src/platform/registry.js";
 import { ERROR_CODE_ROWS, type ErrorCodeRow } from "../_helpers/error-code-rows.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = join(__dirname, "../fixtures/corpus");
 
@@ -132,7 +133,7 @@ async function backendFiles(platform: string): Promise<Map<string, string>> {
   for (const id of FIXTURES) {
     const source = readFileSync(join(CORPUS, `${id}.ddd`), "utf8").replace(
       /__PLATFORM__/g,
-      platform,
+      platformSource(platform),
     );
     // The deployables the fixture runs on this backend — only their files.
     const roots = [...source.matchAll(/deployable\s+(\w+)\s*\{\s*platform:\s*(\w+)/g)]
@@ -153,7 +154,7 @@ async function aggregateTypeKeys(platform: string): Promise<string[]> {
   for (const id of FIXTURES) {
     const source = readFileSync(join(CORPUS, `${id}.ddd`), "utf8").replace(
       /__PLATFORM__/g,
-      platform,
+      platformSource(platform),
     );
     const model = await buildLoomModel(source);
     for (const sys of model.systems) {

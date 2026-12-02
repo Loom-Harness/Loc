@@ -22,6 +22,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (persistence: string, fields: string) => `
   system S {
@@ -34,7 +35,7 @@ const SRC = (persistence: string, fields: string) => `
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable d { platform: ${persistence}  contexts: [C]  dataSources: [cState]  port: 3000 }
+    deployable d { platform: ${platformSource(persistence)}  contexts: [C]  dataSources: [cState]  port: 3000 }
   }
 `;
 

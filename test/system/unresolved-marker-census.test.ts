@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // NO EMITTED FILE MAY CONTAIN THE LITERAL `unresolved:`.
@@ -98,7 +99,7 @@ system DashGap {
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
   deployable web {
-    platform: ${own ? frontend : "web"} targets: api ui: Web port: 3001${design ? ` design: ${design}` : ""}
+    platform: ${platformSource(own ? frontend : "web")} targets: api ui: Web port: 3001${design ? ` design: ${design}` : designClauseFor(own ? frontend : "web")}
   }
 }`;
 }
@@ -108,7 +109,10 @@ system DashGap {
  *  `tryDetectApiHook` seam, so it is in scope for exactly the same reason. */
 function phoenixDashboardSystem(variant: "scaffolded" | "handwritten"): string {
   return dashboardSystem("node", variant, null)
-    .replace("platform: node contexts:", "platform: elixir ui: Web contexts:")
+    .replace(
+      "platform: node contexts:",
+      "platform: elixir design: coreComponents ui: Web contexts:",
+    )
     .replace(/\n {2}deployable web \{[\s\S]*?\n {2}\}/, "");
 }
 

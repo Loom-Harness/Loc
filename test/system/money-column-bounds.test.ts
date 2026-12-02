@@ -18,6 +18,7 @@
 import { describe, expect, it } from "vitest";
 import { MONEY_PRECISION, MONEY_WIRE_SCALE } from "../../src/generator/money-scale.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system MoneyCols {
   subdomain S { context C {
@@ -27,7 +28,7 @@ const SYSTEM = (platform: string) => `system MoneyCols {
   api A from S
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform} contexts: [C] dataSources: [st] serves: A port: 8080 }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 8080 }
 }`;
 
 /** The emitted file ending in `suffix` whose body mentions `needle` — several

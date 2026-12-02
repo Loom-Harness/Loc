@@ -35,6 +35,7 @@ system Gatekeeper {
 
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Work]
     dataSources: [jobState]
     serves: OpsApi

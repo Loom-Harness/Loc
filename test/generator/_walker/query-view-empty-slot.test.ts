@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** One slotless QueryView per read shape (collection + single), because the
  *  pack template branches on `single` and each branch carries its own slots. */
@@ -69,7 +70,7 @@ ${UI}
     serves: SalesApi
     port: 8080
   }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api } port: 3004 }
+  deployable web { platform: web${designClauseFor(framework)} targets: api ui: WebApp { Sales: api } port: 3004 }
 }`;
 
 /** A frontend whose deployable IS the platform (feliz / flutter). */
@@ -86,7 +87,7 @@ ${UI}
     serves: SalesApi
     port: 8080
   }
-  deployable web { platform: ${platform} targets: api ui: WebApp { Sales: api } port: 3004 }
+  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp { Sales: api } port: 3004 }
 }`;
 
 /** Phoenix SELF-HOSTS the ui, so its deployable owns the contexts and `targets:`
@@ -101,6 +102,7 @@ ${UI}
   }
   deployable web {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: SalesApi

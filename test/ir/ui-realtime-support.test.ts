@@ -28,6 +28,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 /** The phase-④ (AST) errors, which this file's other helper deliberately skips.
  *  The deleted `#backend-serves-no-sse` arm's whole justification is that these
@@ -71,8 +72,8 @@ system RtGate {
     on Live.OrderPlaced(e) { toast("order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
-  deployable backend { platform: ${backendPlatform} contexts: [Fulfillment] serves: FulfillmentApi${backendDataSources} port: 3000 }
-  deployable webApp { platform: ${selfHosted ? frontend : "web"} targets: backend ui: WebApp { Fulfillment: backend } port: 3001 }
+  deployable backend { platform: ${platformSource(backendPlatform)} contexts: [Fulfillment] serves: FulfillmentApi${backendDataSources} port: 3000 }
+  deployable webApp { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: backend ui: WebApp { Fulfillment: backend } port: 3001 }
 }
 `;
 }

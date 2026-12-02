@@ -19,6 +19,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateTargetCapabilities } from "../../src/ir/validate/checks/target-capability-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseValid } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 async function diagsOf(src: string) {
   return validateLoomModel(enrichLoomModel(lowerModel(await parseValid(src))));
@@ -66,7 +67,7 @@ system S {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: ${hostFor(opts.framework ?? "react")} targets: api ui: WebApp { Sales: api } port: 3000${opts.design ? ` design: ${opts.design}` : ""} }
+  deployable web { platform: ${hostFor(opts.framework ?? "react")} targets: api ui: WebApp { Sales: api } port: 3000${opts.design ? ` design: ${opts.design}` : designClauseFor(opts.framework ?? "react")} }
 }
 `;
 

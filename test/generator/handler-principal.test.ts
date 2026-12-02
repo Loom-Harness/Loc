@@ -20,6 +20,7 @@
 // /warnaserror / gradle -Werror / mix compile --warnings-as-errors).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const USER_HANDLERS = `
       queryHandler FindForAgent(s: string): Ticket[] {
@@ -55,7 +56,7 @@ system Sys {
   api Api from S {${withUser ? USER_ROUTES : ""}
     route GET "/plain_tickets/{s}" -> Tickets.FindPlain
   }
-  deployable api { platform: ${platform}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
+  deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
 }
 `;
 
@@ -75,7 +76,7 @@ system Sys {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary, index: [Ticket.subject] }
   api Api with scaffoldGetApi(of: BySubject) from S
-  deployable api { platform: ${platform}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
+  deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
 }
 `;
 
@@ -226,7 +227,7 @@ system Ten {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg, index: [Order.code] }
   resource accountsState { for: Accounts, kind: state, use: pg }
-  deployable d { platform: elixir  contexts: [Orders, Accounts]  dataSources: [ordersState, accountsState]  serves: OrdersApi  port: 4000  auth: required }
+  deployable d { platform: elixir design: coreComponents  contexts: [Orders, Accounts]  dataSources: [ordersState, accountsState]  serves: OrdersApi  port: 4000  auth: required }
 }
 `);
     const h = fileEndingWith(files, "handlers/get_order_by_code.ex");

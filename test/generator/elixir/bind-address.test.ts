@@ -11,7 +11,7 @@ system Ip {
   api A from S
   storage pg { type: postgres }
   resource st { for: Ship, kind: state, use: pg }
-  deployable box { platform: elixir contexts: [Ship] dataSources: [st] serves: A port: 4000 }
+  deployable box { platform: elixir design: coreComponents contexts: [Ship] dataSources: [st] serves: A port: 4000 }
 }`;
 
 describe("elixir endpoint bind address", () => {

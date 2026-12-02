@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SYS = (platform: "flutter" | "feliz", auth: string) => `
 system Helpdesk {
@@ -34,7 +35,7 @@ system Helpdesk {
       body: Stack { Heading { "Admin", level: 1 } }
     }
   }
-  deployable web { platform: ${platform} targets: api ui: WebApp { Support: api } port: 3001 ${auth} }
+  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp { Support: api } port: 3001 ${auth} }
 }`;
 
 const AUTH_KEYS = [

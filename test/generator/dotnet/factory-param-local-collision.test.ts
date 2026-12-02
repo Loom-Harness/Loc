@@ -8,11 +8,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { factoryLocal } from "../../../src/util/naming.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = readFileSync(
   new URL("../../fixtures/corpus/factory-param-local-collision.ddd", import.meta.url),
   "utf8",
-).replaceAll("__PLATFORM__", "dotnet");
+).replaceAll("__PLATFORM__", platformSource("dotnet"));
 
 /** The body of `public static <T> Create(...)` — params line through `}`. */
 function createFactory(cs: string): { params: string[]; body: string } {

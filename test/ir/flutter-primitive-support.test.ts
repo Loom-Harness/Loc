@@ -19,6 +19,7 @@ import {
   UNMAPPED_DEFERRED_IDS,
 } from "../../src/util/flutter-deferred-primitives.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 async function flutterPrimitiveErrors(source: string): Promise<string[]> {
   const { model } = await parseString(source, { validate: false });
@@ -57,7 +58,7 @@ system FlutterGate {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: ShopApi port: 8081 }
-  deployable app { platform: ${frontendPlatform} targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
+  deployable app { platform: ${frontendPlatform}${designClauseFor(framework)} targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
 }
 `;
 }

@@ -27,7 +27,7 @@ async function parse(source: string) {
 const sys = (platformClause: string) => `
   system S {
     subdomain M { context C { } }
-    deployable api { platform: ${platformClause}, contexts: [C], port: 3000 }
+    deployable api { platform: ${platformClause}${platformClause.startsWith("elixir") ? " design: coreComponents" : ""}, contexts: [C], port: 3000 }
   }
 `;
 
@@ -132,7 +132,7 @@ describe("realization axes — R1 out-of-menu", () => {
         subdomain M { context C { } }
         ui W { page Home() { route: "/" body: Heading { "hi" } } }
         deployable api { platform: node, contexts: [C], port: 3000 }
-        deployable web { platform: web { persistence: efcore }, targets: api, ui: W, port: 3001 }
+        deployable web { platform: web { persistence: efcore } design: mantine, targets: api, ui: W, port: 3001 }
       }
     `);
     expect(errors.some((e) => /persistence: efcore.*not available on platform 'web'/.test(e))).toBe(

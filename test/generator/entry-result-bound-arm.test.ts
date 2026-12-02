@@ -10,12 +10,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const files = (platform: string) =>
   generateSystemFiles(
     readFileSync("test/fixtures/corpus/scaffold-handlers-or-e.ddd", "utf8").replace(
       "__PLATFORM__",
-      platform,
+      platformSource(platform),
     ),
   );
 

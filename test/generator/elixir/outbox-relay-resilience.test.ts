@@ -24,7 +24,7 @@ system Brk {
   storage mq { type: ${transport} }
   resource sa { for: Orders, kind: state, use: pg }
   channelSource lifeBus { for: Lifecycle, use: mq }
-  deployable orders { platform: elixir contexts: [Orders] dataSources: [sa] channels: [lifeBus] serves: OrdersApi port: 4000 }
+  deployable orders { platform: elixir design: coreComponents contexts: [Orders] dataSources: [sa] channels: [lifeBus] serves: OrdersApi port: 4000 }
 }`;
 
 describe("elixir outbox relay + broker publishers — outage resilience", () => {
@@ -78,7 +78,7 @@ system S {
   api OrdersApi from A
   storage pg { type: postgres }
   resource sa { for: Orders, kind: state, use: pg }
-  deployable orders { platform: elixir contexts: [Orders] dataSources: [sa] serves: OrdersApi port: 4000 }
+  deployable orders { platform: elixir design: coreComponents contexts: [Orders] dataSources: [sa] serves: OrdersApi port: 4000 }
 }`);
     const relay = files.get("orders/lib/orders/local_outbox_relay.ex") ?? "";
     expect(relay).toContain("case drain() do");

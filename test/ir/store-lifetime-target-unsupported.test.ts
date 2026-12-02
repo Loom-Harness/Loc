@@ -41,6 +41,7 @@ import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js"
 import { validateStores } from "../../src/ir/validate/checks/store-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.store-lifetime-target-unsupported";
 
@@ -69,7 +70,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: ${platform}  targets: api  port: 3001  ui: Web { C: api } }
+  deployable web { platform: ${platform}${designClauseFor(framework)}  targets: api  port: 3001  ui: Web { C: api } }
 }`;
 
 async function diagnostics(framework: string, platform: string, lifetime: string, cells?: string) {

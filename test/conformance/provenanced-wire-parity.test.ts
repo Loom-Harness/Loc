@@ -26,6 +26,7 @@
 import { describe, expect, it } from "vitest";
 import { genericShape } from "../../src/ir/stdlib/generics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The canonical member order, straight from the single source of truth. */
 const CANONICAL = genericShape("provenanced")
@@ -57,7 +58,7 @@ system ProvShop {
   storage primary { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Ordering]
     dataSources: [ordersState]
     serves: OrdersApi

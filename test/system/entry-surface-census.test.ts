@@ -54,6 +54,7 @@ import {
   mountedRoutes,
   startedEntries,
 } from "../_helpers/mounted-entries.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS: readonly MountedBackend[] = ["node", "dotnet", "java", "python", "elixir"];
 const isBackend = (p: string): p is MountedBackend => (BACKENDS as readonly string[]).includes(p);
@@ -117,7 +118,7 @@ function cells(): Cell[] {
       if (b === "node") continue; // the tracked source itself, swept below
       out.push({
         ddd: `${ddd} [${b}]`,
-        source: source.replace(clause, `platform: ${b}`),
+        source: source.replace(clause, `platform: ${platformSource(b)}`),
         templated: true,
       });
     }
@@ -129,7 +130,7 @@ function cells(): Cell[] {
       for (const b of BACKENDS) {
         out.push({
           ddd: `${ddd} [${b}]`,
-          source: template.replaceAll("__PLATFORM__", b),
+          source: template.replaceAll("__PLATFORM__", platformSource(b)),
           templated: true,
         });
       }

@@ -55,6 +55,7 @@ const STAGE2 = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: Web { Sales: api }
       port: 3001

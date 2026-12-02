@@ -32,6 +32,9 @@ import { validateLoomModel } from "../out/ir/validate/validate.js";
 import { createDddServices } from "../out/language/ddd-module.js";
 import { generateSystems, withHatchStubs } from "../out/system/index.js";
 
+/** The platform clause as source text: Elixir renders its ui, so it names its design. */
+const platformSource = (p) => (p === "elixir" ? "elixir design: coreComponents" : p);
+
 const PLATFORM_CLAUSE = {
   node: "node",
   dotnet: "dotnet",
@@ -208,7 +211,7 @@ async function capture(corpusDir, outFile, only) {
     for (const [backend, clause] of Object.entries(PLATFORM_CLAUSE)) {
       const key = `${feature}:${backend}`;
       const file = path.join(tmp, `${feature}.${backend}.ddd`);
-      fs.writeFileSync(file, src.replaceAll("__PLATFORM__", clause), "utf8");
+      fs.writeFileSync(file, src.replaceAll("__PLATFORM__", platformSource(clause)), "utf8");
       const services = createDddServices(NodeFileSystem).Ddd;
       try {
         const doc = await services.shared.workspace.LangiumDocuments.getOrCreateDocument(

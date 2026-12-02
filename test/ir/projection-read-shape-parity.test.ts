@@ -33,6 +33,7 @@ import {
   astProjectionWireShape,
 } from "../../src/language/typing/projection-shape.js";
 import { parseString } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = "test/fixtures/corpus";
 
@@ -42,7 +43,10 @@ function corpusSources(): { file: string; text: string }[] {
     .filter((f) => f.endsWith(".ddd"))
     .map((f) => ({
       file: f,
-      text: readFileSync(join(CORPUS, f), "utf8").replaceAll("__PLATFORM__", "node"),
+      text: readFileSync(join(CORPUS, f), "utf8").replaceAll(
+        "__PLATFORM__",
+        platformSource("node"),
+      ),
     }));
 }
 

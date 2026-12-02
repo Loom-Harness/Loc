@@ -24,6 +24,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "dotnet", "java", "python", "elixir"] as const;
 type Backend = (typeof BACKENDS)[number];
@@ -49,7 +50,7 @@ system MaskedSort {
   storage pg { type: postgres }
   resource staffState { for: Staff, kind: state, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Staff]
     dataSources: [staffState]
     serves: StaffApi

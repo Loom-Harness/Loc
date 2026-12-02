@@ -27,6 +27,7 @@
 // /warnaserror / gradle testClasses / ruff + mypy --strict / mix compile.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system HRC {
@@ -62,7 +63,7 @@ system HRC {
   resource salesJobs { for: Sales, kind: queue, use: jobs }
   resource mail { for: Sales, kind: mailer, use: mailServer }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [salesState, salesFiles, salesJobs, mail]
     serves: A

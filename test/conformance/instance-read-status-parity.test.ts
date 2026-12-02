@@ -30,6 +30,7 @@ import { errorStatuses } from "../../src/ir/util/openapi-errors.js";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One observable (event-sourced) workflow, per backend — its instance routes
  *  are emitted whenever `instanceWireShape` is derived. */
@@ -59,7 +60,7 @@ system Obs {
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Ops]
     dataSources: [opsState]
     serves: OpsApi

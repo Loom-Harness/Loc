@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const esSystem = (platform: string) => `
   system Bank {
@@ -48,7 +49,7 @@ const esSystem = (platform: string) => `
     storage primarySql { type: postgres }
     resource accountsLog { for: Accounts, kind: eventLog, use: primarySql }
     deployable api {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [Accounts]
       dataSources: [accountsLog]
       serves: LedgerApi

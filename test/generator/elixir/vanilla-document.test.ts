@@ -39,6 +39,7 @@ system Carting {
   resource cartState { for: Carts, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Carts]
     dataSources: [cartState]
     serves: CartsApi
@@ -193,6 +194,7 @@ system Carting {
   resource cartState { for: Carts, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Carts]
     dataSources: [cartState]
     serves: CartsApi
@@ -280,6 +282,7 @@ system Carting {
   resource cartState { for: Carts, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Carts]
     dataSources: [cartState]
     serves: CartsApi
@@ -358,7 +361,7 @@ system Shop {
   api ShopApi from Sales { route GET "/tickets/by_status/{status}" -> Shop.ListByStatus }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;
 
@@ -407,7 +410,7 @@ system Shop {
   api ShopApi from Sales
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;
 
@@ -471,7 +474,7 @@ system Shop {
   api ShopApi from Sales { httpStatus TooMany -> 409 }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;
 
@@ -530,7 +533,7 @@ system Shop {
   api ShopApi from Sales { httpStatus TooMany -> 409 }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;
 
@@ -593,6 +596,7 @@ system S {
   resource st { for: O, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [O]
     dataSources: [st]
     serves: A

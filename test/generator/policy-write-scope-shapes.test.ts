@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** All four saving shapes side by side under `policy { deny write on … }` —
  *  the sentinel case, where the in-app predicate collapses to `false` and the
@@ -58,7 +59,7 @@ const denySystem = (platform: string) => `
     resource shapesState { for: C, kind: state, use: primarySql }
     resource shapesLog { for: C, kind: eventLog, use: primarySql }
     deployable d {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [C]
       dataSources: [shapesState, shapesLog]
       serves: ShapesApi

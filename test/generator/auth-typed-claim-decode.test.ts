@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system Desk {
@@ -57,7 +58,7 @@ system Desk {
   storage primary { type: postgres }
   resource agentState { for: Agents, kind: state, use: primary }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Agents]
     dataSources: [agentState]
     port: 4000

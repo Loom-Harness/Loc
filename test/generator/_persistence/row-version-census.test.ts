@@ -25,6 +25,7 @@
 //      `version` is never aliased onto the concurrency column.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 /** One backend × persistence adapter, paired with a frontend so every client
  *  family is reached too (the frontend's api client echoes the counter as
@@ -44,14 +45,14 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
   const v = (type: string): string => (userVersion ? `\n        version: ${type}` : "");
   const be =
     backend === "elixir"
-      ? `deployable be { platform: elixir contexts: [C] dataSources: [st] serves: A ui: Web port: 4000 }`
-      : `deployable be { platform: ${backend} contexts: [C] dataSources: [st] serves: A port: 4000 }`;
+      ? `deployable be { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A ui: Web port: 4000 }`
+      : `deployable be { platform: ${platformSource(backend)} contexts: [C] dataSources: [st] serves: A port: 4000 }`;
   // feliz and flutter host their own framework; the rest are a `platform: web`
   // bundle whose framework the ui names.
   const selfHosted = frontend === "feliz" || frontend === "flutter";
   const webFramework = frontend && !selfHosted ? `framework: ${frontend}` : "";
   const fe = frontend
-    ? `\n  deployable fe { platform: ${selfHosted ? frontend : "web"} targets: be ui: Web port: 3000 }`
+    ? `\n  deployable fe { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: be ui: Web port: 3000 }`
     : "";
   return `system P {
   subdomain S {

@@ -33,6 +33,7 @@ import {
   loadExample,
   parseString,
 } from "../../_helpers/index.js";
+import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 const FIXTURE = "web/src/examples/expression-showcase.ddd";
 
@@ -311,6 +312,7 @@ const SPA_DEPLOYABLES = `  deployable api {
 
   deployable web_app {
     platform: web
+    design: mantine
     targets: api
     port: 3001
     ui: Showcase { Catalog: api }
@@ -320,7 +322,7 @@ const SPA_DEPLOYABLES = `  deployable api {
  *  the ui — the shape a Phoenix LiveView app actually ships in.  The api
  *  handle binds to the deployable itself, since it serves `CatalogApi`. */
 const SELF_HOSTED_DEPLOYABLE = (platform: string): string => `  deployable web_app {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Products]
     dataSources: [productsState]
     serves: CatalogApi
@@ -333,7 +335,7 @@ const SELF_HOSTED_DEPLOYABLE = (platform: string): string => `  deployable web_a
  *
  * The `hosting` axis is the load-bearing part.  This used to be a blind
  *
- *     .replace("platform: web", `platform: ${platform}`)
+ *     .replace("platform: web", `platform: ${platformSource(platform)}`)
  *
  * which, for `phoenixLiveView`, produced `platform: elixir` + `targets: api`
  * — a combination the VALIDATOR REJECTS (`loom.unknown`: "'targets:' is only
@@ -363,7 +365,10 @@ function retargetFixture(target: { framework: string; platform: string; hosting:
     ).toBe(true);
     return base.replace(SPA_DEPLOYABLES, SELF_HOSTED_DEPLOYABLE(target.platform));
   }
-  return base.replace("platform: web", `platform: ${target.platform}`);
+  return base.replace(
+    "platform: web\n    design: mantine",
+    `platform: ${target.platform}\n   ${designClauseFor(target.framework)}`.trimEnd(),
+  );
 }
 
 async function generateFor(target: {
@@ -508,7 +513,7 @@ describe("frontend render degradation — the emitted page must not give up", ()
         page Home { route: "/" body: Stack { Tab { "solo" } } }
       }
       deployable api {
-        platform: ${frontend === "phoenixLiveView" ? "elixir" : "node"}
+        platform: ${platformSource(frontend === "phoenixLiveView" ? "elixir" : "node")}
         contexts: [C]
         dataSources: [st]
         port: 3000
@@ -517,7 +522,7 @@ describe("frontend render degradation — the emitted page must not give up", ()
       ${
         frontend === "phoenixLiveView"
           ? ""
-          : `deployable web { platform: web, targets: api, ui: W, port: 3001 }`
+          : `deployable web { platform: web${designClauseFor(frontend)}, targets: api, ui: W, port: 3001 }`
       }
     }`;
 
@@ -611,7 +616,7 @@ describe("frontend render degradation — the emitted page must not give up", ()
         platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 3000
       }
       deployable web {
-        platform: ${frontend === "feliz" || frontend === "flutter" ? frontend : "web"}
+        platform: ${frontend === "feliz" || frontend === "flutter" ? frontend : "web"}${designClauseFor(frontend)}
         targets: api
         ui: W { Sales: api }
         port: 3001
@@ -765,7 +770,7 @@ system S {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
-  deployable web { platform: ${platform} targets: api ui: WebApp { Sales: api } port: 3005 }
+  deployable web { platform: ${platform}${designClauseFor(framework)} targets: api ui: WebApp { Sales: api } port: 3005 }
 }`;
 
   for (const target of DEFERRED_COMPONENT_SHAPES) {

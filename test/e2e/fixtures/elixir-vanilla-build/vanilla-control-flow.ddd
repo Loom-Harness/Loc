@@ -108,6 +108,7 @@ system ControlFlow {
 
   deployable shopApp {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     dataSources: [shopState]
     serves: ShopApi

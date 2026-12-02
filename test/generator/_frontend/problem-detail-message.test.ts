@@ -37,6 +37,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** One aggregate, scaffolded, on the named frontend framework.  The api client
  *  is shell boilerplate — it does not depend on the model — so the smallest
@@ -68,7 +69,7 @@ system Detail {
     port: ${port}
   }
   deployable web_app {
-    platform: web
+    platform: web${designClauseFor(framework)}
     targets: api
     ui: WebApp { People: api }
     port: ${port + 1}

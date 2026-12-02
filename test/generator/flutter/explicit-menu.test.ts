@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SRC = (framework: "flutter" | "feliz") => `
 system Desk {
@@ -34,7 +35,7 @@ system Desk {
       }
     }
   }
-  deployable web { platform: ${framework} targets: api ui: WebApp { Ops: api } port: 3001 auth: ui }
+  deployable web { platform: ${framework}${designClauseFor(framework)} targets: api ui: WebApp { Ops: api } port: 3001 auth: ui }
 }
 `;
 

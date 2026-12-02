@@ -48,7 +48,7 @@ system Acme {
   deployable pySvc     { platform: python contexts: [B] dataSources: [bState] port: 3001 }
   deployable netSvc    { platform: dotnet contexts: [C] dataSources: [cState] port: 3002 }
   deployable javaSvc   { platform: java   contexts: [D] dataSources: [dState] port: 3003 }
-  deployable exSvc     { platform: elixir contexts: [E] dataSources: [eState] port: 3004 }
+  deployable exSvc     { platform: elixir design: coreComponents contexts: [E] dataSources: [eState] port: 3004 }
 }
 `;
 

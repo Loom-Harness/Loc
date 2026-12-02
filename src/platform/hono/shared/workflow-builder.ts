@@ -74,7 +74,9 @@ import {
 } from "../../../generator/typescript/wire-policy-ts.js";
 import { instanceLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
+  type ByIdLoadScope,
   bodyIsolation,
+  byIdLoadScope,
   callsAuditedOp,
   commandCreateReturnsSelf,
   contextReceivesDurable,
@@ -107,7 +109,7 @@ import {
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
-import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
 import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
@@ -164,6 +166,7 @@ import {
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
 import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
+import { repoOpVerb, repoVerbMethod } from "../../../util/repository-contract.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import {
@@ -1452,6 +1455,7 @@ function emitWorkflowRoute(
     honoWorkflowStmtTarget(
       ctx,
       paramExprs,
+      byIdLoadScope("workflow"),
       wfThis,
       { dbHandle: handle, repoVarByAgg, usingMikro },
       writeScope,
@@ -2851,6 +2855,7 @@ function emitHandlerFn(
     honoWorkflowStmtTarget(
       ctx,
       noParams,
+      byIdLoadScope("reaction"),
       thisName,
       { dbHandle: "db", repoVarByAgg, usingMikro },
       undefined,
@@ -3030,6 +3035,7 @@ function emitEventSourcedHandlerFn(
     honoWorkflowStmtTarget(
       ctx,
       noParams,
+      byIdLoadScope("reaction"),
       "state",
       { dbHandle: "db", repoVarByAgg, usingMikro },
       undefined,
@@ -3254,6 +3260,8 @@ function auditAfterSaveLines(
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   paramExprs: Map<string, string>,
+  /** The row scope the body's by-id loads read through (`byIdLoadScope`). */
+  loadScope: ByIdLoadScope,
   thisName = "this",
   /** Present only on the command-route path: enables staging an audit_records
    *  row for an inline `audited` op-call (the reactor path passes none). */
@@ -3378,16 +3386,24 @@ export function honoWorkflowStmtTarget(
         ];
       }
       const args = st.args.map(renderArg).join(", ");
-      return [
-        `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = await ${DOMAIN_NAMES.ts.stem(st.repoName)}.${st.method}(${args});`,
-      ];
+      const name = DOMAIN_NAMES.ts.binding(st.name);
+      const repo = DOMAIN_NAMES.ts.stem(st.repoName);
+      // A read-scope by-id load is the optional read plus its own not-found,
+      // as the derived by-id route reads; the write-scope one is `getById`.
+      if (st.op === "load" && loadScope === "read") {
+        return [
+          `${indent}const ${name} = await ${repo}.${repoVerbMethod(repoOpVerb("load-optional", "id"))}(${args});`,
+          `${indent}if (!${name}) ${tsNotFoundThrow(st.aggName, args)}`,
+        ];
+      }
+      return [`${indent}const ${name} = await ${repo}.${st.method}(${args});`];
     },
     opCall: (st, indent) => {
       // A merge patch (RS-47) passes the stored value for a field the request
       // leaves out (`undefined`).
       const patch = mergePatchArgs(ctx, st);
-      const renderedArgs = st.args.map((a, i) => {
-        const rendered = renderArg(a);
+      const requestArgs = st.args.map(renderArg);
+      const renderedArgs = requestArgs.map((rendered, i) => {
         const field = patch?.[i]?.field;
         return field === undefined
           ? rendered
@@ -3418,7 +3434,15 @@ export function honoWorkflowStmtTarget(
             return i >= 0 ? renderedArgs[i] : undefined;
           },
         });
-        return `${indent}if (!(${pred})) throw new ${T.ForbiddenError}(${JSON.stringify(
+        // On a merge patch, a mask write gate runs only when the request
+        // carries the masked key — the raw request field, not the merged
+        // argument, which is never absent.
+        const present = patchGatePresenceArg(ctx, st, g);
+        const cond =
+          present === undefined
+            ? `!(${pred})`
+            : `${requestArgs[present]} !== undefined && !(${pred})`;
+        return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(
           `Forbidden: ${g.source}`,
         )});`;
       });

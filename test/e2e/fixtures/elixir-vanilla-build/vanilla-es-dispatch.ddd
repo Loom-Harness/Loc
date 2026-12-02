@@ -46,6 +46,7 @@ system Sales {
   resource ordersLog { for: Orders, kind: eventLog, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersLog]
     serves: SalesApi

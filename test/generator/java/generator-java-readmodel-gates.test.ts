@@ -29,6 +29,7 @@ import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function codesFor(src: string): Promise<string[]> {
   const loom = await buildLoomModel(src);
@@ -62,7 +63,7 @@ system S {
   api A from Sales
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
 }`;
 
 // VO-typed projection row field — the read-model row carries a valueobject
@@ -95,7 +96,7 @@ system S {
   api A from Sales
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
 }`;
 
 const WF_ROOT = "d/src/main/java/com/loom/d/application/workflows";

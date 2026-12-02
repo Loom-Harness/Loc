@@ -16,7 +16,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
+import { PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
 
 /** Dotted paths of every key that appears twice in one block mapping. */
 function duplicateYamlKeys(text: string): string[] {
@@ -99,7 +99,7 @@ describe("generated docker-compose.yml has no duplicate keys", () => {
     it(fixture, async () => {
       const src = fs
         .readFileSync(path.join(corpusDir, `${fixture}.ddd`), "utf8")
-        .replaceAll("__PLATFORM__", PLATFORM_CLAUSE.node);
+        .replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE.node));
       const files = await generateSystemFiles(src);
       const compose = files.get("docker-compose.yml");
       if (compose === undefined) return;

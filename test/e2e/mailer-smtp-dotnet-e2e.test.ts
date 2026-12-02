@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import {
   assertMailDelivered,
   freePort,
@@ -62,7 +63,7 @@ describe.skipIf(!ENABLED)(
         const dddPath = path.join(outDir, "mailer-dotnet.ddd");
         fs.writeFileSync(
           dddPath,
-          fs.readFileSync(fixture, "utf8").replace("__PLATFORM__", "dotnet"),
+          fs.readFileSync(fixture, "utf8").replace("__PLATFORM__", platformSource("dotnet")),
         );
         execSync(
           `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,

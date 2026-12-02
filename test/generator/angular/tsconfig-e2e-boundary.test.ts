@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // T7 note 1 (audit #2864) — the Angular frontend's ROOT tsconfig must not
@@ -48,7 +49,7 @@ const source = (framework: string, design?: string): string => `
       platform: web
       targets: api
       ui: Web
-      port: 3004${design ? `\n      design: ${design}` : ""}
+      port: 3004${design ? `\n      design: ${design}` : designClauseFor(framework)}
     }
   }
 `;

@@ -29,6 +29,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `context Ordering`'s `Naming.isFree` reads `context Billing`'s `Customers`.
  *  Both contexts ride ONE deployable, so this is not a distribution question —
@@ -55,7 +56,7 @@ system Shop {
   resource billingState { for: Billing, kind: state, use: primary }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable app {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Billing, Ordering]
     dataSources: [billingState, orderingState]
     port: 4000

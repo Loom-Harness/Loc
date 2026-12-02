@@ -69,6 +69,7 @@ system Freight {
 
   deployable web {
     platform: web
+    design: shadcnSvelte
     targets: api
     ui: WebApp { Shipping: api }
     port: 3001

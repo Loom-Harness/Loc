@@ -39,6 +39,7 @@ system Seeding {
 
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Catalog]
     dataSources: [catalogState]
     serves: CatalogApi

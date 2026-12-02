@@ -34,7 +34,7 @@ system S {
     api N: NotesApi
 ${pages}
   }
-  deployable web { platform: feliz  targets: api  ui: Web { N: api }  port: 3001 }
+  deployable web { platform: feliz design: corporate  targets: api  ui: Web { N: api }  port: 3001 }
 }
 `;
 

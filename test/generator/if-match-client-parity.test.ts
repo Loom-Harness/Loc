@@ -22,6 +22,7 @@
 // its row, not editing an assertion.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const backend = `
   storage p { type: postgres }
@@ -46,7 +47,7 @@ ${backend}
     framework: ${framework}
     api S: CApi
   }
-  deployable web { platform: web, targets: api, ui: Web { S: api }, port: 3001 }
+  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { S: api }, port: 3001 }
 }
 `;
 
@@ -179,7 +180,7 @@ system OccDemo {
   }
 ${backend}
   ui Web with scaffold(subdomains: [S]) { }
-  deployable web { platform: ${platform}, targets: api, ui: Web, port: 3001 }
+  deployable web { platform: ${platform}${designClauseFor(platform)}, targets: api, ui: Web, port: 3001 }
 }
 `;
 

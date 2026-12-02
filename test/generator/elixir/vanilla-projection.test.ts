@@ -29,7 +29,7 @@ const SRC = `system Shop { subdomain Sales { context Orders {
   }
 } } storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable salesApi { platform: elixir contexts: [Orders] dataSources: [oState] port: 4000 } }`;
+  deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [oState] port: 4000 } }`;
 
 // A projection-less system (same shape, projection removed) — additivity guard.
 const SRC_NO_PROJECTION = `system Shop { subdomain Sales { context Orders {
@@ -41,7 +41,7 @@ const SRC_NO_PROJECTION = `system Shop { subdomain Sales { context Orders {
   }
 } } storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable salesApi { platform: elixir contexts: [Orders] dataSources: [oState] port: 4000 } }`;
+  deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [oState] port: 4000 } }`;
 
 async function build(src: string): Promise<Map<string, string>> {
   return await generateSystemFiles(src);

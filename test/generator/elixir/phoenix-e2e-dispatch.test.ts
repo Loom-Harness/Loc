@@ -41,7 +41,7 @@ const FIXTURE_SOURCE = `system PhoenixShop {
   resource storeState { for: Store, kind: state, use: pg }
 
   deployable shopBackend {
-    platform: elixir,
+    platform: elixir design: coreComponents,
     contexts: [Store],
     dataSources: [storeState],
     serves: StoreApi,

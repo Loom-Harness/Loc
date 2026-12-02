@@ -15,6 +15,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 async function codes(body: string, platform = "node"): Promise<string[]> {
   const src = `
@@ -38,7 +39,7 @@ system S {
   }}
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
-  deployable api { platform: ${platform}  contexts: [C]  dataSources: [st] }
+  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st] }
 }
 `;
   const { model } = await parseString(src, { validate: false });

@@ -25,6 +25,7 @@ import type { AnyBackendPlatform } from "../_helpers/backend-system.js";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FAMILIES = [...new Set(defaultBuiltInBackends().map((b) => b.manifest.family))].sort();
 

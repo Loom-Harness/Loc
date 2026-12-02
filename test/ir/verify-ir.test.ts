@@ -4,6 +4,7 @@ import type { LoomModel } from "../../src/ir/types/loom-ir.js";
 import { verifyLoomModel } from "../../src/ir/verify/verify-ir.js";
 import { genModel } from "../_helpers/ddd-model-generator.js";
 import { loadExampleModel, parseString, toLoomModel } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 
@@ -59,7 +60,7 @@ describe("IR verifier", () => {
     // consumable", which is exactly the gap a backend discovers later.
     const bad: string[] = [];
     for (let seed = 1; seed <= 60; seed++) {
-      const source = genModel(seed).replaceAll("__PLATFORM__", "node");
+      const source = genModel(seed).replaceAll("__PLATFORM__", platformSource("node"));
       const parsed = await parseString(source, { validate: false });
       if (parsed.errors.length > 0) continue;
       for (const v of verifyLoomModel(toLoomModel(parsed.model))) bad.push(`seed ${seed}: ${v}`);

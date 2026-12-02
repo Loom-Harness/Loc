@@ -15,6 +15,7 @@ import { allContexts, type StmtIR } from "../../src/ir/types/loom-ir.js";
 import { distributeUnionReturn } from "../../src/ir/util/union-return.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = readFileSync("test/fixtures/corpus/union-match-arms.ddd", "utf8");
 
@@ -48,7 +49,7 @@ const VARIANT = FIXTURE.replace(
 );
 
 async function files(platform: string, src = FIXTURE): Promise<Map<string, string>> {
-  return generateSystemFiles(src.replace("__PLATFORM__", platform));
+  return generateSystemFiles(src.replace("__PLATFORM__", platformSource(platform)));
 }
 
 function find(fs: Map<string, string>, suffix: string): string {
@@ -67,7 +68,7 @@ function body(src: string, signature: string): string {
 }
 
 async function returnOf(opName: string): Promise<Extract<StmtIR, { kind: "return" }>> {
-  const { model } = await parseString(VARIANT.replace("__PLATFORM__", "node"), {
+  const { model } = await parseString(VARIANT.replace("__PLATFORM__", platformSource("node")), {
     validate: false,
   });
   const agg = allContexts(lowerModel(model))

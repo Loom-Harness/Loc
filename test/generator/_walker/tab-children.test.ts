@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** Which deployable platform hosts a given ui framework. */
 const HOST: Record<string, string> = {
@@ -48,7 +49,7 @@ system TabChildren {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: ${HOST[framework]} targets: api ui: App port: 3007 }
+  deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }
 }`;
 
 /** The emitted page source, whatever file the framework puts it in. */
@@ -136,7 +137,7 @@ system TabChildrenHeex {
   }
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  deployable phoenixApp { platform: elixir, contexts: [C], dataSources: [cState], serves: DemoApi, ui: DemoUi, port: 4000 }
+  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi, ui: DemoUi, port: 4000 }
 }`);
     const page = [...files.entries()].find(([p]) => /landing_live\.ex$/.test(p))?.[1];
     expect(page, "no landing LiveView emitted").toBeDefined();

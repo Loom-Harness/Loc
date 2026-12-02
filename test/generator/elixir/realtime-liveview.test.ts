@@ -43,6 +43,7 @@ system RtShop {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

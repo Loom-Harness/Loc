@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { dartStringLit } from "../../src/generator/flutter/i18n.js";
 import { allPlatforms } from "../../src/platform/registry.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const PLURAL = "You have {count, plural, one {# order} other {# orders}}";
 const SELECT = "Status: {status, select, shipped {Shipped} other {Pending}}";
@@ -43,9 +44,9 @@ function system(renderer: string): string {
   const selfHosted = renderer === "feliz" || renderer === "flutter";
   const hosts =
     renderer === "elixir"
-      ? `deployable api { platform: elixir contexts: [Sales] dataSources: [salesState] serves: SalesApi ui: Web { Sales: api } port: 3000 }`
+      ? `deployable api { platform: elixir design: coreComponents contexts: [Sales] dataSources: [salesState] serves: SalesApi ui: Web { Sales: api } port: 3000 }`
       : `deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
-  deployable web { platform: ${selfHosted ? renderer : "web"} targets: api ui: Web { Sales: api } port: 3100 }`;
+  deployable web { platform: ${selfHosted ? renderer : "web"}${designClauseFor(renderer)} targets: api ui: Web { Sales: api } port: 3100 }`;
   const framework = renderer === "elixir" || selfHosted ? "" : `framework: ${renderer}`;
   return `
 system Shop {

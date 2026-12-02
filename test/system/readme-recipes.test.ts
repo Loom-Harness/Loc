@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "python", "dotnet", "java", "elixir"] as const;
 type Backend = (typeof BACKENDS)[number];
@@ -43,10 +44,10 @@ function model(platform: Backend): string {
     resource accountingState { for: Accounting, kind: state, use: pg }
     ${ui ? "ui WebApp with scaffold(subdomains: [Core]) { }" : ""}
     deployable api {
-      platform: ${platform}, contexts: [Accounting],
+      platform: ${platformSource(platform)}, contexts: [Accounting],
       dataSources: [accountingState], port: 3000
     }
-    ${ui ? "deployable webApp { platform: web, targets: api, ui: WebApp, port: 3001 }" : ""}
+    ${ui ? "deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }" : ""}
     test e2e "an entry round-trips" against api {
       let e = api.entries.create({ memo: "m", amount: 1 })
       let g = api.entries.getById(e.id)

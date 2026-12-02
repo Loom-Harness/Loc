@@ -29,6 +29,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const CODE = "loom.dotnet-name-collision";
 
@@ -49,7 +50,7 @@ function system(aggregateBody: string, platform = "dotnet", contextExtras = ""):
       storage primary { type: postgres }
       resource appState { for: Tracking, kind: state, use: primary }
       deployable api {
-        platform: ${platform}
+        platform: ${platformSource(platform)}
         contexts: [Tracking]
         dataSources: [appState]
         serves: TrackingApi

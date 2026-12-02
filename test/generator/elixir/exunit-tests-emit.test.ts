@@ -54,7 +54,7 @@ system Shop {
   api SalesApi from Sales
   storage primary { type: postgres }
   resource sellingState { for: Selling, kind: state, use: primary }
-  deployable vanApi { platform: elixir contexts: [Selling] dataSources: [sellingState] serves: SalesApi port: 4001 }
+  deployable vanApi { platform: elixir design: coreComponents contexts: [Selling] dataSources: [sellingState] serves: SalesApi port: 4001 }
 }
 `;
 
@@ -137,7 +137,7 @@ system G {
   api GApi from Sales
   storage pg { type: postgres }
   resource st { for: Selling, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [Selling] dataSources: [st] serves: GApi port: 4000 auth: required }
+  deployable api { platform: elixir design: coreComponents contexts: [Selling] dataSources: [st] serves: GApi port: 4000 auth: required }
 }
 `;
     const src = findFile(await generateSystemFiles(SRC), /api\/test\/selling\/order_test\.exs$/);
@@ -189,7 +189,7 @@ system Van {
   api A from Sales
   storage pg { type: postgres }
   resource st { for: Selling, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [Selling] dataSources: [st] serves: A port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [Selling] dataSources: [st] serves: A port: 4000 }
 }
 `;
     const files = await generateSystemFiles(SRC);

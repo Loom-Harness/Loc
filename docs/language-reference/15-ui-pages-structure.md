@@ -49,7 +49,7 @@ system Frontends {
   }
 
   deployable webApp {
-    platform: web       // ← swap for vue | svelte | angular | feliz | flutter
+    platform: web design: mantine       // ← swap for vue | svelte | angular | feliz | flutter
     targets: api
     ui: WebApp { Sales: api }
     port: 3001

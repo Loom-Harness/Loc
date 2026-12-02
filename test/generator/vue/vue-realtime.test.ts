@@ -46,6 +46,7 @@ system RealtimeVueShop {
   }
   deployable webApp {
     platform: web
+    design: vuetify
     targets: backend
     ui: WebApp { Fulfillment: backend }
     port: 3001

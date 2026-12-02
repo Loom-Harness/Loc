@@ -30,6 +30,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const jsSrc = (frontend: string) => `
 system ToastWiring {
@@ -47,7 +48,7 @@ system ToastWiring {
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
   deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
-  deployable w { platform: web, targets: api, ui: W { C: api }, port: 3001 }
+  deployable w { platform: web${designClauseFor(frontend)}, targets: api, ui: W { C: api }, port: 3001 }
 }
 `;
 
@@ -67,6 +68,7 @@ system ToastWiringHeex {
   resource cs { for: C, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [cs]
     serves: CApi
@@ -108,7 +110,7 @@ system ToastNested {
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
   deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
-  deployable w { platform: web, targets: api, ui: W { C: api }, port: 3001 }
+  deployable w { platform: web${designClauseFor(frontend)}, targets: api, ui: W { C: api }, port: 3001 }
 }
 `;
 

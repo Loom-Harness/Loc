@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.elixir-match-stmt-unsupported";
 
@@ -43,7 +44,7 @@ system Shop {
   api A from D { httpStatus Rejected -> 409 }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable d { platform: ${platform}, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
 }`;
 
 /** The `#slug`-identifying first words of each refusal the source draws. */

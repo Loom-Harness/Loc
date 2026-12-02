@@ -35,6 +35,7 @@ system Inventory {
   resource itemState { for: Stock, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Stock]
     dataSources: [itemState]
     serves: InventoryApi

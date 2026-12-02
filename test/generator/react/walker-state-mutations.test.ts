@@ -41,6 +41,7 @@ describe("state + onClick mutations in walker pages", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -77,6 +78,7 @@ describe("state + onClick mutations in walker pages", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -108,6 +110,7 @@ describe("state + onClick mutations in walker pages", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -137,6 +140,7 @@ describe("state + onClick mutations in walker pages", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -169,6 +173,7 @@ describe("state + onClick mutations in walker pages", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -202,6 +207,7 @@ describe("state + onClick mutations in walker pages", () => {
         deployable api { platform: node, contexts: [C], port: 3000 }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001

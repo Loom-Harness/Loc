@@ -29,6 +29,7 @@ system ExternSys {
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

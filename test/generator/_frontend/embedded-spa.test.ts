@@ -38,6 +38,7 @@ import {
   isHostOwnedSpaFile,
 } from "../../../src/generator/_frontend/embedded-spa.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 const PREFIXES = [EMBEDDED_SPA_PREFIX, "assets/"] as const;
 
@@ -197,7 +198,7 @@ const fullstack = (platform: string, framework: string, port: number): string =>
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable srv {
-      platform: ${platform}, contexts: [C], dataSources: [cState], serves: DemoApi,
+      platform: ${platformSource(platform)}${designClauseFor(framework)}, contexts: [C], dataSources: [cState], serves: DemoApi,
       ui: Web { Ops: srv }, port: ${port}
     }
   }

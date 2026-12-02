@@ -34,7 +34,7 @@ system DestroyDemo {
   storage loomDb { type: postgres }
   resource inventoryState { for: Inventory, kind: state, use: loomDb }
   deployable phoenixApp {
-    platform: elixir, contexts: [Inventory], dataSources: [inventoryState],
+    platform: elixir design: coreComponents, contexts: [Inventory], dataSources: [inventoryState],
     serves: InventoryApi, ui: Admin, port: 4000
   }
 }
@@ -75,7 +75,7 @@ system NoDestroy {
   storage loomDb { type: postgres }
   resource invState { for: Inv, kind: state, use: loomDb }
   deployable phoenixApp {
-    platform: elixir, contexts: [Inv], dataSources: [invState],
+    platform: elixir design: coreComponents, contexts: [Inv], dataSources: [invState],
     serves: InvApi, port: 4000
   }
 }

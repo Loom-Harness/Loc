@@ -52,6 +52,7 @@ system Helpdesk {
   api SupportApi from Support
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Tickets]
     serves: SupportApi
     dataSources: [ticketState]

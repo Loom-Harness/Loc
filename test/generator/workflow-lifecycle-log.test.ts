@@ -98,7 +98,7 @@ describe("workflow lifecycle log events — emitted on every backend (S3)", () =
   });
 
   it("Elixir (vanilla) logs both lifecycle events and requires Logger", async () => {
-    const mod = await fileEndingWith("platform: elixir", "ship_order.ex");
+    const mod = await fileEndingWith("platform: elixir design: coreComponents", "ship_order.ex");
     expect(mod).toContain("require Logger");
     expect(mod).toContain(
       'Logger.info("workflow_started", event: "workflow_started", workflow: "shipOrder")',
@@ -154,7 +154,7 @@ describe("workflow_failed — the terminal event of a FAILED run", () => {
   });
 
   it("Elixir reports it off the run/1 result, which is result-tuple shaped", async () => {
-    const mod = await fileEndingWith("platform: elixir", "ship_order.ex");
+    const mod = await fileEndingWith("platform: elixir design: coreComponents", "ship_order.ex");
     // No `catch` to hang this on — the body's with-chain short-circuits to
     // `{:error, reason}`, so the RESULT is piped through a reporter.
     expect(mod).toContain("|> report_result()");

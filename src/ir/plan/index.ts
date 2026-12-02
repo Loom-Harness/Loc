@@ -54,8 +54,9 @@ export {
   codeLayout,
   type Home,
   type HostedContext,
-  isPublished,
   type Placement,
+  type PublishedGroup,
+  type ServedApi,
   type SharedRole,
   type SharedUnit,
   sharedPlace,
@@ -140,6 +141,7 @@ export {
   observedOperation,
   observesOperations,
 } from "./handler-observation.js";
+export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
 export { lookupOp } from "./operation-lookup.js";
 export {
   assignsFoldKey,

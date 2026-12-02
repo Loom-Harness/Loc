@@ -23,6 +23,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One aggregate carrying both ladder rungs an override can currently reach — a
  *  `precondition` (the domain floor) and a `requires` (Forbidden).  No `unique`,
@@ -64,7 +65,7 @@ system Denials {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

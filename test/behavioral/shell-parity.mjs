@@ -128,6 +128,7 @@ export function heexShowcase(source) {
   return `${ui}
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Customers]
     dataSources: [customerState]
     serves: SalesApi

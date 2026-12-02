@@ -5,6 +5,7 @@ import { composeServiceEnv } from "../../web/src/build/deployables.js";
 import type { DispatchResult, SerializedRequest } from "../../web/src/runtime/protocol.js";
 import { serviceFetch } from "../../web/src/runtime/service-fetch.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Backend→backend HTTP in the playground: each deployable boots with its
@@ -15,7 +16,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const API_CALL = readFileSync(
   path.resolve(__dirname, "../fixtures/corpus/api-call.ddd"),
   "utf8",
-).replaceAll("__PLATFORM__", "node");
+).replaceAll("__PLATFORM__", platformSource("node"));
 
 describe("composeServiceEnv", () => {
   it("reads the caller's api address and not the callee's, per service", async () => {

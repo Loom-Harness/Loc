@@ -25,6 +25,7 @@ import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
 type Platform = (typeof PLATFORMS)[number];
@@ -39,7 +40,7 @@ const FIXTURES: Record<string, readonly string[]> = {
  *  injection the wire/contract divergence census uses. */
 function injected(file: string, platform: Platform): string {
   return readFileSync(new URL(`../fixtures/corpus/${file}`, import.meta.url), "utf8")
-    .replaceAll("__PLATFORM__", platform)
+    .replaceAll("__PLATFORM__", platformSource(platform))
     .replace(
       /^(\s*context\s+\w+)(\s+with\s+[^{]*?)?\s*\{/gm,
       (_m, head: string, clause?: string) =>

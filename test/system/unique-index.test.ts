@@ -88,6 +88,7 @@ const elixirSystem = (agg: string) => `
     resource orderingState { for: Ordering, kind: state, use: loomDb }
     deployable api {
       platform: elixir
+      design: coreComponents
       contexts: [Ordering] dataSources: [orderingState]
     }
   }

@@ -32,6 +32,7 @@ system Shop {
   resource cs { for: C, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [cs]
     serves: CApi

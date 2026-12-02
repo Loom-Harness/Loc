@@ -20,6 +20,7 @@ import {
 } from "../../src/ir/util/merge-patch.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string, extra = "") => `
 system MergePatch {
@@ -41,7 +42,7 @@ system MergePatch {
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Desk]
     dataSources: [deskState]
     serves: DeskApi
@@ -186,7 +187,10 @@ describe("merge-patch update — java", () => {
     // The validator runs before the service, so its parse is the refusal the
     // client sees; a document-root pointer would name no field.
     const files = await generateSystemFiles(
-      readFileSync("test/fixtures/corpus/wire-ingress.ddd", "utf8").replace("__PLATFORM__", "java"),
+      readFileSync("test/fixtures/corpus/wire-ingress.ddd", "utf8").replace(
+        "__PLATFORM__",
+        platformSource("java"),
+      ),
     );
     const validator = fileEndingWith(files, "UpdateProductValidator.java");
     expect(validator).toContain('WireFormatException.money(request.price(), "/price")');
@@ -196,7 +200,7 @@ describe("merge-patch update — java", () => {
     const files = await generateSystemFiles(
       readFileSync("test/fixtures/corpus/file-download.ddd", "utf8").replace(
         "__PLATFORM__",
-        "java",
+        platformSource("java"),
       ),
     );
     const req = fileEndingWith(files, "UpdateAttachmentRequest.java");

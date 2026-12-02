@@ -44,6 +44,7 @@ import { describe, expect, it } from "vitest";
 import { genModel } from "../_helpers/ddd-model-generator.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Seeds 1..N. Bounded for the fast suite; a nightly can raise it without
  *  changing anything else, because the generator is a pure function of seed. */
@@ -62,7 +63,7 @@ describe("pipeline fuzz — a crash on a valid model is always a bug", () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const platform = platformFor(seed);
-      const source = genModel(seed).replaceAll("__PLATFORM__", platform);
+      const source = genModel(seed).replaceAll("__PLATFORM__", platformSource(platform));
       try {
         // (1) The model must BE valid — otherwise the run below proves nothing
         // about behaviour on valid input. A failure here is a GENERATOR bug and
@@ -106,7 +107,7 @@ describe("pipeline fuzz — a crash on a valid model is always a bug", () => {
     // full codegen, and the shapes repeat long before the seeds do.
     const diverged: string[] = [];
     for (let seed = 1; seed <= SEEDS; seed += 10) {
-      const source = genModel(seed).replaceAll("__PLATFORM__", platformFor(seed));
+      const source = genModel(seed).replaceAll("__PLATFORM__", platformSource(platformFor(seed)));
       const a = await generateSystemFiles(source);
       const b = await generateSystemFiles(source);
       const paths = [...new Set([...a.keys(), ...b.keys()])].sort();

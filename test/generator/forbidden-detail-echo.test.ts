@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, oidc: boolean) => `
 system Helpdesk {
@@ -44,7 +45,7 @@ system Helpdesk {
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi from Support
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Tickets]
     serves: SupportApi
     dataSources: [st]

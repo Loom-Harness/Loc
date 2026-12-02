@@ -58,6 +58,7 @@ function source(opts: { oidc: boolean }): string {
   api SupportApi from Support
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Tickets]
     serves: SupportApi
     dataSources: [ticketState]
@@ -89,6 +90,7 @@ function sourceWithUi(opts: { oidc: boolean }): string {
   }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Tickets]
     serves: SupportApi
     dataSources: [ticketState]

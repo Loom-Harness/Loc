@@ -24,6 +24,7 @@ import {
   serializeEntry,
 } from "../../src/system/migration-chain.js";
 import { generateSystemFiles, recordChain } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const shop = (platform: string, v2: boolean, backfill = "Order.priority = 1") => `system Market {
   subdomain Commerce { context Store {
@@ -35,7 +36,7 @@ const shop = (platform: string, v2: boolean, backfill = "Order.priority = 1") =>
   }}
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary${v2 ? ", index: [Order.status]" : ""} }
-  deployable api { platform: ${platform}, contexts: [Store], dataSources: [storeState], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Store], dataSources: [storeState], port: 3000 }
 }
 ${v2 ? `migration "priority" { ${backfill} }` : ""}
 `;

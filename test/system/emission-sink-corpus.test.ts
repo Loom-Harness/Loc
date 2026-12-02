@@ -22,7 +22,7 @@ import { describe, expect, it } from "vitest";
 import { EmissionClobberError } from "../../src/util/emission-sink.js";
 import { REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { BACKENDS, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
+import { BACKENDS, PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
 
 /** Every opt-in emission switched ON. The post-processing passes that rewrite
  *  an already-emitted file (import-extension rewriting, source-map
@@ -48,7 +48,7 @@ function cases(): Case[] {
     for (const b of BACKENDS) {
       out.push({
         label: `${ddd} [${b}]`,
-        source: text.replaceAll("__PLATFORM__", PLATFORM_CLAUSE[b]),
+        source: text.replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[b])),
       });
     }
   }

@@ -36,7 +36,7 @@ const SRC = (shape: string) => `system VoKeys {
   api A from S
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable d { platform: elixir  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
 }`;
 
 async function emitted(shape: string, suffix: string): Promise<string> {
@@ -96,7 +96,7 @@ describe("an aggregate with no value-object field is byte-identical", () => {
   api A from S
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable d { platform: elixir  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
 }`;
 
   it("emits neither the call nor the helper", async () => {
