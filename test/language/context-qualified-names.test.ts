@@ -15,9 +15,9 @@ system S {
   subdomain Sales {
     context Customers {
       aggregate Customer with crudish { name: string  tier: Tier }
-      enum Tier { Gold, Silver }
-      valueobject Addr { city: string }
-      event CustomerJoined { customer: Customer id }
+      published enum Tier { Gold, Silver }
+      published valueobject Addr { city: string }
+      published event CustomerJoined { customer: Customer id }
       repository Customers for Customer
     }
     context Orders {

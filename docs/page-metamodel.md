@@ -176,7 +176,7 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
 
   deployable api    { platform: dotnet, contexts: [Orders], dataSources: [ordersState], port: 8080 }
-  deployable webApp { platform: web,  targets: api, ui: SalesAdmin, port: 3001 }
+  deployable webApp { platform: web design: mantine,  targets: api, ui: SalesAdmin, port: 3001 }
 }
 ```
 
@@ -1486,6 +1486,7 @@ ui WebApp with scaffold(subdomains: [Catalog, Sales, CustomerMgmt]) { }
 
 deployable webApp {
     platform: web
+    design: mantine
     targets:  api
     ui:       WebApp
     port:     3001

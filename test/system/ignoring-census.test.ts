@@ -34,6 +34,7 @@ import { TENANT_OWNED_CAPABILITY } from "../../src/ir/util/tenant-stance.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SCANNED = ["src/generator", "src/platform"];
 
@@ -98,7 +99,9 @@ async function wholeDrops(): Promise<{ violations: string[]; shaped: number }> {
   let shaped = 0;
   for (const ddd of trackedDddFiles()) {
     const source = ddd.startsWith("test/fixtures/corpus/")
-      ? fs.readFileSync(path.join(REPO_ROOT, ddd), "utf8").replaceAll("__PLATFORM__", "node")
+      ? fs
+          .readFileSync(path.join(REPO_ROOT, ddd), "utf8")
+          .replaceAll("__PLATFORM__", platformSource("node"))
       : dddSourceOf(ddd);
     let loom: EnrichedLoomModel;
     try {

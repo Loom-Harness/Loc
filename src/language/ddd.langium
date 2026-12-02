@@ -129,9 +129,11 @@ ColumnStep:
 // aggregate, a workflow or a projection declared in any file of the project,
 // so it is resolved on the merged IR (phase ⑦, `resolveTableStepTarget`), which
 // reports an unknown, missing or ambiguous target.  The qualified form must
-// qualify BOTH sides: `Ctx.Name -> Name` would read as a column rename.
+// qualify BOTH sides: `Ctx.Name -> Name` would read as a column rename.  Each
+// qualifier is a `LooseName`, so a soft-keyword name (a deployable named
+// `api`) qualifies a side too.
 TableRename:
-    (fromContext=ID '.' fromTable=ID '->' toContext=ID '.' to=ID)
+    (fromContext=LooseName '.' fromTable=ID '->' toContext=LooseName '.' to=ID)
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
@@ -1052,37 +1054,38 @@ ContextMember:
 // handler).  Layering contracts (queryHandler must not save; a
 // commandHandler may touch only one aggregate) are enforced by the IR
 // validator, not the grammar.
-// An `extern` handler is BODYLESS (`;`): it declares the signature (params +
-// return contract) but hands the implementation to a scaffold-once, user-owned
-// impl file the generated dispatch calls (one external-service call around one
-// aggregate).  `'{' … '}' | ';'` is the discriminator (distinct tokens — the
+// An `extern` handler (`commandHandler H(c: C): R extern;`) declares the
+// signature (params + return contract) but hands the implementation to a
+// scaffold-once, user-owned impl file the generated dispatch calls (one
+// external-service call around one aggregate).  `'{' … '}' | ';'` is the discriminator (distinct tokens — the
 // AST stays non-recursive, mirroring FunctionDecl's `'=' | '{'`); the
 // extern-vs-body pairing is enforced by the AST validator
 // (`loom.extern-handler-has-body` / `loom.handler-missing-body`), not the
 // grammar.
 CommandHandler:
-    CallableLeadModifiers (extern?='extern')? 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-        CallableSigModifiers (':' returnType=TypeRef)? CallableGates
+    CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+        (':' returnType=TypeRef)? CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
 QueryHandler:
-    CallableLeadModifiers (extern?='extern')? 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-        CallableSigModifiers ':' returnType=TypeRef CallableGates
+    CallableLeadModifiers 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+        ':' returnType=TypeRef CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
 EnumDecl:
-    'enum' name=ID '{'
+    (published?='published')? 'enum' name=ID '{'
         values+=EnumValue (','? values+=EnumValue)* ','?
     '}';
 
 // `step` / `undo` / `final` are soft keywords (the workflow step syntax), and
 // a target's reserved words are legal enum values here (`final` is one on Java
-// and Dart), so they stay admissible as value names.
+// and Dart), so they stay admissible as value names; so is `published`, the
+// declaration prefix, which is a common status value.
 EnumValue:
-    name=(ID | 'step' | 'undo' | 'final');
+    name=(ID | 'step' | 'undo' | 'final' | 'published');
 
 ValueObject:
-    'valueobject' name=ID '{'
+    (published?='published')? 'valueobject' name=ID '{'
         (members+=ValueObjectMember (','? members+=ValueObjectMember)* ','?)?
     '}';
 
@@ -1509,11 +1512,14 @@ EntityPart:
 EntityPartMember:
     Containment | DerivedProp | Invariant | FunctionDecl | Property;
 
+// `published` opens a context's event, enum, value object or record to other
+// contexts; without it the declaration is internal to its context.
+//
 // `event X crossTenant { … }` — a cross-tenant event: it carries no tenant,
 // and a reaction to it is a tenant-less body.  An event without the word is a
 // tenant event (tenancy.md).
 EventDecl:
-    'event' name=ID (crossTenant?='crossTenant')? '{'
+    (published?='published')? 'event' name=ID (crossTenant?='crossTenant')? '{'
         (fields+=Property (','? fields+=Property)* ','?)?
     '}';
 
@@ -1574,7 +1580,7 @@ TimerSource:
 //      `|` is the separator).  Identity is by name; the anonymous `A or B`
 //      form (in any type position) lowers to the same union IR shape.
 PayloadDecl:
-    kind=PayloadKind name=ID (
+    (published?='published')? kind=PayloadKind name=ID (
         '=' variants+=TypeAtom ('|' variants+=TypeAtom)*
       | '{' (fields+=RecordField (','? fields+=RecordField)* ','?)? '}'
     );
@@ -1659,7 +1665,7 @@ WorkflowMember:
 WorkflowCreateDecl:
     CallableLeadModifiers 'create' (name=ID)?
         '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-        CallableSigModifiers (':' returnType=TypeRef)?
+        (':' returnType=TypeRef)? CallableSigModifiers
         ('by' correlation=CorrelationExpr)?
         CallableGates
     ('{'
@@ -1932,7 +1938,7 @@ DomainService:
 // aggregate-operation-only.
 DomainServiceOperation:
     CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists') '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-    CallableSigModifiers (':' returnType=TypeRef)? CallableGates '{'
+    (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         stmts+=Statement*
     '}';
 
@@ -2101,12 +2107,11 @@ Unique:
 // unchanged (byte-identical across all eleven targets).
 //
 // Position follows the aggregate `Operation` spelling, which is the one every
-// other site is a fork of: `private` leads, `extern`/`audited` sit after the
-// parameter list, `requires`/`when` after the return type and before the body.
-// Phase 3 of the design collapses the three LEGACY `extern` positions (handler
-// prefix, `component`/ui-`function` suffix) onto the single infix spelling;
-// until then both spellings parse, which is why `CommandHandler` /
-// `QueryHandler` carry an `extern` assignment in two places.
+// other site is a fork of: `private` leads; the modifiers `extern` / `audited`
+// sit after the whole signature (parameter list, then return type); the gates
+// `requires` / `when` follow, before the body.  `extern` is written in that one
+// place at every callable, as it sits before `from` on a ui `function` /
+// `component`.
 
 fragment CallableLeadModifiers:
     (private?='private')?;
@@ -2126,7 +2131,7 @@ fragment CallableGates:
 //                           (distinct tokens — the AST stays non-recursive).
 FunctionDecl:
     CallableLeadModifiers 'function' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-        CallableSigModifiers ':' returnType=TypeRef CallableGates
+        ':' returnType=TypeRef CallableSigModifiers CallableGates
         ( '=' body=Expression
         | '{' block+=Statement* '}'
         );
@@ -2138,7 +2143,7 @@ FunctionDecl:
 // (argument validation inside the body, 400).
 Operation:
     CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-        CallableSigModifiers (':' returnType=TypeRef)? CallableGates '{'
+        (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*
     '}';
 
@@ -2259,7 +2264,7 @@ SoftKeywordsExceptSort returns string:
       | 'modules' | 'money' | 'node' | 'objectStore' | 'of' | 'ogImage' | 'oidc'
       | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
       | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
-      | 'port' | 'projection' | 'provenanced' | 'provider'
+      | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted'
       | 'readonly' | 'readUncommitted' | 'relational' | 'repeatableRead' | 'replica'
       | 'required' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'

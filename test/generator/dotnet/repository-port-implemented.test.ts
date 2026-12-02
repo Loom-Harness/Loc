@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { plural } from "../../../src/util/naming.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // One aggregate per persistence shape, all under a narrowed write ladder
 // (`deny write` is the cheapest one) so every port grows the write-scope member.
@@ -53,7 +54,7 @@ const cache = new Map<string, Map<string, string>>();
 async function files(platform: string): Promise<Map<string, string>> {
   let f = cache.get(platform);
   if (!f) {
-    f = await generateSystemFiles(SRC.replace("__PLATFORM__", platform));
+    f = await generateSystemFiles(SRC.replace("__PLATFORM__", platformSource(platform)));
     cache.set(platform, f);
   }
   return f;

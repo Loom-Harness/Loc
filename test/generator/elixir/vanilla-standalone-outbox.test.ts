@@ -23,7 +23,7 @@ const STANDALONE = `system Acme { subdomain Sales { context Orders {
   workflow Fulfil { orderId: Order id  status: string  create(p: OrderPlaced) by p.order { status := "Pending" } }
 } } storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable salesApi { platform: elixir contexts: [Orders] dataSources: [oState] port: 4000 } }`;
+  deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [oState] port: 4000 } }`;
 
 /** Ephemeral channel — no durability, no outbox (at-most-once, byte-identical). */
 const EPHEMERAL = STANDALONE.replace(

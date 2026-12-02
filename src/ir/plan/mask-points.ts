@@ -20,13 +20,22 @@
 //     source and each joined aggregate;
 //   - `projectionRows` — a folded projection's own rows;
 //   - `workflowInstance` — a workflow's instance rows;
-//   - `eventFrame` — an event relayed on the live-events stream.
+//   - `eventFrame` — an event relayed on the live-events stream;
+//   - a dead letter's `payload` — an event's stored wire, redacted per event
+//     by `eventPayloadMasks`.
 //
 // A value that leaves with no principal (a log line, an exception's text) is
 // the inspect sink, decided per field by `fieldRedactedInInspect`.
 
 import { carriesFieldMask } from "../enrich/mask-taint.js";
-import type { EntityPartIR, FieldIR, PayloadIR, WireField } from "../types/loom-ir.js";
+import type {
+  EntityPartIR,
+  EventIR,
+  ExprIR,
+  FieldIR,
+  PayloadIR,
+  WireField,
+} from "../types/loom-ir.js";
 import { responseWireFor } from "../util/response-wire.js";
 
 export type MaskPoint =
@@ -64,4 +73,23 @@ export function responseMaskedFields(
   payloads: readonly PayloadIR[],
 ): WireField[] {
   return responseWireFor(payloads, agg).filter((wf) => wf.maskUnless !== undefined);
+}
+
+/** One event's `mask unless` fields, as a payload carrying it is redacted. */
+export interface EventPayloadMask {
+  readonly event: string;
+  readonly fields: readonly { readonly name: string; readonly pred: ExprIR }[];
+}
+
+/** The masked fields of every event `ctx` declares, for a read that answers an
+ *  event's stored payload (a dead letter's `payload`): each such field is
+ *  null unless its predicate holds for the caller, exactly as the field would
+ *  be on any other wire.  Events with no masked field are absent. */
+export function eventPayloadMasks(ctx: { events: readonly EventIR[] }): EventPayloadMask[] {
+  return ctx.events.flatMap((e) => {
+    const fields = e.fields.flatMap((f) =>
+      f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : [],
+    );
+    return fields.length > 0 ? [{ event: e.name, fields }] : [];
+  });
 }

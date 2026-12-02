@@ -1,0 +1,28 @@
+[
+  {
+    "kind": "byte-identical",
+    "why": "design: is required, so each generator reads the declared design through requireDesign instead of defaulting a pack; corpus output is byte-identical (1185 cells; 610 of 613 frontend cells, the other three differ only in contracts/messages.en.json)",
+    "reviewUntil": "2027-01-01",
+    "files": {
+      "src/generator/angular/from-contract.ts": "7d25d574187aef7f9adb8309302be7b78bd1d7c2dbee4bb99d727d537ab3c207",
+      "src/generator/feliz/from-contract.ts": "008a3cd7adb3c2be52e277e64abf04d94e35548f82b3844bd720de04272cefe5",
+      "src/generator/svelte/from-contract.ts": "925bbda71ab93e94b0af77eace77aa05ee70283f1802f1932c5f0a7285cd2fbf",
+      "src/generator/vue/from-contract.ts": "ff3c97faeb5aecfbb7e8993b473729e858975d5dfd7eed3e4781b3bd69bcaeed"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable — the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
+    "reviewUntil": "2027-01-01",
+    "files": {
+      "src/generator/dotnet/emit/program.ts": "f29bab0829b7f244ac28f9de667e09436e18a32e677bbcc4c70e4b4a7a0e1375",
+      "src/generator/dotnet/index.ts": "4b46d873c104c9f60329e253d924c813d034b37c0636bb59a91924fad6db0153",
+      "src/generator/elixir/index.ts": "72159fe5710e11f7d45ad864d5c716f642998d95abeb752a040134b00112077e",
+      "src/generator/elixir/migrations-emit.ts": "3b8b86b0c6b6bbd9ef98926ca81621ed4e11db63a7a7cb08f61ee67aea7e2578",
+      "src/generator/elixir/shell/config.ts": "e8b1317de4912c7607d4ca292f1d23f7f46a590da5a96274ffa85613b532f368",
+      "src/generator/elixir/vanilla/index.ts": "e12c346f67b5a1861ab00f7dd4be02ad8024860f7405868e4881f9471aefc774",
+      "src/generator/python/index.ts": "243378f530757d2dba187f778868d30c63b56232d0365a12492b6275a3bada02",
+      "src/platform/java.ts": "999abb0f6fce9eb967e97c5a21e92f04ae97d382d45db82e96bba22ff9eb1afb"
+    }
+  }
+]

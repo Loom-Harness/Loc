@@ -24,11 +24,11 @@ const SRC = `
 system VoCrossContext {
   subdomain Commerce {
     context Directory {
-      valueobject Geo {
+      published valueobject Geo {
         lat: decimal
         lng: decimal
       }
-      valueobject Addr {
+      published valueobject Addr {
         line1: string
         geo: Geo
       }
@@ -52,6 +52,7 @@ system VoCrossContext {
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Directory, Billing]
     dataSources: [directoryState, billingState]
     serves: CommerceApi

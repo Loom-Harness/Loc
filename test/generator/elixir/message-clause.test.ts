@@ -35,7 +35,7 @@ system S {
   api CatApi from Sales
   storage db { type: postgres }
   resource st { for: Cat, kind: state, use: db }
-  deployable api { platform: elixir contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
+  deployable api { platform: elixir design: coreComponents contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
 }
 `;
 
@@ -95,7 +95,7 @@ system S {
   api CatApi from Sales
   storage db { type: postgres }
   resource st { for: Cat, kind: state, use: db }
-  deployable api { platform: elixir contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
+  deployable api { platform: elixir design: coreComponents contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
 }
 `;
 

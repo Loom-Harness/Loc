@@ -104,9 +104,11 @@ system InheritanceSystem {
   resource walletState  { for: Wallet, kind: state,    use: primary }
   resource walletEvents { for: Wallet, kind: eventLog, use: primary }
 
+  api WalletApi from Wallet
   deployable api {
     platform: node, contexts: [Wallet],
     dataSources: [walletState, walletEvents], port: 3000
+    serves: WalletApi
   }
-  deployable webApp { platform: web, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 }

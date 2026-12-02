@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // The five domain (logic-running, persistence-owning) backends.  `elixir` has a
 // single foundation — vanilla (plain Phoenix+Ecto) — which emits every feature
@@ -64,7 +65,7 @@ system Crit {
   api OrdersApi from Sales
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
 }`;
 
 // The same capability filter on a `shape: document` aggregate.  This is the
@@ -110,7 +111,7 @@ system OrderingSystem {
   api OrderingApi from Ordering
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
-  deployable d { platform: ${platform}, contexts: [Ordering], dataSources: [orderingState], serves: OrderingApi, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [orderingState], serves: OrderingApi, port: 4000 }
 }`;
 
 const auditedDdd = (platform: string): string => `
@@ -126,7 +127,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [Ordering], dataSources: [ordersState], port: 4000 }
+  api CoreApi from Core
+  deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
 }`;
 
 const eventSourcingDdd = (platform: string): string => `
@@ -145,7 +147,8 @@ system Ledger {
   }
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
-  deployable d { platform: ${platform}, contexts: [Accounts], dataSources: [accountsLog], port: 4000 }
+  api CoreApi from Core
+  deployable d { platform: ${platformSource(platform)}, contexts: [Accounts], dataSources: [accountsLog], port: 4000, serves: CoreApi }
 }`;
 
 const tphDdd = (platform: string): string => `
@@ -162,7 +165,7 @@ system TPH {
   api A from D
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
-  deployable d { platform: ${platform}, contexts: [Fleet], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Fleet], dataSources: [st], serves: A, port: 4000 }
 }`;
 
 // A `queryHandler H(...): <Agg> paged` — the explicit-handler PAGED branch.
@@ -186,7 +189,7 @@ system PQH {
   api A from Sales { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
 }`;
 
 // Query-time projection — the always-current read
@@ -210,7 +213,7 @@ system QTP {
   api A from Sales
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
 }`;
 
 // Whole-table aggregation in a query-time `select` — the SINGLETON read model.  The point of the shape is that the aggregation
@@ -232,7 +235,7 @@ system WTA {
   api A from Sales
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
 }`;
 
 // GROUPED projection — one row per distinct
@@ -256,7 +259,7 @@ system GBP {
   api A from Sales
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
 }`;
 
 // A query-time projection sourced `from <Workflow>` reads the workflow's persisted saga-state rows, not an aggregate
@@ -286,7 +289,7 @@ system WSP {
   api A from D
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
-  deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 }`;
 
 // A query-time projection sourced `from <OtherProjection>` reads the SOURCE projection's persisted `<Proj>Row`
@@ -314,7 +317,7 @@ system PSP {
   api A from D
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
-  deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 }`;
 
 // `mask unless <expr>` field read-redaction.  This is
@@ -339,7 +342,7 @@ system Masked {
   api A from People
   storage pg { type: postgres }
   resource s { for: Staff, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Staff], dataSources: [s], serves: A, port: 4000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Staff], dataSources: [s], serves: A, port: 4000, auth: required }
 }`;
 
 // Audited LIFECYCLE actions (`audited create` / `destroy`) — a SEPARATE emit
@@ -360,7 +363,8 @@ system ShopLc {
   }
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [Ordering], dataSources: [ordersState], port: 4000 }
+  api CoreApi from Core
+  deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
 }`;
 
 // Event-sourced WORKFLOW (`workflow X eventSourced`) — the saga analogue of a
@@ -385,7 +389,7 @@ system ESWF {
   api A from D
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
-  deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 }`;
 
 // Generic carriers (`paged` / `envelope`).  Note this is a DIFFERENT emit path
@@ -403,7 +407,7 @@ system GC {
   api A from Sales
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Shop], dataSources: [shopState], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: A, port: 4000 }
 }`;
 
 // `when` canCommand gate — the predicate evaluated
@@ -424,7 +428,7 @@ system WG {
   api A from Sales
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
 }`;
 
 // Union operation RETURN — `operation f(): T or E` and the RFC-7807
@@ -445,7 +449,7 @@ system UR {
   api A from D
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: ${platform}, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }
 }`;
 
 // `ignoring <Cap>` filter bypass.  The emitted proof
@@ -492,7 +496,7 @@ system BypassShop {
   api CatalogApi from Sales
   storage primary { type: postgres }
   resource catState { for: Catalog, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [Catalog], dataSources: [catState], serves: CatalogApi, port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Catalog], dataSources: [catState], serves: CatalogApi, port: 4000 }
 }`;
 
 // ---------------------------------------------------------------------------

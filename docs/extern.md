@@ -385,7 +385,7 @@ concern, not a domain hook: it belongs in an
 [`extern commandHandler` / `extern queryHandler`](#extern-application-layer-handlers-commandhandler--queryhandler)
 (below), which orchestrates from the application layer and can inject the port
 it needs.  Re-home such an op by deleting it from the aggregate and declaring a
-bodyless `extern commandHandler` routed from your `api`.
+`commandHandler SyncFromVcs(…) extern;` routed from your `api`.
 
 ## Calling an extern from a workflow
 
@@ -415,11 +415,11 @@ straight to the aggregate method (`order.deduct(amount)`).
 
 The `extern` operations above are the aggregate-*member* escape hatch (business
 logic inside one aggregate's lifecycle). The **application-layer** twin is a
-bodyless `extern commandHandler` / `extern queryHandler` — the "case-2" home:
+`commandHandler … extern` / `queryHandler … extern` — the "case-2" home:
 **one external-service call around one aggregate**, at the application layer,
-routed straight from an `api`. Like an extern operation it has no DSL body; Loom
-scaffolds a **user-owned impl file once** and the generated dispatch calls it,
-preserving your implementation across regenerations.
+routed straight from an `api`. Like an extern operation its DSL body holds only
+gates; Loom scaffolds a **user-owned impl file once** and the generated
+dispatch calls it, preserving your implementation across regenerations.
 
 ```ddd
 subdomain Sales {
@@ -427,9 +427,10 @@ subdomain Sales {
     aggregate Order { code: string }
     repository Orders for Order { }
 
-    // Bodyless (`;`) — the signature is the contract; the impl is yours.
-    extern commandHandler PlaceOrder(code: string): Order id;
-    extern queryHandler   GetQuote(sku: string): string;   // external read-projection
+    // The signature is the contract; the impl is yours.  The body, when
+    // there is one, holds only the `requires` gates checked before it runs.
+    commandHandler PlaceOrder(code: string): Order id extern { requires code != "" }
+    queryHandler   GetQuote(sku: string): string extern;   // external read-projection
   }
 }
 
@@ -439,10 +440,41 @@ api SalesApi from Sales {
 }
 ```
 
-A non-extern handler still requires a `{ … }` body; an `extern` one must be
-bodyless. The validator pins the pairing: `loom.extern-handler-has-body`
-(an `extern` handler with a body) and `loom.handler-missing-body` (a non-extern
-handler written `;`).
+A non-extern handler still requires a `{ … }` body. An `extern` one is either
+bodyless (`;`) or carries a **gates-only** body: `requires` statements, checked
+in order against the caller before the hand-written impl runs, and answered 403
+when one refuses — the same gate a bodied handler leads with. Under
+`enforcement: denyByDefault` a routed `extern` handler declares its gate this
+way. Any other statement belongs in the impl file
+(`loom.extern-handler-has-body`); a non-extern handler written `;` is
+`loom.handler-missing-body`. The gate renders on node; a frozen backend refuses
+it (`loom.target-frozen-unsupported`).
+
+An `extern` handler may declare an expected failure, `T or E`, like a bodied
+one. The impl returns one variant, tagged by its `type`; an `error` variant
+keeps nothing — the unit of work rolls back and no `ctx.emit` event is
+dispatched — and is answered at its mapped status (`httpStatus E -> <code>`)
+as problem+json, exactly as a bodied handler's error arm:
+
+```ddd
+error OutOfStock { sku: string }
+commandHandler Reserve(sku: string): Order id or OutOfStock extern;
+```
+
+```ts
+export async function reserveImpl(
+  request: { sku: string },
+  ctx: ReserveCtx,
+): Promise<{ type: "OrderId"; value: Ids.OrderId } | { type: "OutOfStock"; sku: string }> {
+  const order = Order.create({ customerId: request.sku, status: "reserved" });
+  await ctx.repositories.orders.save(order);
+  if (!(await inStock(request.sku))) return { type: "OutOfStock", sku: request.sku }; // rolled back
+  return { type: "OrderId", value: order.id };
+}
+```
+
+A declared error on a hand-written handler renders on node; a frozen backend
+refuses it (`loom.target-frozen-unsupported`).
 
 Each backend expresses the same intent idiomatically — the generated dispatch
 wires the route + DTO exactly as a normal handler but calls a hatch file —

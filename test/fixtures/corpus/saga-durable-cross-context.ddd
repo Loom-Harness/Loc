@@ -14,7 +14,7 @@ system SagaDurableCrossContext {
         }
       }
       repository Products for Product { }
-      event ProductLogged { product: Product id, at: datetime }
+      published event ProductLogged { product: Product id, at: datetime }
       channel History {
         carries: ProductLogged
         delivery: queue
@@ -45,6 +45,7 @@ system SagaDurableCrossContext {
     }
   }
   api CatalogApi from Catalog
+  api AdminApi from Admin
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   resource adminState { for: AdminFeed, kind: state, use: pg }
@@ -52,7 +53,7 @@ system SagaDurableCrossContext {
     platform: __PLATFORM__
     contexts: [Catalog, AdminFeed]
     dataSources: [catalogState, adminState]
-    serves: CatalogApi
+    serves: CatalogApi, AdminApi
     port: 4000
   }
 

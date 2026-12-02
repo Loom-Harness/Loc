@@ -60,7 +60,8 @@ const COLLIDING_SRC = `system Probe {
   }
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
-  deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000 }
+  api OpsApi from Ops
+  deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000, serves: OpsApi }
 }`;
 
 // The same model with the workflow renamed so no two owners mint one name —
@@ -205,6 +206,7 @@ describe("phoenix request-component modules (F-026)", () => {
   resource workState { for: Work, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Work]
     dataSources: [workState]
     serves: WorkApi
@@ -284,7 +286,8 @@ describe("phoenix create request is an owner too (F-026)", () => {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: elixir, contexts: [C], dataSources: [r], port: 4000 }
+  api SApi from S
+  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [r], port: 4000, serves: SApi }
 }`;
 
   it("splits the create schema from a workflow named create<Agg>", async () => {
@@ -338,7 +341,8 @@ describe("the create request is an owner too (F-026)", () => {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+  api SApi from S
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: SApi }
 }`;
 
   it("qualifies Create<Agg>Request against a workflow named create<Agg>", async () => {
@@ -460,8 +464,8 @@ describe("resolveRequestComponentNames", () => {
 // published name, so two colliding records cannot share one required set.
 describe("java request components (F-026)", () => {
   const JAVA_COLLIDES = COLLIDING_SRC.replace(
-    "deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000 }",
-    "deployable api { platform: java, contexts: [Work], dataSources: [r], port: 8080 }",
+    "deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000, serves: OpsApi }",
+    "deployable api { platform: java, contexts: [Work], dataSources: [r], port: 8080, serves: OpsApi }",
   );
   const JAVA_CLEAN = JAVA_COLLIDES.replaceAll("scheduleWorkOrder", "bookWorkOrder");
 

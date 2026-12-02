@@ -54,20 +54,13 @@ export function lowerDeployable(d: Deployable): DeployableIR {
     boundUi?.framework ??
     firstHostedUi?.framework ??
     (uiName ? facts.defaultUiFramework : undefined);
-  // The design pack defaults from what actually RENDERS — the ui's framework,
-  // not the host platform: a `web` host of a `framework: svelte` ui defaults
-  // to the svelte pack, and a Phoenix host embedding a react ui needs a tsx
-  // pack.  A
-  // framework with no static-bundle pack of its own takes the platform's
-  // fallback.  A platform with no fallback carries no design, and a backend
-  // that embeds a ui only when bound carries one only then.
+  // `design:` is carried as written: a deployable that renders a ui states its
+  // pack (`loom.design-required`), and a platform that renders none carries
+  // none.  A backend that embeds a ui only when bound carries one only then.
   const design =
-    facts.defaultDesignPack === undefined || (facts.rendersUiOnlyWhenBound && !uiName)
+    !facts.carriesDesign || (facts.rendersUiOnlyWhenBound && !uiName)
       ? undefined
-      : qualifyDesign(
-          d.design,
-          frameworkFacts(uiFramework)?.staticBundlePack ?? facts.defaultDesignPack,
-        );
+      : qualifyDesign(d.design);
   // Explicit api composition.
   const serves = (d.serves ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
   const uiBindings = (d.uiCompose?.bindings ?? []).map(

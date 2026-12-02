@@ -10,6 +10,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { uiCapability } from "../../src/util/target-capabilities.js";
 import { parseString, parseValid } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const sys = (body: string, framework = "react"): string => `
 system W {
@@ -28,7 +29,7 @@ system W {
     page Dash { route: "/dash"  title: "Dashboard"  body: ${body} }
   }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
-  deployable web { platform: web, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  deployable web { platform: web${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }
 }
 `;
 

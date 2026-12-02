@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // Carries a WORKFLOW deliberately: it reaches each backend's PER-ROUTE
 // sanitized arm (the `respond/2` dispatcher on elixir, the per-router ladders
@@ -56,7 +57,7 @@ system Faults {
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Ops]
     dataSources: [opsState]
     serves: OpsApi
@@ -154,7 +155,7 @@ system Ext {
         state: string
       }
       repository Invoices for Invoice { }
-      extern commandHandler Settle(invoiceId: string): Invoice id;
+      commandHandler Settle(invoiceId: string): Invoice id extern;
     }
   }
   api OpsApi from Ops {
@@ -172,7 +173,9 @@ system Ext {
 }
 `;
     for (const p of PLATFORMS) {
-      const out = [...(await generateSystemFiles(src.replace("__P__", p))).values()].join("\n");
+      const out = [
+        ...(await generateSystemFiles(src.replace("__P__", platformSource(p)))).values(),
+      ].join("\n");
       // Whether the backend WRAPS the extern throw is a per-backend choice and
       // not what this pins. What it pins is that if a wrapper exists, its
       // message never becomes the body.
@@ -232,7 +235,7 @@ system Faults {
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Ops]
     dataSources: [opsState]
     serves: OpsApi

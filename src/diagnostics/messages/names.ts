@@ -1,5 +1,6 @@
 // The `names` family of the diagnostic-message catalog: the `loom.reserved-*`
-// codes — a name a declaration may not take, or a clause no backend emits.
+// codes — a name a declaration may not take, or a clause no backend emits —
+// and the `loom.builtin-*` codes, what Loom code may not do with a built-in.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -9,9 +10,22 @@
 import type { MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["reserved"] as const;
+export const segments = ["reserved", "builtin"] as const;
 
 export const messages = {
+  // ----------------------------------------------------------------------
+  // src/language/validators/builtin-aggregates.ts
+  // ----------------------------------------------------------------------
+  "loom.builtin-readonly": (p: { name: unknown; call: unknown }) =>
+    `'${p.call}' writes '${p.name}', a built-in aggregate: its rows are written by the ` +
+    `runtime, never by Loom code.  Call one of its operations instead (see the stdlib ` +
+    `reference, "Built-in aggregates").`,
+  "loom.builtin-position": (p: { name: unknown; position: unknown }) =>
+    `'${p.name} id' cannot stand in ${p.position}: '${p.name}' is a built-in aggregate, the ` +
+    `runtime's own rows, and a domain row, event, value object or domain signature never ` +
+    `points at one.  Name it in a command, query or response record, or a handler, ` +
+    `workflow-create, page or component parameter.`,
+
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------

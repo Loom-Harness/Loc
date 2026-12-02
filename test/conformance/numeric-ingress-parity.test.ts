@@ -78,6 +78,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
 system Ing {
@@ -103,7 +104,7 @@ system Ing {
   api A with scaffoldGetApi(of: PricedFrom) from D
   storage db { type: postgres }
   resource st { for: Shop, kind: state, use: db }
-  deployable api1 { platform: ${platform} contexts: [Shop] dataSources: [st] serves: A port: 8080 }
+  deployable api1 { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: A port: 8080 }
 }
 `;
 

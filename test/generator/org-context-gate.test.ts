@@ -27,6 +27,7 @@ import { describe, expect, it } from "vitest";
 import { LogEvents } from "../../src/generator/_obs/log-events.js";
 import { ORG_CONTEXT_HEADER } from "../../src/util/principal.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (name: string): string =>
@@ -99,7 +100,9 @@ describe("organizationContext switch gate — emitted on every backend", () => {
   for (const b of BACKENDS) {
     describe(b.platform, () => {
       it("the auth layer reads the header and admits only the home org, refusing with a logged 403", async () => {
-        const files = await generateSystemFiles(ORG_CONTEXT.replace("__PLATFORM__", b.platform));
+        const files = await generateSystemFiles(
+          ORG_CONTEXT.replace("__PLATFORM__", platformSource(b.platform)),
+        );
         const gate = pick(files, b.gateFile);
         expect(gate).toContain(`"${ORG_CONTEXT_HEADER}"`);
         expect(gate).toContain(b.equality);
@@ -115,12 +118,16 @@ describe("organizationContext switch gate — emitted on every backend", () => {
       });
 
       it("the tenant stamp reads the operating org", async () => {
-        const files = await generateSystemFiles(ORG_CONTEXT.replace("__PLATFORM__", b.platform));
+        const files = await generateSystemFiles(
+          ORG_CONTEXT.replace("__PLATFORM__", platformSource(b.platform)),
+        );
         expect(pick(files, b.stampFile)).toContain(b.member);
       });
 
       it("a system without tenancy emits no gate", async () => {
-        const files = await generateSystemFiles(NO_TENANCY.replace("__PLATFORM__", b.platform));
+        const files = await generateSystemFiles(
+          NO_TENANCY.replace("__PLATFORM__", platformSource(b.platform)),
+        );
         for (const [p, content] of files) {
           expect(content.includes(ORG_CONTEXT_HEADER), `${p} mentions the header`).toBe(false);
           expect(content.includes(EVENT), `${p} logs the deny event`).toBe(false);

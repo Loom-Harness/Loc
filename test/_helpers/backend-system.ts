@@ -3,6 +3,8 @@
 // generation path the CLI has.  No toolchain imports: the e2e build gates use
 // these to write the fixture they hand to `bin/cli.js generate system`.
 
+import { platformSource } from "../fixtures/corpus/backends.js";
+
 export type BackendPlatform = "node" | "dotnet";
 
 /** The deployable a wrapped fixture emits into — `<out>/<deployable>/`. */
@@ -12,6 +14,41 @@ export interface WrappedSource {
 }
 
 const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** Index of the `}` closing the `{` at `open`, skipping strings and comments. */
+function closingBrace(source: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === '"') {
+      for (i++; i < source.length && source[i] !== '"'; i++) if (source[i] === "\\") i++;
+    } else if (ch === "/" && source[i + 1] === "/") {
+      while (i < source.length && source[i] !== "\n") i++;
+    } else if (ch === "/" && source[i + 1] === "*") {
+      i = source.indexOf("*/", i + 2);
+      if (i < 0) return -1;
+      i++;
+    } else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** `source` with each ROOT `context` wrapped in a subdomain of its own name, so
+ *  an api can cover it: the root contexts of a bare source belong to no named
+ *  subdomain an api could be derived from. */
+function wrapContextsInSubdomains(source: string, names: readonly string[]): string {
+  let out = source;
+  for (const name of names) {
+    const head = new RegExp(`^([ \\t]*)context\\s+${name}\\b`, "m").exec(out);
+    if (!head) continue;
+    const open = out.indexOf("{", head.index + head[0].length);
+    const close = open < 0 ? -1 : closingBrace(out, open);
+    if (close < 0) continue;
+    out = `${out.slice(0, head.index)}subdomain ${name} {\n${out.slice(head.index, close + 1)}\n}${out.slice(close + 1)}`;
+  }
+  return out;
+}
 
 /**
  * Append a `system` hosting every ROOT-level `context` of `source` on one
@@ -42,20 +79,24 @@ export function withBackendSystem(source: string, platform: BackendPlatform): Wr
     ...(eventLog ? [`${lowerFirst(c)}Log`] : []),
   ]);
   const deployable = lowerFirst(names[0]!);
+  // The deployable serves one api per context's subdomain: hosting a context
+  // mounts nothing of it by itself.
   const system = [
     "",
     `system ${names[0]}System {`,
     "  storage db { type: postgres }",
     ...resources,
+    ...names.map((c) => `  api ${c}Api from ${c}`),
     `  deployable ${deployable} {`,
     `    platform: ${platform}`,
     `    contexts: [${names.join(", ")}]`,
     `    dataSources: [${dataSources.join(", ")}]`,
+    `    serves: ${names.map((c) => `${c}Api`).join(", ")}`,
     "  }",
     "}",
     "",
   ].join("\n");
-  return { source: source + system, deployable };
+  return { source: wrapContextsInSubdomains(source, names) + system, deployable };
 }
 
 /**
@@ -106,11 +147,15 @@ export function onBackend(
   deployable: string,
   platform: AnyBackendPlatform,
 ): string {
-  const head = new RegExp(`(\\bdeployable\\s+${deployable}\\s*\\{[^}]*?\\bplatform:\\s*)(\\w+)`);
+  // A Phoenix deployable renders pages, so it names its design pack; the
+  // clause goes with the platform and leaves with it.
+  const head = new RegExp(
+    `(\\bdeployable\\s+${deployable}\\s*\\{[^}]*?\\bplatform:\\s*)(\\w+)(\\s+design:\\s*\\w+)?`,
+  );
   if (!head.test(source)) {
     throw new Error(`onBackend: no \`deployable ${deployable} { platform: … }\` in the source`);
   }
-  return source.replace(head, `$1${platform}`);
+  return source.replace(head, `$1${platformSource(platform)}`);
 }
 
 /** Rename deployable `from` to `to` in every position that names a deployable:

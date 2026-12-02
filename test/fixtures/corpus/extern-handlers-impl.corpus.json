@@ -1,55 +1,52 @@
 {
   "//": "node only: the hand-written implementation lives under hatches/extern-handlers-impl/node/; the other backends keep the stub's 501 contract in extern-handlers.",
-  "title": "extern commandHandler / queryHandler \u2014 a filled-in hand-written body, booted",
+  "title": "extern commandHandler / queryHandler — a filled-in hand-written body, booted",
   "backends": [
     "node"
   ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`gate:requires@extern`)",
+  "authzGate": {
+    "//": "Each gate reads the call's own argument; the e2e drives the refused 403 and the admitted call.",
+    "explicitHandler GET /api/quotes/{sku}": "requestDataGate",
+    "explicitHandler POST /api/orders": "requestDataGate",
+    "operation POST /api/orders/{id}/ship": "requestDataGate"
+  },
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "//": "The hand-written implementation ships for node only (hatches/extern-handlers-impl/node/); a frozen backend boots the scaffold stub, which answers 501 problem.not-implemented.",
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
         "issue": "#6842",
-        "expect": "fail",
-        "tests": {
-          "a hand-written extern handler commits its writes": "GET [^ ]*/api/quotes/SKU-1 \u2192 501"
-        },
-        "reason": "frozen target: the corpus ships no hand-written implementation for it, so the stub's 501 contract (extern-handlers) is what it serves"
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
       },
       "dapper": {
-        "//": "The hand-written implementation ships for node only (hatches/extern-handlers-impl/node/); a frozen backend boots the scaffold stub, which answers 501 problem.not-implemented.",
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
         "issue": "#6842",
-        "expect": "fail",
-        "tests": {
-          "a hand-written extern handler commits its writes": "GET [^ ]*/api/quotes/SKU-1 \u2192 501"
-        },
-        "reason": "frozen target: the corpus ships no hand-written implementation for it, so the stub's 501 contract (extern-handlers) is what it serves"
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
       },
       "java": {
-        "//": "The hand-written implementation ships for node only (hatches/extern-handlers-impl/node/); a frozen backend boots the scaffold stub, which answers 501 problem.not-implemented.",
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
         "issue": "#6842",
-        "expect": "fail",
-        "tests": {
-          "a hand-written extern handler commits its writes": "GET [^ ]*/api/quotes/SKU-1 \u2192 501"
-        },
-        "reason": "frozen target: the corpus ships no hand-written implementation for it, so the stub's 501 contract (extern-handlers) is what it serves"
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
       },
       "python": {
-        "//": "The hand-written implementation ships for node only (hatches/extern-handlers-impl/node/); a frozen backend boots the scaffold stub, which answers 501 problem.not-implemented.",
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
         "issue": "#6842",
-        "expect": "fail",
-        "tests": {
-          "a hand-written extern handler commits its writes": "GET [^ ]*/api/quotes/SKU-1 \u2192 501"
-        },
-        "reason": "frozen target: the corpus ships no hand-written implementation for it, so the stub's 501 contract (extern-handlers) is what it serves"
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
       },
       "elixir": {
-        "//": "The hand-written implementation ships for node only (hatches/extern-handlers-impl/node/); a frozen backend boots the scaffold stub, which answers 501 problem.not-implemented.",
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
         "issue": "#6842",
-        "expect": "fail",
-        "tests": {
-          "a hand-written extern handler commits its writes": "GET [^ ]*/api/quotes/SKU-1 \u2192 501"
-        },
-        "reason": "frozen target: the corpus ships no hand-written implementation for it, so the stub's 501 contract (extern-handlers) is what it serves"
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
       }
     }
   }

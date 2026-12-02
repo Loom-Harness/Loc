@@ -51,7 +51,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api }${design} port: 3000 }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp { Sales: api }${design} port: 3000 }
 }
 `;
 

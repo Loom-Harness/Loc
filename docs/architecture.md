@@ -282,8 +282,15 @@ deployable salesApi {
 ```
 
 The `serves:` field lists api contracts implemented by this
-backend.  The `contexts:` field names which bounded contexts this
-deployable hosts.  The `dataSources:` field lists the
+backend, and a deployable mounts an api's routes **only** if it serves
+that api.  The `contexts:` field names which bounded contexts this
+deployable hosts: hosting a context gives the deployable its domain code
+and persistence, and puts nothing of it on the wire.  The derived
+`/api/<plural>` surface of a hosted context is mounted only when a served
+api covers the context's subdomain (`api X from S`, or an api whose routes
+dispatch into `S`); a hosted context no served api covers mounts no route
+of that surface.  Every route of an api is tagged with the api's name in the
+OpenAPI document, and declares exactly the statuses its handler can answer.  The `dataSources:` field lists the
 system-scope `resource` decls that route those contexts'
 persistence — see "Resource bindings" above.
 
@@ -314,6 +321,7 @@ deployable monolithApi {
 ```ddd
 deployable webApp {
   platform: web
+  design: mantine
   targets: salesApi               // the backend this frontend talks to
   ui: WebApp {                    // bind UI params to the backend
     Sales: salesApi               //   `Sales` ← salesApi (which serves SalesApi)
@@ -374,6 +382,7 @@ without a peer `targets:` link.
 ```ddd
 deployable phoenixApp {
   platform: elixir
+  design: coreComponents
   contexts: [Orders]
   dataSources: [ordersState]
   serves:   SalesApi
@@ -389,8 +398,8 @@ Validator obligations specific to fullstack platforms:
   `platform: elixir` with `framework: react` is rejected.
 - `ui:` may be sugar (`ui: SalesAdmin`) or compose-block, same
   semantics as for frontend deployables.
-- `design:` defaults to `coreComponents` (the baseline built-in HEEx pack);
-  custom packs that declare `format: "heex"` are admissible.
+- `design:` is required (`loom.design-required`); `coreComponents` is the
+  baseline built-in HEEx pack, and custom packs that declare `format: "heex"` are admissible.
 
 The platform contract knob `mountsUi: boolean` on `PlatformSurface`
 (src/platform/surface.ts) decides UI-mount admissibility — adding a
@@ -433,6 +442,7 @@ system Acme {
 
   deployable webApp {
     platform: web
+    design: mantine
     targets: salesApi
     ui: WebApp { Sales: salesApi }
     port: 3001

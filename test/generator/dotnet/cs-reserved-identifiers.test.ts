@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (persistence: string) => `
   system S {
@@ -39,7 +40,7 @@ const SRC = (persistence: string) => `
     api CApi with scaffoldGetApi(of: ByCase) from D { }
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable d { platform: ${persistence}  contexts: [C]  dataSources: [cState]  serves: CApi  port: 3000 }
+    deployable d { platform: ${platformSource(persistence)}  contexts: [C]  dataSources: [cState]  serves: CApi  port: 3000 }
   }
 `;
 

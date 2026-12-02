@@ -26,6 +26,7 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 function system(body: string, platform = "elixir", contextExtras = ""): string {
   return `
@@ -44,7 +45,7 @@ system E {
   storage pg { type: postgres }
   resource ecState { for: Ec, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Ec]
     dataSources: [ecState]
     serves: EcApi

@@ -28,6 +28,7 @@ import {
 } from "../../src/generator/_channels/auth.js";
 import { brokerTopology } from "../../src/util/channels.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const fixture = (storageType: string, channel: string): string => `
 system Acme {
@@ -43,7 +44,7 @@ system Acme {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle {
         ${channel}
       }
@@ -308,10 +309,10 @@ describe("broker auth — kafka (SASL/PLAIN)", () => {
     const on = (platform: string): string =>
       KAFKA.replace(
         "platform: node contexts: [Orders]",
-        `platform: ${platform} contexts: [Orders]`,
+        `platform: ${platformSource(platform)} contexts: [Orders]`,
       ).replace(
         "platform: node contexts: [Shipping]",
-        `platform: ${platform} contexts: [Shipping]`,
+        `platform: ${platformSource(platform)} contexts: [Shipping]`,
       );
     const find = (files: Map<string, string>, dep: string, suffix: string): string => {
       for (const [path, content] of files) {

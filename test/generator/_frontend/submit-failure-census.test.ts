@@ -128,10 +128,7 @@ describe("submit failure census", () => {
     "%s answers a failed submit inside the form only",
     async (_name, c) => {
       const spec = FRAMEWORKS[c.framework]!;
-      const source = applyFrontend(FIXTURE, c.framework).replace(
-        "    ui: WebApp\n",
-        `    ui: WebApp\n    design: ${c.pack}\n`,
-      );
+      const source = applyFrontend(FIXTURE, c.framework, c.pack || undefined);
       const files = await generateSystemFiles(source);
 
       // 1. The runtime carries the rule's table.

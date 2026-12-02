@@ -48,6 +48,7 @@ system Archive {
   resource files       { for: Orders, kind: objectStore, use: objects }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState, files]
     serves: OrdersApi
@@ -122,6 +123,7 @@ describe("vanilla — workflow body lowering (resource-call)", () => {
         resource trackerState { for: Tracker, kind: state, use: primary }
         deployable api {
           platform: elixir
+          design: coreComponents
           contexts: [Tracker]
           dataSources: [trackerState]
           serves: TrackerApi

@@ -24,6 +24,7 @@ import {
 import { canonicalSnapshot, memorySnapshotStore } from "../../src/system/snapshot.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // migrations-builder — schemaFromModule + diffSchema + buildMigrations.
@@ -3640,7 +3641,7 @@ describe("buildMigrations — consumer inbox for a durable channel declared in a
   // context.  The saga table carries no dedupe column.
   const SRC = readFileSync("test/fixtures/corpus/saga-durable-cross-context.ddd", "utf8").replace(
     "__PLATFORM__",
-    "node",
+    platformSource("node"),
   );
 
   it("creates the inbox in the host's chain, and no last_event_id on its saga table", async () => {

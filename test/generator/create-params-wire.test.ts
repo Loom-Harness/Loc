@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = readFileSync(
   join(__dirname, "..", "fixtures", "corpus", "create-contract.ddd"),
@@ -20,7 +21,7 @@ const FIXTURE = readFileSync(
 const NOT_PARAMS = ["status", "notes", "room", "priority", "urgent", "tags"];
 
 const withPlatform = (p: string, ui = false) => {
-  const src = FIXTURE.replace("__PLATFORM__", p);
+  const src = FIXTURE.replace("__PLATFORM__", platformSource(p));
   if (!ui) return src;
   return src
     .replace(
@@ -29,7 +30,7 @@ const withPlatform = (p: string, ui = false) => {
     )
     .replace(
       /\n}\s*$/,
-      "\n  deployable web { platform: web, targets: d, ui: Front, port: 3001 }\n}\n",
+      "\n  deployable web { platform: web design: mantine, targets: d, ui: Front, port: 3001 }\n}\n",
     );
 };
 

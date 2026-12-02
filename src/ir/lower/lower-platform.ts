@@ -7,25 +7,23 @@
 // -------------------------------------------------------------------------
 
 import { parseBuiltinPlatformRef } from "../../platform/metadata.js";
-import { type BuiltinPackFamily, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
+import { parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import type { Platform } from "../types/loom-ir.js";
 
-/** Fold a bareword built-in family or pinned `family@version`
- *  reference (or `undefined`) into the fully-qualified form the rest
- *  of the toolchain stores.  Lowering resolves the toolchain default
- *  for bareword built-ins so that
- *  every downstream consumer (generator dispatch, build matrix,
- *  snapshot tests) sees an unambiguous `family@version` string and
- *  doesn't need its own copy of the resolution logic.  Custom paths
- *  pass through verbatim; nothing to qualify there. */
-export function qualifyDesign(raw: string | undefined, fallback: BuiltinPackFamily): string {
-  const value = raw ?? fallback;
-  const parsed = parseBuiltinDesignRef(value);
-  // Built-in family: return the parsed `family@version` (handles both
-  // bareword input -> latest-version-resolved, and pinned input -> as-is).
-  // Anything else (custom path, unknown family) flows through verbatim;
-  // the loader's reference-dir resolution handles the rest.
-  return parsed ? parsed.qualified : value;
+/** Fold a bareword built-in family or pinned `family@version` reference into
+ *  the fully-qualified form the rest of the toolchain stores, so every
+ *  downstream consumer (generator dispatch, build matrix, snapshot tests) sees
+ *  an unambiguous `family@version` string.  An absent `design:` stays absent:
+ *  no pack is ever chosen for the author (`loom.design-required` refuses the
+ *  source).  Custom paths pass through verbatim. */
+export function qualifyDesign(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const parsed = parseBuiltinDesignRef(raw);
+  // Built-in family: the parsed `family@version` (bareword input resolves to
+  // the latest version, pinned input stays as written).  Anything else
+  // (custom path, unknown family) flows through verbatim; the loader's
+  // reference-dir resolution handles the rest.
+  return parsed ? parsed.qualified : raw;
 }
 
 /** Split a `platform:` value into the family (the closed `Platform`

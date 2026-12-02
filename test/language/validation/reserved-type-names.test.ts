@@ -10,6 +10,7 @@ import {
 } from "../../../src/util/reserved-type-names.js";
 import { diagText } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const inContext = (members: string, platform = "node") => `
 system S {
@@ -19,7 +20,7 @@ system S {
 ${members}
   } }
   api A from Sub
-  deployable d { platform: ${platform} contexts: [C] serves: A port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] serves: A port: 4000 }
 }`;
 
 const reservedCodes = async (source: string): Promise<string[]> => {

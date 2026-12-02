@@ -12,6 +12,7 @@ import {
 } from "../../src/language/generated/ast.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // `audited` operation modifier — per-invocation audit records instrumented
@@ -58,7 +59,8 @@ ${extra}
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: ${platform}, ${targets || "contexts: [C], dataSources: [cState],"} port: 3000 }
+  api MApi from M
+  deployable api { platform: ${platformSource(platform)}, ${targets || "contexts: [C], dataSources: [cState],"} port: 3000, serves: MApi }
 }
 `;
 
@@ -142,7 +144,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
 
@@ -202,7 +205,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
     const { warnings } = await parseModel(src);
@@ -330,7 +334,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
 
@@ -347,12 +352,12 @@ describe("audited — workflow capture", () => {
     // The row is queued and written after the exit save, so its `after`
     // snapshot is the SAVED aggregate (the save advances its version), as the
     // per-operation route records it.
-    expect(wf).toContain("const __auditAfterSave: (() => Promise<void>)[] = [];");
-    const save = wf.indexOf("await carts.save(cart);");
-    const drain = wf.indexOf("for (const __audit of __auditAfterSave) await __audit();");
+    expect(wf).toContain("const __auditAfterSave: ((tx: typeof db) => Promise<void>)[] = [];");
+    const save = wf.indexOf("await new CartRepository(tx, __deferred).save(cart);");
+    const drain = wf.indexOf("for (const __audit of __auditAfterSave) await __audit(tx);");
     expect(save, "exit save").toBeGreaterThan(-1);
     expect(drain, "audit drain after the exit save").toBeGreaterThan(save);
-    expect(wf).toContain("await db.insert(schema.auditRecordsOf.C.Cart).values({");
+    expect(wf).toContain("await tx.insert(schema.auditRecordsOf.C.Cart).values({");
     expect(wf).toContain('action: "cancel",');
     expect(wf).toContain('targetType: "Cart",');
     expect(wf).toContain("targetId: (__auditAfter0 as { id: string }).id,");
@@ -405,7 +410,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
 

@@ -31,11 +31,14 @@ const SHOP = `system Shop {
   resource ordersState { for: Orders, kind: state, use: primarySql }
   resource pricesState { for: Prices, kind: state, use: primarySql }
   resource productsState { for: Products, kind: state, use: primarySql }
+  api SalesApi from Sales
+  api PricingApi from Pricing
+  api CatalogApi from Catalog
   ui WebApp with scaffold(subdomains: [Sales]) { }
-  deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], port: 8080 }
-  deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], port: 8081 }
-  deployable catalogWeb { platform: node, contexts: [Products], dataSources: [productsState], port: 3000 }
-  deployable webApp { platform: web, targets: api, ui: WebApp, port: 3001 }
+  deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
+  deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], serves: PricingApi, port: 8081 }
+  deployable catalogWeb { platform: node, contexts: [Products], dataSources: [productsState], serves: CatalogApi, port: 3000 }
+  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 }`;
 
 /** The generated tree as the build worker hands it over: path-sorted. */
@@ -119,10 +122,10 @@ describe("analyzeDeployables lists every frontend", () => {
   resource bt { for: Stock, kind: state, use: primary }
   deployable writer { platform: node, contexts: [Sales], dataSources: [st], port: 3000 }
   deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002 }
-  deployable shopWeb { platform: web, targets: reader, ui: ShopApp, port: 3003 }
-  deployable adminWeb { platform: web, targets: writer, ui: WebApp, port: 3001 }
-  deployable kiosk { platform: web, targets: reader, ui: KioskApp, port: 3004 }
-  deployable ops { platform: web, targets: writer, ui: OpsApp, port: 3005 }
+  deployable shopWeb { platform: web design: vuetify, targets: reader, ui: ShopApp, port: 3003 }
+  deployable adminWeb { platform: web design: mantine, targets: writer, ui: WebApp, port: 3001 }
+  deployable kiosk { platform: web design: shadcnSvelte, targets: reader, ui: KioskApp, port: 3004 }
+  deployable ops { platform: web design: angularMaterial, targets: writer, ui: OpsApp, port: 3005 }
 }`;
     const out = analyzeDeployables(await tree(source));
     expect(out.frontends).toEqual([
@@ -186,7 +189,7 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
   resource bt { for: Stock, kind: state, use: primary }
   deployable jvApi { platform: java, contexts: [Sales], dataSources: [st], port: 3000 }
   deployable pyApi { platform: python, contexts: [Stock], dataSources: [bt], port: 3002 }
-  deployable fzWeb { platform: feliz, targets: jvApi, ui: WebApp, port: 3001 }
+  deployable fzWeb { platform: feliz design: corporate, targets: jvApi, ui: WebApp, port: 3001 }
   deployable flWeb { platform: flutter, targets: pyApi, ui: BackApp, port: 3003 }
 }`;
     const out = analyzeDeployables(await tree(source));

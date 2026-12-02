@@ -35,6 +35,18 @@ export type PostFreezeConstruct =
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
   | "read:producerPolicy@projection"
+  /** A built-in aggregate (`DeadLetter`; `src/util/builtin-aggregates.ts`)
+   *  named anywhere in a context or a page: its reader and its operations'
+   *  runtime effects render on the live targets only. */
+  | "aggregate:builtin@context"
+  /** A `requires` gate on a hand-written (`extern`) command or query handler
+   *  (its gates-only body) or `extern` operation: the wrapper checks it before
+   *  the hand-written code runs (`handlerHatch(…).steps`, `src/ir/plan/handler-hatch.ts`). */
+  | "gate:requires@extern"
+  /** A hand-written (`extern`) command or query handler declaring a `T or E`
+   *  result: the wrapper rolls a declared error back and answers it at its
+   *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
+  | "result:declaredError@externHandler"
   /** One deployable writing the audit (or provenance) history of contexts in
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
@@ -45,6 +57,9 @@ export type PostFreezeConstruct =
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:asTenant@workflow",
   "read:producerPolicy@projection",
+  "aggregate:builtin@context",
+  "gate:requires@extern",
+  "result:declaredError@externHandler",
   "history:multiSchema@deployable",
 ];
 

@@ -42,7 +42,7 @@ system P {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { C: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { C: api } port: 3005 }
 }`;
 
 /** Generate `src/App.fs` for a feliz-hosted ui with these pages. */

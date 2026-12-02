@@ -2,6 +2,7 @@ import type { DesignPackInspector } from "../../util/design-pack-defects.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
+import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
 import {
   validateApiHttpStatuses,
   validateApplicationHandlers,
@@ -311,6 +312,7 @@ export function validateLoomModel(
     // the capability table (`src/util/target-capabilities.ts`).
     validateTargetCapabilities(sys, diags);
     validateFrozenTargets(sys, diags);
+    validateAnonymousRoutes(sys, diags);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
@@ -373,9 +375,7 @@ export function validateLoomModel(
       for (const ctx of mod.contexts) validateLoopGateImplication(ctx, diags);
     }
     // Advisories `loom.effect-in-transaction` / `loom.effect-in-query` (an
-    // outside effect inside a database transaction or a query handler) and
-    // `loom.workflow-partial-commit` (a non-transactional workflow that can
-    // commit part of its work).
+    // outside effect inside a database transaction or a query handler).
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateTransactionHints(ctx, diags);
     }

@@ -38,7 +38,7 @@ system Shop {
     page Other(default: string) { route: "/o/:default" body: Text { default } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: App { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: App { Shop: api } port: 3005 }
 }`;
 
 const appFs = async () => (await generateSystemFiles(SYS)).get("web/src/App.fs")!;

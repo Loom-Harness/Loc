@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { containsHatchTag } from "../../src/util/hatch.js";
 import { generateSystemResult } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -44,7 +45,7 @@ system S {
         operation confirm() extern { precondition status == "draft" }
       }
       repository Orders for Order { }
-      extern queryHandler GetQuote(sku: string): string;
+      queryHandler GetQuote(sku: string): string extern;
     }
   }
   api CApi from M {
@@ -53,7 +54,7 @@ system S {
   storage pg { type: postgres }
   resource ordersState { for: C, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [ordersState]
     serves: CApi
@@ -72,7 +73,7 @@ describe("a hatch path is never a generated path", () => {
     const without = await generateSystemResult(
       system(platform)
         .replace(/\s*operation confirm\(\) extern \{[^}]*\}/, "")
-        .replace(/\s*extern queryHandler GetQuote\([^)]*\): string;/, "")
+        .replace(/\s*queryHandler GetQuote\([^)]*\): string extern;/, "")
         .replace(/\s*route GET "\/quotes\/\{sku\}" -> C\.GetQuote/, ""),
     );
     expect(without.hatches.size).toBe(0);

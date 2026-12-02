@@ -73,10 +73,8 @@ import {
   renderJavaCacheStore,
 } from "./by-id-cache.js";
 import { JAVA_PAGED_QUERY_PARAMS } from "./common.js";
-import { EMPTY_COMMAND_BODY_PARAM } from "./empty-body-filter.js";
 import {
   type JavaRouteDoc,
-  javaContractPkg,
   javaRouteDocAnnotations,
   unionErrorExtensions,
   unionSuccessClass,
@@ -220,19 +218,12 @@ export function renderJavaController(
     extra: Partial<JavaRouteDoc> = {},
   ): string[] =>
     javaRouteDocAnnotations(ctx.basePkg, { success, errors: entry.errorStatuses, ...extra });
-  const reqName =
+  const _reqName =
     ctx.requestComponentName ??
     ((o: { aggregate: string; operation: string }) =>
       requestComponentNamerFor(
         ctx.boundedContext ? javaRequestComponentOwners([ctx.boundedContext]) : [],
       )({ kind: "operation", aggregate: o.aggregate, operation: o.operation }));
-  /** The named empty request a param-less operation publishes. */
-  const emptyRequestOf = (op: OperationIR): Partial<JavaRouteDoc> =>
-    op.params.length === 0
-      ? {
-          requestBodyClass: `${javaContractPkg(ctx.basePkg)}.${reqName({ kind: "operation", aggregate: agg.name, operation: op.name })}`,
-        }
-      : {};
 
   // Authorization gates on finds (default-deny) — a `requires <expr>` runs in
   // the controller action before delegating to the service, throwing
@@ -378,11 +369,11 @@ export function renderJavaController(
           ...doc(
             entry,
             { status: 200, schemaClass: `${dtoPkg}.${unionSuccessClass(split)}` },
-            { errorExtensions: unionErrorExtensions(split, dtoPkg), ...emptyRequestOf(op) },
+            { errorExtensions: unionErrorExtensions(split, dtoPkg) },
           ),
           hasParams
             ? `    public ResponseEntity<?> ${op.name}${agg.name}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
-            : `    public ResponseEntity<?> ${op.name}${agg.name}(@PathVariable ${idJava} id, ${EMPTY_COMMAND_BODY_PARAM}${ifMatchHeaderParam(op)}) {`,
+            : `    public ResponseEntity<?> ${op.name}${agg.name}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
           `        CatalogLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
           `        httpMetrics.recordDomainOperation("${agg.name}", "${op.name}");`,
           hasParams
@@ -410,10 +401,10 @@ export function renderJavaController(
         const wireRet = wireJavaType(op.returnType, "Response", true);
         return [
           opMapping,
-          ...doc(entry, { status: 200 }, emptyRequestOf(op)),
+          ...doc(entry, { status: 200 }),
           hasParams
             ? `    public ResponseEntity<${wireRet}> ${op.name}${agg.name}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
-            : `    public ResponseEntity<${wireRet}> ${op.name}${agg.name}(@PathVariable ${idJava} id, ${EMPTY_COMMAND_BODY_PARAM}${ifMatchHeaderParam(op)}) {`,
+            : `    public ResponseEntity<${wireRet}> ${op.name}${agg.name}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
           `        CatalogLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
           `        httpMetrics.recordDomainOperation("${agg.name}", "${op.name}");`,
           hasParams
@@ -427,11 +418,11 @@ export function renderJavaController(
       }
       return [
         opMapping,
-        ...doc(entry, { status: 204 }, emptyRequestOf(op)),
+        ...doc(entry, { status: 204 }),
         `    @ResponseStatus(HttpStatus.NO_CONTENT)`,
         hasParams
           ? `    public void ${op.name}${agg.name}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
-          : `    public void ${op.name}${agg.name}(@PathVariable ${idJava} id, ${EMPTY_COMMAND_BODY_PARAM}${ifMatchHeaderParam(op)}) {`,
+          : `    public void ${op.name}${agg.name}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
         `        CatalogLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
         `        httpMetrics.recordDomainOperation("${agg.name}", "${op.name}");`,
         hasParams

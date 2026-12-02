@@ -10,11 +10,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) =>
   readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8").replace(
     "__PLATFORM__",
-    platform,
+    platformSource(platform),
   );
 
 const all = async (platform: string): Promise<string> =>

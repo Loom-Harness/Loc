@@ -1,0 +1,213 @@
+// The built-in `DeadLetter` aggregate on node, checked on the generated code
+// against PGlite.
+//
+// `dead-letters.ddd` raises one durable event, `OrderPlaced`, heard by the
+// workflow `Fulfil`, which passes the order's `Gate` — and fails while the gate
+// is shut.  The relay under test is the generated `startOutboxRelay`, driven
+// with a short interval and the shipped five attempts, so a failing delivery
+// parks within the run.  Each check names the mechanism it rests on:
+//
+//   parks       the failing listener's row parks after five attempts
+//                                                        → the relay's policy
+//   read        the parked row lists and reads by id as a DeadLetter, with its
+//               event, destination, attempts and error  → the built-in reader
+//   masks       the payload's masked event field is null unless the caller
+//               passes its predicate                     → eventPayloadMasks
+//   handler     a queryHandler reads it through `DeadLetters.all()`
+//                                                        → the ambient repository
+//   read gate   a caller without `opsRead` gets 403      → `read DeadLetter requires`
+//   tenant      another tenant lists none and reads 404  → the tenant floor
+//   write gate  a caller without `opsRetry` gets 403 and the row stays parked
+//                                                        → `write DeadLetter requires`
+//   retry       once the gate opens, a permitted retry delivers it as its
+//               original origin, and it leaves the list  → the retry effect
+//   discard     a discarded row is gone and its listener never ran
+//                                                        → the discard effect
+//
+// Not a corpus `test e2e`: a park needs five failed attempts on the relay's
+// backoff, which outlasts the harness's per-request settle.
+//
+//   node dead-letters.mjs        (from test/behavioral, after `npm ci`)
+//
+// `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
+
+import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "..", "..");
+const J = JSON.stringify;
+
+function entrySource(deplDir) {
+  return `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import { PGlite } from "@electric-sql/pglite";
+import * as schema from ${J(join(deplDir, "db/schema.ts"))};
+import { bootApp } from ${J(join(deplDir, "boot.ts"))};
+import { createInProcessDispatcher, startOutboxRelay } from ${J(join(deplDir, "http/workflows.ts"))};
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const claims = (tenantId, permissions) =>
+  Buffer.from(JSON.stringify({ id: "u-" + tenantId, tenantId, permissions })).toString("base64");
+
+export async function run() {
+  const pglite = new PGlite();
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+  let stop = () => {};
+  try {
+    const db = drizzle(pglite, { schema });
+    ${applyMigrationsStmt(deplDir)}
+    // Boot as deployed (the dev-stub verifier, the tenancy registry), then
+    // swap boot's relay for one with a short interval.
+    const booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+    await booted.stop();
+    const app = booted.app;
+    const send = async (who, method, path, body) => {
+      const r = await app.fetch(new Request("http://x" + path, {
+        method,
+        headers: { "content-type": "application/json", "x-dev-claims": who },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+      const text = await r.text();
+      return { status: r.status, body: text ? JSON.parse(text) : null };
+    };
+    const ok = async (who, method, path, body) => {
+      const r = await send(who, method, path, body);
+      if (r.status >= 300) throw new Error(method + " " + path + " → " + r.status + " " + JSON.stringify(r.body));
+      return r.body;
+    };
+    const q = async (sql) => (await pglite.query(sql)).rows;
+    const until = async (pred, ms = 20000) => {
+      const end = Date.now() + ms;
+      for (;;) {
+        if (await pred()) return true;
+        if (Date.now() > end) return false;
+        await sleep(25);
+      }
+    };
+
+    const SHOP = "ops.shop", READ = "ops.opsRead", RETRY = "ops.opsRetry";
+    const clerk = claims("acme", [SHOP]);
+    const reader = claims("acme", [READ]);
+    const operator = claims("acme", [READ, RETRY]);
+    const stranger = claims("globex", [READ, RETRY]);
+
+    stop = startOutboxRelay(db, (h) => createInProcessDispatcher(h), { intervalMs: 5, maxAttempts: 5 });
+    const parkedCount = async () => (await q("select count(*)::int as n from _outbox where dead_at is not null"))[0].n;
+
+    // parks
+    const gate = (await ok(clerk, "POST", "/api/gates", { open: false, passed: 0 })).id;
+    const order = (await ok(clerk, "POST", "/api/orders", { gate })).id;
+    await ok(clerk, "POST", "/api/orders/" + order + "/place", {});
+    await until(async () => (await parkedCount()) === 1);
+    const raw = await q("select attempts, last_error from _outbox where dead_at is not null");
+    check("parks: the failing listener's row parks after five attempts", raw.length === 1 && raw[0].attempts === 5 && raw[0].last_error, raw);
+
+    // read
+    const list = await send(reader, "GET", "/api/dead_letters");
+    const letter = list.body?.items?.[0];
+    check("read: the parked row lists as a DeadLetter of its event, destination, attempts and error, its payload without the row's origin",
+      list.status === 200 && list.body.items.length === 1 && letter.type === "OrderPlaced" &&
+        letter.attempts === 5 && typeof letter.error === "string" && letter.destination === "Orders/create/Fulfil.OrderPlaced" &&
+        letter.payload?.order === order && !("__origin" in letter.payload) && typeof letter.deadAt === "string", list);
+    const byId = await send(reader, "GET", "/api/dead_letters/" + letter?.id);
+    check("read: the dead letter reads by id", byId.status === 200 && byId.body.id === letter?.id, byId);
+
+    // masks
+    const asOperator = await send(operator, "GET", "/api/dead_letters/" + letter?.id);
+    check("masks: an event field's mask unless redacts the payload for a caller it does not admit",
+      letter?.payload?.note === null && asOperator.body?.payload?.note === "confidential", { reader: letter?.payload, operator: asOperator.body?.payload });
+
+    // handler
+    const stuck = await send(reader, "GET", "/api/ops/stuck");
+    check("handler: a queryHandler reads it through DeadLetters.all()", stuck.status === 200 && stuck.body.items?.length === 1 && stuck.body.items[0].id === letter?.id, stuck);
+
+    // read gate
+    const noRead = await send(clerk, "GET", "/api/dead_letters");
+    const noReadById = await send(clerk, "GET", "/api/dead_letters/" + letter?.id);
+    check("read gate: a caller without opsRead gets 403 on the list and by id", noRead.status === 403 && noReadById.status === 403, { noRead, noReadById });
+
+    // tenant
+    const other = await send(stranger, "GET", "/api/dead_letters");
+    const otherById = await send(stranger, "GET", "/api/dead_letters/" + letter?.id);
+    const otherRetry = await send(stranger, "POST", "/api/dead_letters/" + letter?.id + "/retry", {});
+    check("tenant: another tenant lists none, and reads and retries 404", other.status === 200 && other.body.items.length === 0 && otherById.status === 404 && otherRetry.status === 404, { other, otherById, otherRetry });
+
+    // write gate
+    const noRetry = await send(reader, "POST", "/api/dead_letters/" + letter?.id + "/retry", {});
+    const noDiscard = await send(reader, "POST", "/api/dead_letters/" + letter?.id + "/discard", {});
+    await sleep(100);
+    check("write gate: a caller without opsRetry gets 403 and the row stays parked",
+      noRetry.status === 403 && noDiscard.status === 403 && (await parkedCount()) === 1, { noRetry, noDiscard });
+
+    // retry
+    await ok(clerk, "POST", "/api/gates/" + gate + "/update", { open: true });
+    const retried = await send(operator, "POST", "/api/dead_letters/" + letter?.id + "/retry", {});
+    await until(async () => (await ok(clerk, "GET", "/api/gates/" + gate)).passed === 1);
+    const after = await send(reader, "GET", "/api/dead_letters");
+    const delivered = await q("select dispatched_at, dead_at, attempts from _outbox where id = '" + letter?.id + "'");
+    check("retry: a permitted retry delivers it as its origin, and it leaves the list",
+      retried.status === 204 && (await ok(clerk, "GET", "/api/gates/" + gate)).passed === 1 &&
+        after.body.items.length === 0 && delivered[0]?.dispatched_at !== null && delivered[0]?.dead_at === null,
+      { retried, after, delivered });
+
+    // discard
+    const shut = (await ok(clerk, "POST", "/api/gates", { open: false, passed: 0 })).id;
+    const order2 = (await ok(clerk, "POST", "/api/orders", { gate: shut })).id;
+    await ok(clerk, "POST", "/api/orders/" + order2 + "/place", {});
+    await until(async () => (await parkedCount()) === 1);
+    const second = (await ok(reader, "GET", "/api/dead_letters")).items[0];
+    const discarded = await send(operator, "POST", "/api/dead_letters/" + second?.id + "/discard", {});
+    const gone = await send(reader, "GET", "/api/dead_letters/" + second?.id);
+    await sleep(100);
+    check("discard: a discarded row is gone and its listener never ran",
+      discarded.status === 204 && gone.status === 404 && (await q("select count(*)::int as n from _outbox where id = '" + second?.id + "'"))[0].n === 0 &&
+        (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 0,
+      { discarded, gone });
+  } catch (err) {
+    check("harness", false, err instanceof Error ? err.stack : String(err));
+  } finally {
+    stop();
+    await sleep(50);
+    await pglite.close();
+  }
+  return checks;
+}
+`;
+}
+
+/** Generate the model, bundle the entry, run the checks; returns the checks. */
+export async function runDeadLetterChecks() {
+  const genDir = mkdtempSync(join(tmpdir(), "loom-dead-letters-"));
+  const workDir = join(HERE, ".work", "dead-letters");
+  mkdirSync(workDir, { recursive: true });
+  try {
+    const src = join(HERE, "dead-letters.ddd");
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    const deplDir = join(genDir, "d");
+    const entry = join(workDir, "entry.mts");
+    const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
+    writeFileSync(entry, entrySource(deplDir));
+    await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
+    process.env.LOG_LEVEL ??= "silent";
+    const { run } = await import(pathToFileURL(bundle).href);
+    return await run();
+  } finally {
+    rmSync(genDir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const checks = await runDeadLetterChecks();
+  for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
+  const failed = checks.filter((c) => !c.ok).length;
+  console.log(`${checks.length - failed}/${checks.length} dead-letter checks passed`);
+  process.exit(failed === 0 && checks.length > 0 ? 0 : 1);
+}

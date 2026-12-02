@@ -16,7 +16,7 @@ async function pageSvelte(body: string): Promise<string> {
         page P { route: "/p" body: ${body} }
       }
       deployable api { platform: node, contexts: [C], port: 3000 }
-      deployable web { platform: web, targets: api, ui: WebApp, port: 3004 }
+      deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp, port: 3004 }
     }
   `);
   for (const [path, content] of files) {

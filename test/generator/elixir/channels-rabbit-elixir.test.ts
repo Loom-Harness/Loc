@@ -29,7 +29,7 @@ system Acme {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
         delivery: queue
@@ -57,8 +57,8 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: elixir contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  deployable shipApi  { platform: elixir contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+  deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
+  deployable shipApi  { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;
 

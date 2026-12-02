@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string) => `system Shop {
   subdomain Sales {
@@ -46,7 +47,7 @@ const system = (platform: string) => `system Shop {
   api SalesApi from Sales
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: ${platform} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
 }`;
 
 async function fileEndingWith(platform: string, suffix: string): Promise<string> {

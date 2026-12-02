@@ -24,6 +24,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // `Customer` is softDeletable, so the join target can genuinely vanish from the
 // bulk load while the `Order` rows referencing it stay readable.  `signedUpAt`
@@ -64,7 +65,7 @@ const SRC = (platform: string) => `
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable d {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [Orders]
       dataSources: [ordersState]
       serves: OrdersApi

@@ -185,11 +185,13 @@ system BankingSystem {
   storage primary { type: postgres }
   resource bankingState { for: Banking, kind: state, use: primary }
 
+  api BankingApi from Banking
   deployable api {
     platform: node, contexts: [Banking],
     dataSources: [bankingState], port: 3000
+    serves: BankingApi
   }
-  deployable webApp { platform: web, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 }
 
 solution SOL-001 for US-001 {

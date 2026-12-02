@@ -25,6 +25,7 @@ import {
 import { printStructural } from "../../src/language/print/index.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", routes = "") => `
   system Shop {
@@ -45,7 +46,7 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
     api SalesApi${apiMacro} from Sales {${routes}}
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
-    deployable api { platform: ${platform}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
   }
 `;
 

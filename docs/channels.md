@@ -32,7 +32,7 @@ system Acme {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced }      // broadcast/ephemeral defaults
     }
   }
@@ -282,7 +282,15 @@ delivery row at a time, above):
   one statement. Dead rows have no `dispatched_at`, so retention never touches
   them.
 
-To replay a dead row once the cause is fixed, clear its marker and its attempt
+On `platform: node` a context's parked rows are its dead letters: the built-in
+aggregate `DeadLetter` ([stdlib reference](stdlib.md#built-in-aggregates)),
+listed and read by id when the context is served, gated by
+`policy { read DeadLetter requires … }`, and acted on through its operations
+under `policy { write DeadLetter requires … }`.  `retry()` gives the row a
+fresh attempt budget and the relay delivers it as its original origin;
+`discard()` drops it, releasing the later rows it held back.
+
+On the other backends, replay a dead row by clearing its marker and its attempt
 count. The relay picks it up on the next poll:
 
 ```sql

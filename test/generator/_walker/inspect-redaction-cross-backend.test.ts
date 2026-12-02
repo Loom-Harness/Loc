@@ -177,6 +177,7 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
         resource peopleState { for: People, kind: state, use: primary }
         deployable elixirApi {
           platform: elixir
+          design: coreComponents
           contexts: [People]
           dataSources: [peopleState]
           serves: PeopleApi

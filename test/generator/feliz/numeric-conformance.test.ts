@@ -49,7 +49,7 @@ system P {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { C: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { C: api } port: 3005 }
 }`;
 
 /** Generate `src/App.fs` for a feliz-hosted ui with this ui body. */
@@ -161,7 +161,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
 }`;
 
   /** `src/App.fs` for a system source (rather than a bare ui body). */
@@ -279,7 +279,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
 }`;
 
   async function appOf(source: string): Promise<string> {
@@ -351,7 +351,7 @@ system P {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { C: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { C: api } port: 3005 }
 }`;
 
   async function app2(body: string): Promise<string> {
@@ -417,7 +417,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Ordering] dataSources: [ordState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
 }`;
 
   async function appOf(source: string): Promise<string> {

@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string) => `
   system Shop {
@@ -33,12 +34,14 @@ const system = (platform: string) => `
     }
     storage s { type: postgres }
     resource st { for: Orders, kind: state, use: s }
+    api SalesApi from Sales
     deployable api {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [Orders]
       dataSources: [st]
       port: 8080
       auth: required
+      serves: SalesApi
     }
   }
 `;
@@ -117,7 +120,8 @@ describe("named policy functions — per-backend requires enforcement", () => {
         }
         storage s { type: postgres }
         resource st { for: C, kind: state, use: s }
-        deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080 }
+        api SApi from S
+        deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080 serves: SApi }
       }
     `;
     const files = await generateSystemFiles(plain);

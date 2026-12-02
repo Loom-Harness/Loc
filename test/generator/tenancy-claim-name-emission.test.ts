@@ -21,9 +21,10 @@ import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = readFileSync("test/fixtures/corpus/tenancy-claim-name.ddd", "utf8");
-const src = (platform: string) => FIXTURE.replace("__PLATFORM__", platform);
+const src = (platform: string) => FIXTURE.replace("__PLATFORM__", platformSource(platform));
 
 /** Concatenated contents of every emitted file whose path matches. */
 async function emitted(platform: string, match: RegExp): Promise<string> {

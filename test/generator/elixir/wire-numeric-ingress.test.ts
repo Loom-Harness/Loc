@@ -35,7 +35,7 @@ system S {
   api A from D
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api1 { platform: elixir contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable api1 { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 4000 }
 }
 `;
 

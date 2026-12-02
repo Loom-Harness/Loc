@@ -36,7 +36,7 @@ system RU {
   api A from D
   storage pg { type: postgres }
   resource s { for: Shop, kind: state, use: pg }
-  deployable d { platform: elixir, contexts: [Shop], dataSources: [s], port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [s], port: 4000 }
 }
 `;
 

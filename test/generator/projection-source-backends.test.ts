@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string, select = "orderId = t.orderId, total = t.total") => `
   system S {
@@ -31,7 +32,7 @@ const src = (platform: string, select = "orderId = t.orderId, total = t.total") 
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: ${platform}  contexts: [C]  dataSources: [cState] }
+    deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] }
   }
 `;
 

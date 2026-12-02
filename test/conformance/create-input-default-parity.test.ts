@@ -5,7 +5,12 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
 import { parseString } from "../_helpers/parse.js";
-import { BACKEND_LABEL, BACKENDS, type Backend } from "../fixtures/corpus/backends.js";
+import {
+  BACKEND_LABEL,
+  BACKENDS,
+  type Backend,
+  platformSource,
+} from "../fixtures/corpus/backends.js";
 import { corpusSource, generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 // ---------------------------------------------------------------------------
@@ -101,7 +106,9 @@ function createBlock(source: string, marker: string): string {
  *  is a `token`-access field the client never supplies at create, so no backend
  *  owes it a create-request default slot. */
 async function defaultedFields(): Promise<string[]> {
-  const { model } = await parseString(corpusSource(FEATURE).replaceAll("__PLATFORM__", "node"));
+  const { model } = await parseString(
+    corpusSource(FEATURE).replaceAll("__PLATFORM__", platformSource("node")),
+  );
   const loom = enrichLoomModel(lowerModel(model));
   return allAggregates(loom).flatMap((agg) =>
     createInputFields(agg)

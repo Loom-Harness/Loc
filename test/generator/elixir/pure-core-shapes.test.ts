@@ -67,6 +67,7 @@ const ES = `system Bank {
   resource ev { for: Ledger, kind: eventLog, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Ledger]
     dataSources: [st, ev]
     serves: LedgerApi
@@ -114,6 +115,7 @@ const DOC = `system DocSys {
   resource cmsState { for: Cms, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Cms]
     dataSources: [cmsState]
     serves: CmsApi

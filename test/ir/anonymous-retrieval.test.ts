@@ -16,6 +16,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (body: string): string => `
 system S {
@@ -153,7 +154,7 @@ describe("S8 — the synthetic name is readable on every backend's public surfac
   for (const [platform, name] of CASES) {
     it(`${platform.split(" ")[0]}: emits the shape-derived method name, no hash`, async () => {
       const files = await generateSystemFiles(
-        SYS(BODY).replace("platform: node", `platform: ${platform}`),
+        SYS(BODY).replace("platform: node", `platform: ${platformSource(platform)}`),
       );
       const all = [...files.values()].join("\n");
       expect(all).toMatch(name);

@@ -26,6 +26,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.flutter-async-effect-unsupported";
 const FELIZ_CODE = "loom.feliz-async-effect-unsupported";
@@ -72,7 +73,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(frontend)} targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web { C: api } port: 3001 }
 }`;
 
 /** The same effect hosted by the `:id` PAGE instead — the supported placement. */
@@ -106,7 +107,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(frontend)} targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web { C: api } port: 3001 }
 }`;
 
 const diagsOf = async (src: string) => {

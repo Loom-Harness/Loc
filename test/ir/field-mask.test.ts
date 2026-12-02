@@ -9,6 +9,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const sys = (fieldClause: string, plat = "node") => `system S {
   user { id: string  role: string  permissions: string[] }
@@ -23,7 +24,7 @@ const sys = (fieldClause: string, plat = "node") => `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: ${plat}  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: ${platformSource(plat)}  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
 }`;
 
 async function diags(fieldClause: string, plat = "node"): Promise<string[]> {
@@ -142,7 +143,7 @@ describe("field mask — IR gates", () => {
   }
   storage db { type: postgres }
   ${resources}
-  deployable api { platform: ${opts.plat ?? "node"}  contexts: ${hosted}  dataSources: [${opts.sibling ? "crm, st" : "st"}]  port: 8080  auth: required }
+  deployable api { platform: ${platformSource(opts.plat ?? "node")}  contexts: ${hosted}  dataSources: [${opts.sibling ? "crm, st" : "st"}]  port: 8080  auth: required }
 }`;
   };
 

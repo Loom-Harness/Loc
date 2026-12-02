@@ -45,6 +45,7 @@ describe("elixir generator — string.trim() intrinsic (stdlib A1 pilot)", () =>
         resource st { for: Catalog, kind: state, use: pg }
         deployable api {
           platform: elixir
+          design: coreComponents
           contexts: [Catalog]
           dataSources: [st]
           serves: CatalogApi
@@ -83,6 +84,7 @@ system Shop {
   resource st { for: Catalog, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Catalog]
     dataSources: [st]
     serves: CatalogApi
@@ -165,6 +167,7 @@ system Shop {
   resource st { for: Catalog, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Catalog]
     dataSources: [st]
     serves: CatalogApi

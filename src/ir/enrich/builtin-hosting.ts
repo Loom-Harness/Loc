@@ -1,0 +1,74 @@
+// Phase ⑥ — a built-in aggregate exists only where a live backend serves it.
+//
+// The built-in libraries (`src/language/builtin-libraries.ts`) answer a
+// built-in's names for every context that uses its feature, so the lowering
+// emits the built-in into that context's IR.  Only a live backend renders a
+// built-in (the frozen ones take no new rendering), so a context hosted by no
+// live backend — a frozen one, or none at all — keeps none of it: not the
+// aggregate, not its repository, not its response record.  A model that USES
+// a built-in on a frozen backend is refused in phase ⑦
+// (`loom.target-frozen-unsupported`), so dropping it here never hides a use.
+
+import { factsFor } from "../../platform/metadata.js";
+import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
+import type { BoundedContextIR, SystemIR } from "../types/loom-ir.js";
+
+/** True when `platform` names a live (unfrozen) target. */
+export function isLivePlatform(platform: string): boolean {
+  return factsFor(platform)?.frozen === false;
+}
+
+/** The contexts some live backend deployable of `sys` hosts. */
+export function liveHostedContexts(sys: Pick<SystemIR, "deployables">): Set<string> {
+  const out = new Set<string>();
+  for (const d of sys.deployables) {
+    if (!isLivePlatform(d.platform)) continue;
+    for (const name of d.contextNames) out.add(name);
+  }
+  return out;
+}
+
+/** `ctx` without its built-in declarations unless `live`. */
+export function withBuiltinsWhereLive<C extends BoundedContextIR>(ctx: C, live: boolean): C {
+  if (live) return ctx;
+  const builtins = ctx.aggregates.filter((a) => a.builtin).map((a) => a.name);
+  if (builtins.length === 0) return ctx;
+  return {
+    ...ctx,
+    aggregates: ctx.aggregates.filter((a) => !a.builtin),
+    repositories: ctx.repositories.filter((r) => !builtins.includes(r.aggregateName)),
+    // Its response record, and every record derived over it (`DeadLetter paged`).
+    payloads: ctx.payloads.filter((p) => builtinNamesIn(p).length === 0),
+  };
+}
+
+/** The built-in declaration names (an aggregate, its repository, its response
+ *  record) `root` names anywhere in its IR, in a stable order.  A string
+ *  literal is text, not a name. */
+export function builtinNamesIn(root: unknown): string[] {
+  const names = new Set(BUILTIN_AGGREGATES.flatMap((b) => [b.name, b.repository, b.response]));
+  const hit = new Set<string>();
+  const seen = new Set<unknown>();
+  const visit = (v: unknown): void => {
+    if (v === null || typeof v !== "object" || seen.has(v)) return;
+    seen.add(v);
+    if ((v as { kind?: unknown }).kind === "literal") return;
+    for (const [key, child] of Object.entries(v)) {
+      if (key === "origin") continue;
+      if (typeof child === "string") {
+        if (names.has(child)) hit.add(child);
+      } else visit(child);
+    }
+  };
+  visit(root);
+  return [...hit].sort();
+}
+
+/** `ctx` as deployable `d` emits it: a frozen backend never sees a built-in,
+ *  even in a context a live backend also serves. */
+export function contextForDeployable<C extends BoundedContextIR>(
+  ctx: C,
+  d: { platform: string },
+): C {
+  return withBuiltinsWhereLive(ctx, factsFor(d.platform)?.frozen !== true);
+}

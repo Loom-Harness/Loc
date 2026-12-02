@@ -65,7 +65,7 @@ Inside a context, a declaration of **another** context is written with its conte
 subdomain Sales {
   context Customers {
     aggregate Customer with crudish { name: string }
-    event CustomerJoined { customer: Customer id }
+    published event CustomerJoined { customer: Customer id }
   }
   context Orders {
     aggregate Order with crudish { customer: Customers.Customer id  total: int }
@@ -94,6 +94,51 @@ Writing `customer: Customer id` inside `Orders` is refused:
 error loom.foreign-name-unqualified: 'Customer' is declared in context 'Customers', not in 'Orders'. Name it 'Customers.Customer'.
 ```
 
+### Published declarations
+
+A declaration inside a context is internal to it. Another context may use only the context's **published part**: every aggregate's id, without a word, and the events, enums, value objects and records (`command`, `query`, `response`, `payload`, `error`) declared with `published` in front. Operations, handlers, workflows, repositories, projections and criteria are never published. A root-level declaration is the shared kernel: every context uses it without a word, so `published` on it is redundant and draws a warning (`loom.published-root-level`).
+
+```ddd
+subdomain Sales {
+  context Orders {
+    published enum Priority { Low, High }
+    enum Stage { Draft, Placed }                       // internal
+    published event OrderPlaced { order: Order id  priority: Priority }
+    aggregate Order with crudish { priority: Priority  stage: Stage }
+  }
+  context Shipping {
+    projection Queue keyed by order {
+      order: Orders.Order id                           // an id: always usable
+      priority: Orders.Priority?                       // published
+      on(e: Orders.OrderPlaced) { priority := e.priority }
+    }
+  }
+}
+```
+
+`published` decides what another context may use; the generated code of the declaration is the same with or without it.
+
+```ts
+// node — api/domain/events.ts
+export interface OrderPlaced {
+  readonly type: "OrderPlaced";
+  readonly order: Ids.OrderId;
+  readonly priority: Priority;
+}
+```
+
+A published declaration carries only built-ins, ids, root-level types and published types. A field, a list or optional element, or a union arm naming a type its context keeps internal is refused:
+
+```
+error loom.published-carries-internal: Published event 'Orders.OrderPlaced' carries 'Stage', which is internal to Orders. Mark it `published enum Stage`, move it to root level, or leave it out of 'Orders.OrderPlaced'.
+```
+
+Using another context's internal declaration — in a type, an `on(e: …)` subscription or a `send` — is refused:
+
+```
+error loom.foreign-internal-declaration: Shipping uses 'Orders.Stage', which is internal to Orders. Another context may use only Orders's aggregate ids and its published declarations: mark it `published enum Stage`, or move it to root level.
+```
+
 ## `deployable`
 
 ```
@@ -106,7 +151,7 @@ Deployable:
   '}'
 ```
 
-A `deployable` is one shippable project. `platform:` is the lead clause (and the only required one); every other clause is **order-independent**. A backend deployable lists the `contexts:` it hosts, the `dataSources:` binding those contexts to physical storage (plus `channels:` for broker-transported events — [Channels](14-apis-storage-resources-channels.md#channel--channelsource)), and the `serves:` api contracts it exposes. A frontend deployable `targets:` a backend (inheriting its module set), mounts a `ui:`, and picks a `design:` pack. `port:` is the *host* port published in compose; the container's internal port is the platform default. A project run natively — `npm run dev`, `dotnet run`, `gradle bootRun`, `mix phx.server`, `ng serve` — listens on its `port:` too (a `PORT` env overrides it on the node, vite and Phoenix projects), and a frontend's dev server proxies `/api` to its target backend's `port:`. `auth: required` (backend) / `auth: ui` (frontend) opts into the OIDC layer ([Auth](17-auth.md)); `favicon:` copies an icon into the frontend bundle.
+A `deployable` is one shippable project. `platform:` is the lead clause (and the only required one); every other clause is **order-independent**. A backend deployable lists the `contexts:` it hosts, the `dataSources:` binding those contexts to physical storage (plus `channels:` for broker-transported events — [Channels](14-apis-storage-resources-channels.md#channel--channelsource)), and the `serves:` api contracts it exposes. A frontend deployable `targets:` a backend (inheriting its module set), mounts a `ui:`, and names its `design:` pack (required on every deployable that renders a ui, `loom.design-required`). `port:` is the *host* port published in compose; the container's internal port is the platform default. A project run natively — `npm run dev`, `dotnet run`, `gradle bootRun`, `mix phx.server`, `ng serve` — listens on its `port:` too (a `PORT` env overrides it on the node, vite and Phoenix projects), and a frontend's dev server proxies `/api` to its target backend's `port:`. `auth: required` (backend) / `auth: ui` (frontend) opts into the OIDC layer ([Auth](17-auth.md)); `favicon:` copies an icon into the frontend bundle.
 
 A context belongs to exactly one backend deployable: its tables, its migrations and its rows live in that deployable's database. A second backend listing the same context in `contexts:` is refused (`loom.deployable-shares-context`); another deployable reads the context through its api or receives its events.
 
@@ -462,7 +507,7 @@ deployable webReact {
 }
 
 deployable webFeliz {
-  platform: feliz           // F#/Fable/Elmish — no design pack menu, daisyUI shell
+  platform: feliz design: "corporate"       // F#/Fable/Elmish — no design pack menu, daisyUI theme
   targets: apiNode
   ui: Web { Sales: apiNode }
   port: 3006
@@ -546,17 +591,17 @@ What it generates:
 DesignPack: ID | STRING;
 ```
 
-`design:` picks the template pack the UI generator renders pages against — only meaningful on a deployable that mounts a UI (ignored otherwise). Each pack is keyed to a frontend *format*; the validator cross-checks the pack against the framework the deployable renders (Rule 14 in `deployable.ts`), so `platform: web … design: vuetify` is an error ("Design pack 'vuetify' is a vue pack but framework 'react' renders tsx. Use one of: mantine, chakra, mui, shadcn."). A bare name is a built-in pack family, checked by the validator against pack discovery (`BUILTIN_PACK_LATEST` in `src/util/builtin-formats.ts`, which mirrors `designs/`) rather than the grammar, so adding a pack needs no grammar edit; any other bare name is `loom.design-pack-unknown`, which suggests the nearest family and lists them all. Bare names resolve to the current major; pin one explicitly with `family@version` (`design: "mantine@v9"`).
+`design:` picks the template pack the UI generator renders pages against. It is **required** on every deployable that renders a ui — there is no default pack — and is `loom.design-required` when absent; it is only meaningful on a deployable that mounts a UI (ignored otherwise). Each pack is keyed to a frontend *format*; the validator cross-checks the pack against the framework the deployable renders (Rule 14 in `deployable.ts`), so `platform: web … design: vuetify` is an error ("Design pack 'vuetify' is a vue pack but framework 'react' renders tsx. Use one of: mantine, chakra, mui, shadcn."). A bare name is a built-in pack family, checked by the validator against pack discovery (`BUILTIN_PACK_LATEST` in `src/util/builtin-formats.ts`, which mirrors `designs/`) rather than the grammar, so adding a pack needs no grammar edit; any other bare name is `loom.design-pack-unknown`, which suggests the nearest family and lists them all. Bare names resolve to the current major; pin one explicitly with `family@version` (`design: "mantine@v9"`).
 
-| Framework (format) | Packs (bareword → version) | Default when `design:` is omitted |
-|---|---|---|
-| `react` (tsx) | `mantine` (v9), `shadcn` (v4), `mui` (v7), `chakra` (v3) | `mantine` |
-| `vue` | `vuetify` (v3), `shadcnVue` (v1) | `vuetify` |
-| `svelte` | `shadcnSvelte` (v1), `flowbite` (v1) | `shadcnSvelte` |
-| `angular` | `angularMaterial` (v1), `primeng` (v1), `spartanNg` (v1) | `angularMaterial` |
-| `phoenixLiveView` (heex) | `coreComponents` (v3), `daisyui` (v1) | `coreComponents` |
-| `feliz` | no pack menu — `design:` names a daisyUI *theme* (`design: dracula`), default `corporate` | — |
-| `flutter` | no pack — Material widgets rendered procedurally | — |
+| Framework (format) | Packs (bareword → version) |
+|---|---|
+| `react` (tsx) | `mantine` (v9), `shadcn` (v4), `mui` (v7), `chakra` (v3) |
+| `vue` | `vuetify` (v3), `shadcnVue` (v1) |
+| `svelte` | `shadcnSvelte` (v1), `flowbite` (v1) |
+| `angular` | `angularMaterial` (v1), `primeng` (v1), `spartanNg` (v1) |
+| `phoenixLiveView` (heex) | `coreComponents` (v3), `daisyui` (v1) |
+| `feliz` | no pack menu — `design:` names a daisyUI *theme* (`design: dracula`) |
+| `flutter` | no pack — Material widgets rendered procedurally; `design:` is not required |
 
 A `STRING` value points at a **custom pack** — a directory with a `pack.json`, resolved relative to the `.ddd` file that declares the deployable. `ddd parse` / `ddd generate` load it and refuse a malformed one with `loom.design-pack-invalid` (or `loom.design-pack-format-mismatch` for the wrong format); the editor cannot read the directory and only warns (`loom.design-pack-custom-unchecked`). The body walker dispatches each page primitive through the active pack's templates under `designs/`; see [`../design-packs.md`](../design-packs.md) for the authoring contract.
 

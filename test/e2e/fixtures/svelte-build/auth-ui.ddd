@@ -47,6 +47,7 @@ system Helpdesk {
   ui WebApp with scaffold(subdomains: [Support]) { framework: svelte }
   deployable web {
     platform: web
+    design: shadcnSvelte
     targets: api
     ui: WebApp
     port: 3001

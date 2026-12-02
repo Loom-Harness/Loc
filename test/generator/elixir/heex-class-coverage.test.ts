@@ -245,12 +245,13 @@ describe("HEEx class coverage", () => {
     const source = fs.readFileSync(FIXTURE, "utf8");
     for (const pack of PACKS) {
       const withDesign = source.replace(
-        "platform: elixir\n",
+        /platform: elixir\n\s+design: \w+\n/,
         `platform: elixir\n    design: ${pack}\n`,
       );
-      expect(withDesign, "fixture has a `platform: elixir` deployable to carry `design:`").not.toBe(
-        source,
-      );
+      expect(
+        /platform: elixir\n\s+design: \w+\n/.test(source),
+        "fixture has a `platform: elixir` deployable carrying `design:`",
+      ).toBe(true);
       generated.set(pack, await generateSystemFiles(withDesign));
     }
   }, 180_000);

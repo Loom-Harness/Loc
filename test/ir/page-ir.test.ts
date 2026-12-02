@@ -382,6 +382,7 @@ describe("page metamodel — IR shape", () => {
         ui WebApp { }
         deployable api {
           platform: dotnet
+          design: mantine
           ui: WebApp
           port: 8080
         }
@@ -402,6 +403,7 @@ describe("page metamodel — IR shape", () => {
         ui WebApp { framework: react }
         deployable web {
           platform: web
+          design: mantine
           targets: api
           ui: WebApp
           port: 3001
@@ -479,7 +481,7 @@ describe("page metamodel — IR shape", () => {
       system Acme {
         subdomain M { context C { } }
         deployable api { platform: dotnet, port: 8080 }
-        deployable web { platform: web, targets: api, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
     `);
     const platforms = firstSystem(loom).deployables.map((d) => d.platform);
@@ -543,7 +545,7 @@ describe("page metamodel — IR shape", () => {
         system Acme {
           subdomain M { context C { } }
           ui WebApp { framework: react }
-          deployable api { platform: dotnet, contexts: [C], hosts: WebApp, port: 8080 }
+          deployable api { platform: dotnet design: mantine, contexts: [C], hosts: WebApp, port: 8080 }
         }
       `);
       expect(deployableByName(loom, "api").hostedUiNames).toEqual(["WebApp"]);
@@ -564,7 +566,7 @@ describe("page metamodel — IR shape", () => {
         system Acme {
           subdomain M { context C { } }
           ui Admin { framework: phoenixLiveView }
-          deployable app { platform: elixir, contexts: [C], hosts: Admin, port: 4000 }
+          deployable app { platform: elixir design: coreComponents, contexts: [C], hosts: Admin, port: 4000 }
         }
       `);
       const d = deployableByName(loom, "app");
@@ -579,7 +581,7 @@ describe("page metamodel — IR shape", () => {
           subdomain M { context C { } }
           ui Web { framework: react }
           ui Admin { framework: phoenixLiveView }
-          deployable app { platform: elixir, contexts: [C], hosts: [Web, Admin], port: 4000 }
+          deployable app { platform: elixir design: mantine, contexts: [C], hosts: [Web, Admin], port: 4000 }
         }
       `);
       expect(deployableByName(loom, "app").hostedUiNames).toEqual(["Web", "Admin"]);
@@ -611,7 +613,7 @@ describe("page metamodel — IR shape", () => {
         system Acme {
           subdomain M { context C { } }
           ui Admin { framework: phoenixLiveView }
-          deployable app { platform: elixir, contexts: [C], hosts: Admin, port: 4000 }
+          deployable app { platform: elixir design: coreComponents, contexts: [C], hosts: Admin, port: 4000 }
         }
       `);
       expect(deployableByName(loom, "app").uiFramework).toBe("phoenixLiveView");
@@ -623,7 +625,7 @@ describe("page metamodel — IR shape", () => {
           subdomain M { context C { } }
           ui Web { framework: react }
           ui Admin { framework: phoenixLiveView }
-          deployable app { platform: elixir, contexts: [C], hosts: [Web, Admin], port: 4000 }
+          deployable app { platform: elixir design: mantine, contexts: [C], hosts: [Web, Admin], port: 4000 }
         }
       `);
       expect(deployableByName(loom, "app").hostedUiNames).toEqual(["Web", "Admin"]);

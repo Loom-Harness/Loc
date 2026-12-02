@@ -1,6 +1,6 @@
 // A route `send`s the request record; the record's one handler catches it.
 // Path placeholders, the query string (GET) and the JSON body bind to the
-// record's fields by name, so `ShipOrder` takes `id` from the path and
+// record's fields by name, so `DispatchOrder` takes `id` from the path and
 // `carrier` from the body, and `GetOrderCarrier` takes `id` from the path and
 // `prefix` from the query string.
 system SendRoutes {
@@ -22,8 +22,8 @@ system SendRoutes {
       error Unsettled { code: string }
       repository Orders for Order { }
 
-      command ShipOrder { id: Order id  carrier: string }
-      commandHandler ShipOrderHandler(cmd: ShipOrder) {
+      command DispatchOrder { id: Order id  carrier: string }
+      commandHandler ShipOrderHandler(cmd: DispatchOrder) {
         let o = Orders.get(cmd.id)
         o.ship(cmd.carrier)
       }
@@ -45,7 +45,7 @@ system SendRoutes {
 
   api SalesApi from Sales {
     httpStatus Unsettled -> 409
-    route POST "/orders/{id}/dispatch" send Ordering.ShipOrder
+    route POST "/orders/{id}/dispatch" send Ordering.DispatchOrder
     route POST "/orders/{id}/payment" send Ordering.PayOrder
     route GET "/orders/{id}/carrier" send Ordering.GetOrderCarrier
   }

@@ -22,6 +22,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const FIXTURE = join(
   import.meta.dirname,
@@ -33,7 +34,7 @@ const FIXTURE = join(
 );
 
 async function elixirFiles(): Promise<Map<string, string>> {
-  const src = readFileSync(FIXTURE, "utf8").replace(/__PLATFORM__/g, "elixir");
+  const src = readFileSync(FIXTURE, "utf8").replace(/__PLATFORM__/g, platformSource("elixir"));
   return generateSystemFiles(src);
 }
 

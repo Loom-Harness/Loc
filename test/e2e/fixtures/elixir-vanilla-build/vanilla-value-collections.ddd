@@ -29,6 +29,7 @@ system Billing {
   resource invoicingState { for: Invoicing, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Invoicing]
     dataSources: [invoicingState]
     serves: InvoicingApi

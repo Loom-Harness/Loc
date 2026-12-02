@@ -72,7 +72,8 @@ system Acme {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] port: 3000 }
+  api CoreApi from Core
+  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] port: 3000 serves: CoreApi }
 }
 `;
 
@@ -232,14 +233,13 @@ describe("api-surface lift", () => {
     // `slice2-crud-write.test.ts` pinned Phoenix's PATCH route.
     //
     // Asserted as an exact set, and against BOTH rungs, so neither can drift
-    // back: `place` (precondition, ungated) vs `cancel` (`when`-gated).  Both
-    // carry a request BODY, hence the 415 media-type refusal (schemathesis F1).
-    expect([...(place?.errorStatuses ?? [])].sort((a, b) => a - b)).toEqual([400, 404, 415, 422]);
+    // back: `place` (precondition, ungated) vs `cancel` (`when`-gated).  Neither
+    // takes a parameter, so neither reads a body (no 400 / 415); both read the
+    // `If-Match` tag of a `versioned` row (409).
+    expect([...(place?.errorStatuses ?? [])].sort((a, b) => a - b)).toEqual([404, 409, 422]);
 
     const cancel = deriveContextOperations(ctx).find((o) => o.id === "cancelOrder");
-    expect([...(cancel?.errorStatuses ?? [])].sort((a, b) => a - b)).toEqual([
-      400, 404, 409, 415, 422,
-    ]);
+    expect([...(cancel?.errorStatuses ?? [])].sort((a, b) => a - b)).toEqual([404, 409, 422]);
   });
 
   it("declares exactly op.errorStatuses on every emitted route (render fidelity)", async () => {
@@ -332,7 +332,8 @@ system Fleet {
   }
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
-  deployable yardSvc { platform: node contexts: [Yard] dataSources: [yardState] port: 3000 }
+  api CoreApi from Core
+  deployable yardSvc { platform: node contexts: [Yard] dataSources: [yardState] port: 3000 serves: CoreApi }
 }
 `;
 
@@ -351,7 +352,8 @@ system Books {
   }
   storage primary { type: postgres }
   resource shelfState { for: Shelf, kind: state, use: primary }
-  deployable shelfSvc { platform: node contexts: [Shelf] dataSources: [shelfState] port: 3000 }
+  api CoreApi from Core
+  deployable shelfSvc { platform: node contexts: [Shelf] dataSources: [shelfState] port: 3000 serves: CoreApi }
 }
 `;
 

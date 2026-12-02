@@ -51,6 +51,7 @@ system L {
   resource evtLog { for: Accounts, kind: eventLog, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Accounts]
     dataSources: [evtLog]
     serves: A
@@ -207,6 +208,7 @@ system L {
   resource evtLog { for: Accounts, kind: eventLog, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Accounts]
     dataSources: [evtLog]
     serves: A

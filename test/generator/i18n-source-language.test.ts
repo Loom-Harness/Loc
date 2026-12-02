@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles, parseString } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const DOMAIN = `
     subdomain S {
@@ -37,7 +38,7 @@ const spa = (frontend: string, i18n = ""): string => {
   const selfHosted = frontend === "feliz" || frontend === "flutter";
   return system(
     i18n,
-    `deployable web { platform: ${selfHosted ? frontend : "web"}, targets: api, ui: Web { Ops: api }, port: 3001 }`,
+    `deployable web { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)}, targets: api, ui: Web { Ops: api }, port: 3001 }`,
     selfHosted ? UI : UI.replace("ui Web {", `ui Web {\n      framework: ${frontend}`),
   );
 };
@@ -48,7 +49,7 @@ const phoenix = (i18n = ""): string => `
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable phoenixApp {
-      platform: elixir, contexts: [C], dataSources: [cState], serves: DemoApi,
+      platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
       ui: Web { Ops: phoenixApp }, port: 4000
     }
   }

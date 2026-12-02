@@ -78,6 +78,7 @@ system Desk {
 
   deployable web {
     platform: web
+    design: mantine
     targets: api
     ui: DeskWeb
     port: 3001

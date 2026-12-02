@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
 system S {
@@ -24,7 +25,7 @@ system S {
   api A with scaffoldGetApi(of: ByCode) from Sales
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
 `;
 
@@ -42,11 +43,11 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
     expect(routes).toContain("schema: OrderResponse");
   });
 
-  it("python: the decorator declares the 200 model and 400 / 404", async () => {
+  it("python: the decorator declares the 200 model and 404 — a read has no body, so no 400", async () => {
     const routes = await fileEndingWith("python", "app/http/a_routes.py");
     expect(routes).toContain('operation_id="getOrderByCode"');
     expect(routes).toContain('200: {"model": OrderResponse, "description": "OK"}');
-    expect(routes).toContain('400: {"model": ProblemDetails');
+    expect(routes).not.toContain('400: {"model": ProblemDetails');
     expect(routes).toContain('404: {"model": ProblemDetails');
     expect(routes).toContain("from app.http.order_routes import OrderResponse");
   });
@@ -55,7 +56,7 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
     const files = await generateSystemFiles(src("java"));
     const route = javaDocumentedRoutes(files).get("get /api/orders/by_code");
     expect(route).toBeDefined();
-    expect(route?.errors).toEqual([400, 404, 422]);
+    expect(route?.errors).toEqual([404, 422]);
     expect(route?.success).toEqual([200]);
     expect(route?.successSchema).toBe("OrderResponse");
   });
@@ -67,7 +68,7 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
     expect(item).toContain('operation_id: "getOrderByCode"');
     expect(item).toContain("name: :code, in: :query, required: true");
     expect(item).toMatch(/schema: \w+Web\.Api\.Schemas\.OrderResponse\}/);
-    expect(item).toMatch(/400 => %OpenApiSpex\.Response/);
+    expect(item).not.toMatch(/400 => %OpenApiSpex\.Response/);
     expect(item).toMatch(/404 => %OpenApiSpex\.Response/);
   });
 });

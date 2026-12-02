@@ -11,6 +11,7 @@ import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { workflowEmitsCommandRoute } from "../../src/ir/types/queries.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles, parseString } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 function source(body: string, opts: { user?: boolean } = {}) {
   return `
@@ -96,7 +97,9 @@ describe("stateless reactions — field-less workflow with only `on` handlers", 
   it("emits no state table, no instance route and no command route", async () => {
     const src = readFileSync("test/fixtures/corpus/stateless-reactor.ddd", "utf8");
     for (const platform of ["node", "java", "python", "dotnet", "elixir"]) {
-      const files = await generateSystemFiles(src.replace("__PLATFORM__", platform));
+      const files = await generateSystemFiles(
+        src.replace("__PLATFORM__", platformSource(platform)),
+      );
       const text = [...files.entries()]
         .filter(([path]) => !path.startsWith("docs/") && !path.startsWith("contracts/"))
         .map(([, c]) => c)

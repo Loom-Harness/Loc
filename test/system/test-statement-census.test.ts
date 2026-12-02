@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The TEST-STATEMENT census: every (test tier × backend × statement kind)
@@ -71,7 +72,7 @@ ${at("context")}
   }
   storage primary { type: postgres }
   resource st { for: T, kind: state, use: primary }
-  deployable api { platform: ${backend} contexts: [T] dataSources: [st] serves: TA port: 4000 }
+  deployable api { platform: ${platformSource(backend)} contexts: [T] dataSources: [st] serves: TA port: 4000 }
 }
 `;
 }

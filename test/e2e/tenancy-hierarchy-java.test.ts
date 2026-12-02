@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import {
   assertHierarchyIsolation,
   freePort,
@@ -52,7 +53,7 @@ describe.skipIf(!ENABLED)(
           "utf8",
         );
         const dddPath = path.join(outDir, "tenancy-hierarchy-java.ddd");
-        fs.writeFileSync(dddPath, fixture.replace("__PLATFORM__", "java"));
+        fs.writeFileSync(dddPath, fixture.replace("__PLATFORM__", platformSource("java")));
         execSync(
           `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
           {

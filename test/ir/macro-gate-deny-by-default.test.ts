@@ -25,6 +25,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `ddd new --template crud`'s shape with the starter's own recommended
  *  posture turned on: the `auth {}` block its comment tells you to uncomment,
@@ -53,12 +54,14 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
+  api CoreApi from Core
   deployable api {
-    platform: ${opts.platform ?? "node"},
+    platform: ${platformSource(opts.platform ?? "node")},
     contexts: [Projects],
     dataSources: [appState],
     auth: required,
     port: 3000
+    serves: CoreApi
   }
 }
 `;
@@ -217,9 +220,11 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
+  api CoreApi from Core
   deployable api {
     platform: node, contexts: [Projects], dataSources: [appState],
     auth: required, port: 3000
+    serves: CoreApi
   }
 }
 `;
@@ -264,9 +269,11 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
+  api CoreApi from Core
   deployable api {
     platform: node, contexts: [Projects], dataSources: [appState],
     auth: required, port: 3000
+    serves: CoreApi
   }
 }
 `);

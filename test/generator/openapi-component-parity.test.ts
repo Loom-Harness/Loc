@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // The served OpenAPI component set agrees across backends (#3480):
 //  - a value object is ONE component named after the VO (`Dims`), not a
@@ -21,7 +22,7 @@ function sys(platform: string): string {
   storage blobs { type: localDisk }
   resource st { for: C, kind: state, use: pg }
   resource bl { for: C, kind: objectStore, use: blobs }
-  deployable d { platform: ${platform} contexts: [C] dataSources: [st, bl] serves: A port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st, bl] serves: A port: 4000 }
 }
 `;
 }

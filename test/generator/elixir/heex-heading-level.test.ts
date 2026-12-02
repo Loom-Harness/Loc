@@ -29,7 +29,7 @@ const phoenixSystem = (uiBody: string): string => `
       }
     }
     deployable phoenixApp {
-      platform: elixir, contexts: [C], ui: DemoUi, port: 4000
+      platform: elixir design: coreComponents, contexts: [C], ui: DemoUi, port: 4000
     }
   }
 `;

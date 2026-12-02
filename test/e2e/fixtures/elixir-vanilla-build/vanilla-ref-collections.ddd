@@ -58,6 +58,7 @@ system Roster {
   resource rosterState { for: Roster, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Roster]
     dataSources: [rosterState]
     serves: RosterApi

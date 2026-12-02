@@ -15,13 +15,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = fs.readFileSync(
   path.resolve(__dirname, "../e2e/fixtures/ts-build/fold-tenant-scoped.ddd"),
   "utf8",
 );
 
-const on = (platform: string): string => FIXTURE.replace("platform: node", `platform: ${platform}`);
+const on = (platform: string): string =>
+  FIXTURE.replace("platform: node", `platform: ${platformSource(platform)}`);
 
 function file(files: Map<string, string>, suffix: string): string {
   const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));

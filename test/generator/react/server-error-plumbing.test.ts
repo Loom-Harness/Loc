@@ -39,6 +39,7 @@ system Acme {
   }
   deployable web_app {
     platform: web
+    design: mantine
     targets: api
     ui: WebApp { People: api }
     port: 5173

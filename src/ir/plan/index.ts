@@ -49,6 +49,19 @@ export {
   eventRoute,
 } from "./channel-plan.js";
 export {
+  type CodeLayout,
+  type CodeRole,
+  codeLayout,
+  type Home,
+  type HostedContext,
+  type Placement,
+  type PublishedGroup,
+  type ServedApi,
+  type SharedRole,
+  type SharedUnit,
+  sharedPlace,
+} from "./code-layout.js";
+export {
   busEntries,
   type CommandBusContext,
   type HandlerBinding,
@@ -71,6 +84,7 @@ export {
   workflowsDedupe,
 } from "./consumer-inbox.js";
 export { hasDurableEvents } from "./context-events.js";
+export { type DerivedSurface, derivedSurfaceOf, mountedSurfaceView } from "./derived-surface.js";
 export {
   ENTRY_KINDS,
   type Entry,
@@ -147,6 +161,7 @@ export {
   type QueryParamMismatchKind,
   queryParamCheck,
 } from "./projection-params.js";
+export { isPublishedDecl, type PublishableDeclIR } from "./published-part.js";
 export {
   admittedReferences,
   type ContainStep,
@@ -224,7 +239,6 @@ export {
   parentFirstSaves,
   withParentFirstSaves,
 } from "./workflow-parent-saves.js";
-export { type PartialCommit, workflowPartialCommits } from "./workflow-partial-commit.js";
 export {
   POST_BODY_ORDER,
   type PostBodyStep,

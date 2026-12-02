@@ -47,6 +47,7 @@ system RtFelizShop {
   }
   deployable webApp {
     platform: feliz
+    design: corporate
     targets: backend
     ui: WebApp { Fulfillment: backend }
     port: 3001

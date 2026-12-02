@@ -497,7 +497,7 @@ jobs:
             }
 
             deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-            deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+            deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
           }
           DDD
           node bin/cli.js generate system ci-feliz/showcase.ddd -o ci-feliz/out
@@ -620,7 +620,7 @@ jobs:
               api Shop: ShopApi
             }
             deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-            deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+            deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
           }
           DDD
           node bin/cli.js generate system ci-feliz/scaffold.ddd -o ci-feliz/scaffold-out
@@ -702,7 +702,7 @@ jobs:
               }
             }
             deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-            deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+            deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
           }
           DDD
           node bin/cli.js generate system ci-feliz/authgate.ddd -o ci-feliz/authgate-out

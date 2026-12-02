@@ -53,6 +53,7 @@ system RtQueue {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable backend {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
@@ -86,6 +87,7 @@ system RtShop {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable backend {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
@@ -93,6 +95,7 @@ system RtShop {
   }
   deployable web {
     platform: web
+    design: mantine
     ui: SalesAdmin { Sales: backend }
     targets: backend
     port: 3000
@@ -124,6 +127,7 @@ system RtTenant {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable backend {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
@@ -156,6 +160,7 @@ system RtAuth {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable backend {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

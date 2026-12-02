@@ -30,6 +30,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** Page files per frontend, and how each brings the shim's `t` into scope. */
 const TARGETS = [
@@ -74,7 +75,7 @@ system Shop {
     }
   }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 3000 }
-  deployable web { platform: web, targets: api, ui: Web { Sales: api }, port: 3001 }
+  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { Sales: api }, port: 3001 }
 }
 `;
 

@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 /** A hand-written page rendering the trail.  The entries are bound as page
  *  state rather than fetched, so this gate exercises the PRIMITIVE without also
@@ -48,7 +49,7 @@ const timelineSystem = (frontend: string): string => `
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     deployable api {
-      platform: ${frontend === "elixir" ? "elixir" : "node"}, contexts: [Ordering], dataSources: [orderingState], port: 3000
+      platform: ${platformSource(frontend === "elixir" ? "elixir" : "node")}, contexts: [Ordering], dataSources: [orderingState], port: 3000
       ${frontend === "elixir" ? "ui: Web" : ""}
     }
     ${
@@ -57,7 +58,7 @@ const timelineSystem = (frontend: string): string => `
           // `targets:` is a validator error on it (the same spa-vs-self split
           // `render-degradation.test.ts` documents).
           ""
-        : `deployable web { platform: ${selfHosted(frontend) ? frontend : "web"}, targets: api, ui: Web, port: 3001 }`
+        : `deployable web { platform: ${selfHosted(frontend) ? frontend : "web"}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }`
     }
   }
 `;

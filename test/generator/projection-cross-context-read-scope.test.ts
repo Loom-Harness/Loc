@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "../fixtures/projection-cross-context-scope.ddd"),
@@ -40,7 +41,7 @@ const PER_ROW = FIXTURE.replace(
 );
 
 const generate = (platform: string, source = FIXTURE): Promise<Map<string, string>> =>
-  generateSystemFiles(source.replace("__PLATFORM__", platform));
+  generateSystemFiles(source.replace("__PLATFORM__", platformSource(platform)));
 
 function file(files: Map<string, string>, suffix: string): string {
   const hit = [...files].find(([p]) => p.endsWith(suffix));

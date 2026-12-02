@@ -40,7 +40,7 @@ system S {
   api A from Sales
   storage primary { type: postgres }
   resource st { for: Catalog, kind: state, use: primary }
-  deployable api { platform: elixir contexts: [Catalog] dataSources: [st] serves: A port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [Catalog] dataSources: [st] serves: A port: 4000 }
 }
 `;
 

@@ -57,6 +57,7 @@ system Sales {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -174,6 +175,7 @@ describe("vanilla — no-retrievals byte-shape regression", () => {
         resource trackerState { for: Tracker, kind: state, use: primary }
         deployable api {
           platform: elixir
+          design: coreComponents
           contexts: [Tracker]
           dataSources: [trackerState]
           serves: TrackerApi

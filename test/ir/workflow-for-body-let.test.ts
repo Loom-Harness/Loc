@@ -29,6 +29,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const sys = (platform: string) => `
 system X {
@@ -52,7 +53,7 @@ system X {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], port: 3000 }
 }
 `;
 
@@ -93,7 +94,7 @@ describe("a `let` in a workflow `for` body is in scope after it", () => {
    *  `/save/i` assertion reported elixir as broken when it was the assertion
    *  that was wrong about elixir. */
   const EMITS: Record<string, readonly [load: RegExp, mutate: RegExp, persist: RegExp]> = {
-    node: [/parts\.getById\(/, /p\.consume\(/, /parts\.save\(p\)/],
+    node: [/parts\.getById\(/, /p\.consume\(/, /new PartRepository\(tx, __deferred\)\.save\(p\)/],
     dotnet: [/_parts\.GetByIdAsync\(/, /p\.Consume\(/, /_parts\.SaveAsync\(p/],
     java: [/partsRepository\.getById\(/, /p\.consume\(/, /partsRepository\.save\(p\)/],
     python: [/parts\.get_by_id\(/, /p\.consume\(/, /parts\.save\(p\)/],

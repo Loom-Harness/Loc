@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A one-context system whose workflow calls `mail.send(...)`, parameterised
  *  by target platform and mailer sourceType. */
@@ -32,7 +33,7 @@ system Sys {
   resource salesState { for: Sales, kind: state, use: pg }
   resource mail { for: Sales, kind: mailer, use: mailServer }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [salesState, mail]
     serves: A

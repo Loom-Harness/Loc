@@ -924,8 +924,8 @@ describe("typescript generator", () => {
     );
     expect(wf).toMatch(/PlaceOrderRequest = z\.object\(\{[\s\S]+?customerId: UuidString/);
 
-    // Body wires repos on `db`, runs precondition, calls op, factory,
-    // emit, then saves both, then dispatches events.
+    // Body reads through repos on `db`, runs precondition, calls op, factory,
+    // emit, then writes both in its one end transaction, then dispatches.
     expect(wf).toMatch(/const customers = new CustomerRepository\(db, events\);/);
     expect(wf).toMatch(/const orders = new OrderRepository\(db, events\);/);
     expect(wf).toMatch(/if \(!\(amount > 0\)\) throw new DomainError/);
@@ -937,11 +937,14 @@ describe("typescript generator", () => {
     expect(wf).toMatch(
       /workflowEvents\.push\(\{ type: "OrderPlaced", order: order\.id, at: placedAt \}\);/,
     );
-    expect(wf).toMatch(/await customers\.save\(customer\);/);
-    expect(wf).toMatch(/await orders\.save\(order\);/);
+    expect(wf).toMatch(/await new CustomerRepository\(tx, __deferred\)\.save\(customer\);/);
+    expect(wf).toMatch(/await new OrderRepository\(tx, __deferred\)\.save\(order\);/);
     expect(wf).toMatch(/for \(const ev of workflowEvents\) await events\.dispatch\(ev\);/);
-    // Non-transactional: no db.transaction wrapper.
-    expect(wf).not.toMatch(/db\.transaction\(/);
+    // Non-transactional: the transaction opens after the body, at the write
+    // point, not around it.
+    expect(wf.indexOf("db.transaction(")).toBeGreaterThan(
+      wf.indexOf("customer.deductCredit(amount);"),
+    );
 
     // http/index.ts mounts /workflows.
     const httpIndex = files.get("http/index.ts")!;
@@ -1010,8 +1013,8 @@ describe("typescript generator", () => {
     expect(wf).not.toMatch(/order-extern/);
     expect(wf).not.toMatch(/externHandlers/);
     expect(wf).toMatch(/order\.confirm\(\);/);
-    // Save still happens at workflow exit.
-    expect(wf).toMatch(/await orders\.save\(order\);/);
+    // The save still happens at the workflow's end.
+    expect(wf).toMatch(/await new OrderRepository\(tx, __deferred\)\.save\(order\);/);
   });
 
   it("workflow op-call to a parameterized extern passes the args straight through", async () => {
@@ -1227,11 +1230,13 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
           auth: required
+          serves: SalesApi
         }
       }
     `;
@@ -1245,10 +1250,12 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
+          serves: SalesApi
         }
       }
     `;
@@ -1288,12 +1295,15 @@ describe("typescript generator", () => {
       );
     });
 
-    it("middleware bypasses /health, /openapi.json, /swagger", async () => {
+    // Wiring nothing boots in this suite: the list the middleware lets through
+    // is the plan's `anonymousRoutes`, keyed by method and route.
+    it("middleware lets the probes through, keyed by method and route", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
       const mw = files.get("auth/middleware.ts")!;
-      expect(mw).toMatch(/"\/health"/);
-      expect(mw).toMatch(/"\/openapi\.json"/);
-      expect(mw).toMatch(/"\/swagger"/);
+      expect(mw).toContain('"GET /health"');
+      expect(mw).toContain('"GET /ready"');
+      expect(mw).toContain('"GET /openapi.json"');
+      expect(mw).not.toContain("/swagger");
     });
 
     it("auth middleware attaches the principal to the ambient RequestContext + exposes requireCurrentUser", async () => {
@@ -1354,11 +1364,13 @@ describe("typescript generator", () => {
     }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
           auth: required
+          serves: SalesApi
         }
       }
     `;
@@ -1414,7 +1426,8 @@ describe("typescript generator", () => {
               repository Orders for Order { }
             }
           }
-          deployable api { platform: node, contexts: [Orders], port: 3000, auth: required }
+          api SalesApi from Sales
+          deployable api { platform: node, contexts: [Orders], port: 3000, auth: required, serves: SalesApi }
         }
       `;
       const files = await emitForAuthSystem(src);
@@ -1449,11 +1462,13 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
           auth: required
+          serves: SalesApi
         }
       }
     `;
@@ -1512,11 +1527,13 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
           auth: required
+          serves: SalesApi
         }
       }
     `;
@@ -1567,11 +1584,13 @@ describe("typescript generator", () => {
             }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
           auth: required
+          serves: SalesApi
         }
       }
     `;

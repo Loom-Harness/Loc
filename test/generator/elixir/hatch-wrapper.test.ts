@@ -31,9 +31,9 @@ system S {
     aggregate Order with crudish { code: string }
     repository Orders for Order
 ${events ? "    event Placed { code: string }" : ""}
-    extern commandHandler PlaceOrder(cmd: Place): Order id;
-    extern queryHandler GetQuote(q: Quote): string;
-    extern commandHandler Bump(n: int, note: string);
+    commandHandler PlaceOrder(cmd: Place): Order id extern;
+    queryHandler GetQuote(q: Quote): string extern;
+    commandHandler Bump(n: int, note: string) extern;
   } }
   api Api from M {
     route POST "/orders" send C.Place
@@ -42,7 +42,7 @@ ${events ? "    event Placed { code: string }" : ""}
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [C], dataSources: [st], serves: Api, port: 3000${auth ? ", auth: required" : ""} }
+  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: Api, port: 3000${auth ? ", auth: required" : ""} }
 }`;
 
 const SRC = src(true);

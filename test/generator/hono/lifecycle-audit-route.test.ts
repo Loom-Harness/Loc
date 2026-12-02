@@ -30,7 +30,8 @@ const SRC = `
     }
     storage primary { type: postgres }
     resource st { for: Invoicing, kind: state, use: primary }
-    deployable api { platform: node  contexts: [Invoicing]  dataSources: [st]  port: 3000 }
+    api BillingApi from Billing
+    deployable api { platform: node  contexts: [Invoicing]  dataSources: [st]  port: 3000 serves: BillingApi }
   }
 `;
 

@@ -38,7 +38,7 @@ system FUp {
     }
   }
   deployable api { platform: node contexts: [C] port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 `;
 
@@ -81,7 +81,7 @@ system Docs {
     }
   }
   deployable api { platform: node contexts: [Documents] dataSources: [docState, docFiles] serves: DocsApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Docs: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Docs: api } port: 3005 }
 }
 `;
 

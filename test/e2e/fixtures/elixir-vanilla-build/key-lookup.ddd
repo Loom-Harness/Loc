@@ -141,5 +141,5 @@ system KeyShop {
   storage pg { type: postgres }
   resource st { for: Catalog, kind: state, use: pg }
   // One backend; the build legs and tests generate it once per backend.
-  deployable api { platform: elixir, contexts: [Catalog], dataSources: [st], serves: CatalogApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [st], serves: CatalogApi, port: 5001 }
 }

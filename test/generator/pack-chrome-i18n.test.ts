@@ -34,6 +34,7 @@ import { tsxTarget } from "../../src/generator/react/walker/tsx-target.js";
 import { svelteTarget } from "../../src/generator/svelte/walker/svelte-target.js";
 import { vueTarget } from "../../src/generator/vue/walker/vue-target.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 /** Feliz and flutter host themselves; every other frontend is a `web` bundle
  *  whose ui names its framework. */
@@ -67,7 +68,7 @@ const SYSTEM = (frontend: string, design: string, body: string) => `
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: ${hostOf(frontend)} targets: api ui: Web { Sales: api }${design === "" ? "" : ` design: ${design}`} port: 3100 }
+    deployable web { platform: ${hostOf(frontend)} targets: api ui: Web { Sales: api }${design === "" ? designClauseFor(frontend) : ` design: ${design}`} port: 3100 }
   }
 `;
 
@@ -753,7 +754,7 @@ const PAGED_TABLE = (frontend: string, design: string, extra = "") => `
     deployable web {
       platform: ${hostOf(frontend)}
       targets: api
-      ui: WebApp { Sales: api }${design === "" ? "" : `\n      design: ${design}`}
+      ui: WebApp { Sales: api }${design === "" ? designClauseFor(frontend) : `\n      design: ${design}`}
       port: 3001
     }
   }
@@ -881,7 +882,7 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
         port: 3000
       }
       deployable web { platform: ${hostOf(frontend)} targets: api ui: Web { Sales: api }${
-        design === "" ? "" : ` design: ${design}`
+        design === "" ? designClauseFor(frontend) : ` design: ${design}`
       } port: 3100 }
     }
   `;

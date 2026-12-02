@@ -33,7 +33,7 @@ system HandlerPagedRun {
       }
       // Every row, paged through the aggregate's own list read — the one the
       // derived `GET /orders` runs.
-      queryHandler ListOrders(): Order paged {
+      queryHandler PagedOrders(): Order paged {
         let r = Orders.all()
         return r
       }
@@ -42,7 +42,7 @@ system HandlerPagedRun {
 
   api SalesApi from Sales {
     route GET "/reports/in_region" -> Ordering.ListInRegion
-    route GET "/reports/orders" -> Ordering.ListOrders
+    route GET "/reports/orders" -> Ordering.PagedOrders
     route GET "/reports/by_region" send Ordering.ListByRegionQuery
   }
   storage pg { type: postgres }
@@ -80,7 +80,7 @@ system HandlerPagedRun {
     expect(api.ordering.listInRegion("EU").total).toBe(3)
     expect(api.ordering.listByRegion({ rgn: "EU" }).total).toBe(3)
     expect(api.orders.all().total).toBe(3)
-    let every = api.ordering.listOrders()
+    let every = api.ordering.pagedOrders()
     expect(every.total).toBe(3)
     expect(every.items.length).toBe(3)
     expect(every.page).toBe(1)
@@ -89,6 +89,6 @@ system HandlerPagedRun {
     api.orders.destroy(na)
     expect(api.orders.getById(na)).toThrow(404)
     expect(api.ordering.listInRegion("EU").total).toBe(2)
-    expect(api.ordering.listOrders().total).toBe(2)
+    expect(api.ordering.pagedOrders().total).toBe(2)
   }
 }

@@ -133,6 +133,7 @@ system StoreShowcase {
 
   deployable webApp {
     platform: web
+    design: mantine
     targets: api
     ui: WebApp { Sales: api }
     port: 3001

@@ -16,6 +16,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 /** Evaluate the emitted `CreateAccountRequest` with the repo's zod. */
 function createRequestSchema(api: string): z.ZodObject {
@@ -52,8 +53,8 @@ system L {
   storage db { type: postgres }
   resource log { for: Ledger, kind: eventLog, use: db }
   ui W with scaffold(subdomains: [S]) { ${isWeb(frontend) ? `framework: ${frontend} ` : ""}api S: A }
-  deployable api { platform: ${backend} contexts: [Ledger] dataSources: [log] serves: A ${frontend === "liveview" ? "ui: W { S: api } " : ""}port: 3000 }
-  ${frontend === "liveview" ? "" : `deployable web { platform: ${isWeb(frontend) ? "web" : frontend} targets: api ui: W { S: api } port: 3001 }`}
+  deployable api { platform: ${platformSource(backend)} contexts: [Ledger] dataSources: [log] serves: A ${frontend === "liveview" ? "ui: W { S: api } " : ""}port: 3000 }
+  ${frontend === "liveview" ? "" : `deployable web { platform: ${isWeb(frontend) ? "web" : frontend}${designClauseFor(frontend)} targets: api ui: W { S: api } port: 3001 }`}
 }`;
 
 describe("an event-sourced create request is the create action's params", () => {

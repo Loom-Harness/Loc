@@ -72,7 +72,7 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
     expect(wf).toContain("const state = (await loadFulfillment(db, orderId)) ??");
     expect(wf).toContain('state.status = "Pending";');
     // The row is persisted, so a later `on` reactor can route to it.
-    expect(wf).toContain("await saveFulfillment(db, state);");
+    expect(wf).toContain("await saveFulfillment(tx, state);");
   });
 
   it(".NET binds the loaded saga row, not `this`", async () => {
@@ -105,7 +105,10 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
   });
 
   it("Elixir binds the loaded saga row, not a free `state`", async () => {
-    const wf = await fileEndingWith("platform: elixir", "workflows/fulfillment.ex");
+    const wf = await fileEndingWith(
+      "platform: elixir design: coreComponents",
+      "workflows/fulfillment.ex",
+    );
     // The defect: `with state <- (%{state | status: "Pending"})` — the RHS
     // `state` was never bound anywhere in `run/1`.
     expect(wf).toContain('key = params["orderId"]');
@@ -236,7 +239,7 @@ describe("a create that ASSIGNS the correlation field from a param (F58 residue)
     expect(wf).not.toContain("this.orderId");
     expect(wf).toContain("const state = (await loadFulfilment(db, order)) ??");
     expect(wf).toContain('state.stage = "started";');
-    expect(wf).toContain("await saveFulfilment(db, state);");
+    expect(wf).toContain("await saveFulfilment(tx, state);");
   });
 
   it(".NET reads the key off the COMMAND PARAM, not the correlation field's name", async () => {
@@ -271,7 +274,10 @@ describe("a create that ASSIGNS the correlation field from a param (F58 residue)
   });
 
   it("Elixir binds BOTH the row and the param the assignment reads", async () => {
-    const wf = await assignedFile("platform: elixir", "workflows/fulfilment.ex");
+    const wf = await assignedFile(
+      "platform: elixir design: coreComponents",
+      "workflows/fulfilment.ex",
+    );
     // The param destructure — its collector had no `assign` arm, so `order`
     // was an undefined variable in the emitted `run/1`.
     expect(wf).toContain('%{"order" => order} = params');

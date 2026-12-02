@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A durable (`retention: log`) channel + an aggregate whose operation emits
  *  one of its carried events — the minimal shape that puts an outbox INSERT on
@@ -57,7 +58,7 @@ const DURABLE = (platform: string) => `system OS {
   storage db { type: postgres }
   resource st { for: Shop, kind: state, use: db }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Shop]
     dataSources: [st]
     serves: A
@@ -94,7 +95,7 @@ const BROKER = (platform: string) => `system BS {
   resource st { for: Shop, kind: state, use: db }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Shop]
     dataSources: [st]
     channels: [lifecycleBus]
@@ -328,7 +329,7 @@ const ES_DURABLE = (platform: string) => `system ES {
   storage db { type: postgres }
   resource log { for: Accounts, kind: eventLog, use: db }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Accounts]
     dataSources: [log]
     serves: A

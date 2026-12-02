@@ -10,6 +10,7 @@
 // composite PK + ordinal position.  The `holdingInParty` find
 // demonstrates `this.<refColl>.contains(...)` lowered to a subquery
 // against the join table.
+subdomain Roster {
 context Roster {
 
   aggregate Pokemon with crudish {
@@ -41,10 +42,12 @@ context Roster {
   repository Trainers for Trainer { }
   criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
 }
+}
 
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Roster {
   storage db { type: postgres }
   resource rosterState { for: Roster, kind: state, use: db, index: [Trainer.party] }
-  deployable roster { platform: node, contexts: [Roster], dataSources: [rosterState] }
+  api RosterApi from Roster
+  deployable roster { platform: node, contexts: [Roster], dataSources: [rosterState], serves: RosterApi }
 }

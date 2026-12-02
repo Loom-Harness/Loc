@@ -48,7 +48,7 @@ system WfGate {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   api A from S
-  deployable d { platform: elixir contexts: [C] serves: A dataSources: [st] port: 4000 auth: required }
+  deployable d { platform: elixir design: coreComponents contexts: [C] serves: A dataSources: [st] port: 4000 auth: required }
 }
 `;
 

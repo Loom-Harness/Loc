@@ -82,6 +82,7 @@ system Gatekeeper {
 
   deployable web {
     platform: feliz
+    design: corporate
     targets: api
     ui: WebApp { Ops: api }
     port: 3001

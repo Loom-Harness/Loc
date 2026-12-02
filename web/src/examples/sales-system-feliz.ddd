@@ -154,16 +154,19 @@ system SalesSystem {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
+  api SalesApi from Sales
   deployable api {
     platform: node
     contexts: [Sales]
     dataSources: [salesState]
     port: 3000
+    serves: SalesApi
   }
 
   // Feliz frontend — the only structural difference from the react twin.
   deployable webApp {
     platform: feliz
+    design: corporate
     targets: api
     ui: WebApp
     port: 3001

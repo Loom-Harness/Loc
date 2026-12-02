@@ -19,6 +19,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
 system S {
@@ -46,7 +47,7 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: ${platform}, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
 }
 `;
 

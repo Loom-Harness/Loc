@@ -76,8 +76,9 @@ const MINIMAL: Case = {
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
-      deployable web { platform: web, targets: api, ui: WebApp, port: 3003 }
+      api SalesApi from Sales
+      deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
+      deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
     }
   `,
 };
@@ -180,6 +181,7 @@ const SCAFFOLD: Case = {
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web {
         platform: web
+        design: vuetify
         targets: api
         ui: WebApp { Sales: api }
         port: 3003
@@ -238,7 +240,7 @@ const FILE: Case = {
       resource docsState { for: Docs, kind: state, use: primary }
       resource docsFiles { for: Docs, kind: objectStore, use: uploads }
       deployable api { platform: node, contexts: [Docs], dataSources: [docsState, docsFiles], serves: DocsApi, port: 3000 }
-      deployable web { platform: web, targets: api, ui: WebApp, port: 3003 }
+      deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
     }
   `,
 };
@@ -302,6 +304,7 @@ const GRID: Case = {
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web {
         platform: web
+        design: vuetify
         targets: api
         ui: WebApp { Sales: api }
         port: 3003
@@ -354,7 +357,7 @@ function injectDesign(src: string, qualified: string): string {
 function retargetDesign(src: string, qualified: string): string {
   const existing = /(\bdesign:\s*)(?:"[^"]*"|\w+)/;
   if (existing.test(src)) return src.replace(existing, `$1"${qualified}"`);
-  // Single-line: `deployable web { platform: web, targets: api, ui: WebApp, port: 3003 }`
+  // Single-line: `deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }`
   const singleLine = /(deployable \w+ \{[^}\n]*platform: web\b[^}\n]*?)(\s*)\}/;
   if (singleLine.test(src)) return src.replace(singleLine, `$1, design: "${qualified}"$2}`);
   // Multi-line block containing `platform: web`.

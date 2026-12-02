@@ -44,6 +44,7 @@ system Ordering {
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi
@@ -70,6 +71,7 @@ system Plain {
   resource itemState { for: Stock, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Stock]
     dataSources: [itemState]
     serves: StockApi
@@ -202,6 +204,7 @@ system OrderingCrud {
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi
@@ -260,6 +263,7 @@ system Ordering {
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi

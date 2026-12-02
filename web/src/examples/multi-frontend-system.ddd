@@ -72,16 +72,19 @@ system MultiFrontend {
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 
+  api CatalogApi from Catalog
   deployable admin {
     platform: node
     contexts: [Catalog]
     dataSources: [catalogState]
     port: 3000
     auth: required
+    serves: CatalogApi
   }
 
   deployable backoffice {
     platform: web
+    design: mantine
     targets: admin
     ui: Backoffice
     port: 3001
@@ -90,6 +93,7 @@ system MultiFrontend {
 
   deployable shopfront {
     platform: web
+    design: vuetify
     targets: admin
     ui: Shop
     port: 3003
@@ -97,6 +101,7 @@ system MultiFrontend {
 
   deployable ops {
     platform: web
+    design: angularMaterial
     targets: admin
     ui: Ops
     port: 3005
@@ -105,6 +110,7 @@ system MultiFrontend {
 
   deployable kiosk {
     platform: web
+    design: shadcnSvelte
     targets: admin
     ui: Kiosk
     port: 3004

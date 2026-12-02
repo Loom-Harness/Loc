@@ -1,4 +1,3 @@
-import { isPayloadDecl } from "../../../language/generated/ast.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import type { BoundedContext } from "../../api/index.js";
 import {
@@ -37,6 +36,7 @@ import {
   listHandlerName,
   listReadTargets,
   permissionQueryTargets,
+  scaffoldNameTakenMessages,
   targetHandlerName,
   targetRecordName,
   unservedAggregateMessages,
@@ -106,10 +106,18 @@ export default defineMacro({
     "Emits a commandHandler/queryHandler for every operation, create, find, and " +
     "get-by-id read of every aggregate in the context (load/construct via the " +
     "aggregate's repository or factory, then the op-call / find / return).",
-  expand({ target, warn }) {
+  expand({ target, warn, error }) {
     const ctx = target as BoundedContext;
     for (const message of unservedAggregateMessages(ctx)) {
       warn?.("loom.scaffold-aggregate-unserved", message);
+    }
+    // A name an authored declaration holds is never taken over silently: the
+    // scaffold refuses it, leaves that declaration its name and emits nothing
+    // else under it.
+    const taken = new Set<string>();
+    for (const { name, message } of scaffoldNameTakenMessages(ctx)) {
+      taken.add(name);
+      error?.("loom.scaffold-name-taken", message);
     }
     // Contract records FIRST (readable `unfold` output: the API contract, then
     // the handlers that realise it), then the handlers.  The records are
@@ -117,16 +125,22 @@ export default defineMacro({
     // byte-identical with vs without them.
     const errors = errorNames(ctx);
     const handlers = handlerTargets(ctx).map((t) => buildHandler(t, errors));
-    const lists = listReadTargets(ctx).map(({ agg, repo }) =>
-      queryHandler(listHandlerName(agg), [], namedType(agg.name, { paged: true }), [
-        letStmt(
-          "r",
-          memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
-        ),
-        returnStmt(nameRef("r")),
-      ]),
+    const lists = listReadTargets(ctx)
+      .filter(({ agg }) => !taken.has(listHandlerName(agg)))
+      .map(({ agg, repo }) =>
+        queryHandler(listHandlerName(agg), [], namedType(agg.name, { paged: true }), [
+          letStmt(
+            "r",
+            memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
+          ),
+          returnStmt(nameRef("r")),
+        ]),
+      );
+    const canTargets = permissionQueryTargets(ctx).filter(
+      ({ agg, op }) =>
+        !taken.has(canHandlerName(op.name, agg.name)) &&
+        !taken.has(canRecordName(op.name, agg.name)),
     );
-    const canTargets = permissionQueryTargets(ctx);
     const canRecords = canTargets.map(({ agg, op }) =>
       query(canRecordName(op.name, agg.name), [idField(agg.name)]),
     );
@@ -141,14 +155,18 @@ export default defineMacro({
         ],
       ),
     );
-    const declaresCanResult = (ctx.members ?? []).some(
-      (m) => isPayloadDecl(m) && m.name === CAN_RESULT,
-    );
     const canRecord =
-      cans.length > 0 && !declaresCanResult
+      cans.length > 0 && !taken.has(CAN_RESULT)
         ? [payload(CAN_RESULT, [field("allowed", primType("bool"))])]
         : [];
-    return [...contractRecords(ctx), ...canRecord, ...canRecords, ...handlers, ...lists, ...cans];
+    return [
+      ...contractRecords(ctx, taken),
+      ...canRecord,
+      ...canRecords,
+      ...handlers,
+      ...lists,
+      ...cans,
+    ];
   },
 });
 
@@ -218,9 +236,9 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       // A create handler takes the aggregate's create-INPUT fields (the same
       // shape the factory `<Agg>.create(...)` accepts and the create command
       // record exposes) as a single `cmd: <Create<Agg>>Command` body record.
-      const fields = createRequestMembers(t.agg, t.create, { inherited: false }).filter(
-        (f) => f.type != null,
-      );
+      // A concrete's factory takes its abstract base's fields too, so the
+      // inherited ones are passed through with its own.
+      const fields = createRequestMembers(t.agg, t.create).filter((f) => f.type != null);
       const params = [recordParam(t)];
       const body = [
         // `let o = <Agg>.create(<field>: cmd.<field>, …)` — a factory-let;

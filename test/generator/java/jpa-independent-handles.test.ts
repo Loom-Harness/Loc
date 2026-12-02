@@ -18,6 +18,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const source = (caps: string): string => `system R {
   subdomain S { context C {
@@ -105,7 +106,7 @@ describe("M-T6.93 — JPA loads a second handle of a managed row detached", () =
     const files = await generateSystemFiles(
       readFileSync("test/fixtures/corpus/event-sourcing.ddd", "utf8").replaceAll(
         "__PLATFORM__",
-        "java",
+        platformSource("java"),
       ),
     );
     const all = [...files.entries()].filter(([p]) => p.endsWith(".java")).map(([, c]) => c);

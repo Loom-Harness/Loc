@@ -128,6 +128,7 @@ system KwSys {
   resource kws { for: Caller, kind: api, use: HostileApi }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Hostile]
     dataSources: [hostileState]
     serves: HostileApi
@@ -136,6 +137,7 @@ system KwSys {
   }
   deployable callerSvc {
     platform: elixir
+    design: coreComponents
     contexts: [Caller]
     dataSources: [callerState, kws]
     port: 4001
@@ -173,7 +175,7 @@ system KwLedger {
   api LedgerApi from Core
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
-  deployable api { platform: elixir, contexts: [Accounts], dataSources: [accountsLog], serves: LedgerApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Accounts], dataSources: [accountsLog], serves: LedgerApi, port: 4000 }
 }
 `;
 
@@ -272,7 +274,7 @@ system Wk {
   ui W with scaffold(subdomains: [D]) { api D: A }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [C], dataSources: [st], serves: A, ui: W { D: api }, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: W { D: api }, port: 4000 }
 }`);
     const live = bySuffix(files, "lib/api_web/live/make_workflow_live.ex");
     expect(live).toContain(`  defp __wf_param(nil, _kind), do: nil
