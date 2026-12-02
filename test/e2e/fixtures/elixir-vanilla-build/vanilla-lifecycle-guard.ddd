@@ -88,6 +88,7 @@ system LifecycleGuardUi {
 
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Warehouse]
     dataSources: [warehouseState]
     serves: WarehouseApi

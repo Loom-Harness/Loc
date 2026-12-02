@@ -58,6 +58,7 @@ system HeexRead {
   resource s { for: Shop, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     dataSources: [s]
     serves: ShopApi
@@ -160,6 +161,7 @@ system HeexUnresolved {
   resource s { for: Shop, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     dataSources: [s]
     ui: WebApp

@@ -47,7 +47,7 @@ const SRC = `system S { subdomain D { context Community {
   }
 } } api A from D storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [Community] serves: A dataSources: [st] port: 4000 } }`;
+  deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A dataSources: [st] port: 4000 } }`;
 
 async function reactor(): Promise<string> {
   const files = await generateSystemFiles(SRC);
@@ -136,7 +136,7 @@ const RICH = `system S { subdomain D { context Community {
   }
 } } api A from D storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [Community] serves: A dataSources: [st] port: 4000 } }`;
+  deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A dataSources: [st] port: 4000 } }`;
 
 describe("phoenix reactor loop body: guard, emit and saga-state read", () => {
   async function rich(): Promise<string> {
@@ -231,7 +231,7 @@ const OPCALL = `system S { subdomain D { context Community {
   }
 } } api A from D storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [Community] serves: A dataSources: [st] port: 4000 } }`;
+  deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A dataSources: [st] port: 4000 } }`;
 
 describe("phoenix reactor loop: the loop var used only as an op-call target", () => {
   it("keeps the loop variable bound, so the op-call's receiver is defined", async () => {

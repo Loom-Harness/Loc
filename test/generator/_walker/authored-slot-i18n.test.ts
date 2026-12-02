@@ -28,6 +28,7 @@
 import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** A page body carrying all three slots at once, so one generation per target
  *  covers all three (the assertions are per-slot regardless). */
@@ -62,7 +63,7 @@ const jsSystem = (framework: string, pack: string): string => `
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
-      platform: ${hostFor(framework)} ${pack ? `design: "${pack}"` : ""} targets: api
+      platform: ${hostFor(framework)} ${pack ? `design: "${pack}"` : designClauseFor(hostFor(framework))} targets: api
       ui: WebApp { Shop: api } port: 3005
     }
   }

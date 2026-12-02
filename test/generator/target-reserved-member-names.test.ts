@@ -35,13 +35,14 @@ import {
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = fs.readFileSync(
   path.join(here, "..", "fixtures", "corpus", "python-reserved-words.ddd"),
   "utf8",
 );
-const forPlatform = (p: string): string => FIXTURE.replaceAll("__PLATFORM__", p);
+const forPlatform = (p: string): string => FIXTURE.replaceAll("__PLATFORM__", platformSource(p));
 
 /** A python >= 3.12 interpreter (the generated project uses PEP 695 generic
  *  classes), or undefined when the host has none. */
@@ -306,7 +307,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
       }
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      deployable d { platform: ${p} contexts: [C] dataSources: [st] port: 3000 }
+      deployable d { platform: ${platformSource(p)} contexts: [C] dataSources: [st] port: 3000 }
     }
   `;
   it("python / .NET / node", async () => {

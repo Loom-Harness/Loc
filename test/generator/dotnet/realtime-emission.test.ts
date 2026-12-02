@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Realtime SSE wire — .NET (channels.md Part I).  The .NET mirror of the Hono
@@ -45,7 +46,7 @@ ${channel}
   storage primary { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable backend {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi

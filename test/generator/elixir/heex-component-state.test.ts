@@ -30,6 +30,7 @@ const SYSTEM = (uiBody: string): string => `
       resource cState { for: C, kind: state, use: primary }
       deployable phoenixApp {
         platform: elixir
+        design: coreComponents
         contexts: [C]
         dataSources: [cState]
         serves: CApi

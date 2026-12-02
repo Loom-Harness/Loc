@@ -94,7 +94,7 @@ system NotFoundDecl {
   deployable pyApi   { platform: python, contexts: [N], dataSources: [st], serves: NApi, port: 3001 }
   deployable netApi  { platform: dotnet, contexts: [N], dataSources: [st], serves: NApi, port: 3002 }
   deployable javaApi { platform: java,   contexts: [N], dataSources: [st], serves: NApi, port: 3003 }
-  deployable exApi   { platform: elixir, contexts: [N], dataSources: [st], serves: NApi, port: 3004 }
+  deployable exApi   { platform: elixir design: coreComponents, contexts: [N], dataSources: [st], serves: NApi, port: 3004 }
 }
 `;
 

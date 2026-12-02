@@ -11,6 +11,7 @@ import {
   backendVersionsForFamily,
   contractPlatformNames,
   descriptorFor,
+  factsFor,
   frontendPlatformNames,
   gatewayPlatformNames,
   isRegisteredBackendRef,
@@ -403,7 +404,10 @@ export function checkDeployableDesignPack(
   explicitFramework: string | undefined,
   accept: ValidationAcceptor,
 ): void {
-  if (d.design == null) return;
+  if (d.design == null) {
+    reportDesignRequired(d, hasUiBinding, explicitFramework, accept);
+    return;
+  }
   // Case 3 — design set on a non-UI deployable.  Lowering in
   // `src/ir/lower/lower.ts` (the `qualifyDesign` call ~line 762)
   // silently drops `design` for deployables that render no ui
@@ -427,7 +431,7 @@ export function checkDeployableDesignPack(
   // THEME (`data-theme`), not a pack family.  Validate against the built-in
   // daisyUI theme set instead of the pack-format machinery (which would flag
   // any theme name as an unchecked "custom pack").
-  const designSlot = frameworkFacts(framework)?.designSlot;
+  const designSlot = designSlotOf(d, framework, hasUiBinding);
   if (designSlot === "daisyui-theme") {
     if (!DAISYUI_THEMES.includes(d.design)) {
       accept(
@@ -537,6 +541,60 @@ export function checkDeployableDesignPack(
       { node: d, property: "design", code: "loom.design-pack-format-mismatch" },
     );
   }
+}
+
+/** What a deployable's `design:` selects.  Normally the slot of the framework
+ *  it renders; a platform that always renders its own ui through packs (a
+ *  LiveView host) keeps selecting a pack when the ui it embeds is a
+ *  self-hosting framework (Feliz, Flutter), whose own slot is a theme or
+ *  inert. */
+function designSlotOf(
+  d: Deployable,
+  framework: string | undefined,
+  hasUiBinding: boolean,
+): "pack" | "daisyui-theme" | "inert" | undefined {
+  const slot = frameworkFacts(framework)?.designSlot;
+  if (slot === "pack" || factsFor(d.platform)?.rendersUiOnlyWhenBound) return slot;
+  const own = frameworkFacts(expectedFrameworkFor(d.platform, hasUiBinding))?.designSlot;
+  return own === "pack" ? own : slot;
+}
+
+/** `design:` is required on every deployable that renders a ui; no pack is
+ *  defaulted.  The valid values are the packs for the framework's format (a
+ *  daisyUI theme on Feliz).  Flutter renders its widgets procedurally, so its
+ *  `design:` slot is inert and is never required. */
+function reportDesignRequired(
+  d: Deployable,
+  hasUiBinding: boolean,
+  explicitFramework: string | undefined,
+  accept: ValidationAcceptor,
+): void {
+  const facts = factsFor(d.platform);
+  if (!facts?.carriesDesign) return;
+  if (facts.rendersUiOnlyWhenBound && !hasUiBinding) return;
+  const framework = explicitFramework ?? expectedFrameworkFor(d.platform, hasUiBinding);
+  const slot = designSlotOf(d, framework, hasUiBinding);
+  if (slot === "inert") return;
+  const format = expectedPackFormatFor(
+    slot === "pack" && frameworkFacts(framework)?.designSlot !== "pack"
+      ? expectedFrameworkFor(d.platform, hasUiBinding)
+      : framework,
+  );
+  const themes = slot === "daisyui-theme";
+  accept(
+    "error",
+    diagMessage("loom.design-required", {
+      name: d.name,
+      framework: framework ?? d.platform,
+      kind: themes ? "daisyUI themes" : "design packs",
+      menu: themes
+        ? DAISYUI_THEMES.join(", ")
+        : format
+          ? builtinPackNamesForFormat(format)
+          : Object.keys(BUILTIN_PACK_LATEST).sort().join(", "),
+    }),
+    { node: d, property: "name", code: "loom.design-required" },
+  );
 }
 
 /** Whether `design:` was written as a STRING (a pin or a custom pack path)

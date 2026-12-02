@@ -47,6 +47,9 @@ import {
   installHeexCoverage,
 } from "./heex-coverage.mjs";
 
+/** The platform clause as source text: Elixir renders its ui, so it names its design. */
+const platformSource = (p) => (p === "elixir" ? "elixir design: coreComponents" : p);
+
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 
 /** The emitted paths the HEEx walker and the HEEx design pack own. */
@@ -67,6 +70,7 @@ const SHOWCASE_UIS = {
 
 const showcaseCell = (binding) => `    deployable feCell {
         platform: elixir
+        design: coreComponents
         contexts: [Catalog, Builds, People]
         dataSources: [catalogState, buildsState, peopleState]
         serves: ProjectsApi, DeliveryApi, AccountsApi
@@ -104,7 +108,7 @@ function inputs(tmp) {
     const src = fs.readFileSync(abs, "utf8");
     if (src.includes("__PLATFORM__")) {
       const file = path.join(tmp, rel.replaceAll("/", "__"));
-      fs.writeFileSync(file, src.replaceAll("__PLATFORM__", "elixir"), "utf8");
+      fs.writeFileSync(file, src.replaceAll("__PLATFORM__", platformSource("elixir")), "utf8");
       return [{ name: `${rel}@elixir`, file }];
     }
     return /platform:\s*elixir\b/.test(src) ? [{ name: rel, file: abs }] : [];

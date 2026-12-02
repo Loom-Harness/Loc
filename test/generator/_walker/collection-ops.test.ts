@@ -40,6 +40,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** framework → (deployable platform, the emitted page file to read). */
 const TARGETS = {
@@ -64,9 +65,9 @@ async function page(expr: string, framework: Framework): Promise<string> {
   // bind a separate one against the api.
   const web =
     platform === "elixir"
-      ? `deployable web { platform: elixir  contexts: [C]  dataSources: [st]  ui: Web { C: web }  serves: A  port: 4000 }`
+      ? `deployable web { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  ui: Web { C: web }  serves: A  port: 4000 }`
       : `deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-         deployable web { platform: ${platform}  targets: api  ui: Web { C: api }  port: 3001 }`;
+         deployable web { platform: ${platform}${designClauseFor(framework)}  targets: api  ui: Web { C: api }  port: 3001 }`;
   const files = await generateSystemFiles(`
 system Demo {
   subdomain S {
@@ -298,9 +299,9 @@ describe("collection ops off a QueryView row-set binding", () => {
     const [platform, file] = TARGETS[framework];
     const web =
       platform === "elixir"
-        ? `deployable web { platform: elixir  contexts: [C]  dataSources: [st]  ui: Web { C: web }  serves: A  port: 4000 }`
+        ? `deployable web { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  ui: Web { C: web }  serves: A  port: 4000 }`
         : `deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-           deployable web { platform: ${platform}  targets: api  ui: Web { C: api }  port: 3001 }`;
+           deployable web { platform: ${platform}${designClauseFor(framework)}  targets: api  ui: Web { C: api }  port: 3001 }`;
     const files = await generateSystemFiles(`
 system Demo {
   subdomain S {
@@ -404,7 +405,7 @@ ${storeBody}
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: feliz  targets: api  ui: Web { C: api }  port: 3001 }
+  deployable web { platform: feliz design: corporate  targets: api  ui: Web { C: api }  port: 3001 }
 }`);
     return [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
   }
@@ -456,7 +457,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web  targets: api  ui: Web { C: api }  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: Web { C: api }  port: 3001 }
 }`);
     const comp = [...files.entries()].find(([p]) => p.includes("Tally"))?.[1] ?? "";
     expect(comp).toContain("((rows).filter((o) => (o.tier > 1))).length");

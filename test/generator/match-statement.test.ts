@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
 system Shop {
@@ -68,7 +69,7 @@ system Shop {
   }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable d { platform: ${platform}, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
 }
 `;
 
@@ -306,7 +307,7 @@ system Shop {
   }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable d { platform: elixir, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
 }
 `;
 

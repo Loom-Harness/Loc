@@ -47,6 +47,7 @@ import { DIAGNOSTIC_MESSAGES } from "../../../src/diagnostics/messages.js";
 import { GIVE_UP_RE, GIVE_UP_SENTINEL } from "../../../src/generator/_walker/give-up.js";
 import { WALKER_PRIMITIVES } from "../../../src/generator/_walker/registry.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** The catalogued codes a give-up may name. */
 const CATALOG = new Set(Object.keys(DIAGNOSTIC_MESSAGES).map((k) => k.split("#")[0]));
@@ -96,7 +97,7 @@ const source = (body: string, t: (typeof TARGETS)[number]): string =>
   api OpsApi from S
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
-  deployable app { platform: elixir contexts: [Ops] dataSources: [st] serves: OpsApi ui: App port: 4400 }
+  deployable app { platform: elixir design: coreComponents contexts: [Ops] dataSources: [st] serves: OpsApi ui: App port: 4400 }
 }`
     : `system P {
   subdomain S { context Ops { aggregate Job { name: string } repository Jobs for Job { } } }
@@ -105,7 +106,7 @@ const source = (body: string, t: (typeof TARGETS)[number]): string =>
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: ${t.platform} targets: api ui: App port: 3007 }
+  deployable app { platform: ${t.platform}${designClauseFor("framework" in t ? t.framework : t.platform)} targets: api ui: App port: 3007 }
 }`;
 
 const PRIMITIVES = Object.keys(WALKER_PRIMITIVES);

@@ -60,6 +60,7 @@ import {
 } from "../../src/ir/util/api-surface.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CTX = `
   context Shop with scaffoldGet(of: ByEmail) {
@@ -80,7 +81,7 @@ system Shop {
   api A with scaffoldGetApi(of: ByEmail) from D
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Shop], dataSources: [shopState], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: A, port: 4000 }
 }
 `;
 

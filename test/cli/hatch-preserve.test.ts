@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { containsHatchTag } from "../../src/util/hatch.js";
 import { generateSystemResult } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -53,7 +54,7 @@ system S {
   storage pg { type: postgres }
   resource ordersState { for: C, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [ordersState]
     serves: CApi

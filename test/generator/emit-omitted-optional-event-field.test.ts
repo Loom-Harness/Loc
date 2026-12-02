@@ -7,13 +7,14 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSource } from "../fixtures/corpus/harness.js";
 
 type Backend = "node" | "dotnet" | "python" | "java" | "elixir";
 
 async function emitted(backend: Backend): Promise<string> {
   const src = corpusSource("channels-broker")
-    .replaceAll("__PLATFORM__", backend)
+    .replaceAll("__PLATFORM__", platformSource(backend))
     .replace(
       "event OrderPlaced { order: Order id, at: datetime }",
       "event OrderPlaced { order: Order id, at: datetime, note: string? }",

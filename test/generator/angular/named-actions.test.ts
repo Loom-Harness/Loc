@@ -13,7 +13,7 @@ async function angularFiles(uiBody: string): Promise<Map<string, string>> {
       subdomain S { context C { } }
       ui Web { framework: angular, ${uiBody} }
       deployable api { platform: node, contexts: [C], port: 3000 }
-      deployable web { platform: web, targets: api, ui: Web, port: 3001 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3001 }
     }
   `);
 }

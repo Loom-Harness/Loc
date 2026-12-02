@@ -25,6 +25,7 @@
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `
   subdomain S {
@@ -58,7 +59,7 @@ async function formDiags(framework: string, body: string): Promise<string[]> {
       storage loomDb { type: postgres }
       resource st { for: C, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-      deployable web { platform: ${selfHosted ? framework : "web"}, targets: api, ui: Web { C: api }, port: 3001 }
+      deployable web { platform: ${selfHosted ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web { C: api }, port: 3001 }
     }
   `);
   return validateLoomModel(loom)

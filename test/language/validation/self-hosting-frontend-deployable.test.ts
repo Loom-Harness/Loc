@@ -28,7 +28,7 @@ describe("validator: self-hosting frontend deployables require `ui:`", () => {
       system S {
         ${BASE}
         deployable api { platform: node, contexts: [C], port: 3000 }
-        deployable web { platform: feliz, targets: api, port: 3005 }
+        deployable web { platform: feliz design: corporate, targets: api, port: 3005 }
       }
     `);
     expect(
@@ -62,7 +62,7 @@ describe("validator: self-hosting frontend deployables require `ui:`", () => {
         ${BASE}
         ui WebApp { }
         deployable api { platform: node, contexts: [C], port: 3000 }
-        deployable web { platform: feliz, targets: api, ui: WebApp, port: 3005 }
+        deployable web { platform: feliz design: corporate, targets: api, ui: WebApp, port: 3005 }
       }
     `);
     expect(errors, errors.join("\n")).toEqual([]);

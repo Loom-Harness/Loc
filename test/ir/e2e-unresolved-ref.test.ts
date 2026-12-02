@@ -136,7 +136,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: elixir contexts: [Orders] dataSources: [st] port: 4000 }
+  deployable d { platform: elixir design: coreComponents contexts: [Orders] dataSources: [st] port: 4000 }
 
   test e2e "t" against d {
     let o = api.orders.create({ code: "C1" })

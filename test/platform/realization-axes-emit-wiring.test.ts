@@ -22,6 +22,7 @@ import elixirPlatform from "../../src/platform/elixir.js";
 import honoPlatform from "../../src/platform/hono/v5/index.js";
 import type { PlatformSurface } from "../../src/platform/surface.js";
 import { parseValid } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
 system Sys {
@@ -37,7 +38,7 @@ system Sys {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Orders]
     dataSources: [ordersState]
     port: 3000

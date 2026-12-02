@@ -18,7 +18,7 @@ const SRC = `
     ui Web with scaffold(aggregates: [Order]) { api S: ShopApi }
     storage pg { type: postgres }
     resource st { for: Shop, kind: state, use: pg }
-    deployable api { platform: elixir, contexts: [Shop], dataSources: [st], serves: ShopApi, port: 4000, ui: Web { S: api } }
+    deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: ShopApi, port: 4000, ui: Web { S: api } }
   }
 `;
 

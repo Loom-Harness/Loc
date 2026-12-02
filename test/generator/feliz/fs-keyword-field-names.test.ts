@@ -58,7 +58,7 @@ const SYSTEM = `
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
     deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000 }
-    deployable web { platform: feliz  targets: api  ui: W  port: 3001 }
+    deployable web { platform: feliz design: corporate  targets: api  ui: W  port: 3001 }
   }
 `;
 

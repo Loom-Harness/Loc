@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
   system NullFilter {
@@ -39,7 +40,7 @@ const SOURCE = (platform: string) => `
     }
     storage primary { type: postgres }
     resource st { for: C, kind: state, use: primary }
-    deployable api { platform: ${platform} contexts: [C] dataSources: [st] port: 3000 }
+    deployable api { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] port: 3000 }
   }
 `;
 

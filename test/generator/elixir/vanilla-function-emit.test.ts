@@ -78,6 +78,7 @@ system FnDemo {
   resource orderState { for: Ordering, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Ordering]
     dataSources: [orderState]
     serves: OrderApi
@@ -202,7 +203,7 @@ system Unused {
   storage loomDb { type: postgres }
   resource invState { for: Inv, kind: state, use: loomDb }
   deployable api {
-    platform: elixir, contexts: [Inv], dataSources: [invState],
+    platform: elixir design: coreComponents, contexts: [Inv], dataSources: [invState],
     serves: InvApi, port: 4000
   }
 }
@@ -226,7 +227,7 @@ system NoFns {
   storage loomDb { type: postgres }
   resource invState { for: Inv, kind: state, use: loomDb }
   deployable api {
-    platform: elixir, contexts: [Inv], dataSources: [invState],
+    platform: elixir design: coreComponents, contexts: [Inv], dataSources: [invState],
     serves: InvApi, port: 4000
   }
 }

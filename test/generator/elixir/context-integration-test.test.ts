@@ -24,7 +24,7 @@ system Shop {
   api ShopApi from Sales
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
-  deployable api { platform: elixir contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
+  deployable api { platform: elixir design: coreComponents contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string | undefined =>
@@ -72,7 +72,7 @@ system Ship {
   api FApi from F
   storage pg { type: postgres }
   resource st { for: Fulfillment, kind: state, use: pg }
-  deployable d { platform: elixir contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }
+  deployable d { platform: elixir design: coreComponents contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }
 }`;
     const f = get(await generateSystemFiles(withOp), "test/fulfillment_integration_test.exs");
     expect(f, "fulfillment_integration_test.exs").toBeDefined();

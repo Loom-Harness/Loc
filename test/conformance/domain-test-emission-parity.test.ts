@@ -23,6 +23,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A single aggregate carrying two domain `test` blocks (an invariant-rejection
  *  and a value-object field read) — the minimal shape every backend's test
@@ -60,7 +61,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Selling, kind: state, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Selling]
     dataSources: [s]
     serves: A

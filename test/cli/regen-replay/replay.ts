@@ -24,6 +24,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const cli = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../bin/cli.js");
 
@@ -84,7 +85,7 @@ function model(platform: Platform, v: Variant = {}): string {
   storage pg { type: postgres }
   resource ordersState { for: C, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [ordersState]
     serves: CApi

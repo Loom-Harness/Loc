@@ -25,7 +25,7 @@ const SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
-    deployable web { platform: web, targets: api, ui: WebApp, port: 3003 }
+    deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
   }
 `;
 
@@ -112,7 +112,7 @@ describe("vue walker — scaffold pages", () => {
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web, targets: api, ui: WebApp { Sales: api }, port: 3003 }
+        deployable web { platform: web design: vuetify, targets: api, ui: WebApp { Sales: api }, port: 3003 }
       }
     `);
     const detail = all.get("web/src/pages/order_detail.vue")!;

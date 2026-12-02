@@ -43,6 +43,7 @@ system TenancyShop {
   api LedgerApi with scaffoldPagedApi(of: AccountsByMinBalance) from Core
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Ledger]
     serves: LedgerApi
     dataSources: [ledgerState]
@@ -171,6 +172,7 @@ system EmbTenancy {
   resource st { for: Shop, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     serves: A
     dataSources: [st]

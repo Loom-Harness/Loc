@@ -78,6 +78,7 @@ ${
   frontend
     ? `  deployable web {
     platform: web
+    design: mantine
     targets: d
     ui: Web { Sales: d }
     port: 5173

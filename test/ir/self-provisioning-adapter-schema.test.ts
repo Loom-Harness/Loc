@@ -9,6 +9,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Two deployables over ONE context; the adapters are the only variables. */
 const CO_HOSTED = (writerPlatform: string, readerPlatform: string, bindingExtras = ""): string => `
@@ -23,14 +24,14 @@ system Adp3 {
   storage primary { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: primary${bindingExtras} }
   deployable writer {
-    platform: ${writerPlatform}
+    platform: ${platformSource(writerPlatform)}
     contexts: [Alpha]
     dataSources: [alphaState]
     serves: AlphaApi
     port: 4000
   }
   deployable reader {
-    platform: ${readerPlatform}
+    platform: ${platformSource(readerPlatform)}
     contexts: [Alpha]
     dataSources: [alphaState]
     serves: AlphaApi
@@ -52,7 +53,7 @@ system Adp3b {
   storage primary { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: primary${bindingExtras} }
   deployable reader {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Alpha]
     dataSources: [alphaState]
     serves: AlphaApi

@@ -45,6 +45,7 @@ system Tasks {
   resource trackerState { for: Tracker, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Tracker]
     dataSources: [trackerState]
     serves: TrackerApi
@@ -147,6 +148,7 @@ system PageLet {
   resource fState { for: Fulfillment, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Fulfillment]
     dataSources: [fState]
     serves: OpsApi

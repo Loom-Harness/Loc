@@ -48,6 +48,7 @@ const SOURCE = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3005
@@ -158,6 +159,7 @@ const OP_SOURCE = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3006
@@ -220,6 +222,7 @@ const LEN_ONLY_SOURCE = `
     }
     deployable web {
       platform: web
+      design: angularMaterial
       targets: api
       ui: WebApp { Sales: api }
       port: 3007

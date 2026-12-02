@@ -35,6 +35,7 @@
 // errors at request time, node and python would serve whichever mounted first).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A route that collides with NOTHING — the shape #2984 measured. */
 const CLEAN_SRC = (platform: string) => `
@@ -56,7 +57,7 @@ system Echoes {
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [st]
     serves: A
@@ -87,7 +88,7 @@ system Shop {
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Ordering]
     dataSources: [st]
     serves: SalesApi
@@ -306,6 +307,7 @@ system ExternHandlerSys {
   resource st { for: Sales, kind: state, use: pg }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [st]
     serves: SalesApi

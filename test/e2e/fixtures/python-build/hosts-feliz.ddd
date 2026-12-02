@@ -42,6 +42,6 @@ system PyHostsFeliz {
     serves: A
     ui: Store
     port: 8000
-    design: "dracula"
+    design: "corporate"
   }
 }

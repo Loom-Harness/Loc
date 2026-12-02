@@ -43,6 +43,7 @@ system Orders {
   resource ordersState { for: Pricing, kind: state, use: primary }
   deployable shop {
     platform: elixir
+    design: coreComponents
     contexts: [Pricing]
     dataSources: [ordersState]
     serves: OrdersApi

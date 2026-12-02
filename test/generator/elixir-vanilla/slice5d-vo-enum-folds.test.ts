@@ -36,6 +36,7 @@ system L {
   resource acctlog { for: Accounts, kind: eventLog, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Accounts]
     dataSources: [acctlog]
     serves: A

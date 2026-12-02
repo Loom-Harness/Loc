@@ -16,6 +16,7 @@ const SYS = (ui: string): string => `
     resource cState { for: C, kind: state, use: primary }
     deployable app {
       platform: elixir
+      design: coreComponents
       contexts: [C] dataSources: [cState] serves: Api ui: Web port: 4000
     }
   }

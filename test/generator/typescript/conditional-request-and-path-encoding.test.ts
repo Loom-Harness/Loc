@@ -47,6 +47,7 @@ system Acme {
   }
   deployable web {
     platform: web
+    design: mantine
     targets: api
     ui: Console
     port: 5173

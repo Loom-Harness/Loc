@@ -14,6 +14,7 @@
 // `ArchiveNote` case (F# FS0039).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const model = (platform: "feliz" | "flutter", action: string, single = "") => `
 system S {
@@ -41,7 +42,7 @@ system S {
       } }
     }
   }
-  deployable web { platform: ${platform}  targets: api  ui: Web { N: api }  port: 3001 }
+  deployable web { platform: ${platform}${designClauseFor(platform)}  targets: api  ui: Web { N: api }  port: 3001 }
 }
 `;
 

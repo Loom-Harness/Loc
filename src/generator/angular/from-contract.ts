@@ -87,6 +87,7 @@ import { workflowPageObjectsOfContract } from "../_frontend/workflow-page-object
 import { workflowsModuleScopeOfContract } from "../_frontend/workflows-module.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
+import { requireDesign } from "../_packs/require-design.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { HAND_BUILT_FORM_SENTENCES } from "../_walker/i18n-chrome.js";
 import { collectUiMessages, pageKeyPrefix } from "../_walker/i18n-extract.js";
@@ -175,8 +176,6 @@ export interface GenerateAngularOptions {
   sourceOrigins?: ReadonlyMap<string, OriginRef>;
 }
 
-const DEFAULT_DESIGN = "angularMaterial@v1";
-
 /** The Angular project of the frontend `host` describes, from the system's
  *  Frontend Contract alone (D-FRONTEND-CONTRACT). */
 export function generateAngularFromContract(
@@ -192,7 +191,7 @@ export function generateAngularFromContract(
   // surface in `required-primitives.ts` — display / layout / input templates;
   // forms render inline via the walker seam, so `form-of` / `field-input-*` /
   // `modal` are deliberately not pack templates.  Required-validation is on.
-  const pack = loadPack(resolvePackDir(host.design ?? DEFAULT_DESIGN, host.designBaseDir));
+  const pack = loadPack(resolvePackDir(requireDesign(host), host.designBaseDir));
 
   const target = host.target;
   const apiBaseUrl = options.apiBaseUrl ?? API_BASE_PATH;

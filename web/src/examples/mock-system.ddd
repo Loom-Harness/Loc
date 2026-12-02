@@ -35,6 +35,7 @@ system MockedCatalog {
 
   deployable backoffice {
     platform: web
+    design: mantine
     targets: catalogApi
     ui: Backoffice
     port: 3001

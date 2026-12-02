@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const MODEL = `
       context Cat {
@@ -37,7 +38,7 @@ const system = (framework: string, pack: string, page: string): string => `
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
-      platform: ${hostOf(framework)} ${pack ? `design: "${pack}"` : ""} targets: api
+      platform: ${hostOf(framework)} ${pack ? `design: "${pack}"` : designClauseFor(hostOf(framework))} targets: api
       ui: WebApp { Shop: api } port: 3005
     }
   }

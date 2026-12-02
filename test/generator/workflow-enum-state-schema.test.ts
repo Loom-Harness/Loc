@@ -38,6 +38,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 /** `ownedByAggregate` decides whether any AGGREGATE also carries the enum.
  *  With it off, `ClaimState` is reachable only from the workflow's state — the
@@ -69,7 +70,7 @@ const system = (framework: string | null, ownedByAggregate: boolean) => `system 
   storage pg { type: postgres }
   resource claimsState { for: Claims, kind: state, use: pg }
   deployable api { platform: node, contexts: [Claims], dataSources: [claimsState], port: 3000 }
-${framework ? `  deployable web${framework} { platform: web, targets: api, ui: WebApp, port: 3001 }` : ""}
+${framework ? `  deployable web${framework} { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp, port: 3001 }` : ""}
 }`;
 
 const FRONTENDS = ["react", "vue", "svelte", "angular"] as const;

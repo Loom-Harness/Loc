@@ -105,6 +105,7 @@ system Ledger {
 
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Accounts]
     dataSources: [accountsLog]
     serves: LedgerApi

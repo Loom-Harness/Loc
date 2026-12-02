@@ -10,7 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { type Backend, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
+import { type Backend, PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 
@@ -36,7 +36,7 @@ export function sourceFor(fixture: string, backend: Backend): string {
   if (fixture === LEAK_SHAPES_ID) {
     return fs
       .readFileSync(LEAK_SHAPES_PATH, "utf8")
-      .replaceAll("__PLATFORM__", PLATFORM_CLAUSE[backend]);
+      .replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[backend]));
   }
   return corpusSourceFor(fixture, backend);
 }

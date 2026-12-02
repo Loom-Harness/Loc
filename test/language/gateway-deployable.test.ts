@@ -33,8 +33,8 @@ ${deployables}
 }`;
 
 const PARTS = `
-  deployable backoffice { platform: web targets: api ui: Back port: 3001 }
-  deployable ops { platform: web targets: api ui: Ops port: 3002 }`;
+  deployable backoffice { platform: web design: mantine targets: api ui: Back port: 3001 }
+  deployable ops { platform: web design: vuetify targets: api ui: Ops port: 3002 }`;
 
 /** The owner-accepted surface: two web deployables behind one front door. */
 const WELL_FORMED = sys(`${PARTS}
@@ -223,7 +223,7 @@ describe("gateway — the gathered deployables (IR)", () => {
   it("a Feliz or Flutter part sits under a base path, or at the root", async () => {
     const src = sys(`${PARTS}
   ui Fz { framework: feliz  page Home { route: "/"  body: Stack { Text { "fz" } } } }
-  deployable fz { platform: feliz targets: api ui: Fz port: 3003 }
+  deployable fz { platform: feliz design: corporate targets: api ui: Fz port: 3003 }
   deployable mob { platform: flutter targets: api ui: Mob port: 3004 }
   deployable site { platform: gateway port: 8080 gathers: [ backoffice at "/", fz at "/fz", mob at "/m" ] }
   deployable site2 { platform: gateway port: 8081 gathers: [ ops at "/ops" ] }`);
@@ -232,15 +232,15 @@ describe("gateway — the gathered deployables (IR)", () => {
 
   it("loom.gateway-targets-mixed: parts that target different backends", async () => {
     const src = sys(`
-  deployable backoffice { platform: web targets: api ui: Back port: 3001 }
-  deployable ops { platform: web targets: api2 ui: Ops port: 3002 }
+  deployable backoffice { platform: web design: mantine targets: api ui: Back port: 3001 }
+  deployable ops { platform: web design: vuetify targets: api2 ui: Ops port: 3002 }
   deployable site { platform: gateway port: 8080 gathers: [ backoffice at "/", ops at "/ops" ] }`);
     expect(await codes(src)).toEqual(["loom.gateway-targets-mixed"]);
   });
 
   it("an untargeted part is the frontend's own `loom.frontend-targets-missing`", async () => {
     const src = sys(`
-  deployable backoffice { platform: web ui: Back port: 3001 }
+  deployable backoffice { platform: web design: mantine ui: Back port: 3001 }
   deployable site { platform: gateway port: 8080 gathers: [ backoffice at "/" ] }`);
     expect(await codes(src)).toEqual(["loom.frontend-targets-missing"]);
   });

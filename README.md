@@ -165,7 +165,7 @@ system Acme {
   api CatalogApi from Catalog
   deployable api    { platform: node,   contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: SalesApi, CatalogApi }
   deployable apiNet { platform: dotnet, contexts: [Orders, Products], dataSources: [orderState, productState], port: 8080, serves: SalesApi, CatalogApi }
-  deployable apiPhx { platform: elixir, contexts: [Orders, Products], dataSources: [orderState, productState], port: 4000, serves: SalesApi, CatalogApi }
+  deployable apiPhx { platform: elixir design: coreComponents, contexts: [Orders, Products], dataSources: [orderState, productState], port: 4000, serves: SalesApi, CatalogApi }
 
   ui WebApp with scaffold(subdomains: [Sales, Catalog]) { }
 

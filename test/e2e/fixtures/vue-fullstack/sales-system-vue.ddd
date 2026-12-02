@@ -178,6 +178,7 @@ system SalesSystem {
   // Vue frontend — the only structural difference from the react twin.
   deployable webApp {
     platform: web
+    design: vuetify
     targets: api
     ui: WebApp
     port: 3001

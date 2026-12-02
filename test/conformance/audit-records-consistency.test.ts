@@ -27,6 +27,7 @@ import {
 } from "../../src/util/audit-records-table.js";
 import { expectEmitted } from "../_helpers/emitted.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** An audited aggregate on one backend + persistence adapter. */
 const sys = (platform: string): string => `
@@ -46,7 +47,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: O, kind: state, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [O]
     dataSources: [st]
     serves: A

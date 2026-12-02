@@ -137,5 +137,5 @@ system FulfillmentSystem {
     dataSources: [ordersState], port: 3000
     serves: FulfillmentApi
   }
-  deployable webApp { platform: web, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 }

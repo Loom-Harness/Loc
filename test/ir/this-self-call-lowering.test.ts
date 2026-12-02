@@ -24,6 +24,7 @@ import type { AggregateIR, ExprIR, StmtIR } from "../../src/ir/types/loom-ir.js"
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CTX = `
   context Orders {
@@ -53,7 +54,7 @@ system S {
   storage pg { type: postgres }
   resource ticketState { for: Orders, kind: state, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Orders]
     dataSources: [ticketState]
     serves: SalesApi

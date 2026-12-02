@@ -22,6 +22,7 @@ import type {
 } from "../../../src/ir/types/loom-ir.js";
 import { isDenyFilter } from "../../../src/ir/util/tenant-stance.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 import { CORPUS } from "../../fixtures/corpus/manifest.js";
 
 const CORPUS_DIR = path.resolve(__dirname, "../../fixtures/corpus");
@@ -237,7 +238,7 @@ describe("the composite enrichment stores is the fact's rendering (corpus)", () 
 
   it.each(ids)("%s", async (id) => {
     const src = fs.readFileSync(path.join(CORPUS_DIR, `${id}.ddd`), "utf8");
-    const loom = await buildLoomModel(src.replaceAll("__PLATFORM__", "node"));
+    const loom = await buildLoomModel(src.replaceAll("__PLATFORM__", platformSource("node")));
     const idType = principalIdType(loom.systems[0]);
     for (const ctx of enrichedContexts(loom)) {
       const rules = policyOf(ctx);

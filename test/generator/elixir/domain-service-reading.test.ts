@@ -57,6 +57,7 @@ system Banking {
   resource accountsState { for: Accounts, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Accounts]
     dataSources: [accountsState]
     port: 4000

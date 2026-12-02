@@ -33,7 +33,7 @@ system RouteFloor {
     page Beta { route: "${betaRoute}" body: Stack { Heading { "Beta", level: 1 } } }
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
-  deployable web { platform: web, targets: api, ui: Console, port: 3001 }
+  deployable web { platform: web design: shadcnSvelte, targets: api, ui: Console, port: 3001 }
 }`;
 
 const WHY =
@@ -67,7 +67,7 @@ system ScaffoldYield {
     page Dashboard { route: "/" body: Stack { Heading { "Dashboard!", level: 1 } } }
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
-  deployable web { platform: web, targets: api, ui: Console, port: 3001 }
+  deployable web { platform: web design: shadcnSvelte, targets: api, ui: Console, port: 3001 }
 }`,
       "the scaffold-Home yield is the subject; nothing here is invalid",
     );

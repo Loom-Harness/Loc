@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string): string => `system R {
   subdomain S { context C {
@@ -49,7 +50,7 @@ const source = (platform: string): string => `system R {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000 }
 }`;
 
 const fileEnding = (files: Map<string, string>, suffix: string): string => {

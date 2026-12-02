@@ -34,6 +34,7 @@ system FileSys {
 
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Docs]
     dataSources: [docState, docFiles]
     serves: DocsApi

@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 type Framework = "react" | "vue" | "svelte" | "angular" | "feliz" | "flutter";
 
@@ -74,13 +75,13 @@ function spa(framework: Framework): string {
   return `system S {
     ${domain}
     deployable api { platform: node, contexts: [T], dataSources: [st], serves: A, port: 3000, auth: required }
-    deployable web { platform: ${web ? "web" : framework}, targets: api, ui: W { X: api }, port: 3001, auth: ui }
+    deployable web { platform: ${web ? "web" : framework}${designClauseFor(framework)}, targets: api, ui: W { X: api }, port: 3001, auth: ui }
   }`;
 }
 
 const PHOENIX = `system S {
   ${DOMAIN}
-  deployable app { platform: elixir, contexts: [T], dataSources: [st], serves: A, ui: W { X: app }, port: 4000, auth: required }
+  deployable app { platform: elixir design: coreComponents, contexts: [T], dataSources: [st], serves: A, ui: W { X: app }, port: 4000, auth: required }
 }`;
 
 function file(files: Map<string, string>, path: string): string {

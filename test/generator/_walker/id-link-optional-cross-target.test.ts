@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** The static-bundle frameworks render on `platform: web`, named by the ui's
  *  `framework:`; feliz and flutter are their own platforms. */
@@ -60,7 +61,7 @@ const scaffoldReferenceSystem = (framework: string): string => `
       platform: node, contexts: [Booking], dataSources: [opsState],
       serves: OpsApi, port: 4300
     }
-    deployable web { platform: ${isWeb(framework) ? "web" : framework}, targets: api, hosts: Web }
+    deployable web { platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)}, targets: api, hosts: Web }
   }
 `;
 

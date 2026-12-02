@@ -45,6 +45,7 @@ import { tsxTarget } from "../../../src/generator/react/walker/tsx-target.js";
 import { svelteTarget } from "../../../src/generator/svelte/walker/svelte-target.js";
 import { vueTarget } from "../../../src/generator/vue/walker/vue-target.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** The same scaffolded system twice — `audited` on or off.  Everything else is
  *  identical, so any output difference is attributable to the audit trail. */
@@ -69,7 +70,7 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
     deployable api {
       platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000
     }
-    deployable web { platform: ${platform}, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: ${platform}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
 `;
 };
@@ -91,7 +92,7 @@ const heexSystem = (audited: boolean): string => `
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     deployable api {
-      platform: elixir, contexts: [Ordering], dataSources: [orderingState], port: 3000, ui: Web
+      platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [orderingState], port: 3000, ui: Web
     }
   }
 `;

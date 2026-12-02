@@ -40,6 +40,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.frontend-collection-op-unsupported";
 
@@ -60,7 +61,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: ${webPlatform}  targets: api  ui: Web { C: api }  port: 3001 }
+  deployable web { platform: ${webPlatform}${designClauseFor(framework)}  targets: api  ui: Web { C: api }  port: 3001 }
 }`;
 
 async function codes(ui: string, framework = "react", webPlatform = "web"): Promise<string[]> {
@@ -220,7 +221,7 @@ system Demo {
   ui Web {
     page X { route: "/x"  body: QueryView { of: C.Customer.all, data: rows => Stat("n", rows.sum(o => o.tier)) } }
   }
-  deployable phoenixApp { platform: elixir  contexts: [C]  serves: A  ui: Web  port: 4000 }
+  deployable phoenixApp { platform: elixir design: coreComponents  contexts: [C]  serves: A  ui: Web  port: 4000 }
 }`;
     const { model, errors } = await parseString(src);
     if (errors.length) throw new Error(`unexpected parse/validation errors:\n${errors.join("\n")}`);
@@ -347,7 +348,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web  targets: api  ui: Web { C: api }  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: Web { C: api }  port: 3001 }
 }`;
     const { model, errors } = await parseString(src);
     if (errors.length) throw new Error(`unexpected parse/validation errors:\n${errors.join("\n")}`);
@@ -442,7 +443,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: feliz  targets: api  ui: Web { C: api }  port: 3001 }
+  deployable web { platform: feliz design: corporate  targets: api  ui: Web { C: api }  port: 3001 }
 }`;
     const { model, errors } = await parseString(src);
     if (errors.length) throw new Error(`unexpected parse/validation errors:\n${errors.join("\n")}`);
@@ -604,7 +605,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web  targets: api  ui: Web { C: api }  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: Web { C: api }  port: 3001 }
 }`;
 
   async function projectionCodes(projection: string, ui: string): Promise<string[]> {

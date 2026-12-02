@@ -11,9 +11,9 @@ export type ErrorCodePlatform = "vue" | "svelte" | "angular" | "feliz" | "flutte
 
 const DEPLOYABLE: Record<ErrorCodePlatform, string> = {
   vue: `deployable web { platform: web targets: api ui: Web { Sales: api } port: 3100 design: "shadcnVue@v1" }`,
-  svelte: `deployable web { platform: web targets: api ui: Web { Sales: api } port: 3100 }`,
-  angular: `deployable web { platform: web targets: api ui: Web { Sales: api } port: 3100 }`,
-  feliz: `deployable web { platform: feliz targets: api ui: Web { Sales: api } port: 3100 }`,
+  svelte: `deployable web { platform: web design: shadcnSvelte targets: api ui: Web { Sales: api } port: 3100 }`,
+  angular: `deployable web { platform: web design: angularMaterial targets: api ui: Web { Sales: api } port: 3100 }`,
+  feliz: `deployable web { platform: feliz design: corporate targets: api ui: Web { Sales: api } port: 3100 }`,
   flutter: `deployable web { platform: flutter targets: api ui: Web { Sales: api } port: 3100 }`,
 };
 

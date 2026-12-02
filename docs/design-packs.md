@@ -896,12 +896,12 @@ Or by built-in name — bareword resolves to the family's latest
 version, `family@version` pins explicitly:
 
 ```
-design: mantine                  // → mantine@v9 (current default)
+design: mantine                  // → mantine@v9
 design: "mantine@v9"             // pinned to v9
 design: shadcn                   // → shadcn@v4
 design: "mui@v7"
 design: chakra                   // → chakra@v3
-design: coreComponents           // default for the elixir platform (daisyui also available)
+design: coreComponents           // the baseline HEEx pack (daisyui also available)
 ```
 
 The shipped families: `mantine` (v9), `shadcn` (v4),
@@ -910,7 +910,8 @@ packs `vuetify` (v3 — tracks Vuetify 3) and `shadcnVue` (v1 — the
 shadcn-vue flavour: reka-ui + Tailwind 4, source-copy distribution),
 the svelte packs `shadcnSvelte` and `flowbite`, and the angular packs
 `angularMaterial`, `primeng` and `spartanNg`.
-The current bareword defaults live in `BUILTIN_PACK_LATEST` in
+`design:` is required on every deployable that renders a ui; no pack is
+defaulted (`loom.design-required`). The current bareword versions live in `BUILTIN_PACK_LATEST` in
 `src/util/builtin-formats.ts`.
 
 **The two self-hosting frontends take no pack.** Feliz and Flutter render

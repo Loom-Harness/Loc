@@ -12,9 +12,10 @@ import {
 } from "../../../src/ir/plan/index.js";
 import type { WorkflowIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function workflowNamed(text: string, name: string): Promise<WorkflowIR> {
-  const loom = await buildLoomModel(text.replaceAll("__PLATFORM__", "node"));
+  const loom = await buildLoomModel(text.replaceAll("__PLATFORM__", platformSource("node")));
   const wf = enrichedContexts(loom)
     .flatMap((c) => c.workflows)
     .find((w) => w.name === name);

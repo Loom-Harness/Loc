@@ -43,13 +43,14 @@ system Demo {
   resource cState { for: C, kind: state, use: loomDb }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [cState]
     serves: DemoApi
     ui: Live { C: api }
     port: 4000
   }
-  deployable web { platform: web, ui: Web { C: api }, targets: api, port: 3000 }
+  deployable web { platform: web design: mantine, ui: Web { C: api }, targets: api, port: 3000 }
 }
 `;
 

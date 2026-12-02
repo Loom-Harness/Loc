@@ -23,6 +23,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** One page body, one frontend platform. */
 function sys(platform: "feliz" | "flutter", body: string): string {
@@ -47,7 +48,7 @@ function sys(platform: "feliz" | "flutter", body: string): string {
         }
       }
       deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-      deployable web { platform: ${platform} targets: api ui: WebApp { Sales: api } port: 3000 }
+      deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp { Sales: api } port: 3000 }
     }
   `;
 }

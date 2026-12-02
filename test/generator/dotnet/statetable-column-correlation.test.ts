@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // M-T6.14 — the saga / projection EF `HasColumnName` CORRELATION.
@@ -70,7 +71,7 @@ describe("dotnet — saga / projection state tables map the columns the migratio
     for (const fixture of ["saga", "projection"]) {
       const src = fs
         .readFileSync(path.join(repoRoot, "test", "fixtures", "corpus", `${fixture}.ddd`), "utf8")
-        .replace("__PLATFORM__", "dotnet");
+        .replace("__PLATFORM__", platformSource("dotnet"));
       const files = await generateSystemFiles(src);
       const migration = [...files.entries()]
         .filter(([p]) => /Migrations\/.*\.cs$/.test(p))

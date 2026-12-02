@@ -8,6 +8,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
 
@@ -22,7 +23,9 @@ type Doc = {
 };
 
 const fixture = (name: string, platform: string): string =>
-  fs.readFileSync(path.join(CORPUS, `${name}.ddd`), "utf8").replaceAll("__PLATFORM__", platform);
+  fs
+    .readFileSync(path.join(CORPUS, `${name}.ddd`), "utf8")
+    .replaceAll("__PLATFORM__", platformSource(platform));
 
 async function documents(source: string): Promise<Map<string, string>> {
   const files = await generateSystemFiles(source);

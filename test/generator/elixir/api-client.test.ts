@@ -51,7 +51,7 @@ system Acme {
     platform: node   contexts: [Orders]   dataSources: [ordersState] serves: OrdersApi port: 3000
   }
   deployable shippingSvc {
-    platform: elixir contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
+    platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
   }
 }
 `;

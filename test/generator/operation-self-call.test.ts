@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // In-class operation self-calls must render against the SAME def-site each
@@ -37,7 +38,7 @@ system S { subdomain D { context C {
 }}
 api X from D  storage pg { type: postgres }
 resource r { for: C, kind: state, use: pg }
-deployable d { platform: ${platform}  contexts: [C]  dataSources: [r]  serves: X  port: 4000 }
+deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [r]  serves: X  port: 4000 }
 }`;
 
 async function gen(platform: string, ext: string): Promise<string> {

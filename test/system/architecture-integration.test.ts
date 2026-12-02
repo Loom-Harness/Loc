@@ -97,6 +97,7 @@ system Acme {
 
   deployable webApp {
     platform: web
+    design: mantine
     targets: salesApi
     ui: WebApp { Sales: salesApi, Mktg: mktgApi }
     port: 3002

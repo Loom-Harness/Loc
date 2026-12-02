@@ -36,7 +36,7 @@ const MASKED = `system S {
   api A from M
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: elixir  contexts: [C]  dataSources: [st]  serves: A  port: 8080  auth: required }
+  deployable api { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  serves: A  port: 8080  auth: required }
 }`;
 
 /** The same system with a scaffolded LiveView ui mounted on the SAME elixir

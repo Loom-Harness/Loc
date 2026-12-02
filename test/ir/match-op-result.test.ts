@@ -14,6 +14,7 @@ import { allContexts, type WorkflowStmtIR } from "../../src/ir/types/loom-ir.js"
 import { discardedAggregates } from "../../src/ir/util/discards.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (members: string, platform = "node") => `
   system Bank {
@@ -46,7 +47,7 @@ const SYS = (members: string, platform = "node") => `
     }
     storage pg { type: postgres }
     resource st { for: Ledger, kind: state, use: pg }
-    deployable d { platform: ${platform}, contexts: [Ledger], dataSources: [st], port: 4000 }
+    deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], port: 4000 }
   }
 `;
 

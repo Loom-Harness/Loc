@@ -33,6 +33,7 @@ system Ledger {
   resource accountsState { for: Accounts, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Accounts]
     dataSources: [accountsState]
     serves: AccountsApi
@@ -123,6 +124,7 @@ system Ledger {
   resource accountsState { for: Accounts, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Accounts]
     dataSources: [accountsState]
     serves: AccountsApi

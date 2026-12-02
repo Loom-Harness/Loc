@@ -19,6 +19,7 @@ import {
 } from "../../src/ir/util/write-scope-guards.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, policy = "deny write on Ledger") => `
 system F3 {
@@ -85,7 +86,7 @@ system F3 {
   }
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
-  deployable d { platform: ${platform}  contexts: [Books]  dataSources: [booksState]  serves: BooksApi  port: 4000  auth: required }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Books]  dataSources: [booksState]  serves: BooksApi  port: 4000  auth: required }
 }
 `;
 

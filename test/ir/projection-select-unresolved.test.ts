@@ -19,6 +19,7 @@ import { aggregateArg, allContexts } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { TARGET_CAPABILITIES } from "../../src/util/target-capabilities.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 /** Codes reported for `src`, lowered + enriched + IR-validated (phase ⑦).
  *  Deliberately NOT via `ddd parse`: the CLI's `parse` command runs the AST
@@ -242,7 +243,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api } port: 3002 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3002 }
 }`;
 
   const SINGLETON = `projection SalesTotals { orders: int
@@ -317,7 +318,7 @@ describe("loom.ui-projection-read-unsupported — the FRAMEWORK half", () => {
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: ${isWeb(framework) ? "web" : framework} targets: api ui: WebApp { Sales: api } port: 3002 }
+  deployable web { platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)} targets: api ui: WebApp { Sales: api } port: 3002 }
 }`;
 
   // Both lists shift one framework at a time as the ports land (#2324 react,

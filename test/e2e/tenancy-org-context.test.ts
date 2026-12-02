@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import {
@@ -66,7 +67,7 @@ function generate(
     "utf8",
   );
   const dddPath = path.join(outDir, `${fixtureName}-${platform}.ddd`);
-  fs.writeFileSync(dddPath, fixture.replace("__PLATFORM__", platform));
+  fs.writeFileSync(dddPath, fixture.replace("__PLATFORM__", platformSource(platform)));
   execSync(
     `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
     { stdio: "pipe", cwd: repoRoot },

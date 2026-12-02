@@ -31,6 +31,7 @@
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** The two component flavours, spelled the only way each can be. */
 const WALKED_DECL = `component Panel(label: string) { body: Card { Text { label }, Slot { } } }`;
@@ -50,7 +51,7 @@ async function childrenDiags(
         page P { route: "/p" body: ${pageBody} }
       }
       deployable api { platform: node, contexts: [C], port: 3000 }
-      deployable web { platform: web, targets: api, ui: Web, port: 3001 }
+      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
   `);
   return validateLoomModel(loom)

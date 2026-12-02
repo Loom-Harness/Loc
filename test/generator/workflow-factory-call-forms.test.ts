@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { extractErrors, parseString } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const sys = (platform: string, call: string, poll = "") => `
 system S {
@@ -44,7 +45,7 @@ system S {
   api DeskApi from Core
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
 }`;
 
 const NAMED = "Survey.create(ticket: e.ticket, note: e.subject)";
@@ -111,7 +112,7 @@ system S {
   api DeskApi from Core
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
 }`;
 
 describe("unit-test factory call — positional and named are one create", () => {

@@ -9,6 +9,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One system whose `platform:` clause is the only variable — the adapter is
  *  the independent variable, the model is not. */
@@ -27,7 +28,7 @@ system Shop {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {
-    platform: ${platformClause}
+    platform: ${platformSource(platformClause)}
     contexts: [Orders]
     dataSources: [s]
     serves: A

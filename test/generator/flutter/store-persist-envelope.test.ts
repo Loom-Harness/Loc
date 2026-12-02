@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The persisted-store ON-DISK ENVELOPE (ledger F2-FFE-8).
@@ -36,7 +37,7 @@ system St {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
-  deployable webapp { platform: ${platform} targets: api ui: App port: 3001 }
+  deployable webapp { platform: ${platform}${designClauseFor(platform)} targets: api ui: App port: 3001 }
 }
 `;
 

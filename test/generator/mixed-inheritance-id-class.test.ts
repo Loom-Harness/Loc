@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One TPH base with TWO concretes: `Solid` shares the table (the untouched
  *  TPH path), `Doc` is forced onto its own by `shape: document`. */
@@ -48,7 +49,7 @@ const src = (platform: string) => `system Mix {
   storage primary { type: postgres }
   resource mainState { for: Main, kind: state, use: primary }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Main]
     dataSources: [mainState]
     serves: MainApi
