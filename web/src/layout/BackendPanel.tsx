@@ -342,7 +342,7 @@ function BackendBodyView({ ctx }: Props): JSX.Element {
           {bootedBackends.length > 1 && reqSlug && (
             <Text size="xs" c="dimmed" data-testid="req-target-caption">
               Sends to {reqSlug}
-              {reqStorage ? ` · storage ${reqStorage}` : ""}
+              {reqStorage ? ` · database ${reqStorage}` : ""}
               {reqSlug === bootedBackends[0] ? " · default (the frontend's backend)" : ""}
             </Text>
           )}
@@ -560,7 +560,7 @@ function ResetDatabase({ runWipe, storage }: { runWipe: () => void; storage: str
   return (
     <Stack gap={4}>
       <Text size="xs" c="dimmed">
-        {storage ? `Reset acts on storage ${storage} only. ` : ""}
+        {storage ? `Reset acts on database ${storage} only. ` : ""}
         Reset drops every row and rebuilds the schema from the recorded migrations. The table structure stays — only your data is cleared.
       </Text>
       <ConfirmAction

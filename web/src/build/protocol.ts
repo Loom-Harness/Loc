@@ -309,7 +309,7 @@ export interface DeclaredResource {
 /** One playground database: a Node deployable's own, and the deployable that
  *  reads and writes it. */
 export interface StoragePlan {
-  /** `deployable:<slug>`: every Node deployable has a database of its own. */
+  /** The deployable's slug: every Node deployable has a database of its own, named after it. */
   key: string;
   /** Slugs (generated folder names) of the Node deployables bound to it. */
   deployables: string[];

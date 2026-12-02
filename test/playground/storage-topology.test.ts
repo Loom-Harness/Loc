@@ -75,16 +75,16 @@ describe("migrationPlan storages", () => {
   it("two Node deployables on one storage: two databases, each with only its chains", async () => {
     const out = await storages(ONE_STORAGE);
     expect(out.map((s) => [s.key, s.deployables, ids(s)])).toEqual([
-      ["deployable:sales", ["sales"], ["20261108120000_sales_initial"]],
-      ["deployable:billing", ["billing"], ["20261109120000_billing_initial"]],
+      ["sales", ["sales"], ["20261108120000_sales_initial"]],
+      ["billing", ["billing"], ["20261109120000_billing_initial"]],
     ]);
   });
 
   it("separate storages get separate databases, each with only its chains", async () => {
     const out = await storages(TWO_STORAGES);
     expect(out.map((s) => [s.key, s.deployables, ids(s)])).toEqual([
-      ["deployable:sales", ["sales"], ["20261108120000_sales_initial"]],
-      ["deployable:billing", ["billing"], ["20261109120000_billing_initial"]],
+      ["sales", ["sales"], ["20261108120000_sales_initial"]],
+      ["billing", ["billing"], ["20261109120000_billing_initial"]],
     ]);
   });
 });

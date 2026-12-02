@@ -454,7 +454,7 @@ type SystemOf = EnrichedLoomModel["systems"][number];
  *  way the generated compose file gives each backend its own database
  *  (`src/ir/util/databases.ts`), each carrying the chains the deployable hosts
  *  (`migrationChains` keys) — the migrations that database receives.  A
- *  group's key is `deployable:<slug>`. */
+ *  group's key is the deployable's slug, its database's name. */
 export function storageGroups(
   sys: SystemOf,
   slugOf: (deployableName: string) => string,
@@ -467,7 +467,7 @@ export function storageGroups(
     const chains = new Set(
       units.filter((u) => u.host === d.name).map((u) => chainKey(u.kind, u.name)),
     );
-    groups.push({ key: `deployable:${slug}`, deployables: [slug], chains });
+    groups.push({ key: slug, deployables: [slug], chains });
   }
   return groups;
 }
