@@ -45,7 +45,8 @@ import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
-import { BUILD_HASH_FILE, MIGRATION_JOURNAL_PATH } from "./build-info.js";
+import { BUILD_HASH_FILE } from "./build-info.js";
+import { MIGRATION_JOURNAL_PATH } from "./migrations.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the

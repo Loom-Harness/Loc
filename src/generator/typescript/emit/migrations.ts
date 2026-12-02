@@ -32,6 +32,10 @@ import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sq
 /** Separator between the statements of one migration file. */
 export const STATEMENT_BREAKPOINT = "--> statement-breakpoint";
 
+/** The migrator's journal: it names each migration the ledger records by its
+ *  `when`.  Shipped in the image, so `GET /info` reads it too. */
+export const MIGRATION_JOURNAL_PATH = "db/migrations/meta/_journal.json";
+
 /** Migration file/journal tag.  Qualified with the module: the version
  *  alone is unique, but every module's first generation is named
  *  "Initial", and the module keeps the tag saying which one it is. */
@@ -102,7 +106,7 @@ export function emitTypescriptMigrations(
 
   // Multiple modules per deployable contribute one combined journal;
   // their entries interleave by version, which is chain order.
-  out.set("db/migrations/meta/_journal.json", renderJournal(units));
+  out.set(MIGRATION_JOURNAL_PATH, renderJournal(units));
 }
 
 function renderJournal(units: readonly MigrationUnit[]): string {
