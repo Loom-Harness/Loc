@@ -22,13 +22,13 @@
 // The envelope `id` is the outbox row id when the event rides the relay,
 // so consumer-side idempotency markers dedup broker redeliveries.
 
+import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
 import type { EventIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
-import { ENVELOPE_ATTR, EVENT_ID_KEY } from "../../../util/channels.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
   type BrokerBinding,
-  kafkaStartsAtEarliest,
+  brokerStartPosition,
   topologyOf,
   uniqueBindings,
 } from "../../_channels/bindings.js";
@@ -171,13 +171,13 @@ export function renderChannelsModule(
       "  source: string;",
       "  time: string;",
       '  datacontenttype: "application/json";',
-      `  ${ENVELOPE_ATTR.channel}: string;`,
+      `  ${DELIVERY_ENVELOPE.attr.channel}: string;`,
       ...(hasKafka
         ? [
             "  /** The channel's `key:` field value — kafka's partition key",
-            `   * (\`${ENVELOPE_ATTR.partitionKey}\` ?? \`id\`, design §4), so one aggregate's events keep`,
+            `   * (\`${DELIVERY_ENVELOPE.attr.partitionKey}\` ?? \`id\`, design §4), so one aggregate's events keep`,
             "   * per-partition order. */",
-            `  ${ENVELOPE_ATTR.partitionKey}?: string;`,
+            `  ${DELIVERY_ENVELOPE.attr.partitionKey}?: string;`,
           ]
         : []),
       ...(carriesOrigin
@@ -186,7 +186,7 @@ export function renderChannelsModule(
             "   * reactor runs as the system principal OF this tenant. */",
             "  tenantid?: string;",
             "  /** The originating user id — audit and logs only. */",
-            `  ${ENVELOPE_ATTR.causedBy}?: string;`,
+            `  ${DELIVERY_ENVELOPE.attr.causedBy}?: string;`,
           ]
         : []),
       "  data: Record<string, unknown>;",
@@ -531,7 +531,7 @@ export function renderChannelsModule(
             "",
             "/** Kafka driver — kafkajs over the log (design §4 topology): one",
             " * topic per channel address; per-partition ordering with partition",
-            ` * key = \`${ENVELOPE_ATTR.partitionKey}\` ?? envelope id; consumption always rides a`,
+            ` * key = \`${DELIVERY_ENVELOPE.attr.partitionKey}\` ?? envelope id; consumption always rides a`,
             " * consumer GROUP — the deployable's group realises broadcast",
             " * ACROSS deployables (each group replays the whole log) and",
             " * competition WITHIN one (replicas share it).  Offsets commit",
@@ -591,7 +591,7 @@ export function renderChannelsModule(
             "      const p = await producer();",
             "      await p.send({",
             "        topic: address,",
-            `        messages: [{ key: envelope.${ENVELOPE_ATTR.partitionKey} ?? envelope.id, value: JSON.stringify(envelope) }],`,
+            `        messages: [{ key: envelope.${DELIVERY_ENVELOPE.attr.partitionKey} ?? envelope.id, value: JSON.stringify(envelope) }],`,
             "      });",
             "    },",
             "    async subscribe(address, group, handler, opts) {",
@@ -668,7 +668,7 @@ export function renderChannelsModule(
       "export const CHANNEL_BINDINGS = [",
       ...unique.map(
         (b) =>
-          `  { csName: ${JSON.stringify(b.csName)}, address: ${JSON.stringify(b.address)}, envVar: ${JSON.stringify(b.envVar)}, context: ${JSON.stringify(b.contextName)}, transport: ${JSON.stringify(b.transport)}, group: ${JSON.stringify(b.group)}, queue: ${b.delivery === "queue"}${hasKafka ? `, key: ${JSON.stringify(b.key ?? null)}, fromBeginning: ${kafkaStartsAtEarliest(b)}` : ""} },`,
+          `  { csName: ${JSON.stringify(b.csName)}, address: ${JSON.stringify(b.address)}, envVar: ${JSON.stringify(b.envVar)}, context: ${JSON.stringify(b.contextName)}, transport: ${JSON.stringify(b.transport)}, group: ${JSON.stringify(b.group)}, queue: ${b.delivery === "queue"}${hasKafka ? `, key: ${JSON.stringify(b.key ?? null)}, fromBeginning: ${brokerStartPosition(b) === "earliest"}` : ""} },`,
       ),
       "] as const;",
       "",
@@ -692,20 +692,20 @@ export function renderChannelsModule(
             " * is omitted, never sent as null (CloudEvents extensions are strings). */",
             "function originAttributes(",
             `  origin: ${TT.EventOrigin} | null,`,
-            `): Pick<LoomEventEnvelope, "tenantid" | "${ENVELOPE_ATTR.causedBy}"> {`,
+            `): Pick<LoomEventEnvelope, "${DELIVERY_ENVELOPE.attr.tenant}" | "${DELIVERY_ENVELOPE.attr.causedBy}"> {`,
             "  if (origin === null) return {};",
             "  return {",
             "    ...(origin.tenant === null ? {} : { tenantid: origin.tenant }),",
-            `    ...(origin.causedBy === null ? {} : { ${ENVELOPE_ATTR.causedBy}: origin.causedBy }),`,
+            `    ...(origin.causedBy === null ? {} : { ${DELIVERY_ENVELOPE.attr.causedBy}: origin.causedBy }),`,
             "  };",
             "}",
             "",
             "/** The inverse: the origin a received envelope names, or null when it",
             " * names none (a producer without auth, a timer-raised event). */",
             `function originOf(envelope: LoomEventEnvelope): ${TT.EventOrigin} | null {`,
-            `  const { tenantid, ${ENVELOPE_ATTR.causedBy} } = envelope;`,
-            `  if (tenantid === undefined && ${ENVELOPE_ATTR.causedBy} === undefined) return null;`,
-            `  return { tenant: tenantid ?? null, causedBy: ${ENVELOPE_ATTR.causedBy} ?? null };`,
+            `  const { tenantid, ${DELIVERY_ENVELOPE.attr.causedBy} } = envelope;`,
+            `  if (tenantid === undefined && ${DELIVERY_ENVELOPE.attr.causedBy} === undefined) return null;`,
+            `  return { tenant: tenantid ?? null, causedBy: ${DELIVERY_ENVELOPE.attr.causedBy} ?? null };`,
             "}",
             "",
           ]
@@ -716,10 +716,10 @@ export function renderChannelsModule(
       // The rest is the event's own fields; widening it to the envelope's
       // `Record<string, unknown>` is an ordinary, checked assignment.
       "function envelopeFor(",
-      `  event: DomainEvent & { readonly ${EVENT_ID_KEY}?: string },`,
+      `  event: DomainEvent & { readonly ${DELIVERY_ENVELOPE.eventIdKey}?: string; readonly ${DELIVERY_ENVELOPE.destinationKey}?: string; readonly ${DELIVERY_ENVELOPE.frameKey}?: boolean },`,
       "  address: string,",
       "): LoomEventEnvelope {",
-      `  const { type, ${EVENT_ID_KEY}, ...fields } = event;`,
+      `  const { type, ${DELIVERY_ENVELOPE.eventIdKey}, ${DELIVERY_ENVELOPE.destinationKey}: _destination, ${DELIVERY_ENVELOPE.frameKey}: _frame, ...fields } = event;`,
       "  const data: Record<string, unknown> = fields;",
       hasKafka
         ? "  const binding = CHANNEL_BINDINGS.find((b) => b.address === address);"
@@ -736,16 +736,16 @@ export function renderChannelsModule(
       '    specversion: "1.0",',
       "    // Relay-published events reuse their outbox row id — the stable",
       "    // consumer-side idempotency key across broker redeliveries.",
-      `    id: ${EVENT_ID_KEY} ?? \`\${Date.now().toString(36)}-\${process.pid.toString(36)}-\${counter.toString(36)}\`,`,
+      `    id: ${DELIVERY_ENVELOPE.eventIdKey} ?? \`\${Date.now().toString(36)}-\${process.pid.toString(36)}-\${counter.toString(36)}\`,`,
       "    type: `${context}.${type}`,",
       `    source: \`${topo.sourcePrefix}/\${context}\`,`,
       `    time: ${tsEnvelopeInstant("new Date()")},`,
       '    datacontenttype: "application/json",',
-      `    ${ENVELOPE_ATTR.channel}: address,`,
+      `    ${DELIVERY_ENVELOPE.attr.channel}: address,`,
       ...(carriesOrigin ? [`    ...originAttributes(${T.currentEventOrigin}()),`] : []),
       ...(hasKafka
         ? [
-            `    ...(keyValue === undefined || keyValue === null ? {} : { ${ENVELOPE_ATTR.partitionKey}: String(keyValue) }),`,
+            `    ...(keyValue === undefined || keyValue === null ? {} : { ${DELIVERY_ENVELOPE.attr.partitionKey}: String(keyValue) }),`,
           ]
         : []),
       "    data,",
@@ -825,7 +825,16 @@ export function renderChannelsModule(
       `): ${TT.DomainEventDispatcher} {`,
       "  return {",
       "    async dispatch(event: DomainEvent): Promise<void> {",
-      "      const durableAddress = DURABLE_CHANNEL_ROUTING[event.type];",
+      // A relayed channel row names the address it is published to; a relayed
+      // listener row names no channel and re-enters the local chain.
+      `      const destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
+      "      const durableAddress =",
+      "        destination === undefined",
+      "          ? DURABLE_CHANNEL_ROUTING[event.type]",
+      "          : CHANNEL_BINDINGS.some((b) => b.address === destination)",
+      "            ? destination",
+      "            : undefined;",
+      "      if (destination !== undefined && durableAddress === undefined) return inner.dispatch(event);",
       "      if (durableAddress) {",
       "        if (!opts.fromRelay) return inner.dispatch(event); // outbox captures; relay publishes",
       "        const envelope = envelopeFor(event, durableAddress);",
@@ -871,7 +880,7 @@ export function renderChannelsModule(
       " * consumer-side idempotency marker.  It is NOT a declared field of any",
       " * event, so it is typed on the way in rather than cast past the type",
       " * system — the reactor reads it back off this exact shape. */",
-      `type ${consumedType}<E extends DomainEvent> = E & { readonly ${EVENT_ID_KEY}: string };`,
+      `type ${consumedType}<E extends DomainEvent> = E & { readonly ${DELIVERY_ENVELOPE.eventIdKey}: string };`,
       "",
       "/** Per-event-type wire decoders — the typed inverse of the envelope",
       " * `data` the producer publishes.",
@@ -896,7 +905,7 @@ export function renderChannelsModule(
         `  ${ev.name}: (data, eventId): ${consumedType}<${ev.name}> => ({`,
         `    type: ${JSON.stringify(ev.name)},`,
         ...ev.fields.map((f) => `    ${f.name}: ${decodeField("data", f, TS_WIRE_DECODE, vos)},`),
-        `    ${EVENT_ID_KEY}: eventId,`,
+        `    ${DELIVERY_ENVELOPE.eventIdKey}: eventId,`,
         "  }),",
       ]),
       "};",
@@ -965,7 +974,7 @@ export function renderChannelsModule(
       "          id: envelope.id,",
       ...(hasKafka
         ? [
-            `          ...(envelope.${ENVELOPE_ATTR.partitionKey} ? { key: envelope.${ENVELOPE_ATTR.partitionKey} } : {}),`,
+            `          ...(envelope.${DELIVERY_ENVELOPE.attr.partitionKey} ? { key: envelope.${DELIVERY_ENVELOPE.attr.partitionKey} } : {}),`,
           ]
         : []),
       "        });",

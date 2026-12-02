@@ -184,7 +184,7 @@ export function eventRoute(plan: ChannelPlan, event: string): EventRoute {
 /** True when the in-process dispatcher delivers `event` to local
  *  subscribers; a broker-carried event reaches them from the broker instead,
  *  so each delivery happens once. */
-export function deliversLocally(plan: ChannelPlan, event: string): boolean {
+export function deliversLocally(plan: Pick<ChannelPlan, "brokerEvents">, event: string): boolean {
   return !plan.brokerEvents.has(event);
 }
 

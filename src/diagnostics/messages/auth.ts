@@ -369,13 +369,9 @@ export const messages = {
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
   "loom.field-mask-projection-source": (p: { name: unknown; src: unknown; via?: unknown }) =>
-    p.via === "join"
-      ? `projection '${p.name}' joins aggregate '${p.src}', whose contained part has a ` +
-        `\`mask unless\` field — a join redacts only the aggregate's own fields, so this would ` +
-        `expose the masked part. Read the aggregate through its own routes, or drop the mask.`
-      : `projection '${p.name}' sources from aggregate '${p.src}', which has a \`mask unless\` ` +
-        `field — a projection's source rows are not read-masked, so this would expose the masked ` +
-        `field. Join the aggregate instead, read it through its own routes, or drop the mask.`,
+    `projection '${p.name}' ${p.via === "join" ? "joins" : "sources from"} aggregate '${p.src}', ` +
+    `${p.via === "join" ? "whose contained part has" : "which has"} a \`mask unless\` field no ` +
+    `projection read redacts. Read the aggregate through its own routes, or drop the mask.`,
   "loom.field-mask-projection-source#fold": (p: {
     name: unknown;
     event: unknown;
@@ -536,6 +532,24 @@ export const messages = {
     `may only compare \`currentUser\` claims with each other, literals or enum values ` +
     `(\`==\` / \`!=\`, combined with \`&&\` / \`||\` / \`!\`) — ${p.why}.  A condition on ` +
     `the row is a row rule: \`allow on <Aggregate> as x where …\`.`,
+  "loom.policy-cross-tenant-unanchored": (p: { source: unknown; why: unknown }) =>
+    `\`${p.source}\`: a \`crossTenant\` rule must tie each alternative to the caller's tenancy data ` +
+    `(the tenancy claim, \`organizationContext\`, or a share record), but ${p.why}.`,
+  "loom.policy-cross-tenant-unanchored#share": (p: { source: unknown; why: unknown }) =>
+    `\`${p.source}\`: a row rule outside the caller's level must go through a share record its row's ` +
+    `org wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
+    `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  To narrow the caller's own rows, write ` +
+    `a level rule: \`allow local on X as x where …\`.`,
+  "loom.policy-cross-tenant-unanchored#why": (p: { kind: unknown; record: unknown }) =>
+    ({
+      "no-record": "an alternative opens rows without an `exists` over a share record",
+      unanchored: `the share record '${p.record}' is not tied to the shared row's org (add \`s.tenantId == x.tenantId\`)`,
+      unaddressed: `the share record '${p.record}' names no caller, so it opens the row to everyone`,
+      "record-writable": `the share record '${p.record}' may be written outside its own org, so its grants can be forged`,
+      "no-tenancy-anchor": "an alternative compares no tenancy data; a role or user id never does",
+    })[String(p.kind)] ?? String(p.kind),
+  "loom.policy-form-pending": (p: { source: unknown }) =>
+    `\`${p.source}\`: no backend applies this policy form yet; remove the rule.`,
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +
     `creator.  Add \`with auditable\` (its \`createdBy\` is stamped from the principal).`,

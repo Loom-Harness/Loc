@@ -1,10 +1,5 @@
-// byLayer — real LayoutAdapter for dotnet (F5c).  Verifies the path
-// adapter routes every dotnet artifact category to the same location
-// the existing emitter writes it to today.  Today the orchestrator
-// hard-codes these paths at each emit-fn call site; this test pins
-// the conventions so the orchestrator rewire (later F5 slice) can
-// drop the inline strings and dispatch through the adapter without
-// path drift.
+// byLayer — the dotnet platform's one layout.  Pins every dotnet artifact
+// category to the location the emitter writes it to.
 
 import { describe, expect, it } from "vitest";
 import type { EmitCtx } from "../../src/generator/_adapters/index.js";

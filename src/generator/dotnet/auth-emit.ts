@@ -1,3 +1,4 @@
+import { DELIVERY_ENVELOPE } from "../../ir/plan/delivery.js";
 import type {
   AuthIR,
   AuthValueIR,
@@ -8,7 +9,6 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import type { OrgContextPlan } from "../../ir/util/org-context.js";
 import { AUTH_BASE_PATH } from "../../util/api-base.js";
-import { OUTBOX_ORIGIN_KEY } from "../../util/channels.js";
 import { plural, upperFirst } from "../../util/naming.js";
 import { ORG_CONTEXT_HEADER } from "../../util/principal.js";
 import {
@@ -1224,10 +1224,10 @@ public sealed record EventOrigin(
     [property: JsonPropertyName("causedBy")] string? CausedBy);
 
 /// <summary>The outbox row payload: the event's JSON plus its origin under the
-/// reserved <c>${OUTBOX_ORIGIN_KEY}</c> key (event deserialization ignores it).</summary>
+/// reserved <c>${DELIVERY_ENVELOPE.originKey}</c> key (event deserialization ignores it).</summary>
 public static class EventOriginPayload
 {
-    public const string Key = "${OUTBOX_ORIGIN_KEY}";
+    public const string Key = "${DELIVERY_ENVELOPE.originKey}";
 
     /// <summary>Serialize <paramref name="ev"/> with the ambient frame's origin.</summary>
     public static string Capture(object ev)

@@ -42,8 +42,15 @@ import {
   bodyIsolation,
   handlerNeedsCurrentUser,
   handlerScope,
+  observesOperations,
   reposNeeded,
+  writesAudited,
 } from "../../ir/plan/index.js";
+import {
+  handlerMergePatchRecords,
+  requestSlotOf,
+  routedRequestSlot,
+} from "../../ir/plan/request-slot.js";
 import { handlerConcurrency } from "../../ir/plan/route-concurrency.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../ir/plan/route-success.js";
@@ -92,6 +99,11 @@ import { HOOK_CONTRACT_NOTE } from "../_hatch-note.js";
 import { spellMarkers } from "../_imports/symbol.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../_workflow/stmt-target.js";
+import {
+  createCommandArgs,
+  createRequestFieldsOf,
+  operationCommandArgs,
+} from "./cqrs/controller.js";
 import { DotnetOutputMap } from "./cs-output.js";
 import { CS_NAME, sortedCsUsings } from "./cs-symbols.js";
 import {
@@ -114,6 +126,7 @@ import {
   renderEntryUnionFile,
 } from "./entry-result-emit.js";
 import { csFindMethodName } from "./find-method-name.js";
+import { csHandlerAnnouncer } from "./handler-history.js";
 import {
   hatchCtxName,
   hatchRequestName,
@@ -128,6 +141,7 @@ import {
   renderCsType,
 } from "./render-expr.js";
 import { splitUnionSuccessTags } from "./union-records.js";
+import { renderCreateValidator, renderOperationValidator } from "./validator-emit.js";
 import { csProblemResponseAttr } from "./wire-policy-cs.js";
 import {
   buildResourceClasses,
@@ -267,9 +281,15 @@ function renderRecord(
   // the flat-param form); the internal return types on the entity, not its
   // `<Agg>Response` contract (the route projects at the boundary).
   const ret = internalReturnType(h, ctx);
-  const params = flatHandlerParams(h, ctx)
-    .map((p) => `${renderCsType(p.type)} ${DOMAIN_NAMES.csharp.prop(p.name)}`)
-    .join(", ");
+  // A handler that applies a merge patch (RS-47) reads which keys the request
+  // carried; a caller that sends every key (a workflow `send`) leaves it null.
+  const patched = kind === "Command" && handlerMergePatchRecords(ctx, h).size > 0;
+  const params = [
+    ...flatHandlerParams(h, ctx).map(
+      (p) => `${renderCsType(p.type)} ${DOMAIN_NAMES.csharp.prop(p.name)}`,
+    ),
+    ...(patched ? ["IReadOnlySet<string>? PatchedKeys = null"] : []),
+  ].join(", ");
   const retCs = ret ? handlerResultCs(h, ret, ns) : undefined;
   const iface =
     kind === "Command" ? (retCs ? `ICommand<${retCs}>` : "ICommand") : `IQuery<${retCs!}>`;
@@ -385,6 +405,10 @@ function renderHandlerClass(
   const instanceDb = usingDapper
     ? "global::Npgsql.NpgsqlDataSource"
     : `global::${ns}.Infrastructure.Persistence.AppDbContext`;
+  // A body that performs a domain operation announces it as a derived route
+  // does, through the handler's logger and the operation counter.
+  const audits = writesAudited(h.statements, ctx);
+  const logs = observesOperations(h.statements) || audits;
   const fields = [
     ...[...repos].map(([repo, a]) => `    private readonly I${a}Repository ${repoField(repo)};`),
     ...calledServices.reading.map(
@@ -392,6 +416,8 @@ function renderHandlerClass(
         `    private readonly ${DOMAIN_NAMES.csharp.type(svc)} _${DOMAIN_NAMES.csharp.stem(svc)};`,
     ),
     ...(usesUser ? ["    private readonly ICurrentUserAccessor _currentUser;"] : []),
+    ...(audits ? ["    private readonly IAuditWriter _audit;"] : []),
+    ...(logs ? [`    private readonly ILogger<${handlerName}> _log;`] : []),
     ...(needsUow ? [`    private readonly global::${ns}.Domain.Common.IUnitOfWork _uow;`] : []),
     ...(hasEmit ? ["    private readonly IDomainEventDispatcher _events;"] : []),
     ...(readsHistory ? ["    private readonly IMediator _mediator;"] : []),
@@ -403,6 +429,8 @@ function renderHandlerClass(
       (svc) => `${DOMAIN_NAMES.csharp.type(svc)} ${DOMAIN_NAMES.csharp.stem(svc)}`,
     ),
     ...(usesUser ? ["ICurrentUserAccessor currentUser"] : []),
+    ...(audits ? ["IAuditWriter audit"] : []),
+    ...(logs ? [`ILogger<${handlerName}> log`] : []),
     ...(needsUow ? [`global::${ns}.Domain.Common.IUnitOfWork uow`] : []),
     ...(hasEmit ? ["IDomainEventDispatcher events"] : []),
     ...(readsHistory ? ["IMediator mediator"] : []),
@@ -414,6 +442,8 @@ function renderHandlerClass(
       (svc) => `_${DOMAIN_NAMES.csharp.stem(svc)} = ${DOMAIN_NAMES.csharp.stem(svc)}`,
     ),
     ...(usesUser ? ["_currentUser = currentUser"] : []),
+    ...(audits ? ["_audit = audit"] : []),
+    ...(logs ? ["_log = log"] : []),
     ...(needsUow ? ["_uow = uow"] : []),
     ...(hasEmit ? ["_events = events"] : []),
     ...(readsHistory ? ["_mediator = mediator"] : []),
@@ -442,17 +472,31 @@ function renderHandlerClass(
   // The write's `If-Match` precondition (`handlerConcurrency`): the client's tag
   // is compared with the loaded row's version right after the load.
   const cc = handlerConcurrency(ctx, h);
+  // The snapshot's response types are spelled in full: a union carrier of the
+  // same name lives in the aggregate's domain namespace.
+  const announcer = csHandlerAnnouncer(ctx, h.savesAtExit, {
+    ns,
+    snapshot: (agg, expr) =>
+      projectEntityExpr(expr, ctx.aggregates.find((a) => a.name === agg)!, ctx, {
+        unmasked: true,
+      }).replace(
+        /\bnew (\w+Response)\(/g,
+        `new global::${ns}.Application.${plural(agg)}.Responses.$1(`,
+      ),
+  });
   const stmtLines = renderWorkflowStmtChunks(
     h.statements,
-    csWorkflowStmtTarget(
-      ctx,
-      renderArg,
-      true,
-      false,
-      writeScope,
-      (a) => `global::${ns}.Application.${plural(a)}.Queries.${historyQueryName({ name: a })}`,
-      workflowInstanceReadsClass(ctx, ns),
-      projectionReadsClass(ctx, ns),
+    announcer.wrap(
+      csWorkflowStmtTarget(
+        ctx,
+        renderArg,
+        true,
+        false,
+        writeScope,
+        (a) => `global::${ns}.Application.${plural(a)}.Queries.${historyQueryName({ name: a })}`,
+        workflowInstanceReadsClass(ctx, ns),
+        projectionReadsClass(ctx, ns),
+      ),
     ),
     INDENT,
   ).flatMap((chunk, i) =>
@@ -465,9 +509,10 @@ function renderHandlerClass(
         ]
       : chunk,
   );
-  const saveLines = h.savesAtExit.map(
-    (s) => `        await ${repoField(s.repoName)}.SaveAsync(${s.name}, cancellationToken);`,
-  );
+  const saveLines = h.savesAtExit.flatMap((s) => [
+    `        await ${repoField(s.repoName)}.SaveAsync(${s.name}, cancellationToken);`,
+    ...announcer.afterSave(s.name, "        "),
+  ]);
   // A `Repo.run(…)` binding is the repository's `IReadOnlyList<T>`; the
   // handler's declared `T[]` is the Mediator record's `List<T>`, so returning
   // that binding as-is is CS0266.  Materialise it.
@@ -601,6 +646,12 @@ function renderHandlerClass(
       ? `\nusing ${ns}.Domain.Services;`
       : "";
   const authUsing = usesUser ? `\nusing ${ns}.Auth;` : "";
+  // An audit row names `AuditRecord` (persistence) and the writer that stages
+  // it (application).
+  const auditUsing = audits
+    ? `\nusing ${ns}.Application.Common;\nusing ${ns}.Infrastructure.Persistence;`
+    : "";
+  const logUsing = logs ? `\nusing Microsoft.Extensions.Logging;${auditUsing}` : "";
   const emitUsings = hasEmit
     ? `\nusing System.Collections.Generic;\nusing ${ns}.Domain.Events;`
     : "";
@@ -612,7 +663,7 @@ using Mediator;
 using ${ns}.Domain.Common;
 using ${ns}.Domain.Ids;
 using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;${serviceUsing}${resourceUsing}${aggUsings}${authUsing}${emitUsings}
+using ${ns}.Domain.Enums;${serviceUsing}${resourceUsing}${aggUsings}${authUsing}${emitUsings}${logUsing}
 
 namespace ${handlerHome(ns, agg, kind).ns};
 
@@ -945,6 +996,7 @@ export function emitExplicitHandlers(
       slice.handler,
       renderHandlerClass(slice.typed, ns, ctx, agg, "Command", resourceClasses, usingDapper),
     );
+    emitRequestValidator(h, slice.typed, ctx, ns, out);
   }
   for (const h of ctx.queryHandlers ?? []) {
     if (h.extern) {
@@ -970,6 +1022,39 @@ export function emitExplicitHandlers(
       renderHandlerClass(slice.typed, ns, ctx, agg, "Query", resourceClasses, usingDapper),
     );
   }
+}
+
+/** The FluentValidation rules of the derived request a handler's record
+ *  stands for: the aggregate's boundary rules over the request's fields, run
+ *  by the Mediator pipeline on the handler's command exactly as on the derived
+ *  route's.  A command that carries the derived command's own name already has
+ *  its validator. */
+function emitRequestValidator(
+  h: Handler,
+  typed: Handler,
+  ctx: EnrichedBoundedContextIR,
+  ns: string,
+  out: Map<string, string>,
+): void {
+  if (h.params.length !== 1) return;
+  const rec = requestRecordFor(h.params[0]!.type, ctx);
+  const slot = rec ? requestSlotOf(ctx, rec) : undefined;
+  if (!rec || !slot) return;
+  const command = `${DOMAIN_NAMES.csharp.type(typed.name)}Command`;
+  const path = `Application/${plural(slot.aggregate.name)}/Commands/${command}Validator.cs`;
+  if (out.has(path)) return;
+  const patched = handlerMergePatchRecords(ctx, h).has(rec.name);
+  const validator =
+    slot.kind === "create"
+      ? renderCreateValidator(slot.aggregate, ns, command)
+      : renderOperationValidator(
+          slot.aggregate,
+          slot.operation!,
+          ns,
+          command,
+          patched ? "optional" : false,
+        );
+  if (validator.content) out.set(path, validator.content);
 }
 
 /** The request a workflow `send` of `<context>.<record>` constructs: the
@@ -1288,8 +1373,31 @@ export function emitExplicitRouteController(
     );
 
     const actionParamParts = urlParams.map((p) => urlArg.get(p.name)!.actionParam);
+    // The derived request this route carries (`routedRequestSlot`) binds the
+    // derived controller's own request DTO, so the body is judged — its NUL
+    // refusal, its merge patch — as the derived route's is.
+    const request = routedRequestSlot(ctx, r, h);
+    const requestArgs = new Map<string, string>();
     let bodyRecName: string | undefined;
-    if (bodyParams.length > 0) {
+    if (request) {
+      const { slot } = request;
+      const aggName = slot.aggregate.name;
+      const names =
+        slot.kind === "create"
+          ? createRequestFieldsOf(slot.aggregate).map((f) => f.name)
+          : slot.operation!.params.map((q) => q.name);
+      const args =
+        slot.kind === "create"
+          ? createCommandArgs(slot.aggregate, createRequestFieldsOf(slot.aggregate), ctx, ns)
+          : operationCommandArgs(slot.operation!, ctx, ns);
+      for (const [i, n] of names.entries()) requestArgs.set(n, args[i]!);
+      const dto =
+        slot.kind === "create"
+          ? `Create${aggName}Request`
+          : `${DOMAIN_NAMES.csharp.type(slot.operation!.name)}${aggName}Request`;
+      nsUsings.add(`${ns}.Application.${plural(aggName)}.Requests`);
+      actionParamParts.push(`[FromBody] ${dto} request`);
+    } else if (bodyParams.length > 0) {
       bodyRecName = `${DOMAIN_NAMES.csharp.type(h.name)}Body`;
       const fields = bodyParams
         .map((p) => `${renderCsType(p.type)} ${DOMAIN_NAMES.csharp.prop(p.name)}`)
@@ -1299,10 +1407,24 @@ export function emitExplicitRouteController(
     }
     const actionParams = actionParamParts.join(", ");
     // Command/query ctor args stay in flat declared order: path params coerce
-    // from the route token, body params read off `body.<Pascal>`.
-    const ctorArgs = effParams
-      .map((p) => urlArg.get(p.name)?.commandArg ?? `body.${DOMAIN_NAMES.csharp.prop(p.name)}`)
-      .join(", ");
+    // from the route token, body params read off `body.<Pascal>` (or convert
+    // from the derived request DTO).
+    const ctorArgList = effParams.map(
+      (p) =>
+        urlArg.get(p.name)?.commandArg ??
+        requestArgs.get(p.name) ??
+        `body.${DOMAIN_NAMES.csharp.prop(p.name)}`,
+    );
+    // A handler that applies a merge patch reads which keys the body carried;
+    // a route that carries every key sends them all.
+    if (handlerMergePatchRecords(ctx, h).size > 0) {
+      ctorArgList.push(
+        request?.patched
+          ? "request.PatchedKeys()"
+          : `new HashSet<string> { ${bodyParams.map((p) => JSON.stringify(p.name)).join(", ")} }`,
+      );
+    }
+    const ctorArgs = ctorArgList.join(", ");
 
     const rec = `${DOMAIN_NAMES.csharp.type(h.extern ? h.name : handlerSlice(h, ctx, ns, kind, out).typed.name)}${kind}`;
     const attr = HTTP_ATTR[r.method] ?? "HttpGet";

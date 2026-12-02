@@ -1,0 +1,11 @@
+{
+  "title": "a durable event reaches its listener after the commit, once, through the delivery relay",
+  "doc": "channels",
+  "backends": "ALL",
+  "note": "every backend delivers the durable event to the fold after the commit; the behavioural legs settle after each request of a model with a durable channel, so the read sees what the fold wrote.  On node the commit writes one delivery row per listener (docs/channels.md \u2192 Delivery rows on node).",
+  "apiCaller": {
+    "unattributed": [
+      "api.placements.byKey (no such aggregate)"
+    ]
+  }
+}

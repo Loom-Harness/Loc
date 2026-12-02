@@ -3,8 +3,8 @@
 // A generated stack's broker names — the dead-letter exchange and queues, the
 // retry routing keys, the virtual host, the CloudEvents `source` and the
 // envelope's extension attributes — are rooted at the system's namespace and
-// spelled once, in `src/util/channels.ts` (`brokerTopology`, `ENVELOPE_ATTR`,
-// `OUTBOX_ORIGIN_KEY`, `EVENT_ID_KEY`).  A producer in one backend and a
+// spelled once: the topology in `src/util/channels.ts` (`brokerTopology`), the
+// envelope in `src/ir/plan/delivery.ts` (`DELIVERY_ENVELOPE`).  A producer in one backend and a
 // consumer in another must agree on every one of them, so a copy spelled
 // anywhere else in `src/` or the playground is refused, as is the tool-named
 // spelling they replaced.  A TypeScript comment line is prose and is skipped.
@@ -78,7 +78,7 @@ describe("broker names are spelled once", () => {
   it("no broker name is spelled out outside src/util/channels.ts", () => {
     expect(
       spelledOutSites(files),
-      `read the name from ${SHARED_SOURCE} (brokerTopology / ENVELOPE_ATTR / OUTBOX_ORIGIN_KEY / EVENT_ID_KEY)`,
+      `read the name from ${SHARED_SOURCE} (brokerTopology) or src/ir/plan/delivery.ts (DELIVERY_ENVELOPE)`,
     ).toEqual([]);
   });
 

@@ -69,8 +69,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
     expect(entity).toContain('@Column(name = "row_version", updatable = false)');
     expect(entity).toContain("int rowVersion;");
     // …and the persist site needs a way to write the counter back onto the live
-    // instance (the response DTO is projected off it), across packages —
-    // `directoryLayout` can split entity and repository impl.
+    // instance (the response DTO is projected off it), from any package.
     expect(entity).toContain("public void _applyVersion(int next) {");
     expect(entity).toContain("this.rowVersion = next;");
     // The create factory seeds the counter; a create matches no row, so this is

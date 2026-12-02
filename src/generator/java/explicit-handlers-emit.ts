@@ -37,6 +37,7 @@
 // v1 scope: full response-DTO projection rides with the contract-scaffold layer.
 // ---------------------------------------------------------------------------
 
+import { createInputFields } from "../../ir/enrich/wire-projection.js";
 import { dispatchedRecord } from "../../ir/plan/command-bus.js";
 import { type HandlerHatch, type HatchHost, handlerHatch } from "../../ir/plan/handler-hatch.js";
 import {
@@ -47,6 +48,7 @@ import {
   reposNeeded,
 } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { handlerMergePatchRecords, routedRequestSlot } from "../../ir/plan/request-slot.js";
 import { handlerConcurrency, routeConcurrency } from "../../ir/plan/route-concurrency.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../ir/plan/route-success.js";
@@ -83,6 +85,7 @@ import {
   pagedRunSortDefault,
   requirePagedRunStmt,
 } from "../../ir/util/paged-run.js";
+import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import {
   routedErrorStatuses,
   routedParamBindings,
@@ -94,6 +97,7 @@ import { lines } from "../../util/code-builder.js";
 import { hatchStub } from "../../util/hatch.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { explicitRoutePath } from "../_api/explicit-route-mount.js";
+import { isServerSourcedDefault } from "../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../_hatch-note.js";
 import { javaProjectRef, javaRef } from "../_imports/java.js";
 import { javaLogEvent } from "../_obs/render-java.js";
@@ -121,7 +125,9 @@ import {
   javaProjectionReadsClass,
   javaProjectionWireMethod,
 } from "./emit/projection-reads.js";
-import { domainToWire, JAVA_PRIMITIVES, javaIdValueType } from "./emit/wire.js";
+import { createFieldValue, operationParamValue } from "./emit/service.js";
+import { javaCommandValidatorNames } from "./emit/validator.js";
+import { domainToWire, JAVA_PRIMITIVES, javaIdValueType, wireToDomainGuards } from "./emit/wire.js";
 import {
   boundLocal,
   domainServiceUnionPkgOf,
@@ -133,6 +139,11 @@ import {
 } from "./emit/workflow.js";
 import { JAVA_INSTANCE_READS_FIELD, javaInstanceReadsClass } from "./emit/workflow-instances.js";
 import { type SentRecordResolver, workflowBodies } from "./emit/workflow-steps.js";
+import {
+  AUDIT_RECORDS_FIELD,
+  HTTP_METRICS_FIELD,
+  javaHandlerAnnouncer,
+} from "./handler-history.js";
 import {
   externDomainImports,
   javaHatchCtxName,
@@ -430,6 +441,9 @@ function renderHandlerClass(
    *  transaction its caller holds: an expected-failure answer then rolls back
    *  to a savepoint taken on entry instead of the whole transaction. */
   joined = false,
+  /** The principal's declared `user` fields on an authed deployable, which an
+   *  audit row names as its actor; absent otherwise. */
+  actorFields?: readonly string[],
 ): string {
   const handlerName = `${h.name}Handler`;
   // A history read (`let h = Orders.history(id)`) calls the aggregate
@@ -486,6 +500,10 @@ function renderHandlerClass(
     ...(usesUser ? ["currentUser", "currentUserAccessor"] : []),
     ...(hasEmit || publishes ? [EVENT_PUBLISHER] : []),
   ]);
+  // A handler that applies a merge patch (RS-47) reads which keys its request
+  // carried (`patched`; null means every key was sent).
+  const patches = handlerMergePatchRecords(ctx, h).size > 0;
+  if (patches) methodNames.add("patched");
   const locals = javaLocals(
     flat.map((p) => p.name),
     methodNames,
@@ -514,16 +532,24 @@ function renderHandlerClass(
   // with the loaded row's version right after the load.
   const cc = handlerConcurrency(ctx, h);
   const checksVersion = !!cc?.readsIfMatch;
+  const announcer = javaHandlerAnnouncer(ctx, h.savesAtExit, {
+    actor: actorFields ? "auditActor()" : "null",
+    local: (name) => boundLocal(renderCtx, name),
+    repoField,
+    snapshot: (agg, expr) => `${agg}Response.from(${expr})`,
+  });
   const bodyLines = renderWorkflowStmtChunks(
     h.statements,
-    javaWorkflowStmtTarget(
-      ctx,
-      renderCtx,
-      hasEmit ? "__events" : undefined,
-      collectUnionFindLets(h.statements),
-      undefined,
-      publishes ? EVENT_PUBLISHER : undefined,
-      writeScopeContext(h.statements, ctx),
+    announcer.wrap(
+      javaWorkflowStmtTarget(
+        ctx,
+        renderCtx,
+        hasEmit ? "__events" : undefined,
+        collectUnionFindLets(h.statements),
+        undefined,
+        publishes ? EVENT_PUBLISHER : undefined,
+        writeScopeContext(h.statements, ctx),
+      ),
     ),
     "        ",
   ).flatMap((chunk, i) =>
@@ -549,9 +575,10 @@ function renderHandlerClass(
     : [];
   const answersFailure = savepoint;
   const saveLines = [
-    ...h.savesAtExit.map(
-      (s) => `        ${repoField(s.aggName)}.save(${boundLocal(renderCtx, s.name)});`,
-    ),
+    ...h.savesAtExit.flatMap((s) => [
+      `        ${repoField(s.aggName)}.save(${boundLocal(renderCtx, s.name)});`,
+      ...announcer.afterSave(s.name, "        "),
+    ]),
     ...(answersFailure ? [] : drainLines),
     ...(hasEmit
       ? [
@@ -614,12 +641,25 @@ function renderHandlerClass(
   }
 
   const retType = handlerResultJava(h, ctx);
-  const params = flat.map((p) => `${renderJavaType(p.type)} ${localOf(locals, p.name)}`).join(", ");
+  const params = [
+    ...flat.map((p) => `${renderJavaType(p.type)} ${localOf(locals, p.name)}`),
+    ...(patches ? ["java.util.Set<String> patched"] : []),
+  ].join(", ");
+
+  // The operation counter, injected only when the body raises it.
+  const announced = [...bodyLines, ...saveLines];
+  const usesMetrics = announced.some((l) => l.includes(`${HTTP_METRICS_FIELD}.`));
+  // An audited write inserts its row through the audit repository, and on an
+  // authed deployable names the principal as the row's actor.
+  const audits = announced.some((l) => l.includes(`${AUDIT_RECORDS_FIELD}.save(`));
+  const injectsAccessor = usesUser || (audits && !!actorFields);
 
   const fields = [
     ...repoAggs.map((a) => `    private final ${a}Repository ${repoField(a)};`),
     ...calledServices.reading.map((s) => `    private final ${s} ${DOMAIN_NAMES.java.stem(s)};`),
-    ...(usesUser ? ["    private final CurrentUserAccessor currentUserAccessor;"] : []),
+    ...(injectsAccessor ? ["    private final CurrentUserAccessor currentUserAccessor;"] : []),
+    ...(audits ? [`    private final AuditRecordRepository ${AUDIT_RECORDS_FIELD};`] : []),
+    ...(usesMetrics ? [`    private final HttpMetrics ${HTTP_METRICS_FIELD};`] : []),
     ...(hasEmit || publishes
       ? [`    private final ${APP_EVENT_PUBLISHER} ${EVENT_PUBLISHER};`]
       : []),
@@ -633,7 +673,9 @@ function renderHandlerClass(
   const ctorParams = [
     ...repoAggs.map((a) => `${a}Repository ${repoField(a)}`),
     ...calledServices.reading.map((s) => `${s} ${DOMAIN_NAMES.java.stem(s)}`),
-    ...(usesUser ? ["CurrentUserAccessor currentUserAccessor"] : []),
+    ...(injectsAccessor ? ["CurrentUserAccessor currentUserAccessor"] : []),
+    ...(audits ? [`AuditRecordRepository ${AUDIT_RECORDS_FIELD}`] : []),
+    ...(usesMetrics ? [`HttpMetrics ${HTTP_METRICS_FIELD}`] : []),
     ...(hasEmit || publishes ? [`${APP_EVENT_PUBLISHER} ${EVENT_PUBLISHER}`] : []),
     ...(savepoint ? [`${ENTITY_MANAGER} entityManager`] : []),
     ...[...historyAggs].map((a) => `${a}Service ${javaHistoryServiceField(a)}`),
@@ -647,7 +689,9 @@ function renderHandlerClass(
     ...calledServices.reading.map(
       (s) => `        this.${DOMAIN_NAMES.java.stem(s)} = ${DOMAIN_NAMES.java.stem(s)};`,
     ),
-    ...(usesUser ? ["        this.currentUserAccessor = currentUserAccessor;"] : []),
+    ...(injectsAccessor ? ["        this.currentUserAccessor = currentUserAccessor;"] : []),
+    ...(audits ? [`        this.${AUDIT_RECORDS_FIELD} = ${AUDIT_RECORDS_FIELD};`] : []),
+    ...(usesMetrics ? [`        this.${HTTP_METRICS_FIELD} = ${HTTP_METRICS_FIELD};`] : []),
     ...(hasEmit || publishes ? [`        this.${EVENT_PUBLISHER} = ${EVENT_PUBLISHER};`] : []),
     ...(savepoint ? [`        this.entityManager = entityManager;`] : []),
     ...[...historyAggs].map(
@@ -724,7 +768,20 @@ function renderHandlerClass(
       .filter((a) => servicePkgOf && servicePkgOf(a) !== appPkg)
       .sort()
       .map((a) => `import ${servicePkgOf!(a)}.${a}Service;`),
-    usesUser ? `import ${basePkg}.auth.CurrentUserAccessor;` : null,
+    injectsAccessor ? `import ${basePkg}.auth.CurrentUserAccessor;` : null,
+    ...(audits
+      ? [
+          `import ${basePkg}.config.RequestContext;`,
+          `import ${basePkg}.infrastructure.persistence.AuditRecord;`,
+          `import ${basePkg}.infrastructure.persistence.AuditRecordRepository;`,
+          `import java.time.OffsetDateTime;`,
+          `import java.util.UUID;`,
+          `import tools.jackson.databind.node.NullNode;`,
+          ...ctx.aggregates
+            .filter((a) => announced.some((l) => l.includes(`${a.name}Response.from(`)))
+            .map((a) => `import ${(servicePkgOf ?? entityPkgOf)(a.name)}.${a.name}Response;`),
+        ]
+      : []),
     savepoint ? `import ${basePkg}.config.TxSavepoint;` : null,
     `import ${basePkg}.domain.common.*;`,
     `import ${basePkg}.domain.enums.*;`,
@@ -732,6 +789,7 @@ function renderHandlerClass(
     `import ${basePkg}.domain.ids.*;`,
     `import ${basePkg}.domain.valueobjects.*;`,
     usesCatalog ? `import ${basePkg}.config.CatalogLog;` : null,
+    usesMetrics ? `import ${basePkg}.config.HttpMetrics;` : null,
     ``,
     `@Service`,
     tx,
@@ -742,7 +800,7 @@ function renderHandlerClass(
     `    public ${retType} handle(${params}) {`,
     ...(checksVersion
       ? [
-          `        ${retType === "void" ? "" : "return "}handle(${[...flat.map((p) => localOf(locals, p.name)), "null"].join(", ")});`,
+          `        ${retType === "void" ? "" : "return "}handle(${[...flat.map((p) => localOf(locals, p.name)), ...(patches ? ["patched"] : []), "null"].join(", ")});`,
           `    }`,
           ``,
           `    public ${retType} handle(${[params, "Integer ifMatch"].filter((s) => s !== "").join(", ")}) {`,
@@ -755,6 +813,24 @@ function renderHandlerClass(
     ...saveLines,
     ...returnLines,
     `    }`,
+    // The audit row's `actor` (RS-45): the principal in its declared `user`
+    // shape, or null.
+    ...(audits && actorFields
+      ? [
+          ``,
+          `    private java.util.Map<String, Object> auditActor() {`,
+          `        var user = currentUserAccessor.user();`,
+          `        if (user == null) {`,
+          `            return null;`,
+          `        }`,
+          `        var actor = new java.util.LinkedHashMap<String, Object>();`,
+          ...actorFields.map(
+            (f) => `        actor.put(${JSON.stringify(f)}, user.${DOMAIN_NAMES.java.prop(f)}());`,
+          ),
+          `        return actor;`,
+          `    }`,
+        ]
+      : []),
     `}`,
     ``,
   );
@@ -781,6 +857,8 @@ export function emitExplicitHandlers(
   hatchHost?: HatchHost,
   /** The handlers a workflow `send` reaches (`sentHandlerNames`). */
   sentHandlers: ReadonlySet<string> = new Set(),
+  /** See `renderHandlerClass`. */
+  actorFields?: readonly string[],
 ): { name: string; content: string }[] {
   const files: { name: string; content: string }[] = [];
   const pushHandler = (h: Handler, kind: "command" | "query"): void => {
@@ -861,6 +939,7 @@ export function emitExplicitHandlers(
         domainServicePkg,
         servicePkgOf,
         sentHandlers.has(`${ctx.name}.${h.name}`),
+        actorFields,
       ),
     });
   };
@@ -966,17 +1045,36 @@ function javaDispatchFiles(
   }
   if (entries.length === 0) return [];
   const imports = [...imported].sort();
-  const request = javaRequestInterface(ctx.name);
-  const records = entries.map(({ rec }) => ({
+  const request = javaRequestInterface(ctx);
+  const records = entries.map(({ h, rec }) => ({
     name: `${rec.name}.java`,
     content: lines(
       `package ${appPkg};`,
       ``,
       ...imports,
       ``,
-      `public record ${rec.name}(${rec.fields
-        .map((f) => `${renderJavaType(f.type)} ${DOMAIN_NAMES.java.binding(f.name)}`)
-        .join(", ")}) implements ${request} {}`,
+      ...(handlerMergePatchRecords(ctx, h).size > 0 && !h.extern
+        ? [
+            // The keys a merge patch (RS-47) carried; a caller that sends every
+            // key (a workflow `send`) takes the constructor without them.
+            `public record ${rec.name}(${[
+              ...rec.fields.map(
+                (f) => `${renderJavaType(f.type)} ${DOMAIN_NAMES.java.binding(f.name)}`,
+              ),
+              "java.util.Set<String> patched",
+            ].join(", ")}) implements ${request} {`,
+            `    public ${rec.name}(${rec.fields
+              .map((f) => `${renderJavaType(f.type)} ${DOMAIN_NAMES.java.binding(f.name)}`)
+              .join(", ")}) {`,
+            `        this(${[...rec.fields.map((f) => DOMAIN_NAMES.java.binding(f.name)), "null"].join(", ")});`,
+            `    }`,
+            `}`,
+          ]
+        : [
+            `public record ${rec.name}(${rec.fields
+              .map((f) => `${renderJavaType(f.type)} ${DOMAIN_NAMES.java.binding(f.name)}`)
+              .join(", ")}) implements ${request} {}`,
+          ]),
       ``,
     ),
   }));
@@ -999,7 +1097,10 @@ function javaDispatchFiles(
       // A hand-written handler takes the record itself.
       const args = h.extern
         ? ["record"]
-        : rec.fields.map((f) => `record.${DOMAIN_NAMES.java.binding(f.name)}()`);
+        : [
+            ...rec.fields.map((f) => `record.${DOMAIN_NAMES.java.binding(f.name)}()`),
+            ...(handlerMergePatchRecords(ctx, h).size > 0 ? ["record.patched()"] : []),
+          ];
       const call = `${field(h)}.handle(${args.join(", ")})`;
       const versioned = handlerChecksVersion(handlerFiles, h);
       const versionedCall = `${field(h)}.handle(${[...args, "ifMatch"].join(", ")})`;
@@ -1073,9 +1174,23 @@ function javaDispatchFiles(
 }
 
 /** `<Ctx>Request`, the sealed interface every request record of a context
- *  implements: a `switch` over it is exhaustive or it does not compile. */
-function javaRequestInterface(context: string): string {
-  return `${DOMAIN_NAMES.java.type(context)}Request`;
+ *  implements: a `switch` over it is exhaustive or it does not compile.  A
+ *  workflow or value object whose own `<Name>Request` record shares the spelling
+ *  (compared case-insensitively, as a build on a case-insensitive filesystem
+ *  does) takes the name, and the interface becomes `<Ctx>DispatchRequest`. */
+function javaRequestInterface(
+  ctx: Pick<EnrichedBoundedContextIR, "name" | "workflows" | "valueObjects">,
+): string {
+  const base = `${DOMAIN_NAMES.java.type(ctx.name)}Request`;
+  const taken = new Set(
+    [
+      ...ctx.workflows.map((w) => `${DOMAIN_NAMES.java.type(w.name)}Request`),
+      ...ctx.valueObjects.map((v) => `${v.name}Request`),
+    ].map((n) => n.toLowerCase()),
+  );
+  return taken.has(base.toLowerCase())
+    ? `${DOMAIN_NAMES.java.type(ctx.name)}DispatchRequest`
+    : base;
 }
 
 /** `<Ctx>Bus`, the typed bus over `<Ctx>Dispatch`. */
@@ -1343,6 +1458,8 @@ export function emitExplicitRouteController(
   // target the same handler).
   const injected = new Map<string, string>();
   const actions: string[] = [];
+  // The derived requests' validators the actions' `@Valid` runs, by request type.
+  const binders = new Map<string, string>();
   // Package-private `<Handler>Body` records for routes with body params — one
   // record per route that has any non-path-bound param.
   const bodyRecords: string[] = [];
@@ -1359,6 +1476,9 @@ export function emitExplicitRouteController(
   // Set when a route answers a `T?` miss as the find-absence 404 — the action
   // throws `AggregateNotFoundException`, so the header imports it.
   let usesNotFound = false;
+  // Set when a request converts a `money` / `datetime` / `date` field through
+  // the guarded parse, so the header imports its `WireFormatException`.
+  let usesWireParse = false;
   for (const r of routes) {
     const resolved = resolveRoute(r, byName);
     if (!resolved) continue;
@@ -1443,7 +1563,54 @@ export function emitExplicitRouteController(
     );
 
     const actionParamParts = pathParams.map((p) => pathArg.get(p.name)!.actionParam);
-    if (bodyParams.length > 0) {
+    // The derived request this route carries (`routedRequestSlot`) binds the
+    // derived controller's own request DTO and runs its validator, so the body
+    // is judged — its NUL refusal, its rules, its merge patch — as the derived
+    // route's is.  Two kinds of field stay on the inline body: a create field
+    // with a server-sourced default (it needs the principal this controller
+    // does not bind) and a value object (its `to<Vo>` mapper is the service's).
+    const request = routedRequestSlot(ctx, r, h);
+    const slotAgg = request && ctx.aggregates.find((a) => a.name === request.slot.aggregate.name);
+    const es = slotAgg?.persistedAs === "eventLog";
+    const requestFields =
+      request && slotAgg
+        ? request.slot.kind === "create"
+          ? es
+            ? slotAgg.creates![0]!.params
+            : createInputFields(slotAgg)
+          : request.slot.operation!.params
+        : [];
+    const named =
+      !!request &&
+      !!slotAgg &&
+      !requestFields.some((f) => bearsValueObject(f.type)) &&
+      !(
+        request.slot.kind === "create" &&
+        !es &&
+        createInputFields(slotAgg).some((f) => f.default && isServerSourcedDefault(f.default))
+      );
+    const requestArgs = new Map<string, string>();
+    if (request && slotAgg && named) {
+      const { slot } = request;
+      const dto =
+        slot.kind === "create"
+          ? `Create${slotAgg.name}Request`
+          : `${DOMAIN_NAMES.java.type(slot.operation!.name)}${slotAgg.name}Request`;
+      if (slot.kind === "create") {
+        const fields = es ? slotAgg.creates![0]!.params : createInputFields(slotAgg);
+        for (const f of fields) requestArgs.set(f.name, createFieldValue(f, "body", es));
+      } else {
+        for (const p of slot.operation!.params) {
+          requestArgs.set(p.name, operationParamValue(slot.operation!, p, "body"));
+        }
+      }
+      if (requestFields.some((f) => wireToDomainGuards(f.type))) usesWireParse = true;
+      responsePkgs.add(responsePkgOf(slotAgg.name));
+      for (const v of javaCommandValidatorNames(slotAgg, valueObjectPool(ctx))) {
+        if (v.requestType === dto) binders.set(v.requestType, v.className);
+      }
+      actionParamParts.push(`@${javaRef("jakarta.validation", "Valid")} @RequestBody ${dto} body`);
+    } else if (bodyParams.length > 0) {
       const bodyRecName = `${h.name}Body`;
       const fields = bodyParams
         // A reserved-word name mangles (`case_`) and keeps its wire key.  A
@@ -1474,9 +1641,18 @@ export function emitExplicitRouteController(
     // Handler call args keep declared (flattened) param order: path params
     // coerce from the route token, body params read off `body.<name>()` (record
     // accessor).
-    const handleArgs = effParams
-      .map((p) => pathArg.get(p.name)?.callArg ?? `body.${DOMAIN_NAMES.java.prop(p.name)}()`)
-      .join(", ");
+    const handleArgList = effParams.map(
+      (p) =>
+        pathArg.get(p.name)?.callArg ??
+        requestArgs.get(p.name) ??
+        `body.${DOMAIN_NAMES.java.prop(p.name)}()`,
+    );
+    // A handler that applies a merge patch reads the keys the body carried
+    // (null: every key was sent).
+    if (handlerMergePatchRecords(ctx, h).size > 0) {
+      handleArgList.push(named && request?.patched ? "body.keys()" : "null");
+    }
+    const handleArgs = handleArgList.join(", ");
     const versionArg = ifMatch ? ", IfMatch.expectedVersion(ifMatch)" : "";
     const callArgs = dispatched
       ? `new ${dispatched.name}(${handleArgs})${versionArg}`
@@ -1606,6 +1782,7 @@ export function emitExplicitRouteController(
       `import ${basePkg}.domain.ids.*;`,
       // Paged-run queryHandler routes return the `Paged<>` envelope.
       usesPaged ? `import ${basePkg}.domain.common.Paged;` : null,
+      usesWireParse ? `import ${basePkg}.domain.common.WireFormatException;` : null,
       usesNotFound ? `import ${basePkg}.domain.common.AggregateNotFoundException;` : null,
       // Body records reference domain value objects / enums by their wildcard
       // packages (Money, etc.), and an enum path / query param names its enum
@@ -1631,6 +1808,19 @@ export function emitExplicitRouteController(
       ...ctorAssigns,
       `    }`,
       ``,
+      ...(binders.size > 0
+        ? [
+            `    @InitBinder`,
+            `    void initBinder(${javaRef("org.springframework.web.bind", "WebDataBinder")} binder) {`,
+            `        var target = binder.getTarget();`,
+            ...[...binders].map(
+              ([requestType, className]) =>
+                `        if (target instanceof ${requestType}) binder.addValidators(new ${className}());`,
+            ),
+            `    }`,
+            ``,
+          ]
+        : []),
       ...actions,
       `}`,
       ``,
@@ -1640,6 +1830,20 @@ export function emitExplicitRouteController(
       ...(bodyRecords.length > 0 ? ["", ...bodyRecords, ""] : []),
     ),
   };
+}
+
+/** Whether a request field is, or holds, a value object. */
+function bearsValueObject(t: TypeIR): boolean {
+  switch (t.kind) {
+    case "valueobject":
+      return true;
+    case "array":
+      return bearsValueObject(t.element);
+    case "optional":
+      return bearsValueObject(t.inner);
+    default:
+      return false;
+  }
 }
 
 /** Whether a handler's declared return names the built-in `AuditEntry`. */

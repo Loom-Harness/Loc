@@ -16,6 +16,7 @@
 //
 // `destroy` is deliberately NOT emitted here — see the note on `handlerTargets`.
 
+import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type {
   Aggregate,
@@ -27,15 +28,20 @@ import type {
   Parameter,
   Property,
   Repository,
+  TypeAtom,
+  TypeRef,
 } from "../../../language/generated/ast.js";
 import {
   isAggregate,
+  isCommandHandler,
   isCreate,
   isDestroy,
   isOperation,
+  isPayloadDecl,
+  isQueryHandler,
   isRepository,
 } from "../../../language/generated/ast.js";
-import { hasPermissionQuery } from "../../../language/op-gate-params.js";
+import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties } from "../../api/index.js";
@@ -162,9 +168,41 @@ export function unservedAggregateMessages(ctx: BoundedContext): string[] {
  * entirely — so a `route DELETE ...` is never emitted for a delete verb the
  * backend didn't generate. */
 export function handlerTargets(ctx: BoundedContext): HandlerTarget[] {
+  const errors = errorNames(ctx);
   const out: HandlerTarget[] = [];
-  for (const { agg, repo } of partitionAggregates(ctx).served) out.push(...targetsOf(agg, repo));
+  for (const { agg, repo } of partitionAggregates(ctx).served) {
+    // An operation a handler cannot carry has no handler, and the derived
+    // operation route keeps serving it: one answering a union a handler cannot
+    // answer, and one whose gate reads a repository (only the operation's own
+    // route evaluates that gate).
+    out.push(
+      ...targetsOf(agg, repo).filter(
+        (t) =>
+          !isOverridden(ctx, t) &&
+          !(
+            t.kind === "operation" &&
+            (isUnservedUnion(t.op.returnType, errors) || gatesReadRepository(t.op))
+          ),
+      ),
+    );
+  }
   return out;
+}
+
+/** Whether the context already declares something of the target's handler
+ *  name that is not the handler the scaffold would emit (a `command ShipOrder`
+ *  record, a handler of another shape).  An authored declaration wins its name,
+ *  so the scaffold handler is dropped and a route to it would send a record no
+ *  handler takes; the derived surface keeps serving that slot. */
+function isOverridden(ctx: BoundedContext, t: HandlerTarget): boolean {
+  const taken = (ctx.members ?? []).find(
+    (m) => (m as { name?: string }).name === targetHandlerName(t),
+  );
+  if (!taken) return false;
+  if (!isCommandHandler(taken) && !isQueryHandler(taken)) return true;
+  const only = taken.params.length === 1 ? taken.params[0]! : undefined;
+  const base = only?.type?.base as { target?: { $refText?: string } } | undefined;
+  return base?.target?.$refText !== targetRecordName(t);
 }
 
 /** The served aggregates whose every row a `List<Aggs>` query handler pages
@@ -374,4 +412,46 @@ export function targetPath(t: HandlerTarget): string {
     case "destroy":
       return `${collectionPath(t.agg.name)}/{${ID_PARAM}}`;
   }
+}
+
+/** The names of the `error` records the model declares — the variants that
+ * make an operation's union result an expected failure.  Read by name: a macro
+ * expands before linking, so the result's references are still unresolved. */
+export function errorNames(ctx: BoundedContext): Set<string> {
+  const out = new Set<string>();
+  for (const n of AstUtils.streamAllContents(AstUtils.findRootNode(ctx))) {
+    if (isPayloadDecl(n) && n.kind === "error") out.add(n.name);
+  }
+  return out;
+}
+
+/** Whether a union result names an `error` variant. */
+export function carriesError(result: TypeRef, errors: ReadonlySet<string>): boolean {
+  if (result.alternatives.length === 0) return false;
+  return [result, ...result.alternatives].some((v: TypeRef | TypeAtom) => {
+    const b = v.base as { $type: string; target?: { $refText: string } };
+    return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
+  });
+}
+
+/** Whether a result is a union a handler cannot carry.  A handler's inline
+ *  union result is one success variant plus its expected failures: with no
+ *  `error` variant the union is not a failure, and with several success
+ *  variants the Phoenix backend's `{:ok, value}` cannot tell them apart in the
+ *  handler's `match`. */
+function isUnservedUnion(result: TypeRef | undefined, errors: ReadonlySet<string>): boolean {
+  if (result === undefined || result.alternatives.length === 0) return false;
+  if (!carriesError(result, errors)) return true;
+  const failures = [result, ...result.alternatives].filter((v: TypeRef | TypeAtom) => {
+    const b = v.base as { $type: string; target?: { $refText: string } };
+    return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
+  });
+  return result.alternatives.length + 1 - failures.length > 1;
+}
+
+/** The router slot a method + path occupies: every path parameter collapses to
+ *  one placeholder, because every router matches `/orders/{orderId}` and
+ *  `/orders/{id}` as the same route. */
+export function routeSlotOf(method: string, path: string): string {
+  return `${method.toLowerCase()} ${path.replace(/\{\w+\}/g, "{}")}`;
 }

@@ -1,0 +1,207 @@
+// The `app.onError` of a Hono router that serves domain routes: the one ladder
+// that maps every domain fault to its RFC 7807 answer, logs it at its catalog
+// level and counts it in `domain_faults_total`.  A router serving one
+// aggregate's derived routes and a router serving an api's explicit routes
+// share it, so a fault answers, logs and counts alike wherever it is raised.
+//
+// Arms are gated on what the served aggregates can raise: a model with no
+// `unique` key has no unique-violation arm, one with no versioned aggregate no
+// conflict arm.  The log lines name the aggregate only when the router serves
+// exactly one.
+
+import { hasDomainFloorAnswer } from "../../../generator/_i18n/domain-floor.js";
+import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
+import {
+  PG_FOREIGN_KEY_VIOLATION,
+  PG_UNIQUE_VIOLATION,
+} from "../../../generator/_persistence/pg-sqlstate.js";
+import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
+import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
+import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
+import type { AggregateIR, BoundedContextIR } from "../../../ir/types/loom-ir.js";
+import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import { writesCanTripDanglingReference } from "./dangling-reference.js";
+
+type StructuralStatuses = BoundedContextIR["structuralErrorStatuses"];
+
+/** What a router's ladder answers. */
+export interface ErrorLadderScope {
+  /** The contexts whose routes the router serves: the app-wide status fold and
+   *  the domain-floor answer are read off them. */
+  readonly contexts: readonly BoundedContextIR[];
+  /** The aggregates whose faults the ladder can see. */
+  readonly aggregates: readonly AggregateIR[];
+  /** The aggregate the router is for, named in each fault's log line; absent
+   *  when it serves several. */
+  readonly aggregate?: string;
+  /** The router raises the not-implemented stub's 501 (an extern body). */
+  readonly externBody: boolean;
+}
+
+/** The ladder: `app.onError((err, c) => { … });`, indented two spaces. */
+export function errorLadderLines(scope: ErrorLadderScope): string[] {
+  const { aggregates, contexts } = scope;
+  const structuralMap: StructuralStatuses = contexts[0]?.structuralErrorStatuses;
+  const named = scope.aggregate ? `aggregate: ${JSON.stringify(scope.aggregate)}, ` : "";
+  const hasDangling = writesCanTripDanglingReference(
+    contexts.flatMap((c) => c.aggregates),
+    aggregates,
+  );
+  const hasUniqueKeys = aggregates.some((a) => (a.uniqueKeys?.length ?? 0) > 0);
+  const canConflict = aggregates.some((a) => aggregateCanConflict(a));
+  const floorAnswer = contexts.some(hasDomainFloorAnswer);
+
+  const disallowedStatus = wireStatus("state-gate", structuralMap);
+  const uniquenessStatus = wireStatus("unique-conflict", structuralMap);
+  const concurrencyStatus = wireStatus("version-conflict", structuralMap);
+  const domainStatus = wireStatus("domain-floor", structuralMap);
+  const forbiddenStatus = wireStatus("forbidden", structuralMap);
+  const notFoundStatus = wireStatus("not-found", structuralMap);
+  // RFC 9110 §15.6.2: an `extern` body still on its generated stub answers 501,
+  // a runtime arm outside any declared error contract.
+  const notImplementedStatus = wireStatus("not-implemented");
+  // The statuses `problem()` is called with: the base set, plus each
+  // conditional arm's.  With no override every conflict is 409.
+  const statuses = new Set<number>([
+    forbiddenStatus,
+    notFoundStatus,
+    domainStatus,
+    wireStatus("internal"),
+    disallowedStatus,
+  ]);
+  if (hasUniqueKeys) statuses.add(uniquenessStatus);
+  if (canConflict) statuses.add(concurrencyStatus);
+  if (scope.externBody) statuses.add(notImplementedStatus);
+  const union = [...statuses].sort((a, b) => a - b).join(" | ");
+  const pgCode = (code: string): string =>
+    `err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(code)})`;
+  const internal = wireStatus("internal");
+
+  const lines: string[] = [];
+  lines.push(`  app.onError((err, c) => {`);
+  lines.push(`    const trace_id = c.get("requestId") ?? "";`);
+  lines.push(
+    `    const problem = (status: ${union}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+  );
+  lines.push(`    if (err instanceof ${T.ForbiddenError}) {`);
+  lines.push(
+    `      ${renderHonoLogCall("forbidden", `${named}message: err.message, status: ${forbiddenStatus}`)}`,
+  );
+  lines.push(`      ${T.recordDomainFault}("forbidden");`);
+  // `err.detail`, not `err.message`: the log line keeps the gate's source
+  // text, the body carries the constant `Forbidden`.
+  lines.push(
+    `      return problem(${forbiddenStatus}, ${JSON.stringify(wireTitle("forbidden", structuralMap))}, err.detail, ${JSON.stringify(wireCode("forbidden"))});`,
+  );
+  lines.push(`    }`);
+  lines.push(`    if (err instanceof ${T.DisallowedError}) {`);
+  lines.push(
+    `      ${renderHonoLogCall("disallowed", `${named}message: err.message, status: ${disallowedStatus}`)}`,
+  );
+  lines.push(`      ${T.recordDomainFault}("disallowed");`);
+  lines.push(
+    `      return problem(${disallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, ${JSON.stringify(wireCode("state-gate"))});`,
+  );
+  lines.push(`    }`);
+  lines.push(`    if (err instanceof ${T.DomainError}) {`);
+  lines.push(
+    `      ${renderHonoLogCall("domainError", `${named}message: err.message, status: ${domainStatus}`)}`,
+  );
+  lines.push(`      ${T.recordDomainFault}("domain_error");`);
+  lines.push(
+    `      return ${domainFloorAnswer(floorAnswer, domainStatus, wireTitle("domain-floor", structuralMap), `problem(${domainStatus}, ${JSON.stringify(wireTitle("domain-floor", structuralMap))}, err.message, err.problemCode)`)};`,
+  );
+  lines.push(`    }`);
+  lines.push(`    if (err instanceof ${T.AggregateNotFoundError}) {`);
+  lines.push(`      ${renderHonoLogCall("notFound", `${named}status: ${notFoundStatus}`)}`);
+  lines.push(`      ${T.recordDomainFault}("not_found");`);
+  lines.push(
+    `      return problem(${notFoundStatus}, ${JSON.stringify(wireTitle("not-found", structuralMap))}, err.message, ${JSON.stringify(wireCode("not-found"))});`,
+  );
+  lines.push(`    }`);
+  // A foreign_key_violation reaching the shared handler is a DANGLING
+  // reference: a well-formed id for a row that is not there, refused on
+  // semantic grounds as the domain floor.  The still-referenced DELETE trips
+  // the same SQLSTATE but is answered locally on the destroy route.
+  if (hasDangling) {
+    lines.push(`    if (${pgCode(PG_FOREIGN_KEY_VIOLATION)}) {`);
+    lines.push(
+      `      ${renderHonoLogCall("domainError", `${named}message: ${JSON.stringify(wireFixedDetail("dangling-reference"))}, status: ${domainStatus}`)}`,
+    );
+    lines.push(`      ${T.recordDomainFault}("domain_error");`);
+    lines.push(
+      `      return problem(${domainStatus}, ${JSON.stringify(wireTitle("domain-floor", structuralMap))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
+    );
+    lines.push(`    }`);
+  }
+  // A unique_violation: a declared `unique` key was breached.  The driver
+  // wrapper carries the SQLSTATE and constraint on `err.cause`; read both.
+  if (hasUniqueKeys) {
+    lines.push(`    if (${pgCode(PG_UNIQUE_VIOLATION)}) {`);
+    lines.push(
+      `      ${renderHonoLogCall("disallowed", `${named}message: (err as { constraint?: string }).constraint ?? (err as { cause?: { constraint?: string } }).cause?.constraint ?? "unique_violation", status: ${uniquenessStatus}`)}`,
+    );
+    lines.push(`      ${T.recordDomainFault}("disallowed");`);
+    lines.push(
+      `      return problem(${uniquenessStatus}, ${JSON.stringify(wireTitle("unique-conflict"))}, ${JSON.stringify(wireFixedDetail("unique-conflict"))}, ${JSON.stringify(wireCode("unique-conflict"))});`,
+    );
+    lines.push(`    }`);
+  }
+  // An optimistic-concurrency conflict: the guarded write found the row
+  // changed.  Its own log event keeps a stale write apart from a uniqueness
+  // clash or a state-gate refusal.
+  if (canConflict) {
+    lines.push(`    if (err instanceof ${T.ConcurrencyError}) {`);
+    lines.push(
+      `      ${renderHonoLogCall("conflict", `${named}message: err.message, status: ${concurrencyStatus}`)}`,
+    );
+    lines.push(`      ${T.recordDomainFault}("conflict");`);
+    lines.push(
+      `      return problem(${concurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
+    );
+    lines.push(`    }`);
+  }
+  lines.push(
+    ...savePreconditionArmLines(contexts.map((c) => ({ ...c, aggregates: [...aggregates] }))),
+  );
+  // An unfilled extern body throws the not-implemented stub: the
+  // implementation is absent (501), not a server fault.  The message names the
+  // file to fill in and goes to the log only.
+  if (scope.externBody) {
+    lines.push(`    if (err instanceof NotImplementedError) {`);
+    lines.push(
+      `      ${renderHonoLogCall("internalError", `error: err.message, status: ${notImplementedStatus}`)}`,
+    );
+    lines.push(
+      `      return problem(${notImplementedStatus}, ${JSON.stringify(wireTitle("not-implemented"))}, ${JSON.stringify(wireFixedDetail("not-implemented"))}, ${JSON.stringify(wireCode("not-implemented"))});`,
+    );
+    lines.push(`    }`);
+  }
+  // The inner exception a hand-written body threw reaches the operator through
+  // the log; the wire gets the constant detail every 500 sends.
+  lines.push(`    if (err instanceof ${T.ExternHandlerError}) {`);
+  lines.push(
+    `      ${renderHonoLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
+  );
+  lines.push(
+    `      return problem(${internal}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+  );
+  lines.push(`    }`);
+  // A fault the framework raised itself (a malformed JSON body at 400) is a
+  // client fault, not a server one.
+  lines.push(`    if (err instanceof ${T.HTTPException}) {`);
+  lines.push(`      ${renderHonoLogCall("clientError", "error: err.message, status: err.status")}`);
+  lines.push(
+    `      return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+  );
+  lines.push(`    }`);
+  lines.push(
+    `    ${renderHonoLogCall("internalError", `error: err instanceof Error ? err.message : String(err), status: ${internal}`)}`,
+  );
+  lines.push(
+    `    return problem(${internal}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+  );
+  lines.push(`  });`);
+  return lines;
+}

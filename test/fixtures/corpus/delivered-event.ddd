@@ -1,0 +1,54 @@
+// A durable event reaches its listener after the command's commit: the place
+// command writes one delivery row per listener, the reply goes out, and the
+// relay delivers the row to the fold in its own transaction.  The harness
+// settles after each request, so the read sees what the fold wrote.
+system DeliveredEventSys {
+  subdomain Shop {
+    context Orders {
+      aggregate Order with crudish {
+        customerId: string
+        status: string
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id, customer: customerId }
+        }
+      }
+      repository Orders for Order { }
+      event OrderPlaced { order: Order id, customer: string }
+      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
+      projection Placements keyed by order {
+        order: Order id
+        customer: string
+        placed: int
+        on(e: OrderPlaced) {
+          customer := e.customer
+          placed += 1
+        }
+      }
+    }
+  }
+  api ShopApi from Shop
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a placed order reaches its durable listener once, after the commit" against d {
+    let o = api.orders.create({ customerId: "c-9", status: "Draft" })
+    api.orders.place(o)
+    expect(api.placements.byKey(o.id).customer).toBe("c-9")
+    expect(api.placements.byKey(o.id).placed).toBe(1)
+    expect(api.orders.getById(o).status).toBe("Placed")
+    expect(api.orders.all().items.length).toBe(1)
+    api.orders.update(o, { customerId: "c-10", status: "Placed" })
+    expect(api.placements.byKey(o.id).placed).toBe(1)
+    api.orders.destroy(o)
+    expect(api.orders.getById(o)).toThrow(404)
+  }
+}

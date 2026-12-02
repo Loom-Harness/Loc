@@ -5,16 +5,26 @@
 // queryability / caller-only check is phase ⑦.
 //
 //   read X requires G                  → PolicyReadGateIR   (bare context env)
+//   write X requires G                 → PolicyWriteGateIR  (bare context env)
 //   deny [write] on X                  → PolicyDenyIR
 //   allow [write] <level> on X [when C] → PolicyRead/WriteLevelIR (C in the bare
 //                                         context env: no row is in scope, so a
 //                                         row field fails to resolve and phase ⑦
 //                                         reports it)
-//   allow [write] on X as x where P    → PolicyRowRuleIR    (P in X's scope, `x`
+//   allow [write] <level> on X as x [when C] where P
+//                                      → PolicyRead/WriteLevelIR with `where`
+//                                         (P in X's scope, as a row rule's)
+//   allow [crossTenant] [write] on X as x where P
+//                                      → PolicyRowRuleIR    (P in X's scope, `x`
 //                                         resolved to the filtered row `this`)
 //   allow share on X [when C]          → PolicyShareGateIR  (C in the bare env)
 
-import type { Aggregate, BoundedContext, PolicyReadRule } from "../../language/generated/ast.js";
+import type {
+  Aggregate,
+  BoundedContext,
+  Expression,
+  PolicyReadRule,
+} from "../../language/generated/ast.js";
 import { isAggregate, isPolicyDecl } from "../../language/generated/ast.js";
 import type {
   ExprIR,
@@ -24,6 +34,7 @@ import type {
   PolicyReadLevelIR,
   PolicyRowRuleIR,
   PolicyShareGateIR,
+  PolicyWriteGateIR,
   PolicyWriteLevelIR,
 } from "../types/loom-ir.js";
 import { mapExprChildren } from "../util/walk.js";
@@ -38,6 +49,7 @@ export interface LoweredPolicy {
   policyDenies: PolicyDenyIR[];
   policyReadGates: PolicyReadGateIR[];
   policyShareGates: PolicyShareGateIR[];
+  policyWriteGates: PolicyWriteGateIR[];
 }
 
 export function lowerPolicyRules(ctx: BoundedContext, env: Env): LoweredPolicy {
@@ -48,6 +60,7 @@ export function lowerPolicyRules(ctx: BoundedContext, env: Env): LoweredPolicy {
     policyDenies: [],
     policyReadGates: [],
     policyShareGates: [],
+    policyWriteGates: [],
   };
   for (const m of ctx.members) {
     if (!isPolicyDecl(m)) continue;
@@ -65,6 +78,18 @@ function lowerRule(r: PolicyReadRule, ctx: BoundedContext, env: Env, out: Lowere
         aggregate: r.target,
         gate: lowerExpr(r.gate, env),
         source: `read ${r.target} requires ${cstText(r.gate)}`,
+        origin: originFor(r),
+      });
+    }
+    return;
+  }
+  // `write X requires G` — who may write X; the gate twin of the read gate.
+  if (r.effect === "write") {
+    if (r.gate) {
+      out.policyWriteGates.push({
+        aggregate: r.target,
+        gate: lowerExpr(r.gate, env),
+        source: `write ${r.target} requires ${cstText(r.gate)}`,
         origin: originFor(r),
       });
     }
@@ -94,29 +119,45 @@ function lowerRule(r: PolicyReadRule, ctx: BoundedContext, env: Env, out: Lowere
     return;
   }
   const access = r.verb === "write" ? "write" : "read";
-  if (r.row && r.binding) {
+  const rowPredicate = (row: Expression, binding: string): ExprIR => {
     const agg = ctx.members.find((m): m is Aggregate => isAggregate(m) && m.name === r.target);
     // An unknown target lowers in the bare env; phase ⑦ reports the target.
     const aggEnv = agg ? inAggregate(env, agg) : env;
-    const rowEnv = withLocal(aggEnv, r.binding, "row", {
+    const rowEnv = withLocal(aggEnv, binding, "row", {
       kind: "entity",
       name: r.target,
       declKind: "aggregate",
     });
+    return rowAsThis(lowerExpr(row, rowEnv), binding);
+  };
+  if (r.level === undefined) {
+    if (!r.row || !r.binding) return;
+    const across = r.crossTenant ? "crossTenant " : "";
     out.policyRowRules.push({
       aggregate: r.target,
       access,
+      ...(r.crossTenant ? { crossTenant: true as const } : {}),
       binding: r.binding,
-      where: rowAsThis(lowerExpr(r.row, rowEnv), r.binding),
-      source: `allow ${verb}on ${r.target} as ${r.binding} where ${cstText(r.row)}`,
+      where: rowPredicate(r.row, r.binding),
+      source: `allow ${across}${verb}on ${r.target} as ${r.binding} where ${cstText(r.row)}`,
     });
     return;
   }
-  if (r.level === undefined) return;
   const level: PolicyLevel = r.level;
   const when = r.when ? lowerExpr(r.when, env) : undefined;
-  const source = `allow ${verb}${level} on ${r.target}${r.when ? ` when ${cstText(r.when)}` : ""}`;
-  const rule = { aggregate: r.target, level, ...(when ? { when } : {}), source };
+  const where = r.row && r.binding ? rowPredicate(r.row, r.binding) : undefined;
+  const source =
+    `allow ${verb}${level} on ${r.target}` +
+    (r.binding ? ` as ${r.binding}` : "") +
+    (r.when ? ` when ${cstText(r.when)}` : "") +
+    (r.row ? ` where ${cstText(r.row)}` : "");
+  const rule = {
+    aggregate: r.target,
+    level,
+    ...(when ? { when } : {}),
+    ...(where ? { where } : {}),
+    source,
+  };
   if (access === "write") out.policyWriteLevels.push(rule);
   else out.policyReadLevels.push(rule);
 }

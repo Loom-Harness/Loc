@@ -8,7 +8,8 @@ import type {
   BrokerKind,
   BrokerPublishParams,
 } from "../../../src/emulation/broker-protocol";
-import { brokerTopology, ENVELOPE_ATTR } from "../../../src/util/channels";
+import { DELIVERY_ENVELOPE } from "../../../src/ir/plan/delivery";
+import { brokerTopology } from "../../../src/util/channels";
 
 export interface BrokerAddress {
   transport: BrokerKind;
@@ -83,8 +84,8 @@ export function testPublish(
     source: `${topologyAt(target.address).sourcePrefix}/${context}`,
     time: now.toISOString(),
     datacontenttype: "application/json",
-    [ENVELOPE_ATTR.channel]: target.address,
-    ...(key === null ? {} : { [ENVELOPE_ATTR.partitionKey]: key }),
+    [DELIVERY_ENVELOPE.attr.channel]: target.address,
+    ...(key === null ? {} : { [DELIVERY_ENVELOPE.attr.partitionKey]: key }),
     data,
   };
   return { transport: target.transport, address: target.address, body: JSON.stringify(envelope), key: key ?? id };

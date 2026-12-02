@@ -35,6 +35,7 @@ import {
 } from "../generator/_symbols/plan.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
+import { orgContextDeclared } from "../ir/plan/entry-rules.js";
 import { requiresSignIn } from "../ir/plan/entry-surface.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
@@ -80,7 +81,6 @@ import { commandBodyOptional } from "../ir/util/command-body.js";
 import { declaredRequestFor } from "../ir/util/declared-request.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
-import { orgContextPlan } from "../ir/util/org-context.js";
 import { pagedRunSortDefault } from "../ir/util/paged-run.js";
 import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
@@ -111,6 +111,7 @@ import {
 import { ORG_CONTEXT_HEADER } from "../util/principal.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { routeSegmentFor } from "../util/storage-names.js";
+import { operationRules } from "./openapi-rules.js";
 
 type Schema = Record<string, unknown>;
 
@@ -986,19 +987,11 @@ function namedTypes(ctx: EnrichedBoundedContextIR, doc: Document): void {
 }
 
 /** The security declarations of a deployable that requires sign-in. */
-function withSecurity(
-  doc: Document,
-  sys: SystemIR,
-  d: DeployableIR,
-  contexts: readonly EnrichedBoundedContextIR[],
-): Schema {
+function withSecurity(doc: Document, sys: SystemIR, d: DeployableIR): Schema {
   const components: Schema = {};
   if (!requiresSignIn(d, sys)) return components;
   const oidc = !!sys.auth;
-  const orgContext = orgContextPlan(
-    sys,
-    contexts.map((c) => c.name),
-  ).gate;
+  const orgContext = orgContextDeclared(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
   for (const item of Object.values(doc.paths)) {
     for (const op of Object.values(item)) {
@@ -1034,6 +1027,22 @@ function withSecurity(
   return components;
 }
 
+/** Each operation's `x-rules` (`openapi-rules.ts`), where it has any. */
+function withRules(
+  doc: Document,
+  sys: SystemIR,
+  d: DeployableIR,
+  contexts: readonly EnrichedBoundedContextIR[],
+): void {
+  const rules = operationRules(sys, d, contexts);
+  for (const [path, item] of Object.entries(doc.paths)) {
+    for (const [method, op] of Object.entries(item)) {
+      const r = rules.get(`${method} ${path}`);
+      if (r && Object.keys(r).length > 0) op["x-rules"] = r;
+    }
+  }
+}
+
 /** The reference OpenAPI document of backend deployable `d`, as JSON text. */
 function renderOpenApi(
   sys: SystemIR,
@@ -1063,7 +1072,8 @@ function renderOpenApi(
   if (doc.used.audit) auditSchemas(doc);
   entityResponses(merged, doc);
   namedTypes(merged, doc);
-  const extra = withSecurity(doc, sys, d, contexts);
+  const extra = withSecurity(doc, sys, d);
+  withRules(doc, sys, d, contexts);
   const schemas = Object.fromEntries(
     [...doc.schemas.entries()].sort(([a], [b]) => a.localeCompare(b)),
   );

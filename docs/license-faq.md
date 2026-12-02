@@ -56,7 +56,7 @@ trademarks to brand your own product.
 
 Yes.  Everything Loom generates — including `docker-compose.yml`,
 `db-init/`, generated `Dockerfile`s, CI scaffolding,
-`contracts/wire-spec.json` — is generated output and is licensed to
+`contracts/<deployable>.openapi.json` — is generated output and is licensed to
 you under MIT.
 
 ## 4. What if I pin a generated file via `.loomignore`?

@@ -27,6 +27,7 @@
 // ---------------------------------------------------------------------------
 
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
+import { auditedHandlerWrite } from "../../../ir/plan/handler-audit.js";
 import { type HandlerHatch, type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
@@ -34,6 +35,7 @@ import {
   handlerScope,
   refsRead,
 } from "../../../ir/plan/index.js";
+import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
 import { handlerConcurrency, routeConcurrency } from "../../../ir/plan/route-concurrency.js";
 import {
   resolveRoute as resolveRouteHandler,
@@ -52,6 +54,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { wireTypeInfo } from "../../../ir/types/wire-types.js";
 import { aggregatesNeedConcurrency } from "../../../ir/util/aggregate-flags.js";
 import { type EntryResult, entryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor, routedAbsenceAnswers404 } from "../../../ir/util/handler-contracts.js";
@@ -80,7 +83,16 @@ import { hatchStub } from "../../../util/hatch.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
 import { claimsDerivedSlot } from "../../_api/explicit-route-mount.js";
-import { DOMAIN_NAMES, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { renderPhoenixDomainOperation, renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
+import {
+  camelId,
+  DOMAIN_NAMES,
+  opCreate,
+  opDestroy,
+  opOperation,
+  ELIXIR_RUNTIME as RT,
+} from "../../_symbols/plan.js";
+import type { PipelineStep } from "../../_workflow/stmt-target.js";
 import type { ApiRoute } from "../api-emit.js";
 import { projectionRowModule } from "../dispatch-emit.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
@@ -115,6 +127,7 @@ import {
   pagingElseArm,
 } from "./page-param.js";
 import {
+  renderPatchNullPlug,
   renderRequiredParamsPlug,
   renderStrictParamsPlug,
   requiredWireParams,
@@ -152,6 +165,9 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 interface Destructure {
   key: string;
   var: string;
+  /** The request may leave the key out (a `T?` field): it binds `nil` then, where
+   *  a required key's absence fails the match. */
+  nullable?: boolean;
 }
 
 /** The `command`/`query` RECORD param names of a handler — the params whose
@@ -240,17 +256,19 @@ function handlerDestructure(
   // goldens) spells a multi-word param `commitSha`, not `commit_sha` — a snake key
   // would make every well-formed request a MatchError.  Only the local is
   // snake-cased, as in the workflow emitter.
-  const push = (name: string): void => {
+  const push = (name: string, nullable = false): void => {
     if (seen.has(name)) return;
     seen.add(name);
-    entries.push({ key: name, var: N.binding(name) });
+    entries.push({ key: name, var: N.binding(name), ...(nullable ? { nullable } : {}) });
   };
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
       const used = fieldRefs.get(p.name);
       if (!used) continue;
-      for (const f of rec.fields) if (used.has(f.name)) push(f.name);
+      for (const f of rec.fields) {
+        if (used.has(f.name)) push(f.name, wireTypeInfo(f.type, "request").isNullable);
+      }
     } else if (scalarRefs.has(p.name)) {
       push(p.name);
     }
@@ -444,6 +462,48 @@ function renderHandlerModule(
     ownResult: true,
     saves: h.savesAtExit,
     sys,
+    // The audit rows the writes owe, recorded as the derived routes record them.
+    audit: (st) => {
+      const w = auditedHandlerWrite(st, ctx);
+      // A named operation records its own row in the context function that runs
+      // it (the persisting one, or the in-memory step the save completes).
+      if (!w || w.kind === "operation") return undefined;
+      const subject = N.binding(w.subject);
+      const wire = `${appModule}.Audit.Wire.wire(${subject})`;
+      const operationId = camelId(
+        w.kind === "create"
+          ? opCreate(w.aggregate)
+          : w.kind === "destroy"
+            ? opDestroy(w.aggregate)
+            : opOperation(w.aggregate, w.action),
+      );
+      const record = (beforeExpr: string, afterExpr: string): PipelineStep => ({
+        kind: "let",
+        pattern: "_",
+        expr: `${appModule}.Audit.record(${appModule}.Repo, %{operation_id: ${JSON.stringify(operationId)}, action: ${JSON.stringify(w.action)}, target_type: ${JSON.stringify(w.aggregate)}, target_id: ${subject}.id, before: ${beforeExpr}, after: ${afterExpr}})`,
+      });
+      return w.kind === "create"
+        ? { after: [record("nil", wire)], before: [] }
+        : { after: [], before: [record(wire, "nil")] };
+    },
+    // The log line and the counter a derived route raises for the same
+    // operation, as links of the chain so they run where the operation does.
+    observe: (op) => [
+      {
+        kind: "let",
+        pattern: "_",
+        expr: [
+          renderPhoenixLogCall(op.event, [
+            { name: "aggregate", valueExpr: JSON.stringify(op.aggregate) },
+            ...(op.event === "operationInvoked"
+              ? [{ name: "op", valueExpr: JSON.stringify(op.op) }]
+              : []),
+            { name: "id", valueExpr: `${N.binding(op.subject)}.id` },
+          ]),
+          renderPhoenixDomainOperation(appModule, op.aggregate, op.op),
+        ].join("; "),
+      },
+    ],
   });
   // An expected-failure result (`T or E`) closes the chain with its outcome
   // tuple (`entry-result-emit.ts`); an `error` variant rolls the transaction
@@ -456,7 +516,17 @@ function renderHandlerModule(
         taggedSubjects: opResultNames(h.statements),
       })
     : undefined;
-  const resultExpr = h.returnValue ? renderExpr(h.returnValue, renderCtx) : ":ok";
+  const rendered = h.returnValue ? renderExpr(h.returnValue, renderCtx) : ":ok";
+  // An aggregate the body saved is read back before it is answered: the save
+  // moved its row version, which the bound handle does not carry.
+  const returned = h.returnType;
+  const resultExpr =
+    h.returnValue &&
+    h.savesAtExit.length > 0 &&
+    returned?.kind === "entity" &&
+    returned.declKind === "aggregate"
+      ? `(case ${contextModuleFq}.get_${N.stem(returned.name)}(${rendered}.id) do {:ok, row} -> row end)`
+      : rendered;
   const absentIs404 = routedAbsenceAnswers404(h, ctx);
   const assembled = assembleHandlerBody(lines, resultExpr, absentIs404, outcome);
   // A body with no with-chain, no absence answer and no expected failure only
@@ -542,10 +612,23 @@ function renderHandlerModule(
     hasContextCall ? text.replaceAll(contextModuleFq, "Context") : text;
   const aliasedBody = aliasOf(body);
 
-  const paramDestructure =
-    entries.length > 0
-      ? `    %{${entries.map((d) => `"${d.key}" => ${d.var}`).join(", ")}} = params\n`
-      : "";
+  // A merge-patch field (RS-47) is read off the request map by the operation
+  // call; it is bound here only when the body also reads it elsewhere, since a
+  // key the request left out must not fail the match.
+  const patched = handlerPatchedFields(ctx, h);
+  const bodyCode = body.replace(/"(?:\\.|[^"\\])*"/g, '""');
+  const bound = entries.filter(
+    (d) => !patched.has(d.key) || new RegExp(`\\b${d.var}\\b`).test(bodyCode),
+  );
+  // A key the request may leave out (an optional field, a merge-patch field)
+  // reads as `nil`; every other key must be there.
+  const strict = bound.filter((d) => !d.nullable && !patched.has(d.key));
+  const loose = bound.filter((d) => d.nullable || patched.has(d.key));
+  const paramDestructure = `${
+    strict.length > 0
+      ? `    %{${strict.map((d) => `"${d.key}" => ${d.var}`).join(", ")}} = params\n`
+      : ""
+  }${loose.map((d) => `    ${d.var} = Map.get(params, "${d.key}")\n`).join("")}`;
   const contextAlias = hasContextCall ? `\n  alias ${contextModuleFq}, as: Context` : "";
 
   const head = (fn: string): string =>
@@ -566,11 +649,14 @@ ${paramDestructure}${aliasOf(assembled)}
 ${paramDestructure}${aliasedBody}
   end`;
 
+  // Any call in the module (the joined `run_in_tx` half included) needs the
+  // macro required.
+  const logRequire = bodyDef.includes("Logger.") ? "\n  require Logger" : "";
   return `# Auto-generated.
 defmodule ${moduleName} do
   @moduledoc """
   ${kindLabel} \`${h.name}\` — plain Elixir (application layer).
-  """
+  """${logRequire}
 ${contextAlias}
 
 ${bodyDef}
@@ -973,6 +1059,7 @@ export function emitExplicitRoutesController(
   // the request schema flattens them — minus the route's own `{tokens}`.
   const requiredBodyKeys = new Map<string, string[]>();
   const strictBodyKeys = new Map<string, StrictIngressField[]>();
+  const patchRequiredKeys = new Map<string, string[]>();
   // Set when a routed handler loads through `getById` (its miss carries a
   // detail — see `tagGetByIdMiss`), and when one returns nothing (204).
   let loadsById = false;
@@ -984,11 +1071,17 @@ export function emitExplicitRoutesController(
   // Set when a route reads the client's `If-Match` (the controller then carries
   // the header parser and the 409 arm naming the row).
   let readsIfMatchRoute = false;
+  // A handler routed at several paths gets one action per route (`settle_order`,
+  // `settle_order_2`), so each route documents and answers as its own action.
+  const routedHandlers = new Map<string, number>();
   for (const r of routes) {
     const resolved = resolveRoute(r, byName);
     if (!resolved) continue;
     const { ctx, handler } = resolved;
-    const action = N.stem(handler.name);
+    const base = N.stem(handler.name);
+    const seen = (routedHandlers.get(base) ?? 0) + 1;
+    routedHandlers.set(base, seen);
+    const action = seen === 1 ? base : `${base}_${seen}`;
     const queryParams = routeQueryParams(r, handler, ctx);
     checkedParams.push(...queryParams.map((param) => ({ param, ctx })));
     // paged-run queryHandler: call the aggregate context's synthesized paged FIND
@@ -1109,9 +1202,15 @@ ${pagingElseArm("ProblemDetails", "    ")}
     if (["POST", "PUT", "PATCH"].includes(r.method.toUpperCase())) {
       const routeTokens = new Set([...r.path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!));
       const slots = handler.params.flatMap((p) => requestRecordFor(p.type, ctx)?.fields ?? [p]);
+      // A merge-patch field may be left out, but not nulled when it is required.
+      const patched = handlerPatchedFields(ctx, handler);
       requiredBodyKeys.set(
         action,
-        requiredWireParams(slots.filter((f) => !routeTokens.has(f.name))),
+        requiredWireParams(slots.filter((f) => !routeTokens.has(f.name) && !patched.has(f.name))),
+      );
+      patchRequiredKeys.set(
+        action,
+        requiredWireParams(slots.filter((f) => !routeTokens.has(f.name) && patched.has(f.name))),
       );
       strictBodyKeys.set(
         action,
@@ -1189,7 +1288,7 @@ defmodule ${webModule}.${controller} do
   HTTP entry points for the explicit \`route ... -> <Ctx>.<Handler>\` bindings
   of api \`${api.name}\`.
   """
-${renderRequiredParamsPlug(requiredBodyKeys)}${renderStrictParamsPlug(strictBodyKeys, uses)}
+${renderRequiredParamsPlug(requiredBodyKeys)}${renderPatchNullPlug(patchRequiredKeys)}${renderStrictParamsPlug(strictBodyKeys, uses)}
 ${actions.join("\n\n")}
 
 ${

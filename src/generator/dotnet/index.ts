@@ -98,7 +98,7 @@ function hasExternOperation(ctx: {
 import { apiRoutePrefix } from "../../util/api-base.js";
 import { rewrite } from "../../util/emission-sink.js";
 import { plural, upperFirst } from "../../util/naming.js";
-import type { EmitCtx, LayoutAdapter, StyleAdapter } from "../_adapters/index.js";
+import type { EmitCtx, StyleAdapter } from "../_adapters/index.js";
 import { embedSpaInto } from "../_frontend/embedded-spa.js";
 import { hasDomainFloorMessages } from "../_i18n/domain-floor.js";
 import { finalizeCsUnit } from "../_imports/dotnet.js";
@@ -269,7 +269,6 @@ import {
   collectFindBodyUsings,
   collectRetrievalBodyUsings,
 } from "./find-emit.js";
-import { rewriteNamespacesForLayout } from "./layout-namespaces.js";
 import { emitProjectionDispatch, emitProjectionReads } from "./projection-emit.js";
 import { emitProjectionRowPersistence } from "./projection-state-emit.js";
 import { emitQueryProjections } from "./query-projection-emit.js";
@@ -313,7 +312,7 @@ import { STEPS_HELPER_PATH } from "./workflow-steps-emit.js";
  * contexts under `namespace` (the pascal-cased deployable name).
  *
  * `system` carries the deployable and its system — the user-claim shape, the
- * auth setting, the migrations and the resolved style / layout adapters.
+ * auth setting, the migrations and the resolved style adapter.
  */
 export function generateDotnetForContexts(
   contexts: EnrichedBoundedContextIR[],
@@ -324,7 +323,6 @@ export function generateDotnetForContexts(
     frontendContract?: FrontendContract;
     migrations?: MigrationsIR[];
     styleAdapter?: StyleAdapter;
-    layoutAdapter?: LayoutAdapter;
   },
   options: {
     emitTrace?: boolean;
@@ -368,7 +366,6 @@ function emitProjectFromContexts(
     frontendContract?: FrontendContract;
     migrations?: MigrationsIR[];
     styleAdapter?: StyleAdapter;
-    layoutAdapter?: LayoutAdapter;
   },
   emitTrace = false,
   sourcemap?: SourceMapRecorder,
@@ -491,15 +488,14 @@ function emitProjectFromContexts(
   // adapters keep the existing direct emit-fn calls.
   //
   // The dotnet generator dispatches through the deployable's RESOLVED
-  // style / layout adapters (D-REALIZATION-AXES `application:` /
-  // `directoryLayout:`), threaded in via `system.{style,layout}Adapter`.
-  // The system orchestrator resolves them through
+  // style adapter, threaded in via `system.styleAdapter`.
+  // The system orchestrator resolves it through
   // `platform/resolve-adapters.ts`; the generator never imports
   // `src/platform/` itself, so the backend-packages layering invariant
   // (no `src/generator/* → src/platform/*` edges) holds.  When unresolved,
-  // the call sites fall back to the OWN sibling adapters (`./adapters/cqrs-style.js`,
-  // `./adapters/by-layer-layout.js`) — byte-identical under the size-1
-  // real menus, since the resolved adapter IS that sibling.
+  // the call sites fall back to the OWN sibling adapter (`./adapters/cqrs-style.js`)
+  // — byte-identical under the size-1 real menu, since the resolved adapter IS
+  // that sibling.
   const emitCtx: EmitCtx = {
     deployable: system.deployable,
     contexts,
@@ -507,7 +503,6 @@ function emitProjectFromContexts(
     migrations: system.migrations,
     emitTrace,
     styleAdapter: system.styleAdapter,
-    layoutAdapter: system.layoutAdapter,
   };
   // Maps each event-sourced stream to its OWNING context so the merged
   // AppDbContext, the workflow handlers, and the instance readers all name the
@@ -1286,15 +1281,8 @@ function emitProjectFromContexts(
   // Ambient kernel: root-level enums / value objects are in scope for every
   // context, so every deployable emitted every one of them.  Drop the ones no
   // other file in THIS project names (see `pruneUnreferencedAmbientKernel`).
-  // Runs after the last emitter and before the layout rewrite, so it reads the
-  // complete project at its canonical `Domain/...` paths.
+  // Runs after the last emitter, so it reads the complete project.
   pruneUnreferencedAmbientKernel(out);
-  // Layout-aware namespace rewrite (D-REALIZATION-AXES `directoryLayout:`):
-  // when the layout adapter relocated files under `Features/`, make each
-  // relocated file's C# namespace mirror its folder and fix every
-  // `using` / qualified reference project-wide.  No relocation (the
-  // byLayer default) → guaranteed no-op, so byLayer stays byte-identical.
-  rewriteNamespacesForLayout(out, ns);
 }
 
 // ---------------------------------------------------------------------------
@@ -1309,7 +1297,7 @@ function emitAggregate(
   emitTrace: boolean,
   /** Adapter-dispatch context — the CQRS step routes through the
    *  deployable's resolved style adapter (`cqrsStyleAdapter` by default) and
-   *  its layout adapter's `pathFor`. */
+   *  the byLayer layout's `pathFor`. */
   emitCtx: EmitCtx,
   /** Source-map recorder (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/source-map-debug-kickoff.md) — present
    *  only under `--sourcemap`.  No-op when absent, so output stays
@@ -1325,13 +1313,9 @@ function emitAggregate(
   // Persistence selection (needed as early as the abstract-base branch below —
   // a Dapper TPH base's shared table comes from the migration chain, not an EF config).
   const usingDapperEarly = emitCtx.deployable.persistence === "dapper";
-  // Per-aggregate placement (D-REALIZATION-AXES `directoryLayout:`): route the
-  // aggregate's domain + persistence files through the deployable's RESOLVED
-  // layout adapter (threaded via emitCtx), byLayer when none was resolved.
-  // byLayer keeps the inline paths; byFeature rehomes them under
-  // `Features/<Plural>/` (namespaces follow via `rewriteNamespacesForLayout`,
-  // post-emit).
-  const layout = emitCtx.layoutAdapter ?? byLayerLayoutAdapter;
+  // Per-aggregate placement: route the aggregate's domain + persistence files
+  // through the byLayer layout, the one layout this backend emits.
+  const layout = byLayerLayoutAdapter;
   const place = (
     name: string,
     category: DotnetArtifactCategory,
@@ -1341,14 +1325,14 @@ function emitAggregate(
   ): void => {
     const path = layout.pathFor(
       { name, content, category, aggregateName: agg.name } as DotnetArtifact,
-      emitCtx ?? ({} as EmitCtx),
+      emitCtx,
     );
     out.set(path, content);
     sourcemap?.file(path, finalizeCsUnit(content), origin, construct);
     // Statement-granular sub-regions (source-map) — layered onto
     // the whole-file region just recorded above, anchored by exact-text
     // search against this SAME final content, so they land at the right
-    // absolute lines regardless of what the layout adapter did to the path.
+    // absolute lines.
     if (sourcemap && opFragments) {
       for (const frag of opFragments) {
         sourcemap.fragment(
@@ -1552,8 +1536,7 @@ function emitAggregate(
   // the user supplies the implementing half of each `<Op>Core` hook in a
   // co-located SCAFFOLD-ONCE partial (`<Agg>.Extern.cs`) that regeneration
   // preserves (the `loom:scaffold-once` marker → CLI writer keeps the on-disk
-  // copy).  Routed through `place` so the byFeature layout relocates it +
-  // rewrites its namespace in lockstep with the entity file.
+  // copy).  Routed through `place`, beside the entity file.
   const externHookImpl = renderExternHookImpl(agg, ns);
   if (externHookImpl) {
     place(

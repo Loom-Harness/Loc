@@ -71,7 +71,7 @@
 // ---------------------------------------------------------------------------
 
 import { foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
-import type { SaveEntry } from "../../../ir/plan/index.js";
+import type { ObservedOperation, SaveEntry } from "../../../ir/plan/index.js";
 import {
   bodyIsolation,
   deferredCreates,
@@ -87,6 +87,7 @@ import {
   workflowPostBody,
   workflowRunsInTransaction,
 } from "../../../ir/plan/index.js";
+import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { valueObjectParams } from "../../../ir/plan/value-object-params.js";
 import { STEP_PROBLEM_MEMBER } from "../../../ir/plan/workflow-steps.js";
 import { isScalarVariant } from "../../../ir/stdlib/unions.js";
@@ -454,6 +455,12 @@ export interface LowerBodyOptions {
   deferCreates?: boolean;
   /** How the body's `send` and `step` render; absent on a body that holds none. */
   steps?: ElixirStepRendering;
+  /** Announces a domain operation the body performs (`observedOperation`):
+   *  the steps the log and metric catalogs ask for, chained where the plan
+   *  places them.  Present on a handler body. */
+  observe?: (op: ObservedOperation) => PipelineStep[];
+  /** The audit rows a statement owes, as links of the chain. */
+  audit?: (st: WorkflowStmtIR) => { before: PipelineStep[]; after: PipelineStep[] } | undefined;
   /** Clauses to chain right after statement `index`, given the name its own
    *  clause bound (absent when it binds none). */
   afterStmt?: (index: number, bound: string | undefined) => BodyLine[] | undefined;
@@ -470,7 +477,11 @@ export function lowerStatements(
   const plan = elixirSavePlan(stmts, saves, ctx, sys);
   const chunks = lowerWorkflowPipeline(
     stmts,
-    elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, steps),
+    {
+      ...elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, steps),
+      ...(opts.observe ? { observe: opts.observe } : {}),
+      ...(opts.audit ? { audit: opts.audit } : {}),
+    },
     ownResult ? { trailing } : { trailing, resultSlot: lastBindingSlot(stmts) },
   );
   const lines = chunks.map((steps, i) => {
@@ -1428,13 +1439,16 @@ function opCallSource(
 ): string {
   const argTexts = st.args.map((arg) => renderExpr(arg, renderCtx));
   const op = ctx ? lookupOp(ctx, st.aggName, st.op) : undefined;
+  // A merge patch (RS-47) hands the operation the keys the request carried and
+  // no others: an absent key keeps the stored value.
+  const patch = ctx ? mergePatchArgs(ctx, st) : undefined;
   const argFields = opCallParamFields(argTexts, op, `${st.aggName}.${st.op}`);
   const actor = ctx && opCallThreadsUser(st, ctx) ? ", current_user" : "";
   const fn = inMemory ? applyFnName(st.op, st.aggName) : `${N.stem(st.op)}_${N.stem(st.aggName)}`;
   const staged = inMemory && stagesForSave(st, ctx) ? `, ${stagedName(N.binding(st.target))}` : "";
   return withWriteScopeGuards(
     st,
-    `${contextModule}.${fn}(${N.binding(st.target)}, %{${argFields}}${staged}${actor})`,
+    `${contextModule}.${fn}(${N.binding(st.target)}, ${patch ? `Map.take(params, [${patch.map((a) => JSON.stringify(a.field)).join(", ")}])` : `%{${argFields}}`}${staged}${actor})`,
     renderCtx,
     contextModule,
     ctx,

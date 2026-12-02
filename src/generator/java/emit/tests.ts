@@ -51,7 +51,7 @@ export function renderJavaTestsFile(
   userFields?: TestPrincipalShape,
   /** Package holding another aggregate's root class, resolved through the SAME
    *  layout router this file's own package came from — so the sibling import
-   *  below is correct under `byLayer` and `byFeature` alike. */
+   *  below cannot drift from where that class is written. */
   siblingPkgFor?: (aggregateName: string) => string,
 ): string | null {
   return renderJavaSubjectTests(

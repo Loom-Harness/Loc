@@ -1,3 +1,4 @@
+import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
 import type { AuthIR, AuthValueIR, FieldIR, SystemIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import type { OrgContextPlan } from "../../../ir/util/org-context.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
@@ -7,7 +8,6 @@ import {
 } from "../../../ir/util/tenant-stance.js";
 import { wireCode } from "../../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
-import { OUTBOX_ORIGIN_KEY } from "../../../util/channels.js";
 import { lines } from "../../../util/code-builder.js";
 import { emissionSink } from "../../../util/emission-sink.js";
 import { ORG_CONTEXT_HEADER } from "../../../util/principal.js";
@@ -1687,7 +1687,7 @@ function renderJavaEventOrigin(pkg: string): string {
     ` *  system principal OF THAT TENANT. */`,
     `public record EventOrigin(String tenant, String causedBy) {`,
     `    /** The reserved outbox-payload key the origin rides under. */`,
-    `    public static final String KEY = "${OUTBOX_ORIGIN_KEY}";`,
+    `    public static final String KEY = "${DELIVERY_ENVELOPE.originKey}";`,
     ``,
     `    /** The outbox row payload: the event's data plus the ambient origin. */`,
     `    public static Map<String, Object> capture(Map<String, Object> data) {`,

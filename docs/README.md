@@ -30,6 +30,7 @@ A larger worked model: [`examples/acme.ddd`](../examples/acme.ddd) and its
 | Doc | When to read |
 | --- | --- |
 | [`language-reference/`](language-reference/README.md) | **The complete language reference** — every feature, one chapter at a time, each with the `.ddd` source *and* its real generated output in per-platform tabs. Start here when you want the exhaustive surface. |
+| [`principles.md`](principles.md) | You want the rules that decide how the language grows: when a new part is earned, what is visible source, what is an error. |
 | [`target-language.md`](target-language.md) | You want the language Loom is heading to: every construct, marked as working today, changing, or coming. |
 | [`how-do-i.md`](how-do-i.md) | You know what you need and not what it is called: an index from a need to the construct that does it. |
 | [`boundaries.md`](boundaries.md) | You want to know where Loom stops: what is left to other systems, the deliberate limits of the language, and what is on the way. |
@@ -98,7 +99,7 @@ design record.  You do not need it to use Loom.
 | [`testing.md`](testing.md) | The test-tier placement guide — given a change, which tier proves it and where a new test belongs (fast vitest vs behavioral api/unit/ui vs per-backend build vs conformance vs playground e2e). |
 | [`ci-gating.md`](ci-gating.md) | The CI gating model — the per-PR / draft-gated / post-merge / nightly tiers, the `pr-gate` aggregate check, and the merge-queue runbook.  Read this before assuming a green PR means a green `main`. |
 | [`macro-api.md`](macro-api.md) | You're authoring a macro (stdlib or project-local).  Covers `defineMacro`, parameter types, the factory surface, composability rules. |
-| [`loom-artifacts.md`](loom-artifacts.md) | The derived artifacts in a generated tree (`docs/`, `contracts/`, `debug/`) — wire-spec, mermaid + C4 diagrams, traceability files, verification, snapshots, and the opt-in `sourcemap.json` (`ddd trace`).  What each artefact is and which CLI command produces it. |
+| [`loom-artifacts.md`](loom-artifacts.md) | The derived artifacts in a generated tree (`docs/`, `contracts/`, `debug/`) — the OpenAPI documents, mermaid + C4 diagrams, traceability files, verification, snapshots, and the opt-in `sourcemap.json` (`ddd trace`).  What each artefact is and which CLI command produces it. |
 | [`api-toolkit.md`](api-toolkit.md) | The transport-neutral `src/api/` toolkit (`validate` / `generate` / `outline` / `applyPatches` + nav/refactor) and the `src/diagnostics/contract.ts` wire shapes — one browser-safe core behind the CLI, MCP, LSP, and playground. |
 | [`mcp.md`](mcp.md) | The MCP stdio server (`ddd-mcp`) + the transport-neutral `loom_*` agent-tool catalog — the three-layer tools/api/mcp stack and how to wire it into an MCP host. |
 | [`conformance.md`](conformance.md) | The cross-generator OpenAPI parity harness — the parity dimensions, strict vs report-only mode (the **structural** wire contract). |

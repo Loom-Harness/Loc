@@ -1,7 +1,5 @@
-import { createInputFields } from "../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../ir/plan/cache.js";
 import type {
-  AggregateIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   RepositoryIR,
@@ -18,7 +16,7 @@ import {
   emitDestroyCommandAndHandler,
   emitOperationCommandsAndHandlers,
 } from "./cqrs/commands.js";
-import { emitController } from "./cqrs/controller.js";
+import { createRequestFieldsOf, emitController } from "./cqrs/controller.js";
 import { emitRequestDtos, emitResponseDtos, emitUnionDtos } from "./cqrs/dtos.js";
 import {
   emitCanOpQueriesAndHandlers,
@@ -79,11 +77,7 @@ export function emitCqrs(
   // enforced on the fold (`_FromEvents` AssertInvariants), and the params
   // need not align with the field set.
   const esCreate = agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined;
-  const requiredFields = esCreate
-    ? esCreate.params.map(
-        (p) => ({ name: p.name, type: p.type, optional: false }) as AggregateIR["fields"][number],
-      )
-    : createInputFields(agg);
+  const requiredFields = createRequestFieldsOf(agg);
   const aggHasCreate = emitsRestCreate(agg);
 
   emitResponseDtos(agg, ctx, ns, aggFolder, out);

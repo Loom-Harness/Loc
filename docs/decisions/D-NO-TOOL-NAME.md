@@ -265,7 +265,7 @@ The generator reads nothing back from its own output, and the generated tree has
 | artifact / marker | writer | read back by | could the reader take it from elsewhere? |
 |---|---|---|---|
 | `debug/sourcemap.json` | `generate system --sourcemap` (`src/system/sourcemap.ts`) | `ddd trace`, `ddd breakpoints`, the DAP server, the playground | no — a generation-time record; the generated tree carries no other `.ddd` spans |
-| `contracts/wire-spec.json` | `generate system` (`src/system/wire-spec.ts`) | nothing in the toolchain (`ddd diff` rebuilds it from the models and the `migrations/` chain); external clients | yes — rebuilt from the model |
+| `contracts/<deployable>.openapi.json` | `generate system` (`src/system/openapi.ts`) | nothing in the toolchain (`ddd diff` rebuilds it from the models and the `migrations/` chain); external clients | yes — rebuilt from the model |
 | `docs/traceability.json` | `generate system` | the playground's tests panel | yes — the same builder over the model |
 | `docs/diagrams/*.mmd`, `docs/architecture.c4`, `docs/datasources.md`, `docs/traceability*.md`, `docs/coverage.md`, `docs/gaps.md`, `contracts/asyncapi.yaml` | `generate system` | humans, the playground's views | yes — recomputed from the model |
 | `contracts/messages.<locale>.json` | `generate system`, `ddd i18n extract` | nothing (`ddd i18n` re-extracts in memory); translators | yes — recomputed |

@@ -4,7 +4,7 @@ import type { OriginRef } from "../ir/types/origin.js";
 // ---------------------------------------------------------------------------
 // debug/sourcemap.json — the construct-granular map from generated file
 // regions back to the `.ddd` source (or macro-call, or derivation) that
-// produced them.  Sibling of wire-spec.ts / traceability.ts: a pure
+// produced them.  Sibling of openapi.ts / traceability.ts: a pure
 // derivation over data the recorder already collected, emitted once at
 // the output root.  Opt-in — only rendered when `--sourcemap` is passed
 // (see src/system/index.ts).

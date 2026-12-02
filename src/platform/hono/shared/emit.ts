@@ -4,6 +4,7 @@ import {
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
+import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
 import {
   bodyIsolation,
@@ -16,6 +17,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
+import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import { migratesAtBoot } from "../../../ir/util/databases.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
@@ -28,7 +30,7 @@ import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 // only the framework-neutral helpers (render-expr/stmt, templates,
 // zod-refine) in core.
 
-import type { EmitCtx, LayoutAdapter, StyleAdapter } from "../../../generator/_adapters/index.js";
+import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.js";
 import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
@@ -97,7 +99,6 @@ import {
   buildExternSubclassFile,
   externReexportFile,
 } from "../../../generator/typescript/extern-builder.js";
-import { rewriteRelativeImports } from "../../../generator/typescript/layout-imports.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
   READ_SCOPES_PATH,
@@ -740,8 +741,8 @@ export function versionETag(version: number): string {
 export function parseIfMatch(header: string | undefined, current: number): number {
   if (header === undefined) return current;
   const raw = header.trim();
-  if (raw === "*") return current;
-  const match = /^(?:W\\/)?(?:"(\\d+)"|(\\d+))$/.exec(raw);
+  if (raw === ${JSON.stringify(IF_MATCH_ANY)}) return current;
+  const match = /${IF_MATCH_PATTERN}/.exec(raw);
   if (match === null) {
     throw new HTTPException(${wireStatus("malformed-if-match")}, {
       message: \`${wireSentence("malformed-if-match").prefix}\${header}\`,
@@ -946,7 +947,7 @@ function ownedTimerSources(system: { deployable: DeployableIR; sys: SystemIR }):
  * contexts.  `system` carries the deployable and its system — the user-claim
  * shape and auth setting (an `auth: required` deployable in a system with a
  * `user` block gets the auth/* package + middleware), the migrations and the
- * resolved style / layout adapters.
+ * resolved style adapter.
  */
 export function generateTypeScriptForContexts(
   contexts: EnrichedBoundedContextIR[],
@@ -956,7 +957,6 @@ export function generateTypeScriptForContexts(
     sys: SystemIR;
     migrations?: MigrationsIR[];
     styleAdapter?: StyleAdapter;
-    layoutAdapter?: LayoutAdapter;
   },
   options: { emitTrace?: boolean; sourcemap?: SourceMapRecorder } = {},
 ): Map<string, string> {
@@ -1159,6 +1159,16 @@ export function generateTypeScriptForContexts(
   // gates mikroorm to the supported subset, so the drizzle-only branches below
   // stay byte-identical for the default `drizzle`.
   const usingMikro = system.deployable.persistence === "mikroorm";
+  // The rows each durable event's commit writes (`deliveryRows`), by event —
+  // the outbox capture, the relay and each listener's destination guard read
+  // this one table.  Drizzle only: the mikroorm relay delivers per event.
+  const delivery = new Map(
+    usingMikro
+      ? []
+      : [...chPlan.outboxEvents].map(
+          (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
+        ),
+  );
   const mikroShapeOf = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
@@ -1252,6 +1262,7 @@ export function generateTypeScriptForContexts(
       chPlan.receivesDurable,
       system.sys,
       sentRecords,
+      delivery,
     );
     out.set("http/workflows.ts", workflowsContent);
     if (sourcemap && workflowOpFragments) {
@@ -1268,7 +1279,7 @@ export function generateTypeScriptForContexts(
   if (merged.projections.some(isMaterializedProjection)) {
     out.set(
       "http/projections.ts",
-      buildProjectionsFile(merged, usingMikro, chPlan.receivesDurable, system.sys),
+      buildProjectionsFile(merged, usingMikro, chPlan.receivesDurable, system.sys, delivery),
     );
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
@@ -1387,12 +1398,9 @@ export function generateTypeScriptForContexts(
     if (realtimeFile) out.set("http/realtime.ts", realtimeFile);
   }
 
-  // Adapter dispatch context — present only in system-mode emit so
-  // routes-file emission can route through the layered StyleAdapter +
-  // byLayer LayoutAdapter.  Other per-aggregate emissions (aggregate
-  // module, repository, extern handler, tests) still write inline
-  // paths; future slices can move them under the persistence adapter +
-  // additional layout categories.
+  // Adapter dispatch context — routes-file emission routes through the
+  // layered StyleAdapter, and every per-aggregate file through the byLayer
+  // layout.
   const emitCtx: EmitCtx = {
     deployable: system.deployable,
     contexts,
@@ -1400,28 +1408,17 @@ export function generateTypeScriptForContexts(
     migrations: system.migrations,
     emitTrace,
     styleAdapter: system.styleAdapter,
-    layoutAdapter: system.layoutAdapter,
   };
-  // Per-aggregate placement (D-REALIZATION-AXES `directoryLayout:`): every
-  // per-aggregate file routes through the deployable's RESOLVED layout adapter,
-  // byLayer when none was resolved.  byLayer keeps the inline paths;
-  // byFeature rehomes them under
-  // `features/<agg>/`.  Relocated files are recorded in `moved` (byLayer →
-  // final) so a single post-emit pass can rewrite their relative imports.
-  const layout = emitCtx.layoutAdapter ?? byLayerLayoutAdapter;
-  const moved = new Map<string, string>();
+  // Per-aggregate placement: every per-aggregate file routes through the
+  // byLayer layout, the one layout this backend emits.
   const placeArtifact = (
     artifact: HonoArtifact,
     origin?: OriginRef,
     construct?: string,
     opFragments?: OpFragment[],
   ): void => {
-    const byLayerPath = byLayerLayoutAdapter.pathFor(artifact, emitCtx ?? ({} as EmitCtx));
-    const finalPath = layout.pathFor(artifact, emitCtx ?? ({} as EmitCtx));
-    if (finalPath !== byLayerPath) moved.set(byLayerPath, finalPath);
-    // Finalized under the byLayer path its project-relative imports resolve
-    // against; the layout pass below rewrites them for the final path.
-    out.set(finalPath, finalizeTsModule(artifact.content, { path: byLayerPath }));
+    const finalPath = byLayerLayoutAdapter.pathFor(artifact, emitCtx);
+    out.set(finalPath, finalizeTsModule(artifact.content, { path: finalPath }));
     const content = out.get(finalPath)!;
     sourcemap?.file(finalPath, content, origin, construct);
     // Statement-granular sub-regions (source-map) — layered onto
@@ -1960,19 +1957,13 @@ export function generateTypeScriptForContexts(
   // Pooled domain-side repository PORTS (audit S7) — the `<Agg>RepositoryPort`
   // interfaces the concrete repositories `implements` and the domain services
   // depend on (in place of the concrete class).  A raw `out.set` at a fixed
-  // `domain/` path (like `domain/ids.ts`); its own aggregate imports are fixed
-  // up by the layout post-pass below when byFeature relocates the aggregates.
+  // `domain/` path (like `domain/ids.ts`).
   const portsFile = renderRepositoryPortsFile(portSpecs, merged);
   if (portsFile) out.set(PORT_POOL_PATH, portsFile);
   // The pooled drizzle read-scope helpers (`<agg>Scope`) every repository read and
   // write site, the polymorphic base readers and the projection routes call.
   const readScopesFile = renderReadScopesFile(scopeSpecs);
   if (readScopesFile) out.set(READ_SCOPES_PATH, readScopesFile);
-  // D-REALIZATION-AXES `directoryLayout:` — when the layout relocated any
-  // per-aggregate file (byFeature), fix up every relative import across the
-  // project so the moved modules still resolve.  No-op (byte-identical) for the
-  // byLayer default, where `moved` is empty.
-  rewriteRelativeImports(out, moved);
   // (Node debug wiring, https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/dap-node-debug.md):
   // ONLY under `--sourcemap` — suffix every relative import with its real
   // `.ts`/`.tsx` extension so plain `node --enable-source-maps index.ts`
@@ -2526,8 +2517,18 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // Every dispatcher boot builds folds the projections on the way through, as
   // `createApp`'s default chain does: an event reaching the in-process
   // dispatcher by the relay, a broker consumer or the scheduler folds too.
-  const folding = (inner: string): string =>
-    projectionTeeEmitted ? `${T.projectionTee}(db, ${inner})` : inner;
+  const folding = (inner: string, handle = "db"): string =>
+    projectionTeeEmitted ? `${T.projectionTee}(${handle}, ${inner})` : inner;
+  // The in-process chain over one database handle: the relay builds it over
+  // the transaction each delivery row runs in.
+  const inProcessChain = (handle: string): string =>
+    withInProcess
+      ? hasRealtime
+        ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(${handle})`, handle)})`
+        : folding(`${T.createInProcessDispatcher}(${handle})`, handle)
+      : hasRealtime
+        ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`, handle)})`
+        : folding(`${T.NoopDomainEventDispatcher}`, handle);
   // The in-process dispatcher is constructed once and shared by the outbox
   // relay and/or the timer scheduler (scheduling.md).
   const needsDispatcher = outboxRelay || hasTimers || hasChannels;
@@ -2615,9 +2616,15 @@ ${
 // durable events whose channel is broker-bound publish to the broker
 // (design §5 — outbox-drain → broker publish); the rest re-enter the
 // local chain.
-const stopOutboxRelay = ${T.startOutboxRelay}(db, ${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true }));
+const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
+          usingMikro
+            ? `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`
+            : `(handle) => ${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`
+        });
 `
-      : `const stopOutboxRelay = ${T.startOutboxRelay}(db, inProcessEvents);\n`
+      : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
+          usingMikro ? "inProcessEvents" : `(handle) => ${inProcessChain("handle")}`
+        });\n`
     : ""
 }${
   hasTimers

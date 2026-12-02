@@ -904,6 +904,41 @@ export function renderRequiredParamsPlug(
 `;
 }
 
+/** The controller plug of a merge-patch update (RS-47) that refuses `null` on a
+ *  required member: any key may be left out (the stored value stays), but
+ *  `null` removes a field, which a REQUIRED one cannot lose — answered with the
+ *  422 a missing required key earns, before the action loads anything.  Empty
+ *  when no action has a required member.
+ *
+ *  @param required action name → the required wire keys its patch may not null. */
+export function renderPatchNullPlug(
+  required: ReadonlyMap<string, readonly string[]>,
+  problemDetailsAlias = "ProblemDetails",
+): string {
+  const entries = [...required].filter(([, keys]) => keys.length > 0);
+  if (entries.length === 0) return "";
+  const map = entries.map(([action, keys]) => `${action}: ~w(${keys.join(" ")})`).join(", ");
+  const actions = entries.map(([action]) => `:${action}`).join(", ");
+  return `
+  @patch_required %{${map}}
+  plug :refuse_null_patch_params when action in [${actions}]
+
+  # The update body is a merge patch: a key may be left out (the stored value
+  # stays), but \`null\` removes a field, and a required one cannot go.
+  defp refuse_null_patch_params(conn, _opts) do
+    carried =
+      @patch_required
+      |> Map.fetch!(action_name(conn))
+      |> Enum.filter(&Map.has_key?(conn.params, &1))
+
+    case ${problemDetailsAlias}.missing_params(conn.params, carried) do
+      [] -> conn
+      missing -> halt(${problemDetailsAlias}.missing_params_response(conn, missing))
+    end
+  end
+`;
+}
+
 /** The controller plug that refuses a request value of the wrong JSON type
  *  (D-NUMERIC-INGRESS-STRICT) with the 422 `errors[]` every other backend's
  *  request validator answers — before the action runs, so Ecto's lax cast never

@@ -680,20 +680,25 @@ A `policy {}` context member sets, per tenant-owned aggregate, what the caller
 may read and write. Visibility composes per aggregate and per access (D-SHARING):
 
 ```text
-scope   = (default ∨ row rule₁ ∨ row rule₂ ∨ …) ∧ ¬deny
-default = the level the caller's `when` selects, else `local`
+scope = Base ∧ ((Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ CrossTenantRules)) ∧ ¬Deny
+Reach = the union of the levels whose `when` admits the caller, else `local`
 ```
 
-- **`local`** — the caller's own org, `tenant_id = currentUser.<claim>`: the
-  default for an aggregate no level rule names.
+- **`local`** — the caller's operating org, `tenant_id = organizationContext.org`:
+  the reach of an aggregate no level rule names.
 - **`own`** — the rows of the caller's org the caller created: `local` AND
   `createdBy = currentUser.id`. It needs a creator column — `with auditable`.
-- **`allow <level> on X when <cond>`** replaces the default for the callers
-  `<cond>` admits. `<cond>` is decided per caller before the query: it compares
-  `currentUser` claims with each other, literals or enum values. Callers no
-  `when` admits keep `local`.
-- **`allow [read|write] on X as x where <predicate>`** — a **row rule** — adds
-  the rows its predicate admits. The predicate is compiled into the query.
+- **`allow <level> on X [as x] [when <cond>] [where <predicate>]`** gives the
+  callers `<cond>` admits that level, narrowed to the rows `<predicate>`
+  admits. `<cond>` is decided per caller before the query: it compares
+  `currentUser` claims with each other, literals or enum values. Once an
+  aggregate has level rules, a caller no `when` admits reaches nothing.
+- **`allow [read|write] on X as x where <predicate>`** — a **share** — shows the
+  rows its predicate admits whatever the caller's reach. The predicate is
+  compiled into the query and must go through a share record (below).
+- **`allow crossTenant [read|write] on X as x where <predicate>`** reaches rows
+  outside the floor, through the caller's reach. Each alternative ties the row
+  to the caller's tenancy data.
 - **`deny`** removes access and always wins.
 
 ```ddd
@@ -712,9 +717,11 @@ context Books {
 |---|---|
 | no rule / `allow local on X` | the tenant floor: `X` rows of the caller's own org, read and write. |
 | `allow own on X [when …]` | the callers `when` admits read only the `X` rows they created in their org. |
+| `allow local on X as x when … where …` | the callers `when` admits read the org's `X` rows the predicate admits. |
 | `allow write own on X [when …]` | the same for mutations. |
-| `allow [read] on X as x where …` | the rows the predicate admits are readable too. |
-| `allow write on X as x where …` | the rows the predicate admits are writable too, when they are also readable. |
+| `allow [read] on X as x where …` | a share: the rows the predicate admits are readable too. |
+| `allow write on X as x where …` | a write share: the rows the predicate admits are writable too, when they are also readable. |
+| `allow crossTenant [read\|write] on X as x where …` | rows outside the org that the predicate ties to the caller's tenancy data, for the callers the reach admits. |
 | `deny write on X` | `X` stays readable; every mutation (update, delete, operation) answers the op route's 404. |
 | `deny on X` | no read and no write of `X` at all. |
 
@@ -725,30 +732,54 @@ write rule admits it.
 **Row rules.** `x` binds the candidate row. Relations are predicates: a field
 of the row, an `exists <Aggregate> as s where …` over another aggregate of the
 context (its own read scope applies inside the subquery), or a named policy
-function called on the row or on an `X id`, inlined into the predicate:
+function called on the row or on an `X id`, inlined into the predicate.
+
+**Share records.** A share opens rows of other orgs, so its predicate must
+prove, from the rule itself, that each row it opens was granted by that row's
+own org to this caller. Each alternative holds an `exists S as s where …`
+whose `S` is a share record:
+
+- **tied to the row's org** — `s.tenantId == x.tenantId` is a conjunct, so a
+  grant written in another org (a grantee's own re-share included) opens nothing;
+- **addressed to the caller** — a conjunct compares a column of `s` with
+  `currentUser` or `organizationContext`;
+- **written only by its org** — `S` is `tenantOwned` and no rule widens who may
+  write it.
+
+A rule on `S` itself that names the caller lets a grantee read its grants. When a
+share grants write, every `create` of its record requires write access to the
+shared row, so a read grantee cannot write itself a write share:
 
 ```ddd
 context Catalog {
   aggregate Category with tenantOwned, crudish { name: string }
-  aggregate CategoryShare with tenantOwned, crudish {
+  aggregate CategoryShare with tenantOwned, crudish(updateOnly: true) {
     category: Category id
     grantee: string
     write: bool
+    create(category: Category id, grantee: string, write: bool) {
+      requires exists Category for write as c where c.id == category
+      category := category
+      grantee := grantee
+      write := write
+    }
+    destroy { }
   }
   aggregate Product with tenantOwned, crudish { name: string  category: Category id }
   aggregate Note with tenantOwned, auditable, crudish { body: string }
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
-  policy SharedWithMe(c: Category id): bool =
-    exists CategoryShare as s where s.category == c && GranteeIsMe(s)
+  policy SharedWithMe(p: Product): bool =
+    exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId && GranteeIsMe(s)
 
   policy {
     allow read on CategoryShare as s where GranteeIsMe(s)
-    allow on Category as c where exists CategoryShare as s where s.category == c.id && s.grantee == currentUser.tenantId
-    allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.grantee == currentUser.tenantId && s.write
-    allow on Product as p where SharedWithMe(p.category)   // products follow their category
+    allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
+    allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
+    allow on Product as p where SharedWithMe(p)   // products follow their category
     allow local on Note when currentUser.role == "manager"
     allow own on Note when currentUser.role == "clerk"
+    allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
   }
 }
 ```
@@ -760,13 +791,13 @@ The composite takes the tenant floor's place in the read scope, so
 // db/read-scopes.ts
 export function productScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenantId, requireCurrentUser().tenantId), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)), or(eq(schema.categoryShares.tenantId, requireCurrentUser().tenantId), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)))})`),
+    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenantId, requireCurrentUser().operatingOrg), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenantId, schema.products.tenantId)), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)), or(eq(schema.categoryShares.tenantId, requireCurrentUser().operatingOrg), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)))})`),
   );
 }
 
 export function noteScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : or(or(and((requireCurrentUser().role === "manager" ? sql`true` : sql`false`), eq(schema.notes.tenantId, requireCurrentUser().tenantId)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), and(eq(schema.notes.tenantId, requireCurrentUser().tenantId), eq(schema.notes.createdBy, requireCurrentUser().id)))), and(and((requireCurrentUser().role !== "manager" ? sql`true` : sql`false`), (requireCurrentUser().role !== "clerk" ? sql`true` : sql`false`)), eq(schema.notes.tenantId, requireCurrentUser().tenantId))),
+    drops(use, "tenantOwned") ? undefined : or(or(and((requireCurrentUser().role === "manager" ? sql`true` : sql`false`), eq(schema.notes.tenantId, requireCurrentUser().operatingOrg)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), and(eq(schema.notes.tenantId, requireCurrentUser().operatingOrg), eq(schema.notes.createdBy, requireCurrentUser().id)))), and((requireCurrentUser().role === "reviewer" ? sql`true` : sql`false`), and(eq(schema.notes.tenantId, requireCurrentUser().operatingOrg), ne(schema.notes.body, "draft")))),
   );
 }
 ```
@@ -801,15 +832,19 @@ row lies outside the caller's write scope: the op route's 404, and the
 transaction rolls back.
 
 **Reach beyond the own org is an explicit act**, never a consequence of where
-an org sits in the registry tree: a share or a row rule (D-SHARING). The
-ladder's levels are `local` and `own`.
+an org sits in the registry tree: a share or a `crossTenant` rule (D-SHARING).
+The ladder's levels are `local` and `own`.
 
 **Validation (fail closed).** The target must be a tenant-owned aggregate in
 the same context (`loom.policy-unknown-aggregate`,
 `loom.policy-target-not-tenant-owned`) outside an inheritance hierarchy
 (`loom.policy-scope-inheritance-unsupported`); one level rule per aggregate and
 `when` condition (`loom.policy-duplicate-target`). A row predicate must be
-queryable and read the row (`loom.policy-row-not-queryable`); a `when` reads the
+queryable and read the row (`loom.policy-row-not-queryable`); a share goes
+through a share record and a `crossTenant` rule ties each alternative to the
+caller's tenancy data (`loom.policy-cross-tenant-unanchored`); a write share's
+record requires write on the shared row to be created
+(`loom.share-create-ungated`); a `when` reads the
 caller only (`loom.policy-when-not-caller-only`); `own` needs a `createdBy`
 column (`loom.policy-own-no-creator`); read scopes that reach each other
 through `exists` are refused (`loom.policy-row-cycle`); and a policy function
