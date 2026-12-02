@@ -56,7 +56,7 @@ export function renderHatchWrapper(
     switch (step.kind) {
       case "gates": {
         if (step.gates.length === 0) break;
-        const target = honoWorkflowStmtTarget(ctx, new Map(env.paramExprs));
+        const target = honoWorkflowStmtTarget(ctx, "request", new Map(env.paramExprs));
         out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());
         break;
       }

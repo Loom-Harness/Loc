@@ -1,0 +1,76 @@
+{
+  "title": "lifecycle authorization gate through scaffolded handlers — a `create` / `destroy` handler runs the canonical lifecycle action's `requires` as the derived route does, while a workflow's in-process create does not",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the twin of `lifecycle-guard` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; the frozen backends do not render a handler's lifecycle gates",
+  "authzLadder": {
+    "//": [
+      "The denial half of the fixture's `test e2e`: each guarded lifecycle action, reached through its scaffolded handler (`POST /shipments` runs `let o = Shipment.create(…)`, `DELETE /…/{id}` runs `Repo.remove(o)`).  Neither handler body carries a `requires` of its own, so a handler that owes no lifecycle gate answers 201/204 to the unauthorized caller.",
+      "`unauthorized` carries `permissions: [\"ops.none\"]`: a claim that is PRESENT and grants nothing, so the 403 comes from the predicate rather than from an absent claim.",
+      "The INVALID-body arm: the wire rung precedes the gate, so both principals answer 422."
+    ],
+    "seed": {
+      "path": "/api/crates",
+      "body": {
+        "label": "authz ladder probe"
+      }
+    },
+    "gated": [
+      {
+        "label": "guarded create handler (principal-only, no row yet)",
+        "method": "POST",
+        "path": "/api/shipments",
+        "body": {
+          "reference": "authz ladder probe"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "guarded destroy handler (principal-only, audited row)",
+        "method": "DELETE",
+        "path": "/api/crates/{id}"
+      },
+      {
+        "label": "guarded create handler, INVALID body — the wire rung precedes the gate",
+        "method": "POST",
+        "path": "/api/shipments",
+        "body": {
+          "reference": "AB"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 422,
+          "authorized": 422
+        }
+      },
+      {
+        "label": "guarded destroy handler (principal AND row, its own seeded shipment)",
+        "seed": {
+          "path": "/api/shipments",
+          "body": {
+            "reference": "ladder destroy"
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/shipments/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 204
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

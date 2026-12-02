@@ -374,7 +374,7 @@ function emitPagedRunHandler(
   out.push(
     ...renderWorkflowStmtChunks(
       gates,
-      honoWorkflowStmtTarget(ctx, paramExprs, "this"),
+      honoWorkflowStmtTarget(ctx, "request", paramExprs, "this"),
       "    ",
     ).flat(),
   );
@@ -843,7 +843,9 @@ function emitRouteHandler(
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const chunks = renderWorkflowStmtChunks(
     h.statements,
-    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined, writeScope)),
+    announcer.wrap(
+      honoWorkflowStmtTarget(ctx, "request", paramExprs, "this", undefined, writeScope),
+    ),
     "    ",
   );
   chunks.forEach((chunk, i) => {
@@ -1118,7 +1120,7 @@ function entryHandlerBody(
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const body = renderWorkflowStmtChunks(
     h.statements,
-    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined)),
+    announcer.wrap(honoWorkflowStmtTarget(ctx, "request", paramExprs, "this", undefined)),
     "        ",
   ).flatMap((chunk, i) =>
     cc && i === cc.loadIndex
