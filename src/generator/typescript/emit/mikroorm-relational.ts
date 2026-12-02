@@ -38,7 +38,12 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
-import { admittedTargets, mikroRefAdmissionLines, refAdmissionHelper } from "../ref-admission.js";
+import {
+  admittedTargets,
+  type ForeignProbe,
+  mikroRefAdmissionLines,
+  refAdmissionHelper,
+} from "../ref-admission.js";
 import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
 import { hydrateEntityExpr } from "../repository-find-hydrate.js";
@@ -635,6 +640,8 @@ export function renderMikroRepository(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
+  /** The references into other contexts the save checks. */
+  foreign: readonly ForeignProbe[] = [],
 ): string {
   // TPH (aggregate-inheritance.md, sharedTable): a concrete subtype is a
   // subclass schema of the base's single-table-inheritance root, so `row` is
@@ -1033,7 +1040,7 @@ export function renderMikroRepository(
     versioned && savedVersionDecl("    "),
     ...mikroSaveTxLines([
       // Reference admission first, so a refused reference writes nothing.
-      ...mikroRefAdmissionLines(agg, ctx),
+      ...mikroRefAdmissionLines(agg, ctx, foreign),
       ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : [upsertCall]),
       ...(hasAssocs ? assocSaveLines(agg, "em", "    ") : []),
       ...(hasContains ? containSaveLines(agg, ctx, "em", "    ") : []),
@@ -1115,7 +1122,7 @@ export function renderMikroRepository(
         ...new Set([
           row,
           ...(versioned ? [tableRow] : []),
-          ...admittedTargets(agg, ctx).map((t) => rowClassOf(t.name)),
+          ...admittedTargets(agg, ctx, foreign).map((t) => rowClassOf(t.name)),
         ]),
         ...(agg.associations ?? []).map(joinRowClassOf),
         ...(agg.parts ?? []).map((p) => partRowClassOf(p.name)),
@@ -1136,7 +1143,7 @@ export function renderMikroRepository(
       `import { requestLog } from "../../obs/als";`,
       "",
       // The refusal a reference-admission probe miss throws (ref-admission.ts).
-      ...refAdmissionHelper(agg, ctx),
+      ...refAdmissionHelper(agg, ctx, foreign),
       body,
       "",
     ) + "\n"

@@ -1,0 +1,56 @@
+{
+  "//": "node only: the hand-written implementation lives under hatches/extern-handlers-impl/node/; the other backends keep the stub's 501 contract in extern-handlers.",
+  "title": "extern commandHandler / queryHandler \u2014 a filled-in hand-written body, booted",
+  "backends": [
+    "node"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "The hand-written implementation ships for node only (hatches/extern-handlers-impl/node/); a frozen backend boots the scaffold stub, which answers 501 problem.not-implemented.",
+        "issue": "#6842",
+        "expect": "fail",
+        "tests": {
+          "a hand-written extern handler commits its writes": "GET [^ ]*/api/quotes/SKU-1 \u2192 501"
+        },
+        "reason": "frozen target: the corpus ships no hand-written implementation for it, so the stub's 501 contract (extern-handlers) is what it serves"
+      },
+      "dapper": {
+        "//": "The hand-written implementation ships for node only (hatches/extern-handlers-impl/node/); a frozen backend boots the scaffold stub, which answers 501 problem.not-implemented.",
+        "issue": "#6842",
+        "expect": "fail",
+        "tests": {
+          "a hand-written extern handler commits its writes": "GET [^ ]*/api/quotes/SKU-1 \u2192 501"
+        },
+        "reason": "frozen target: the corpus ships no hand-written implementation for it, so the stub's 501 contract (extern-handlers) is what it serves"
+      },
+      "java": {
+        "//": "The hand-written implementation ships for node only (hatches/extern-handlers-impl/node/); a frozen backend boots the scaffold stub, which answers 501 problem.not-implemented.",
+        "issue": "#6842",
+        "expect": "fail",
+        "tests": {
+          "a hand-written extern handler commits its writes": "GET [^ ]*/api/quotes/SKU-1 \u2192 501"
+        },
+        "reason": "frozen target: the corpus ships no hand-written implementation for it, so the stub's 501 contract (extern-handlers) is what it serves"
+      },
+      "python": {
+        "//": "The hand-written implementation ships for node only (hatches/extern-handlers-impl/node/); a frozen backend boots the scaffold stub, which answers 501 problem.not-implemented.",
+        "issue": "#6842",
+        "expect": "fail",
+        "tests": {
+          "a hand-written extern handler commits its writes": "GET [^ ]*/api/quotes/SKU-1 \u2192 501"
+        },
+        "reason": "frozen target: the corpus ships no hand-written implementation for it, so the stub's 501 contract (extern-handlers) is what it serves"
+      },
+      "elixir": {
+        "//": "The hand-written implementation ships for node only (hatches/extern-handlers-impl/node/); a frozen backend boots the scaffold stub, which answers 501 problem.not-implemented.",
+        "issue": "#6842",
+        "expect": "fail",
+        "tests": {
+          "a hand-written extern handler commits its writes": "GET [^ ]*/api/quotes/SKU-1 \u2192 501"
+        },
+        "reason": "frozen target: the corpus ships no hand-written implementation for it, so the stub's 501 contract (extern-handlers) is what it serves"
+      }
+    }
+  }
+}

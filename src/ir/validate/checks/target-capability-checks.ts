@@ -16,6 +16,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
+import { factsFor } from "../../../platform/metadata.js";
 import {
   ADAPTER_REFUSALS,
   BACKEND_CONSTRUCTS,
@@ -35,9 +36,10 @@ import {
 import { maskLaunderingEvents } from "../../enrich/mask-taint.js";
 import { isTenantScopedStream } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
-import { admittedReferences } from "../../plan/ref-scope.js";
+import { admittedReferences, foreignReferences } from "../../plan/ref-scope.js";
 import { savePreconditionsOf } from "../../plan/save-preconditions.js";
 import {
+  type AggregateIR,
   type BoundedContextIR,
   type DeployableIR,
   type EnrichedAggregateIR,
@@ -224,21 +226,36 @@ const storageTypeUses =
         : undefined,
     );
 
-/** The aggregates of `ctx` that persist an `X id` to a `tenantOwned` target —
- *  on a relational save (`nonRelational` false) or an event-sourced / document
- *  / embedded one (true). */
-function tenantOwnedReferenceUses(ctx: BoundedContextIR, nonRelational: boolean): ConstructUse[] {
+/** The aggregates of `ctx` that persist an `X id` a save probes — to a
+ *  `tenantOwned` target of the context, or, on a live backend, to a target of
+ *  another context the deployable reaches (`foreignReferences`) — on a
+ *  relational save (`nonRelational` false) or an event-sourced / document /
+ *  embedded one (true). */
+function tenantOwnedReferenceUses(
+  ctx: BoundedContextIR,
+  nonRelational: boolean,
+  sys?: SystemIR,
+  d?: DeployableIR,
+): ConstructUse[] {
+  const contexts = sys?.subdomains.flatMap((sd) => sd.contexts) ?? [];
+  const foreign = (agg: AggregateIR) =>
+    sys && d && factsFor(d.platform)?.frozen === false
+      ? foreignReferences(agg, ctx, contexts, { sys, dep: d }).filter((r) => r.reach === "checked")
+      : [];
+  const probed = (agg: AggregateIR) => [
+    ...admittedReferences(agg, ctx.aggregates),
+    ...foreign(agg),
+  ];
   return ctx.aggregates
-    .filter((agg) => !agg.isAbstract && admittedReferences(agg, ctx.aggregates).length > 0)
+    .filter((agg) => !agg.isAbstract && probed(agg).length > 0)
     .filter(
       (agg) =>
         (aggregateIsEventSourced(agg) || (agg.savingShape ?? "relational") !== "relational") ===
         nonRelational,
     )
     .map((agg) => ({
-      what: `aggregate '${agg.name}' references the tenantOwned ${admittedReferences(
+      what: `aggregate '${agg.name}' references the ${foreign(agg).length > 0 ? "checked" : "tenantOwned"} ${probed(
         agg,
-        ctx.aggregates,
       )
         .map((r) => `'${r.target}' ('${r.field}')`)
         .join(", ")}`,
@@ -410,7 +427,8 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
         : undefined;
     }),
   "reference:tenant-owned@state": (ctx) => tenantOwnedReferenceUses(ctx, false),
-  "reference:tenant-owned@non-relational": (ctx) => tenantOwnedReferenceUses(ctx, true),
+  "reference:tenant-owned@non-relational": (ctx, sys, d) =>
+    tenantOwnedReferenceUses(ctx, true, sys, d),
   "timer:broker-channel@deployable": (ctx, sys) => {
     const carried = brokerCarriedEvents(sys);
     return sys.timerSources

@@ -42,6 +42,8 @@ export function nestedSaveScopes(st: WorkflowStmtIR): SaveScope[] {
         ...st.arms.map((a) => ({ kind: "branch" as const, body: a.body, saves: a.savesInArm })),
         { kind: "branch", body: st.elseBody ?? [], saves: st.savesInElse },
       ];
+    case "as-tenant":
+      return [{ kind: "branch", body: st.body, saves: st.savesInScope }];
     case "precondition":
     case "requires":
     case "emit":

@@ -768,8 +768,12 @@ Data visibility is flat: a `tenantOwned` row is visible to its own org only (`te
 An `X id` a row stores from a request resolves in the target's scope: an id of
 another tenant's `tenantOwned` row is refused exactly like an id of no row
 (422 — the backend's answer to a dangling reference); `crossTenant` and registry targets are
-checked by the foreign key alone; a `tenantOwned` target in another context
-cannot be checked: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault` and a warning under `opt`.  See
+checked by the foreign key alone.  An id of another context's aggregate is
+checked through the producer's by-id read as the caller (its read gate, then
+its scope) when the deployable hosts the producer on the writer's storage; one
+it cannot reach is `loom.tenancy-ref-unresolvable` — an error under
+`enforcement: denyByDefault`, and a warning under `opt` for a tenant-scoped
+target.  See
 [`../tenancy.md` → "Reference admission"](../tenancy.md#reference-admission).
 
 ### `organizationContext` — the operating scope

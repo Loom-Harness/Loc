@@ -26,6 +26,7 @@ import {
 } from "../../../util/post-freeze-constructs.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
+import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
@@ -42,6 +43,43 @@ export interface PostFreezeRow {
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "stmt:asTenant@workflow": {
+    label: "`as tenant` blocks",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      const bodies = [
+        ...(ctx.workflows ?? []).flatMap((wf) => [
+          ...wf.creates.map((c) => ({
+            what: `workflow '${wf.name}'`,
+            source: `${ctx.name}/${wf.name}`,
+            origin: wf.origin,
+            s: c.statements,
+          })),
+          ...(wf.subscriptions ?? []).map((on) => ({
+            what: `workflow '${wf.name}'`,
+            source: `${ctx.name}/${wf.name}`,
+            origin: wf.origin,
+            s: on.statements,
+          })),
+        ]),
+        ...(ctx.commandHandlers ?? []).map((h) => ({
+          what: `commandHandler '${h.name}'`,
+          source: `${ctx.name}/${h.name}`,
+          origin: undefined,
+          s: h.statements,
+        })),
+      ];
+      for (const b of bodies) {
+        for (const top of b.s) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "as-tenant")
+              uses.push({ what: b.what, source: b.source, origin: b.origin });
+          });
+        }
+      }
+      return uses;
+    },
+  },
   "read:producerPolicy@projection": {
     label: "another context's read gate or a joined aggregate's masks",
     backend: (ctx, sys, d) => {

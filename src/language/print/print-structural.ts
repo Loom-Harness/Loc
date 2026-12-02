@@ -859,7 +859,8 @@ function printEntityPart(node: EntityPart): string {
 }
 
 function printEventDecl(node: EventDecl): string {
-  return commaBlock(`event ${node.name}`, () => node.fields.map(printProperty));
+  const across = node.crossTenant ? " crossTenant" : "";
+  return commaBlock(`event ${node.name}${across}`, () => node.fields.map(printProperty));
 }
 
 /** Payload family (`command`/`query`/`response`/`error` <Name> { … }) —

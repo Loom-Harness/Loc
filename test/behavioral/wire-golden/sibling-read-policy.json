@@ -42,9 +42,17 @@
       "seq": 4,
       "method": "POST",
       "path": "/api/orders",
-      "status": 201,
+      "status": 422,
       "body": {
-        "id": "<volatile:key>"
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/orders",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
       }
     },
     {
@@ -121,13 +129,6 @@
           {
             "customer": "<uuid>",
             "id": "<volatile:key>",
-            "item": "desk",
-            "rowVersion": 1,
-            "vault": null
-          },
-          {
-            "customer": "<uuid>",
-            "id": "<volatile:key>",
             "item": "lamp",
             "rowVersion": 1,
             "vault": "<uuid>"
@@ -135,7 +136,7 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 2,
+        "total": 1,
         "totalPages": 1
       }
     },
@@ -151,13 +152,6 @@
           "emailLength": 13,
           "item": "lamp",
           "vaultCode": "V-1"
-        },
-        {
-          "customerEmail": null,
-          "customerName": null,
-          "emailLength": null,
-          "item": "desk",
-          "vaultCode": null
         }
       ]
     },
@@ -207,13 +201,6 @@
           "customerName": "Ada",
           "emailLength": null,
           "item": "lamp",
-          "vaultCode": null
-        },
-        {
-          "customerEmail": null,
-          "customerName": null,
-          "emailLength": null,
-          "item": "desk",
           "vaultCode": null
         }
       ]
