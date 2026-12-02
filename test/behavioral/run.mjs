@@ -180,6 +180,14 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
     ? `\n    if (booted) { const __until = Date.now() + 15000; for (;;) { const __r = await pglite.query(${J(`SELECT count(*)::int AS n FROM "${outboxDrain.table}" WHERE ${outboxDrain.predicate}`)}); if (__r.rows[0].n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 100)); } }`
     : "";
   const appStop = channelBoot ? `${drain}\n    await booted?.stop();` : "";
+  // The HTTP reply does not wait for listeners; the test language's \`settle\`
+  // is what waits for them.  Until it parses, a deployable whose boot starts
+  // the delivery relay settles after every request: the harness waits
+  // (bounded) until no deliverable row is left, so the next statement reads
+  // what the listeners wrote.
+  const settle = outboxDrain?.settle
+    ? `\n    { const __until = Date.now() + 15000; for (;;) { const __r = await pglite.query(${J(`SELECT count(*)::int AS n FROM "${outboxDrain.table}" WHERE ${outboxDrain.predicate}`)}); if (__r.rows[0].n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 20)); } }`
+    : "";
   return `
 ${recorderPreamble()}
 ${MIGRATOR_IMPORT}
@@ -224,7 +232,8 @@ export async function run() {
     const r = await app.fetch(new Request(req.url, { method: req.method, headers: req.headers, body: req.body ?? undefined }));
     const headers = {};
     r.headers.forEach((v, k) => { headers[k] = v; });
-    return { ok: true, response: { status: r.status, statusText: r.statusText, headers, body: await r.text() }, durationMs: 0 };
+    const body = await r.text();${settle}
+    return { ok: true, response: { status: r.status, statusText: r.statusText, headers, body }, durationMs: 0 };
   });
 
   if (E2E_FILE) {
@@ -406,15 +415,18 @@ async function runCase(c) {
     // Channel-bound deployables boot through the generated `bootApp` (see
     // entrySource): the transports exist only there.
     const channelsPath = join(deplDir, "http", "channels.ts");
+    const bootPath = join(deplDir, "boot.ts");
+    const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\(db, \(handle\)/.test(readFileSync(bootPath, "utf8"));
     const channelBoot =
-      existsSync(channelsPath) &&
-      /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&
-      existsSync(join(deplDir, "boot.ts"));
+      (existsSync(channelsPath) &&
+        /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&
+        existsSync(bootPath)) ||
+      relayBoot;
     // The outbox a channel-bound deployable's relay drains: its table as the
     // generated schema names it, its pending rows as every backend selects them.
     const schemaSrc = channelBoot ? readFileSync(join(deplDir, "db", "schema.ts"), "utf8") : "";
     const outboxTable = /pgTable\("([^"]*outbox[^"]*)"/.exec(schemaSrc)?.[1];
-    const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE } : null;
+    const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot } : null;
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, "bundle.mjs");
     writeFileSync(entry, entrySource({
