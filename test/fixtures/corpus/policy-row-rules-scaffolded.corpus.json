@@ -177,7 +177,7 @@
     "xfail": {
       "java": {
         "//": "A frozen backend's scaffolded `Get<Agg>ById` loads through the write scope, so every row the caller may read but not write answers 404; the reviewer's note it leaves behind then counts in the last test.",
-        "issue": "#6940-FROZEN",
+        "issue": "#6977",
         "expect": "fail",
         "tests": {
           "row rules open shared categories and their products to the grantee org": "→ 404",
@@ -189,7 +189,7 @@
       },
       "elixir": {
         "//": "The frozen scaffolded create handlers pass a `current_user` their `run/1` does not bind, so the generated project fails `mix compile --warnings-as-errors`.",
-        "issue": "#6940-FROZEN",
+        "issue": "#6967",
         "expect": "error",
         "match": "undefined variable \"current_user\"",
         "reason": "frozen target: a scaffolded create handler under tenancy does not compile on elixir"
