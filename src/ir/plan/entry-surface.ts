@@ -507,16 +507,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (!resolved) continue;
       const ctx = resolved.context;
       const handler = resolved.routed.handler;
+      const gates = bodyGates(handler.statements, ctx, "request", resolved.routed.kind);
       http(
         "explicitRoute",
         route.method.toLowerCase() as HttpMethod,
         `${API_BASE_PATH}${route.path}`,
         {
           tenancy: callerTenant,
-          gates: bodyGates(handler.statements, ctx, "request"),
+          gates,
           owner: { context: ctx.name, api: api.name, handler: handler.name },
           rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
-          checks: bodyLadder(bodyGates(handler.statements, ctx, "request")),
+          checks: bodyLadder(gates),
           maskPoints: responsePoints(handler.returnType, ctx, contexts),
         },
       );

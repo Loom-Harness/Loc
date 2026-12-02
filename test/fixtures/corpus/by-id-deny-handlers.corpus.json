@@ -1,0 +1,221 @@
+{
+  "title": "denyByDefault — an ungated by-id read is refused through a query handler as through the derived `GET /<aggs>/{id}`, while a read policy the caller holds opens it and a command handler's load stays the write route's",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends do not render a query handler's default-deny read gate",
+  "authzLadder": {
+    "//": [
+      "Every surface here is gated on `currentUser.role == \"agent\"`; the `visitor` principal is authenticated but not the agent, so its arm is the refusal.",
+      "The ungated by-id read of `Secret` — derived (`GET /api/secrets/{id}`), its list, and through the query handler (`GET /api/store/secrets/{id}`) — refuses BOTH principals: `denyByDefault` denies every caller, so the authorized arm is 403 too.  A handler that owes no deny answers the agent 200 there.",
+      "The controls answer the agent: `Note`'s read policy opens its by-id reads, and the command handler's by-id load is the write route's, not a read."
+    ],
+    "seed": {
+      "path": "/api/secrets",
+      "body": {
+        "body": "authz ladder probe"
+      }
+    },
+    "gated": [
+      {
+        "label": "create Secret",
+        "method": "POST",
+        "path": "/api/secrets",
+        "body": {
+          "body": "ladder create"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "derived by-id read of the ungated Secret — denied for every caller",
+        "method": "GET",
+        "path": "/api/secrets/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "derived list read of the ungated Secret — denied for every caller",
+        "method": "GET",
+        "path": "/api/secrets",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "query handler by-id read of the ungated Secret — denied for every caller, as the derived route",
+        "method": "GET",
+        "path": "/api/store/secrets/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "query handler by-id read of the ungated Secret, missing id — denied before the load",
+        "method": "GET",
+        "path": "/api/store/secrets/00000000-0000-4000-8000-0000000000d2",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "derived operation on Secret",
+        "method": "POST",
+        "path": "/api/secrets/{id}/reword",
+        "body": {
+          "body": "ladder reword"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "command handler loading the ungated Secret — the write route's load, not denied",
+        "method": "POST",
+        "path": "/api/store/secrets/{id}/reword",
+        "body": {
+          "wording": "ladder reword"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "create Note",
+        "method": "POST",
+        "path": "/api/notes",
+        "body": {
+          "text": "ladder create"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "derived by-id read of Note, under its read policy",
+        "seed": {
+          "path": "/api/notes",
+          "body": {
+            "text": "authz ladder note"
+          }
+        },
+        "method": "GET",
+        "path": "/api/notes/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "derived list read of Note, under its read policy",
+        "method": "GET",
+        "path": "/api/notes",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "query handler by-id read of Note, under its read policy",
+        "seed": {
+          "path": "/api/notes",
+          "body": {
+            "text": "authz ladder note"
+          }
+        },
+        "method": "GET",
+        "path": "/api/store/notes/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 200
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend's query handler renders no default-deny read gate: the ungated by-id read through the handler answers the agent 200 (404 for a missing id) where the derived route answers 403.",
+        "issue": "#FROZEN6890",
+        "expect": "fail",
+        "tests": {
+          "an ungated by-id read is refused through a query handler as through the derived route": "expected the call to reject, but it resolved",
+          "query handler by-id read of the ungated Secret — denied for every caller, as the derived route — authorized": "expected 403, got 200",
+          "query handler by-id read of the ungated Secret, missing id — denied before the load — authorized": "expected 403, got 404"
+        },
+        "reason": "frozen target: a query handler's default-deny read gate is rendered on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend's query handler renders no default-deny read gate: the ungated by-id read through the handler answers the agent 200 (404 for a missing id) where the derived route answers 403.",
+        "issue": "#FROZEN6890",
+        "expect": "fail",
+        "tests": {
+          "an ungated by-id read is refused through a query handler as through the derived route": "expected the call to reject, but it resolved",
+          "query handler by-id read of the ungated Secret — denied for every caller, as the derived route — authorized": "expected 403, got 200",
+          "query handler by-id read of the ungated Secret, missing id — denied before the load — authorized": "expected 403, got 404"
+        },
+        "reason": "frozen target: a query handler's default-deny read gate is rendered on node only"
+      },
+      "java": {
+        "//": "A frozen backend's query handler renders no default-deny read gate: the ungated by-id read through the handler answers the agent 200 (404 for a missing id) where the derived route answers 403.",
+        "issue": "#FROZEN6890",
+        "expect": "fail",
+        "tests": {
+          "an ungated by-id read is refused through a query handler as through the derived route": "expected the call to reject, but it resolved",
+          "query handler by-id read of the ungated Secret — denied for every caller, as the derived route — authorized": "expected 403, got 200",
+          "query handler by-id read of the ungated Secret, missing id — denied before the load — authorized": "expected 403, got 404"
+        },
+        "reason": "frozen target: a query handler's default-deny read gate is rendered on node only"
+      },
+      "python": {
+        "//": "A frozen backend's query handler renders no default-deny read gate: the ungated by-id read through the handler answers the agent 200 (404 for a missing id) where the derived route answers 403.",
+        "issue": "#FROZEN6890",
+        "expect": "fail",
+        "tests": {
+          "an ungated by-id read is refused through a query handler as through the derived route": "expected the call to reject, but it resolved",
+          "query handler by-id read of the ungated Secret — denied for every caller, as the derived route — authorized": "expected 403, got 200",
+          "query handler by-id read of the ungated Secret, missing id — denied before the load — authorized": "expected 403, got 404"
+        },
+        "reason": "frozen target: a query handler's default-deny read gate is rendered on node only"
+      },
+      "elixir": {
+        "//": "A frozen backend's query handler renders no default-deny read gate: the ungated by-id read through the handler answers the agent 200 (404 for a missing id) where the derived route answers 403.",
+        "issue": "#FROZEN6890",
+        "expect": "fail",
+        "tests": {
+          "an ungated by-id read is refused through a query handler as through the derived route": "expected the call to reject, but it resolved",
+          "query handler by-id read of the ungated Secret — denied for every caller, as the derived route — authorized": "expected 403, got 200",
+          "query handler by-id read of the ungated Secret, missing id — denied before the load — authorized": "expected 403, got 404"
+        },
+        "reason": "frozen target: a query handler's default-deny read gate is rendered on node only"
+      }
+    }
+  }
+}

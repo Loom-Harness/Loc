@@ -1,7 +1,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
-import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
+import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
@@ -847,7 +847,7 @@ function emitRouteHandler(
     announcer.wrap(
       honoWorkflowStmtTarget(
         ctx,
-        bodyGatePlan(h.statements, ctx, "request"),
+        bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
         paramExprs,
         "this",
         undefined,
@@ -1007,6 +1007,11 @@ function concurrencyLines(
 
 const ENTRY_RESULT_TS = "{ type: string } & Record<string, unknown>";
 
+/** What a routed handler's body answers: a read or a write (`BodyEntry`). */
+function handlerEntry(h: Handler, ctx: EnrichedBoundedContextIR): BodyEntry {
+  return (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
+}
+
 function dispatchName(record: string): string {
   return `dispatch${record}`;
 }
@@ -1131,7 +1136,7 @@ function entryHandlerBody(
     announcer.wrap(
       honoWorkflowStmtTarget(
         ctx,
-        bodyGatePlan(h.statements, ctx, "request"),
+        bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
         paramExprs,
         "this",
         undefined,

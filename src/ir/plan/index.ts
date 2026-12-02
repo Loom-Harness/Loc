@@ -88,10 +88,12 @@ export {
 } from "./entry-surface.js";
 export { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 export {
+  type BodyEntry,
   type BodyGatePlan,
   bodyCallGatesUseCurrentUser,
   bodyGatePlan,
   bodyGates,
+  byIdReadGates,
   type CallDoor,
   type CanCheck,
   callGates,
