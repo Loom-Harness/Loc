@@ -144,8 +144,8 @@ export function buildExportReadme(input: ExportReadmeInput): string {
   }
   lines.push(
     "`docs/` holds the model's derived documents — the mermaid diagrams, the " +
-      "LikeC4 model and the traceability graph — and `contracts/` the wire spec " +
-      "and the AsyncAPI description. They are artefacts, not inputs.",
+      "LikeC4 model and the traceability graph — and `contracts/` the OpenAPI " +
+      "documents and the AsyncAPI description. They are artefacts, not inputs.",
   );
   lines.push("");
   return `${lines.join("\n")}`;

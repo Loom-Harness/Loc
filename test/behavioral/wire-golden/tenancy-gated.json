@@ -1,0 +1,909 @@
+{
+  "case": "tenancy-gated",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/invoices/by_number/INV-1",
+      "status": 200,
+      "body": [
+        {
+          "amountDue": 100,
+          "id": "<volatile:key>",
+          "number": "INV-1",
+          "rowVersion": 1
+        }
+      ]
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/plans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/plans/{id}",
+      "status": 200,
+      "body": {
+        "code": "PRO",
+        "id": "<volatile:key>",
+        "monthlyPrice": 50,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "amountDue": 250,
+        "id": "<volatile:key>",
+        "number": "INV-1B",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/plans/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/plans/{id}",
+      "status": 200,
+      "body": {
+        "code": "PRO-PLUS",
+        "id": "<volatile:key>",
+        "monthlyPrice": 60,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amountDue": 250,
+            "id": "<volatile:key>",
+            "number": "INV-1B",
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/plans",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "PRO-PLUS",
+            "id": "<volatile:key>",
+            "monthlyPrice": 60,
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/invoices/{id}/defer",
+      "status": 200,
+      "body": {
+        "reason": "parts",
+        "type": "Deferred"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/invoices/{id}/owed",
+      "status": 200,
+      "body": 250
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Billing.Invoice.rule.amountNotNegative",
+            "message": "Amount not negative",
+            "params": {
+              "amountDue": -1
+            },
+            "pointer": "/amountDue"
+          }
+        ],
+        "instance": "/api/invoices",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Billing.Invoice.rule.amountNotNegative",
+            "message": "Amount not negative",
+            "params": {
+              "amountDue": -5
+            },
+            "pointer": "/amountDue"
+          }
+        ],
+        "instance": "/api/invoices/{id}/update",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "amountDue": 250,
+        "id": "<volatile:key>",
+        "number": "INV-1C",
+        "rowVersion": 5
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/invoices/{id}/write_off",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "amountDue": 0,
+        "id": "<volatile:key>",
+        "number": "WO-1",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 19,
+      "method": "DELETE",
+      "path": "/api/invoices/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/payments",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/payments/{id}",
+      "status": 200,
+      "body": {
+        "amount": 3,
+        "id": "<volatile:key>",
+        "invoice": "<uuid>",
+        "plan": "<uuid>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/payments/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/payments/{id}/relink",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/payments/{id}",
+      "status": 200,
+      "body": {
+        "amount": 4,
+        "id": "<volatile:key>",
+        "invoice": "<uuid>",
+        "plan": "<uuid>",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/payments",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amount": 4,
+            "id": "<volatile:key>",
+            "invoice": "<uuid>",
+            "plan": "<uuid>",
+            "rowVersion": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/payments",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/payments",
+        "params": {
+          "type": "Billing.Payment"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/payments/{id}/relink",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/payments/{id}/relink",
+        "params": {
+          "type": "Billing.Payment"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "DELETE",
+      "path": "/api/payments/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 29,
+      "method": "DELETE",
+      "path": "/api/invoices/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/invoices/by_number/INV-1C",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 33,
+      "method": "DELETE",
+      "path": "/api/plans/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/plans/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}",
+        "params": {
+          "type": "Billing.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/plans",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/organizations",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/organizations/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Organization {id} not found",
+        "instance": "/api/organizations/{id}",
+        "params": {
+          "type": "Accounts.Organization"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/organizations",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 39,
+      "method": "PATCH",
+      "path": "/api/invoices",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/invoices",
+        "instance": "/api/invoices",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/invoices",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/invoices/{id}/owed",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}/owed",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/invoices/{id}/owed",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}/owed",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/invoices/{id}/owed",
+      "status": 415,
+      "body": {
+        "code": "problem.unsupported-media-type",
+        "detail": "Content-Type must be application/json",
+        "instance": "/api/invoices/{id}/owed",
+        "status": 415,
+        "title": "Unsupported Media Type",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/invoices/{id}/defer",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "reason is required",
+            "pointer": "/reason"
+          }
+        ],
+        "instance": "/api/invoices/{id}/defer",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amountDue": 100,
+            "id": "<volatile:key>",
+            "number": "LADDER-1",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amountDue": 100,
+            "id": "<volatile:key>",
+            "number": "LADDER-1",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "amountDue": 100,
+        "id": "<volatile:key>",
+        "number": "LADDER-1",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "amountDue": 100,
+        "id": "<volatile:key>",
+        "number": "LADDER-1",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}/update",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/invoices/{id}/defer",
+      "status": 200,
+      "body": {
+        "reason": "parts",
+        "type": "Deferred"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "POST",
+      "path": "/api/invoices/{id}/defer",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}/defer",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "POST",
+      "path": "/api/invoices/{id}/defer",
+      "status": 200,
+      "body": {
+        "reason": "parts",
+        "type": "Deferred"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "POST",
+      "path": "/api/invoices/{id}/owed",
+      "status": 200,
+      "body": 50
+    },
+    {
+      "seq": 64,
+      "method": "POST",
+      "path": "/api/invoices/{id}/owed",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}/owed",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 65,
+      "method": "POST",
+      "path": "/api/invoices/{id}/owed",
+      "status": 200,
+      "body": 50
+    },
+    {
+      "seq": 66,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "DELETE",
+      "path": "/api/invoices/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "DELETE",
+      "path": "/api/invoices/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 69,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "POST",
+      "path": "/api/invoices/{id}/write_off",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/invoices/{id}/write_off",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 71,
+      "method": "POST",
+      "path": "/api/invoices/{id}/write_off",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}/write_off",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 72,
+      "method": "POST",
+      "path": "/api/invoices/{id}/write_off",
+      "status": 204,
+      "body": ""
+    }
+  ]
+}

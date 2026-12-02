@@ -10,7 +10,7 @@ import { escapeTsIdent } from "../../util/naming.js";
 import { domainFloorCode, domainFloorPointer } from "../_i18n/domain-floor.js";
 import { floorRuleText } from "../_i18n/rule-text.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
-import { renderStmtChunksWith, renderStmtsWith, type StmtTarget } from "../_stmt/target.js";
+import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_stmt/target.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
 import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
@@ -188,7 +188,7 @@ function tsStmtTarget(
   emitProvenance: boolean,
   traceCtx: TraceCtx,
   exprCtx?: TsRenderContext,
-): StmtTarget {
+): LiveStmtTarget {
   const rx = (e: ExprIR): string => renderTsExpr(e, exprCtx);
   return {
     backendName: "TS",

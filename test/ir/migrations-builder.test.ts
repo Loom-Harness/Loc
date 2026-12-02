@@ -166,7 +166,7 @@ describe("schemaFromModule", () => {
             repository Orders for Order { }
           }
           context Shipping {
-            aggregate Shipment { orderRef: Order id }
+            aggregate Shipment { orderRef: Orders.Order id }
             repository Shipments for Shipment { }
           }
         }
@@ -819,7 +819,7 @@ system Shop {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment { parcels: ${aggName} id[] }
+      aggregate Shipment { parcels: Orders.${aggName} id[] }
       repository Shipments for Shipment { }
     }
   }

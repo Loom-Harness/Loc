@@ -2,14 +2,9 @@
 // from the platform registry (`src/platform/registry.ts`) and from
 // per-platform adapter implementations (`src/generator/<platform>/...`).
 
-import type { LayoutAdapter } from "./layout-surface.js";
 import type { PersistenceAdapter } from "./persistence-surface.js";
 import type { StyleAdapter } from "./style-surface.js";
 
-export type {
-  LayoutAdapter,
-  LayoutCapabilities,
-} from "./layout-surface.js";
 export {
   ADAPTER_IS_STUB,
   type AdapterKind,
@@ -22,7 +17,6 @@ export type {
   ResourceCapabilities,
 } from "./resource-surface.js";
 export type {
-  LayoutShape,
   StyleAdapter,
   StyleCapabilities,
 } from "./style-surface.js";
@@ -36,14 +30,12 @@ export type { EmitCtx, EmittedArtifact, Lines } from "./types.js";
 export interface PlatformAdapters {
   persistence: Record<string, PersistenceAdapter>;
   styles: Record<string, StyleAdapter>;
-  layouts: Record<string, LayoutAdapter>;
 }
 
 /** Defaults a platform falls back to when the source doesn't pin one
- *  via `persistence:` / `directoryLayout:`.  (`style` is the single
- *  per-backend emission style; it is not a user knob.) */
+ *  via `persistence:`.  (`style` is the single per-backend emission
+ *  style; it is not a user knob.) */
 export interface PlatformAdapterDefaults {
   persistence: { state: string; eventLog: string };
   style: string;
-  layout: string;
 }

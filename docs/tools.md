@@ -644,9 +644,9 @@ by who it breaks:
 
 | Class | Raised by | Examples |
 |---|---|---|
-| `breaking-for-clients` | the wire contract (`contracts/wire-spec.json`) moved under an existing client — a read record or a request record | a field dropped or renamed, a type changed (an enum member removed, a carrier narrowed such as `decimal` → `int`), optional → required, a newly required field; on a request: an operation or `create` parameter dropped, a new required one, or a field moving between the JSON body and the path / query string / a header |
+| `breaking-for-clients` | the reference OpenAPI document of a backend deployable (`contracts/<deployable>.openapi.json`) moved under an existing client — an operation, a parameter, a request or response body, a schema | an operation removed or renamed (a rename is a removal plus an addition), a parameter removed, retyped or newly required, a success status changed, a request or response body swapped, a field dropped or renamed, a type changed (an enum member removed, a carrier narrowed such as `decimal` → `int`), optional → required, a newly required field |
 | `breaking-for-data` | the destructive migration gate — the same one `migrate add` applies without `--allow-destructive` | a column or table drop, a NOT NULL add with no default or backfill, a narrowing column type, a reshape |
-| `compatible` | everything else | a new optional field, required → optional, a new aggregate, a declared `RENAME COLUMN` |
+| `compatible` | everything else | a new operation, a new optional parameter or field, required → optional, a new aggregate, a declared `RENAME COLUMN` |
 
 ```bash
 ddd diff model.ddd --baseline old/model.ddd   # against another file
@@ -659,14 +659,20 @@ resolve to the old files and a multi-file project diffs as a whole. With no
 flag the committed `migrations/` chain is the baseline; the chain records a
 schema, not a wire contract, so that run classifies only the data side.
 
-Request records are compared like read records, so a change that only moves
-what a route accepts is still caught. Dropping the `reason` parameter of
-`operation relabel(to: string, reason: string?)` touches no column and no
-read field:
+Both models' reference documents are rendered from the model, so `ddd diff`
+needs no generated or installed backend. A change that only moves what a
+route accepts is caught like any other. Dropping the `reason` parameter of
+`operation relabel(to: string, reason: string)` touches no column and no
+read field; removing the operation altogether removes the operation:
 
 ```text
 Diff against m.ddd:
-  breaking-for-clients  property 'reason' removed from RelabelOrderCommand
+  breaking-for-clients  property 'reason' removed from RelabelOrderRequest
+BREAKING for clients.
+
+Diff against m.ddd:
+  breaking-for-clients  operation POST /api/orders/{}/relabel removed
+  breaking-for-clients  schema RelabelOrderRequest removed
 BREAKING for clients.
 ```
 
@@ -679,8 +685,8 @@ the old field name.
 
 ```text
 Diff against old/model.ddd:
-  breaking-for-clients  property 'qty' on Order renamed to 'quantity' (declared in migration "rename-qty")
-  breaking-for-clients  property 'status' on Order changed type: enum(New|Paid|Lost) → enum(New|Paid)
+  breaking-for-clients  property 'qty' on OrderResponse renamed to 'quantity' (declared in migration "rename-qty")
+  breaking-for-clients  schema Status changed: enum(New|Paid|Lost) → enum(New|Paid)
   breaking-for-data     module Sales: 4 schema step(s), refused by the destructive gate without --allow-destructive
       ALTER TABLE "sales"."orders" DROP COLUMN "note";
       …
@@ -1500,11 +1506,9 @@ stays available regardless.
 
 The check fetches each diffed backend's spec, runs
 `diffSpecs(ref, other) → ParityDiff` (pure helper in
-`test/_helpers/openapi-normalize.ts`) for every backend pair over the
-five diffed backends — ten pairs (`hono ↔ dotnet`, `hono ↔ phoenix`,
-`dotnet ↔ phoenix`, `hono ↔ python`, `dotnet ↔ python`,
-`phoenix ↔ python`, `hono ↔ java`, `dotnet ↔ java`, `python ↔ java`,
-`phoenix ↔ java`) — and reports any divergence across the dimensions:
+`test/_helpers/openapi-normalize.ts`) for each diffed backend against
+its deployable's reference contract (`contracts/<deployable>.openapi.json`,
+rendered by the compiler from the model's plan facts) — and reports any divergence across the dimensions:
 ops sets, response cardinality, schemas sets, per-schema
 field/required-set drift, per-property type/format, path-param types,
 query params, request- and response-body schema refs, operationIds,

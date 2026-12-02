@@ -323,7 +323,7 @@ system Acme {
       }
       repository Shipments for Shipment {}
       workflow fulfil {
-        create(orderId: Order id) {
+        create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
           let s = Shipment.create(orderCode: o.code, status: "Pending")
         }

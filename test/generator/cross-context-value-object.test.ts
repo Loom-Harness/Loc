@@ -58,7 +58,7 @@ system Shared {
   }
   subdomain Right {
     context Beta {
-      aggregate Payment with crudish { paid: Money }
+      aggregate Payment with crudish { paid: Alpha.Money }
       repository Payments for Payment { }
     }
   }

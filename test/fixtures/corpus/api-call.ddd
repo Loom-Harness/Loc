@@ -32,7 +32,7 @@ system AC {
         // `Order id`, not `string`: a foreign aggregate id the caller does NOT
         // host, so the deployable has to declare the brand itself — the shape
         // that broke every backend before `src/ir/util/foreign-ids.ts`.
-        create(orderId: Order id) {
+        create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
           let s = Shipment.create(orderCode: o.code, status: "Pending")
         }

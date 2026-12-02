@@ -29,7 +29,6 @@ const realSiblings = (): readonly string[] => ["ash", "layered"];
 
 export const layeredStyleAdapter: StyleAdapter = {
   name: "layered",
-  supportedLayouts: ["byFeature"],
 
   emitEndpoint(_op: OperationIR, _ctx: EmitCtx): Lines {
     // Per-op decomposition not implemented — the vanilla controllers are

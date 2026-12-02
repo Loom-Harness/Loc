@@ -34,15 +34,13 @@ import { refsTsSymbol } from "./ts-symbols.js";
 const N = DOMAIN_NAMES.ts;
 
 /** Pooled port file — a raw `out.set` domain-layer sibling of
- *  `domain/ids.ts`, so it is NOT relocated by the layout adapter (importers
- *  of it, and its own aggregate imports, are fixed up by the layout
- *  post-pass `rewriteRelativeImports`). */
+ *  `domain/ids.ts`. */
 export const PORT_POOL_PATH = "domain/repository-ports.ts";
 /** Module specifier (extensionless) other DOMAIN files import the pooled
  *  ports by — `domain/services.ts` → `./repository-ports`. */
 export const PORT_POOL_DOMAIN_SPEC = "./repository-ports";
-/** Module specifier a byLayer `db/repositories/<agg>-repository.ts` imports
- *  the pooled ports by (the layout post-pass rewrites it under byFeature). */
+/** Module specifier a `db/repositories/<agg>-repository.ts` imports the
+ *  pooled ports by. */
 export const PORT_POOL_REPO_SPEC = "../../domain/repository-ports";
 
 /** The port interface name for an aggregate — distinct from the concrete

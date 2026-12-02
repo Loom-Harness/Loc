@@ -2,8 +2,8 @@
 // Java platform surface + registry wiring (slice S1 of
 // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/java-backend-implementation.md): `platform: java` resolves
 // through the registry as `java@v1`, the surface carries the dotnet-like
-// dual-mode flags, and the adapter menu exposes jpa/layered/byLayer/
-// byFeature as real with jooq/axon/cqrs reserved as stubs.
+// dual-mode flags, and the adapter menu exposes jpa persistence and the
+// layered style.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
@@ -18,8 +18,8 @@ import {
 // `src/platform/java.js` directly — a direct import ahead of the registry
 // re-enters the tolerated `registry → surface → generator → enrich →
 // registry` cycle from the wrong end and observes a half-initialised
-// module (D-ADAPTER-HOME).  The adapter menu is now stub-free: jpa
-// persistence, layered style, byLayer+byFeature layouts.
+// module (D-ADAPTER-HOME).  The adapter menu is stub-free: jpa
+// persistence, layered style.
 const javaPlatform = platformFor("java");
 
 describe("java platform — registry resolution", () => {
@@ -77,10 +77,9 @@ describe("java platform — surface shape", () => {
 });
 
 describe("java platform — adapter menu", () => {
-  it("real adapters: jpa persistence, layered style, both layouts", () => {
+  it("real adapters: jpa persistence, layered style", () => {
     expect(availableAdapterNames("java", "persistence")).toEqual(["jpa"]);
     expect(availableAdapterNames("java", "style")).toEqual(["layered"]);
-    expect(availableAdapterNames("java", "layout")).toEqual(["byFeature", "byLayer"]);
   });
 
   it("no reserved stubs remain — the full menu equals the real menu", () => {
@@ -89,11 +88,10 @@ describe("java platform — adapter menu", () => {
     expect(allAdapterNames("java", "style")).toEqual(["layered"]);
   });
 
-  it("defaults: jpa / layered / byFeature", () => {
+  it("defaults: jpa / layered", () => {
     expect(defaultsFor("java")).toEqual({
       persistence: { state: "jpa", eventLog: "jpa" },
       style: "layered",
-      layout: "byFeature",
     });
   });
 });

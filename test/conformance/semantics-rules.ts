@@ -1930,8 +1930,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
 //
 // `SEMANTICS_RULES` above is the single source of truth; `serializeSemanticsSpec`
 // derives a committed, pretty-printed JSON mirror (`semantics-spec.json`) so a
-// contract change surfaces as a reviewable JSON diff — the `wire-spec.json` /
-// `langium-generated` "derived file + CI drift gate" precedent.
+// contract change surfaces as a reviewable JSON diff — the `langium-generated` "derived file + CI drift gate" precedent.
 //
 // The registry is a GLOBAL toolchain contract, not a per-generated-system fact,
 // so the mirror is committed here (test/conformance/), NOT emitted into each

@@ -110,7 +110,7 @@ describe("Java typed in-system api client", () => {
   });
 
   it("coerces a Java id argument to its wire string at the call site", async () => {
-    const files = await emit(system("Order id"));
+    const files = await emit(system("Orders.Order id"));
     expect(files.get(WORKFLOW) ?? "").toContain(
       "ApiClients.ordersGetOrderById(orderId.toString())",
     );
@@ -128,7 +128,7 @@ describe("Java typed in-system api client", () => {
   it("brands a foreign aggregate id in a CHANNEL-LESS project", async () => {
     // Regression: this emission used to sit inside `if (hasChannels && system)`,
     // so any channel-less project referencing a foreign id failed javac.
-    const files = await emit(system("Order id"));
+    const files = await emit(system("Orders.Order id"));
     expect(
       files.has("shipping_svc/src/main/java/com/loom/shippingsvc/domain/ids/OrderId.java"),
     ).toBe(true);

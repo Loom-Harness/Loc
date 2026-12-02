@@ -376,6 +376,27 @@ export const messages = {
   // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
   // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
   // ----------------------------------------------------------------------
+  // src/ir/validate/checks/projection-foreign-source-checks.ts — a projection
+  // joins only its own subdomain's rows, in its own deployable.
+  "loom.projection-foreign-source#other-subdomain": (p: {
+    projection: unknown;
+    source: unknown;
+    producer: unknown;
+    subdomain: unknown;
+    reader: unknown;
+  }) =>
+    `Projection '${p.projection}' reads '${p.producer}.${p.source}', which belongs to subdomain '${p.subdomain}', not '${p.reader}'. ` +
+    "A projection reads only the contexts of its own subdomain; other subdomains never join in the database. " +
+    `Fold a local copy from the published events of '${p.producer}', send one of its queries, or read it through its API.`,
+  "loom.projection-foreign-source#other-deployable": (p: {
+    projection: unknown;
+    source: unknown;
+    producer: unknown;
+    deployable: unknown;
+  }) =>
+    `Projection '${p.projection}' reads '${p.producer}.${p.source}', but deployable '${p.deployable}' does not host '${p.producer}'. ` +
+    "A read across deployables goes through the producer's API, which is not generated. " +
+    `Host '${p.producer}' in '${p.deployable}' as well, or host the projection's context where '${p.producer}' is.`,
   "loom.projection-cross-context-source-unsupported": (p: {
     name: unknown;
     ctxName: unknown;

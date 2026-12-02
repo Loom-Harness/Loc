@@ -27,15 +27,15 @@ import { renderPgStep } from "../generator/sql-pg.js";
 import { enrichLoomModel } from "../ir/enrich/enrichments.js";
 import { lowerModel, mergeLoomModels } from "../ir/lower/lower.js";
 import { allContexts, type EnrichedLoomModel } from "../ir/types/loom-ir.js";
-import { resolveTableStepTarget, tableStepFromContext } from "../ir/util/table-step-target.js";
+import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
 import { validateLoomModel } from "../ir/validate/validate.js";
 import type { Model } from "../language/generated/ast.js";
 import { withSharedDocument } from "../language/shared-services.js";
 import { captureSnapshots } from "../system/loomsnap.js";
 import { headSnapshots, MigrationChainError, parseChain } from "../system/migration-chain.js";
 import { evolveSystem, wireChangeEntity } from "../system/migration-diff.js";
+import type { OpenApiChange } from "../system/openapi-diff.js";
 import type { SnapshotStore } from "../system/snapshot.js";
-import type { WireContractChange } from "../system/wire-spec-diff.js";
 import { irDiagnosticToJson, langiumDiagnosticToJson } from "./report.js";
 
 type EnrichedSystemIR = EnrichedLoomModel["systems"][number];
@@ -233,39 +233,30 @@ export async function snapshot(
  *  for clients — no backend keeps serving the old wire name — but reported as
  *  the rename it is, not as an unrelated drop and add. */
 function foldDeclaredRenames(
-  changes: readonly WireContractChange[],
+  changes: readonly OpenApiChange[],
   cur: EnrichedLoomModel,
-): WireContractChange[] {
+): OpenApiChange[] {
   const out = [...changes];
-  const isAgg = (entity: string, agg: string, ctx: string) =>
-    entity === agg || entity === `${ctx}.${agg}`;
-  const replacePair = (
-    removed: WireContractChange,
-    added: WireContractChange,
-    renamed: WireContractChange,
-  ) => {
+  const replacePair = (removed: OpenApiChange, added: OpenApiChange, renamed: OpenApiChange) => {
     out.splice(out.indexOf(removed), 1);
     out[out.indexOf(added)] = renamed;
   };
   // A renamed field moves in the aggregate's read record and in each of its
-  // request records (`<Op><Agg>Command`, `Get<Agg>Query`, …) alike.
-  const isRequestOf = (entity: string, agg: string) => {
-    const bare = entity.split(".").pop() ?? entity;
-    return bare.endsWith(`${agg}Command`) || bare.endsWith(`${agg}Query`);
-  };
+  // request bodies (`Create<Agg>Request`, `<Op><Agg>Request`) alike.
+  const carries = (subject: string, agg: string) =>
+    subject === `${agg}Response` || subject.endsWith(`${agg}Request`);
   for (const r of cur.renameIntents) {
     for (;;) {
-      const inRequest = (c: WireContractChange) =>
-        c.bucket === "requests" && isRequestOf(c.entity, r.aggregate);
       const removed = out.find(
-        (c) => inRequest(c) && c.kind === "property-removed" && c.field === r.from,
+        (c) =>
+          carries(c.subject, r.aggregate) && c.kind === "property-removed" && c.field === r.from,
       );
       const added =
         removed &&
         out.find(
           (c) =>
-            inRequest(c) &&
-            c.entity === removed.entity &&
+            c.subject === removed.subject &&
+            c.deployable === removed.deployable &&
             (c.kind === "property-added-optional" || c.kind === "property-added-required") &&
             c.field === r.to,
         );
@@ -273,59 +264,37 @@ function foldDeclaredRenames(
       replacePair(removed, added, {
         kind: "property-renamed",
         breaking: true,
-        bucket: added.bucket,
-        entity: added.entity,
+        subject: added.subject,
+        ...(added.deployable ? { deployable: added.deployable } : {}),
         field: r.to,
-        detail: `property '${r.from}' on ${added.entity} renamed to '${r.to}' (declared in migration "${r.migration}")`,
+        detail: `property '${r.from}' on ${added.subject} renamed to '${r.to}' (declared in migration "${r.migration}")`,
         from: r.from,
         to: r.to,
       });
     }
-    const at = (c: WireContractChange) =>
-      c.bucket === "aggregates" && isAgg(c.entity, r.aggregate, r.context);
-    const removed = out.find((c) => at(c) && c.kind === "property-removed" && c.field === r.from);
-    const added = out.find(
-      (c) =>
-        at(c) &&
-        (c.kind === "property-added-optional" || c.kind === "property-added-required") &&
-        c.field === r.to,
-    );
-    if (!removed || !added) continue;
-    replacePair(removed, added, {
-      kind: "property-renamed",
-      breaking: true,
-      bucket: added.bucket,
-      entity: added.entity,
-      field: r.to,
-      detail: `property '${r.from}' on ${added.entity} renamed to '${r.to}' (declared in migration "${r.migration}")`,
-      from: r.from,
-      to: r.to,
-    });
   }
   const contexts = allContexts(cur);
   for (const r of cur.tableRenameIntents) {
     const resolved = resolveTableStepTarget(contexts, r);
     if (!resolved.ok || resolved.target.kind !== "aggregate") continue;
-    const toCtx = resolved.target.ctx.name;
-    const fromCtx = tableStepFromContext(r, resolved.target);
     const removed = out.find(
-      (c) =>
-        c.bucket === "aggregates" &&
-        c.kind === "entity-removed" &&
-        isAgg(c.entity, r.from, fromCtx),
+      (c) => c.kind === "schema-removed" && c.subject === `${r.from}Response`,
     );
     const added = out.find(
-      (c) => c.bucket === "aggregates" && c.kind === "entity-added" && isAgg(c.entity, r.to, toCtx),
+      (c) =>
+        c.kind === "schema-added" &&
+        c.subject === `${r.to}Response` &&
+        c.deployable === removed?.deployable,
     );
     if (!removed || !added) continue;
     replacePair(removed, added, {
       kind: "entity-renamed",
       breaking: true,
-      bucket: "aggregates",
-      entity: added.entity,
-      detail: `aggregate '${removed.entity}' ${r.fromContext !== undefined ? "moved" : "renamed"} to '${added.entity}' (declared in migration "${r.migration}")`,
-      from: removed.entity,
-      to: added.entity,
+      subject: added.subject,
+      ...(added.deployable ? { deployable: added.deployable } : {}),
+      detail: `aggregate '${r.from}' ${r.fromContext !== undefined ? "moved" : "renamed"} to '${r.to}' (declared in migration "${r.migration}")`,
+      from: removed.subject,
+      to: added.subject,
     });
   }
   return out;

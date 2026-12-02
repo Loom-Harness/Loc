@@ -10,7 +10,6 @@ import {
   availableAdapterNames,
   defaultsFor,
   hasAdapters,
-  resolveLayout,
   resolveStyle,
 } from "../../src/platform/resolve-adapters.js";
 
@@ -29,7 +28,6 @@ describe("adapter registry — lookup", () => {
     // DEBT-20: eventLog default must be a REAL adapter, not the `marten` stub.
     expect(d.persistence.eventLog).toBe("efcore");
     expect(d.style).toBe("cqrs");
-    expect(d.layout).toBe("byLayer");
   });
 
   // DEBT-20: a backend's *default* eventLog adapter must be REAL (it has to
@@ -57,14 +55,12 @@ describe("adapter registry — lookup", () => {
     const d = defaultsFor("node")!;
     expect(d.persistence.state).toBe("drizzle");
     expect(d.style).toBe("layered");
-    expect(d.layout).toBe("byLayer");
   });
 
   it("exposes the elixir defaults", () => {
     const d = defaultsFor("elixir")!;
     expect(d.persistence.state).toBe("ecto");
     expect(d.style).toBe("layered");
-    expect(d.layout).toBe("byFeature");
   });
 
   it("a bareword `platform: dotnet` default name resolves to a real adapter", () => {
@@ -78,7 +74,6 @@ describe("adapter registry — lookup", () => {
     // must land on an adapter that actually emits the store).
     expect(adaptersFor("dotnet")!.persistence[d.persistence.eventLog].name).toBe("efcore");
     expect(resolveStyle("dotnet", null).name).toBe("cqrs");
-    expect(resolveLayout("dotnet", null).name).toBe("byLayer");
   });
 
   it("reads an explicit `persistence: dapper` from the menu", () => {
@@ -106,31 +101,16 @@ describe("adapter registry — lookup", () => {
       }
     }
   });
-
-  it("every registered style adapter declares its layouts", () => {
-    for (const platform of ["dotnet", "node", "elixir"] as const) {
-      const menu = adaptersFor(platform)!;
-      for (const [name, adapter] of Object.entries(menu.styles)) {
-        expect(adapter.name).toBe(name);
-        // `supportedLayouts` is LIVE — it reaches the validator's R3 check via
-        // the adapter-metadata mirror (see style-surface.ts).  Its dead
-        // sibling `supportedStrategies` was removed.
-        expect(Array.isArray(adapter.supportedLayouts)).toBe(true);
-      }
-    }
-  });
 });
 
 describe("availableAdapterNames — real adapters only (D-REALIZATION-AXES R1 menu)", () => {
-  it("dotnet menu is efcore/dapper persistence · cqrs style · byLayer/byFeature layout (all real)", () => {
+  it("dotnet menu is efcore/dapper persistence · cqrs style (all real)", () => {
     // dapper became real in Phase 5c — both persistence adapters selectable.
     expect(availableAdapterNames("dotnet", "persistence")).toEqual(["dapper", "efcore"]);
     expect(availableAdapterNames("dotnet", "style")).toEqual(["cqrs"]);
-    // byFeature became real in Phase 5a — both layouts are now selectable.
-    expect(availableAdapterNames("dotnet", "layout")).toEqual(["byFeature", "byLayer"]);
   });
 
-  it("excludes stubs on hono (drizzle/mikroorm/layered/byLayer real)", () => {
+  it("excludes stubs on hono (drizzle/mikroorm/layered real)", () => {
     // mikroorm became real in Phase 5d — the node persistence menu is now
     // exactly { drizzle, mikroorm } (the speculative prisma stub was removed).
     expect(availableAdapterNames("node", "persistence")).toEqual(["drizzle", "mikroorm"]);
@@ -141,12 +121,9 @@ describe("availableAdapterNames — real adapters only (D-REALIZATION-AXES R1 me
     // realization-axes-alignment.md: the plain Ecto/Phoenix data layer + style
     // are first-class — `ecto` on persistence, `layered` on style.  `layered` is
     // plain Phoenix's real pipeline shape (DSL `serviceLayer`); `vanilla` is a
-    // foundation, not a style.  Layout stays byFeature-only (byLayer is
-    // unidiomatic for Phoenix — deferred).  The Ash data layer / style were
-    // removed.
+    // foundation, not a style.
     expect(availableAdapterNames("elixir", "persistence")).toEqual(["ecto"]);
     expect(availableAdapterNames("elixir", "style")).toEqual(["layered"]);
-    expect(availableAdapterNames("elixir", "layout")).toEqual(["byFeature"]);
   });
 
   it("frontends expose no adapter names", () => {

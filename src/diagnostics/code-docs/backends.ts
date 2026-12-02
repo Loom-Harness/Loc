@@ -16,6 +16,7 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.target-unsupported": "16-ui-walker-primitives.md#per-target-honest-gates",
+  "loom.target-frozen-unsupported": "16-ui-walker-primitives.md#per-target-honest-gates",
 
   // --- src/ir/validate/checks/orm-adapter-checks.ts -----------------------
 };

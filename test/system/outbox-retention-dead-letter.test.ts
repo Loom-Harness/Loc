@@ -25,9 +25,9 @@ system Acme {
       event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: log }
       workflow Fulfil {
-        orderId: Order id
+        orderId: Orders.Order id
         status: string
-        create(p: OrderPlaced) by p.order { status := "Pending" }
+        create(p: Orders.OrderPlaced) by p.order { status := "Pending" }
       }
     }
   }
@@ -56,13 +56,13 @@ system Acme {
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish {
-        orderRef: Order id
+        orderRef: Orders.Order id
         status: string
       }
       repository Shipments for Shipment {}
       workflow Fulfil {
-        orderId: Order id
-        create(p: OrderPlaced) by p.order {
+        orderId: Orders.Order id
+        create(p: Orders.OrderPlaced) by p.order {
           let s = Shipment.create(orderRef: p.order, status: "Pending")
         }
       }

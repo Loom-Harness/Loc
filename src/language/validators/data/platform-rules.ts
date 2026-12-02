@@ -15,9 +15,7 @@ import type { Platform, SavingShape } from "../../../ir/types/loom-ir.js";
 import {
   allAdapterNames,
   availableAdapterNames,
-  defaultsFor,
   hasAdapters,
-  styleSupportedLayouts,
 } from "../../../platform/adapter-metadata.js";
 import { descriptorFor, factsFor, parseBuiltinPlatformRef } from "../../../platform/metadata.js";
 import { frameworkFacts } from "../../../platform/target-facts.js";
@@ -149,38 +147,23 @@ export function builtinPackNamesForFormat(format: PackFormat): string {
 }
 
 // ---------------------------------------------------------------------------
-// D-REALIZATION-AXES — the two deployable realization axes.
+// D-REALIZATION-AXES — the one deployable realization axis, `persistence:`.
 //
-// Both (`persistence` / `directoryLayout`) ride the live D-ADAPTER-HOME adapter
-// menus; their DSL menu is the REAL (non-stub) adapters off the surface.  Both
-// carry real per-backend choice.  Frontends carry no axes (empty menu →
-// validator rejects any axis written on them).  (The application/style axis was
-// removed — each backend has a single fixed emission style, not a user knob.)
+// It rides the live D-ADAPTER-HOME adapter menu; its DSL menu is the REAL
+// (non-stub) persistence adapters off the surface.  Frontends carry no axis
+// (empty menu → the validator rejects the clause written on them).  Each
+// backend has one fixed emission style and one directory layout; neither is a
+// user knob.
 // ---------------------------------------------------------------------------
 
-export type RealizationAxis = "persistence" | "directoryLayout";
-
-/** Adapter kind backing each realization axis. */
-const ADAPTER_KIND_BY_AXIS: Record<RealizationAxis, "persistence" | "layout"> = {
-  persistence: "persistence",
-  directoryLayout: "layout",
-};
-
-function adapterKindForAxis(axis: RealizationAxis): "persistence" | "layout" {
-  return ADAPTER_KIND_BY_AXIS[axis];
-}
+export type RealizationAxis = "persistence";
 
 /** The DSL-legal values for one realization axis on a platform family — the
  *  REAL adapters (stubs excluded) in DSL spelling.  `[]` for frontends /
  *  unknown platforms (no adapter menu) — any axis there is rejected. */
 export function realizationAxisMenu(family: Platform, axis: RealizationAxis): string[] {
   if (!hasAdapters(family)) return [];
-  switch (axis) {
-    case "persistence":
-      return availableAdapterNames(family, "persistence");
-    case "directoryLayout":
-      return availableAdapterNames(family, "layout");
-  }
+  return availableAdapterNames(family, axis);
 }
 
 /** True when an out-of-menu value is a REGISTERED STUB (the platform
@@ -188,46 +171,8 @@ export function realizationAxisMenu(family: Platform, axis: RealizationAxis): st
  *  value.  No stubs are registered today, so this is always false; kept as
  *  the seam for a future reserved-but-unimplemented adapter. */
 export function isReservedStub(family: Platform, axis: RealizationAxis, dslValue: string): boolean {
-  const kind = adapterKindForAxis(axis);
   return (
-    allAdapterNames(family, kind).includes(dslValue) &&
-    !availableAdapterNames(family, kind).includes(dslValue)
+    allAdapterNames(family, axis).includes(dslValue) &&
+    !availableAdapterNames(family, axis).includes(dslValue)
   );
-}
-
-/** R3 support — does the backend's fixed emission *style* accept the resolved
- *  `directoryLayout`?  A `StyleAdapter` declares `supportedLayouts`; the
- *  validator pairs the platform's default style with the chosen layout to
- *  reject combinations the style can't fit (e.g. elixir's `layered` only
- *  supports `byFeature`).
- *
- *  `layout` may be undefined (knob omitted) → the platform default applies.
- *  Returns `undefined` when the check doesn't apply: a frontend / unknown
- *  family, or a layout that isn't a REAL adapter (an unknown value already
- *  errored under R1 — R3 stays quiet to avoid a double diagnostic). */
-export function resolveStyleLayoutCompat(
-  family: Platform,
-  layout: string | undefined,
-): { style: string; layout: string; supported: readonly string[]; ok: boolean } | undefined {
-  // Guard the unresolved-platform case FIRST.  A name that isn't a known
-  // backend family (a typo'd quoted `platform:`) has no adapter metadata, so
-  // stay quiet: an unknown platform already draws its own diagnostic from
-  // `checkDeployablePlatform` (deployable.ts), and a frontend legitimately has
-  // no layout axis to check.  Reads pure adapter FACTS from
-  // `adapter-metadata.ts` (no live surface / generator import), so the
-  // validator does not drag the backend generators into a client bundle.
-  if (parseBuiltinPlatformRef(family) == null) return undefined;
-  const defaults = defaultsFor(family);
-  if (!defaults) return undefined;
-  const styleKey = defaults.style;
-  const supported = styleSupportedLayouts(family, styleKey);
-  if (!supported || !availableAdapterNames(family, "style").includes(styleKey)) return undefined;
-  const resolvedLayout = layout ?? defaults.layout;
-  if (!availableAdapterNames(family, "layout").includes(resolvedLayout)) return undefined;
-  return {
-    style: styleKey,
-    layout: resolvedLayout,
-    supported,
-    ok: supported.includes(resolvedLayout),
-  };
 }

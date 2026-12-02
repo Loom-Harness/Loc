@@ -7,11 +7,6 @@ import { type ToolkitOptions, validate } from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { fsDesignPackInspector } from "../../src/generator/_packs/loader-fs.js";
 import { TABLE_FILTER_FRAMEWORKS } from "../../src/ir/validate/checks/ui-collection-display-checks.js";
-import {
-  allAdapterNames,
-  hasAdapters,
-  styleSupportedLayouts,
-} from "../../src/platform/adapter-metadata.js";
 import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-primitives.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { COVERED_ELSEWHERE, UNCOVERED } from "./diagnostic-firing-census.data.js";
@@ -2047,6 +2042,14 @@ system P {
       operation touch() { for n in notes { code := n } }
     }
     repository Orders for Order`),
+  // Inside a context, another context's declaration named bare (row 510).
+  "loom.foreign-name-unqualified": `
+system P {
+  subdomain D {
+    context Customers { aggregate Customer with crudish { name: string } }
+    context Orders { aggregate Order with crudish { customer: Customer id } }
+  }
+}`,
   "loom.frontend-contexts-ignored": topology(
     "deployable web { platform: web targets: api contexts: [Orders] port: 3001 }",
   ),
@@ -3080,6 +3083,19 @@ system S {
     'deployable api2 { platform: "node@v999" contexts: [Orders] dataSources: [st] port: 3002 }',
   ),
 
+  // A level rule narrowed by `where` parses before the row scope applies it.
+  "loom.policy-form-pending": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Doc with tenantOwned, crudish { title: string  open: bool }
+      policy { allow local on Doc as d where d.open }
+    }
+  }
+}`,
   // Eval item 39 / ruling D9: a policy called from a context that does not declare it.
   "loom.policy-out-of-scope": `
 system S {
@@ -3336,6 +3352,16 @@ system NoStart {
       on(e: OrderPlaced) { placedAt := e.at }
     }
   } }
+}`,
+  // A projection joining a context of another subdomain (row 504).
+  "loom.projection-foreign-source": `
+system P {
+  subdomain A { context Customers { aggregate Customer with crudish { name: string } } }
+  subdomain B {
+    context Reports {
+      projection Names { n: int  from Customers.Customer as c  select n = count() }
+    }
+  }
 }`,
   // A fold assigning its own key: the row is created with the routing key.
   "loom.projection-key-assign": `
@@ -5513,14 +5539,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
     "Driven and confirmed: the only code out of `validate()` is `loom.parse-error`.  Re-test by " +
     "ungating `isolation:` in `ddd.langium`.",
 
-  // --- the last three singletons -------------------------------------------
-  "loom.platform-knob-style-layout-mismatch":
-    "Every platform's LAYOUT menu is a subset of what its style declares in `styleSupportedLayouts`, " +
-    "so a layout that would mismatch is already out-of-menu and `loom.platform-knob-out-of-menu` " +
-    "fires first (the gate's own comment says an unknown value 'already errored under R1').  " +
-    "Checked by `the style/layout menus cannot disagree` below — and note the gate's comment " +
-    "names elixir + `byLayer` as the way to reach it, which does NOT work for exactly this " +
-    "reason: `byLayer` is not in elixir's menu at all.  Driven and confirmed.",
+  // --- the last singletons ------------------------------------------------
   "loom.ir-internal":
     "A catch-all: `irDiagnosticsFor` wraps the whole lower/enrich/validate pipeline and converts " +
     "a THROW into this code, so it fires only when the compiler crashes.  A `.ddd` that reaches " +
@@ -5657,6 +5676,10 @@ const LATENT_GATES: ReadonlyArray<{
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const DRIVEN_ELSEWHERE: Record<string, string> = {
+  // The frozen-target refusal fires only for a construct added after the
+  // freeze; none has been added yet, so the pointed-at file drives it with a
+  // stand-in construct on every frozen platform, framework and design pack.
+  "loom.target-frozen-unsupported": "test/system/frozen-target-refusal.test.ts",
   // `loom_diff`'s refusals: they judge the diff's INPUTS (a previous model
   // that does not load, a `migrations/` directory that does not read), which
   // `validate()` of one source never sees.  The pointed-at file drives both
@@ -5831,41 +5854,6 @@ describe("diagnostic firing census", () => {
         `${gate.setName} no longer covers every \`framework:\` the grammar admits (missing ` +
           `${missing.join(", ")}), so ${gate.code} is reachable again — either port the ` +
           `feature on those frontends or replace its pin with a FIRING_FIXTURES entry`,
-      ).toEqual([]);
-    });
-  });
-
-  // Backs the `loom.platform-knob-style-layout-mismatch` pin the same way
-  // LATENT_GATES backs its pins: by re-deriving the claim, not
-  // trusting the prose.  The gate can only fire for a layout that is IN the
-  // platform's menu (anything else trips the out-of-menu check first) but NOT
-  // in the style's supported set.  Today no platform has such a value.
-  describe("the style/layout menus cannot disagree", () => {
-    const platforms = ["node", "dotnet", "python", "java", "elixir"] as const;
-
-    it("at least one platform declares layout adapters", () => {
-      // Vacuous-pass guard: if every platform had an empty menu the loop below
-      // would assert nothing at all.
-      expect(platforms.some((p) => hasAdapters(p) && allAdapterNames(p, "layout").length > 0)).toBe(
-        true,
-      );
-    });
-
-    it.each(platforms)("%s", (platform) => {
-      if (!hasAdapters(platform)) return;
-      const layouts = allAdapterNames(platform, "layout");
-      const unreachable: string[] = [];
-      for (const style of allAdapterNames(platform, "style")) {
-        const supported = new Set(styleSupportedLayouts(platform, style) ?? []);
-        for (const layout of layouts) {
-          if (!supported.has(layout)) unreachable.push(`${style} does not support ${layout}`);
-        }
-      }
-      expect(
-        unreachable,
-        `${platform} now offers a layout its style refuses (${unreachable.join("; ")}), so ` +
-          `loom.platform-knob-style-layout-mismatch is reachable — replace its UNREACHABLE_PINS ` +
-          `entry with a FIRING_FIXTURES entry naming that combination`,
       ).toEqual([]);
     });
   });

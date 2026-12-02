@@ -181,6 +181,12 @@ export interface CorpusFeature {
   readonly backends: readonly Backend[];
   /** Notes on any backend exclusions. */
   readonly note?: string;
+  /** Frozen backends this fixture left because it uses a construct added after
+   *  the target freeze, which phase ⑦ refuses there
+   *  (`loom.target-frozen-unsupported`).  Each one is unfreeze debt: the
+   *  fixture returns to the backend's row when the backend is unfrozen
+   *  (`test/system/unfreeze-debt.test.ts`). */
+  readonly frozenRefused?: readonly Backend[];
   /**
    * Emitted project dirs the compile tiers build — one per `deployable` in the
    * `.ddd`.  Defaults to the single `d` (`CORPUS_DEPLOYABLE`) every ordinary
@@ -295,6 +301,7 @@ const SIDECAR_KEYS = new Set([
   "doc",
   "backends",
   "note",
+  "frozenRefused",
   "deployables",
   "apiCaller",
   "fakes",
@@ -406,6 +413,19 @@ export function parseSidecar(id: string, raw: unknown): { row?: CorpusFeature; e
   } else {
     errors.push(`${id}${SIDECAR_SUFFIX}: \`backends\` must be a backend-set name or a list of backend keys`);
   }
+  const frozenRefused = o.frozenRefused;
+  if (
+    frozenRefused !== undefined &&
+    !(
+      Array.isArray(frozenRefused) &&
+      frozenRefused.length > 0 &&
+      frozenRefused.every((b) => (BACKENDS as readonly unknown[]).includes(b)) &&
+      frozenRefused.every((b) => !backends?.includes(b as Backend))
+    )
+  )
+    errors.push(
+      `${id}${SIDECAR_SUFFIX}: \`frozenRefused\` must list backend keys the fixture's \`backends\` leaves out`,
+    );
   const deployables = o.deployables;
   if (
     deployables !== undefined &&
@@ -447,6 +467,7 @@ export function parseSidecar(id: string, raw: unknown): { row?: CorpusFeature; e
       ...(o.doc !== undefined ? { doc: o.doc as string } : {}),
       backends,
       ...(o.note !== undefined ? { note: o.note as string } : {}),
+      ...(frozenRefused !== undefined ? { frozenRefused: frozenRefused as Backend[] } : {}),
       ...(deployables !== undefined ? { deployables: deployables as string[] } : {}),
       ...(fakes !== undefined ? { fakes: fakes as { broker?: "after-boot" } } : {}),
       ...(o.apiCaller !== undefined ? { apiCaller: o.apiCaller as CorpusApiCaller } : {}),

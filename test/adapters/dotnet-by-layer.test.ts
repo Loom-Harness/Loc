@@ -1,10 +1,5 @@
-// byLayer — real LayoutAdapter for dotnet (F5c).  Verifies the path
-// adapter routes every dotnet artifact category to the same location
-// the existing emitter writes it to today.  Today the orchestrator
-// hard-codes these paths at each emit-fn call site; this test pins
-// the conventions so the orchestrator rewire (later F5 slice) can
-// drop the inline strings and dispatch through the adapter without
-// path drift.
+// byLayer — the dotnet platform's one layout.  Pins every dotnet artifact
+// category to the location the emitter writes it to.
 
 import { describe, expect, it } from "vitest";
 import type { EmitCtx } from "../../src/generator/_adapters/index.js";
@@ -12,7 +7,6 @@ import {
   byLayerLayoutAdapter,
   type DotnetArtifact,
 } from "../../src/generator/dotnet/adapters/by-layer-layout.js";
-import { resolveLayout } from "../../src/platform/resolve-adapters.js";
 
 const ctx = {} as EmitCtx; // path routing ignores ctx today
 
@@ -23,12 +17,6 @@ function p(
 }
 
 describe("byLayer LayoutAdapter (real)", () => {
-  it("is registered as the dotnet byLayer layout adapter", () => {
-    const resolved = resolveLayout("dotnet", "byLayer");
-    expect(resolved).toBe(byLayerLayoutAdapter);
-    expect(resolved.name).toBe("byLayer");
-  });
-
   it("routes Domain/ categories under their conventional folders", () => {
     expect(p({ name: "OrderId.cs", category: "id" })).toBe("Domain/Ids/OrderId.cs");
     expect(p({ name: "Status.cs", category: "enum" })).toBe("Domain/Enums/Status.cs");

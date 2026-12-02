@@ -17,8 +17,8 @@
 //
 // Three arms, and the middle one is the finding:
 //   1. a keyword reserved EVERYWHERE, where a name was legal → reserved-name
-//   2. a DECLARE-ONLY keyword (`from`, `await`, `transactional`,
-//      `directoryLayout`) → the message that names the asymmetry
+//   2. a DECLARE-ONLY keyword (`from`, `await`, `transactional`)
+//      → the message that names the asymmetry
 //   3. a closed-set alternation — where NO name was legal — keeps the
 //      candidate dump, because there the author really was choosing from a set
 //

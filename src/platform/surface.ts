@@ -1,5 +1,4 @@
 import type {
-  LayoutAdapter,
   PlatformAdapterDefaults,
   PlatformAdapters,
   StyleAdapter,
@@ -230,16 +229,13 @@ export interface PlatformSurface extends PlatformDescriptor {
      *  target, or a backend embedding a frontend bundle, forwards it to the
      *  frontend generator.  Backends otherwise ignore it. */
     frontendContract?: FrontendContract;
-    /** The deployable's resolved STYLE / LAYOUT adapters
-     *  (D-REALIZATION-AXES `application:` / `directoryLayout:`).  The
-     *  system orchestrator resolves these from the deployable's axis
-     *  selection via `resolveStyle` / `resolveLayout` and passes them
-     *  here; the surface forwards them into its generator's `EmitCtx`.
-     *  Absent for frontends and for a backend with no adapter menu —
-     *  the generator then falls back to its hardcoded default sibling
-     *  (byte-identical under today's size-1 menus). */
+    /** The deployable's resolved STYLE adapter — the backend's one fixed
+     *  emission style.  The system orchestrator resolves it via
+     *  `resolveStyle` and passes it here; the surface forwards it into its
+     *  generator's `EmitCtx`.  Absent for frontends and for a backend with
+     *  no adapter menu — the generator then falls back to its hardcoded
+     *  default sibling. */
     styleAdapter?: StyleAdapter;
-    layoutAdapter?: LayoutAdapter;
     /** Generate-time source-map recorder (`--sourcemap`, off by default —
      *  see https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/source-map-debug-kickoff.md).  Platforms that
      *  implement the emit bracket record whole-file construct regions
@@ -278,7 +274,7 @@ export interface PlatformSurface extends PlatformDescriptor {
     slug: string;
   }): ComposeServiceShape;
 
-  /** This backend's persistence / style / layout adapter menu +
+  /** This backend's persistence / style adapter menu +
    *  defaults.  Frontend platforms (`web` / `feliz` / `flutter`) omit both —
    *  they carry no domain code and version via the design-pack axis.
    *
@@ -289,7 +285,7 @@ export interface PlatformSurface extends PlatformDescriptor {
    *  call time — after every module finished initialising — avoiding
    *  init-order TDZ.  See D-ADAPTER-HOME in `docs/decisions.md`. */
   adapters?(): PlatformAdapters;
-  /** Default adapter per `persistence:` strategy / `style:` / `layout:`
+  /** Default adapter per `persistence:` strategy / `style:`
    *  when the source doesn't pin one.  Present iff `adapters()` is. */
   adapterDefaults?(): PlatformAdapterDefaults;
 

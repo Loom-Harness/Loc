@@ -32,7 +32,7 @@ const PER_ROW = FIXTURE.replace(
       projection LargeOrders {
         code: string
         total: int
-        from Order as o
+        from Orders.Order as o
         where o.total > 100
         select code = o.code, total = o.total
       }

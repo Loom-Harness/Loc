@@ -203,10 +203,8 @@ export function emitBaseReaders(
     if (!emitsBaseReader(base, ctx.aggregates)) continue;
     const read = polymorphicReadFor(base, ctx.aggregates)!;
     const construct = `${ctx.name}.${base.name}`;
-    // Placed through the deployable's layout adapter, like the base's own
-    // entity file, so a `directoryLayout: byFeature` project keeps the reader
-    // in the base's feature folder (and its namespace rewrite reaches it).
-    const layout = opts.emitCtx?.layoutAdapter ?? byLayerLayoutAdapter;
+    // Placed through the byLayer layout, like the base's own entity file.
+    const layout = byLayerLayoutAdapter;
     const place = (name: string, category: DotnetArtifactCategory, content: string): void => {
       const path = layout.pathFor(
         { name, content, category, aggregateName: base.name } as DotnetArtifact,

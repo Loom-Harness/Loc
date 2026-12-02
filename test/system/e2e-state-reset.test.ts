@@ -590,8 +590,7 @@ describe("the reset re-applies seed data", () => {
   // than a hardcoded string, because that is precisely where it broke: the
   // controller's import was rebuilt as `<basePkg>.infra.persistence`, while
   // the runner is actually emitted into `pkgFor("infra-persistence")` —
-  // `infrastructure.persistence` under byLayer, and per-context under
-  // byFeature. A system with NO seeds compiled fine (there was no import to
+  // per-context. A system with NO seeds compiled fine (there was no import to
   // be wrong); one with seeds failed to compile. Only `gradle compileJava`
   // caught it, so the property gets a test that cannot drift.
   const SEEDED = (platform: string) => `
@@ -624,7 +623,6 @@ describe("the reset re-applies seed data", () => {
 
   it.each([
     ["java"],
-    ["java { directoryLayout: byFeature }"],
   ])("imports the seed runner from the package it was actually emitted into (%s)", async (platform) => {
     const out = await files(SEEDED(platform));
     const runnerPath = [...out.keys()].find((k) => k.endsWith("OrdersSeedRunner.java"));

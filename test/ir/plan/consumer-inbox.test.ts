@@ -38,13 +38,13 @@ system Acme {
       }
     }
     context Billing {
-      aggregate Invoice with crudish { orderRef: Order id }
+      aggregate Invoice with crudish { orderRef: Orders.Order id }
       repository Invoices for Invoice {}
       workflow Bill {
-        orderId: Order id
-        create(p: OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
-        on(p: OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
-        on(q: OrderPlaced) by q.order { let i = Invoice.create(orderRef: q.order) }
+        orderId: Orders.Order id
+        create(p: Orders.OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
+        on(p: Orders.OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
+        on(q: Orders.OrderPlaced) by q.order { let i = Invoice.create(orderRef: q.order) }
       }
     }
   }
@@ -75,9 +75,9 @@ system SagaRedelivery {
       aggregate Note with crudish { text: string }
       repository Notes for Note { }
       projection Tally keyed by product {
-        product: Product id
+        product: Catalog.Product id
         seen: int
-        on(e: ProductLogged) { seen += 1 }
+        on(e: Catalog.ProductLogged) { seen += 1 }
       }
     }
   }
@@ -142,9 +142,9 @@ describe("consumer inbox key", () => {
     const keysOf = async (extra: string) => {
       const loom = await buildLoomModel(
         TWO_CONTEXTS.replace(
-          "        on(q: OrderPlaced) by q.order { let i = Invoice.create(orderRef: q.order) }\n",
+          "        on(q: Orders.OrderPlaced) by q.order { let i = Invoice.create(orderRef: q.order) }\n",
           "",
-        ).replace("        on(p: OrderPlaced)", `${extra}        on(p: OrderPlaced)`),
+        ).replace("        on(p: Orders.OrderPlaced)", `${extra}        on(p: Orders.OrderPlaced)`),
       );
       const sys = loom.systems[0];
       const billing = sys.subdomains[0].contexts[1];
@@ -158,7 +158,7 @@ describe("consumer inbox key", () => {
     expect(alone).toEqual(["Billing/create/Bill.OrderPlaced", "Billing/on/Bill.OrderPlaced"]);
     // A handler for another event, declared before it, keys nothing new here.
     const withOther = await keysOf(
-      "        on(c: OrderCancelled) by c.order { let i = Invoice.create(orderRef: c.order) }\n",
+      "        on(c: Orders.OrderCancelled) by c.order { let i = Invoice.create(orderRef: c.order) }\n",
     );
     expect(withOther).toEqual(alone);
   });

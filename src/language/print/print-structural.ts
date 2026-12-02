@@ -506,13 +506,13 @@ function printApi(node: Api): string {
 
 function printDeployable(node: Deployable): string {
   // D-REALIZATION-AXES: `platform: <p>` may carry an optional `{ … }` block
-  // decomposing the platform bundle into orthogonal axes.  Print the block
-  // only when at least one axis is set (bare `platform: dotnet` otherwise).
+  // holding the `persistence:` axis.  Print the block only when it is set
+  // (bare `platform: dotnet` otherwise).
   const platformLine = `platform: ${enumOrString(node.platform, PLATFORM_KEYWORDS)}`;
-  const axes: string[] = [];
-  if (node.persistence) axes.push(`persistence: ${node.persistence}`);
-  if (node.directoryLayout) axes.push(`directoryLayout: ${node.directoryLayout}`);
-  const items: string[] = [axes.length > 0 ? block(platformLine, () => axes) : platformLine];
+  const persistence = node.persistence;
+  const items: string[] = [
+    persistence ? block(platformLine, () => [`persistence: ${persistence}`]) : platformLine,
+  ];
   if (node.contextRefs.length > 0) {
     items.push(`contexts: [${node.contextRefs.map((r) => r.$refText).join(", ")}]`);
   }
@@ -764,13 +764,19 @@ function printPolicyDecl(node: import("../generated/ast.js").PolicyDecl): string
   const name = node.name ? ` ${node.name}` : "";
   return block(`policy${name}`, () =>
     (node.rules ?? []).map((r) => {
-      if (r.effect === "read")
-        return `read ${r.target} requires ${r.gate ? printExpr(r.gate) : ""}`;
+      if (r.gate) return `${r.effect} ${r.target} requires ${printExpr(r.gate)}`;
       const verb = r.verb ? `${r.verb} ` : "";
       if (r.effect === "deny") return `deny ${verb}on ${r.target}`;
-      if (r.row) return `allow ${verb}on ${r.target} as ${r.binding} where ${printExpr(r.row)}`;
       const when = r.when ? ` when ${printExpr(r.when)}` : "";
-      return `allow ${verb}${r.level} on ${r.target}${when}`;
+      if (r.level) {
+        const row = r.row ? ` where ${printExpr(r.row)}` : "";
+        const as = r.binding ? ` as ${r.binding}` : "";
+        return `allow ${verb}${r.level} on ${r.target}${as}${when}${row}`;
+      }
+      const across = r.crossTenant ? "crossTenant " : "";
+      if (r.row)
+        return `allow ${across}${verb}on ${r.target} as ${r.binding} where ${printExpr(r.row)}`;
+      return `allow ${verb}on ${r.target}${when}`;
     }),
   );
 }

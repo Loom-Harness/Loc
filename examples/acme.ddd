@@ -89,7 +89,7 @@ system Acme {
 
                 function isMutable(): bool = status == Draft
 
-                operation addLine(productId: Product id, qty: int) {
+                operation addLine(productId: Products.Product id, qty: int) {
                     precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
                     precondition quantityMustBePositive: qty > 0
                     lines += OrderLine {
@@ -105,7 +105,7 @@ system Acme {
                 }
 
                 entity OrderLine {
-                    productId: Product id
+                    productId: Products.Product id
                     quantity: int
                     invariant lineQuantityMustBePositive: quantity > 0
                 }
@@ -138,7 +138,7 @@ system Acme {
             // backend (api / catalogApi) emits the matching
             // POST /workflows/place_order route.
             workflow placeOrder {
-              create(customerId: string, productId: Product id, quantity: int) {
+              create(customerId: string, productId: Products.Product id, quantity: int) {
                 precondition quantityMustBePositive: quantity > 0
                   let order = Order.create(
                       customerId: customerId,

@@ -56,6 +56,7 @@ import {
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
   checkFileUploadBinding,
+  checkForeignNames,
   checkGenericCarriers,
   checkHandlerBodies,
   checkI18nBlock,
@@ -446,6 +447,8 @@ export class DddValidator {
     // Restores the "`unknown` implies already-reported" invariant its
     // siblings assume.  Needs `services` for cross-file / workspace names.
     guard("unknown-name-refs", model, () => checkUnknownNameRefs(model, accept, this.services));
+    // Row 510: a declaration of another context is named `Context.Name`.
+    guard("foreign-names", model, () => checkForeignNames(model, accept));
     // `organizationContext` — the operating-scope accessor admits `.org`
     // only, and never on a `ui` (no switch gate there).
     guard("org-context-surface", model, () => checkOrgContextSurface(model, accept));

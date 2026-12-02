@@ -1,7 +1,8 @@
 // `Context.Name` names a declaration of another context in a type, an `X id`,
 // a projection's `from` and `join`, and an event subscription.  It resolves to
 // the same declaration as the bare name does, so the model lowers to the same
-// IR either way.
+// IR either way.  Inside a context, the bare name of another context's
+// declaration is refused.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -60,9 +61,12 @@ system S {
 const BARE = model(() => "");
 const QUALIFIED = model((c) => `${c}.`);
 
-/** The lowered IR with source positions dropped. */
-async function ir(src: string): Promise<unknown> {
-  const lowered = enrichLoomModel(lowerModel(await parseValid(src)));
+/** The lowered IR with source positions dropped.  The bare spelling is
+ *  refused (`loom.foreign-name-unqualified`) but still links, so it lowers
+ *  unvalidated. */
+async function ir(src: string, validate = true): Promise<unknown> {
+  const m = validate ? await parseValid(src) : (await parseString(src, { validate: false })).model;
+  const lowered = enrichLoomModel(lowerModel(m));
   return JSON.parse(
     JSON.stringify(lowered, (k, v) =>
       k === "origin" || k === "span" || k === "loc" ? undefined : v,
@@ -77,7 +81,7 @@ describe("context-qualified names", () => {
   });
 
   it("lowers to the same IR as the bare spelling", async () => {
-    expect(await ir(QUALIFIED)).toEqual(await ir(BARE));
+    expect(await ir(QUALIFIED)).toEqual(await ir(BARE, false));
   });
 
   it("prints back as written", async () => {
@@ -101,5 +105,30 @@ describe("context-qualified names", () => {
       ),
     );
     expect(errors.join("\n")).toContain("Orders.Customer");
+  });
+});
+
+describe("loom.foreign-name-unqualified", () => {
+  const codes = async (src: string) =>
+    (await parseString(src)).diagnostics
+      .filter((d) => d.code === "loom.foreign-name-unqualified")
+      .map((d) => `${d.range.start.line + 1}:${d.range.start.character + 1} ${d.message}`);
+
+  it("refuses a bare foreign name in every qualifiable position", async () => {
+    const found = await codes(BARE);
+    // field type, enum, value object, join, fold, workflow subscription, fold key type, from
+    expect(found).toHaveLength(8);
+    expect(found[0]).toContain(
+      "'Customer' is declared in context 'Customers', not in 'Orders'. Name it 'Customers.Customer'.",
+    );
+  });
+
+  it("admits the qualified spelling, the enclosing context, the shared kernel and system level", async () => {
+    expect(await codes(QUALIFIED)).toEqual([]);
+    const kernel = QUALIFIED.replace(
+      "system S {",
+      "valueobject Kernel { v: int }\nsystem S {",
+    ).replace("total: int\n      }", "total: int\n        k: Kernel\n      }");
+    expect(await codes(kernel)).toEqual([]);
   });
 });

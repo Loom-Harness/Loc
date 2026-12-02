@@ -48,6 +48,23 @@ Grammar-touching or `design` work: read the linked design records, follow the ma
 - New behavior: a parsing test, a negative validator test, a generator test per affected backend, completeness-pin updates.
 - Run the gates locally before pushing (`docs/testing.md` → "Running any CI gate locally"). Never push to see a check's verdict.
 
+## Frozen targets
+The reference pair is `platform: node` (Hono) and React with the `shadcn` design pack. Every other target is frozen: .NET, Java, Python and Elixir; Vue, Svelte, Angular, Feliz, Flutter and LiveView/HEEx; every other design pack. Each target states it as its `frozen` fact in `src/platform/target-facts.ts` (a design pack in `PACK_FAMILY_FACTS`, `src/util/builtin-formats.ts`), and code reads the fact, never a target name.
+
+1. **A frozen emitter changes in three ways only:**
+   - a refactor whose output is byte-identical over the corpus (`scripts/capture-corpus-snapshot.mjs --diff` and `scripts/capture-frontend-snapshot.mjs --diff`, before and after);
+   - a change decided in shared code that flows into it mechanically, proved by one run of that target's existing wire-golden leg;
+   - an honest refusal, where the target would need new rendering.
+
+   No new rendering and no bug fixes. A frozen target keeps compiling: its typecheck and the byte-identical corpus diff hold on every change.
+2. **A new construct lands its decisions once** — grammar, validators, lowering, `src/ir/plan/` facts — and renders on the reference pair only:
+   - list it in `src/util/post-freeze-constructs.ts`, with its detector in `POST_FREEZE_ROWS` (`src/ir/validate/checks/frozen-target-checks.ts`); phase ⑦ then refuses it on every frozen platform, ui framework and design pack with `loom.target-frozen-unsupported`;
+   - put a new leaf on the live half of its contract — `LiveExprLeaves`, `LiveStmtLeaves`, `PostFreezeWorkflowKind`, `LiveWalkerSeams` — which only the node and React tables are typed with, so they fail to typecheck until they render it and no frozen table changes;
+   - a new pack primitive template joins `POST_FREEZE_PRIMITIVES`, which the required-template gate asks of the live packs only.
+3. **A fixture leaves a frozen backend's manifest row only when rule 1 ends in a refusal**, and its sidecar names that backend under `frozenRefused`. The count per backend is the **unfreeze debt**: `test/system/unfreeze-debt.test.ts` computes it, proves each refusal fires, and pins the figure in `UNFREEZE_DEBT`, so every refusal updates it in the same change.
+4. **A bug on a frozen target** is filed with the `frozen-target` label and waits. Known isolation leaks on frozen backends are listed on their issues, not fixed. The docs mark frozen targets experimental.
+5. **A target is unfrozen by passing the conformance gate on the corpus.** Its fact flips, its `frozenRefused` entries return to its rows, and it renders every post-freeze construct.
+
 ## 5. Stay inside the issue — file what you find
 Anything you discover that the issue's acceptance does not need is **filed, not fixed**:
 1. Search for a duplicate (code, error text, file). If found, comment your repro there.

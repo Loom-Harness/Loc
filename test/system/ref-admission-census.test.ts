@@ -26,7 +26,13 @@ import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 /** The corpus fixtures whose model persists a reference to a tenantOwned
  *  target.  A fixture that gains one is caught by the completeness case. */
-const FIXTURES = ["tenancy-owned", "policy-row-rules", "shareable", "org-context"] as const;
+const FIXTURES = [
+  "tenancy-owned",
+  "tenancy-gated",
+  "policy-row-rules",
+  "shareable",
+  "org-context",
+] as const;
 
 import type { Backend } from "../fixtures/corpus/backends.js";
 

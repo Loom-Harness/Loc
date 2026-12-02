@@ -166,6 +166,21 @@ export interface StmtTarget {
   ): string;
 }
 
+/**
+ * The leaves of the `StmtIR` kinds added after the target freeze
+ * (`src/util/post-freeze-constructs.ts`).  Only the live targets' factories
+ * return this half (`LiveStmtTarget`), so a kind added here fails to
+ * typecheck until each live target renders it, while a frozen factory —
+ * returning `StmtTarget` — needs no edit.  Phase ⑦ refuses the kind on every
+ * frozen target, so the dispatcher never asks a frozen table for it.
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: the post-freeze leaves join here
+export interface LiveStmtLeaves {}
+
+/** A live target's statement leaves: the frozen-era contract plus every
+ *  post-freeze leaf. */
+export type LiveStmtTarget = StmtTarget & LiveStmtLeaves;
+
 /** Render a statement body to the pre-joined whole — exactly
  *  `renderStmtChunksWith(...).join("\n")`, the shape every backend's
  *  `render<X>Statements` already had. */

@@ -131,7 +131,7 @@ function stmtCallsDomainService(s: StmtIR): boolean {
 // `_create(parentId, …fields)` positional factory on parts (the target
 // of the renderer's `new <Part>` arm).  Mutation happens through fields
 // (operations are methods ON the class; the aggregate writes through its
-// containments because parts share its package in both layouts).
+// containments because parts share its package).
 //
 // Collection fields are non-final (Hibernate replaces them on load) but
 // initialised inline; `_domainEvents` is `transient` so JPA ignores it
@@ -147,8 +147,8 @@ export interface JavaSuperTypeInfo {
   readonly derivedNames?: ReadonlySet<string>;
   readonly sharesIdentity?: boolean;
   /** Package the base class lives in — imported when it differs from the
-   *  concrete's package (byLayer puts each aggregate in its own
-   *  per-plural package; base fields are `protected` for exactly this). */
+   *  concrete's package (each aggregate has its own feature package; base
+   *  fields are `protected` for exactly this). */
   readonly pkg?: string;
 }
 
@@ -785,9 +785,8 @@ export function renderJavaEntity(
   // counter (see emit/repository.ts) — it issues the guarded
   // `update … set version = version + 1 where id = ? and version = ?` and then
   // reflects the new value onto the in-memory aggregate through this mutator,
-  // so the response DTO and the row can never disagree.  Package-private is not
-  // enough: `directoryLayout` can put the repository impl in a different package
-  // from the entity.
+  // so the response DTO and the row can never disagree.  Public, so a
+  // repository in any package can call it.
   const versionFieldName =
     (persistence || options.documentRoot === true) && isAgg(entity) && aggregateIsVersioned(entity)
       ? entity.fields.find(
@@ -897,8 +896,7 @@ export function renderJavaEntity(
     // advances it, so a second handle loaded at the same version re-inserts a
     // version the first already wrote and loses the (stream_type, stream_id,
     // version) key — the RS-40 409 — instead of keeping a decision taken on a
-    // stale fold.  Public accessors: `directoryLayout` can put the store in a
-    // different package from the entity.
+    // stale fold.  Public accessors, so a store in any package can call them.
     applierLines.push(`    private transient int _streamVersion;`);
     applierLines.push("");
     applierLines.push(`    /** Internal: the stream version this instance was folded to. */`);
@@ -1416,8 +1414,8 @@ export function renderJavaAbstractBaseEntity(
       ? renderRestrictionAnnotations(options.restrictionHost, base.name)
       : [];
   const persistence = options.persistence;
-  // `protected` — concretes may live in a different package (byLayer)
-  // and their factories / operations write through these fields.
+  // `protected` — each concrete lives in its own feature package, and its
+  // factories / operations write through these fields.
   const idLines = options.tph
     ? [
         ...(persistence

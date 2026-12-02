@@ -1,6 +1,4 @@
 import type { PlatformAdapterDefaults, PlatformAdapters } from "../generator/_adapters/index.js";
-import { byFeatureLayoutAdapter } from "../generator/dotnet/adapters/by-feature-layout.js";
-import { byLayerLayoutAdapter } from "../generator/dotnet/adapters/by-layer-layout.js";
 import { cqrsStyleAdapter } from "../generator/dotnet/adapters/cqrs-style.js";
 import { dapperPersistenceAdapter } from "../generator/dotnet/adapters/dapper-persistence.js";
 import { efcorePersistenceAdapter } from "../generator/dotnet/adapters/efcore-persistence.js";
@@ -64,7 +62,6 @@ const dotnetPlatform: PlatformSurface = {
     sys,
     migrations,
     styleAdapter,
-    layoutAdapter,
     emitTrace,
     sourcemap,
     sourceTexts,
@@ -72,12 +69,11 @@ const dotnetPlatform: PlatformSurface = {
   }): Map<string, string> {
     const namespace = dotnetNamespace(deployable.name, contexts);
     // The orchestrator (`generator/dotnet/index.ts`) dispatches
-    // per-aggregate CQRS emission + byLayer path routing through the
-    // deployable's RESOLVED style / layout adapters
-    // (D-REALIZATION-AXES `application:` / `directoryLayout:`).  The
+    // per-aggregate CQRS emission through the deployable's RESOLVED style
+    // adapter.  The
     // resolution itself happens at the system orchestrator (`src/system/`,
     // which may import `platform/resolve-adapters.ts`); we just FORWARD the
-    // resolved adapters into the generator.  This keeps the generator free
+    // resolved adapter into the generator.  This keeps the generator free
     // of any `src/generator/* → src/platform/*` edge (the backend-packages
     // layering invariant) and avoids re-entering the load-time cycle
     // (registry → platform/dotnet → generator/dotnet/index → ir/enrich →
@@ -92,7 +88,6 @@ const dotnetPlatform: PlatformSurface = {
         sys,
         migrations,
         styleAdapter,
-        layoutAdapter,
         frontendContract,
       },
       { emitTrace, sourcemap, sourceTexts },
@@ -135,7 +130,7 @@ const dotnetPlatform: PlatformSurface = {
     };
   },
   // .NET — EF Core + Dapper persistence; CQRS emission style (fixed, not a
-  // user knob); byLayer + byFeature layout.  Built lazily (see
+  // user knob).  Built lazily (see
   // PlatformSurface.adapters jsdoc) so the adapter bindings are read after
   // init, not during the load-time cycle.
   adapters(): PlatformAdapters {
@@ -147,10 +142,6 @@ const dotnetPlatform: PlatformSurface = {
       styles: {
         cqrs: cqrsStyleAdapter,
       },
-      layouts: {
-        byLayer: byLayerLayoutAdapter,
-        byFeature: byFeatureLayoutAdapter,
-      },
     };
     return menu;
   },
@@ -160,7 +151,6 @@ const dotnetPlatform: PlatformSurface = {
       // declares `["state","eventLog"]` and emits the append/fold repository).
       persistence: { state: "efcore", eventLog: "efcore" },
       style: "cqrs",
-      layout: "byLayer",
     };
   },
   // M26: `--sourcemap`-gated coreclr launch config, pointing VS Code's C#

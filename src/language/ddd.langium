@@ -317,24 +317,20 @@ PermissionDecl:
 
 Deployable:
     'deployable' name=LooseName '{'
-        // The optional `{ … }` block decomposes the platform bundle into
-        // orthogonal realization axes.  `platform` stays a direct string
-        // property (every AST/IR consumer reads `d.platform` as a string);
-        // the block is additive and optional, so bare `platform: dotnet`
-        // parses unchanged.  Axis values are `LooseName` — the menu is
-        // enforced by the validator, not the parser (the `design:` precedent).
+        // The optional `{ … }` block holds the one realization axis,
+        // `persistence:`.  `platform` stays a direct string property (every
+        // AST/IR consumer reads `d.platform` as a string); the block is
+        // optional, so bare `platform: dotnet` parses unchanged.  The axis
+        // value is a `LooseName` — the menu is enforced by the validator,
+        // not the parser (the `design:` precedent).
         ('platform' ':' platform=Platform
-            ('{' (
-                  'persistence' ':' persistence=LooseName ','?
-                | 'directoryLayout' ':' directoryLayout=LooseName ','?
-            )* '}')?
+            ('{' ('persistence' ':' persistence=LooseName ','?)? '}')?
             ','?)
         // The remaining clauses are ORDER-INDEPENDENT: each is introduced by
         // a distinct keyword, so an interleaving `(...)*` group parses them in
-        // any order (same shape as the realization-axes sub-block above). The
-        // value of a ref clause is a single token consumed before the loop
-        // re-checks the next clause keyword, so reordering introduces no
-        // ambiguity. (`platform` stays first as the deployable's lead.)
+        // any order.  The value of a ref clause is a single token consumed
+        // before the loop re-checks the next clause keyword, so reordering
+        // introduces no ambiguity. (`platform` stays first as the deployable's lead.)
         (
             // Contexts the deployable hosts (refs are BoundedContext, not the
             // subdomain wrappers).
@@ -1332,6 +1328,11 @@ PolicyDecl:
 
 // `allow [write] <level> on <Aggregate> [when <caller-only expr>]` — a level
 // rule; `when` gates it on the CALLER (`currentUser` claims), never the row.
+// `allow [write] <level> on <Aggregate> as <row> [when …] where <row predicate>`
+// — the same level, narrowed to the rows the predicate admits.
+// `allow crossTenant [read|write] on <Aggregate> as <row> where …` — a
+// cross-tenant row rule: it reaches rows outside the tenant floor, still
+// through the caller's level.
 // `allow [read|write] on <Aggregate> as <row> where <row predicate>` — a ROW
 // RULE (`read`, the default, is an identifier the validator pins, as on the
 // gate rule below):
@@ -1357,6 +1358,10 @@ PolicyDecl:
 // WRITE (reads stay, mutations 404).  Deny wins over allow, resolved in
 // enrichment.  Only new keyword is `deny` (`read` is still not one).
 //
+// `write <Aggregate> requires <expr>` — WHO MAY WRITE the aggregate at all:
+// the gate twin of the read gate below, evaluated before the load of every
+// mutation of the aggregate.
+//
 // `read <Aggregate> requires <expr>` — WHO MAY READ the aggregate at all.  The
 // gate covers every read of it the compiler derives or the author declares:
 // the list `GET /<aggs>`, the by-id `GET /<aggs>/{id}`, each repository find's
@@ -1371,11 +1376,13 @@ PolicyDecl:
 // `effect` stays the discriminator — this rule is a gate, not a ladder rung,
 // so it takes no level.
 PolicyReadRule:
-      effect='allow' (verb=PolicyVerb)? level=ReadLevel 'on' target=ID ('when' when=Expression)?
+      effect='allow' (verb=PolicyVerb)? level=ReadLevel 'on' target=ID
+        ( 'as' binding=ID ('when' when=Expression)? 'where' row=Expression
+        | ('when' when=Expression)? )
     | effect='allow' verb=PolicyShareVerb 'on' target=ID ('when' when=Expression)?
-    | effect='allow' (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=ID 'as' binding=ID 'where' row=Expression
+    | effect='allow' (crossTenant?='crossTenant')? (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=ID 'as' binding=ID 'where' row=Expression
     | effect='deny' (verb=PolicyVerb)? 'on' target=ID
-    | effect=PolicyGateVerb target=ID 'requires' gate=Expression;
+    | effect=(PolicyGateVerb | PolicyVerb) target=ID 'requires' gate=Expression;
 
 // The head of a gate rule: `read` (pinned by the validator, see above).
 PolicyGateVerb returns string:
@@ -2238,7 +2245,7 @@ SoftKeywordsExceptSort returns string:
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
       | 'cookie' | 'covers' | 'criterion' | 'cron' | 'crossTenant'
       | 'dataSources' | 'date' | 'delivery' | 'deny' | 'denyByDefault' | 'deployable' | 'desc' | 'description'
-      | 'design' | 'directoryLayout' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
+      | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
       | 'embedded' | 'enforcement' | 'entitles' | 'env' | 'ephemeral' | 'error' | 'event'
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
       | 'flutter' | 'footer' | 'framework' | 'gateway' | 'gathers' | 'group' | 'header' | 'hosts' | 'httpStatus'

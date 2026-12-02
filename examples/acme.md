@@ -229,8 +229,8 @@ One `docker-compose.yml` wires the four projects to a shared Postgres
    Each deployable compiles only the contexts it lists, so the same
    source produces different binaries.
 2. **`catalogApi` (.NET) and `catalogWeb` (Hono) serve the same
-   contracts on different runtimes.**  The `contracts/wire-spec.json`
-   artifact and the cross-platform OpenAPI check in CI keep their wire
+   contracts on different runtimes.**  The reference OpenAPI document
+   (`contracts/<deployable>.openapi.json`) and the cross-platform OpenAPI check in CI keep their wire
    shapes identical.
 3. **`webApp` targets `api`** and binds each of the `WebApp` ui's api
    parameters to it.  `platform: web` builds the ui's framework
@@ -310,7 +310,7 @@ declarations across the workspace.
 acme-out/
 ├── docker-compose.yml          # db + 4 services (+ docker-compose.obs.yml)
 ├── db-init/                    # one database per backend
-├── .loom/                      # wire-spec.json, diagrams, traceability
+├── .loom/                      # OpenAPI documents, diagrams, traceability
 │
 ├── api/                        # .NET — all three contexts
 │   ├── Domain/                 # aggregates, ids, value objects, events

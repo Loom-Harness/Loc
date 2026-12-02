@@ -3,7 +3,9 @@
 The conformance harness is the cross-backend gate that catches generator
 drift across backends. Five backends boot (Hono / .NET / Phoenix /
 Python / Java) and **all five are diffed** — the parity check compares
-every pair (10 pairs = 5 choose 2). One DSL source describes one contract; the backends emit
+each backend's served document against the reference contract: the
+OpenAPI document the compiler renders from the model's plan facts
+(`contracts/<deployable>.openapi.json`). One DSL source describes one contract; the backends emit
 OpenAPI specs whose **wire surface is structurally identical** — same
 operations, operationIds, component
 schema names, field names, required sets, enum value-sets, response
@@ -55,17 +57,20 @@ The diff is one pure function plus a small e2e wrapper. Every dimension
 has unit-test coverage in the fast suite; the e2e wrapper only owns
 the docker-compose fetch.
 
-### All-pairs diff
+### Reference diff
 
-The harness compares **every pair** of the five diffed backends
-(`hono ↔ dotnet`, `hono ↔ phoenix`, `dotnet ↔ phoenix`, `hono ↔ python`,
-`dotnet ↔ python`, `phoenix ↔ python`, `hono ↔ java`, `dotnet ↔ java`,
-`python ↔ java`, `phoenix ↔ java` — ten pairs) rather than only
-checking each against a single reference. The non-Hono pairs catch
-symmetric drift — two non-Hono backends shipping a contract change in
-lockstep, leaving Hono behind. Without them, the reference-diffs would
-each report "X drifts from Hono" without making the joint relationship
-explicit.
+The harness compares each of the five served documents against its
+deployable's **reference contract**, `contracts/<deployable>.openapi.json`,
+which phase ⑨ renders from the same plan facts the backends render their
+routes from (`src/system/openapi.ts`).  The reference is the same whichever
+platform serves the api, so a backend that answers differently from it is
+the one that drifted.  Two backends that both match the reference agree
+with each other, so the five reference pairs are the whole check; a
+contract change two backends ship in lockstep fails both pairs.  The
+reference declares auth (a 401 on every protected operation, the
+operating-scope 403), as node does; the other backends do not yet, and a
+dated waiver (`test/_helpers/openapi-auth-waiver.ts`) covers exactly that
+difference.
 
 Java's spec is springdoc-inferred from source metadata
 (`src/generator/java/emit/openapi-docs.ts`): `@ApiResponse` per method for
@@ -166,9 +171,8 @@ with the tracking issue and removed once the generator work lands:
 
 ### Strict gating
 
-All ten pairs over the five diffed backends (`hono↔dotnet`, `hono↔phoenix`,
-`dotnet↔phoenix`, `hono↔python`, `dotnet↔python`, `phoenix↔python`,
-`hono↔java`, `dotnet↔java`, `python↔java`, `phoenix↔java`) hard-fail
+Every reference pair (`reference↔hono`, `reference↔dotnet`, `reference↔phoenix`,
+`reference↔python`, `reference↔java`) hard-fails
 under `LOOM_E2E_STRICT_PARITY=1` (the `conformance-parity.yml` job). #707
 brought .NET byte-identical with Hono; #716 brought Phoenix in line (named
 enum schemas, `{id}` create response, bare-array views, request-bool
@@ -299,8 +303,8 @@ actual runtime behaviour. Things that slip through:
   `defimpl Jason.Encoder` outputs `createdAt` but its OpenApiSpex spec
   declares `created_at`, the harness sees no divergence (it only
   compares spec to spec). Caught instead by the per-backend wire
-  contract: `<outdir>/contracts/wire-spec.json` from
-  `src/system/wire-spec.ts`, diffed by the existing wire-spec tests.
+  contract: `<outdir>/contracts/<deployable>.openapi.json` from
+  `src/system/openapi.ts`, diffed by `ddd diff` (`src/system/openapi-diff.ts`).
 
 - **A backend that does not implement its own published spec.** The
   same blind spot, one level up: if every backend's spec agrees, the

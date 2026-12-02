@@ -120,7 +120,9 @@ describe("Hono typed in-system api client", () => {
     // fails `tsc` on a missing export.  Pre-existing (it reproduces with no api
     // call at all) — the foreign-id collection covered workflow STATE fields
     // and foreign event fields, never starter params.
-    const files = await emit(SRC.replace("create(orderId: string)", "create(orderId: Order id)"));
+    const files = await emit(
+      SRC.replace("create(orderId: string)", "create(orderId: Orders.Order id)"),
+    );
     const ids = files.get("shipping_svc/domain/ids.ts") ?? "";
     expect(ids).toContain("export type OrderId =");
   });
