@@ -113,6 +113,7 @@ describe("matched op result — node", () => {
       "switch (r.type) {",
       'case "int": {',
       "const left = r.value;",
+      "accounts.keep(a);",
       "__writes.push(async (tx) => {",
       "await new AccountRepository(tx, __deferred).save(a);",
       "});",
