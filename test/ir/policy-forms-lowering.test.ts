@@ -86,3 +86,39 @@ describe("narrowing policy forms", () => {
     }
   });
 });
+
+describe("a delete is a write", () => {
+  const guarded = (policy: string) => `
+system S {
+  user { id: string  tenantId: string  role: string }
+  auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org { name: string }
+      aggregate Doc with tenantOwned {
+        title: string
+        create(title: string) { requires currentUser.role == "admin"  title := title }
+        destroy { }
+      }
+      policy { read Doc requires true  read Org requires true  ${policy} }
+    }
+  }
+  api Api from M
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+}`;
+  const ungated = async (policy: string) =>
+    (await validate(guarded(policy))).diagnostics
+      .filter((d) => d.code === "loom.default-deny-ungated")
+      .map((d) => d.message.match(/'([\w.]+)'/)?.[1]);
+
+  it("leaves a destroy ungated under denyByDefault when only the read gate names it", async () => {
+    expect(await ungated("")).toEqual(["Doc.destroy"]);
+  });
+
+  it("gates the destroy by `write X requires`", async () => {
+    expect(await ungated('write Doc requires currentUser.role == "admin"')).toEqual([]);
+  });
+});

@@ -922,7 +922,7 @@ Declaration syntax also appears in [Systems & deployables](02-systems-and-topolo
 
 ### `write` — who may write an aggregate
 
-`write <Aggregate> requires <expr>` beside the read gate decides who may write the aggregate at all: it is the leading gate of every create, operation and destroy of it, the derived `update` included (403). Like the read gate it reads only `currentUser` and constants. Under `enforcement: denyByDefault` a write gate is the mutation's gate like any `requires`.
+`write <Aggregate> requires <expr>` beside the read gate decides who may write the aggregate at all: it is the leading gate of every create, operation and destroy of it, the derived `update` included (403). Like the read gate it reads only `currentUser` and constants. Under `enforcement: denyByDefault` a write gate is the mutation's gate like any `requires`. A delete is a write: a destroy is admitted by its own `requires` or the write gate, never by the read gate, and row scope still decides which rows it reaches.
 
 ```ddd
 policy {
