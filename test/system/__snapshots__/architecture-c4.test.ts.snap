@@ -20,24 +20,12 @@ model {
       Orders = component 'Orders'
       Customers = component 'Customers'
     }
-    catalogWeb = container 'catalogWeb' {
-      technology 'node'
-      Products = component 'Products'
-      Customers = component 'Customers'
-    }
-    catalogApi = container 'catalogApi' {
-      technology 'dotnet'
-      Products = component 'Products'
-      Customers = component 'Customers'
-    }
     webApp = container 'webApp' {
       technology 'web'
     }
     db = database 'PostgreSQL'
 
     api -> db 'reads / writes'
-    catalogWeb -> db 'reads / writes'
-    catalogApi -> db 'reads / writes'
     webApp -> api 'calls'
   }
 }

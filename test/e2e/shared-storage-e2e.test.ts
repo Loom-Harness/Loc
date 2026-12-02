@@ -16,7 +16,7 @@
 //     by context, so `writer` seeding Catalog's `default` does not mark Orders'
 //     `default` as applied.
 //
-// Opt-in: LOOM_SHARED_STORAGE_E2E=1 (npm run test:storage-wiring).  Needs
+// Opt-in: LOOM_SHARED_STORAGE_E2E=1 (npm run test:shared-storage, before the multi-backend harness).  Needs
 // docker.  The images build with `--network host` and the caller's proxy env,
 // and LOOM_E2E_CA_DIR=<dir-of-*.crt> drops a TLS-intercepting proxy's CA into
 // each image (the generated Dockerfiles copy `certs/`); a plain CI runner needs

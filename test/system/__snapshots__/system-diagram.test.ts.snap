@@ -22,17 +22,11 @@ flowchart LR
   subgraph deployables["🚀 Deployables"]
     direction TB
     deploy_api{{"api · dotnet"}}
-    deploy_catalogWeb{{"catalogWeb · node"}}
-    deploy_catalogApi{{"catalogApi · dotnet"}}
     deploy_webApp{{"webApp · web"}}
   end
   deploy_api -->|serves| ctx_Products
   deploy_api -->|serves| ctx_Orders
   deploy_api -->|serves| ctx_Customers
-  deploy_catalogWeb -->|serves| ctx_Products
-  deploy_catalogWeb -->|serves| ctx_Customers
-  deploy_catalogApi -->|serves| ctx_Products
-  deploy_catalogApi -->|serves| ctx_Customers
   deploy_webApp -.->|calls| deploy_api"
 `;
 
