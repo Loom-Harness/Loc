@@ -55,16 +55,22 @@ describe("dotnet migrations emitter", () => {
       "Api",
       out,
     );
-    // Filename / class / [Migration] id are module-qualified ("Sales")
-    // so a backend hosting several modules doesn't collide every
-    // module's "Initial" onto one file.
-    expect(out.has("Migrations/20260101000000_Sales_Initial.cs")).toBe(true);
+    // The file sits in its chain's folder beside the chain's migrations
+    // DbContext; filename / class / [Migration] id stay chain-qualified
+    // ("Sales").
+    expect(out.has("Migrations/contexts/Sales/20260101000000_Sales_Initial.cs")).toBe(true);
+    const context = out.get("Migrations/contexts/Sales/SalesContextMigrations.cs")!;
+    // The chain keeps its own history, in its context's schema.
+    expect(context).toContain('public const string HistorySchema = "sales";');
+    expect(context).toContain(
+      'npgsql.MigrationsHistoryTable("__EFMigrationsHistory", SalesContextMigrations.HistorySchema)',
+    );
     // ModelSnapshot is intentionally absent — `dotnet ef migrations add` is
     // never invoked against this project, and `Database.Migrate()` only
     // consults the [Migration] classes + __EFMigrationsHistory at runtime.
     expect(out.has("Migrations/AppDbContextModelSnapshot.cs")).toBe(false);
 
-    const mig = out.get("Migrations/20260101000000_Sales_Initial.cs")!;
+    const mig = out.get("Migrations/contexts/Sales/20260101000000_Sales_Initial.cs")!;
     expect(mig).toMatch(/namespace Api\.Migrations/);
     // EF's MigrationsAssembly only discovers Migration subclasses whose
     // [DbContext] attribute matches the context handed to Migrate() —
@@ -74,7 +80,7 @@ describe("dotnet migrations emitter", () => {
     // layouts (byFeature, TPH) nest a same-named child namespace, against
     // which a relative `Api.Infrastructure…` would mis-resolve (CS0234).
     expect(mig).toMatch(
-      /\[DbContext\(typeof\(global::Api\.Infrastructure\.Persistence\.AppDbContext\)\)\]/,
+      /\[DbContext\(typeof\(global::Api\.Migrations\.SalesContextMigrations\)\)\]/,
     );
     expect(mig).toMatch(/using Microsoft\.EntityFrameworkCore\.Infrastructure;/);
     expect(mig).toMatch(/\[Migration\("20260101000000_Sales_Initial"\)\]/);
@@ -118,7 +124,7 @@ describe("dotnet migrations emitter", () => {
       "Api",
       out,
     );
-    const mig = out.get("Migrations/20260101000000_Sales_Initial.cs")!;
+    const mig = out.get("Migrations/contexts/Sales/20260101000000_Sales_Initial.cs")!;
     // The context's schema is created first, then every relation is
     // schema-qualified so EF's `ToTable("pipelines","catalog")` mapping
     // finds the table it queries at runtime.
@@ -153,15 +159,18 @@ describe("dotnet migrations emitter", () => {
     }`);
     const program = [...files.entries()].find(([k]) => /api\/Program\.cs$/.test(k))?.[1];
     expect(program, "Program.cs missing").toBeDefined();
-    expect(program).toContain("db.Database.Migrate()");
+    expect(program).toContain("chain.Database.Migrate()");
+    expect(program).toContain(
+      'Api.Migrations.CatalogContextMigrationsRegistration.AddCatalogContextMigrations(builder.Services, builder.Configuration.GetConnectionString("Default"));',
+    );
     expect(program).not.toContain("EnsureCreated");
 
     // And the migration class itself is discoverable by that Migrate() call.
-    const mig = [...files.entries()].find(([k]) => /api\/Migrations\/.*\.cs$/.test(k))?.[1];
+    const mig = [...files.entries()].find(([k]) =>
+      /api\/Migrations\/.*\/\d+_[^/]*\.cs$/.test(k),
+    )?.[1];
     expect(mig, "migration class missing").toBeDefined();
-    expect(mig).toContain(
-      "[DbContext(typeof(global::Api.Infrastructure.Persistence.AppDbContext))]",
-    );
+    expect(mig).toContain("[DbContext(typeof(global::Api.Migrations.CatalogContextMigrations))]");
   });
 
   it("escapes embedded double-quotes in SQL for the verbatim string literal", () => {
@@ -177,7 +186,7 @@ describe("dotnet migrations emitter", () => {
       "Api",
       out,
     );
-    const path = [...out.keys()].find((k) => k.endsWith(".cs") && !k.includes("Snapshot"))!;
+    const path = [...out.keys()].find((k) => /\/\d+_[^/]*\.cs$/.test(k))!;
     const body = out.get(path)!;
     // The identifier is `"`-quoted (embedded `"` doubled per Postgres) and
     // then EACH `"` doubles again inside the C# `@"..."` verbatim literal.
