@@ -317,7 +317,21 @@ export const DELIVERY_ENVELOPE = {
    *  capture, so the relay opens the listener's frame as the system principal
    *  of that tenant.  Every backend strips it before decoding. */
   originKey: "__origin",
+  /** The key a relayed event carries its row's destination under, so each
+   *  layer of the in-process chain runs only that row's listener (or publishes
+   *  only to that row's channel).  An event with no destination is an inline
+   *  dispatch and reaches every listener. */
+  destinationKey: "__destination",
+  /** True on the one row of a message that also tells the browser, so a
+   *  message fans out to many listener rows but streams one frame. */
+  frameKey: "__frame",
 } as const;
+
+/** The destination of the row of `event` that also streams the browser
+ *  frame: the first of its rows. */
+export function frameDestination(rows: readonly DeliveryRow[]): string | undefined {
+  return rows[0]?.destination;
+}
 
 /** Where a NEW broker consumer group starts reading.  Kafka: a work-queue
  *  channel (`delivery: queue` / `retention: work`) starts at the earliest

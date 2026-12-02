@@ -66,13 +66,6 @@ const SHARED_POLICY: Waiver = {
   standing:
     "the relay's claim lock in the shared delivery policy every frozen relay reads; the per-key delivery pick is `deliveryPickSql`",
 };
-const NODE_RELAY: Waiver = {
-  deferred:
-    "node's batch relay claims with the drizzle lock; it moves to the per-destination rows and `deliveryPickSql`",
-  reviewUntil: "2027-02-28",
-  blockedBy: "#6245",
-};
-
 /** Today's hand-derived copies: file → rule → row.  Only ever lowered. */
 const LEDGER: Record<string, Record<string, Row>> = {
   "src/generator/_channels/delivery-policy.ts": { pick: { count: 1, waiver: SHARED_POLICY } },
@@ -94,7 +87,6 @@ const LEDGER: Record<string, Record<string, Row>> = {
     "order-key": { count: 3, waiver: FROZEN },
     pick: { count: 2, waiver: FROZEN },
   },
-  "src/platform/hono/shared/workflow-builder.ts": { pick: { count: 1, waiver: NODE_RELAY } },
 };
 
 function sources(dir: string): string[] {

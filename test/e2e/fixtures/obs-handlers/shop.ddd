@@ -1,0 +1,28 @@
+// An api written as `scaffoldHandlers` + `scaffoldApi`: its routes run explicit
+// handlers.  The observability e2e drives them and expects the log lines and
+// counters a derived route of the same aggregate raises.
+system Shop {
+  subdomain Sales {
+    context Sales with scaffoldHandlers {
+      aggregate Order with crudish {
+        customer: string
+        status: string
+
+        operation confirm() {
+          status := "confirmed"
+        }
+      }
+      repository Orders for Order { }
+    }
+  }
+  api ShopApi with scaffoldApi(of: Sales)
+  storage db { type: postgres }
+  resource salesState { for: Sales, kind: state, use: db }
+  deployable shop {
+    platform: node
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+}

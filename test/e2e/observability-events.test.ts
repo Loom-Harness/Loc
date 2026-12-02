@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateBackendProject } from "./support/backend-project.js";
 import { requireDocker } from "./support/docker-probe.js";
+import { driveHandlerRoutes, expectHandlerObservability } from "./support/handler-obs.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 
 // ---------------------------------------------------------------------------
@@ -76,9 +77,103 @@ function parseLines(raw: string): LogLine[] {
   return out;
 }
 
+/** A throwaway postgres sidecar; boot applies the schema migrations. */
+async function startPostgres(): Promise<{ port: number; container: string }> {
+  const port = await freePort();
+  const container = `loom-obs-hono-pg-${Date.now()}`;
+  execSync(
+    `docker run -d --rm --name ${container} ` +
+      `-e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app ` +
+      `-p ${port}:5432 postgres:18-alpine`,
+    { stdio: "pipe", timeout: 60_000 },
+  );
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    try {
+      execSync(`docker exec ${container} pg_isready -U postgres`, {
+        stdio: "pipe",
+        timeout: 5_000,
+      });
+      break;
+    } catch {
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  return { port, container };
+}
+
 describe.skipIf(!ENABLED)(
   "generated Hono backend emits the observability catalog on stdout (LOOM_OBS_E2E=1)",
   () => {
+    it("a route served by an explicit handler logs and counts its operations like a derived route", async () => {
+      requireDocker("LOOM_OBS_E2E=1");
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-obs-handlers-"));
+      const pg = await startPostgres();
+      let child: ReturnType<typeof spawn> | undefined;
+      try {
+        const outDir = generateBackendProject(
+          repoRoot,
+          "test/e2e/fixtures/obs-handlers/shop.ddd",
+          "node",
+          tmpDir,
+        );
+        installGeneratedProject(outDir, { timeout: 180_000 });
+        const port = await freePort();
+        child = spawn("npx", ["tsx", "index.ts"], {
+          cwd: outDir,
+          env: {
+            ...process.env,
+            DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${pg.port}/app`,
+            PORT: String(port),
+          },
+          stdio: ["ignore", "pipe", "pipe"],
+          detached: true,
+        });
+        let stdout = "";
+        child.stdout?.on("data", (c: Buffer) => {
+          stdout += c.toString("utf8");
+        });
+        child.stderr?.on("data", (c: Buffer) => {
+          stdout += c.toString("utf8");
+        });
+        await new Promise<void>((resolve, reject) => {
+          const deadline = Date.now() + 30_000;
+          const tick = setInterval(() => {
+            if (parseLines(stdout).some((l) => l.event === "server_listening")) {
+              clearInterval(tick);
+              resolve();
+            } else if (Date.now() > deadline) {
+              clearInterval(tick);
+              reject(new Error(`server didn't announce server_listening; stdout:\n${stdout}`));
+            }
+          }, 100);
+        });
+
+        const base = `http://127.0.0.1:${port}`;
+        const id = await driveHandlerRoutes(base);
+        await new Promise<void>((resolve) => setTimeout(resolve, 200));
+
+        const metrics = await (await fetch(`${base}/metrics`)).text();
+        expectHandlerObservability(parseLines(stdout), metrics, id);
+      } finally {
+        try {
+          if (child?.pid) process.kill(-child.pid, "SIGKILL");
+        } catch {
+          /* best-effort */
+        }
+        try {
+          execSync(`docker rm -f ${pg.container}`, { stdio: "pipe", timeout: 30_000 });
+        } catch {
+          /* best-effort */
+        }
+        try {
+          fs.rmSync(tmpDir, { recursive: true, force: true });
+        } catch {
+          /* best-effort */
+        }
+      }
+    }, 240_000);
+
     it("boot + /health round-trip emits the expected catalog stream with correlated request_id", async () => {
       // Prerequisite check INSIDE the test (not in skipIf), so LOOM_OBS_E2E=1
       // without docker fails loudly instead of passing silently.

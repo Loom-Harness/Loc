@@ -716,10 +716,10 @@ export function renderChannelsModule(
       // The rest is the event's own fields; widening it to the envelope's
       // `Record<string, unknown>` is an ordinary, checked assignment.
       "function envelopeFor(",
-      `  event: DomainEvent & { readonly ${DELIVERY_ENVELOPE.eventIdKey}?: string },`,
+      `  event: DomainEvent & { readonly ${DELIVERY_ENVELOPE.eventIdKey}?: string; readonly ${DELIVERY_ENVELOPE.destinationKey}?: string; readonly ${DELIVERY_ENVELOPE.frameKey}?: boolean },`,
       "  address: string,",
       "): LoomEventEnvelope {",
-      `  const { type, ${DELIVERY_ENVELOPE.eventIdKey}, ...fields } = event;`,
+      `  const { type, ${DELIVERY_ENVELOPE.eventIdKey}, ${DELIVERY_ENVELOPE.destinationKey}: _destination, ${DELIVERY_ENVELOPE.frameKey}: _frame, ...fields } = event;`,
       "  const data: Record<string, unknown> = fields;",
       hasKafka
         ? "  const binding = CHANNEL_BINDINGS.find((b) => b.address === address);"
@@ -825,7 +825,16 @@ export function renderChannelsModule(
       `): ${TT.DomainEventDispatcher} {`,
       "  return {",
       "    async dispatch(event: DomainEvent): Promise<void> {",
-      "      const durableAddress = DURABLE_CHANNEL_ROUTING[event.type];",
+      // A relayed channel row names the address it is published to; a relayed
+      // listener row names no channel and re-enters the local chain.
+      `      const destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
+      "      const durableAddress =",
+      "        destination === undefined",
+      "          ? DURABLE_CHANNEL_ROUTING[event.type]",
+      "          : CHANNEL_BINDINGS.some((b) => b.address === destination)",
+      "            ? destination",
+      "            : undefined;",
+      "      if (destination !== undefined && durableAddress === undefined) return inner.dispatch(event);",
       "      if (durableAddress) {",
       "        if (!opts.fromRelay) return inner.dispatch(event); // outbox captures; relay publishes",
       "        const envelope = envelopeFor(event, durableAddress);",

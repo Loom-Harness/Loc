@@ -95,6 +95,16 @@ The full list lives in `src/generator/_obs/log-events.ts`. Highlights:
 `aggregate_created`, `operation_invoked`, `event_dispatched`,
 `workflow_started`, `workflow_completed`.
 
+A route served by an explicit handler (`scaffoldHandlers` + `scaffoldApi`, or a
+hand-written handler) announces the domain operations its body performs exactly
+as a derived route does, decided by the statements alone
+(`src/ir/plan/handler-observation.ts`): `let o = Agg.create(…)` logs
+`aggregate_created` and counts `op="create"` once the aggregate exists, and
+`o.op(…)` logs `operation_invoked` and counts that operation before it runs.  A
+destroy and a read announce nothing.  Every handler router answers, logs and
+counts a fault through the same ladder as a derived router
+(`src/platform/hono/shared/error-ladder.ts`).
+
 **Workflow failure** (error): `workflow_failed` — the terminal event of a run
 that did NOT reach `workflow_completed`, carrying `workflow` and `error`.  It
 is what makes `workflow_started` readable: without a terminal event on the

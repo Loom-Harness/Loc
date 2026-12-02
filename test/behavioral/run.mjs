@@ -39,6 +39,7 @@ import { startMockIssuer } from "./oidc-mock.mjs";
 import { MIGRATOR_IMPORT, SCHEMA_AGREEMENT_IMPORT, applyMigrationsStmt, schemaAgreementStmt } from "./emitted-schema.mjs";
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { runDeliveryChecks } from "./delivery-relay.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
@@ -514,6 +515,22 @@ for (const c of corpus) {
 
 await oidc?.stop();
 
+// The delivery relay's runtime checks (delivery-relay.mjs): ordering, unique
+// delivery and rollback on the generated relay, which no `test e2e` block can
+// drive (it needs a stopped relay, a redelivery and a poison event).
+let deliveryFailed = 0;
+if (only.length === 0 || only.includes("delivery-relay")) {
+  process.stdout.write("\n▶ delivery-relay\n");
+  const checks = await runDeliveryChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  deliveryFailed = checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0;
+}
+
 const wireBad = await wire.finish();
 
-process.exit(loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : ""));
+process.exit(
+  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed,
+);
