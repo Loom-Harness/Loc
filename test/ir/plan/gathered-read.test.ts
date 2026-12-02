@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import {
+  appliesProducerPolicy,
   declaringContext,
   gatheredRead,
+  producerReadContract,
   sameStorage,
   sharesStorage,
   subdomainLookup,
@@ -163,5 +165,20 @@ describe("gatheredRead", () => {
     expect(declaringContext("Order", orders, contexts)?.name).toBe("Orders");
     expect(declaringContext("Customer", orders, contexts)?.name).toBe("Customers");
     expect(declaringContext("Nope", orders, contexts)).toBeUndefined();
+  });
+
+  it("carries a sibling's gate and masks into the reader's contract, an own source's masks only", async () => {
+    const { sys, contexts } = await load();
+    const orders = ctx(contexts, "Orders");
+    const p = orders.projections.find((x) => x.name === "OrdersWithName")!;
+    const [from, join] = gatheredRead(p, orders, { contexts, subdomainOf: subdomainLookup(sys) });
+    const joined = producerReadContract(join!);
+    expect(joined.gate).toBe(join!.gate);
+    expect(joined.masks.map((m) => m.name)).toEqual(["email"]);
+    expect(appliesProducerPolicy(join!)).toBe(true);
+    expect(producerReadContract(from!)).toEqual({ masks: [] });
+    expect(appliesProducerPolicy(from!)).toBe(false);
+    // The reader's own context is read under the projection's own `requires`.
+    expect(producerReadContract({ ...join!, relation: "own" }).gate).toBeUndefined();
   });
 });

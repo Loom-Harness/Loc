@@ -4,6 +4,7 @@ import {
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
+import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
 import {
   bodyIsolation,
   channelPlan,
@@ -1288,7 +1289,22 @@ export function generateTypeScriptForContexts(
   // shapes read through the mikro QueryBuilder, and the repository-sourced shape
   // was adapter-neutral already (`synthProjectionFinds` emits the same find).
   if (merged.projections.some(isQueryTimeProjection)) {
-    out.set("http/query-projections.ts", buildQueryProjectionsFile(merged, usingMikro));
+    // Each projection's gathered read, resolved against the contexts that
+    // declare its sources: the merged context has lost which context a
+    // source belongs to, and with it the producer's read contract.
+    const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+    const subdomainOf = subdomainLookup(system.sys);
+    const readsOf = (p: import("../../../ir/types/loom-ir.js").ProjectionIR) => {
+      const host = contexts.find((c) => (c.projections ?? []).some((q) => q.name === p.name));
+      return host
+        ? gatheredRead(p, host, {
+            contexts: sysContexts,
+            subdomainOf,
+            deployment: { sys: system.sys, dep: system.deployable },
+          })
+        : [];
+    };
+    out.set("http/query-projections.ts", buildQueryProjectionsFile(merged, usingMikro, readsOf));
   }
   // Explicit transport layer (unfoldable-api-derivation.md, A2): one router
   // file per served api whose `route <M> <p> -> <Ctx>.<Handler>` list resolves
