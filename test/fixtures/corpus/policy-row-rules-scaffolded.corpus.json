@@ -1,0 +1,199 @@
+{
+  "title": "`policy` row rules, per-role levels and `deny write` through scaffolded handlers — a scaffolded `Get<Agg>ById` reads through the read scope, as the derived by-id route does, so a row the caller may read but not write reads back 200",
+  "doc": "auth",
+  "backends": [
+    "node",
+    "dotnet",
+    "python"
+  ],
+  "note": "the twin of `policy-row-rules` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; java loads a scaffolded query handler's row through the write scope, and elixir's scaffolded create does not compile under tenancy",
+  "authzGate": {
+    "//": "Row rules / `when` / `own` / `deny write` through scaffolded handlers.  The ladder refuses a foreign tenant on Category's and Note's by-id read, update and destroy.  Products and shares carry a `Category id` foreign key, so a seed needs a second aggregate's row; the fixture's own `test e2e` refuses them, and drives Ledger's write-denied writes.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "create POST /api/categories": "sharedTenancyIdentity",
+    "find GET /api/categories": "sharedTenancyIdentity",
+    "create POST /api/category_shares": "sharedTenancyIdentity",
+    "find GET /api/category_shares": "sharedTenancyIdentity",
+    "getById GET /api/category_shares/{id}": "oneSeededId",
+    "operation POST /api/category_shares/{id}/update": "oneSeededId",
+    "destroy DELETE /api/category_shares/{id}": "oneSeededId",
+    "create POST /api/products": "sharedTenancyIdentity",
+    "find GET /api/products": "sharedTenancyIdentity",
+    "getById GET /api/products/{id}": "oneSeededId",
+    "operation POST /api/products/{id}/update": "oneSeededId",
+    "destroy DELETE /api/products/{id}": "oneSeededId",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "create POST /api/ledgers": "sharedTenancyIdentity",
+    "find GET /api/ledgers": "sharedTenancyIdentity",
+    "getById GET /api/ledgers/{id}": "sharedTenancyIdentity",
+    "operation POST /api/ledgers/{id}/update": "sharedTenancyIdentity",
+    "destroy DELETE /api/ledgers/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/category_shares/{id}": "oneSeededId",
+    "explicitHandler POST /api/category_shares/{id}/update": "oneSeededId",
+    "explicitHandler DELETE /api/category_shares/{id}": "oneSeededId",
+    "explicitHandler GET /api/products/{id}": "oneSeededId",
+    "explicitHandler POST /api/products/{id}/update": "oneSeededId",
+    "explicitHandler DELETE /api/products/{id}": "oneSeededId",
+    "explicitHandler GET /api/ledgers/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/ledgers/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/ledgers/{id}": "sharedTenancyIdentity"
+  },
+  "authzLadder": {
+    "//": "Row rules, `when` and `own` (D-SHARING) compose onto the tenant floor in the floor's own slot, so a foreign tenant with no share must still be refused on every read and write seam of a composed aggregate.  The shares, the role split and `own` are the fixture's own `test e2e` — they need principals this ladder does not have.  On Note, a caller whose role no `when` admits (the ladder's `visitor`) reaches nothing, so its arms are 404 too.",
+    "seed": {
+      "path": "/api/categories",
+      "body": {
+        "name": "LADDER-C0"
+      }
+    },
+    "gated": [
+      {
+        "label": "row-rule composite — a foreign tenant's category (an `exists` row rule beside the floor) by-id read",
+        "method": "GET",
+        "path": "/api/categories/{id}",
+        "seed": {
+          "path": "/api/categories",
+          "body": {
+            "name": "LADDER-C"
+          }
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 200,
+          "otherTenant": 404,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "row-rule composite — a foreign tenant's categories update",
+        "seed": {
+          "path": "/api/categories",
+          "body": {
+            "name": "LADDER-C"
+          }
+        },
+        "method": "POST",
+        "path": "/api/categories/{id}/update",
+        "body": {
+          "name": "LADDER-CB"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 204,
+          "otherTenant": 404,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "row-rule composite — a foreign tenant's categories destroy",
+        "seed": {
+          "path": "/api/categories",
+          "body": {
+            "name": "LADDER-C"
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/categories/{id}",
+        "note": "same-tenant caller has no requires to fail - its DELETE would succeed and make the cross-tenant 404 after it meaningless",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": null,
+          "otherTenant": 404,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "row-rule composite — a foreign tenant's note (`when`-gated `local` / `own` levels) by-id read",
+        "method": "GET",
+        "path": "/api/notes/{id}",
+        "seed": {
+          "path": "/api/notes",
+          "body": {
+            "body": "LADDER-N"
+          }
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 404,
+          "otherTenant": 404,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "row-rule composite — a foreign tenant's notes update",
+        "seed": {
+          "path": "/api/notes",
+          "body": {
+            "body": "LADDER-N"
+          }
+        },
+        "method": "POST",
+        "path": "/api/notes/{id}/update",
+        "body": {
+          "body": "LADDER-NB"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 404,
+          "otherTenant": 404,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "row-rule composite — a foreign tenant's notes destroy",
+        "seed": {
+          "path": "/api/notes",
+          "body": {
+            "body": "LADDER-N"
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/notes/{id}",
+        "note": "same-tenant caller has no requires to fail - its DELETE would succeed and make the cross-tenant 404 after it meaningless",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": null,
+          "otherTenant": 404,
+          "authorized": 204
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 200,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "behavioural": {
+    "xfail": {
+      "java": {
+        "//": "A frozen backend's scaffolded `Get<Agg>ById` loads through the write scope, so every row the caller may read but not write answers 404; the reviewer's note it leaves behind then counts in the last test.",
+        "issue": "#6940-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "row rules open shared categories and their products to the grantee org": "→ 404",
+          "the creator reads its write-denied row back": "→ 404",
+          "a reviewer reads the org's notes it may not write": "→ 404",
+          "managers read the org's notes, clerks only their own": "expected 3 to be 2"
+        },
+        "reason": "frozen target: a scaffolded query handler reads through the read scope on node only"
+      },
+      "elixir": {
+        "//": "The frozen scaffolded create handlers pass a `current_user` their `run/1` does not bind, so the generated project fails `mix compile --warnings-as-errors`.",
+        "issue": "#6940-FROZEN",
+        "expect": "error",
+        "match": "undefined variable \"current_user\"",
+        "reason": "frozen target: a scaffolded create handler under tenancy does not compile on elixir"
+      }
+    }
+  }
+}
