@@ -616,6 +616,9 @@ defmodule ${appModule}.MixProject do
     [
       setup: ["deps.get", "ecto.setup"],
       "ecto.setup": ["ecto.create", "ecto.migrate"],
+      # One run per migration chain, each against its own schema_migrations
+      # (lib/${appName}/release.ex) — Ecto's own task runs one folder.
+      "ecto.migrate": ["run --no-start -e ${appModule}.Release.migrate()"],
       "ecto.reset": ["ecto.drop", "ecto.setup"]${assetsAlias}
     ]
   end

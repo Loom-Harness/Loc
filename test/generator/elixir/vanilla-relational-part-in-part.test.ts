@@ -50,7 +50,7 @@ describe("vanilla elixir relational part-in-part", () => {
     // FK-topological order: the grandchild `tags` migration timestamp trails its
     // parent `lines` migration (else `references(:lines)` runs before `lines` exists).
     const linesMig = [...all.keys()].find((p) => /migrations\/.*create_lines\.exs$/.test(p))!;
-    const ts = (p: string) => Number(p.match(/migrations\/(\d+)_/)![1]);
+    const ts = (p: string) => Number(p.match(/\/(\d+)_create_\w+\.exs$/)![1]);
     expect(ts(tagPath)).toBeGreaterThan(ts(linesMig));
   });
 

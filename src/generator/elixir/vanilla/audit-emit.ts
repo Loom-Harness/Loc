@@ -28,6 +28,7 @@
 // ORM-level half, which is genuinely per-backend.
 // ---------------------------------------------------------------------------
 
+import { historySchemas } from "../../../ir/plan/history-tables.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { snake } from "../../../util/naming.js";
@@ -61,10 +62,10 @@ export function emitVanillaAudit(
 ): void {
   if (!contextsHaveAudit(contexts)) return;
   // Only the Ecto SCHEMA + insert helper are emitted here.  The `audit_records`
-  // DDL moved to the shared MigrationsIR (`auditTableShape`) so all five
-  // backends derive it from one place — Hono emitted none at all, which made
-  // every audited command fail at runtime there.
-  out.set(`lib/${appName}/audit.ex`, renderAuditModule(appModule, contexts, sys));
+  // DDL is the shared MigrationsIR's (`auditTableShape`), in the schema of the
+  // context it audits (`historySchemas`); a deployable writes one such table.
+  const schema = sys ? historySchemas(contexts, sys, "audit")[0] : undefined;
+  out.set(`lib/${appName}/audit.ex`, renderAuditModule(appModule, contexts, sys, schema));
   // The READ side (docs/audit.md) — the shared shape module behind
   // `GET /<aggs>/{id}/history`.  Gated on the enrichment-derived `historyFind`
   // rather than on "has audit" alone: an aggregate whose every field is
@@ -81,6 +82,7 @@ function renderAuditModule(
   appModule: string,
   contexts: BoundedContextIR[],
   sys?: SystemIR,
+  schema?: string,
 ): string {
   // RS-45: the actor is the declared `user { … }` shape by declared name — the
   // projection `/auth/me` answers — read off the principal the Auth plug
@@ -124,7 +126,7 @@ defmodule ${appModule}.Audit.Record do
   @moduledoc "Append-only audit history row — one per successful audited action."
   use Ecto.Schema
 
-  @primary_key {:audit_id, :string, autogenerate: false}
+${schema !== undefined ? `  @schema_prefix ${JSON.stringify(schema)}\n` : ""}  @primary_key {:audit_id, :string, autogenerate: false}
   schema "audit_records" do
     field :operation_id, :string
     field :action, :string

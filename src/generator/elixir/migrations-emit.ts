@@ -1,3 +1,4 @@
+import { chainHistories } from "../../ir/plan/migration-chains.js";
 import type {
   ColumnShape,
   IndexShape,
@@ -5,9 +6,11 @@ import type {
   MigrationsIR,
   TableShape,
 } from "../../ir/types/migrations-ir.js";
+import type { SystemIR } from "../../ir/types/system.js";
 import { splitTransactionalSteps } from "../../ir/util/migration-steps.js";
 import { snake, upperFirst } from "../../util/naming.js";
 import { isRuntimeTable, RUNTIME_TABLE_MODULE_SUFFIX } from "../../util/runtime-tables.js";
+import { chainFolder } from "../_persistence/chain-folders.js";
 import {
   renderAlterColumnDefaultSql,
   renderAlterColumnTypeSql,
@@ -30,11 +33,15 @@ import {
 // `src/system/migrations-builder.ts` and translates each `MigrationStep` into
 // Ecto migration DSL.
 //
-// File layout:
+// File layout: one folder per migration chain the deployable hosts
+// (`chainHistories`), `priv/repo/migrations/<chain folder>/`.  `Release.migrate`
+// runs each folder with `Ecto.Migrator.run(…, prefix: <chain schema>)`, so each
+// chain keeps its own `schema_migrations` — a context's in the context's
+// schema, so its history moves with it.  Within a chain's folder:
 //   - Initial migration (baseline === null): one .exs file per top-level
 //     table + one per part-table, sequentially timestamped from BASE so
 //     parent migrations precede their parts in Ecto's apply order.
-//     Filename: `priv/repo/migrations/<ts>_create_<table>.exs`.
+//     Filename: `<ts>_create_<table>.exs`.
 //   - Subsequent migrations: one .exs file containing every step, named
 //     `<MigrationsIR.version>_<snake(MigrationsIR.name)>.exs`.  A
 //     generation's non-transactional unit (`CREATE INDEX CONCURRENTLY`,
@@ -44,8 +51,7 @@ import {
 //     runs it outside a transaction and records it in `schema_migrations`
 //     on its own.
 //
-// Stays in Ecto DSL (not raw SQL) for DDL so `ecto.migrate` keeps working
-// unchanged; the shared `src/generator/sql-pg.ts` helper renders DDL for the
+// Stays in Ecto DSL (not raw SQL) for DDL; the shared `src/generator/sql-pg.ts` helper renders DDL for the
 // TS/.NET/Python/Java backends only.  The M-T2.3 DATA steps
 // (`backfillColumn` / `sqlExec`) are the deliberate exception: they wrap raw
 // SQL in `execute/1` (the `CREATE SCHEMA` precedent), sharing
@@ -119,14 +125,36 @@ function schemaCreateLines(schema: string | undefined): string[] {
   return schema ? [`execute "CREATE SCHEMA IF NOT EXISTS ${schema}"`] : [];
 }
 
+/** One chain Release.migrate runs: its folder under `priv/repo/migrations`
+ *  and the schema (Ecto prefix) its `schema_migrations` lives in. */
+export interface EctoChain {
+  readonly folder: string;
+  readonly schema: string;
+}
+
 export function emitMigrations(
   _appName: string,
   migrations: MigrationsIR[],
   appModule: string,
   out: Map<string, string>,
+  sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+): EctoChain[] {
+  const chains: EctoChain[] = [];
+  for (const h of chainHistories(sys, migrations)) {
+    const folder = chainFolder(h);
+    chains.push({ folder, schema: h.schema });
+    emitChain(h.migrations, appModule, out, `priv/repo/migrations/${folder}`);
+  }
+  return chains;
+}
+
+function emitChain(
+  generations: readonly MigrationsIR[],
+  appModule: string,
+  out: Map<string, string>,
+  dir: string,
 ): void {
-  for (const m of migrations) {
-    if (m.steps.length === 0) continue;
+  for (const m of generations) {
     // Both paths take their version straight from the migration chain, which
     // numbers every generation uniquely and reserves `INITIAL_RESERVATION`
     // versions after an initial for the per-table files below
@@ -135,9 +163,9 @@ export function emitMigrations(
     // give two modules' generations the same version (Ecto aborts on the
     // duplicate) or sort a delta before its own create-table.
     if (m.baseline === null) {
-      emitInitial(m, appModule, out, Number(m.version) - BASE_TIMESTAMP);
+      emitInitial(m, appModule, out, dir, Number(m.version) - BASE_TIMESTAMP);
     } else {
-      emitDelta(m, appModule, out);
+      emitDelta(m, appModule, out, dir);
     }
   }
 }
@@ -203,6 +231,7 @@ function emitInitial(
   m: MigrationsIR,
   appModule: string,
   out: Map<string, string>,
+  dir: string,
   /** The generation's version, as an offset from `BASE_TIMESTAMP`; every
    *  per-table file is numbered from it, inside the `INITIAL_RESERVATION`
    *  the migration chain leaves after an initial. */
@@ -220,7 +249,7 @@ function emitInitial(
     const lines = takeover.flatMap((s) => renderEctoStep(s)).map((l) => `    ${l}`);
     const name = `${ectoChainName(m)}TakeOverTables`;
     out.set(
-      `priv/repo/migrations/${takeoverBase}_${snake(m.module)}_take_over_tables.exs`,
+      `${dir}/${takeoverBase}_${snake(m.module)}_take_over_tables.exs`,
       [
         `defmodule ${appModule}.Repo.Migrations.${name} do`,
         `  use Ecto.Migration`,
@@ -263,7 +292,7 @@ function emitInitial(
 
   // Parents — base + i.
   for (let i = 0; i < parentTables.length; i++) {
-    writeInitialFile(parentTables[i]!, base + i, appModule, out);
+    writeInitialFile(parentTables[i]!, base + i, m, appModule, out, dir);
   }
   // Parts (incl. value-collection children) — grouped by parent AGGREGATE,
   // byte-identical to before: parent i's parts get `base + N*10 + i*10 + (j+1)`.
@@ -278,7 +307,14 @@ function emitInitial(
       )
       .sort((a, b) => a.name.localeCompare(b.name));
     for (let j = 0; j < partsOfThis.length; j++) {
-      writeInitialFile(partsOfThis[j]!, base + parentCount * 10 + i * 10 + (j + 1), appModule, out);
+      writeInitialFile(
+        partsOfThis[j]!,
+        base + parentCount * 10 + i * 10 + (j + 1),
+        m,
+        appModule,
+        out,
+        dir,
+      );
       tier0.add(partsOfThis[j]!.name);
     }
   }
@@ -292,8 +328,8 @@ function emitInitial(
   const grandchildren = partTables.filter((t) => !tier0.has(t.name));
   if (grandchildren.length > 0) {
     const ordered = orderPartTablesByFkTopo(grandchildren, new Set([...parentNames, ...tier0]));
-    for (let m = 0; m < ordered.length; m++) {
-      writeInitialFile(ordered[m]!, base + parentCount * 20 + m, appModule, out);
+    for (let g = 0; g < ordered.length; g++) {
+      writeInitialFile(ordered[g]!, base + parentCount * 20 + g, m, appModule, out, dir);
     }
   }
   // Join tables — placed above the part block so the references on
@@ -301,7 +337,7 @@ function emitInitial(
   const sortedJoins = [...joinTables].sort((a, b) => a.name.localeCompare(b.name));
   for (let k = 0; k < sortedJoins.length; k++) {
     const ts = base + parentCount * 100 + k;
-    writeInitialFile(sortedJoins[k]!, ts, appModule, out);
+    writeInitialFile(sortedJoins[k]!, ts, m, appModule, out, dir);
   }
   // Data steps (M-T2.3): an initial generation can still carry `sqlExec`
   // steps (a raw `sql "…"` block in a fresh system — the other backends run
@@ -329,7 +365,7 @@ function emitInitial(
       `end`,
       ``,
     ].join("\n");
-    out.set(`priv/repo/migrations/${ts}_data_migrations_${snake(m.module)}.exs`, body);
+    out.set(`${dir}/${ts}_data_migrations_${snake(m.module)}.exs`, body);
   }
 }
 
@@ -341,11 +377,16 @@ const INITIAL_DATA_OFFSET = 900_000;
 function writeInitialFile(
   table: TableShape,
   ts: number,
+  m: Pick<MigrationsIR, "chain" | "module">,
   appModule: string,
   out: Map<string, string>,
+  dir: string,
 ): void {
-  const path = `priv/repo/migrations/${ts}_create_${table.name}.exs`;
-  const migrationName = `Create${tableToPascal(table.name)}${isRuntimeTable(table.name) ? RUNTIME_TABLE_MODULE_SUFFIX : ""}`;
+  const path = `${dir}/${ts}_create_${table.name}.exs`;
+  // Namespaced by chain: Ecto names every migration module app-wide, and two
+  // chains can each create a table of one name in their own schemas (each
+  // context's `audit_records`).
+  const migrationName = `${ectoChainName(m)}.Create${tableToPascal(table.name)}${isRuntimeTable(table.name) ? RUNTIME_TABLE_MODULE_SUFFIX : ""}`;
   const body = createTableLines(table).map((l) => `    ${l}`);
   out.set(
     path,
@@ -487,7 +528,12 @@ function ectoChainName(m: Pick<MigrationsIR, "chain" | "module">): string {
   return m.chain === "deployable" ? `${upperFirst(m.module)}Deployable` : upperFirst(m.module);
 }
 
-function emitDelta(m: MigrationsIR, appModule: string, out: Map<string, string>): void {
+function emitDelta(
+  m: MigrationsIR,
+  appModule: string,
+  out: Map<string, string>,
+  dir: string,
+): void {
   // A generation whose every step renders to nothing on this backend would
   // otherwise land an `.exs` with an empty `change/0`: a migration version
   // recorded in `schema_migrations` that does nothing.  Emit no file instead.
@@ -499,14 +545,14 @@ function emitDelta(m: MigrationsIR, appModule: string, out: Map<string, string>)
   const mainLines = transactional.flatMap((s) => renderEctoStep(s));
   if (mainLines.length > 0) {
     out.set(
-      `priv/repo/migrations/${m.version}_${stem}.exs`,
+      `${dir}/${m.version}_${stem}.exs`,
       renderDeltaFile(appModule, migrationName, mainLines, false),
     );
   }
   const concurrentLines = nonTransactional.flatMap((s) => renderEctoStep(s));
   if (concurrentLines.length > 0) {
     out.set(
-      `priv/repo/migrations/${BigInt(m.version) + 1n}_${stem}_concurrent.exs`,
+      `${dir}/${BigInt(m.version) + 1n}_${stem}_concurrent.exs`,
       renderDeltaFile(appModule, `${migrationName}Concurrent`, concurrentLines, true),
     );
   }

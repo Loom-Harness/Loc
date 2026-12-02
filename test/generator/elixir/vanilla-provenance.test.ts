@@ -128,7 +128,10 @@ describe("vanilla provenance runtime (DEBT-06)", () => {
     // NULL `inserted_at` would reject every provenanced write and roll the
     // aggregate save back with it).
     const created = file(files, "_create_provenance_records.exs");
-    expect(created).toContain("create table(:provenance_records, primary_key: false) do");
+    // In the context's own schema and chain.
+    expect(created).toContain(
+      'create table(:provenance_records, primary_key: false, prefix: "orders") do',
+    );
     expect(created).toContain("create index(:provenance_records, [:target_type, :field], name: ");
     expect(created).toContain("create index(:provenance_records, [:correlation_id], name: ");
     expect(created).not.toContain("timestamps()");

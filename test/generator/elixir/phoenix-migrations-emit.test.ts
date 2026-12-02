@@ -16,10 +16,25 @@ const EMPTY_SNAP: SchemaSnapshot = {
   tables: [],
 };
 
+/** The emitted files, each keyed by its path with the chain's folder
+ *  (`contexts/<Context>/`, `deployables/<name>/`) dropped — every generation
+ *  here belongs to one chain, so the file names alone are what is pinned. */
+function flat(out: Map<string, string>): Map<string, string> {
+  return new Map(
+    [...out].map(([k, v]) => [
+      k.replace(
+        /^priv\/repo\/migrations\/(contexts|deployables)\/[^/]+\//,
+        "priv/repo/migrations/",
+      ),
+      v,
+    ]),
+  );
+}
+
 function emit(ir: MigrationsIR): Map<string, string> {
   const out = new Map<string, string>();
   emitMigrations("phoenix_app", [ir], APP_MODULE, out);
-  return out;
+  return flat(out);
 }
 
 describe("phoenix migrations-emit — delta path", () => {
@@ -502,12 +517,10 @@ describe("phoenix migrations-emit — SQL-expression column defaults", () => {
 });
 
 describe("phoenix migrations-emit — multi-module initial versions are unique", () => {
-  // A backend that serves >1 module writes all their initial migrations into
-  // ONE priv/repo/migrations/ dir.  Each module's versions are allocated from
-  // BASE_TIMESTAMP, so without a per-module offset every module's first table
-  // collides at 20260101000000 — and Ecto refuses to run a dir with a
-  // duplicated version (`migration version ... is duplicated`), crashing the
-  // release migrate-on-boot.  This pins that each module's block is offset.
+  // A backend that serves >1 context writes each context's initial migrations
+  // into its chain's own folder, run against its own schema_migrations.  The
+  // versions stay unique across chains all the same (the chain allocates each
+  // from its version), so a chain can later move into a folder beside others.
   const initialModule = (module: string, table: string, version: string): MigrationsIR => ({
     chain: "context",
     module,
@@ -543,7 +556,12 @@ describe("phoenix migrations-emit — multi-module initial versions are unique",
       APP_MODULE,
       out,
     );
-    const versions = [...out.keys()].map((p) => p.match(/migrations\/(\d+)_/)![1]!);
+    expect([...out.keys()].map((p) => p.split("/").slice(0, 5).join("/")).sort()).toEqual([
+      "priv/repo/migrations/contexts/Builds",
+      "priv/repo/migrations/contexts/Catalog",
+      "priv/repo/migrations/contexts/People",
+    ]);
+    const versions = [...out.keys()].map((p) => p.match(/\/(\d+)_[^/]*$/)![1]!);
     expect(versions).toHaveLength(3);
     // All distinct — the bug emitted three files all at 20260101000000.
     expect(new Set(versions).size).toBe(3);
@@ -578,7 +596,9 @@ describe("initial data-migrations file (M-T2.3)", () => {
     };
     emitMigrations("phoenix_app", [ir], APP_MODULE, out);
     const dataPath = [...out.keys()].find((p) => p.includes("_data_migrations_sales.exs"));
-    expect(dataPath).toBe("priv/repo/migrations/20260101900000_data_migrations_sales.exs");
+    expect(dataPath).toBe(
+      "priv/repo/migrations/contexts/Sales/20260101900000_data_migrations_sales.exs",
+    );
     const body = out.get(dataPath!)!;
     expect(body).toContain("defmodule PhoenixApp.Repo.Migrations.DataMigrationsSales do");
     expect(body).toContain(`execute("UPDATE sales.orders SET note = '' WHERE note IS NULL")`);

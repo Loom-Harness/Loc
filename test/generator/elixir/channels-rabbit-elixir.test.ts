@@ -86,7 +86,9 @@ describe("rabbitmq queue transport — elixir leg (M-T4.4 slice 7d)", () => {
     // The outbox migration must NOT bundle Ecto timestamps() — the relay
     // writers never populate inserted_at.
     const migration =
-      files.get("sales_api/priv/repo/migrations/20260101000000_create__outbox.exs") ?? "";
+      files.get(
+        "sales_api/priv/repo/migrations/deployables/salesApi/20260101000000_create__outbox.exs",
+      ) ?? "";
     expect(migration).toContain("create table(:_outbox");
     expect(migration).not.toContain("timestamps()");
     // Supervision: broker conn process + relay on the producer.

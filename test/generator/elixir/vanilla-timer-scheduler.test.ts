@@ -170,7 +170,9 @@ describe("timerSource → Phoenix/Ecto scheduler", () => {
     expect(config).toContain("queues: [timers: 10]");
     expect(config).toContain("Oban.Plugins.Pruner");
 
-    const migration = g("d/priv/repo/migrations/20000101000000_add_timer_infrastructure.exs");
+    const migration = g(
+      "d/priv/repo/migrations/deployables/d/20000101000000_add_timer_infrastructure.exs",
+    );
     expect(migration).not.toBe("");
     expect(migration).toContain("Oban.Migration.up(version: 12)");
     expect(migration).toContain("create_if_not_exists table(:_timer_runs");
