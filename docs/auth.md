@@ -111,6 +111,18 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
     key".
   <!-- gate: `test/fixtures/corpus/read-gates.ddd` -->
 
+  A projection reading an aggregate of a **sibling** context (same subdomain)
+  applies the producer's read contract on top of its own gate: the producer's
+  read gate (`policy { read X requires … }`, or the deny literal under
+  `denyByDefault`), its row scope (tenant floor, row rules, capability
+  filters) and its masks.  A caller the producer's gate refuses reads none of
+  its rows: every field read through a `join` of it is `null`, and a `from`
+  source of it has no rows.  A row outside the producer's scope joins as
+  absent.  The decision is `producerReadContract`
+  (`src/ir/plan/gathered-read.ts`); the reference backend renders it, and a
+  frozen backend refuses it (`loom.target-frozen-unsupported`).
+  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd` -->
+
   The projections `scaffoldDashboard` emits carry the source aggregate's
   `policy { read X requires … }` gate on their header, so a dashboard total is
   guarded exactly like the rows it summarises.  Without that rule, under
@@ -1284,6 +1296,8 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
 | an event whose payload reads a masked value, carried on a `channel` | refused — `loom.field-mask-event-channel` (a subscriber receives the message with no principal in scope); a folded projection of it is refused by `loom.field-mask-projection-source` |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
+| a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A mask on a joined aggregate's contained part is refused — `loom.field-mask-projection-source` |
+| a query-time projection's `from` source | refused — `loom.field-mask-projection-source` |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
@@ -1365,7 +1379,7 @@ on another field has the same shape:
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
-| `loom.field-mask-projection-source` | a masked aggregate is a query-time `projection` source — projection responses aren't read-masked yet, so it would leak |
+| `loom.field-mask-projection-source` | a masked aggregate is a query-time `projection`'s `from` source, or a joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
 | `loom.field-mask-event-channel` | an event a `channel` carries reads a masked value in its payload |
 | `loom.field-mask-unique-oracle` | a `unique` key includes a masked field and the create does not require the mask predicate |
 | *(AST)* `'mask unless' … must be of type 'bool'` | the predicate is not a bool |

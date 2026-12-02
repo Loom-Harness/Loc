@@ -1,0 +1,146 @@
+// A projection reading a SIBLING context's aggregate applies the producer's
+// read contract — its read gate, its row scope and its masks — exactly as
+// the producer's own read would (`producerReadContract`, docs/auth.md).
+//
+// `Orders` reads two aggregates of its sibling `Customers`:
+//   - `Customer` masks `email` unless the caller is a manager;
+//   - `Vault` is read-gated to managers (`policy { read Vault requires … }`).
+// Both are `tenantOwned`, so their tenant floor applies to the read too.
+//
+// `OrderCard` joins both.  A caller the producer's gate refuses gets the order
+// rows with every field read through that join empty; a caller the mask
+// refuses gets `null` for the masked field, wherever the select reads it; a
+// row of another tenant joins as absent.  `VaultCount` reads `Vault` as its
+// `from` source: a refused caller counts none of its rows.
+system SiblingReadPolicy {
+  user { id: string  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Sales {
+    context Accounts {
+      aggregate Org { name: string }
+    }
+
+    context Customers {
+      aggregate Customer with tenantOwned {
+        name: string
+        email: string mask unless currentUser.role == "manager"
+        create(name: string, email: string) {
+          name := name
+          email := email
+        }
+      }
+      aggregate Vault with tenantOwned {
+        code: string
+        create(code: string) {
+          code := code
+        }
+      }
+      repository Customers for Customer { }
+      repository Vaults for Vault { }
+      policy {
+        read Vault requires currentUser.role == "manager"
+      }
+    }
+
+    context Orders {
+      aggregate Order with tenantOwned {
+        item: string
+        customer: Customers.Customer id
+        vault: Customers.Vault id?
+        create(item: string, customer: Customers.Customer id, vault: Customers.Vault id?) {
+          item := item
+          customer := customer
+          vault := vault
+        }
+      }
+      repository Orders for Order { }
+
+      projection OrderCard {
+        item: string
+        customerName: string?
+        customerEmail: string?
+        emailLength: int?
+        vaultCode: string?
+        from Order as o
+        join Customers.Customer as c on o.customer
+        join Customers.Vault as v on o.vault
+        select item = o.item,
+               customerName = c.name,
+               customerEmail = c.email,
+               emailLength = c.email.length,
+               vaultCode = v.code
+      }
+
+      projection VaultCount {
+        n: int
+        from Customers.Vault as v
+        select n = count()
+      }
+    }
+  }
+
+  api SalesApi from Sales
+
+  storage pg { type: postgres }
+  resource accountsState { for: Accounts, kind: state, use: pg }
+  resource customersState { for: Customers, kind: state, use: pg }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Accounts, Customers, Orders]
+    dataSources: [accountsState, customersState, ordersState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a sibling read applies the producer's gate, row scope and masks" against d {
+    // Another tenant's customer, which acme's orders must not read.
+    as { id: "gina", tenantId: "globex", role: "manager" }
+    let gamma = api.customers.create({ name: "Gamma", email: "g@globex.test" })
+
+    as { id: "mona", tenantId: "acme", role: "manager" }
+    let ada = api.customers.create({ name: "Ada", email: "ada@acme.test" })
+    let safe = api.vaults.create({ code: "V-1" })
+    let lampOrder = api.orders.create({ item: "lamp", customer: ada.id, vault: safe.id })
+    api.orders.create({ item: "desk", customer: gamma.id })
+    // The producer's own reads, as the manager sees them.
+    expect(api.customers.getById(ada).email).toBe("ada@acme.test")
+    expect(api.customers.all({ sort: "name", dir: "asc" }).total).toBe(1)
+    expect(api.vaults.all().total).toBe(1)
+    expect(api.orders.getById(lampOrder).item).toBe("lamp")
+    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(2)
+
+    // The manager passes the vault's gate and the email's mask.
+    let seen = api.orderCard.list()
+    expect(seen.count()).toBe(2)
+    let lamp = seen.where(r => r.item == "lamp").first()
+    expect(lamp.customerName).toBe("Ada")
+    expect(lamp.customerEmail).toBe("ada@acme.test")
+    expect(lamp.emailLength).toBe(13)
+    expect(lamp.vaultCode).toBe("V-1")
+    // Another tenant's customer is outside the producer's tenant floor: the
+    // order row stays, its joined fields are absent.
+    let desk = seen.where(r => r.item == "desk").first()
+    expect(desk.customerName).toBe(null)
+    expect(desk.customerEmail).toBe(null)
+    expect(api.vaultCount.list().n).toBe(1)
+
+    // A clerk of the same tenant: the producer's mask hides `email` at the
+    // source, so every use of it is null, and the vault's gate refuses the
+    // whole join, so its fields are empty and its rows count as none.
+    as { id: "cleo", tenantId: "acme", role: "clerk" }
+    expect(api.vaults.getById(safe)).toThrow(403)
+    expect(api.customers.getById(ada).email).toBe(null)
+    let hidden = api.orderCard.list()
+    expect(hidden.count()).toBe(2)
+    let lamp2 = hidden.where(r => r.item == "lamp").first()
+    expect(lamp2.customerName).toBe("Ada")
+    expect(lamp2.customerEmail).toBe(null)
+    expect(lamp2.emailLength).toBe(null)
+    expect(lamp2.vaultCode).toBe(null)
+    expect(api.vaultCount.list().n).toBe(0)
+  }
+}
