@@ -14,19 +14,19 @@
 //
 // The wrapper runs, in order, the steps `handlerHatch(…).steps` lists:
 //
-//   1. `gates`        — the handler's `requires` gates, checked against the
-//                       caller before anything else.  The list is empty until
-//                       a handler can declare a gate (a gates-only `extern`
-//                       body); every backend renders the step from the list
-//                       all the same, with the renderer its bodied handlers'
-//                       `requires` statements use, so filling the list later
-//                       changes no wrapper.
+//   1. `gates`        — the `requires` gates of the handler's gates-only
+//                       body, checked against the caller before anything
+//                       else, with the renderer a bodied handler's `requires`
+//                       statements use.
 //   2. `unit-of-work` — the transaction `bodyIsolation` gives the handler: a
 //                       command handler holds one, a query handler none.  The
 //                       hand-written body reads and writes inside it.
 //   3. `call`         — the hand-written body, `(record, ctx)`.  An
-//                       unimplemented body answers 501.  A declared error
-//                       answer keeps nothing: the unit of work rolls back.
+//                       unimplemented body answers 501.  A handler declared
+//                       `T or E` returns one of its variants; an `error`
+//                       variant (`declaredErrors`) keeps nothing — the unit of
+//                       work rolls back, no event is dispatched — and is
+//                       answered at its mapped status as problem+json.
 //   4. `commit`       — the unit of work commits.
 //   5. `events`       — the events `ctx.emit` raised are dispatched once it has
 //                       committed.
@@ -47,6 +47,7 @@ import type {
   SystemIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { entryErrorTags, entryResult } from "../util/entry-result.js";
 import { dispatchedRecord, type HandlerBinding } from "./command-bus.js";
 import { requiresSignIn } from "./entry-surface.js";
 import { type BodyIsolation, bodyIsolation, handlerScope } from "./workflow-transaction.js";
@@ -59,7 +60,12 @@ export type HatchGateIR = Extract<WorkflowStmtIR, { kind: "requires" }>;
 export type HatchStep =
   | { readonly kind: "gates"; readonly gates: readonly HatchGateIR[] }
   | { readonly kind: "unit-of-work"; readonly transaction: BodyIsolation }
-  | { readonly kind: "call" }
+  | {
+      readonly kind: "call";
+      /** The tags of the declared `error` variants of a `T or E` result, in
+       *  declaration order; empty for any other result. */
+      readonly declaredErrors: readonly string[];
+    }
   | { readonly kind: "commit" }
   | { readonly kind: "events" };
 
@@ -105,8 +111,7 @@ export interface HatchHost {
   readonly sys: Pick<SystemIR, "user">;
 }
 
-/** The contract of `h` in `ctx`, or `undefined` when `h` is not hand-written.
- *  `gates` is empty until a handler can declare one. */
+/** The contract of `h` in `ctx`, or `undefined` when `h` is not hand-written. */
 export function handlerHatch(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
@@ -115,7 +120,9 @@ export function handlerHatch(
   if (!h.extern) return undefined;
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
   const record = dispatchedRecord(ctx, h.name);
-  const gates: HatchGateIR[] = [];
+  // An extern handler's statements are its gates-only body
+  // (`loom.extern-handler-has-body` refuses any other statement).
+  const gates = h.statements.filter((s): s is HatchGateIR => s.kind === "requires");
   const only = h.params.length === 1 ? h.params[0] : undefined;
   const request: HatchRequest =
     only?.type.kind === "entity" &&
@@ -130,7 +137,7 @@ export function handlerHatch(
     steps: [
       { kind: "gates", gates },
       { kind: "unit-of-work", transaction: bodyIsolation(handlerScope(h, role), ctx) },
-      { kind: "call" },
+      { kind: "call", declaredErrors: declaredErrorTags(h) },
       { kind: "commit" },
       { kind: "events" },
     ],
@@ -141,4 +148,10 @@ export function handlerHatch(
     },
     unimplemented: { status: 501 },
   };
+}
+
+/** The `error` variant tags of a hand-written handler's `T or E` result. */
+function declaredErrorTags(h: CommandHandlerIR | QueryHandlerIR): string[] {
+  const result = entryResult(h);
+  return result ? entryErrorTags(result) : [];
 }

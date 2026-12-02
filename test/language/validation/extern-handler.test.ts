@@ -6,7 +6,8 @@ import { parseString } from "../../_helpers/parse.js";
 // (extern-handler Phase 1; `checkHandlerBodies`).  The grammar admits BOTH a
 // braced `{ … }` body and a bodyless `;` for either prefix, so the validator
 // enforces the pairing:
-//   - loom.extern-handler-has-body — an `extern` handler must be bodyless.
+//   - loom.extern-handler-has-body — an `extern` handler's body holds only
+//                                    `requires` gates.
 //   - loom.handler-missing-body    — a non-extern handler must have a body.
 // ---------------------------------------------------------------------------
 
@@ -49,11 +50,34 @@ describe("validator: extern handler ↔ body pairing", () => {
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
-  it("rejects an extern handler that declares a body (loom.extern-handler-has-body)", async () => {
-    const found = await codes(
-      wrap(`commandHandler PlaceOrder(code: string): Order id extern { let o = Orders.get(code) }`),
+  it("accepts an extern handler whose body holds only `requires` gates", async () => {
+    const { errors } = await parseString(
+      wrap(`
+        commandHandler PlaceOrder(code: string): Order id extern { requires code != "" }
+        queryHandler   GetQuote(orderId: Order id): string extern { requires true  requires true }
+      `),
     );
-    expect(found).toContain("loom.extern-handler-has-body");
+    expect(errors, errors.join("\n")).toEqual([]);
+  });
+
+  it("accepts a `T or E` result on an extern handler", async () => {
+    const { errors } = await parseString(
+      wrap(`
+        error OutOfStock { code: string }
+        commandHandler Reserve(code: string): Order id or OutOfStock extern;
+        queryHandler   Peek(code: string): string or OutOfStock extern { requires true }
+      `),
+    );
+    expect(errors, errors.join("\n")).toEqual([]);
+  });
+
+  it("rejects any other statement in an extern handler's body (loom.extern-handler-has-body)", async () => {
+    const found = await codes(
+      wrap(
+        `commandHandler PlaceOrder(code: string): Order id extern { requires true  let o = Orders.get(code) }`,
+      ),
+    );
+    expect(found.filter((c) => c === "loom.extern-handler-has-body")).toHaveLength(1);
   });
 
   it("rejects a non-extern handler that is bodyless (loom.handler-missing-body)", async () => {

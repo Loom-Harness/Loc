@@ -358,10 +358,10 @@ export function validateReservedStructuralErrorNames(
 // Validator rules:
 //   1. extern operations must be public.  A private extern is
 //      meaningless — there's no caller inside the aggregate.
-//   2. extern bodies must contain ONLY precondition statements.
-//      Anything else (assignments, emits, calls, lets) belongs in
-//      the user's handler.  Reject up-front so the contract is
-//      legible.
+//   2. extern bodies must contain ONLY the gates that run before the
+//      hook: `requires` and `precondition` statements.  Anything else
+//      (assignments, emits, calls, lets) belongs in the user's handler.
+//      Reject up-front so the contract is legible.
 // ---------------------------------------------------------------------------
 
 export function validateExternOperations(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
@@ -381,7 +381,7 @@ export function validateExternOperations(ctx: BoundedContextIR, diags: LoomDiagn
         });
       }
       for (const stmt of op.statements) {
-        if (stmt.kind === "precondition") continue;
+        if (stmt.kind === "precondition" || stmt.kind === "requires") continue;
         diags.push({
           severity: "error",
           code: "loom.extern-body-not-precondition",

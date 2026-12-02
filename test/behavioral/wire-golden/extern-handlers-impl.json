@@ -5,12 +5,59 @@
     {
       "seq": 0,
       "method": "GET",
-      "path": "/api/quotes/SKU-1",
+      "path": "/api/orders",
       "status": 200,
-      "body": "quote:SKU-1"
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 1,
+      "method": "GET",
+      "path": "/api/quotes/SKU-FORBIDDEN",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/quotes/SKU-FORBIDDEN",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 4,
       "method": "POST",
       "path": "/api/orders",
       "status": 200,
@@ -19,7 +66,51 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/orders/{id}/ship",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/ship",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/orders/{id}/ship",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/orders/{id}/ship",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/quotes/SKU-1",
+      "status": 200,
+      "body": "quote:SKU-1"
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -31,7 +122,7 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 10,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -43,7 +134,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 11,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -54,16 +145,22 @@
             "id": "<volatile:key>",
             "rowVersion": 1,
             "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
     {
-      "seq": 5,
+      "seq": 12,
       "method": "POST",
       "path": "/api/orders",
       "status": 500,
@@ -80,7 +177,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 13,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -91,16 +188,242 @@
             "id": "<volatile:key>",
             "rowVersion": 1,
             "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
     {
-      "seq": 7,
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/reservations",
+      "status": 200,
+      "body": {
+        "type": "OrderId",
+        "value": "<uuid>"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "customerId": "<volatile:key>",
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "status": "reserved"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "reserved"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/reservations",
+      "status": 409,
+      "body": {
+        "code": "Sales.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/reservations",
+        "params": {
+          "sku": "none"
+        },
+        "sku": "none",
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "reserved"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/holds",
+      "status": 200,
+      "body": {
+        "type": "OrderId",
+        "value": "<uuid>"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "customerId": "<volatile:key>",
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "status": "held"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "reserved"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "held"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/holds",
+      "status": 409,
+      "body": {
+        "code": "Sales.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/holds",
+        "params": {
+          "sku": "none"
+        },
+        "sku": "none",
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "reserved"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "held"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -114,7 +437,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 25,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -128,7 +451,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 26,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,

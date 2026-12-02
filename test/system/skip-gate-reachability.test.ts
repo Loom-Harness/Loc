@@ -308,6 +308,8 @@ const varsOfScript = (body: string): string[] =>
 /** Scripts that set a gate var and are run by hand on purpose — not wired to CI.
  *  Each needs a reason; a script that gets wired (or removed) fails as stale. */
 const ON_DEMAND_SCRIPTS: Readonly<Record<string, string>> = {
+  "test:conformance-gate":
+    "M2's exit check for the conformance gate: installs the exit model's generated node backend and boots it against the Postgres LOOM_CONFORMANCE_DATABASE_URL names; run locally on demand until it has a CI leg (#6920)",
   "test:pack-spacing-dom":
     "measures URLs of apps the caller already booted (docs/testing.md: local / on-demand)",
   "test:format-dotnet": "dotnet-format conformance of a generated tree, run locally on demand",
