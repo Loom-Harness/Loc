@@ -32,11 +32,9 @@ describe("transactional outbox emission (retention: log)", () => {
       'export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced", "ShipmentRequested"]);',
     );
     expect(wf).toContain("export function createOutboxDispatcher(");
-    expect(wf).toContain(
-      "await db.insert(schema.outbox).values({ type: event.type, payload: event });",
-    );
+    expect(wf).toContain("if (rows.length > 0) await db.insert(schema.outbox).values(rows);");
     expect(wf).toContain("export function startOutboxRelay(");
-    expect(wf).toContain("and(isNull(schema.outbox.dispatchedAt), isNull(schema.outbox.deadAt))");
+    expect(wf).toContain("where d.dispatched_at is null and d.dead_at is null");
     expect(wf).toContain('event: "event_dead_lettered"');
     // A poll failure is logged and retried next tick, never an unhandled
     // rejection from the interval callback.
@@ -55,7 +53,9 @@ describe("transactional outbox emission (retention: log)", () => {
     );
     const boot = files.get("boot.ts") ?? "";
     expect(boot).toContain("const inProcessEvents = realtimeTee(createInProcessDispatcher(db));");
-    expect(boot).toContain("const stopOutboxRelay = startOutboxRelay(db, inProcessEvents);");
+    expect(boot).toContain(
+      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
+    );
     expect(boot).toContain("stopOutboxRelay();");
   });
 
@@ -132,7 +132,7 @@ describe("consumer inbox — Hono", () => {
     expect(wf).toContain("const __eventId = (p as { __eventId?: string }).__eventId;");
     expect(wf).not.toContain("lastEventId");
     expect(wf).toContain(
-      "await inner.dispatch({ ...(row.payload as Events.DomainEvent), __eventId: row.id } as unknown as Events.DomainEvent);",
+      "{ ...row.payload, __eventId: row.message_id, __destination: row.destination",
     );
   });
 
