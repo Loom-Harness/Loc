@@ -1,0 +1,58 @@
+// The model the conformance gate is proved on: the M2 exit fixture
+// `tenancy-gated` as committed, plus three additions the gate needs and the
+// fixture does not carry.
+//
+//   - `auth { oidc … }`: the harness contract's credentials are a mock OIDC
+//     issuer only (owner ruling 660).  The fixture authenticates through the
+//     dev-stub, and a server generated without an `oidc` block has no issuer
+//     setting to point at the gate's issuer.  `enforcement: opt` keeps every
+//     read the fixture serves open, as it is without an `auth` block.
+//   - `Note.secret … mask unless`: a masked field, so a dropped mask can be
+//     planted and caught.
+//   - `Ticket` with a read gate and a gated `destroy`: a delete admitted by
+//     its own gate, not the read gate (row 718), so a missing gate on delete
+//     can be planted and caught.  (`policy { write X requires … }` is still
+//     refused at phase ⑦, `loom.policy-form-pending`.)
+//
+// Each addition is appended to the fixture's text, never edited into it, so
+// the committed fixture stays the one the corpus legs run.
+
+import { corpusSourceFor } from "../fixtures/corpus/harness.js";
+
+const AUTH = `
+  auth {
+    enforcement: opt
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+    }
+  }
+`;
+
+const BILLING_ADDITIONS = `
+      aggregate Note with tenantOwned, crudish {
+        title: string
+        secret: string mask unless currentUser.role == "agent"
+      }
+      aggregate Ticket with tenantOwned {
+        subject: string
+        create(subject: string) { }
+        destroy {
+          requires currentUser.role == "agent"
+        }
+      }
+      policy {
+        read Ticket requires currentUser.role == "clerk"
+      }
+`;
+
+/** The exit fixture's node source with the gate's additions. */
+export function exitGateSource(): string {
+  const base = corpusSourceFor("tenancy-gated", "node");
+  const tenancy = "  tenancy by user.tenantId of Organization\n";
+  const billing = "    context Billing {\n";
+  if (!base.includes(tenancy) || !base.includes(billing)) {
+    throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
+  }
+  return base.replace(tenancy, tenancy + AUTH).replace(billing, billing + BILLING_ADDITIONS);
+}
