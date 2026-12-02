@@ -57,5 +57,12 @@
         "reason": "frozen target: a workflow body's reads of its own changed rows render on node only"
       }
     }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the `page: { offset, limit }` object literal of a paged repository read: the pass has no rule for it",
+      "issue": "#5931"
+    }
   }
 }
