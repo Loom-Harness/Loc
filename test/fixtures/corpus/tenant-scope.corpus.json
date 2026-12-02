@@ -4,6 +4,12 @@
   "backends": [
     "node"
   ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "apiCaller": {
     "//": "The fixture's subject is the reactor to `PlanRepriced`; the CRUD surface `crudish` derives around it is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
