@@ -15,6 +15,7 @@ import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-targ
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import type { HandlerHatch } from "../../../ir/plan/handler-hatch.js";
+import { byIdLoadScope } from "../../../ir/plan/load-scope.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
@@ -56,7 +57,11 @@ export function renderHatchWrapper(
     switch (step.kind) {
       case "gates": {
         if (step.gates.length === 0) break;
-        const target = honoWorkflowStmtTarget(ctx, new Map(env.paramExprs));
+        const target = honoWorkflowStmtTarget(
+          ctx,
+          new Map(env.paramExprs),
+          byIdLoadScope(hatch.role === "query" ? "query-handler" : "command-handler"),
+        );
         out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());
         break;
       }
