@@ -9,6 +9,7 @@
 // point is the leaf mapping, not domain logic (the interior is never
 // inspected, so no expressions over `json`).
 
+subdomain Webhooks {
 context Webhooks {
 
   aggregate Delivery with crudish {
@@ -19,10 +20,12 @@ context Webhooks {
 
   repository Deliveries for Delivery { }
 }
+}
 
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Webhooks {
   storage db { type: postgres }
   resource webhooksState { for: Webhooks, kind: state, use: db }
-  deployable webhooks { platform: node, contexts: [Webhooks], dataSources: [webhooksState] }
+  api WebhooksApi from Webhooks
+  deployable webhooks { platform: node, contexts: [Webhooks], dataSources: [webhooksState], serves: WebhooksApi }
 }

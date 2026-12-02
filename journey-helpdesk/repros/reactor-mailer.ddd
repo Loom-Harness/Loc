@@ -23,5 +23,6 @@ system R {
   storage mailServer { type: smtp, config: { from: "no-reply@r.test" } }
   resource st { for: C, kind: state, use: pg }
   resource mail { for: C, kind: mailer, use: mailServer }
-  deployable api { platform: java, contexts: [C], dataSources: [st, mail], port: 3000 }
+  api SApi from S
+  deployable api { platform: java, contexts: [C], dataSources: [st, mail], port: 3000, serves: SApi }
 }

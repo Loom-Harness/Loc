@@ -49,10 +49,10 @@ describe("typescript generator — outer binding mutated inside a for-each persi
   it("saves the loop-local `o` per iteration AND the outer `acct` at exit", async () => {
     const wf = (await generateBackendFiles(SRC, "node")).get("http/workflows.ts")!;
     expect(wf).toBeDefined();
-    // The loop-local order still saves per iteration (inside the loop body).
-    expect(wf).toContain("await orders.save(o);");
-    // The outer account — mutated by `acct.charge(...)` INSIDE the loop — now
-    // persists.  Before the fix this line was absent (silent data loss).
-    expect(wf).toContain("await accounts.save(acct);");
+    // The loop-local order is staged per iteration, for the one end commit.
+    expect(wf).toContain("await new OrderRepository(tx, __deferred).save(o);");
+    // The outer account — mutated by `acct.charge(...)` INSIDE the loop — is
+    // written at the end too.
+    expect(wf).toContain("await new AccountRepository(tx, __deferred).save(acct);");
   });
 });

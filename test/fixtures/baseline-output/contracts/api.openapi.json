@@ -8,7 +8,7 @@
     "/api/customers": {
       "post": {
         "tags": [
-          "customers"
+          "CustomerMgmtApi"
         ],
         "operationId": "createCustomer",
         "requestBody": {
@@ -95,7 +95,7 @@
       },
       "get": {
         "tags": [
-          "customers"
+          "CustomerMgmtApi"
         ],
         "operationId": "allCustomer",
         "parameters": [
@@ -174,7 +174,7 @@
     "/api/customers/{id}": {
       "get": {
         "tags": [
-          "customers"
+          "CustomerMgmtApi"
         ],
         "operationId": "getCustomerById",
         "parameters": [
@@ -229,7 +229,7 @@
       },
       "delete": {
         "tags": [
-          "customers"
+          "CustomerMgmtApi"
         ],
         "operationId": "destroyCustomer",
         "parameters": [
@@ -289,7 +289,7 @@
     "/api/customers/{id}/update": {
       "post": {
         "tags": [
-          "customers"
+          "CustomerMgmtApi"
         ],
         "operationId": "updateCustomer",
         "parameters": [
@@ -407,7 +407,7 @@
     "/api/orders": {
       "post": {
         "tags": [
-          "orders"
+          "SalesApi"
         ],
         "operationId": "createOrder",
         "requestBody": {
@@ -487,7 +487,7 @@
       },
       "get": {
         "tags": [
-          "orders"
+          "SalesApi"
         ],
         "operationId": "allOrder",
         "parameters": [
@@ -566,7 +566,7 @@
     "/api/orders/{id}": {
       "get": {
         "tags": [
-          "orders"
+          "SalesApi"
         ],
         "operationId": "getOrderById",
         "parameters": [
@@ -621,7 +621,7 @@
       },
       "delete": {
         "tags": [
-          "orders"
+          "SalesApi"
         ],
         "operationId": "destroyOrder",
         "parameters": [
@@ -681,7 +681,7 @@
     "/api/orders/{id}/add_line": {
       "post": {
         "tags": [
-          "orders"
+          "SalesApi"
         ],
         "operationId": "addLineOrder",
         "parameters": [
@@ -722,6 +722,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -791,7 +801,7 @@
     "/api/orders/{id}/confirm": {
       "post": {
         "tags": [
-          "orders"
+          "SalesApi"
         ],
         "operationId": "confirmOrder",
         "parameters": [
@@ -806,29 +816,9 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfirmOrderRequest"
-              }
-            }
-          },
-          "required": false
-        },
         "responses": {
           "204": {
             "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           },
           "404": {
             "description": "Not Found",
@@ -840,8 +830,8 @@
               }
             }
           },
-          "415": {
-            "description": "Unsupported Media Type",
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -901,7 +891,7 @@
     "/api/orders/{id}/update": {
       "post": {
         "tags": [
-          "orders"
+          "SalesApi"
         ],
         "operationId": "updateOrder",
         "parameters": [
@@ -1039,26 +1029,6 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -1075,7 +1045,7 @@
     "/api/products": {
       "post": {
         "tags": [
-          "products"
+          "CatalogApi"
         ],
         "operationId": "createProduct",
         "requestBody": {
@@ -1147,7 +1117,7 @@
       },
       "get": {
         "tags": [
-          "products"
+          "CatalogApi"
         ],
         "operationId": "allProduct",
         "parameters": [
@@ -1224,7 +1194,7 @@
     "/api/products/{id}": {
       "get": {
         "tags": [
-          "products"
+          "CatalogApi"
         ],
         "operationId": "getProductById",
         "parameters": [
@@ -1279,7 +1249,7 @@
       },
       "delete": {
         "tags": [
-          "products"
+          "CatalogApi"
         ],
         "operationId": "destroyProduct",
         "parameters": [
@@ -1339,7 +1309,7 @@
     "/api/products/{id}/update": {
       "post": {
         "tags": [
-          "products"
+          "CatalogApi"
         ],
         "operationId": "updateProduct",
         "parameters": [
@@ -1536,10 +1506,6 @@
           "productId",
           "qty"
         ]
-      },
-      "ConfirmOrderRequest": {
-        "type": "object",
-        "properties": {}
       },
       "CreateCustomerRequest": {
         "type": "object",

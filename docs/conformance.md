@@ -44,6 +44,10 @@ list of architectural decisions that led to the current design see the
 
 ---
 
+## The conformance gate
+
+The parity harness above compares the servers Loom generates with one another. The **conformance gate** judges a server Loom did not generate — written by hand or by an agent, in any stack — against the model itself. It needs only the model, the server's base URL and a harness config; what it needs from the server beyond HTTP is the [harness contract](harness-contract.md). Callers are presented as signed tokens from the gate's own mock OIDC issuer, which the server trusts through its issuer setting; there is no bypass header.
+
 ## Architecture
 
 | Component | Path | Role |

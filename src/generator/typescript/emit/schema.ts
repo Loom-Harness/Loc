@@ -18,6 +18,7 @@ import type {
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import type { ColumnType } from "../../../ir/types/migrations-ir.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { fkIndexedFields } from "../../../ir/util/fk-index-fields.js";
 import {
@@ -33,6 +34,7 @@ import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
 import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../../../ir/util/value-collections.js";
+import { type BuiltinField, builtinDescriptor } from "../../../util/builtin-aggregates.js";
 import { lines as joinLines } from "../../../util/code-builder.js";
 import { lowerFirst, plural, snake, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
@@ -134,6 +136,12 @@ export function renderSchema(
   const prefixFor = (agg: AggregateIR): string | undefined => lookup?.(agg)?.tablePrefix;
   const tables: string[] = [];
   for (const agg of ctx.aggregates) {
+    // A built-in owns no table: its constant maps its fields onto the runtime
+    // table its rows live in, and the scope helper picks its rows out.
+    if (agg.builtin) {
+      tables.push(emitBuiltinTable(agg));
+      continue;
+    }
     const schema = schemaFor(agg);
     const prefix = prefixFor(agg);
     // An abstract base that is NOT a TPH base owns no table.  A TPC
@@ -378,10 +386,11 @@ export function renderSchema(
     "uniqueIndex",
     "primaryKey",
     "jsonb",
+    "customType",
   ];
   // `(?<!\.)` excludes method calls like `text("id").primaryKey()` so we
   // only import a helper when it's invoked as a top-level function call.
-  const imports = candidates.filter((c) => new RegExp(`(?<!\\.)\\b${c}\\(`).test(body)).join(", ");
+  const imports = candidates.filter((c) => new RegExp(`(?<!\\.)\\b${c}[(<]`).test(body)).join(", ");
   return (
     joinLines(
       "// Auto-generated.",
@@ -482,8 +491,9 @@ export function joinColumnName(fk: string): string {
   return camelizeSnake(fk);
 }
 
-/** `trainer_party` → `trainerParty`; `pokemon_id` → `pokemonId`. */
-function camelizeSnake(s: string): string {
+/** `trainer_party` → `trainerParty`; `pokemon_id` → `pokemonId`.  The drizzle
+ *  property of a runtime-table column (`dead_at` → `deadAt`). */
+export function camelizeSnake(s: string): string {
   return s.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase());
 }
 
@@ -502,6 +512,43 @@ const OUTBOX_TABLE = `export const ${TS_RUNTIME.outboxTable} = pgTable("${RUNTIM
   deadAt: timestamp("dead_at", { withTimezone: true }),
 ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColumn(c)},`).join("\n")}
 });`;
+
+/** The drizzle constant of a built-in aggregate: its fields (and, under
+ *  tenancy, its `tenantId`) over the columns of the runtime table its rows
+ *  live in (`src/util/builtin-aggregates.ts`).  No DDL derives from it — the
+ *  table is the runtime's. */
+function emitBuiltinTable(agg: AggregateIR): string {
+  const b = builtinDescriptor(agg.name);
+  const column = (kind: ColumnType["kind"], name: string, notNull: boolean): string =>
+    `${drizzleRuntimeColumn({ kind } as ColumnType, name)}${notNull ? ".notNull()" : ""}`;
+  const kinds: Record<BuiltinField["type"], ColumnType["kind"]> = {
+    string: "text",
+    int: "int",
+    datetime: "datetime",
+    json: "json",
+  };
+  const tenant = agg.fields.some((f) => f.name === "tenantId")
+    ? // Typed non-null: the tenant floor reads only rows of the caller's tenant.
+      [`  tenantId: ${column("text", b.tenantColumn, true)},`]
+    : [];
+  return [
+    `export const ${lowerFirst(plural(agg.name))} = pgTable("${b.table}", {`,
+    `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
+    ...tenant,
+    ...b.fields.map((f) =>
+      f.hiddenKeys
+        ? `  ${f.name}: ${hidingJson(f.hiddenKeys, f.column)}${f.optional ? "" : ".notNull()"},`
+        : `  ${f.name}: ${column(kinds[f.type], f.column, !f.optional)},`,
+    ),
+    `});`,
+  ].join("\n");
+}
+
+/** A read-only `jsonb` column that drops `keys` from the object it reads. */
+function hidingJson(keys: readonly string[], col: string): string {
+  const drop = keys.map((k) => `delete c[${JSON.stringify(k)}];`).join(" ");
+  return `customType<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: (v) => { const o = typeof v === "string" ? JSON.parse(v) : v; if (o === null || typeof o !== "object" || Array.isArray(o)) return o; const c = { ...(o as Record<string, unknown>) }; ${drop} return c; } })(${JSON.stringify(col)})`;
+}
 
 /** A delivery column of the outbox as a drizzle column builder — on PGlite
  *  the drizzle table is the DDL, so it carries exactly the shared columns. */

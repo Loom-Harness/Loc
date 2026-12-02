@@ -107,6 +107,13 @@ Walk these in order; stop at the first match.
      `test e2e` block to a corpus fixture with a node-minted wire golden
      (`test/behavioral/wire-golden/README.md`). Every backend's per-PR
      `behavioral-e2e*` leg replays it and diffs against the golden.
+   - a hand-written `extern` body's runtime behaviour → a corpus fixture
+     that ships the filled-in implementation under
+     `test/fixtures/corpus/hatches/<id>/<backend>/`, at the paths
+     `ddd scaffold` writes it to under the output dir. The runner copies
+     the tree in before `scaffold`, so `scaffold` keeps it and `generate`
+     wires it; nothing generated changes. `extern-handlers-impl` is the
+     node example.
 
 5. **Cross-backend contract (OpenAPI / wire shape)** → **conformance
    parity** (per-PR). It's mostly automatic from `wireShape`; a new
@@ -364,6 +371,29 @@ node scripts/capture-frontend-snapshot.mjs --diff /tmp/fe-before.json /tmp/fe-af
 Each `.ddd` is built on its own, so a file that generates only together with
 its imports records `validation-error` on both sides, and Vue, Svelte and
 Angular examples run under the pack they declare.
+
+### Proving a layout change is a move — `scripts/layout-move-diff.mjs`
+
+A change to where generated code lives cannot be byte-identical: paths,
+namespaces, packages, module names and imports all move. The move diff
+generates every corpus fixture on each backend (`dapper` and `mikroorm` as
+their own columns) from two built checkouts and explains each difference as
+**moved** (the same file, modulo paths, namespaces and imports, at a new path),
+**regrouped** (the same top-level declarations cut into different files, e.g. a
+barrel split per context) or **path-bearing** (a build or config file such as a
+Dockerfile, `.csproj` or `mix.exs`, whose line diff it prints for review).
+Anything else is reported as `CHANGED` and fails the run:
+
+```bash
+git worktree add ../loc-base origin/main && (cd ../loc-base && ln -s ../Loc/node_modules . && npx tsc -b)
+npx tsc -b
+node scripts/layout-move-diff.mjs --before ../loc-base --backend dotnet,dapper [--show]
+```
+
+Qualified names are reduced by what either tree declares (C# namespaces, Java
+packages, Python modules, Elixir modules), so a swap between two declarations
+of one simple name is invisible to it; the backend's compile leg catches that.
+`--ddd <file>` adds a model generated as written.
 
 ### A written claim names what holds it
 

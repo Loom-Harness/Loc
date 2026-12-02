@@ -15,7 +15,9 @@
 // reverse.
 
 import { STD_SOURCES } from "../language/stdlib-source.js";
+import { BUILTIN_AGGREGATES } from "../util/builtin-aggregates.js";
 import {
+  BUILTIN_AGGREGATE_DECLARATION_NAMES,
   BUILTIN_TYPE_NAMES,
   PARSE_DECLARATION_NAMES,
   SHARE_GRANTEE_KINDS,
@@ -196,8 +198,50 @@ export function renderStdlibMarkdown(): string {
     `- Built-in declarations: ${code(PARSE_DECLARATION_NAMES)} (the text parse service, seen by a`,
     `  context that parses text) and ${code(SHARING_DECLARATION_NAMES)} (\`enum { ${SHARE_GRANTEE_KINDS.join(", ")} }\`,`,
     "  a share's grantee kind, seen by a context holding an aggregate `with shareable`).",
+    `- Built-in aggregates: ${code(BUILTIN_AGGREGATE_DECLARATION_NAMES)} (each aggregate, its`,
+    "  repository and its response record; see below).",
     "",
   );
+
+  // ---- built-in aggregates ---------------------------------------------
+  out.push("## Built-in aggregates");
+  out.push("");
+  out.push(
+    "The runtime's own rows, read and acted on through the ordinary aggregate surface.",
+    "A built-in aggregate has no `.ddd` source: it is ambient in the contexts that use",
+    "its feature, it cannot be declared, extended or unfolded, and Loom code never",
+    "writes one (`loom.builtin-readonly`) — its operations are its only writes, and",
+    "their effects are the runtime's.  Its id stands only in a request: a command,",
+    "query or response record, or a handler, workflow-create, page or component",
+    "parameter (`loom.builtin-position`).",
+    "",
+    "It is gated like any aggregate: `policy { read X requires … }` gates its list and",
+    "by-id reads, `policy { write X requires … }` its operations, and an ungated one",
+    "falls under `enforcement: denyByDefault`.  Under a `tenancy by` system it is",
+    "tenant-owned: a caller sees the rows of the org it operates in.  It is served",
+    "when its context is, read in a handler through its repository, and rendered on",
+    "`platform: node`; a frozen backend refuses a model that names it",
+    "(`loom.target-frozen-unsupported`).",
+    "",
+  );
+  for (const b of BUILTIN_AGGREGATES) {
+    out.push(`### \`${b.name}\``);
+    out.push("");
+    out.push(
+      `Seen by ${b.seenBy}; read through \`${b.repository}\`, answered as \`${b.response}\`.`,
+      "",
+      "| Field | Type | |",
+      "|---|---|---|",
+      ...b.fields.map(
+        (f) => `| \`${f.name}\` | \`${f.type}${f.optional ? "?" : ""}\` | ${f.doc} |`,
+      ),
+      "",
+      "| Operation | Effect |",
+      "|---|---|",
+      ...b.operations.map((o) => `| \`${o.name}()\` | ${o.doc} |`),
+      "",
+    );
+  }
 
   // ---- Layer 1: the ambient prelude ------------------------------------
   out.push("## Layer 1 — the ambient prelude");

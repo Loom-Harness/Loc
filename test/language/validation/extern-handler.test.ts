@@ -32,8 +32,8 @@ describe("validator: extern handler ↔ body pairing", () => {
   it("accepts a bodyless extern commandHandler / queryHandler", async () => {
     const { errors } = await parseString(
       wrap(`
-        extern commandHandler PlaceOrder(code: string): Order id;
-        extern queryHandler   GetQuote(orderId: Order id): string;
+        commandHandler PlaceOrder(code: string): Order id extern;
+        queryHandler   GetQuote(orderId: Order id): string extern;
       `),
     );
     expect(errors, errors.join("\n")).toEqual([]);
@@ -51,7 +51,7 @@ describe("validator: extern handler ↔ body pairing", () => {
 
   it("rejects an extern handler that declares a body (loom.extern-handler-has-body)", async () => {
     const found = await codes(
-      wrap(`extern commandHandler PlaceOrder(code: string): Order id { let o = Orders.get(code) }`),
+      wrap(`commandHandler PlaceOrder(code: string): Order id extern { let o = Orders.get(code) }`),
     );
     expect(found).toContain("loom.extern-handler-has-body");
   });

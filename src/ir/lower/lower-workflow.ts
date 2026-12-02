@@ -1,4 +1,5 @@
 import { type AstNode, AstUtils } from "langium";
+import { contextMembers } from "../../language/builtin-libraries.js";
 import { factoryRecordFields } from "../../language/factory-call.js";
 import type {
   Aggregate,
@@ -135,7 +136,7 @@ export function lowerWorkflow(
   const aggsByName = new Map<string, Aggregate>();
   const reposByName = new Map<string, Repository>();
   const repoForAgg = new Map<string, string>(); // aggName -> repoName
-  for (const m of ctx.members) {
+  for (const m of contextMembers(ctx)) {
     if (isAggregate(m)) aggsByName.set(m.name, m);
     else if (isRepository(m)) {
       reposByName.set(m.name, m);
@@ -307,7 +308,7 @@ function ctxAggRepoMaps(ctx: BoundedContext): {
   const aggsByName = new Map<string, Aggregate>();
   const reposByName = new Map<string, Repository>();
   const repoForAgg = new Map<string, string>();
-  for (const m of ctx.members) {
+  for (const m of contextMembers(ctx)) {
     if (isAggregate(m)) aggsByName.set(m.name, m);
     else if (isRepository(m)) {
       reposByName.set(m.name, m);
@@ -346,7 +347,7 @@ export function lowerCommandHandler(
   const boundParams = lowerCallableParams(h.params, env, { defaults: false });
   const params = boundParams.params;
   const inner = boundParams.env;
-  // Extern handler (`extern commandHandler … ;`): BODYLESS.  There is no DSL
+  // Extern handler (`commandHandler H(…): R extern;`): BODYLESS.  There is no DSL
   // body to lower — statements / savesAtExit / returnValue stay empty, and only
   // the signature (params + optional returnType) survives.  The generated
   // dispatch calls a scaffold-once user impl instead of an emitted body.
@@ -400,7 +401,7 @@ export function lowerQueryHandler(
   const boundParams = lowerCallableParams(h.params, env, { defaults: false });
   const params = boundParams.params;
   const inner = boundParams.env;
-  // Extern queryHandler (`extern queryHandler … ;`): BODYLESS — see
+  // Extern queryHandler (`queryHandler Q(…): R extern;`): BODYLESS — see
   // `lowerCommandHandler`.  The required `returnType` is preserved (the user
   // impl file's return contract); statements / savesAtExit stay empty.
   if (h.extern) {

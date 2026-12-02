@@ -30,7 +30,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
-import { localesBeside, writeCaseSource } from "./case-source.mjs";
+import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { HARNESS_WAITS } from "./registers.mjs";
 const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channels.js", import.meta.url).href);
@@ -39,6 +39,7 @@ import { startMockIssuer } from "./oidc-mock.mjs";
 import { MIGRATOR_IMPORT, SCHEMA_AGREEMENT_IMPORT, applyMigrationsStmt, schemaAgreementStmt } from "./emitted-schema.mjs";
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
@@ -365,6 +366,7 @@ async function runCase(c) {
   try {
     const srcPath = join(workDir, "system.ddd");
     writeCaseSource(srcPath, c.source, c.locales);
+    copyHatches(c.hatches, genDir);
     execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", srcPath, "-o", genDir], { stdio: "pipe" });
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", srcPath, "-o", genDir], { stdio: "pipe" });
     fakes = await startSidecars(srcPath, c.source, { genDir, caseName: c.name });
@@ -539,6 +541,19 @@ if (only.length === 0 || only.includes("delivery-relay")) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   deliveryFailed = checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0;
+}
+
+// The built-in DeadLetter aggregate's runtime checks (dead-letters.mjs): a
+// park needs five failed attempts on the relay's backoff, which outlasts a
+// `test e2e` block's per-request settle.
+if (only.length === 0 || only.includes("dead-letters")) {
+  process.stdout.write("\n▶ dead-letters\n");
+  const checks = await runDeadLetterChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
 const wireBad = await wire.finish();

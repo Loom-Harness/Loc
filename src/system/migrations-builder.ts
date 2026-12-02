@@ -20,6 +20,7 @@ import {
   INBOX_TABLE,
   inboxDedupes,
 } from "../ir/plan/index.js";
+import { migrationChains } from "../ir/plan/migration-chains.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -2736,7 +2737,8 @@ export function buildMigrations(
     if (r.ok) pin(tr.migration, r.target.ctx.name);
   }
   for (const bi of options.backfillIntents ?? []) pin(bi.migration, bi.context);
-  const ownerModules = sys.subdomains.filter((md) => md.migrationsOwner).map((md) => md.name);
+  const chains = migrationChains(sys);
+  const ownerModules = chains.map((c) => c.name);
   // Per-block spent tracking for `loom.migration-block-applied`: a block is
   // spent when, in every module it touches, each of its steps is already
   // reflected in that module's BASELINE snapshot.  `judged` guards the
@@ -2779,7 +2781,7 @@ export function buildMigrations(
   // log's fate depends on whether any module still declares it).
   const receivesDurable = (ctx: EnrichedBoundedContextIR): boolean =>
     contextReceivesDurable(ctx, sys);
-  const owning = sys.subdomains.filter((md) => md.migrationsOwner);
+  const owning = chains.map((c) => c.module);
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
   for (const md of owning) {
@@ -2882,8 +2884,7 @@ export function buildMigrations(
       (routedFixups.get(home.name) ?? routedFixups.set(home.name, []).get(home.name)!).push(f);
     }
   }
-  for (const m of sys.subdomains) {
-    if (!m.migrationsOwner) continue;
+  for (const { module: m, owner } of chains) {
     let next = nextOf.get(m.name)!;
     const baseline = baselineOf.get(m.name) ?? null;
     // The baseline this module's diff runs against: less the tables a move
@@ -3148,7 +3149,7 @@ export function buildMigrations(
       ],
       baseline,
     );
-    const storageName = findPrimaryStorageBinding(sys, m, m.migrationsOwner) ?? "";
+    const storageName = findPrimaryStorageBinding(sys, m, owner) ?? "";
     // The version is NOT decided here: it belongs to the migration chain,
     // which numbers a generation when it is recorded (`migration-chain.ts`).
     // The derivation only says what changed.
@@ -3804,7 +3805,8 @@ function collectAggregatePairs(module: EnrichedSubdomainIR): AggCtxPair[] {
   const ctxs = [...module.contexts].sort((a, b) => a.name.localeCompare(b.name));
   for (const ctx of ctxs) {
     const aggs = [...ctx.aggregates].sort((a, b) => a.name.localeCompare(b.name));
-    for (const agg of aggs) acc.push({ agg, ctx });
+    // A built-in's rows live in a runtime table: it derives no table.
+    for (const agg of aggs) if (!agg.builtin) acc.push({ agg, ctx });
   }
   return acc;
 }

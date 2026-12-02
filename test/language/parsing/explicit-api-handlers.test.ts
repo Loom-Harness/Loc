@@ -12,7 +12,7 @@ import {
   isQueryHandler,
   type QueryHandler,
 } from "../../../src/language/generated/ast.js";
-import { parseString } from "../../_helpers/parse.js";
+import { parseErrorsOf, parseString } from "../../_helpers/parse.js";
 
 const SRC = `
   system Shop {
@@ -90,8 +90,8 @@ const EXTERN_SRC = `
         aggregate Order { code: string }
         repository Orders for Order { }
 
-        extern commandHandler PlaceOrder(code: string): Order id;
-        extern queryHandler   GetQuote(orderId: Order id): string;
+        commandHandler PlaceOrder(code: string): Order id extern;
+        queryHandler   GetQuote(orderId: Order id): string extern;
       }
     }
     api SalesApi from Sales {
@@ -105,7 +105,7 @@ const EXTERN_SRC = `
 `;
 
 describe("extern commandHandler / queryHandler — bodyless grammar surface", () => {
-  it("parses the bodyless `extern … ;` forms with no errors", async () => {
+  it("parses the bodyless `… extern;` forms with no errors", async () => {
     const { errors } = await parseString(EXTERN_SRC);
     expect(errors).toEqual([]);
   });
@@ -121,5 +121,68 @@ describe("extern commandHandler / queryHandler — bodyless grammar surface", ()
     expect(qry.extern).toBe(true);
     expect(qry.body).toEqual([]);
     expect(qry.returnType).toBeDefined();
+  });
+});
+
+// The modifiers `extern` / `audited` have one place at every callable: after
+// the whole signature (parameters, then return type), before the gates and the
+// body.  The handler prefix and the before-the-return-type spellings do not
+// parse.
+describe("`extern` / `audited` after the whole signature is the only spelling", () => {
+  // EXTERN_SRC with its two handlers replaced by the one under test, so the
+  // rest of the source parses under any spelling.
+  const withHandler = (decl: string) =>
+    EXTERN_SRC.replace(/\n\s*queryHandler\s+GetQuote[^\n]*/, "").replace(
+      /commandHandler PlaceOrder[^\n]*/,
+      decl,
+    );
+
+  it("parses on a handler and an operation, with or without a return type", () => {
+    const src = EXTERN_SRC.replace(
+      /aggregate Order \{ code: string \}/,
+      `aggregate Order {
+          code: string
+          operation ship() extern { precondition code != "" }
+          operation quote(n: int): int extern audited requires true { precondition n > 0 }
+        }`,
+    );
+    expect(src).toContain("operation quote");
+    expect(parseErrorsOf(src)).toEqual([]);
+  });
+
+  it("parses the handler under test in its one spelling (the refusals below are not vacuous)", () => {
+    expect(
+      parseErrorsOf(withHandler("commandHandler PlaceOrder(code: string): Order id extern;")),
+    ).toEqual([]);
+    expect(
+      parseErrorsOf(withHandler("commandHandler PlaceOrder(code: string): Order id;")),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["the handler prefix", "extern commandHandler PlaceOrder(code: string): Order id;"],
+    ["before a handler's return type", "commandHandler PlaceOrder(code: string) extern: Order id;"],
+  ])("does not parse %s", (_label, decl) => {
+    const src = withHandler(decl);
+    expect(src).toContain(decl);
+    expect(parseErrorsOf(src).length).toBeGreaterThan(0);
+  });
+
+  it("does not parse an operation's `extern` before its return type", () => {
+    const src = withHandler("").replace(
+      /aggregate Order \{ code: string \}/,
+      "aggregate Order {\n code: string\n operation quote(n: int) extern: int { precondition n > 0 }\n }",
+    );
+    expect(src).toContain("operation quote");
+    expect(parseErrorsOf(src).length).toBeGreaterThan(0);
+  });
+
+  it("does not parse `audited` before a return type", () => {
+    const src = withHandler("").replace(
+      /aggregate Order \{ code: string \}/,
+      "aggregate Order {\n code: string\n operation quote(n: int) audited: int { return n }\n }",
+    );
+    expect(src).toContain("operation quote");
+    expect(parseErrorsOf(src).length).toBeGreaterThan(0);
   });
 });

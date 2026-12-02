@@ -113,8 +113,10 @@ system Acme {
   channelSource lifecycleBus { for: Lifecycle, use: busRedis }
   channelSource handoffBus { for: Handoff, use: busRabbit }
   channelSource archiveBus { for: Archive, use: busKafka }
-  deployable salesApi { platform: node contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3000 }
-  deployable shipApi  { platform: node contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3001 }
+  api SalesApi from Sales
+  deployable salesApi { platform: node contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3000 }
+  api FulfilmentApi from Fulfilment
+  deployable shipApi  { platform: node contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3001 }
 }
 `;
 

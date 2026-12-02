@@ -72,7 +72,7 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
     expect(wf).toContain("const state = (await loadFulfillment(db, orderId)) ??");
     expect(wf).toContain('state.status = "Pending";');
     // The row is persisted, so a later `on` reactor can route to it.
-    expect(wf).toContain("await saveFulfillment(db, state);");
+    expect(wf).toContain("await saveFulfillment(tx, state);");
   });
 
   it(".NET binds the loaded saga row, not `this`", async () => {
@@ -236,7 +236,7 @@ describe("a create that ASSIGNS the correlation field from a param (F58 residue)
     expect(wf).not.toContain("this.orderId");
     expect(wf).toContain("const state = (await loadFulfilment(db, order)) ??");
     expect(wf).toContain('state.stage = "started";');
-    expect(wf).toContain("await saveFulfilment(db, state);");
+    expect(wf).toContain("await saveFulfilment(tx, state);");
   });
 
   it(".NET reads the key off the COMMAND PARAM, not the correlation field's name", async () => {

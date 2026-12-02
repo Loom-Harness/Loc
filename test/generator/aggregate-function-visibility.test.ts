@@ -52,7 +52,8 @@ const WHEN_GATE = (platform: string) => `system R06 {
   } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000 }
+  api SApi from S
+  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
 }`;
 
 /** A workflow reusing a named rule declared on ANOTHER aggregate. */
@@ -82,7 +83,8 @@ const CROSS_AGGREGATE = (platform: string) => `system R16 {
   } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000 }
+  api SApi from S
+  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
 }`;
 
 /** Every emitted file whose path ends with one of `suffixes`, concatenated. */

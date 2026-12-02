@@ -24,6 +24,7 @@ import {
   POST_FREEZE_CONSTRUCTS,
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
+import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -103,7 +104,38 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "aggregate:builtin@context": {
+    label: "the built-in aggregates (`DeadLetter`)",
+    // The built-in's own declarations are not a use: a context a live backend
+    // also serves keeps them.
+    backend: (ctx) => {
+      const names = builtinNamesIn(withBuiltinsWhereLive(ctx, false));
+      return names.length === 0
+        ? []
+        : [
+            {
+              what: `context '${ctx.name}' (naming ${quoted(names)})`,
+              source: ctx.name,
+              origin: ctx.origin,
+            },
+          ];
+    },
+    ui: (ui) => {
+      const names = builtinNamesIn(ui);
+      return names.length === 0
+        ? []
+        : [
+            {
+              what: `ui '${ui.name}' (naming ${quoted(names)})`,
+              source: ui.name,
+              origin: undefined,
+            },
+          ];
+    },
+  },
 };
+
+const quoted = (names: readonly string[]): string => names.map((n) => `'${n}'`).join(", ");
 
 /** The live ui frameworks, each with its live design packs, for the message. */
 function liveUiTargets(): string {
