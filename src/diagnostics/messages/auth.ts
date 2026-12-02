@@ -9,6 +9,9 @@
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import type { MessageEntry } from "./_shared.js";
 
+/** A `read` / `write X requires …` gate rule, for its messages. */
+type GateRule = { name: unknown; verb: unknown; aggregate: unknown };
+
 /** The code first-segments this family owns. */
 export const segments = [
   "policy",
@@ -156,12 +159,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts
   // ----------------------------------------------------------------------
-  "loom.policy-read-gate-not-current-user": (p: {
-    name: unknown;
-    verb: unknown;
-    aggregate: unknown;
-    offending: unknown;
-  }) =>
+  "loom.policy-read-gate-not-current-user": (p: GateRule & { offending: unknown }) =>
     `policy in context '${p.name}': \`${p.verb} ${p.aggregate} requires …\` decides on the caller ` +
     `before any row is read, so it may only reference \`currentUser\` (and constants) — ` +
     `\`${p.offending}\` is not available here. Scope which rows are reached with a capability ` +
@@ -453,11 +451,7 @@ export const messages = {
     `policy in context '${p.name}' selects a read level for '${p.aggregate}' more ` +
     `than once for the same callers (\`${p.source}\`); keep one \`allow <level> on ` +
     `${p.aggregate}\` per \`when\` condition.`,
-  "loom.policy-duplicate-target#read-gate": (p: {
-    name: unknown;
-    verb: unknown;
-    aggregate: unknown;
-  }) =>
+  "loom.policy-duplicate-target#read-gate": (p: GateRule) =>
     `policy in context '${p.name}' declares \`${p.verb} ${p.aggregate} requires …\` more than ` +
     `once; keep exactly one ${p.verb} gate per aggregate (combine the conditions with \`||\` / \`&&\`).`,
   "loom.policy-duplicate-target#write": (p: {
@@ -482,11 +476,7 @@ export const messages = {
   "loom.policy-unknown-rule#verb": (p: { word: unknown }) =>
     `'${p.word}' is not a policy verb — a row rule is \`allow [read|write] on <Aggregate> as ` +
     `<row> where …\`.`,
-  "loom.policy-unknown-aggregate#read-gate": (p: {
-    name: unknown;
-    verb: unknown;
-    aggregate: unknown;
-  }) =>
+  "loom.policy-unknown-aggregate#read-gate": (p: GateRule) =>
     `policy in context '${p.name}': \`${p.verb} ${p.aggregate} requires …\` names ` +
     `'${p.aggregate}', which is not an aggregate in this context.  A ${p.verb} gate covers the ` +
     `${p.verb}s of an aggregate declared in the same context.`,
