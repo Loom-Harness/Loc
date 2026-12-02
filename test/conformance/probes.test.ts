@@ -4,8 +4,8 @@
 // entry, a foreign row answering like a missing one, reference admission on
 // every write path, the `requires` gate with its ladder order, the invariant
 // on create and update, the authentication variants, the declared criterion
-// read — plus the oracle tier (row 662).  On the gate's proof model it adds
-// masks and a delete admitted by its own gate (row 718).
+// read — plus the oracle tier.  On the gate's proof model it adds
+// masks and a delete admitted by its own gate
 //
 // What the probes DO against a server is proved by the exit proof
 // (`exit-proof.test.ts`): the generated node backend passes them and each
@@ -156,7 +156,7 @@ describe("probes on the exit fixture", async () => {
     );
     const stale = has(
       set,
-      "concurrency: Invoice — a write honours If-Match (row 662)",
+      "concurrency: Invoice — a write honours If-Match",
       "POST /api/invoices/{id}/update",
     )!;
     expect(stale.steps.filter((s) => s.role === "attack").map((s) => s.expect[0])).toEqual([
@@ -202,7 +202,7 @@ describe("probes on the gate's proof model", async () => {
     }
   });
 
-  it("probes a delete by its own gate and not by the read gate (row 718)", () => {
+  it("probes a delete by its own gate and not by the read gate", () => {
     expect(
       has(
         set,
@@ -212,7 +212,7 @@ describe("probes on the gate's proof model", async () => {
     ).toBeDefined();
     const p = has(
       set,
-      "requires: a delete of Ticket is admitted by its write gate, not its read gate (row 718)",
+      "requires: a delete of Ticket is admitted by its write gate, not its read gate",
       "DELETE /api/tickets/{id}",
     )!;
     // An agent passes the destroy gate and fails the read gate (clerk).

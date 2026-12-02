@@ -67,7 +67,7 @@ export interface ProbeRule {
 
 /** Which tier a check belongs to (docs/conformance.md → "Tiers"):
  *  `model` — the model's own rules (binding); `oracle` — behaviour beyond the
- *  model the owner made binding (row 662: concurrency, merge-patch);
+ *  model the owner made binding: concurrency, merge-patch;
  *  `convention` — reported only. */
 export type ProbeTier = "model" | "oracle" | "convention";
 
@@ -213,10 +213,10 @@ export const ENTRY_KIND_PROBES = {
   projectionGet: { families: ["authn", "requires", "leak-scan"] },
   queryProjection: { families: ["authn", "requires", "leak-scan"] },
   explicitRoute: { families: ["authn", "requires", "leak-scan"] },
-  health: { none: "infrastructure: anonymous by its declared role (row 694); not a model rule" },
-  ready: { none: "infrastructure: anonymous by its declared role (row 694); not a model rule" },
+  health: { none: "infrastructure: anonymous by its declared role; not a model rule" },
+  ready: { none: "infrastructure: anonymous by its declared role; not a model rule" },
   metrics: { none: "infrastructure: the scrape token is a deployment secret, not a model rule" },
-  openapi: { none: "infrastructure: gated like /metrics (row 692); not a model rule" },
+  openapi: { none: "infrastructure: gated like /metrics; not a model rule" },
   testReset: { none: "the harness contract's optional reset entry (H5), not a model rule" },
   authMe: {
     none: "sign-in infrastructure outside the reference document; its 401 is the authn probes' on every api entry",
@@ -1155,7 +1155,7 @@ class Generator {
     this.push({
       rule: {
         kind: "requires",
-        statement: `requires: a delete of ${aggregate} is admitted by its write gate, not its read gate (row 718)`,
+        statement: `requires: a delete of ${aggregate} is admitted by its write gate, not its read gate`,
       },
       tier: "model",
       entry,
@@ -1344,7 +1344,7 @@ class Generator {
     if (read?.trigger.via !== "http") return;
     const rule: ProbeRule = {
       kind: "concurrency",
-      statement: `concurrency: ${owner.agg.name} — ${c.etag ? "a read sends an ETag" : "a write honours If-Match"} (row 662)`,
+      statement: `concurrency: ${owner.agg.name} — ${c.etag ? "a read sends an ETag" : "a write honours If-Match"}`,
     };
     const wants = this.grantAll(entry, this.createEntry(owner.agg.name));
     const s = this.seed(owner.agg.name, "A", "row");
@@ -1450,7 +1450,7 @@ class Generator {
     this.push({
       rule: {
         kind: "merge-patch",
-        statement: `merge-patch: ${owner.agg.name}'s update keeps a field the body leaves out (row 662)`,
+        statement: `merge-patch: ${owner.agg.name}'s update keeps a field the body leaves out`,
       },
       tier: "oracle",
       entry,
