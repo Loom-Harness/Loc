@@ -100,6 +100,14 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 
 `--expect-fail <file>` takes a JSON list of `{ "rule": "<statement>", "entry": "<METHOD> <path>", "issue": "#N" }`. A probe that fails as listed is reported `XFAIL` with its issue; one that passes again is a **stale** expectation and fails the gate, so a fixed hole cannot stay excused.
 
+### Proof
+
+`test/conformance/exit-proof.test.ts` is M2's exit check: on the exit model (`tenancy-gated` plus the additions `test/conformance/exit-model.ts` lists), the gate passes the generated node backend and fails each planted leak in `test/conformance/planted-leaks.ts` — a dropped tenant filter, a missing `requires`, a skipped invariant, a missing gate on delete, a dropped mask — naming the rule each breaks.
+
+```bash
+LOOM_CONFORMANCE_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:conformance-gate
+```
+
 ## Architecture
 
 | Component | Path | Role |
