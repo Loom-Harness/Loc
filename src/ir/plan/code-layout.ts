@@ -21,6 +21,7 @@
 // layout folder outside their backend's layout module.
 
 import type { BoundedContextIR, DeployableIR, PayloadIR, SubdomainIR } from "../types/loom-ir.js";
+import { declaringContext } from "./gathered-read.js";
 
 /** The units no single context owns. */
 export type SharedUnit = "host" | "platform" | "kernel";
@@ -183,7 +184,7 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
   ): "own" | "root" | undefined => {
     switch (kind) {
       case "aggregate":
-        return c.aggregates.some((a) => a.name === name) ? "own" : undefined;
+        return declaringContext(name, c, [c]) ? "own" : undefined;
       case "entity-part":
         return c.aggregates.some((a) => a.parts.some((p) => p.name === name)) ? "own" : undefined;
       case "event":

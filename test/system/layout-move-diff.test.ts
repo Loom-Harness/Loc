@@ -14,7 +14,7 @@ const summary = (before: Record<string, string>, after: Record<string, string>) 
     moved: r.moved.length,
     regrouped: r.regrouped.length,
     pathBearing: r.pathBearing.length,
-    changed: r.changed.map((c: { path: string }) => c.path),
+    changed: r.changed.map((c) => c.path),
   };
 };
 
