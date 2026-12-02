@@ -3018,7 +3018,7 @@ const AUDIT_AFTER_SAVE = "__auditAfterSave";
 /** The queue declaration (`head`) and drain (`tail`) for a rendered command
  *  body, both empty unless `body` queued an audit row.  `tail` goes after the
  *  body's exit saves, inside the same transaction. */
-export function auditAfterSaveLines(
+function auditAfterSaveLines(
   body: readonly string[],
   indent: string,
 ): { head: string[]; tail: string[] } {

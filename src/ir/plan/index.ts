@@ -107,6 +107,13 @@ export {
   readLadderGates,
 } from "./gate-ladder.js";
 export {
+  type AuditedWrite,
+  auditedHandlerWrite,
+  handlerWritesHistory,
+  provenancedSaves,
+  writesAudited,
+} from "./handler-audit.js";
+export {
   type HandlerHatch,
   type HatchContextSurface,
   type HatchGateIR,
@@ -115,6 +122,11 @@ export {
   type HatchStep,
   handlerHatch,
 } from "./handler-hatch.js";
+export {
+  type ObservedOperation,
+  observedOperation,
+  observesOperations,
+} from "./handler-observation.js";
 export { lookupOp } from "./operation-lookup.js";
 export {
   assignsFoldKey,
