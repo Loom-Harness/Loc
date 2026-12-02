@@ -216,10 +216,10 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               no file of a live backend (`LIVE_BACKEND_ROOTS`, the
 //               non-frozen rows of `TARGET_FACTS`) may call a fact of the
 //               saves-where-reached route: `workflowPostBody`,
-//               `workflowCapturesDurableEmits`, `deferredCreates` or
-//               `workflowPartialCommits`.  A workflow body writes once, at its
-//               write point; only the frozen backends still render the saves
-//               where the body reaches them (their unfreeze debt).
+//               `workflowCapturesDurableEmits` or `deferredCreates`.  A
+//               workflow body writes once, at its write point; only the frozen
+//               backends still render the saves where the body reaches them (a
+//               listed known difference).
 //               → render `workflowWritePoint`.
 //
 // READERS.  The two facts above are also checked from the other side: each
@@ -443,9 +443,10 @@ const ITERATION_METHODS = new Set([
   "reduce",
 ]);
 
-/** Each backend's workflow command envelope: it renders `workflowPostBody`. */
+/** Each frozen backend's workflow command envelope: it renders
+ *  `workflowPostBody`, the route that saves where the body reaches each write.
+ *  A live backend renders `workflowWritePoint` instead (`WRITE_POINT_READERS`). */
 const POST_BODY_READERS: Readonly<Record<string, string>> = {
-  "src/platform/hono/shared/workflow-builder.ts": "workflowPostBody",
   "src/generator/dotnet/workflow-emit.ts": "workflowPostBody",
   "src/generator/java/emit/workflow.ts": "workflowPostBody",
   "src/generator/python/workflows-builder.ts": "workflowPostBody",
@@ -481,7 +482,6 @@ const SAVES_WHERE_REACHED = new Set([
   "workflowPostBody",
   "workflowCapturesDurableEmits",
   "deferredCreates",
-  "workflowPartialCommits",
 ]);
 
 /** A live backend file calling a fact of the saves-where-reached route. */
@@ -540,12 +540,6 @@ const HANDLER_POST_BODY: Waiver = {
   blockedBy: "#4856",
 };
 
-const NODE_WRITE_POINT: Waiver = {
-  deferred:
-    "node renders the workflow body's one end commit in the slice that follows the plan fact (#6220)",
-  reviewUntil: "2026-12-16",
-};
-
 /** `rule  file  first line of the site's text` → its waiver (a reader rule's
  *  key is `rule  file`).  Keyed by text, not line, so a site moving inside its
  *  file keeps its waiver and an edited site loses it. */
@@ -557,9 +551,6 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
   "post-body  src/generator/java/explicit-handlers-emit.ts  h.savesAtExit.map": HANDLER_POST_BODY,
   "post-body  src/generator/python/explicit-handlers-emit.ts  h.savesAtExit.flatMap":
     HANDLER_POST_BODY,
-  "write-point  src/platform/hono/shared/workflow-builder.ts  workflowPostBody(wf, ctx)":
-    NODE_WRITE_POINT,
-  "write-point-reader  src/platform/hono/shared/workflow-builder.ts": NODE_WRITE_POINT,
 };
 
 /** The waiver key of a violation. */

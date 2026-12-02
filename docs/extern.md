@@ -385,7 +385,7 @@ concern, not a domain hook: it belongs in an
 [`extern commandHandler` / `extern queryHandler`](#extern-application-layer-handlers-commandhandler--queryhandler)
 (below), which orchestrates from the application layer and can inject the port
 it needs.  Re-home such an op by deleting it from the aggregate and declaring a
-bodyless `extern commandHandler` routed from your `api`.
+`commandHandler SyncFromVcs(…) extern;` routed from your `api`.
 
 ## Calling an extern from a workflow
 
@@ -415,7 +415,7 @@ straight to the aggregate method (`order.deduct(amount)`).
 
 The `extern` operations above are the aggregate-*member* escape hatch (business
 logic inside one aggregate's lifecycle). The **application-layer** twin is a
-bodyless `extern commandHandler` / `extern queryHandler` — the "case-2" home:
+`commandHandler … extern;` / `queryHandler … extern;` — the "case-2" home:
 **one external-service call around one aggregate**, at the application layer,
 routed straight from an `api`. Like an extern operation it has no DSL body; Loom
 scaffolds a **user-owned impl file once** and the generated dispatch calls it,
@@ -428,8 +428,8 @@ subdomain Sales {
     repository Orders for Order { }
 
     // Bodyless (`;`) — the signature is the contract; the impl is yours.
-    extern commandHandler PlaceOrder(code: string): Order id;
-    extern queryHandler   GetQuote(sku: string): string;   // external read-projection
+    commandHandler PlaceOrder(code: string): Order id extern;
+    queryHandler   GetQuote(sku: string): string extern;   // external read-projection
   }
 }
 

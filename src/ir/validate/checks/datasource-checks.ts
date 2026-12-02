@@ -66,6 +66,9 @@ export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[
       const ctx = ctxByName.get(ctxName);
       if (!ctx) continue;
       for (const agg of ctx.aggregates) {
+        // A built-in's rows live in the deployable's runtime tables, not in a
+        // dataSource of its context.
+        if (agg.builtin) continue;
         const kind = dataSourceKindForAggregate(agg as EnrichedAggregateIR);
         const key = `${ctxName}:${kind}`;
         if (covered.has(key)) continue;

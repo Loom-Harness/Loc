@@ -81,6 +81,9 @@ export interface OpFragment {
 interface EntityShape {
   name: string;
   isRoot: boolean;
+  /** A built-in aggregate's root: its operations record the runtime effect
+   *  the repository's `save` applies (`src/util/builtin-aggregates.ts`). */
+  builtin?: boolean;
   /** Whether the root aggregate is constructible (see `isConstructible`).
    *  Gates the public `create(...)` factory; always false for entity parts
    *  (they have no factory). */
@@ -254,6 +257,7 @@ function rootShape(a: AggregateIR): EntityShape {
   return {
     name: a.name,
     isRoot: true,
+    ...(a.builtin ? { builtin: true } : {}),
     hasCreate: hasCreate(a),
     fields: a.fields,
     createInputs: createInputFields(a),
@@ -736,6 +740,7 @@ function renderEntity(
       });
     }
     if (body.length > 0) ops.push(body);
+    if (e.builtin) ops.push(`    this._runtimeEffect = ${JSON.stringify(op.name)};`);
     if (!op.returnType) {
       ops.push(emitTrace ? `    this.${assertName}("${op.name}");` : `    this.${assertName}();`);
     }
@@ -1001,6 +1006,22 @@ function renderEntity(
       ]
     : [];
 
+  // A built-in's operation only names its effect; the runtime applies it on
+  // save (`buildBuiltinSaveMethod`, repository-save-builder.ts).
+  const runtimeEffect = e.builtin
+    ? [
+        "  private _runtimeEffect: string | undefined;",
+        "",
+        "  /** The runtime effect the last operation asked for, once. */",
+        "  pullRuntimeEffect(): string | undefined {",
+        "    const out = this._runtimeEffect;",
+        "    this._runtimeEffect = undefined;",
+        "    return out;",
+        "  }",
+        "",
+      ]
+    : [];
+
   // Lifecycle stamps (audit / softDelete capability stamps) are NOT emitted on
   // the domain entity.  Stamping happens persist-time in the drizzle `save()`
   // (db/audit-stamp.ts), reading the principal from the ambient request
@@ -1114,6 +1135,7 @@ function renderEntity(
     ...ops,
     ...provDrain,
     ...pullEvents,
+    ...runtimeEffect,
     ...streamVersionField,
     ...applyVersion,
     ...appliersBlock,

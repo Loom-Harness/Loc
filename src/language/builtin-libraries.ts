@@ -8,6 +8,10 @@
 //                    — seen by a context holding an aggregate `with shareable`
 //                      (the `<X>Share` aggregates that macro emits type their
 //                      `granteeKind` by it)
+//   LoomDeadLetters  aggregate DeadLetter, repository DeadLetters,
+//                    response DeadLetterResponse — seen by a context that
+//                    declares a durable channel; tenant-owned under a
+//                    `tenancy by` system (`builtin-dead-letters.ts`)
 //
 // Name resolution (the scope provider, the typing pass's `DeclIndex`, the name
 // gate, and the lowering's context lookups) answers these names for such a
@@ -21,11 +25,17 @@
 import { type AstNode, AstUtils, type LangiumDocument, URI } from "langium";
 import { mkAst } from "../macros/api/_mk.js";
 import { enumDecl } from "../macros/api/index.js";
+import { DEAD_LETTER_AGGREGATE } from "../util/builtin-aggregates.js";
 import {
   RESERVED_BUILTIN_NAMES,
   SHARE_GRANTEE_KIND,
   SHARE_GRANTEE_KINDS,
 } from "../util/builtin-type-names.js";
+import {
+  builtinAggregateMembers,
+  declaresDurableChannel,
+  underTenancy,
+} from "./builtin-dead-letters.js";
 import { callsParseMethod, parseMembers, wire } from "./builtin-parse.js";
 import {
   type BoundedContext,
@@ -68,6 +78,18 @@ const SPECS: readonly LibrarySpec[] = [
       (ctx.members ?? []).some(
         (m) => isAggregate(m) && (m.withClause?.calls ?? []).some((c) => c.name === SHAREABLE),
       ),
+  },
+  {
+    name: "LoomDeadLetters",
+    document: builtinDocument("dead-letters.ddd"),
+    members: () => builtinAggregateMembers(DEAD_LETTER_AGGREGATE, false),
+    usedBy: (ctx) => declaresDurableChannel(ctx) && !underTenancy(ctx),
+  },
+  {
+    name: "LoomTenantDeadLetters",
+    document: builtinDocument("tenant-dead-letters.ddd"),
+    members: () => builtinAggregateMembers(DEAD_LETTER_AGGREGATE, true),
+    usedBy: (ctx) => declaresDurableChannel(ctx) && underTenancy(ctx),
   },
 ];
 

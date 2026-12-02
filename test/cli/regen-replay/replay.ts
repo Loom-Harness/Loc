@@ -74,7 +74,7 @@ function model(platform: Platform, v: Variant = {}): string {
         ${v.ops ?? CONFIRM}
       }
       repository Orders for Order { }
-      ${v.noQuote ? "" : "extern queryHandler GetQuote(sku: string): string;"}
+      ${v.noQuote ? "" : "queryHandler GetQuote(sku: string): string extern;"}
       ${v.ctx ?? ""}
     }
   }

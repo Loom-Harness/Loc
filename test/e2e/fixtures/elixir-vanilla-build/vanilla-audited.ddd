@@ -31,7 +31,7 @@ system VanillaAudited {
         // forced transaction (before = wire pre-body, after = wire(saved)); the
         // controller maps each union arm to its HTTP status.  Exercises the
         // returning-op audit instrumentation under `mix --warnings-as-errors`.
-        operation settle() audited: Order or NotFound {
+        operation settle(): Order or NotFound audited {
           status := "settled"
         }
         create(status: string) audited {
