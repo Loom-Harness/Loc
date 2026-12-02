@@ -504,6 +504,7 @@ const CLASS_GATE: Readonly<Record<keyof typeof R, GateKind | null>> = {
   oneSeededId: null,
   notABehaviouralCase: null,
   rowDataGate: "requires",
+  admitsEveryCaller: "requires",
   requestDataGate: "requires",
   importGateOnly: "requires",
   probeAnswersFalse: "requires",

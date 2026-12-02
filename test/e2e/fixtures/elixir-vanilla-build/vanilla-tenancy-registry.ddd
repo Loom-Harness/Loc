@@ -35,13 +35,15 @@ system TenancyRegistryShop {
         name: string
       }
       repository Organizations for Organization { }
-      policy { read Organization requires true }
+      // Any signed-in caller of the tenant reads; `requires true` would open the
+      // read to an anonymous caller, who has no tenant.
+      policy { read Organization requires currentUser.tenantId != "" }
 
       aggregate Account with tenantOwned {
         balance: int
       }
       repository Accounts for Account { }
-      policy { read Account requires true }
+      policy { read Account requires currentUser.tenantId != "" }
     }
   }
 

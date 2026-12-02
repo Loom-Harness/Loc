@@ -637,6 +637,20 @@ system EnumAmbiguity {
 }`,
   // An event reactor calls an api whose server requires auth: it has no
   // caller credential to forward.
+  "loom.anonymous-route-tenant-data": `
+system S {
+  user { id: string  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain M { context C {
+    aggregate Org with crudish { name: string }
+    aggregate Note with tenantOwned, crudish { text: string }
+    policy { read Note requires true  read Org requires true }
+  } }
+  api A from M
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}`,
   "loom.api-call-principal-unsupported": `
 system S {
   user { id: string  tenantId: string }
