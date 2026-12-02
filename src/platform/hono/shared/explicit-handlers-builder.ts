@@ -175,7 +175,7 @@ function wireRespH(masked: boolean, repoVar: string, varExpr: string): string {
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
 // --- Extern handler (bodyless) — scaffold-once user impl file --------------
-// An `extern commandHandler`/`extern queryHandler` has NO DSL body: the route
+// An `extern` commandHandler / queryHandler has NO DSL body: the route
 // still wires up identically (metadata + param coercion), but instead of a
 // rendered workflow body it calls a scaffold-once, user-owned impl module the
 // user fills in.  The impl path/name is DETERMINISTIC and stable forever

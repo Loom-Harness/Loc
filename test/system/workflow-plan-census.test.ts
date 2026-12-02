@@ -9,6 +9,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import type { Platform } from "../../src/ir/types/loom-ir.js";
+import { TARGET_FACTS } from "../../src/platform/target-facts.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { fenceProblem } from "../_helpers/live-fences.js";
 
@@ -209,6 +211,17 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               steps, its `(request, ctx)` call and its context surface are
 //               the plan's, not a backend's own.  All five backends.
 //
+//   write-point a live backend's workflow command envelope
+//               (`WRITE_POINT_READERS`) must render `workflowWritePoint`, and
+//               no file of a live backend (`LIVE_BACKEND_ROOTS`, the
+//               non-frozen rows of `TARGET_FACTS`) may call a fact of the
+//               saves-where-reached route: `workflowPostBody`,
+//               `workflowCapturesDurableEmits` or `deferredCreates`.  A
+//               workflow body writes once, at its write point; only the frozen
+//               backends still render the saves where the body reaches them (a
+//               listed known difference).
+//               → render `workflowWritePoint`.
+//
 // READERS.  The two facts above are also checked from the other side: each
 // backend's workflow envelope (`POST_BODY_READERS`) must read
 // `workflowPostBody`, and each backend's workflow route document
@@ -350,7 +363,9 @@ interface Violation {
     | "handler-tx"
     | "reaction-level"
     | "hatch-wrapper"
-    | "step-mode";
+    | "step-mode"
+    | "write-point"
+    | "write-point-reader";
   where: string;
   text: string;
 }
@@ -428,9 +443,10 @@ const ITERATION_METHODS = new Set([
   "reduce",
 ]);
 
-/** Each backend's workflow command envelope: it renders `workflowPostBody`. */
+/** Each frozen backend's workflow command envelope: it renders
+ *  `workflowPostBody`, the route that saves where the body reaches each write.
+ *  A live backend renders `workflowWritePoint` instead (`WRITE_POINT_READERS`). */
 const POST_BODY_READERS: Readonly<Record<string, string>> = {
-  "src/platform/hono/shared/workflow-builder.ts": "workflowPostBody",
   "src/generator/dotnet/workflow-emit.ts": "workflowPostBody",
   "src/generator/java/emit/workflow.ts": "workflowPostBody",
   "src/generator/python/workflows-builder.ts": "workflowPostBody",
@@ -446,6 +462,68 @@ const ROUTE_STATUS_READERS: Readonly<Record<string, string>> = {
   "src/generator/python/workflows-builder.ts": "workflowRouteErrorStatuses",
   "src/generator/elixir/vanilla/openapi-emit.ts": "workflowRouteErrorStatuses",
 };
+
+/** Each LIVE backend's workflow command envelope: it renders the body's one
+ *  write point.  Keyed by the platform whose `TARGET_FACTS` row must be live. */
+const WRITE_POINT_READERS: Readonly<Record<string, { platform: Platform; file: string }>> = {
+  node: { platform: "node", file: "src/platform/hono/shared/workflow-builder.ts" },
+};
+
+/** The source roots of the live backends: none of their files may call a fact
+ *  of the saves-where-reached route. */
+const LIVE_BACKEND_ROOTS: Readonly<Record<string, Platform>> = {
+  "src/platform/hono/": "node",
+  "src/generator/typescript/": "node",
+};
+
+/** The facts of the route that saves where the body reaches each write — the
+ *  frozen backends' rendering. */
+const SAVES_WHERE_REACHED = new Set([
+  "workflowPostBody",
+  "workflowCapturesDurableEmits",
+  "deferredCreates",
+]);
+
+/** A live backend file calling a fact of the saves-where-reached route. */
+function writePointViolations(): Violation[] {
+  const out: Violation[] = [];
+  for (const [root, platform] of Object.entries(LIVE_BACKEND_ROOTS)) {
+    if (TARGET_FACTS[platform].frozen) continue;
+    for (const file of tsFiles(path.join(repoRoot, root))) {
+      const sf = ts.createSourceFile(
+        file,
+        fs.readFileSync(file, "utf8"),
+        ts.ScriptTarget.Latest,
+        true,
+      );
+      const rel = path.relative(repoRoot, file);
+      const visit = (n: ts.Node): void => {
+        if (
+          ts.isCallExpression(n) &&
+          ts.isIdentifier(n.expression) &&
+          SAVES_WHERE_REACHED.has(n.expression.text)
+        ) {
+          const line = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+          out.push({ rule: "write-point", where: `${rel}:${line}`, text: n.getText(sf) });
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+    }
+  }
+  for (const { platform, file } of Object.values(WRITE_POINT_READERS)) {
+    if (TARGET_FACTS[platform].frozen) {
+      out.push({
+        rule: "write-point-reader",
+        where: file,
+        text: `${platform} is frozen: drop its row`,
+      });
+    } else if (!/\bworkflowWritePoint\(/.test(fs.readFileSync(path.join(repoRoot, file), "utf8"))) {
+      out.push({ rule: "write-point-reader", where: file, text: "never calls workflowWritePoint" });
+    }
+  }
+  return out;
+}
 
 /** A deferral may not be parked further out than this. */
 const MAX_DEFERRAL_DAYS = 180;
@@ -1148,6 +1226,7 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
   const found = [
     ...files.flatMap(scan),
     ...readerViolations(),
+    ...writePointViolations(),
     ...REACTION_READERS.filter(
       (rel) => !/\breactionBoundary\(/.test(fs.readFileSync(path.join(repoRoot, rel), "utf8")),
     ).map((rel) => ({
@@ -1362,6 +1441,13 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
   it("no backend assembles a workflow route's declared error statuses (use workflowRouteErrorStatuses)", () => {
     const hits = violations.filter(
       (v) => v.rule === "route-status" || v.rule === "route-status-reader",
+    );
+    expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
+  });
+
+  it("a live backend renders the workflow body's one write point (workflowWritePoint)", () => {
+    const hits = violations.filter(
+      (v) => v.rule === "write-point" || v.rule === "write-point-reader",
     );
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });

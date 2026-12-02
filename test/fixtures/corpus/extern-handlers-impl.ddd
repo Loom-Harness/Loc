@@ -1,0 +1,46 @@
+// A hand-written extern handler, booted with its implementation in place.
+// `extern-handlers` holds the scaffold stub's contract (the 501 an unfilled
+// body answers, on every backend); this fixture ships a filled-in node body
+// under `hatches/extern-handlers-impl/node/` (the behavioural harness copies it
+// into the output dir before `ddd scaffold`, exactly where a user's file sits),
+// so the generated wrapper's runtime half is asserted: the body's writes commit
+// in the handler's unit of work, and a throw after a write keeps nothing.
+system ExternHandlerImplSys {
+  subdomain Sales {
+    context Sales {
+      // Rows are written only by the hand-written `PlaceOrder` body.
+      aggregate Order {
+        customerId: string
+        status: string
+      }
+      repository Orders for Order { }
+      commandHandler PlaceOrder(customerId: string): Order id extern;
+      queryHandler   GetQuote(sku: string): string extern;
+    }
+  }
+  api SalesApi from Sales {
+    route POST "/orders"        -> Sales.PlaceOrder
+    route GET  "/quotes/{sku}"  -> Sales.GetQuote
+  }
+  storage pg { type: postgres }
+  resource salesState { for: Sales, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 4000
+  }
+
+  test e2e "a hand-written extern handler commits its writes and rolls back on a throw" against d {
+    expect(api.sales.getQuote("SKU-1")).toBe("quote:SKU-1")
+    let placed = api.sales.placeOrder("c-1")
+    expect(api.orders.getById(placed).customerId).toBe("c-1")
+    expect(api.orders.getById(placed).status).toBe("placed")
+    expect(api.orders.all().items.length).toBe(1)
+    // The body saves an order for "boom" and then throws: the answer is the
+    // sanitized 500, and the saved row rolled back with the unit of work.
+    expect(api.sales.placeOrder("boom")).toThrow(500)
+    expect(api.orders.all().items.length).toBe(1)
+  }
+}

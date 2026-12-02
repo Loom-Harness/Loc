@@ -64,7 +64,7 @@ context Orders {
     return order.id
   }
   queryHandler GetOrder(orderId: Order id): Order { let order = Orders.get(orderId)  return order }
-  extern queryHandler GetQuote(sku: string): string;
+  queryHandler GetQuote(sku: string): string extern;
 }
 
 api OrdersApi from Sales {

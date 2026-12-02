@@ -157,7 +157,13 @@ function heldAt(level: IsolationLevel | undefined): BodyIsolation {
  *  durable event type, so the transaction must capture those events' outbox
  *  rows before it commits. */
 export function workflowCapturesDurableEmits(wf: WorkflowIR, ctx: BoundedContextIR): boolean {
-  if (!workflowRunsInTransaction(wf, ctx)) return false;
+  return workflowRunsInTransaction(wf, ctx) && workflowEmitsDurable(wf, ctx);
+}
+
+/** True when the workflow's command body emits a durable event type (one a
+ *  `retention: log | work` channel carries), whose outbox row is owed with
+ *  the body's writes. */
+export function workflowEmitsDurable(wf: WorkflowIR, ctx: BoundedContextIR): boolean {
   const durable = durableEventTypes(ctx);
   return workflowEmits(wf.statements).some((st) => durable.has(st.eventName));
 }

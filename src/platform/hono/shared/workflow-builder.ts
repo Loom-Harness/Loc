@@ -91,6 +91,7 @@ import {
   isStatelessWorkflow,
   lookupOp,
   nestedSaves,
+  type PostBodyStep,
   provenancedExitSaves,
   reactionBoundary,
   reposNeeded,
@@ -106,10 +107,9 @@ import {
   withReadPortRepos,
   workflowConsumerKey,
   workflowNeedsCurrentUser,
-  workflowPostBody,
   workflowRouteErrorStatuses,
-  workflowRunsInTransaction,
   workflowSteps,
+  workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
@@ -1297,7 +1297,12 @@ function emitWorkflowRoute(
   // The steps of the body, from the plan: a step that commits on its own and
   // carries `undo { … }` pushes its undo once committed, and a failure after it
   // runs the pushed undos, newest first, before the failure is answered.
-  const holdsTx = workflowRunsInTransaction(wf, ctx);
+  // The body's one write point (`workflowWritePoint`): a `transactional`
+  // workflow holds its transaction from the first read; any other body works
+  // in memory, stages the writes it reaches, and writes everything in one
+  // short transaction at its end.
+  const writePoint = workflowWritePoint(wf, ctx);
+  const holdsTx = writePoint.transaction === "held";
   const stepsOfBody = bodySteps(
     wf,
     wf.statements,
@@ -1357,15 +1362,21 @@ function emitWorkflowRoute(
   // An expected-failure result runs in one transaction whether or not the
   // workflow is `transactional`: an error answer rolls everything back.
   if (er) out.push(`${bi}const __rollback = new Error("expected failure");`);
-  // The steps after the body, in the plan's order (`workflowPostBody`).  The
-  // transaction callback closes at the commit and the child frame before the
-  // error answer; only the spelling of each step is Hono's.
-  const steps = workflowPostBody(wf, ctx);
+  // The steps from the write point on, in the plan's order.  The transaction
+  // callback closes at the commit and the child frame before the error answer;
+  // only the spelling of each step is Hono's.  A body that writes at its end
+  // opens its transaction after the body, writes its staged rows first, then
+  // the rest of the write.
+  const steps = writePoint.steps.filter((st): st is PostBodyStep => st.kind !== "staged-writes");
+  const staged = writePoint.steps.some((st) => st.kind === "staged-writes");
   const [inner, outer] = splitPostBody(steps, "commit");
   const [committed, afterFrame] = splitPostBody(outer, "entry-error-answer");
-  const inTx = workflowRunsInTransaction(wf, ctx);
-  const handle = inTx ? "tx" : "db";
-  const ind = inTx ? `${bi}  ` : bi;
+  const inTx = holdsTx;
+  const endTx = !holdsTx && steps.some((st) => st.kind === "commit");
+  const handle = inTx || endTx ? "tx" : "db";
+  // The body's own indent, and the write point's.
+  const bodyInd = inTx ? `${bi}  ` : bi;
+  const ind = inTx || endTx ? `${bi}  ` : bi;
   const isolation = resolveIsolation(wf);
   // The adapter's transaction seam (shared with the audited / provenanced
   // routes): drizzle `db.transaction`, mikroorm `db.transactional` — an
@@ -1380,11 +1391,14 @@ function emitWorkflowRoute(
     : ``;
   const leaves: PostBodyLeaves = {
     exitSaves: (st) =>
-      st.saves.map(
-        (save) =>
-          `${ind}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
+      st.saves.map((save) =>
+        endTx
+          ? `${ind}await new ${save.aggName}Repository(tx, __deferred).save(${DOMAIN_NAMES.ts.binding(save.name)});`
+          : `${ind}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
       ),
-    auditFlush: () => [`${ind}for (const __audit of ${AUDIT_AFTER_SAVE}) await __audit();`],
+    auditFlush: () => [
+      `${ind}for (const __audit of ${AUDIT_AFTER_SAVE}) await __audit(${endTx ? "tx" : ""});`,
+    ],
     stateRowSave: () => stateSave(handle, ind),
     provenanceFlush: (st) => renderProvFlush(st.saves, ind, handle, usingMikro),
     // A durable workflow emit is owed with the workflow's writes: its outbox
@@ -1409,6 +1423,14 @@ function emitWorkflowRoute(
     entryErrorAnswer: () => (er ? entryErrorAnswer(er, ctx, "    ") : []),
     emitDispatch: () => [`    for (const ev of workflowEvents) await events.dispatch(ev);`],
   };
+  if (endTx) {
+    // The write point's repositories buffer the operations' events, flushed
+    // once its transaction has committed; a throw skips the flush.
+    out.push(`${bi}const __deferred = deferredDispatcher(events);`);
+  }
+  if (staged) {
+    out.push(`${bi}const ${STAGED_WRITES}: ((tx: typeof db) => Promise<void>)[] = [];`);
+  }
   if (inTx) {
     // Aggregate events (an operation's `emit`) drain at each repository
     // `save()`, which here runs on the OUTER `tx` — its own
@@ -1425,11 +1447,11 @@ function emitWorkflowRoute(
   for (const r of reposNeeded) {
     out.push(
       inTx
-        ? `${ind}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`
-        : `${ind}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(db, events);`,
+        ? `${bodyInd}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`
+        : `${bodyInd}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(db, events);`,
     );
   }
-  out.push(...stateLoad(handle, ind));
+  out.push(...stateLoad(inTx ? "tx" : "db", bodyInd));
   const stmtChunks = renderWorkflowStmtChunks(
     wf.statements,
     honoWorkflowStmtTarget(
@@ -1441,15 +1463,25 @@ function emitWorkflowRoute(
       writeScope,
       handle,
       stepsOfBody?.cx,
+      endTx,
     ),
-    ind,
+    bodyInd,
     wf.savesAtExit,
   );
   if (steps.some((st) => st.kind === "audit-flush")) {
-    out.push(`${ind}const ${AUDIT_AFTER_SAVE}: (() => Promise<void>)[] = [];`);
+    out.push(
+      endTx
+        ? `${bodyInd}const ${AUDIT_AFTER_SAVE}: ((tx: typeof db) => Promise<void>)[] = [];`
+        : `${bodyInd}const ${AUDIT_AFTER_SAVE}: (() => Promise<void>)[] = [];`,
+    );
   }
   out.push(...stmtChunks.flat());
   pushFragment(stmtChunks);
+  if (endTx) {
+    // The write point: one short transaction for everything the body wrote.
+    out.push(`${bi}await ${txWrapperCall(usingMikro)}`);
+    if (staged) out.push(`${ind}for (const __write of ${STAGED_WRITES}) await __write(tx);`);
+  }
   out.push(...renderPostBody(inner, leaves));
   out.push(...renderPostBody(committed, leaves));
   if (wrapsFrame) {
@@ -3208,6 +3240,11 @@ function collectReposFromStmts(
  *  call inside a loop body queues one row per iteration. */
 const AUDIT_AFTER_SAVE = "__auditAfterSave";
 
+/** The queue a workflow body that writes at its end stages its writes on: one
+ *  thunk per write it reaches, run in order inside the write point's
+ *  transaction. */
+const STAGED_WRITES = "__writes";
+
 /** The queue declaration (`head`) and drain (`tail`) for a rendered command
  *  body, both empty unless `body` queued an audit row.  `tail` goes after the
  *  body's exit saves, inside the same transaction. */
@@ -3244,6 +3281,12 @@ export function honoWorkflowStmtTarget(
   provDbHandle?: string,
   /** Present on a body that sends or steps: how its steps are rendered. */
   steps?: StepRendering,
+  /** True on a workflow command body that writes once, at its end
+   *  (`workflowWritePoint`, transaction `end`): every write the body reaches —
+   *  a block's end saves, a save placed ahead of a loop or branch, a delete —
+   *  is staged on `__writes` in the order it is reached, and the write point
+   *  runs them inside its one transaction. */
+  staging = false,
 ): LiveWorkflowStmtTarget {
   // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
@@ -3278,6 +3321,38 @@ export function honoWorkflowStmtTarget(
   // A block's dirty bindings save at the block's end; a provenanced one then
   // drains its lineage there too (one flush per block, so one `reqCtx`).
   const blockSaves = (
+    pad: string,
+    saves: readonly { name: string; repoName: string; aggName: string }[],
+  ): string[] => (staging ? stagedSaves(pad, saves) : writeSaves(pad, saves));
+  // A staged block's saves and lineage run, in order, inside the write
+  // point's transaction (`tx`), through repositories that buffer their events
+  // until it commits.
+  const stagedSaves = (
+    pad: string,
+    saves: readonly { name: string; repoName: string; aggName: string }[],
+  ): string[] => {
+    if (saves.length === 0) return [];
+    const inner = `${pad}  `;
+    return [
+      `${pad}${STAGED_WRITES}.push(async (tx) => {`,
+      ...saves.map(
+        (sv) =>
+          `${inner}await new ${sv.aggName}Repository(tx, __deferred).save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
+      ),
+      ...(provDbHandle
+        ? renderProvFlush(
+            saves
+              .filter((sv) => aggHasProvSite(ctx, sv.aggName))
+              .map((sv) => ({ name: DOMAIN_NAMES.ts.binding(sv.name) })),
+            inner,
+            "tx",
+            audit?.usingMikro ?? false,
+          )
+        : []),
+      `${pad}});`,
+    ];
+  };
+  const writeSaves = (
     pad: string,
     saves: readonly { name: string; repoName: string; aggName: string }[],
   ): string[] => [
@@ -3396,7 +3471,7 @@ export function honoWorkflowStmtTarget(
           ...gateLines,
           `${indent}const ${before} = ${repoVar}.toWire(${st.target});`,
           callLine,
-          `${indent}${AUDIT_AFTER_SAVE}.push(async () => {`,
+          `${indent}${AUDIT_AFTER_SAVE}.push(async (${staging ? "tx" : ""}) => {`,
           `${indent}  const ${after} = ${repoVar}.toWire(${st.target});`,
           `${indent}  const ${c} = ${T.requestContext}();`,
           // drizzle inserts through the table, MikroORM through the row entity
@@ -3429,8 +3504,17 @@ export function honoWorkflowStmtTarget(
       // aggregate), so append `.id` to the entity ref.  Repo var mirrors the
       // repo-let arm (the repository stem).
       // At the request door the removal runs the canonical destroy's gates
-      // first, as `DELETE /{id}` does, against the loaded row being removed.
+      // first, as `DELETE /{id}` does, against the loaded row being removed;
+      // a staged removal checks them before it is queued.
       const entity = renderArg(st.entity);
+      if (staging) {
+        return [
+          ...callGateLines(st, indent, entity),
+          `${indent}${STAGED_WRITES}.push(async (tx) => {`,
+          `${indent}  await new ${st.aggName}Repository(tx, __deferred).delete(${entity}.id);`,
+          `${indent}});`,
+        ];
+      }
       return [
         ...callGateLines(st, indent, entity),
         `${indent}await ${DOMAIN_NAMES.ts.stem(st.repoName)}.delete(${entity}.id);`,

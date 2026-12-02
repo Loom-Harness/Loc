@@ -118,8 +118,8 @@ system Shop {
     context Ordering {
       aggregate Order { code: string }
       repository Orders for Order { }
-      extern commandHandler PlaceOrder(code: string): Order id;
-      extern queryHandler GetQuote(orderId: Order id): string;
+      commandHandler PlaceOrder(code: string): Order id extern;
+      queryHandler GetQuote(orderId: Order id): string extern;
     }
   }
   api SalesApi from Sales {

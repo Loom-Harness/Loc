@@ -21,6 +21,10 @@
 //   dedupe        a redelivered row applies once             → the inbox claim
 //   undestined    a row written before the delivery columns
 //                 parks                                      → parkUndestinedSql
+//   end-commit    a workflow's writes, state row and outbox
+//                 rows commit together; when its one commit
+//                 fails after its earlier writes ran, nothing
+//                 persists and nothing is delivered          → workflowWritePoint
 //
 //   node delivery-relay.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -151,6 +155,40 @@ export async function run() {
     await until("legacy parked", async () => (await q("select count(*)::int as n from _outbox where destination is null and dead_at is not null"))[0].n === 1, 5000);
     const legacy = await q("select last_error, dispatched_at from _outbox where destination is null");
     check("undestined: a row with no destination parks as a dead letter", legacy.length === 1 && legacy[0].last_error === "no destination" && legacy[0].dispatched_at === null, legacy);
+    stopRelays();
+
+    // end-commit: a workflow command writes once, at its end.  Stamp posts
+    // on the account (two outbox rows), creates a tag, emits Posted (two
+    // more) and keeps an instance row — all in one transaction.
+    const c = (await call("POST", "/api/accounts", { name: "c" })).id;
+    const d = (await call("POST", "/api/accounts", { name: "d" })).id;
+    const outboxFor = async (id) => (await q("select count(*)::int as n from _outbox where order_key = '" + id + "'"))[0].n;
+    const tags = async (name) => (await call("GET", "/api/tags?pageSize=100")).items.filter((t) => t.name === name).length;
+    const instance = async (id) => (await app.fetch(new Request("http://x/api/workflows/stamp/instances/" + id))).status;
+    await call("POST", "/api/workflows/stamp", { account: c, label: "s1" });
+    check("end-commit: the writes, the state row and the outbox rows commit together",
+      (await outboxFor(c)) === 4 && (await tags("s1")) === 1 && (await instance(c)) === 200,
+      { outbox: await outboxFor(c), tags: await tags("s1"), instance: await instance(c) });
+    // The same label for another account: the post and the outbox rows are
+    // written inside the transaction, then the tag's unique name refuses the
+    // commit.  Nothing of the run persists, and the relay delivers nothing.
+    const crash = await app.fetch(new Request("http://x/api/workflows/stamp", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account: d, label: "s1" }),
+    }));
+    relay();
+    await until("c delivered", async () => (await trail(c).catch(() => "")) === ",s1,s1");
+    await sleep(300);
+    const trailD = await call("GET", "/api/projections/trail/" + d).then((t) => t.seen, () => null);
+    check("end-commit: a failed commit persists nothing and delivers nothing",
+      crash.status >= 400 && (await outboxFor(d)) === 0 && (await tags("s1")) === 1 &&
+        (await instance(d)) === 404 && (await entries(d)).length === 0 && trailD === null,
+      { status: crash.status, outbox: await outboxFor(d), tags: await tags("s1"), instance: await instance(d), entries: await entries(d), trail: trailD });
+    // A delete is a write like any other: a failure after it keeps the row.
+    const tagId = (await call("GET", "/api/tags?pageSize=100")).items.find((t) => t.name === "s1").id;
+    const untag = await app.fetch(new Request("http://x/api/workflows/untag", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tag: tagId, ghost: "00000000-0000-4000-8000-000000000000" }),
+    }));
+    check("end-commit: a failure after a delete keeps the row", untag.status === 404 && (await tags("s1")) === 1, { status: untag.status, tags: await tags("s1") });
     stopRelays();
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
