@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { TOOLCHAIN_VERSION } from "../../src/util/toolchain-version.js";
 import { generateBackendProject } from "./support/backend-project.js";
 import { requireDocker } from "./support/docker-probe.js";
 import { driveHandlerRoutes, expectHandlerObservability } from "./support/handler-obs.js";
@@ -262,7 +263,7 @@ describe.skipIf(!ENABLED)(
           {},
           { authorization: "Bearer not-the-token" },
         ];
-        for (const route of ["/metrics", "/openapi.json"]) {
+        for (const route of ["/metrics", "/openapi.json", "/info"]) {
           for (const headers of wrongTokens) {
             const refused = await fetch(`http://127.0.0.1:${port}${route}`, { headers });
             expect(refused.status, `${route} ${JSON.stringify(headers)}`).toBe(401);
@@ -271,6 +272,14 @@ describe.skipIf(!ENABLED)(
         }
         const spec = await fetch(`http://127.0.0.1:${port}/openapi.json`, { headers: SCRAPE_AUTH });
         expect(spec.status).toBe(200);
+        // `/info` names the generation: the model fingerprint and the
+        // toolchain version, baked in when the project was generated.
+        const info = await fetch(`http://127.0.0.1:${port}/info`, { headers: SCRAPE_AUTH });
+        expect(info.status).toBe(200);
+        expect(await info.json()).toEqual({
+          model: expect.stringMatching(/^[0-9a-f]{64}$/),
+          toolchain: TOOLCHAIN_VERSION,
+        });
 
         // Prometheus scrape (M-T7.1): /metrics exposes the default runtime
         // metrics + the HTTP counter/histogram recorded for the /health

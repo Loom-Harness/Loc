@@ -130,6 +130,7 @@ export function createApp(
   };
   app.use("/metrics", scrapeGate);
   app.use("/openapi.json", scrapeGate);
+  app.use("/info", scrapeGate);
   // Prometheus scrape target — the text exposition of the registry in
   // obs/metrics.ts (default process/runtime metrics + the HTTP
   // counter/histogram recorded by the request-id middleware).  Sits
@@ -139,6 +140,9 @@ export function createApp(
     const body = await registry.metrics();
     return c.text(body, 200, { "Content-Type": registry.contentType });
   });
+  app.get("/info", (c) =>
+    c.json({ model: "a350e04a85dbea921eafe42cefb9f4bb994ab3066775bfd6f30f28d22f9a2f16", toolchain: "0.1.0" }),
+  );
   // Dev-only state reset for the emitted e2e suite — see the note on
   // `renderTestResetRoute`.  Registered only when an operator opts in by
   // name AND supplies a shared secret; never inferred from a profile.

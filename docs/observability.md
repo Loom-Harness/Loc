@@ -325,8 +325,8 @@ Both are additive — a system with no backend deployable emits neither the
 overlay nor the scrape config, and the base compose does not advertise an
 overlay that is not there.
 
-**On `platform: node`, `/metrics` and `/openapi.json` answer only the scrape
-token.** The backend reads it from `SCRAPE_TOKEN` and compares the request's
+**On `platform: node`, `/metrics`, `/openapi.json` and `/info` answer only the
+scrape token.** The backend reads it from `SCRAPE_TOKEN` and compares the request's
 `Authorization: Bearer <token>` with it; a missing or wrong token, or an unset
 `SCRAPE_TOKEN`, is a 401 problem with a `WWW-Authenticate: Bearer` challenge.
 Both halves of the scrape come out of the same generator, so they agree: the
@@ -335,6 +335,18 @@ generated compose sets `SCRAPE_TOKEN` on each such backend, and
 `authorization` block.  That value is a development one, like the stack's
 database password; a real deployment replaces it in both places.
 
+`GET /info` names the generation that is running, baked in when the project
+was generated:
+
+```json
+{ "model": "a350e04a…f9a2f16", "toolchain": "0.1.0" }
+```
+
+`model` is the SHA-256 of the lowered model without source positions
+(`modelFingerprint`, `src/ir/plan/model-fingerprint.ts`), so reformatting the
+`.ddd` keeps it and any change to what the model says changes it; `toolchain`
+is the version of the toolchain that generated the project.
+
 On Kubernetes the token is a key of the generated `Secret` (and of the Helm
 chart's `secrets:` values).  A `prometheus.io/*` annotation cannot carry a
 token, so the scrape job sends it: give the pod-annotation job an
@@ -342,7 +354,7 @@ token, so the scrape job sends it: give the pod-annotation job an
 scrape through a ServiceMonitor with `bearerTokenSecret` naming the Secret key.
 
 The frozen backends leave `/metrics` and `/openapi.json` open, beside `/health`
-and `/ready`, and their Prometheus jobs carry no `authorization`: a known
+and `/ready`, serve no `/info`, and their Prometheus jobs carry no `authorization`: a known
 difference.  Keep such a backend's port on the internal network (compose
 publishes it only to localhost), or front it with an authenticating proxy.
 The metrics carry counters, histograms and process gauges, never request

@@ -1,4 +1,4 @@
-import { SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
+import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import { hasDurableEvents, routedPolymorphicRead } from "../../../ir/plan/index.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
@@ -188,6 +188,10 @@ export function renderHttpIndex(
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
+    /** What `GET /info` reports, baked in at generation: the model fingerprint
+     *  (`modelFingerprint`) and the toolchain version.  Absent (a
+     *  single-context emit) → no `/info` route. */
+    info?: { model: string; toolchain: string };
   },
 ): string {
   const authRequired = !!options?.authRequired;
@@ -651,6 +655,15 @@ export function renderHttpIndex(
       "    const body = await registry.metrics();",
       '    return c.text(body, 200, { "Content-Type": registry.contentType });',
       "  });",
+      // Which generation is running: the model and the toolchain that
+      // generated this deployable, behind the scrape token.
+      ...(options?.info
+        ? [
+            `  app.get(${JSON.stringify(INFO_PATH)}, (c) =>`,
+            `    c.json({ model: ${JSON.stringify(options.info.model)}, toolchain: ${JSON.stringify(options.info.toolchain)} }),`,
+            "  );",
+          ]
+        : []),
       ...testResetRoute,
       // Explicit routes mount AHEAD of the aggregate routers: Hono answers with
       // the first registered match, so `GET /api/orders/{id}` would otherwise

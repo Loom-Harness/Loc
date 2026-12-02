@@ -152,6 +152,7 @@ export const ENTRY_KINDS = {
   ready: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
   metrics: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
   openapi: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
+  info: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
   testReset: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
   authMe: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
   authLogin: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
@@ -250,8 +251,12 @@ export type EntryTrigger =
 export type EntryPrincipal = "caller" | "anonymous" | "scrape" | "system";
 
 /** The operations surfaces a live backend answers only with the scrape token
- *  (`SCRAPE_TOKEN`): the metrics exposition and the OpenAPI document. */
-export const SCRAPE_PATHS = ["/metrics", "/openapi.json"] as const;
+ *  (`SCRAPE_TOKEN`): the metrics exposition, the OpenAPI document and the
+ *  build report (`INFO_PATH`). */
+export const SCRAPE_PATHS = ["/metrics", "/openapi.json", "/info"] as const;
+
+/** The route reporting which model and toolchain generated the deployable. */
+export const INFO_PATH = SCRAPE_PATHS[2];
 
 /** The tenant frame an entry's reads and writes run in.
  *
@@ -377,6 +382,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   const scrape = live ? "scrape" : "anonymous";
   http("metrics", "get", SCRAPE_PATHS[0], { principal: scrape });
   http("openapi", "get", SCRAPE_PATHS[1], { principal: scrape });
+  // Only a live backend serves the build report.
+  if (live) http("info", "get", INFO_PATH, { principal: scrape });
   http("testReset", "post", RUNTIME_ROUTES.testReset, { principal: "anonymous" });
 
   if (signIn) {

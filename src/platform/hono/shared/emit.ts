@@ -15,12 +15,14 @@ import {
   QUERY_PARAM_MISMATCH_MESSAGES,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import { modelFingerprint } from "../../../ir/plan/model-fingerprint.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import { migratesAtBoot } from "../../../ir/util/databases.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
+import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
 // Hono platform surface and drives the shared neutral emitter library
@@ -1385,6 +1387,9 @@ export function generateTypeScriptForContexts(
       // captured on the request path exactly when the relay runs.
       outbox: chPlan.hasOutbox,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
+      info: system
+        ? { model: modelFingerprint(system.sys), toolchain: TOOLCHAIN_VERSION }
+        : undefined,
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
