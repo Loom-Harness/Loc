@@ -1,0 +1,67 @@
+# Harness contract — what the conformance gate needs from your server
+
+**Version 1.** The machine-readable form is [`harness-contract.json`](harness-contract.json); a harness config names the version it implements in `harnessContract`.
+
+The conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) judges a server against a Loom model. What the server must answer is already in the model's contract: the reference OpenAPI document `contracts/<deployable>.openapi.json`, whose `x-rules` state the rules each operation checks. This page lists the little more the gate needs to drive the server. It names nothing of Loom's runtime: no environment variable, no header of Loom's own, no database, no migration runner. A server in any stack meets it with an ordinary OIDC verifier.
+
+## Requirements
+
+| Id | Level | The server must | Why the gate cannot do without it |
+|---|---|---|---|
+| `H1-base-url` | required | Answer every operation of the reference document at `<baseUrl><path>`, with the document's paths, methods, bodies and statuses. | The gate speaks only HTTP and reads the operations it calls from the document. |
+| `H2-issuer-trust` | required | Accept a bearer token signed (RS256) by the issuer its issuer setting names — discovery at `<issuer>/.well-known/openid-configuration`, keys from its `jwks_uri` — checking the signature, `iss`, `exp`, and `aud` when it has an audience; refuse any other token, and a request with none, with 401. It must reach the issuer URL, and must not reuse keys from an earlier run (start it after the gate's issuer, or let the gate start it). | The probes present callers of several tenants and roles, and callers with a forged, expired or foreign token. Signed tokens from the gate's own issuer are the only way to do that without a bypass the server would ship. |
+| `H3-claims` | required | Take `currentUser` from the verified token alone: `id` from `sub`; every other `user` field from the claim `auth { claims: … }` maps it to, else the claim named like the field. An absent claim is the field's null; a token missing a required claim is refused with 401. A tenant is named only by its claim value: no tenant, user or role has to exist before a token names it. | The model's gates and tenancy read `currentUser`. The gate mints every tenant, role and user by choosing claim values, fresh for each run. |
+| `H4-ids` | required | Generate every aggregate id itself, as a UUID string, and never store an id a request chose. A well-formed UUID it never issued names no row. | The gate names a missing row with a fresh UUID: that is how it shows a row outside the caller's scope answers exactly like a missing one, and that a gate runs before the load. |
+| `H5-reset` | optional | Serve `POST <baseUrl>/__test/reset` with `x-test-reset-token: <token>`, returning to the just-deployed state (2xx; 403 on a wrong token), only when the operator enables it. | Not needed by the probes, which write under tenant claims nobody else uses. A reset keeps rows of earlier runs from piling up in aggregates every tenant shares (`crossTenant`, the tenant registry). With `reset.token` in the config the gate calls it once before the run. |
+
+## What the gate does not need
+
+| Not required | Why |
+|---|---|
+| A database URL, a migration runner, a schema in a given place | The gate reaches the server only over HTTP. |
+| A test-auth header or a built-in principal | Callers are signed tokens from the gate's issuer (`H2`). |
+| Seed data, or a seed entry | The gate creates every row it reads through the model's own create operations, as the principal that owns it. An aggregate no operation creates is reported as not probed, never failed. |
+| Port, process or environment-variable names | The config names the base URL; a server the gate starts gets the issuer settings under the variable names the config gives. |
+| Loom's runtime, Node.js, generated code | The gate is a client that runs next to the server. |
+
+## The tokens
+
+Every token the gate presents is an RS256 JWT from its issuer:
+
+| Claim | Value |
+|---|---|
+| `iss` | the issuer URL |
+| `sub` | the caller's `user.id`: a fresh UUID per principal |
+| `azp` | `issuer.clientId` (default `loom-conformance`) |
+| `aud` | `issuer.audience`, when the config names one |
+| one per other `user` field | under the name `auth { claims: … }` maps it to, else the field's name |
+
+Tenants and roles are claim values the gate chooses: two tenant values per run that no one else uses, and for each `requires` gate one role value that grants it and one that does not.
+
+## The harness config
+
+```json
+{
+  "harnessContract": 1,
+  "baseUrl": "http://127.0.0.1:4000",
+  "issuer": { "port": 9400, "clientId": "loom-conformance" },
+  "reset": { "token": "a-secret" },
+  "server": {
+    "command": "./bin/server",
+    "env": { "PORT": "4000", "OIDC_ISSUER": "{issuer}", "OIDC_CLIENT_ID": "{clientId}" },
+    "readyPath": "/ready"
+  }
+}
+```
+
+- `baseUrl` (required) — where the server listens.
+- `deployable` — the backend deployable the server implements; optional when the model has one.
+- `issuer` — `host` and `port` the gate's issuer binds (a server started beforehand needs a fixed `port` to name it), `clientId`, `audience`.
+- `reset` — `token` (and `path`, default `/__test/reset`) for `H5`.
+- `server` — let the gate start the server after its issuer is up and stop it after the run. `{issuer}`, `{clientId}`, `{audience}` and `{port}` (the issuer's) in `command` and `env` values are replaced with the run's values; `readyPath` (default `/ready`) must answer 2xx once the server is up.
+
+The JSON Schema of the config is `configSchema` in [`harness-contract.json`](harness-contract.json).
+
+## Versioning
+
+A change to a requirement, to the list of things not required or to the config schema is a new version. The digest of version 1's text is pinned in `test/conformance/harness-contract.test.ts`, which fails on an edit made without a version bump.
