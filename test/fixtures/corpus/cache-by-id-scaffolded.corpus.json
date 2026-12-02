@@ -1,12 +1,12 @@
 {
-  "title": "the by-id read cache through scaffolded handlers \u2014 the `Get<Agg>ById` query handler's route answers from the cache entry the derived `GET /{id}` reads, and every write handler evicts it",
+  "title": "the by-id read cache through scaffolded handlers — the `Get<Agg>ById` query handler's route answers from the cache entry the derived `GET /{id}` reads, and every write handler evicts it",
   "doc": "resources",
   "backends": [
     "node"
   ],
   "note": "the twin of `cache-by-id` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; the frozen backends do not read a handler route through the by-id cache",
   "apiCaller": {
-    "//": "The registry (`Org`) serves its two reads and no writes; its self-scope hides every row from the harness principal.  `api.relabel.run(...)` drives a command workflow \u2014 a write path the cache must evict on (a not-lifted workflow route).",
+    "//": "The registry (`Org`) serves its two reads and no writes; its self-scope hides every row from the harness principal.  `api.relabel.run(...)` drives a command workflow — a write path the cache must evict on (a not-lifted workflow route).",
     "uncalled": {
       "getOrgById": "tenantRegistryRow",
       "allOrg": "tenantRegistryRow"
@@ -16,7 +16,7 @@
     ]
   },
   "authzGate": {
-    "//": "The by-id cache fixture: its isolation rungs are cross-tenant / cross-role / `own` statements in the e2e body, not refusal arms (see `sharedTenancyIdentity`).  `Item` is served by its scaffolded handlers (`explicitHandler \u2026`) beside the derived surface the census also counts.",
+    "//": "The by-id cache fixture: its isolation rungs are cross-tenant / cross-role / `own` statements in the e2e body, not refusal arms (see `sharedTenancyIdentity`).  `Item` is served by its scaffolded handlers (`explicitHandler …`) beside the derived surface the census also counts.",
     "create POST /api/items": "sharedTenancyIdentity",
     "create POST /api/notes": "sharedTenancyIdentity",
     "destroy DELETE /api/notes/{id}": "sharedTenancyIdentity",
