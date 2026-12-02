@@ -852,7 +852,7 @@ function payloadDecl(
 ): PayloadDecl & ContextMember {
   const origin = currentOrigin();
   const node: PayloadDecl = tag(
-    mkPayloadDecl({ $type: "PayloadDecl", kind, name, fields, variants: [] }),
+    mkPayloadDecl({ $type: "PayloadDecl", published: false, kind, name, fields, variants: [] }),
     origin,
   );
   fields.forEach((f, i) => {
@@ -1679,7 +1679,10 @@ export function aggregate(
 export function enumDecl(name: string, values: readonly string[]): EnumDecl & ContextMember {
   const origin = currentOrigin();
   const vals = values.map((v) => tag(mkAst<EnumValue>({ $type: "EnumValue", name: v }), origin));
-  const node: EnumDecl = tag(mkAst<EnumDecl>({ $type: "EnumDecl", name, values: vals }), origin);
+  const node: EnumDecl = tag(
+    mkAst<EnumDecl>({ $type: "EnumDecl", published: false, name, values: vals }),
+    origin,
+  );
   vals.forEach((v, i) => {
     setContainer(v, node, "values", i);
   });
@@ -1791,7 +1794,7 @@ export function policyBlock(
 export function eventDecl(name: string, fields: Property[]): EventDecl & ContextMember {
   const origin = currentOrigin();
   const node: EventDecl = tag(
-    mkAst<EventDecl>({ $type: "EventDecl", name, crossTenant: false, fields }),
+    mkAst<EventDecl>({ $type: "EventDecl", published: false, name, crossTenant: false, fields }),
     origin,
   );
   fields.forEach((f, i) => {

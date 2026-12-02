@@ -140,7 +140,8 @@
                 "provenanced": false
               }
             ],
-            "crossTenant": false
+            "crossTenant": false,
+            "published": false
           },
           {
             "$type": "PolicyDecl",
@@ -789,6 +790,7 @@
                 "provenanced": false
               }
             ],
+            "published": false,
             "variants": []
           },
           {
@@ -1554,7 +1556,8 @@
                 "provenanced": false
               }
             ],
-            "crossTenant": false
+            "crossTenant": false,
+            "published": false
           },
           {
             "$type": "Channel",
@@ -1922,7 +1925,8 @@
                 "provenanced": false
               }
             ],
-            "crossTenant": false
+            "crossTenant": false,
+            "published": false
           },
           {
             "$type": "Channel",
@@ -2290,7 +2294,8 @@
                 "provenanced": false
               }
             ],
-            "crossTenant": false
+            "crossTenant": false,
+            "published": false
           },
           {
             "$type": "Channel",
@@ -2658,7 +2663,8 @@
                 "provenanced": false
               }
             ],
-            "crossTenant": false
+            "crossTenant": false,
+            "published": false
           },
           {
             "$type": "Channel",
@@ -3026,7 +3032,8 @@
                 "provenanced": false
               }
             ],
-            "crossTenant": false
+            "crossTenant": false,
+            "published": false
           },
           {
             "$type": "Channel",
@@ -3394,7 +3401,8 @@
                 "provenanced": false
               }
             ],
-            "crossTenant": false
+            "crossTenant": false,
+            "published": false
           },
           {
             "$type": "Channel",
@@ -3762,7 +3770,8 @@
                 "provenanced": false
               }
             ],
-            "crossTenant": false
+            "crossTenant": false,
+            "published": false
           },
           {
             "$type": "Channel",
@@ -4130,7 +4139,8 @@
                 "provenanced": false
               }
             ],
-            "crossTenant": false
+            "crossTenant": false,
+            "published": false
           },
           {
             "$type": "Channel",
@@ -4278,6 +4288,7 @@
                 "provenanced": false
               }
             ],
+            "published": false,
             "variants": []
           },
           {
@@ -4534,6 +4545,7 @@
                 "provenanced": false
               }
             ],
+            "published": false,
             "variants": []
           },
           {
@@ -4790,6 +4802,7 @@
                 "provenanced": false
               }
             ],
+            "published": false,
             "variants": []
           },
           {
@@ -5046,6 +5059,7 @@
                 "provenanced": false
               }
             ],
+            "published": false,
             "variants": []
           },
           {
@@ -5302,6 +5316,7 @@
                 "provenanced": false
               }
             ],
+            "published": false,
             "variants": []
           },
           {
@@ -5522,7 +5537,8 @@
                 "$type": "EnumValue",
                 "name": "b"
               }
-            ]
+            ],
+            "published": false
           },
           {
             "$type": "Aggregate",
@@ -5634,7 +5650,8 @@
                 "$type": "EnumValue",
                 "name": "b"
               }
-            ]
+            ],
+            "published": false
           },
           {
             "$type": "Aggregate",
@@ -5746,7 +5763,8 @@
                 "$type": "EnumValue",
                 "name": "b"
               }
-            ]
+            ],
+            "published": false
           },
           {
             "$type": "Aggregate",
@@ -5858,7 +5876,8 @@
                 "$type": "EnumValue",
                 "name": "b"
               }
-            ]
+            ],
+            "published": false
           },
           {
             "$type": "Aggregate",
@@ -5970,7 +5989,8 @@
                 "$type": "EnumValue",
                 "name": "b"
               }
-            ]
+            ],
+            "published": false
           },
           {
             "$type": "Aggregate",
@@ -6082,7 +6102,8 @@
                 "$type": "EnumValue",
                 "name": "b"
               }
-            ]
+            ],
+            "published": false
           },
           {
             "$type": "Aggregate",
@@ -6194,7 +6215,8 @@
                 "$type": "EnumValue",
                 "name": "b"
               }
-            ]
+            ],
+            "published": false
           },
           {
             "$type": "Aggregate",

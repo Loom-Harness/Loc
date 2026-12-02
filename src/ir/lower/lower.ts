@@ -1706,6 +1706,7 @@ function lowerEnum(e: EnumDecl): EnumIR {
     name: e.name,
     values: e.values.map((v) => v.name),
     systemLevel: false,
+    ...(e.published ? { declaredPublished: true as const } : {}),
     origin: originFor(e),
   };
 }
@@ -1716,6 +1717,7 @@ function lowerValueObject(vo: ValueObject, env: Env): ValueObjectIR {
   return {
     name: vo.name,
     systemLevel: false,
+    ...(vo.published ? { declaredPublished: true as const } : {}),
     fields: props.map((p) => lowerField(p, inner)),
     derived: vo.members.filter(isDerivedProp).map((d) => lowerDerived(d, inner)),
     invariants: [
@@ -1739,6 +1741,7 @@ function lowerEvent(e: EventDecl, env: Env): EventIR {
       return f.maskUnless ? { ...lowered, maskUnless: lowerExpr(f.maskUnless, env) } : lowered;
     }),
     ...(e.crossTenant ? { crossTenant: true as const } : {}),
+    ...(e.published ? { declaredPublished: true as const } : {}),
     origin: originFor(e),
   };
 }
@@ -1758,6 +1761,7 @@ function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {
       fields: [],
       variants: p.variants.map((v) => lowerAtom(v, env)),
       synthesized: false,
+      ...(p.published ? { declaredPublished: true as const } : {}),
     };
   }
   // Pass `env` so a field's NamedType reference resolves against the context
@@ -1771,6 +1775,7 @@ function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {
     kind: p.kind as PayloadIR["kind"],
     fields: p.fields.map((f) => lowerField(f, env)),
     synthesized: false,
+    ...(p.published ? { declaredPublished: true as const } : {}),
   };
 }
 
