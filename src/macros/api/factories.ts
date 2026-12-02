@@ -1790,7 +1790,10 @@ export function policyBlock(
 /** `event <name> { <fields…> }` — a domain event declaration. */
 export function eventDecl(name: string, fields: Property[]): EventDecl & ContextMember {
   const origin = currentOrigin();
-  const node: EventDecl = tag(mkAst<EventDecl>({ $type: "EventDecl", name, fields }), origin);
+  const node: EventDecl = tag(
+    mkAst<EventDecl>({ $type: "EventDecl", name, crossTenant: false, fields }),
+    origin,
+  );
   fields.forEach((f, i) => {
     setContainer(f, node, "fields", i);
   });

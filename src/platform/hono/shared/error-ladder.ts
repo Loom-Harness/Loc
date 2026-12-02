@@ -20,8 +20,8 @@ import { T } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
 import type { AggregateIR, BoundedContextIR } from "../../../ir/types/loom-ir.js";
-import { aggregateCanTripDanglingReference } from "../../../ir/util/aggregate-flags.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import { writesCanTripDanglingReference } from "./dangling-reference.js";
 
 type StructuralStatuses = BoundedContextIR["structuralErrorStatuses"];
 
@@ -44,8 +44,10 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   const { aggregates, contexts } = scope;
   const structuralMap: StructuralStatuses = contexts[0]?.structuralErrorStatuses;
   const named = scope.aggregate ? `aggregate: ${JSON.stringify(scope.aggregate)}, ` : "";
-  const inScope = new Set(contexts.flatMap((c) => c.aggregates.map((a) => a.name)));
-  const hasDangling = aggregates.some((a) => aggregateCanTripDanglingReference(a, inScope));
+  const hasDangling = writesCanTripDanglingReference(
+    contexts.flatMap((c) => c.aggregates),
+    aggregates,
+  );
   const hasUniqueKeys = aggregates.some((a) => (a.uniqueKeys?.length ?? 0) > 0);
   const canConflict = aggregates.some((a) => aggregateCanConflict(a));
   const floorAnswer = contexts.some(hasDomainFloorAnswer);

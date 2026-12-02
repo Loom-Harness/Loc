@@ -466,6 +466,12 @@ export const messages = {
     op: unknown;
   }) =>
     `workflow '${p.name}': in an 'if' branch, '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
+  "loom.workflow-foreach-unknown-binding#workflow-in-as-tenant-references": (p: {
+    name: unknown;
+    target: unknown;
+    op: unknown;
+  }) =>
+    `workflow '${p.name}': in an 'as tenant' block, '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
   "loom.workflow-foreach-unknown-binding#workflow-in-match-references": (p: {
     name: unknown;
     var: unknown;

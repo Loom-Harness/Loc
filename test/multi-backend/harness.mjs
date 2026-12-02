@@ -44,7 +44,9 @@ export function composeFacts(composeText, service) {
   const end = rest.search(/\n {2}\S/);
   const block = end < 0 ? rest : rest.slice(0, end);
   const port = /-\s*"(\d+):\d+"/.exec(block)?.[1];
-  const database = /DATABASE_URL:\s*"?postgres(?:ql)?:\/\/[^"\s]*\/(\w+)/.exec(block)?.[1];
+  // Every backend names its database in its own env shape — a URL ending in
+  // `:5432/<db>` (node, python, java, elixir) or `Database=<db>` (.NET).
+  const database = /(?::5432\/|Database=)(\w+)/.exec(block)?.[1];
   if (!port || !database)
     throw new Error(`multi-backend: compose service ${service} publishes no port or names no database`);
   return { port: Number(port), database };

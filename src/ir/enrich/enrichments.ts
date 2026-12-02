@@ -103,6 +103,7 @@ import {
   applyPolicyReadGates,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
+import { applyPolicyWriteGates } from "./policy-write-gates.js";
 import { applyShareGates } from "./share-gates.js";
 
 // ---------------------------------------------------------------------------
@@ -784,9 +785,13 @@ export function enrichContext(
   // A `mask unless` field's write sinks inherit its predicate as a hoisted
   // gate (`mask-taint.ts`).
   // `allow share on X` gates the lifecycle of X's share (`share-gates.ts`).
-  const aggregates = applyShareGates(
-    withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects, urlStyle))),
-    ctx.policyShareGates,
+  // `write X requires` gates every write of X (`policy-write-gates.ts`).
+  const aggregates = applyPolicyWriteGates(
+    applyShareGates(
+      withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects, urlStyle))),
+      ctx.policyShareGates,
+    ),
+    ctx.policyWriteGates,
   );
   // paged-run (paged-queryHandler): a paged `queryHandler` over
   // `Repo.all(<Criterion>)` needs the #1904 paged FIND repo-method synthesized
@@ -1462,6 +1467,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "resource-call":
     case "send":
     case "step":
+    case "as-tenant":
       return undefined;
     default: {
       const _exhaustive: never = stmt;

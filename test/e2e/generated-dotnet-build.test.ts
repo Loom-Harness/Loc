@@ -889,12 +889,20 @@ describe.skipIf(!ENABLED)(
     // language surface across multiple contexts, but it's multi-context — the
     // single-context cells above can't reach it, and no other
     // gate compiles its .NET backend.  Generate the SYSTEM and build the
-    // `api` deployable's project under /warnaserror so the showcase's
+    // `dotnetApi` deployable's project under /warnaserror so the showcase's
     // generated .NET code is actually compiled (the blind spot that hid the
     // value-object persistence bugs).
     it("system showcase (dotnet) — multi-context backend builds under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-showcase-dn-"));
-      const model = modelOnBackend("examples/showcase.ddd", "dotnet");
+      // Named `dotnetApi`: a .NET deployable named `api` gets the root namespace
+      // `Api`, which its own `Api.Api` controller namespace shadows.
+      const model = modelOnBackend(
+        "examples/showcase.ddd",
+        "dotnet",
+        "api",
+        process.cwd(),
+        "dotnetApi",
+      );
       try {
         execSync(
           `node ${cli} scaffold ${model} -o ${outDir} && node ${cli} generate system ${model} -o ${outDir}`,
@@ -903,7 +911,7 @@ describe.skipIf(!ENABLED)(
             cwd: repoRoot,
           },
         );
-        const proj = path.join(outDir, "api");
+        const proj = path.join(outDir, "dotnet_api");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,

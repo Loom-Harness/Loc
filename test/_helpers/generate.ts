@@ -26,6 +26,7 @@ import {
   type BackendPlatform,
   backendSystemFor,
   onBackend,
+  renameDeployable,
 } from "./backend-system.js";
 import { extractErrors, parseString } from "./parse.js";
 import { overridesBeside, overridesOf } from "./source-overrides.js";
@@ -172,28 +173,6 @@ export async function generateSystemFilesOnBackends(
     }
   }
   return merged;
-}
-
-/** Rename deployable `from` to `to` in every position that names a deployable:
- *  its declaration, `targets:`, `against`, a ui binding's values and an
- *  `entitles [ … ]` list.  Nowhere else — `api.orders.create(…)` in a test body
- *  is the generated client, and `kind: api` a resource kind. */
-function renameDeployable(source: string, from: string, to: string): string {
-  if (from === to) return source;
-  const word = new RegExp(`\\b${from}\\b`, "g");
-  return source
-    .replace(
-      new RegExp(`(\\b(?:deployable|against)\\s+|\\btargets:\\s*)${from}\\b`, "g"),
-      `$1${to}`,
-    )
-    .replace(
-      /(\bui:\s*\w+\s*\{)([^}]*)\}/g,
-      (_m, head: string, body: string) => `${head}${body.replace(word, to)}}`,
-    )
-    .replace(
-      /(\bentitles\s*\[)([^\]]*)\]/g,
-      (_m, head: string, body: string) => `${head}${body.replace(word, to)}]`,
-    );
 }
 
 /** `options` carrying the source-language text of the translator tree beside the

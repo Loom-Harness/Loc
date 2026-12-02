@@ -72,6 +72,7 @@ import { SOURCE_MAP_PATH } from "../util/source-map-path.js";
 import { projectPackageName } from "../util/system-namespace.js";
 import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-paths.js";
 import { renderAsyncApi } from "./asyncapi.js";
+import { renderSystemBriefs } from "./briefs.js";
 import { renderDataSourcesMd } from "./datasources.js";
 import { type DevIdpTokenSource, renderE2EFile } from "./e2e-render.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
@@ -379,7 +380,10 @@ function emitSystem(
   const frontendContract = sys.uis.length > 0 ? buildFrontendContract(loom, sys) : undefined;
 
   // The reference wire contract of every backend deployable (`openapi.ts`).
-  for (const [slug, text] of renderSystemOpenApi(sys)) out.set(openApiPath(slug), text);
+  const documents = renderSystemOpenApi(sys);
+  for (const [slug, text] of documents) out.set(openApiPath(slug), text);
+  // One brief per unit of work, beside the generated-system docs (`briefs.ts`).
+  for (const [path, text] of renderSystemBriefs(sys, documents)) out.set(path, text);
   for (const d of sys.deployables) {
     const contexts = collectContextsFor(d, modulesByName);
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);

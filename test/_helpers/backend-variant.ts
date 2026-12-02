@@ -6,23 +6,26 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { type AnyBackendPlatform, onBackend } from "./backend-system.js";
+import { type AnyBackendPlatform, onBackend, renameDeployable } from "./backend-system.js";
 
 /**
  * `file` (repo-relative or absolute) with deployable `deployable` re-targeted at
  * `platform`, written to a fresh temp directory under the same file name;
  * returns its absolute path.  The variant has no translator tree beside it, so
- * use it only for models that carry none.
+ * use it only for models that carry none.  `rename` renames the deployable
+ * too, so its project lands under that name's slug.
  */
 export function modelOnBackend(
   file: string,
   platform: AnyBackendPlatform,
   deployable = "api",
   root = process.cwd(),
+  rename?: string,
 ): string {
   const source = readFileSync(path.resolve(root, file), "utf8");
   const dir = mkdtempSync(path.join(tmpdir(), `loom-${platform}-model-`));
   const out = path.join(dir, path.basename(file));
-  writeFileSync(out, onBackend(source, deployable, platform));
+  const variant = onBackend(source, deployable, platform);
+  writeFileSync(out, rename ? renameDeployable(variant, deployable, rename) : variant);
   return out;
 }

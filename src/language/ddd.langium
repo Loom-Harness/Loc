@@ -1509,8 +1509,11 @@ EntityPart:
 EntityPartMember:
     Containment | DerivedProp | Invariant | FunctionDecl | Property;
 
+// `event X crossTenant { … }` — a cross-tenant event: it carries no tenant,
+// and a reaction to it is a tenant-less body.  An event without the word is a
+// tenant event (tenancy.md).
 EventDecl:
-    'event' name=ID '{'
+    'event' name=ID (crossTenant?='crossTenant')? '{'
         (fields+=Property (','? fields+=Property)* ','?)?
     '}';
 
@@ -2264,7 +2267,7 @@ SoftKeywordsExceptSort returns string:
       | 'send' | 'sensitive' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store'
-      | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'testCase' | 'theme' | 'timerSource'
+      | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'urlStyle' | 'use' | 'user'
       | 'valueobject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
@@ -2411,7 +2414,19 @@ Statement:
   // anywhere else.
   | SendStmt
   | StepStmt
+  | AsTenantStmt
   | AssignOrCallStmt;
+
+// `as tenant o { … }` — the tenant scope block of a tenant-less body (a
+// reaction to a `crossTenant` event or a timer tick): inside it, reads,
+// sends, creates and raised events run as the system principal of row `o`'s
+// tenant.  `o` is a registry row or a tenant-owned row read under `ignoring
+// tenantOwned` (tenancy.md).  No other statement starts with `as`; `tenant`
+// is soft (a field may still be named `tenant`).
+AsTenantStmt:
+    'as' 'tenant' row=ForIterable '{'
+        body+=Statement*
+    '}';
 
 // The effect-form match.  Distinct from the value-yielding `MatchExpr`
 // (its arms are `=> Expression`): here each arm runs a statement block, so

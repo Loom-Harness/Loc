@@ -81,6 +81,7 @@ export function namesBound(bodies: readonly (readonly WorkflowStmtIR[])[]): stri
           case "domain-service-call":
           case "not-found":
           case "step":
+          case "as-tenant":
             break;
           case "send":
             if (s.result) out.add(s.result.name);

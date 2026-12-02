@@ -20,6 +20,7 @@
 
 import {
   applyPatches,
+  briefs,
   diff,
   findSymbol,
   generate,
@@ -162,6 +163,28 @@ export const TOOLS: ToolDef[] = [
       "Return the RESOLVED model — each system's deployables (name/platform/port) plus every aggregate's canonical wire shape (the ordered DTO fields id → properties → containments → derived, each with rendered type, optionality, and provenance). This is the semantic wire contract loom_outline (a name-only address book) omits — use it to see what a field's type actually is and what the backend will emit. Runs lowering + enrichment; empty when the source can't lower.",
     inputSchema: SOURCE_SCHEMA,
     handler: (args) => readModel(reqString(args, "source")),
+  },
+  {
+    name: "loom_briefs",
+    description:
+      "Return the BRIEFS of the model's backend deployables: one Markdown page per unit of work (each aggregate create / operation / destroy, each routed handler, each workflow start), written for an agent implementing that unit in another stack. Each brief states who may call it (sign-in, tenancy stance, `requires` gates), the order of checks and the status each refusal answers, merge-patch update semantics, the rules every write checks (invariants with their `errors[].code`, reference admission scopes), when writes commit, the If-Match/ETag convention, and the status table of the reference OpenAPI contract. Rendered from the compiler's plan facts — the same facts as the contract's `x-rules`. `unit` narrows to one unit (e.g. 'Invoice.writeOff', 'workflow payInvoice', 'handler ListInvoicesByNumber'); `deployable` to one deployable.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        source: { type: "string", description: "The .ddd model source." },
+        deployable: { type: "string", description: "Only this backend deployable's briefs." },
+        unit: { type: "string", description: "Only this unit's brief." },
+      },
+      required: ["source"],
+      additionalProperties: false,
+    },
+    handler: (args) =>
+      briefs(reqString(args, "source"), {
+        ...(optString(args, "deployable") !== undefined
+          ? { deployable: optString(args, "deployable") }
+          : {}),
+        ...(optString(args, "unit") !== undefined ? { unit: optString(args, "unit") } : {}),
+      }),
   },
   {
     name: "loom_list_primitives",
