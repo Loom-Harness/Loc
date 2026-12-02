@@ -397,7 +397,14 @@ function lowerExternGates(
   const gates: WorkflowStmtIR[] = [];
   for (const s of body) {
     if (!isRequiresStmt(s)) continue;
-    const l = lowerWorkflowStatement(s, env, aggsByName, reposByName, repoForAgg, saveResolverFor(lowered));
+    const l = lowerWorkflowStatement(
+      s,
+      env,
+      aggsByName,
+      reposByName,
+      repoForAgg,
+      saveResolverFor(lowered),
+    );
     if (l.stmt) gates.push(l.stmt);
   }
   return gates;

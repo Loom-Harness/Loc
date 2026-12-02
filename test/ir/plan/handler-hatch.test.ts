@@ -6,9 +6,9 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { type HatchHost, handlerHatch } from "../../../src/ir/plan/index.js";
 import type { DeployableIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const SRC = `
