@@ -101,6 +101,7 @@ visibility on wire contracts or traceability coverage.
 | `coverage.md` | `src/system/traceability.ts` → `renderCoverageReport` | Per-solution and per-requirement coverage roll-up. |
 | `gaps.md` | `src/system/traceability.ts` → `renderGapsReport` | Inverse of coverage — requirements with no solution, solutions with no test case, test cases with no test. |
 | `verification.json` | `ddd verify` (`src/cli/commands/verify.ts`) | Join of the requirements graph with a JSON of test results — every requirement gets a `VERIFIED / FAILING / UNVERIFIED / UNTESTED` verdict. |
+| conformance report (`--json <out>`) | `ddd conform` (`src/cli/conform/index.ts`), not `generate system` | The conformance gate's verdict on one server: per probe its rule, entry, verdict and failures; per tier (`model`, `oracle`, `contract`, `convention`) the counts and whether it binds; the wire-contract violations against `<deployable>.openapi.json` and its `x-rules`; expected and stale failures; the rules not probed with the reason.  See [`conformance.md`](conformance.md#the-conformance-gate) and the [harness contract](harness-contract.md). |
 | `verification.md` | `ddd verify` | Human-readable companion to `verification.json`. |
 | `verification.mmd` | `ddd verify` | Mermaid graph of the requirement → test verdicts. |
 

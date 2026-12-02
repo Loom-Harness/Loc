@@ -54,6 +54,12 @@ The tools (`src/tools/catalog.ts`) come in three families. Every tool is a **pur
 | `loom_render_file` | `{ source, path, migrations? }` | One output path, rendered exactly as `ddd generate system -o <out>` lays it out, without writing anything (`ddd render`). `role` is `generated`, `hatch-stub` (the fresh stub of an extern implementation file, with its `owner`), or `absent`. Diff a hatch stub against the user's file to carry a renamed or re-signed hook into it. |
 | `loom_hatches` | `{ source, existing? }` | Every extern implementation (hatch) file the model calls for: `path`, `owner`, `kind`, the expected `signatures` as `.ddd` text, and the fresh `stub`. With `existing` (output-relative paths on disk) each carries `present` / `pending`; `ddd generate system` refuses while one is pending. Never reads the user's file. |
 
+**Conformance family** — what a server built for the model, in any stack, is judged on:
+
+| Tool | Input | What it does |
+|---|---|---|
+| `loom_conformance_probes` | `{ source, deployable? }` | Per backend deployable, every probe the conformance gate runs — its principals, requests, required answers and the model rule it names — the rules it cannot probe with the reason, and the [harness contract](harness-contract.md) the server must meet. Runs nothing: `ddd conform` runs the probes against a server ([conformance.md](conformance.md#the-conformance-gate)). |
+
 Applying a recorded migration to a database is not a catalog tool: it has a side effect, so it belongs to a host. The playground's chat adds `loom_migration_apply` (see [playground.md](playground.md)); outside it, `ddd generate system` renders the chain and the generated backend applies it on boot.
 
 A symbol address uses the same dotted space as `loom_outline` and the diagnostic `node` fields — short form `Order.customerId` when unambiguous, fully qualified `Sales.Order.customerId` otherwise.

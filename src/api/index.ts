@@ -81,6 +81,8 @@ export type {
   PatchTextEdit,
 } from "../language/model-patch.js";
 export { applyPatches, resolvePatchEdits } from "../language/model-patch.js";
+export type { ConformanceProbesReport } from "./conformance.js";
+export { conformanceProbes } from "./conformance.js";
 export type {
   ChangeClass,
   DiffReport,
