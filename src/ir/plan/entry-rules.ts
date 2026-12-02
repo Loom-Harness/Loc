@@ -45,8 +45,10 @@ import {
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { wireCode, wireStatus } from "../util/wire-policy.js";
 import type { Entry } from "./entry-surface.js";
+import { routedGates } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
 import { type ScopedReference, scopedReferences } from "./ref-scope.js";
+import { declaredHandler, type RoutedHandler } from "./route-handler.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { type EntryConcurrency, entryConcurrency, orgContextDeclared } from "./version-rung.js";
 import { workflowRunsInTransaction } from "./workflow-transaction.js";
@@ -103,8 +105,9 @@ export interface EntryFloor {
 
 /** A `requires` gate on the entry's ladder, with the predicate as written. */
 export interface RuleGate {
-  /** `requires` runs before the load, `row-requires` after it. */
-  readonly step: "requires" | "row-requires";
+  /** `requires` runs before the load, `row-requires` after it, `domain` as
+   *  a handler or workflow body runs. */
+  readonly step: "requires" | "row-requires" | "domain";
   readonly expr: ExprIR;
   /** The predicate's source text, where the model spells one. */
   readonly source?: string;
@@ -166,9 +169,9 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
   );
   const update =
     op && entry.kind === "operation" && isMergePatchUpdate(op) ? "merge-patch" : undefined;
-  const sources = gateSources(agg, entryBodies(entry, contexts));
+  const sources = gateSources(agg, entryBodies(entry, contexts), ctx && routedOf(entry, ctx));
   const gates: RuleGate[] = entry.ladder.flatMap((r) =>
-    (r.step === "requires" || r.step === "row-requires") && r.gate
+    (r.step === "requires" || r.step === "row-requires" || r.step === "domain") && r.gate
       ? [
           {
             step: r.step,
@@ -272,8 +275,10 @@ function emitsOf(op: OperationIR | undefined, bodies: readonly EffectBodyIR[]): 
 function gateSources(
   agg: AggregateIR | undefined,
   bodies: readonly EffectBodyIR[],
+  routed: { routed: RoutedHandler; ctx: BoundedContextIR } | undefined,
 ): Map<ExprIR, string> {
   const out = new Map<ExprIR, string>();
+  for (const g of routed ? routedGates(routed.routed, routed.ctx) : []) out.set(g.expr, g.source);
   const ops = agg ? [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])] : [];
   for (const op of ops) {
     for (const st of op.statements) {
@@ -298,6 +303,18 @@ function sourceOf(sources: ReadonlyMap<ExprIR, string>, expr: ExprIR): { source?
   const shape = JSON.stringify(expr);
   for (const [e, source] of sources) if (JSON.stringify(e) === shape) return { source };
   return {};
+}
+
+/** The handler an explicit route dispatches to, with its context. */
+function routedOf(
+  entry: Entry,
+  ctx: BoundedContextIR,
+): { routed: RoutedHandler; ctx: BoundedContextIR } | undefined {
+  const routed =
+    entry.kind === "explicitRoute" && entry.owner.handler
+      ? declaredHandler(entry.owner.handler, ctx)
+      : undefined;
+  return routed ? { routed, ctx } : undefined;
 }
 
 /** The handler or workflow bodies an entry runs. */

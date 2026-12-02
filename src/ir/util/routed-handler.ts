@@ -24,8 +24,9 @@
 // ---------------------------------------------------------------------------
 
 import { lowerFirst, snake } from "../../util/naming.js";
+import { routedGates } from "../plan/gate-ladder.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
-import { resolveRoute } from "../plan/route-handler.js";
+import { resolveRoute, routeHandler } from "../plan/route-handler.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
   ApiIR,
@@ -230,6 +231,8 @@ export function routedPagedRun(h: CommandHandlerIR | QueryHandlerIR): boolean {
  *   - the context's not-found status (`httpStatus NotFound` resolved), which a
  *     handler body that loads an absent row raises;
  *   - 415 where a JSON body is read (the media-type guard runs only then);
+ *   - 403 where the body refuses a caller (`routedGates`: its own
+ *     `requires`, its call-site gates, a query's by-id read deny);
  *   - 409 where the route reads `If-Match` (`routeConcurrency`);
  *   - 422 where any request part is parsed — a typed path / query param, a
  *     body field, or a paged run's `page` / `pageSize` — since a value that
@@ -244,8 +247,11 @@ export function routedErrorStatuses(
   const slots = routedRequestSlots(route, h, ctx);
   const hasBody = !paged && slots.some((s) => s.source === "body");
   const validates = paged || slots.length > 0;
+  const routed = routeHandler(route, ctx);
+  const gated = routed !== undefined && routedGates(routed, ctx).length > 0;
   const statuses = [
     wireStatus("malformed-body"),
+    ...(gated ? [wireStatus("forbidden", ctx.structuralErrorStatuses)] : []),
     wireStatus("not-found", ctx.structuralErrorStatuses),
     ...(hasBody ? [wireStatus("unsupported-media-type")] : []),
     ...(validates ? [wireStatus("field-invalid")] : []),

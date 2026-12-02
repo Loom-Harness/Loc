@@ -57,7 +57,6 @@ import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import {
-  bodyGates,
   bodyLadder,
   canOpLadder,
   createLadder,
@@ -70,6 +69,7 @@ import {
   type LadderKind,
   operationLadder,
   projectionLadder,
+  routedGates,
 } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
@@ -507,10 +507,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (!resolved) continue;
       const ctx = resolved.context;
       const handler = resolved.routed.handler;
-      // The route's declared rules carry the body's call-site gates, not a
-      // query body's by-id read deny: the explicit route's contract lists
-      // only what the derived write ladder declares.
-      const gates = bodyGates(handler.statements, ctx, "request", "command");
+      // Every gate the route refuses with 403 — the body's own `requires`,
+      // its call-site gates and, on a query, its by-id read deny — on the
+      // `domain` rung, the same list its declared statuses read.
+      const gates = routedGates(resolved.routed, ctx).map((g) => g.expr);
       http(
         "explicitRoute",
         route.method.toLowerCase() as HttpMethod,

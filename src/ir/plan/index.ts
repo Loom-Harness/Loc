@@ -89,10 +89,11 @@ export {
 export { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 export {
   type BodyEntry,
+  type BodyGate,
   type BodyGatePlan,
   bodyCallGatesUseCurrentUser,
   bodyGatePlan,
-  bodyGates,
+  bodyRequires,
   byIdReadGates,
   type CallDoor,
   type CanCheck,
@@ -115,6 +116,7 @@ export {
   type ReadCheck,
   readLadder,
   readLadderGates,
+  routedGates,
 } from "./gate-ladder.js";
 export {
   type AuditedWrite,
