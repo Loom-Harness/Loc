@@ -91,7 +91,9 @@ describe("built-in aggregates", () => {
       "  deployable owner { platform: node contexts: [C] dataSources: [st] serves: A port: 4999 }\n  deployable d {",
     );
     const files = await generateSystemFiles(src);
-    const elixir = [...files].filter(([p, text]) => p.startsWith("d/") && /DeadLetter|dead_letter/.test(text));
+    const elixir = [...files].filter(
+      ([p, text]) => p.startsWith("d/") && /DeadLetter|dead_letter/.test(text),
+    );
     expect(elixir.map(([p]) => p)).toEqual([]);
     expect(files.get("contracts/d.openapi.json") ?? "").not.toMatch(/dead_letters/);
     expect(files.get("contracts/owner.openapi.json") ?? "").toMatch(/dead_letters/);
