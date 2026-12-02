@@ -1,0 +1,52 @@
+{
+  "title": "`requires true` opens a route to an anonymous caller on an `auth: required` deployable; every other route still signs in",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`gate:anonymous@route`)",
+  "authzLadder": {
+    "//": "The anonymous half no `test e2e` can pose.  Notice's reads are `requires true`: all three rungs read them (200).  Its create is gated on the agent role: no token → 401 (sign-in still guards it), the visitor token → 403, the agent → 201.",
+    "seed": {
+      "path": "/api/notices",
+      "body": {
+        "text": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "anonymous read by id",
+        "method": "GET",
+        "path": "/api/notices/{id}",
+        "arms": {
+          "anonymous": 200,
+          "unauthorized": 200,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "anonymous list",
+        "method": "GET",
+        "path": "/api/notices",
+        "arms": {
+          "anonymous": 200,
+          "unauthorized": 200,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "gated create still signs in",
+        "method": "POST",
+        "path": "/api/notices",
+        "body": {
+          "text": "probe"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      }
+    ]
+  }
+}

@@ -25,6 +25,7 @@ import {
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
+import { entrySurface, requiresSignIn } from "../../plan/entry-surface.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -131,6 +132,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               origin: undefined,
             },
           ];
+    },
+  },
+  "gate:anonymous@route": {
+    label: "routes answered without sign-in (`requires true`)",
+    backend: (ctx, sys, d) => {
+      if (!requiresSignIn(d, sys)) return [];
+      return entrySurface({ deployable: d, contexts: [ctx], sys })
+        .entries.filter((e) => e.role === "api" && e.principal === "anonymous")
+        .map((e) => ({
+          what: `route ${e.trigger.via === "http" ? `${e.trigger.method.toUpperCase()} ${e.trigger.path}` : e.kind}`,
+          source: `${ctx.name}/${e.owner.aggregate ?? e.owner.handler ?? ""}`,
+          origin: undefined,
+        }));
     },
   },
 };

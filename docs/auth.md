@@ -2308,20 +2308,23 @@ with `API_BASE_URL` already `/api`) line up. The infra probes (`/health`,
 the public proxy. Set `OIDC_REDIRECT_URI` to a `…/api/auth/callback` URL when
 overriding the default.
 
-## Bypass list
+## Routes answered without sign-in
 
-The auth middleware lets these paths through without a token, so
-docker-compose health checks, OpenAPI clients, and Swagger UI work:
+On `platform: node` the auth middleware lets a request through without a token
+exactly when it reaches one of the routes the entry surface marks anonymous
+(`anonymousRoutes`, `src/ir/plan/entry-surface.ts`):
 
-- `/health`
-- `/ready`
-- `/openapi.json`
-- `/swagger` (and any `/swagger/...` subpath) — on node, .NET, Java and
-  Python; Phoenix serves no Swagger UI
-<!-- tracked: #6018 — a booted leg per backend fetching /ready and /openapi.json (and /swagger where served) without a token; the OIDC legs reach /health only -->
+- `/health` and `/ready`, `/metrics` and `/openapi.json`;
+- the dev-only test reset, and the OIDC sign-in handshake under `auth { oidc }`;
+- every route whose only gate is `requires true` (an anonymous caller has no
+  tenant, so such a route reaches no tenant-owned rows:
+  `loom.anonymous-route-tenant-data`).
 
-Pin the per-platform middleware file in `.loomignore` if you need
-to widen or tighten the list.
+The match is on the route the router dispatched (method and path pattern), in
+the path's canonical spelling, and the served OpenAPI document marks no
+security on those operations.  The frozen backends keep their fixed list of
+infrastructure paths (`/health`, `/ready`, `/openapi.json`, `/swagger`) and
+refuse a `requires true` route.
 
 ## Errors
 

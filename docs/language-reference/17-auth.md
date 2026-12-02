@@ -471,6 +471,19 @@ const result = await repo.open();
 
 The two compiler-derived reads — the list `GET /api/<plural>` and the by-id `GET /api/<plural>/{id}` — are **warnings** when ungated (`loom.default-deny-list-ungated`, `loom.default-deny-by-id-ungated`; refused at runtime with 403 either way), whose remedy is the policy line `read T requires <expr>` (or `requires true`). One more surface is a **warning**, on one rule: an arm is an error only where the author can write a `requires` to satisfy it. An event-sourced `create` (`loom.default-deny-es-create-ungateable`) has one that is refused on the four backends that render its body into a domain `_init` where no principal is in scope (`loom.target-unsupported#lifecycle-guard-event-sourced`) — `elixir` hoists the gate to its context function and binds a principal, so there the gate is accepted and a missing one stays a hard error. Erroring there would make the model unbuildable with nothing the author could do — it made `denyByDefault` and `persistedAs: eventLog` mutually exclusive for any aggregate with a creation endpoint. Every warning names its remedy; see [`../auth.md`](../auth.md).
 
+### Anonymous routes — `requires true`
+
+On an `auth: required` deployable every route signs the caller in first, except a route whose only gate is `requires true`: that route answers an anonymous caller, with no principal. Its other routes still answer 401 without a token.
+
+```ddd
+policy {
+  read Notice requires true                          // GET /api/notices, GET /api/notices/{id}: no sign-in
+  write Notice requires currentUser.role == "agent"  // POST …: 401 without a token, 403 for a non-agent
+}
+```
+
+An anonymous caller has no tenant, so under a `tenancy by` system such a route may not reach tenant-owned rows — its own aggregate's, or any its body reads or writes (`loom.anonymous-route-tenant-data`). The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend refuses a `requires true` route (`loom.target-frozen-unsupported`).
+
 **No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `with auditable`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
 
 ## Named `policy` functions

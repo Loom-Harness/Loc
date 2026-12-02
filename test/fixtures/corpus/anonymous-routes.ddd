@@ -1,0 +1,52 @@
+// A route whose only gate is `requires true` answers an anonymous caller on an
+// `auth: required` deployable (docs/auth.md, "Anonymous routes"): it is the one
+// spelling that opts a route out of sign-in.  Every other route still needs a
+// verified principal.
+//
+// `Notice`'s reads are `requires true`, so a caller with no token reads them;
+// its writes are gated on the agent role, so an anonymous caller is refused at
+// sign-in (401) and a visitor at the gate (403).  The anonymous half is the
+// fixture's authz ladder: a `test e2e` block has one principal and it signs in.
+system AnonymousRoutes {
+  user {
+    id: string
+    role: string
+  }
+  auth {
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+    }
+    claims: { role: "realm_access.roles" }
+  }
+  subdomain Board {
+    context Board {
+      aggregate Notice with crudish {
+        text: string
+      }
+      repository Notices for Notice { }
+      policy {
+        read Notice requires true
+        write Notice requires currentUser.role == "agent"
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource boardState { for: Board, kind: state, use: primary }
+  api BoardApi from Board
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Board]
+    serves: BoardApi
+    dataSources: [boardState]
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a signed-in agent posts a notice, and it reads back" against d {
+    let n = api.notices.create({ text: "office closed friday" })
+    expect(api.notices.getById(n).text).toBe("office closed friday")
+    expect(api.notices.all().items.length).toBe(1)
+  }
+}

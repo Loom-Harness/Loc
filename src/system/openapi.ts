@@ -37,7 +37,7 @@ import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { orgContextDeclared } from "../ir/plan/entry-rules.js";
-import { requiresSignIn } from "../ir/plan/entry-surface.js";
+import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
   historyRouteStatuses,
@@ -58,6 +58,7 @@ import {
 } from "../ir/stdlib/generics.js";
 import type {
   AggregateIR,
+  BoundedContextIR,
   DeployableIR,
   EnrichedBoundedContextIR,
   EnrichedSystemIR,
@@ -988,14 +989,22 @@ function namedTypes(ctx: EnrichedBoundedContextIR, doc: Document): void {
 }
 
 /** The security declarations of a deployable that requires sign-in. */
-function withSecurity(doc: Document, sys: SystemIR, d: DeployableIR): Schema {
+function withSecurity(
+  doc: Document,
+  sys: SystemIR,
+  d: DeployableIR,
+  contexts: readonly BoundedContextIR[],
+): Schema {
   const components: Schema = {};
   if (!requiresSignIn(d, sys)) return components;
+  // A route answered without sign-in (`anonymousRoutes`) carries no security.
+  const anonymous = new Set(anonymousRoutes(entrySurface({ deployable: d, contexts, sys })));
   const oidc = !!sys.auth;
   const orgContext = orgContextDeclared(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
-  for (const item of Object.values(doc.paths)) {
-    for (const op of Object.values(item)) {
+  for (const [path, item] of Object.entries(doc.paths)) {
+    for (const [method, op] of Object.entries(item)) {
+      if (anonymous.has(`${method.toUpperCase()} ${path}`)) continue;
       op.security = requirement;
       const responses = op.responses as Record<string, Schema>;
       op.responses = {
@@ -1073,7 +1082,7 @@ function renderOpenApi(
   if (doc.used.audit) auditSchemas(doc);
   entityResponses(merged, doc);
   namedTypes(merged, doc);
-  const extra = withSecurity(doc, sys, d);
+  const extra = withSecurity(doc, sys, d, contexts);
   withRules(doc, sys, d, contexts);
   const schemas = Object.fromEntries(
     [...doc.schemas.entries()].sort(([a], [b]) => a.localeCompare(b)),
