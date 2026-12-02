@@ -261,4 +261,49 @@ export const messages = {
   // firing fixture raises the pair.
   "loom.emit-unknown-field": (p: { evName: unknown; f: unknown; suggestion?: unknown }) =>
     `Event '${p.evName}' has no field '${p.f}'.` + didYouMean(p.suggestion),
+  // ----------------------------------------------------------------------
+  // The event-stream read — `Repo.events(id)` and the built-in
+  // `<Aggregate>Event` union (src/language/validators/event-stream.ts,
+  // src/language/validators/type-positions.ts,
+  // src/ir/validate/checks/event-stream-checks.ts)
+  // ----------------------------------------------------------------------
+  "loom.event-stream-name-reserved": (p: { name: unknown; aggregate: unknown }) =>
+    `'${p.name}' is the built-in union the stored events of the event-sourced aggregate ` +
+    `'${p.aggregate}' read as (\`${p.aggregate}s.events(id)\` answers a page of it), so no ` +
+    `declaration beside '${p.aggregate}' may take the name. Rename the declaration.`,
+  "loom.event-stream-field-reserved": (p: {
+    event: unknown;
+    field: unknown;
+    aggregate: unknown;
+    union: unknown;
+  }) =>
+    `event '${p.event}' declares a field '${p.field}', but '${p.aggregate}' folds it and every ` +
+    `element of its event stream ('${p.union}') carries 'occurredAt' (when the event was ` +
+    `stored) and 'version' (its place in the stream) beside the event's own fields. ` +
+    `Rename the field.`,
+  "loom.event-stream-position": (p: {
+    name: unknown;
+    aggregate: unknown;
+    position: unknown;
+    positions: unknown;
+  }) =>
+    `'${p.name}' is the built-in union the stored events of '${p.aggregate}' read as; it ` +
+    `cannot be ${p.position}. It may be named only as ${p.positions}, as ` +
+    `\`${p.name} paged\` — the page an \`events(id)\` read answers.`,
+  "loom.event-stream-position#paged": (p: { name: unknown; aggregate: unknown }) =>
+    `a queryHandler returns the stored events of '${p.aggregate}' one page at a time: ` +
+    `write the return as \`${p.name} paged\`, with no \`[]\`, \`?\` or \`or\`.`,
+  "loom.event-stream-read-placement": (p: { where: unknown }) =>
+    `${p.where} reads an event stream with '<Repo>.events(id)', but the read stands only as ` +
+    `the whole body of a paged queryHandler: \`queryHandler H(id: X id): XEvent paged ` +
+    `{ let e = Xs.events(id)  return e }\`, whose route takes the page window. Move it ` +
+    `into such a handler and route to it.`,
+  "loom.event-stream-not-event-sourced": (p: {
+    handler: unknown;
+    repoName: unknown;
+    aggName: unknown;
+  }) =>
+    `queryHandler '${p.handler}' reads '${p.repoName}.events(…)', but '${p.aggName}' keeps no ` +
+    `event stream: only an aggregate declared \`persistedAs: eventLog\` stores its events. ` +
+    `Read its state with \`get\` / \`all\`, or its audit trail with \`history\`.`,
 } satisfies Record<string, MessageEntry>;

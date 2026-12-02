@@ -232,6 +232,7 @@ export function walkWorkflowStmtChildren(s: WorkflowStmtIR, v: WorkflowStmtChild
       expr?.(s.entity);
       break;
     case "history-let":
+    case "event-stream-let":
       expr?.(s.id);
       break;
     case "instance-let":

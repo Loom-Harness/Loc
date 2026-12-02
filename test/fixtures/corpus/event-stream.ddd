@@ -1,0 +1,93 @@
+// The event-stream read (docs/language-reference/10-repositories-and-queries.md):
+// `Accounts.events(id)` pages one event-sourced row's stored events, oldest
+// first.  Each element is an arm of the built-in `AccountEvent` union — the
+// events `Account`'s appliers fold — on the flat tagged wire: `type`, the
+// event's own fields, then `occurredAt` and `version` from the log row.
+//
+// The read is gated like every read of the row (`policy { read Account … }`,
+// the ladder's 403 arm) and resolves the row through the entity read first, so
+// an absent id answers the by-id 404 — after the gate, never before it.
+system EventStream {
+  user { id: string  role: string }
+  subdomain Core {
+    context Banking {
+      event Opened { account: Account id, owner: string }
+      event Deposited { account: Account id, amount: int }
+      event Withdrawn { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog {
+        owner: string
+        balance: int
+        create open(owner: string) { emit Opened { account: id, owner: owner } }
+        operation deposit(amount: int) {
+          precondition amount > 0
+          emit Deposited { account: id, amount: amount }
+        }
+        operation withdraw(amount: int) {
+          precondition balance >= amount
+          emit Withdrawn { account: id, amount: amount }
+        }
+        apply(e: Opened) { owner := e.owner  balance := 0 }
+        apply(e: Deposited) { balance := balance + e.amount }
+        apply(e: Withdrawn) { balance := balance - e.amount }
+      }
+      repository Accounts for Account
+      policy { read Account requires currentUser.role == "agent" }
+      queryHandler AccountEvents(id: Account id): AccountEvent paged {
+        let e = Accounts.events(id)
+        return e
+      }
+    }
+  }
+  api BankingApi from Core {
+    route GET "/accounts/{id}/events" -> Banking.AccountEvents
+  }
+  storage pg { type: postgres }
+  resource bankingLog { for: Banking, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Banking]
+    dataSources: [bankingLog]
+    serves: BankingApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "the event stream pages a row's stored events oldest first" against d {
+    let a = api.accounts.create({ owner: "alice" })
+    api.accounts.deposit(a, { amount: 100 })
+    api.accounts.withdraw(a, { amount: 30 })
+    api.accounts.deposit(a, { amount: 5 })
+
+    let stream = api.banking.accountEvents(a)
+    expect(stream.total).toBe(4)
+    expect(stream.page).toBe(1)
+    expect(stream.totalPages).toBe(1)
+    expect(stream.items.length).toBe(4)
+
+    // Oldest first: the stream's order, each element tagged with its event.
+    let opened = stream.items.first()
+    expect(opened.type).toBe("Opened")
+    expect(opened.version).toBe(1)
+    expect(opened.occurredAt).not.toBeNull()
+    let deposited = stream.items.skip(1).first()
+    expect(deposited.type).toBe("Deposited")
+    expect(deposited.version).toBe(2)
+    let withdrawn = stream.items.skip(2).first()
+    expect(withdrawn.type).toBe("Withdrawn")
+    expect(withdrawn.version).toBe(3)
+    let last = stream.items.skip(3).first()
+    expect(last.type).toBe("Deposited")
+    expect(last.version).toBe(4)
+
+    // A command refused at the domain floor appends nothing.
+    expect(api.accounts.withdraw(a, { amount: 1000 })).toThrow(422)
+    expect(api.banking.accountEvents(a).total).toBe(4)
+
+    // Each row has its own stream, numbered from 1.
+    let b = api.accounts.create({ owner: "bob" })
+    let other = api.banking.accountEvents(b)
+    expect(other.total).toBe(1)
+    expect(other.items.first().version).toBe(1)
+    expect(api.banking.accountEvents(a).total).toBe(4)
+  }
+}

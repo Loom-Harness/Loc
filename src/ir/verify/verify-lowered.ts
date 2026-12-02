@@ -848,6 +848,7 @@ function verifyWorkflowStmt(
     case "repo-run":
     case "repo-delete":
     case "history-let":
+    case "event-stream-let":
     case "instance-let":
     case "projection-let":
     case "for-each":
@@ -876,6 +877,7 @@ function workflowBinding(s: WorkflowStmtIR): string | undefined {
     case "expr-let":
     case "repo-run":
     case "history-let":
+    case "event-stream-let":
     case "instance-let":
     case "projection-let":
       return s.name;
@@ -982,6 +984,7 @@ function workflowChildBlocks(s: WorkflowStmtIR): (readonly WorkflowStmtIR[])[] {
     case "not-found":
     case "assign":
     case "history-let":
+    case "event-stream-let":
     case "instance-let":
     case "projection-let":
     // A step's sends bind into the body around it: a name it binds is read

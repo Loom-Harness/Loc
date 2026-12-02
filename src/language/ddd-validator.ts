@@ -53,6 +53,8 @@ import {
   checkDropdownShape,
   checkDuplicateNames,
   checkDurationConstructors,
+  checkEventStreamNames,
+  checkEventStreamUnionPositions,
   checkExpectMatcher,
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
@@ -371,6 +373,10 @@ export class DddValidator {
     // type-position table does not admit it.
     guard("transport-type-positions", model, () => checkTransportTypePositions(model, accept));
     guard("audit-entry-positions", model, () => checkAuditEntryPositions(model, accept));
+    // The built-in `<Aggregate>Event` union of an event-sourced aggregate: its
+    // position, its reserved name and the two members it adds to every event.
+    guard("event-stream-positions", model, () => checkEventStreamUnionPositions(model, accept));
+    guard("event-stream-names", model, () => checkEventStreamNames(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
     // Seed datasets (database-seeding.md): a seed may only populate
     // aggregates of its own context, and a record may not repeat a field.

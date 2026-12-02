@@ -30,6 +30,7 @@ import {
 } from "../../language/generated/ast.js";
 import { callableKeyTuples } from "../../language/repo-key-tuples.js";
 import { classifyRepoArg, type QueryNames, queryRefOf } from "../../language/repo-query-arg.js";
+import { eventStreamUnionName } from "../../util/event-stream.js";
 import {
   bypassReadMethodName,
   isRepoWriteName,
@@ -469,6 +470,18 @@ function repoResultTypeIR(op: Exclude<RepoOp, "unknown-read">, entity: TypeIR): 
     // each backend renders as the entry DTO its history route serves.
     case "audit-trail":
       return { kind: "array", element: { kind: "primitive", name: "AuditEntry" } };
+    // A page of the row's stored events, each an arm of the aggregate's
+    // built-in `<Aggregate>Event` union (`util/event-stream.ts`).
+    case "event-stream":
+      return {
+        kind: "genericInstance",
+        ctor: "paged",
+        arg: {
+          kind: "entity",
+          name: eventStreamUnionName(entity.kind === "entity" ? entity.name : "Unknown"),
+          declKind: "payload",
+        },
+      };
     case "row":
     case "none":
       return entity;

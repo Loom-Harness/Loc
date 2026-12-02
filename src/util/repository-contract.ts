@@ -33,6 +33,9 @@
  *  - `remove`        — delete the given aggregate.
  *  - `history`       — by id; the row must be readable (absent → not-found),
  *                      and the result is its audit trail, not the row.
+ *  - `event-stream`  — by id, on an event-sourced aggregate; the row must be
+ *                      readable (absent → not-found), and the result is one
+ *                      page of its stored events, oldest first.
  *  - `unknown-read`  — a read name no contract verb recognises; it carries no
  *                      result type and is always refused. */
 export type RepoOp =
@@ -44,6 +47,7 @@ export type RepoOp =
   | "select-many"
   | "remove"
   | "history"
+  | "event-stream"
   | "unknown-read";
 
 /** Whether a call reads or mutates persistence. */
@@ -67,8 +71,15 @@ export type RepoFace = "read" | "write";
 export type RepoArgShape = "id" | "key" | "criterion" | "query-or-none" | "entity";
 
 /** The value a contract verb yields: the row, an optional row, a list of rows,
- *  the row's audit trail (`AuditEntry[]`), or nothing (a write). */
-export type RepoResultShape = "row" | "optional-row" | "rows" | "audit-trail" | "none";
+ *  the row's audit trail (`AuditEntry[]`), a page of the row's stored events
+ *  (`<Aggregate>Event paged`), or nothing (a write). */
+export type RepoResultShape =
+  | "row"
+  | "optional-row"
+  | "rows"
+  | "audit-trail"
+  | "event-stream"
+  | "none";
 
 /** Where a verb is accepted.  `body` is a workflow / handler / domain-service
  *  body; `integration-test` is a context `test` body, which reads through the
@@ -76,7 +87,15 @@ export type RepoResultShape = "row" | "optional-row" | "rows" | "audit-trail" | 
 export type RepoVerbPosition = "body" | "integration-test";
 
 /** The surface spellings the contract table offers. */
-export type ContractVerb = "get" | "find" | "getBy" | "findBy" | "all" | "remove" | "history";
+export type ContractVerb =
+  | "get"
+  | "find"
+  | "getBy"
+  | "findBy"
+  | "all"
+  | "remove"
+  | "history"
+  | "events";
 
 /** Persistence names that are NOT contract verbs.  A body persists at its exit
  *  (or at the end of a loop iteration / branch), never by statement, so a call
@@ -102,6 +121,7 @@ export const REPO_VERB_EFFECT: Readonly<Record<RepoVerb, RepoVerbEffect>> = {
   findBy: "load",
   all: "load",
   history: "load",
+  events: "load",
   remove: "delete",
   save: "persist",
   insert: "persist",
@@ -227,6 +247,18 @@ export const REPOSITORY_CONTRACT: readonly RepoVerbContract[] = [
     ignoring: false,
     positions: ["body"],
     method: "history",
+  },
+  {
+    verb: "events",
+    op: "event-stream",
+    face: "read",
+    args: "id",
+    result: "event-stream",
+    paged: false,
+    sorted: false,
+    ignoring: false,
+    positions: ["body"],
+    method: "events",
   },
   {
     verb: "remove",

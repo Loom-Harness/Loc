@@ -79,6 +79,7 @@ export function handlerReadAggregates(statements: WorkflowStmtIR[]): string[] {
         case "repo-let":
         case "repo-run":
         case "history-let":
+        case "event-stream-let":
           note(n.aggName);
           break;
         case "if-let":

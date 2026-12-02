@@ -101,6 +101,7 @@ export {
   httpEntries,
 } from "./entry-surface.js";
 export { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
+export { eventStreamReadAggregates } from "./event-stream.js";
 export {
   type BodyEntry,
   type BodyGate,

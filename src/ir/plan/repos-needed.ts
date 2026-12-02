@@ -34,6 +34,7 @@ export function reposNeeded(
           case "repo-run":
           case "repo-delete":
           case "history-let":
+          case "event-stream-let":
             add(s);
             break;
           case "if-let":

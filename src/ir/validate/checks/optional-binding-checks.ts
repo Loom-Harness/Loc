@@ -118,6 +118,7 @@ function checkBody(
       case "resource-call":
       case "not-found":
       case "history-let":
+      case "event-stream-let":
       case "instance-let":
       case "projection-let":
         break;

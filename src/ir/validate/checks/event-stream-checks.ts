@@ -1,0 +1,94 @@
+// ---------------------------------------------------------------------------
+// Where a repository event-stream read may stand (`src/util/event-stream.ts`).
+//
+// `let e = Accounts.events(id)` binds one page of an event-sourced row's stored
+// events.  The page window (`page` / `pageSize`) is the route's, so the read
+// stands only as the whole body of a paged queryHandler — its `requires` gates
+// and the read, returned — which every live backend renders through its paged
+// route.  Anywhere else no backend has a form for it.
+//
+//   loom.event-stream-read-placement  — the read stands outside that shape.
+//   loom.event-stream-not-event-sourced — the aggregate keeps no event stream.
+// ---------------------------------------------------------------------------
+
+import { diagMessage } from "../../../diagnostics/messages.js";
+import { pagedReturn } from "../../stdlib/generics.js";
+import type { BoundedContextIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { forEachContextExpr } from "../../util/model-exprs.js";
+import { eventStreamBodyIsPure, eventStreamReadStmt } from "../../util/paged-run.js";
+import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import type { LoomDiagnostic } from "./diagnostic.js";
+
+type Read = Extract<WorkflowStmtIR, { kind: "event-stream-let" }>;
+
+export function validateEventStreamReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const misplaced = (where: string, origin: LoomDiagnostic["origin"]) =>
+    diags.push({
+      severity: "error",
+      code: "loom.event-stream-read-placement",
+      message: diagMessage("loom.event-stream-read-placement", { where }),
+      source: `${ctx.name}/${where}`,
+      origin: origin ?? ctx.origin,
+    });
+  const readsIn = (body: readonly WorkflowStmtIR[]): Read[] => {
+    const out: Read[] = [];
+    for (const top of body)
+      walkWorkflowStmtsDeep(top, (s) => {
+        if (s.kind === "event-stream-let") out.push(s);
+      });
+    return out;
+  };
+
+  for (const h of ctx.queryHandlers ?? []) {
+    const reads = readsIn(h.statements);
+    if (reads.length === 0) continue;
+    const returned =
+      !h.extern && h.returnType && pagedReturn(h.returnType) && eventStreamBodyIsPure(h)
+        ? eventStreamReadStmt(h)
+        : undefined;
+    for (const s of reads) {
+      if (s !== returned) misplaced(`queryHandler '${h.name}'`, s.origin);
+      const agg = ctx.aggregates.find((a) => a.name === s.aggName);
+      if (agg?.persistedAs === "eventLog") continue;
+      diags.push({
+        severity: "error",
+        code: "loom.event-stream-not-event-sourced",
+        message: diagMessage("loom.event-stream-not-event-sourced", {
+          handler: h.name,
+          repoName: s.repoName,
+          aggName: s.aggName,
+        }),
+        source: `${ctx.name}/${h.name}`,
+        origin: s.origin ?? ctx.origin,
+      });
+    }
+  }
+  for (const h of ctx.commandHandlers ?? []) {
+    for (const s of readsIn(h.statements)) misplaced(`commandHandler '${h.name}'`, s.origin);
+  }
+  for (const wf of ctx.workflows ?? []) {
+    for (const body of [
+      ...wf.creates.map((c) => c.statements),
+      ...wf.subscriptions.map((o) => o.statements),
+    ]) {
+      for (const s of readsIn(body)) misplaced(`workflow '${wf.name}'`, s.origin ?? wf.origin);
+    }
+  }
+  // An expression read (`return Accounts.events(id)`, a domain-service body, a
+  // guard): the stream binds only through a `let`.
+  forEachContextExpr(ctx, ({ expr, source }) => {
+    if (
+      expr.kind !== "call" ||
+      expr.callKind !== "repo-read" ||
+      expr.repoRead?.op !== "event-stream"
+    )
+      return;
+    diags.push({
+      severity: "error",
+      code: "loom.event-stream-read-placement",
+      message: diagMessage("loom.event-stream-read-placement", { where: source }),
+      source,
+      origin: expr.origin ?? ctx.origin,
+    });
+  });
+}

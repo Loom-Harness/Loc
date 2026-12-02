@@ -2,7 +2,7 @@ import {
   type StreamTenantMetadataField,
   streamTenancyFor,
 } from "../../ir/enrich/stream-tenancy.js";
-import { hasDurableEvents } from "../../ir/plan/index.js";
+import { eventStreamReadAggregates, hasDurableEvents } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
@@ -19,6 +19,7 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
+import { drizzleEventStreamMethod, eventStreamElementFn } from "./event-stream-read.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
 import {
   blobGetByIdLines,
@@ -113,6 +114,9 @@ export function buildEventSourcedRepositoryFile(
     ),
   );
   const runMethods = eventLogRunMethods(agg, ctx);
+  // `Repo.events(id)` — one page of a row's stored events, when a handler of
+  // the context reads this aggregate's stream.
+  const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
 
   const bodyStr = lines(
     `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
@@ -298,6 +302,7 @@ export function buildEventSourcedRepositoryFile(
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
+    ...(readsStream ? [...drizzleEventStreamMethod(agg.name, table), ""] : []),
     toWireMethod(agg, ctx),
     "",
     // `mask unless` response redaction — the routes call
@@ -314,6 +319,7 @@ export function buildEventSourcedRepositoryFile(
     eventToDataFn(streamEvents, ctx),
     "",
     rowToEventFn(streamEvents, ctx),
+    ...(readsStream ? ["", ...eventStreamElementFn(streamEvents, ctx)] : []),
   );
 
   // Import narrowing — mirror buildRepositoryFile / the document builder so
@@ -347,7 +353,9 @@ export function buildEventSourcedRepositoryFile(
     // Domain-side repository PORT this concrete implements (audit S7).
     repoPortImportLine(agg.name),
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    `import { and, eq } from "drizzle-orm";`,
+    readsStream
+      ? `import { and, count, eq } from "drizzle-orm";`
+      : `import { and, eq } from "drizzle-orm";`,
     tenancy && stampImportLine(agg, { update: false }),
     `import * as schema from "../schema";`,
     repoUsesUser && tsImportSlot("~/auth/user-types"),
