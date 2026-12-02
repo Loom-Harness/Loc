@@ -42,7 +42,7 @@ system Split {
   deployable api        { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable catalogApi { platform: dotnet contexts: [Prices] dataSources: [pricesState] serves: PricingApi port: 8081 }
   deployable catalogWeb { platform: node contexts: [Products] dataSources: [productsState] serves: CatalogApi port: 3000 }
-  deployable webApp     { platform: web targets: api ui: WebApp { Sales: api } port: 3001 }
+  deployable webApp     { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
 }
 `;
 
