@@ -8,7 +8,7 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 
 ## `operation` — a mutating method
 
-`[private] operation name(params) [extern] [audited] [: ReturnType] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
+`[private] operation name(params) [: ReturnType] [extern] [audited] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
 
 ```ddd
 context Orders {
@@ -1396,7 +1396,7 @@ Fifteen grammar rules mean *"a named body of statements runs here"* — `operati
 Since M-T5.21 the grammar accepts the **whole** surface at every one of those sites, through three shared fragments (`CallableLeadModifiers` / `CallableSigModifiers` / `CallableGates` in `src/language/ddd.langium`), and what is legal *where* is declared data — `CALLABLE_SITES` in `src/language/callable-sites.ts`, read by one validator. Header order is the aggregate `operation` spelling every other site is a fork of:
 
 ```
-[private] <keyword> <name>(<params>) [extern] [audited] [: <ReturnType>] [requires <expr>] [when <expr>] { … }
+[private] <keyword> <name>(<params>) [: <ReturnType>] [extern] [audited] [requires <expr>] [when <expr>] { … }
 ```
 
 | site | `private` | `extern` | `audited` | `requires` | `when` |
@@ -1415,7 +1415,7 @@ Anything outside a row is **`loom.callable-modifier-not-allowed-here`**, and the
 
 ```ddd
 domainService Pricing {
-  operation quote(base: int) audited : int { return base }
+  operation quote(base: int): int audited { return base }
 }
 ```
 

@@ -27,6 +27,7 @@
 // second argument; every save site has it in scope as `aggregate`.
 // ---------------------------------------------------------------------------
 
+import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
 import type { ContextStampIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { missingClaimMessage, requiredClaimStamps } from "../../../ir/util/principal-stamp.js";
@@ -205,6 +206,10 @@ export function renderAuditStampHelper(audited: EnrichedAggregateIR[]): string {
   );
 }
 
+/** Why a tenant-owned insert with neither a principal nor a tenant fails. */
+const TENANTLESS_WRITE_MESSAGE =
+  "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `as tenant o { … }`.";
+
 function renderAggregateStamps(agg: EnrichedAggregateIR): {
   body: string[];
   needsPrincipal: boolean;
@@ -251,15 +256,28 @@ function renderAggregateStamps(agg: EnrichedAggregateIR): {
   const instanceParam = (branch: StampBranch) =>
     stampReadsAggregate(agg, branch) ? `, ${INSTANCE}: ${agg.name}` : "";
 
+  // A tenant-owned row inserted with no principal in scope (a body that runs
+  // outside every request and tenant frame) and no tenant of its own is
+  // refused: it would persist with an empty tenant, visible to no org.
+  const tenant = scopeTenant(agg);
+  const tenantlessGuard =
+    tenant?.kind === "column"
+      ? [
+          `  if (!ctx?.currentUser && (row.${tenant.field} == null || row.${tenant.field} === "")) {`,
+          `    throw new ${T.ForbiddenError}(${JSON.stringify(TENANTLESS_WRITE_MESSAGE)});`,
+          "  }",
+        ]
+      : [];
   return {
     needsPrincipal: insertNeedsPrincipal || updateNeedsPrincipal,
-    needsForbidden: insertGuards.length > 0,
+    needsForbidden: insertGuards.length > 0 || tenantlessGuard.length > 0,
     body: [
       `// Stamp a freshly-inserted ${agg.name} row from the ambient request principal.`,
       "// A non-request save (seed / system) has no context, so the row is returned",
       "// unstamped.",
       `export function ${stampInsertFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("insert")}): T {`,
       "  const ctx = requestContext();",
+      ...tenantlessGuard,
       "  if (!ctx) return row;",
       ...(insertNeedsPrincipal ? principalBinding : []),
       ...insertGuards,

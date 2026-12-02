@@ -11,13 +11,20 @@
 // before generation by `loom.target-unsupported#reference-admission-unrealized`,
 // so it has no row here.
 //
+// A reference into another context the deployable reaches (`foreignReferences`)
+// is probed on the live backend only; a frozen one keeps the context-local
+// reach and reports the reference (`loom.tenancy-ref-unresolvable`).  The
+// second block holds those: every corpus fixture whose node deployable checks
+// a foreign reference spells the foreign probe in the writer's repository.
+//
 // It asserts wiring nothing else observes until a two-tenant boot: the
-// behaviour itself is the isolation e2e's `assertReferenceAdmission` rung.
+// behaviour itself is the isolation e2e's `assertReferenceAdmission` rung and
+// the corpus fixture `foreign-id-check`.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { admittedReferences } from "../../src/ir/plan/ref-scope.js";
+import { admittedReferences, foreignReferences } from "../../src/ir/plan/ref-scope.js";
 import { aggregateIsEventSourced } from "../../src/ir/util/resolve-datasource.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
@@ -111,6 +118,58 @@ describe("reference admission census — every admitting save probes", () => {
           expect(hits[0]![1], `${label}: ${agg}'s save does not probe its references`).toContain(
             PROBE[backend].probe,
           );
+        }
+      }, 120_000);
+    }
+  }
+});
+
+/** The corpus fixtures whose node deployable checks a foreign reference. */
+const FOREIGN_FIXTURES = ["foreign-id-check", "sibling-read-policy"] as const;
+
+async function foreignCheckingAggregates(fixture: string): Promise<string[]> {
+  const loom = await buildLoomModel(corpusSourceFor(fixture, "node"));
+  const ctxs = enrichedContexts(loom);
+  const out = new Set<string>();
+  for (const sys of loom.systems) {
+    for (const dep of sys.deployables.filter((d) => d.platform === "node")) {
+      for (const ctx of ctxs.filter((c) => dep.contextNames.includes(c.name))) {
+        for (const a of ctx.aggregates) {
+          if (a.isAbstract || aggregateIsEventSourced(a)) continue;
+          if ((a.savingShape ?? "relational") !== "relational") continue;
+          const refs = foreignReferences(a, ctx, ctxs, { sys, dep });
+          if (refs.some((r) => r.reach === "checked")) out.add(a.name);
+        }
+      }
+    }
+  }
+  return [...out];
+}
+
+describe("reference admission census — a reached foreign reference is probed on node", () => {
+  it("lists every corpus fixture whose node deployable checks a foreign reference", async () => {
+    const dir = path.resolve(__dirname, "../fixtures/corpus");
+    const found: string[] = [];
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".ddd"))) {
+      const id = f.replace(/\.ddd$/, "");
+      const text = fs.readFileSync(path.join(dir, f), "utf8");
+      if (!text.includes("__PLATFORM__") || !/\b[A-Z]\w*\.[A-Z]\w* id\b/.test(text)) continue;
+      if ((await foreignCheckingAggregates(id)).length > 0) found.push(id);
+    }
+    expect(found.sort()).toEqual([...FOREIGN_FIXTURES].sort());
+  }, 600_000);
+  for (const fixture of FOREIGN_FIXTURES) {
+    for (const persistence of [undefined, "mikroorm"]) {
+      const label = persistence ? `node/${persistence}` : "node";
+      it(`${fixture} × ${label}: each checking repository spells the foreign probe`, async () => {
+        const aggs = await foreignCheckingAggregates(fixture);
+        expectReach(`${fixture} checking aggregates`, aggs.length, 1);
+        const files = await generateSystemFiles(corpusSourceFor(fixture, "node", persistence));
+        for (const agg of aggs) {
+          const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
+          expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
+          expect(hits[0]![1], `${label}: ${agg}'s save does not probe`).toContain("admitForeign0");
+          expect(hits[0]![1]).toContain(PROBE.node.probe);
         }
       }, 120_000);
     }

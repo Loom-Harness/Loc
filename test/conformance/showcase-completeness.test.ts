@@ -81,6 +81,10 @@ const ALLOWLIST = new Set<string>([
   "SendStmt",
   "SendTarget",
   "StepStmt",
+  // `as tenant o { … }` lives only in a tenant-less body under `tenancy by`,
+  // which showcase.ddd does not declare (see the tenancy entry below); the
+  // corpus fixture tenant-scope.ddd and its wire golden exercise it on node.
+  "AsTenantStmt",
   // No stdlib macro declares an `int` parameter, and macros cannot be defined
   // in `.ddd` source — so this macro-argument kind is unreachable from ANY
   // `.ddd` fixture.  Unreachable by construction, not a coverage gap.

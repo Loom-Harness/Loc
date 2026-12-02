@@ -466,6 +466,12 @@ export const messages = {
     op: unknown;
   }) =>
     `workflow '${p.name}': in an 'if' branch, '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
+  "loom.workflow-foreach-unknown-binding#workflow-in-as-tenant-references": (p: {
+    name: unknown;
+    target: unknown;
+    op: unknown;
+  }) =>
+    `workflow '${p.name}': in an 'as tenant' block, '${p.target}.${p.op}(...)' references unknown binding '${p.target}'.`,
   "loom.workflow-foreach-unknown-binding#workflow-in-match-references": (p: {
     name: unknown;
     var: unknown;
@@ -554,8 +560,6 @@ export const messages = {
     `workflow '${p.name}': statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
   "loom.workflow-implicit-transaction": (p: { name: unknown; why: unknown }) =>
     `workflow '${p.name}': ${p.why}, so its body has to roll back as a whole.  Declare it 'transactional': that keyword is the only way a workflow gets a transaction.`,
-  "loom.workflow-partial-commit": (p: { name: unknown; points: unknown }) =>
-    `workflow '${p.name}' is not 'transactional', so ${p.points} commits as it goes: a later failure keeps what was saved before it.  Make each step safe to run again, or declare the workflow 'transactional' to roll back as a whole.`,
   "loom.workflow-load-array-unsupported#handler": (p: { repoName: unknown }) =>
     `'${p.repoName}.all()' in a handler body reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
   // ----------------------------------------------------------------------

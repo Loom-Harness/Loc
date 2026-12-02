@@ -1726,6 +1726,7 @@ function lowerEvent(e: EventDecl): EventIR {
   return {
     name: e.name,
     fields: e.fields.map((f) => lowerField(f)),
+    ...(e.crossTenant ? { crossTenant: true as const } : {}),
     origin: originFor(e),
   };
 }

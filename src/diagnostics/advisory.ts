@@ -41,11 +41,9 @@ export const ADVISORY_CODES: ReadonlySet<string> = new Set([
   // satisfy it (`src/ir/validate/checks/loop-gate-implication-checks.ts`).
   "loom.loop-gate-not-implied",
   // A call that causes an outside effect inside a database transaction or a
-  // query handler, and a non-transactional workflow that can commit part of
-  // its work (`src/ir/validate/checks/transaction-hint-checks.ts`).
+  // query handler (`src/ir/validate/checks/transaction-hint-checks.ts`).
   "loom.effect-in-query",
   "loom.effect-in-transaction",
-  "loom.workflow-partial-commit",
   // A stored optional value object with no required field: absent and
   // present-with-every-field-unset are the same all-NULL row
   // (`src/ir/validate/checks/valueobject-no-required-field-checks.ts`).

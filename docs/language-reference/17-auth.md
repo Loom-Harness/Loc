@@ -645,7 +645,6 @@ Ecto.Query.where(query, [record], (record.tenant_id == ^(current_user && current
 | Read scopes that reach each other through `exists` | `loom.policy-row-cycle` |
 | A share not going through a share record, or a `crossTenant` rule not tied to the caller's tenancy data | `loom.policy-cross-tenant-unanchored` |
 | A write share whose record's `create` does not require write access to the shared row | `loom.share-create-ungated` |
-| `write X requires` (parsed; no backend applies it yet) | `loom.policy-form-pending` |
 | A row-rule verb other than `read` / `write` | `loom.policy-unknown-rule` |
 
 Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--block--levels-row-rules-and-deny).
@@ -920,6 +919,52 @@ aggregate Organization { implements tenantRegistry }   // the registry tree (par
 Every persisted aggregate under a `tenancy by` system must take a stance (`loom.tenancy-stance-unmarked`; a subtype inherits its abstract base's stance). The other gates: `loom.tenancy-duplicate`, `loom.tenancy-conflicting-stance`, `loom.tenancy-inherited-stance-conflict`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.cross-tenant-without-tenancy` (warning), `loom.tenant-registry-without-tenancy`, `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-not-target`, `loom.tenancy-registry-marked`, and `loom.unique-missing-tenant-scope` (a `unique` on a tenant-owned aggregate that omits the discriminator is a *global* unique — usually a bug). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
 
 Declaration syntax also appears in [Systems & deployables](02-systems-and-topology.md#tenancy-by-userclaim-of-registry); the full design — registry bootstrap, per-backend filters, the registry tree — is [`../tenancy.md`](../tenancy.md).
+
+### `write` — who may write an aggregate
+
+`write <Aggregate> requires <expr>` beside the read gate decides who may write the aggregate at all: it is the leading gate of every create, operation and destroy of it, the derived `update` included (403). Like the read gate it reads only `currentUser` and constants. Under `enforcement: denyByDefault` a write gate is the mutation's gate like any `requires`. A delete is a write: a destroy is admitted by its own `requires` or the write gate, never by the read gate, and row scope still decides which rows it reaches.
+
+```ddd
+policy {
+  read Product requires true
+  write Product requires currentUser.role != "intern"
+}
+```
+
+| Situation | Diagnostic |
+| --- | --- |
+| A second `write X requires` for the same aggregate | `loom.policy-duplicate-target` |
+| The gate names no aggregate of the context | `loom.policy-unknown-aggregate` |
+| The gate reads anything but `currentUser` and constants | `loom.policy-read-gate-not-current-user` |
+
+### Tenant-less bodies
+
+An event is a tenant event: it carries the tenant of the row it is raised on, else the raiser's. `event X crossTenant { … }` declares one that carries no tenant. A reaction to a timer tick or to a `crossTenant` event is a **tenant-less body**: it runs as the system principal with no tenant, so it does tenant work — create a tenant-owned row, raise a tenant event, send — only inside a tenant scope block. Inside `as tenant o { … }` the body runs as the system principal of row `o`'s tenant: a registry row is its own tenant, a tenant-owned row (read under `ignoring tenantOwned`) carries its `tenantId`. What the block creates or changes is saved at its end, inside that tenant.
+
+```ddd
+event NightTick crossTenant { run: NightRun id  at: datetime }
+workflow nightly {
+  run: NightRun id
+  create(t: NightTick) by t.run {
+    let owing = Invoices.all(Owing) ignoring tenantOwned
+    for o in owing {
+      as tenant o { let reminder = Reminder.create(invoice: o.id) }
+    }
+  }
+}
+```
+
+A `crossTenant` event is raised only by its timer, an operation of a `crossTenant` aggregate, or a reaction to another `crossTenant` event; no ui listens to one.
+
+| Situation | Diagnostic |
+| --- | --- |
+| A tenant-less body creates a tenant-owned row, raises a tenant event or sends outside `as tenant` (`#create` / `#emit` / `#send`), or — reacting to a `crossTenant` event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
+| `as tenant` in a body that has a tenant | `loom.tenant-scope-outside-tenantless` |
+| `as tenant o` where `o` is neither a registry row nor a tenant-owned row | `loom.tenant-scope-row` |
+| `as tenant` with no `tenancy by` | `loom.tenant-scope-without-tenancy` |
+| A `crossTenant` event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
+| A ui listening to a `crossTenant` event | `loom.cross-tenant-event-ui` |
+| `as tenant` on a frozen backend | `loom.target-frozen-unsupported` |
 
 ## `sensitive(...)` — field tagging
 

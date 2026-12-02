@@ -10,6 +10,12 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.shareable-not-tenant-owned": "17-auth.md#sharing--shareable",
   "loom.share-host-bypass": "17-auth.md#sharing--shareable",
   "loom.share-create-ungated": "17-auth.md#sharing--shareable",
+  "loom.tenantless-tenant-work": "17-auth.md#tenant-less-bodies",
+  "loom.tenant-scope-outside-tenantless": "17-auth.md#tenant-less-bodies",
+  "loom.tenant-scope-row": "17-auth.md#tenant-less-bodies",
+  "loom.tenant-scope-without-tenancy": "17-auth.md#tenant-less-bodies",
+  "loom.cross-tenant-event-raised": "17-auth.md#tenant-less-bodies",
+  "loom.cross-tenant-event-ui": "17-auth.md#tenant-less-bodies",
   "loom.tenant-registry-not-constructible":
     "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-registry-remote-unsupported":

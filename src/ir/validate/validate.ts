@@ -146,6 +146,7 @@ import {
 } from "./checks/table-name-checks.js";
 import { validateTargetCapabilities } from "./checks/target-capability-checks.js";
 import { validateTenancy } from "./checks/tenancy-checks.js";
+import { validateTenantScopes } from "./checks/tenant-scope-checks.js";
 import {
   validateAggregateTestBodies,
   validateContextIntegrationTests,
@@ -344,6 +345,9 @@ export function validateLoomModel(
     // Reactors run as the tenant-scoped system principal (ruling D1): a timer
     // tick has no tenant, so its tenant-owned reads must opt out explicitly.
     validateTimerTenantReads(sys, diags);
+    // Tenant-less bodies do tenant work only inside `as tenant o { … }`, and
+    // `crossTenant` events stay in platform places.
+    validateTenantScopes(sys, diags);
     // Advisory index-suggestion lint (uniqueness-and-indexes.md §11,
     // D-INDEX-SUGGEST) — WARNING-severity `loom.index-suggestion` for a
     // query-filtered column with no covering index.  Never auto-derives; rides
@@ -367,9 +371,7 @@ export function validateLoomModel(
       for (const ctx of mod.contexts) validateLoopGateImplication(ctx, diags);
     }
     // Advisories `loom.effect-in-transaction` / `loom.effect-in-query` (an
-    // outside effect inside a database transaction or a query handler) and
-    // `loom.workflow-partial-commit` (a non-transactional workflow that can
-    // commit part of its work).
+    // outside effect inside a database transaction or a query handler).
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateTransactionHints(ctx, diags);
     }

@@ -130,6 +130,9 @@ function unreadWorkflowLets(
           saved(s.savesInThen);
           saved(s.savesInElse);
           break;
+        case "as-tenant":
+          saved(s.savesInScope);
+          break;
         case "variant-match":
           for (const arm of s.arms) saved(arm.savesInArm);
           saved(s.savesInElse);

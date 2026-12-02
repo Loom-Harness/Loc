@@ -329,6 +329,20 @@ export type WorkflowStmtIR = (
       fields: { name: string; value: ExprIR }[];
     } & ResultBound)
   | {
+      // `as tenant <row> { … }` — the tenant scope block of a tenant-less body:
+      // the body runs as the system principal of `row`'s tenant.  `row` is a
+      // registry row or a tenant-owned row the body read under `ignoring
+      // tenantOwned`; `rowAggregate` names its aggregate.
+      kind: "as-tenant";
+      row: ExprIR;
+      rowAggregate: string;
+      body: WorkflowStmtIR[];
+      /** What the body creates or mutates, saved at the block's end, inside
+       *  the tenant's frame — like a branch's saves, never hoisted to the
+       *  body's exit. */
+      savesInScope: { name: string; aggName: string; repoName: string }[];
+    }
+  | {
       // `step <name> { … }` — a named group of sends that commits as one
       // transaction (`workflowSteps`, `src/ir/plan/workflow-steps.ts`).
       // `compensation` is the step's `undo { … }` body, `final` (never

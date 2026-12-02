@@ -9,8 +9,16 @@
 // does not resolve raises an error carrying Postgres' `foreign_key_violation`
 // SQLSTATE, so every arm that already answers a dangling reference answers it
 // the same way: a foreign tenant's row is indistinguishable from a missing one.
+//
+// A reference into another context the deployable reaches on the same storage
+// (`foreignReferences`) is probed the same way, as the producer's by-id read
+// as the caller: its read gate first, then a lookup under its read scope.
 
-import { admittedReferences, type ScopedReference } from "../../ir/plan/ref-scope.js";
+import {
+  admittedReferences,
+  type ForeignReference,
+  type ScopedReference,
+} from "../../ir/plan/ref-scope.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -21,31 +29,59 @@ import { wireFixedDetail } from "../../ir/util/wire-policy.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
-import { drizzleScopeFnName, repoTableName } from "./repository-find-predicate.js";
+import { renderTsExpr } from "./render-expr.js";
+import {
+  drizzleScopeCall,
+  drizzleScopeFnName,
+  repoTableName,
+} from "./repository-find-predicate.js";
+
+/** A reference into another context the save checks, with the producer's
+ *  context (its tables and read scope). */
+export interface ForeignProbe {
+  ref: ForeignReference;
+  target: EnrichedAggregateIR;
+  producer: EnrichedBoundedContextIR;
+}
 
 /** The name of the module-level helper a repository with admitted references
  *  declares. */
 const REFUSE = "referenceNotAdmitted";
 
 /** True when `agg`'s save probes at least one reference. */
-export function hasAdmittedReferences(agg: AggregateIR, ctx: BoundedContextIR): boolean {
-  return admittedReferences(agg, ctx.aggregates).length > 0;
+export function hasAdmittedReferences(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  foreign: readonly ForeignProbe[] = [],
+): boolean {
+  return admittedReferences(agg, ctx.aggregates).length > 0 || foreign.length > 0;
 }
 
 /** The aggregates the save's admission probes read, once each. */
-export function admittedTargets(agg: AggregateIR, ctx: BoundedContextIR): AggregateIR[] {
+export function admittedTargets(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  foreign: readonly ForeignProbe[] = [],
+): AggregateIR[] {
   const names = new Set(admittedReferences(agg, ctx.aggregates).map((r) => r.target));
-  return ctx.aggregates.filter((a) => names.has(a.name));
+  const own = ctx.aggregates.filter((a) => names.has(a.name));
+  const others = [...new Map(foreign.map((f) => [f.target.name, f.target])).values()];
+  return [...own, ...others];
 }
 
 /** The module-level helper: the refusal a probe miss throws.  Empty when the
  *  aggregate admits no reference, so its repository is unchanged. */
-export function refAdmissionHelper(agg: AggregateIR, ctx: BoundedContextIR): string[] {
-  if (!hasAdmittedReferences(agg, ctx)) return [];
+export function refAdmissionHelper(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  foreign: readonly ForeignProbe[] = [],
+): string[] {
+  if (!hasAdmittedReferences(agg, ctx, foreign)) return [];
   return [
-    "/** A reference outside the row's tenant.  It carries the foreign-key",
-    " *  violation SQLSTATE, so it is answered exactly as a reference to a row",
-    " *  that does not exist. */",
+    "/** A reference to a row the write may not name: outside the row's tenant,",
+    " *  or one the caller could not read.  It carries the foreign-key violation",
+    " *  SQLSTATE, so it is answered exactly as a reference to a row that does",
+    " *  not exist. */",
     `function ${REFUSE}(): Error {`,
     `  return Object.assign(new Error(${JSON.stringify(wireFixedDetail("dangling-reference"))}), { code: ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)} });`,
     "}",
@@ -58,6 +94,7 @@ export function refAdmissionHelper(agg: AggregateIR, ctx: BoundedContextIR): str
 export function refAdmissionLines(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
+  foreign: readonly ForeignProbe[] = [],
 ): string[] {
   const refs = admittedReferences(agg, ctx.aggregates);
   const out: string[] = [];
@@ -73,12 +110,36 @@ export function refAdmissionLines(
       `      }`,
     );
   });
+  foreign.forEach(({ ref, target, producer }, i) => {
+    const table = `schema.${repoTableName(target, producer)}`;
+    const values = `admitForeign${i}`;
+    const scope = drizzleScopeCall(target, producer);
+    const where = scope
+      ? `and(inArray(${table}.id, ${values}), ${scope})`
+      : `inArray(${table}.id, ${values})`;
+    out.push(
+      `      const ${values} = ${valuesExpr(ref)};`,
+      `      if (${values}.length > 0) {`,
+      ...foreignGateLines(ref, "        "),
+      `        const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
+      `        if (new Set(found.map((row) => row.id as string)).size !== new Set(${values}).size) throw ${REFUSE}();`,
+      `      }`,
+    );
+  });
   return out;
+}
+
+/** The producer's read gate on a foreign reference, as the caller: a refused
+ *  caller names no row of it. */
+function foreignGateLines(ref: ForeignReference, pad: string): string[] {
+  if (!ref.gate) return [];
+  const gate = renderTsExpr(ref.gate, { thisName: "this", principalExpr: "requireCurrentUser()" });
+  return [`${pad}if (!(${gate})) throw ${REFUSE}();`];
 }
 
 /** The reference values the row holds, as a `string[]` with absent ones
  *  dropped. */
-function valuesExpr(r: ScopedReference): string {
+function valuesExpr(r: Omit<ScopedReference, "scope">): string {
   const member = (n: string): string => escapeTargetFieldMember("ts", n);
   if (r.via.length === 0) {
     return r.collection
@@ -100,7 +161,11 @@ function valuesExpr(r: ScopedReference): string {
 /** The MikroORM twin of {@link refAdmissionLines}, at the head of the save
  *  transaction (4-space indent, the forked `em` in scope).  `em.count` keeps the
  *  target Row's schema filters on, which carry its read scope. */
-export function mikroRefAdmissionLines(agg: AggregateIR, ctx: BoundedContextIR): string[] {
+export function mikroRefAdmissionLines(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  foreign: readonly ForeignProbe[] = [],
+): string[] {
   const out: string[] = [];
   admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
     const values = `admit${i}`;
@@ -108,6 +173,17 @@ export function mikroRefAdmissionLines(agg: AggregateIR, ctx: BoundedContextIR):
       `    const ${values} = ${valuesExpr(r)};`,
       `    if (${values}.length > 0) {`,
       `      const found = await em.count(${rowClassOf(r.target)}, { id: { $in: [...new Set(${values})] } });`,
+      `      if (found !== new Set(${values}).size) throw ${REFUSE}();`,
+      `    }`,
+    );
+  });
+  foreign.forEach(({ ref }, i) => {
+    const values = `admitForeign${i}`;
+    out.push(
+      `    const ${values} = ${valuesExpr(ref)};`,
+      `    if (${values}.length > 0) {`,
+      ...foreignGateLines(ref, "      "),
+      `      const found = await em.count(${rowClassOf(ref.target)}, { id: { $in: [...new Set(${values})] } });`,
       `      if (found !== new Set(${values}).size) throw ${REFUSE}();`,
       `    }`,
     );

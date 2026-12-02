@@ -185,7 +185,7 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 | Unit | Transaction | A failure leaves |
 | --- | --- | --- |
 | Command handler | One; joins an open one | Nothing |
-| Workflow body, plain | Its own state and outbox rows, written once at the end | Nothing of its own; committed steps and lone sends stay |
+| Workflow body, plain | Its own state, aggregate changes and outbox rows, written once at the end | Nothing of its own; committed steps and lone sends stay |
 | `send Cmd`, target in the same database | Joins the open transaction, else its own commit; returns the handler's result now | Nothing of its own |
 | `send Cmd`, other database or deployable | An outbox row; runs exactly once later; in a workflow that has a run, the run waits for `Done / Rejected e / Exhausted x`. Inside `create` such a send is queued with a warning and its result cannot be bound | The outcome must be matched |
 | `step name { … }` | One transaction; every send joins | Nothing of the block |
@@ -213,7 +213,7 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 | Stateful workflow: fields, an instance row per key, `by` on every event entry. | today, changing |
 | Test statements: `settle`, `expect(settle).toPark(W.step)`, `crash after step s`, `fail step s with E {…}`, `fail send X`. | coming |
 
-Durable compensation, the delivery core and the unit of work run on node before `version 1`.
+Durable compensation and the delivery core run on node before `version 1`.
 
 ## 5. Events, channels and time
 
@@ -294,7 +294,7 @@ There is no lock construct and no automatic retry inside a request. An aggregate
 | Row version | Opt-in through `with optimisticallyConcurrent`: a write checks the version it read, a client `If-Match` is honoured, and a mismatch answers `ConcurrencyConflict` (409). An aggregate without it is last-write-wins, with no diagnostic. | today, changing |
 | Lost race with no `If-Match` | Answers 409; the client decides. | today |
 | Save-time preconditions | `precondition onUpdate persisted.status == Draft else AlreadySubmitted` makes a transition hold under concurrent edits. | today |
-| Unit of work | A command handler is one transaction and reads inside it. A non-`transactional` workflow writes its own state row and outbox rows once, at its end. | coming |
+| Unit of work | A command handler is one transaction and reads inside it. A non-`transactional` workflow writes its own state row, its aggregate changes and its outbox rows once, at its end, in one short transaction. | today |
 | `transactional[(level)]` on a body | Holds the transaction from the first read. `transactional(serializable)` is the documented answer for check-then-act across rows. A refused serializable commit is not retried (503). | coming |
 | Multi-aggregate atomic change | A `transactional` workflow whose sends all target the same database commits them together. | coming |
 | `unique (…)` | The only declarative cross-row guarantee. | today |
@@ -346,11 +346,11 @@ policy {
 | Construct | Rule | When |
 | --- | --- | --- |
 | `permissions { }` with `implies`, `requires` gates, `policy { }` read ladders, named policy functions | Policy functions are inlined into SQL; must be queryable and non-recursive. | today |
-| `policy { read X requires … }`, `policy { write X requires … }` | A gate on every read, or every write, of an aggregate, built-ins included. | today, changing |
-| Row rules `allow own`, `allow … when` | `when` reads the caller only and runs before the query. A caller matching no `when` reads nothing. | today, changing |
-| `allow local on X as x when … where …` | Narrows a role to some rows inside the tenant. A plain row rule only narrows: reaching other tenants takes a share or the word `crossTenant`. | coming |
-| Share rules `allow [write] on X as x where exists S as s where …` | Written with no level and no marker. The rule is legal only when the compiler proves from it that `s` is a share record: it belongs to the shared row's own org (`s.tenantId == x.tenantId`), it is addressed to the caller, and only its own org can write it. Anything else is an error. When a rule grants write through a share record, the record's `create` carries a `requires` proving its creator may write the shared row. | coming |
-| `allow crossTenant [read\|write] on X as x where …` | Must be anchored on something the application stores; an identity-provider claim alone can never grant cross-tenant reach. | coming |
+| `policy { read X requires … }`, `policy { write X requires … }` | A gate on every read, or every write, of an aggregate, built-ins included. A delete is a write: a destroy is admitted by its own `requires` or the write gate, never by the read gate; under `denyByDefault` it needs one. Row scope still decides which rows a write reaches. | today |
+| Row rules `allow own`, `allow … when` | `when` reads the caller only and runs before the query. A caller matching no `when` reads nothing. | today |
+| `allow local on X as x when … where …` | Narrows a role to some rows inside the tenant. A plain row rule only narrows: reaching other tenants takes a share or the word `crossTenant`. | today |
+| Share rules `allow [write] on X as x where exists S as s where …` | Written with no level and no marker. The rule is legal only when the compiler proves from it that `s` is a share record: it belongs to the shared row's own org (`s.tenantId == x.tenantId`), it is addressed to the caller, and only its own org can write it. Anything else is an error. When a rule grants write through a share record, the record's `create` carries a `requires` proving its creator may write the shared row. | today |
+| `allow crossTenant [read\|write] on X as x where …` | Must be anchored on something the application stores; an identity-provider claim alone can never grant cross-tenant reach. | today |
 | Absent claim | Unknown in every authorization predicate; a grant admits only on true. | coming |
 | `shareable` | Row sharing to an org, a subtree or a user, in any tenant; no re-sharing; masks still apply. A share always shows the row, even to a role limited to its own rows; a write share allows the edit; deny still wins. | today |
 | `mask unless <caller predicate>` | Redacts a field to `null`. | today |
@@ -428,7 +428,7 @@ ui Web with scaffold(api: SalesApi) {
 
 ## 10. Integration: hand-written code, ports, resources
 
-Anything Loom does not model is reached through a typed seam, and the generated wrapper keeps the guarantees around it. `extern` has one place in every signature: after the whole signature, right before the body or `from`. Today's prefix spelling (`extern commandHandler …`) stops parsing.
+Anything Loom does not model is reached through a typed seam, and the generated wrapper keeps the guarantees around it. `extern` has one place in every signature: after the whole signature (parameters, then return type), together with `audited`, before the gates and the body or `from` — `operation pay(x: int): Receipt extern audited requires canPay { … }`.
 
 ```text
 context Billing {
@@ -453,7 +453,7 @@ deployable api { … adapters: [StripeGateway] }
 | One context object passed in | Own repositories, typed `emit`, `queries` to any context in the deployable, `user`, `tenant`, `log`, `idempotencyKey`, declared ports. Not reachable: a raw connection, other contexts' repositories, sending commands. | coming |
 | `port` + `adapter` + deployable `adapters:` | Each operation is `read` or `effect`; results are `T or E` and must be matched; one adapter per port per deployable; a Loom-written fake makes the deployable test-only. | coming |
 | `resource` kinds: objectStore, queue, api, email | A call sends and receives JSON, as its signature says. The call path is appended to the base path. An empty environment variable counts as unset. A read is absent only when the thing is not there; any other failure answers 502. The untyped `restApi` verbs stay; an `api` call answers opaque `json`. | today |
-| Inbound webhooks | An ordinary route with `raw body` and `header` bindings on a handler that `requires true`. Under tenancy the handler has no tenant: it looks the tenant up from the payload and writes inside `as tenant o { … }`. A hand-written handler (`commandHandler OnStripe(cmd: StripeEvent) extern`) verifies the signature and emits one `crossTenant` event, which is the only thing it may do; a Loom `on(e: …)` reaction picks the tenant and does the work inside `as tenant o { … }`. | coming |
+| Inbound webhooks | A signed webhook always goes through a hand-written handler (`commandHandler OnStripe(cmd: StripeEvent) extern`) that verifies the signature and emits one `crossTenant` event, which is the only thing it may do; a Loom `on(e: …)` reaction picks the tenant and does the work inside `as tenant o { … }`. A Loom-written handler that `requires true` behind an anonymous route, with `raw body` and `header` bindings, looking the tenant up from the payload and writing inside `as tenant o { … }`, is only for a route that needs no signature. | coming |
 | Outbound webhooks, foreign message formats | A hand-written adapter behind a port. | coming |
 | `File` + objectStore, `FileUpload` | A file is readable only through the row that holds it. | today, changing |
 | Regeneration over edits: `generate --merge`, `--check`, `.loomignore`, `eject`, `scaffold --print` | Git is the record of what was generated; no ledger. Loom never edits a user's file. Packages a user adds go in the real manifest and native sidecars; a `renovate.json` is scaffolded once. | coming |

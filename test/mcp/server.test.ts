@@ -51,6 +51,7 @@ describe("ddd-mcp server", () => {
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([
       "loom_apply_patch",
+      "loom_briefs",
       "loom_diff",
       "loom_find_symbol",
       "loom_generate",

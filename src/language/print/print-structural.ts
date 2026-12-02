@@ -859,7 +859,8 @@ function printEntityPart(node: EntityPart): string {
 }
 
 function printEventDecl(node: EventDecl): string {
-  return commaBlock(`event ${node.name}`, () => node.fields.map(printProperty));
+  const across = node.crossTenant ? " crossTenant" : "";
+  return commaBlock(`event ${node.name}${across}`, () => node.fields.map(printProperty));
 }
 
 /** Payload family (`command`/`query`/`response`/`error` <Name> { … }) —
@@ -946,7 +947,7 @@ function printDomainServiceOperation(
   const params = node.params.map(printParameter).join(", ");
   const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
   return block(
-    `${callableLead(node)}operation ${node.name}(${params})${callableSig(node)}${ret}${callableGates(node)}`,
+    `${callableLead(node)}operation ${node.name}(${params})${ret}${callableSig(node)}${callableGates(node)}`,
     () => node.stmts.map(printStmt),
   );
 }
@@ -1013,7 +1014,7 @@ function printWorkflowCreateDecl(node: import("../generated/ast.js").WorkflowCre
   // Authorization gate (authorization.md §11.3) — after `by`, before the body;
   // the modifier slots bracket it exactly as the grammar orders them.
   return block(
-    `${callableLead(node)}create${name}(${params})${callableSig(node)}${ret}${by}${callableGates(node)}`,
+    `${callableLead(node)}create${name}(${params})${ret}${callableSig(node)}${by}${callableGates(node)}`,
     () => node.body.map(printStmt),
   );
 }
@@ -1122,8 +1123,9 @@ function printUnique(node: import("../generated/ast.js").Unique): string {
 //
 // Every callable site parses the SAME three grammar fragments
 // (`CallableLeadModifiers` / `CallableSigModifiers` / `CallableGates`), so
-// every printer re-emits the same header slots, in the same order.  These
-// three helpers are that order, stated once.
+// every printer re-emits the same header slots, in the same order: the
+// modifiers after the return type, then the gates.  These three helpers are
+// that order, stated once.
 //
 // This matters beyond tidiness: a printer that DROPPED one of the new slots
 // would turn source the legality table refuses into source it accepts —
@@ -1150,7 +1152,7 @@ function callableGates(node: {
 
 function printFunctionDecl(node: FunctionDecl): string {
   const params = node.params.map(printParameter).join(", ");
-  const head = `${callableLead(node)}function ${node.name}(${params})${callableSig(node)}: ${printTypeRef(node.returnType)}${callableGates(node)}`;
+  const head = `${callableLead(node)}function ${node.name}(${params}): ${printTypeRef(node.returnType)}${callableSig(node)}${callableGates(node)}`;
   // Block form (domain-services.md rev. 4) prints as `head { stmts }`; the
   // expression form keeps the `= expr` single-line shape.
   if (node.body === undefined) {
@@ -1168,35 +1170,32 @@ function printOperation(node: Operation): string {
   // callable helpers above, which state that order once.
   const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
   return block(
-    `${callableLead(node)}operation ${node.name}(${params})${callableSig(node)}${ret}${callableGates(node)}`,
+    `${callableLead(node)}operation ${node.name}(${params})${ret}${callableSig(node)}${callableGates(node)}`,
     () => node.body.map(printStmt),
   );
 }
 
-// `[extern] commandHandler name(params)[: T] { … } | ;` application-layer
+// `commandHandler name(params)[: T] [extern] { … } | ;` application-layer
 // context member (unfoldable-api-derivation.md, Layer 3).  Return type is
 // optional.  An `extern` handler is bodyless (`;`) or carries a gates-only body
 // — the impl is a scaffold-once user file the generated dispatch calls.
 function printCommandHandler(node: import("../generated/ast.js").CommandHandler): string {
   const params = node.params.map(printParameter).join(", ");
   const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
-  // The legacy PREFIX `extern` spelling is the one these two print (both
-  // positions parse since M-T5.21; Phase 3 collapses them), so the shared sig
-  // helper is handed the node with `extern` already consumed.
-  const sig = callableSig({ audited: node.audited });
-  const head = `${callableLead(node)}${node.extern ? "extern " : ""}commandHandler ${node.name}(${params})${sig}${ret}${callableGates(node)}`;
+  const sig = callableSig(node);
+  const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${sig}${callableGates(node)}`;
   return node.extern && node.body.length === 0
     ? `${head};`
     : block(head, () => node.body.map(printStmt));
 }
 
-// `[extern] queryHandler name(params): T { … } | ;` application-layer context
+// `queryHandler name(params): T [extern] { … } | ;` application-layer context
 // member (unfoldable-api-derivation.md, Layer 3).  Return type is required.  An
 // `extern` handler is bodyless (`;`) or carries a gates-only body.
 function printQueryHandler(node: import("../generated/ast.js").QueryHandler): string {
   const params = node.params.map(printParameter).join(", ");
-  const sig = callableSig({ audited: node.audited });
-  const head = `${callableLead(node)}${node.extern ? "extern " : ""}queryHandler ${node.name}(${params})${sig}: ${printTypeRef(node.returnType)}${callableGates(node)}`;
+  const sig = callableSig(node);
+  const head = `${callableLead(node)}queryHandler ${node.name}(${params}): ${printTypeRef(node.returnType)}${sig}${callableGates(node)}`;
   return node.extern && node.body.length === 0
     ? `${head};`
     : block(head, () => node.body.map(printStmt));

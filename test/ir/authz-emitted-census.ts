@@ -198,7 +198,12 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
       })),
       ...(ctx.retrievals ?? [])
         .filter((r) => (r.targetType as { name?: string }).name === agg.name)
-        .map((r) => ({ name: r.name, bypass: NO_BYPASS, own: ownPredicate(r.where) })),
+        .map((r) => ({
+          name: r.name,
+          // A retrieval carries its read's `ignoring` stance (`Bypassing`).
+          bypass: { bypassAll: r.bypassAll === true, bypassCaps: r.bypassCaps ?? [] },
+          own: ownPredicate(r.where),
+        })),
     ];
     // A projection in any context reads `agg` when its source's HOME is `ctx`.
     const projections: ReadFact[] = contexts

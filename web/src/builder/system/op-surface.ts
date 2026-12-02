@@ -34,7 +34,7 @@ import { IDENTIFIER } from "./rename";
 //
 // The grammar order of the header is fixed:
 //
-//   [private] operation name(params) [extern] [audited] [: T] [requires e] [when e] { … }
+//   [private] operation name(params) [: T] [extern] [audited] [requires e] [when e] { … }
 //
 // so adding a clause is an insertion at the END of the last preceding element
 // (never "somewhere after the parens"), and removing one deletes from that same
@@ -273,17 +273,22 @@ export function freshOpParamName(ast: Model, agg: string, op: string): string {
 /** End offset of the last header element BEFORE `stop`, in grammar order —
  *  the anchor an inserted clause appends to, and the start of the span a
  *  removed clause deletes (so the separating space goes with it). */
-function anchorBefore(op: Operation, stop: "returnType" | "requires" | "when"): number | null {
+function anchorBefore(
+  op: Operation,
+  stop: "returnType" | "extern" | "audited" | "requires" | "when",
+): number | null {
   const tokens = ownTokens(op);
   const close = lastToken(tokens, ")");
   if (!close) return null;
   let at = close.end;
-  const extern = op.extern ? firstToken(tokens, "extern") : undefined;
-  if (extern) at = extern.end;
-  const audited = op.audited ? firstToken(tokens, "audited") : undefined;
-  if (audited) at = audited.end;
   if (stop === "returnType") return at;
   if (op.returnType?.$cstNode) at = op.returnType.$cstNode.end;
+  if (stop === "extern") return at;
+  const extern = op.extern ? firstToken(tokens, "extern") : undefined;
+  if (extern) at = extern.end;
+  if (stop === "audited") return at;
+  const audited = op.audited ? firstToken(tokens, "audited") : undefined;
+  if (audited) at = audited.end;
   if (stop === "requires") return at;
   if (op.gate?.$cstNode) at = op.gate.$cstNode.end;
   return at;
@@ -349,7 +354,8 @@ export function setOpGate(
 export type OpModifier = "private" | "extern" | "audited";
 
 /** Toggle one keyword modifier in its grammar position — `private` before
- *  `operation`, `extern` then `audited` after the parameter list. */
+ *  `operation`, `extern` then `audited` after the whole signature (parameter
+ *  list, then return type). */
 export function setOpModifier(
   source: string,
   agg: string,
@@ -378,22 +384,14 @@ export function setOpModifier(
     return ifParses(applyEdits(source, [{ offset: tok.offset, end: keyword.offset, newText: "" }]));
   }
 
-  const close = lastToken(tokens, ")");
-  if (!close) return null;
+  // Both modifiers follow the return type, `extern` first.
+  const at = anchorBefore(node, modifier);
+  if (at === null) return null;
   if (!on) {
     const tok = firstToken(tokens, modifier);
     if (!tok) return null;
     // Delete from the end of the preceding element so the space goes too.
-    const prevEnd =
-      modifier === "audited" && node.extern ? (firstToken(tokens, "extern")?.end ?? close.end) : close.end;
-    return ifParses(applyEdits(source, [{ offset: prevEnd, end: tok.end, newText: "" }]));
+    return ifParses(applyEdits(source, [{ offset: at, end: tok.end, newText: "" }]));
   }
-  // `extern` goes right after the parens; `audited` after `extern` when present.
-  const at =
-    modifier === "extern"
-      ? close.end
-      : node.extern
-        ? (firstToken(tokens, "extern")?.end ?? close.end)
-        : close.end;
   return ifParses(applyEdits(source, [{ offset: at, end: at, newText: ` ${modifier}` }]));
 }

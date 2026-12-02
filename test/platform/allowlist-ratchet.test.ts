@@ -107,7 +107,10 @@ const REGISTERED: Ratchet[] = [
     // `send` / `step` is refused on every backend until its workflow emitter
     // renders the step (#6231, open), and showcase.ddd must generate on all
     // five; the language half is covered by test/ir/workflow-send.test.ts.
-    max: 24,
+    // 24 -> 25: +AsTenantStmt — `as tenant o { … }` lives only in a
+    // tenant-less body under `tenancy by`, which showcase.ddd does not declare;
+    // the corpus fixture tenant-scope.ddd and its wire golden exercise it.
+    max: 25,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
