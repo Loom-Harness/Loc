@@ -301,6 +301,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
           ? "api"
           : undefined;
     if (!kind) continue;
+    desugarApiFrom(node, inv);
     for (const call of (node as { withClause?: { calls?: MacroCall[] } }).withClause?.calls ?? []) {
       if (isLateCall(call)) expandOneCall(call, node as never, kind, doc, inv, buildRef);
     }
@@ -317,6 +318,71 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   // scaffold emits — otherwise it renders the backend's default first page with
   // no pager and no way to reach the rest.  See `stdlib/auto-paged-table.ts`.
   autoPagePagedTables(model);
+}
+
+/** `api X from S` is sugar for the explicit pair: the api gains
+ *  `with scaffoldApi(of: S)` and every context of S gains
+ *  `with scaffoldHandlers`, so the routes and handlers a `from` api serves are
+ *  the ones the macros write — there is one surface, not a derived twin of it.
+ *  The `from S` reference stays: it still names the api's scope for the ui's
+ *  `api X: Y` handles and for `apiSubdomains`.  A host that already applies the
+ *  macro keeps its own call.  The synthesized call borrows the CST of the
+ *  `from S` reference (or the context's name), so a diagnostic the scaffold
+ *  raises points at the source text that asked for it. */
+function desugarApiFrom(node: AstNode, inv: Inventory): void {
+  if (isApi(node)) {
+    const sub = node.source?.$refText;
+    if (!sub || callsMacro(node, "scaffoldApi")) return;
+    appendSyntheticCall(node, "scaffoldApi", node.source?.$refNode, sub);
+  } else if (isBoundedContext(node)) {
+    const sub = node.$container;
+    if (!isSubdomain(sub) || !inv.apiSources.has(sub.name)) return;
+    if (callsMacro(node, "scaffoldHandlers")) return;
+    appendSyntheticCall(node, "scaffoldHandlers", node.$cstNode);
+  }
+}
+
+function callsMacro(host: Api | BoundedContext, name: string): boolean {
+  return host.withClause?.calls?.some((c) => c.name === name) ?? false;
+}
+
+function appendSyntheticCall(
+  host: Api | BoundedContext,
+  name: string,
+  cst: AstNode["$cstNode"],
+  of?: string,
+): void {
+  const mutable = host as { withClause?: { calls: MacroCall[] } };
+  if (!mutable.withClause) {
+    mutable.withClause = {
+      $type: "WithClause",
+      $container: host,
+      $containerProperty: "withClause",
+      calls: [],
+    } as never;
+  }
+  const wc = mutable.withClause!;
+  const call = {
+    $type: "MacroCall",
+    $container: wc,
+    $containerProperty: "calls",
+    $containerIndex: wc.calls.length,
+    name,
+    args: [],
+  } as unknown as MacroCall;
+  if (of !== undefined) {
+    const arg: Record<string, unknown> = {
+      $type: "MacroArg",
+      $container: call,
+      $containerProperty: "args",
+      $containerIndex: 0,
+      name: "of",
+    };
+    arg.value = { $type: "MacroArgRef", $container: arg, $containerProperty: "value", ref: of };
+    (call.args as unknown[]).push(arg);
+  }
+  if (cst) (call as { $cstNode?: unknown }).$cstNode = cst;
+  wc.calls.push(call);
 }
 
 /** The implicit `api X from <Subdomain>` form exposes every aggregate of every
