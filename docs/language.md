@@ -268,7 +268,10 @@ Cross-context type references (`X id`, value-object usage, enum
 values) resolve across context and subdomain boundaries.  Inside a
 context they are written `Context.Name` (`customer: Customers.Customer id`);
 a bare name there names the enclosing context's declaration or a
-root-level one ([foreign names](language-reference/02-systems-and-topology.md#foreign-names)).  A deployable
+root-level one ([foreign names](language-reference/02-systems-and-topology.md#foreign-names)).
+Another context uses only a context's aggregate ids and the events,
+enums, value objects and records it declares `published`
+([published declarations](language-reference/02-systems-and-topology.md#published-declarations)).  A deployable
 need not host the context that DECLARES a value object or enum: when a
 hosted declaration (an aggregate or part field, an operation / find /
 workflow / handler parameter, a hosted value object's or event's field,

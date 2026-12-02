@@ -23,6 +23,7 @@ export const segments = [
   "no",
   "top",
   "foreign",
+  "published",
 ] as const;
 
 export const messages = {
@@ -106,6 +107,30 @@ export const messages = {
   // declaration of another context is named with its context.
   "loom.foreign-name-unqualified": (p: { name: unknown; context: unknown; here: unknown }) =>
     `'${p.name}' is declared in context '${p.context}', not in '${p.here}'. Name it '${p.context}.${p.name}'.`,
+  // src/language/validators/published.ts — what `published` opens and what
+  // it requires.
+  "loom.published-carries-internal": (p: {
+    kind: unknown;
+    decl: unknown;
+    name: unknown;
+    context: unknown;
+    keyword: unknown;
+  }) =>
+    `Published ${p.kind} '${p.decl}' carries '${p.name}', which is internal to ${p.context}. ` +
+    `Mark it \`published ${p.keyword} ${p.name}\`, move it to root level, or leave it out of '${p.decl}'.`,
+  "loom.published-root-level": (p: { kind: unknown; name: unknown }) =>
+    `\`published\` on '${p.name}' is redundant: a root-level declaration is the shared kernel, and ` +
+    `every context already uses it. Drop the word from \`${p.kind} ${p.name}\`.`,
+  "loom.foreign-internal-declaration": (p: {
+    here: unknown;
+    name: unknown;
+    context: unknown;
+    keyword: unknown;
+    bare: unknown;
+  }) =>
+    `${p.here} uses '${p.name}', which is internal to ${p.context}. Another context may use only ` +
+    `${p.context}'s aggregate ids and its published declarations: mark it \`published ${p.keyword} ${p.bare}\`` +
+    (p.keyword === "event" ? "." : ", or move it to root level."),
   "loom.unresolved-lvalue-head": (p: { head: unknown }) => `Cannot resolve '${p.head}'.`,
   "loom.duplicate-let": (p: { name: unknown; what: unknown }) =>
     `'let ${p.name}' rebinds a name ${p.what} already binds in this body. Java and C# refuse a ` +

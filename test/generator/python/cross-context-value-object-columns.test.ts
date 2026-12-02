@@ -35,7 +35,7 @@ const SRC = `
   system S {
     subdomain D {
       context A {
-        valueobject Code { value: string }
+        published valueobject Code { value: string }
         aggregate Holder with crudish {
           name: string
           code: Code
@@ -93,8 +93,8 @@ describe("python — a sibling-context value object on a TPH concrete and an eve
     expect(schema).toContain('{"schema": "a"}');
     expect(schema).toContain('{"schema": "b"}');
     // …`Code` declared in A, so for B it is a sibling, not an own VO…
-    expect(SRC.indexOf("valueobject Code")).toBeGreaterThan(SRC.indexOf("context A"));
-    expect(SRC.indexOf("valueobject Code")).toBeLessThan(SRC.indexOf("context B"));
+    expect(SRC.indexOf("published valueobject Code")).toBeGreaterThan(SRC.indexOf("context A"));
+    expect(SRC.indexOf("published valueobject Code")).toBeLessThan(SRC.indexOf("context B"));
     // …and B's consumers really took the TPH and event-sourced paths.
     expect(schema).not.toContain("class ShipperRow(Base)");
     expect(declaredColumns(schema, "PartyRow")).toContain("kind");

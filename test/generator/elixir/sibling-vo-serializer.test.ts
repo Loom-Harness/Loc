@@ -24,11 +24,11 @@ const SRC = `
 system VoCrossContext {
   subdomain Commerce {
     context Directory {
-      valueobject Geo {
+      published valueobject Geo {
         lat: decimal
         lng: decimal
       }
-      valueobject Addr {
+      published valueobject Addr {
         line1: string
         geo: Geo
       }
