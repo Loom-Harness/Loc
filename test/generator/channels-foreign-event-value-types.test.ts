@@ -1,7 +1,7 @@
 // A value object / enum on a FOREIGN broker-carried event (eval-closure items
 // 11 + 12, F-046).
 //
-// `event OrderPlaced { price: Price, level: Level }` declared in `Orders` and
+// `published event OrderPlaced { price: Price, level: Level }` declared in `Orders` and
 // consumed over a wired channel by a deployable hosting only `Shipping`: the
 // consumer joins the EVENT to its vocabulary, but on node / python / dotnet /
 // java the value objects and enums its fields name were never declared there —
@@ -25,10 +25,10 @@ const FIXTURE = `
 system Acme {
   subdomain Sales {
     context Orders {
-      enum Level { Low, High }
-      enum Tier { Basic, Gold }
-      valueobject Band { tier: Tier  since: datetime }
-      valueobject Price { amount: money  currency: string  band: Band  placedBy: Order id }
+      published enum Level { Low, High }
+      published enum Tier { Basic, Gold }
+      published valueobject Band { tier: Tier  since: datetime }
+      published valueobject Price { amount: money  currency: string  band: Band  placedBy: Order id }
       aggregate Order with crudish {
         customerId: string
         status: string
@@ -42,7 +42,7 @@ system Acme {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced {
+      published event OrderPlaced {
         order: Order id
         at: datetime
         price: Price
