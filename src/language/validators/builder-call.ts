@@ -7,6 +7,7 @@ import { nearestName } from "../../util/edit-distance.js";
 import { isInferredContainment } from "../containment.js";
 import type { DddServices } from "../ddd-module.js";
 import {
+  chainProperties,
   declaredCreateParams,
   factoryArgs,
   factoryCallOf,
@@ -457,8 +458,7 @@ export function checkFactoryCreateFields(model: Model, accept: ValidationAccepto
     const createInput = new Set<string>(factoryInputNames(agg));
     const writable = new Set<string>(factoryInputFieldNames(agg));
     const serverOwned = new Map<string, string>();
-    for (const m of agg.members) {
-      if (!isProperty(m)) continue;
+    for (const m of chainProperties(agg)) {
       const access = typeof m.access === "string" ? m.access : "";
       if (SERVER_OWNED_ACCESS.has(access)) serverOwned.set(m.name, access);
     }
@@ -576,15 +576,14 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
 
     // Create-input contract mapped to declared types: the declared
     // `create(…)` parameters when there are any, else the `Property` members
-    // whose access is NOT server-owned (`managed`/`token`/`internal`), the
-    // same set `checkFactoryCreateFields` admits by name.
+    // (inherited ones included) whose access is NOT server-owned
+    // (`managed`/`token`/`internal`), the same set `checkFactoryCreateFields` admits by name.
     const createInput = new Map<string, Ty>();
     const params = declaredCreateParams(agg);
     if (params) {
       for (const p of params) createInput.set(p.name, resolveTypeRef(p.type));
     } else {
-      for (const m of agg.members) {
-        if (!isProperty(m)) continue;
+      for (const m of chainProperties(agg)) {
         const access = typeof m.access === "string" ? m.access : "";
         if (!SERVER_OWNED_ACCESS.has(access)) createInput.set(m.name, resolveTypeRef(m.type));
       }

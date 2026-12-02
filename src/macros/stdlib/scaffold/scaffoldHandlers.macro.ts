@@ -236,9 +236,9 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       // A create handler takes the aggregate's create-INPUT fields (the same
       // shape the factory `<Agg>.create(...)` accepts and the create command
       // record exposes) as a single `cmd: <Create<Agg>>Command` body record.
-      const fields = createRequestMembers(t.agg, t.create, { inherited: false }).filter(
-        (f) => f.type != null,
-      );
+      // A concrete's factory takes its abstract base's fields too, so the
+      // inherited ones are passed through with its own.
+      const fields = createRequestMembers(t.agg, t.create).filter((f) => f.type != null);
       const params = [recordParam(t)];
       const body = [
         // `let o = <Agg>.create(<field>: cmd.<field>, …)` — a factory-let;
