@@ -18,7 +18,6 @@
 // The list states what every backend mounts and starts; a change to an entry
 // (who it runs as, whether it is mounted) lands here and every reader follows.
 
-import { factsFor } from "../../platform/metadata.js";
 import {
   API_BASE_PATH,
   AUTH_BASE_PATH,
@@ -27,6 +26,7 @@ import {
 } from "../../util/api-base.js";
 import { snake } from "../../util/naming.js";
 import { RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
+import { isLivePlatform } from "../enrich/builtin-hosting.js";
 import {
   destroyVersionCheck,
   operationVersionCheck,
@@ -335,7 +335,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   const caller: EntryPrincipal = signIn ? "caller" : "anonymous";
   // A frozen backend still signs the caller in on a `requires true` route (a
   // known difference that fails closed), so only a live one opens it.
-  const opensAnonymous = factsFor(d.platform)?.frozen === false;
+  const opensAnonymous = isLivePlatform(d.platform);
   const tenancyOn = !!sys.tenancy;
   const callerTenant: EntryTenancy = tenancyOn ? "callerTenant" : "none";
   const entries: Entry[] = [];

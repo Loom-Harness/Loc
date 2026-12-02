@@ -13,12 +13,16 @@ import { factsFor } from "../../platform/metadata.js";
 import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
 import type { BoundedContextIR, SystemIR } from "../types/loom-ir.js";
 
+/** True when `platform` names a live (unfrozen) target. */
+export function isLivePlatform(platform: string): boolean {
+  return factsFor(platform)?.frozen === false;
+}
+
 /** The contexts some live backend deployable of `sys` hosts. */
 export function liveHostedContexts(sys: Pick<SystemIR, "deployables">): Set<string> {
   const out = new Set<string>();
   for (const d of sys.deployables) {
-    const facts = factsFor(d.platform);
-    if (!facts || facts.frozen) continue;
+    if (!isLivePlatform(d.platform)) continue;
     for (const name of d.contextNames) out.add(name);
   }
   return out;

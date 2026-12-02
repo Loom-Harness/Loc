@@ -1471,6 +1471,9 @@ function workflowRequiresIn(stmts: readonly WorkflowStmtIR[]): string[] {
   return out;
 }
 
+const isLiteralTrue = (e: ExprIR): boolean =>
+  e.kind === "literal" && e.lit === "bool" && e.value === "true";
+
 /** Every `requires` gate a BACKEND-served context carries. */
 export function gateFacts(model: LoomModel): GateFact[] {
   const out: GateFact[] = [];
@@ -1508,7 +1511,9 @@ export function gateFacts(model: LoomModel): GateFact[] {
         }
         for (const repo of ctx.repositories) {
           for (const f of repo.finds) {
-            if (!f.requires) continue;
+            // `requires true` admits every caller: there is no refusal to emit,
+            // so whether a backend writes the always-passing guard is spelling.
+            if (!f.requires || isLiteralTrue(f.requires)) continue;
             out.push({
               key: `find ${repo.aggregateName}.${f.name}`,
               details: [`Forbidden: find ${f.name}`],
