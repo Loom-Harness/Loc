@@ -11,14 +11,15 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles, parseValid } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const MONEY_ARGS = `currency: "EUR", format: "locale"`;
 
 function system(framework: string, money: string): string {
   const host =
     framework === "feliz" || framework === "flutter"
-      ? `deployable web { platform: ${framework}, targets: api, port: 3001, ui: WebApp { Sales: api } }`
-      : `deployable web { platform: web, targets: api, port: 3001, ui: WebApp { Sales: api } }`;
+      ? `deployable web { platform: ${framework}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }`
+      : `deployable web { platform: web${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }`;
   return `
 system W {
   subdomain Sales {
@@ -118,7 +119,7 @@ system W {
     api Sales: SalesApi
     page X { route: "/x"  title: "X"  body: Stack { ${withFormat} } }
   }
-  deployable app { platform: elixir, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { Sales: app }, port: 4000 }
+  deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { Sales: app }, port: 4000 }
 }
 `;
     const diags = validateLoomModel(enrichLoomModel(lowerModel(await parseValid(src))));

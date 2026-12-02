@@ -47,7 +47,7 @@ const phoenixSystem = (uiBody: string, state = ""): string => `
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     deployable phoenixApp {
-      platform: elixir, contexts: [C], dataSources: [cState], serves: DemoApi,
+      platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
       ui: DemoUi, port: 4000
     }
   }

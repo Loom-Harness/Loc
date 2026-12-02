@@ -31,6 +31,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One canonical single-backend system per platform: a natural-key read
  *  (`getBy` over `unique (code)`) and a criterion read, each put on the wire
@@ -53,7 +54,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [st]
     serves: OrdersApi

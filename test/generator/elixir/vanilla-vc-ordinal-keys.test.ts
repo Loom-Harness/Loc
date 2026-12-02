@@ -19,7 +19,7 @@ const SRC = `system Inv {
   }
   storage primary { type: postgres }
   resource st { for: Invoicing, kind: state, use: primary }
-  deployable api { platform: elixir  contexts: [Invoicing]  dataSources: [st]  port: 4000 }
+  deployable api { platform: elixir design: coreComponents  contexts: [Invoicing]  dataSources: [st]  port: 4000 }
 }`;
 
 describe("elixir vanilla: value-collection ordinal stamping", () => {

@@ -26,6 +26,7 @@ import {
 import { canonicalSnapshot, memorySnapshotStore } from "../../src/system/snapshot.js";
 import { buildLoomModel, generateEvolvedSystemFiles } from "../_helpers/index.js";
 import { parseErrorsOf, parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (enumDecl: string, extra = "") => `system M {
   subdomain S { context C {
@@ -315,7 +316,7 @@ describe("enum value rename — rendered on every DB backend", () => {
     readFileSync(
       new URL(`../e2e/fixtures/migration-evolution/${n}.ddd`, import.meta.url),
       "utf8",
-    ).replaceAll("__PLATFORM__", platform);
+    ).replaceAll("__PLATFORM__", platformSource(platform));
   const UPDATE = `UPDATE "catalog"."products" SET "stage" = 'drafted' WHERE "stage" = 'draft'`;
   for (const platform of [
     "node",

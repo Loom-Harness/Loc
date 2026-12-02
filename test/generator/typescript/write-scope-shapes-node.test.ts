@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const DRIZZLE = "node";
 const MIKRO = "node { persistence: mikroorm }";
@@ -54,7 +55,7 @@ const denySystem = (platform: string) => `
     resource shapesState { for: C, kind: state, use: primarySql }
     resource shapesLog { for: C, kind: eventLog, use: primarySql }
     deployable d {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [C]
       dataSources: [shapesState, shapesLog]
       serves: ShapesApi

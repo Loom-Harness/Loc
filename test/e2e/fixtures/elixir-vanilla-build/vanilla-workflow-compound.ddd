@@ -47,6 +47,7 @@ system CompoundVanillaSys {
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi

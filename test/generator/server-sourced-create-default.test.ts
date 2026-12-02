@@ -267,7 +267,7 @@ const ELIXIR = (field: string, extra = "") => `
     api SalesApi from Sales
     storage db { type: postgres }
     resource st { for: Sales, kind: state, use: db }
-    deployable api { platform: elixir contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000${extra ? " auth: required" : ""} }
+    deployable api { platform: elixir design: coreComponents contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000${extra ? " auth: required" : ""} }
   }
 `;
 

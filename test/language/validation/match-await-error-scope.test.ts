@@ -17,6 +17,7 @@ const deployable = `
   resource cState { for: C, kind: state, use: pg }
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [cState]
     serves: CApi

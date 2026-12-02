@@ -57,6 +57,7 @@ ${authBits}  subdomain Sales {
   resource salesState { for: Tickets, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [Tickets]
     dataSources: [salesState]
     serves: SalesApi

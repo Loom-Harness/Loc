@@ -43,7 +43,7 @@ const phoenixSystem = (route: string, uiBody: string): string => `
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
     deployable phoenixApp {
-      platform: elixir, contexts: [C], dataSources: [st], serves: DemoApi, port: 4000
+      platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: DemoApi, port: 4000
       ui: DemoUi { Api: phoenixApp }
     }
   }

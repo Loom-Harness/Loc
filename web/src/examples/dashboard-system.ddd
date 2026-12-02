@@ -166,6 +166,7 @@ system DashboardShop {
 
     deployable web_app {
         platform: web
+        design: mantine
         targets: api
         ui: WebApp { Sales: api }
         port: 3000

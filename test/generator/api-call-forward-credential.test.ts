@@ -11,6 +11,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const PLATFORMS = ["node", "python", "dotnet", "java", "elixir"] as const;
 type Platform = (typeof PLATFORMS)[number];
@@ -40,7 +41,7 @@ system S {
   resource saleState { for: Sales, kind: state, use: pg }
   resource orgs { for: Sales, kind: api, use: NetApi }
   deployable netSvc { platform: node contexts: [Orgs] dataSources: [orgState] serves: NetApi port: 3000${opts.calleeAuth ? " auth: required" : ""} }
-  deployable shopSvc { platform: ${opts.caller} contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi port: 3001${opts.callerAuth ? " auth: required" : ""} }
+  deployable shopSvc { platform: ${platformSource(opts.caller)} contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi port: 3001${opts.callerAuth ? " auth: required" : ""} }
 }`;
 
 /** The caller deployable's emitted files, joined. */

@@ -323,6 +323,7 @@ deployable monolithApi {
 ```ddd
 deployable webApp {
   platform: web
+  design: mantine
   targets: salesApi               // the backend this frontend talks to
   ui: WebApp {                    // bind UI params to the backend
     Sales: salesApi               //   `Sales` ← salesApi (which serves SalesApi)
@@ -383,6 +384,7 @@ without a peer `targets:` link.
 ```ddd
 deployable phoenixApp {
   platform: elixir
+  design: coreComponents
   contexts: [Orders]
   dataSources: [ordersState]
   serves:   SalesApi
@@ -398,8 +400,8 @@ Validator obligations specific to fullstack platforms:
   `platform: elixir` with `framework: react` is rejected.
 - `ui:` may be sugar (`ui: SalesAdmin`) or compose-block, same
   semantics as for frontend deployables.
-- `design:` defaults to `coreComponents` (the baseline built-in HEEx pack);
-  custom packs that declare `format: "heex"` are admissible.
+- `design:` is required (`loom.design-required`); `coreComponents` is the
+  baseline built-in HEEx pack, and custom packs that declare `format: "heex"` are admissible.
 
 The platform contract knob `mountsUi: boolean` on `PlatformSurface`
 (src/platform/surface.ts) decides UI-mount admissibility — adding a
@@ -442,6 +444,7 @@ system Acme {
 
   deployable webApp {
     platform: web
+    design: mantine
     targets: salesApi
     ui: WebApp { Sales: salesApi }
     port: 3001

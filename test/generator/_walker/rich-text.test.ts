@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SENTENCE = "Read the <b>terms</b> first";
 const KEY = messageKey("WebApp.page.Home", "text", SENTENCE);
@@ -34,7 +35,7 @@ const system = (framework: string, pack: string, body: string): string => `
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
-      platform: ${framework === "feliz" || framework === "flutter" ? framework : "web"} ${pack ? `design: "${pack}"` : ""} targets: api
+      platform: ${framework === "feliz" || framework === "flutter" ? framework : "web"} ${pack ? `design: "${pack}"` : designClauseFor(framework === "feliz" || framework === "flutter" ? framework : "web")} targets: api
       ui: WebApp { Shop: api } port: 3005
     }
   }

@@ -37,6 +37,7 @@ system PackWire {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     ${design}
     contexts: [Sales]
     dataSources: [salesState]
@@ -62,6 +63,7 @@ system PackWireApi {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

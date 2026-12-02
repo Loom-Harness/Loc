@@ -28,6 +28,7 @@ import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { plural } from "../../../src/util/naming.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function emit(body: string): Promise<{
   files: Map<string, string>;
@@ -72,7 +73,7 @@ const model = (criterionBody: string, platform = "dotnet"): string => `
     storage primary { type: postgres }
     resource fleetState { for: Fleet, kind: state, use: primary }
     deployable api {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [Fleet]
       dataSources: [fleetState]
       port: 8080
@@ -340,7 +341,10 @@ describe(".NET EF TPH read-source census", () => {
 
   for (const file of HIERARCHY_CASES) {
     it(`${file}: every TPH concrete read starts from its root`, async () => {
-      const src = readFileSync(join(CORPUS, file), "utf8").replaceAll("__PLATFORM__", "dotnet");
+      const src = readFileSync(join(CORPUS, file), "utf8").replaceAll(
+        "__PLATFORM__",
+        platformSource("dotnet"),
+      );
       const { files, loom, diags } = await emit(src);
       expect(errors(diags), "the fixture generates on .NET").toEqual([]);
       expect(concreteSetReads(files, loom)).toEqual([]);

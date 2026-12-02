@@ -66,6 +66,7 @@ const REDACTION_SOURCE = `
     deployable dotnetApi { platform: dotnet, contexts: [People], dataSources: [peopleState], port: 3001 }
     deployable elixirApi {
       platform: elixir
+      design: coreComponents
       contexts: [People]
       dataSources: [peopleState]
       serves: PeopleApi
@@ -171,6 +172,7 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
         resource peopleState { for: People, kind: state, use: primary }
         deployable elixirApi {
           platform: elixir
+          design: coreComponents
           contexts: [People]
           dataSources: [peopleState]
           serves: PeopleApi

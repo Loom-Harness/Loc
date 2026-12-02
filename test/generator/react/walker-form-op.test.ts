@@ -42,6 +42,7 @@ const SRC = `
     }
     deployable web {
       platform: web
+      design: mantine
       targets: api
       ui: WebApp { Sales: api }
       port: 3001
@@ -123,6 +124,7 @@ const COMPONENT_SRC = `
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
     deployable web {
       platform: web
+      design: mantine
       targets: api
       ui: WebApp { Sales: api }
       port: 3001
@@ -185,6 +187,7 @@ const BARE_OPFORM_SRC = `
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
     deployable web {
       platform: web
+      design: mantine
       targets: api
       ui: WebApp { Sales: api }
       port: 3001

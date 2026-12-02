@@ -21,6 +21,7 @@ import {
   type MigrationChain,
   recordGeneration,
 } from "../../src/system/migration-chain.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { type BackendPlatform, backendSystemFor } from "./backend-system.js";
 import { extractErrors, parseString } from "./parse.js";
 import { overridesBeside, overridesOf } from "./source-overrides.js";
@@ -357,7 +358,7 @@ export async function generateBackendFiles(
     "  storage pg { type: postgres }",
     ...resources,
     "  deployable app {",
-    `    platform: ${platform}`,
+    `    platform: ${platformSource(platform)}`,
     `    contexts: [${names.join(", ")}]`,
     `    dataSources: [${dataSources.join(", ")}]`,
     "    serves: FixtureApi",

@@ -38,7 +38,7 @@ const DURABLE = `system Acme { subdomain Sales { context Orders {
   storage bus { type: rabbitmq }
   resource oState { for: Orders, kind: state, use: pg }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: elixir contexts: [Orders] dataSources: [oState] channels: [lifecycleBus] port: 4000 } }`;
+  deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [oState] channels: [lifecycleBus] port: 4000 } }`;
 
 /** Same shape, but the channel is ephemeral (no durability) — no outbox, no
  *  markers: the at-most-once path stays byte-identical. */

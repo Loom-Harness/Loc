@@ -11,6 +11,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateUnresolvedTypes } from "../../src/ir/validate/checks/unresolved-type-checks.js";
 import { type LoomDiagnostic, validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A model whose only defect is a `let` bound from a name nothing declares:
  *  the AST layer reports the name, the pass types it `unknown`, and lowering
@@ -70,7 +71,7 @@ describe("an unresolved type never reaches codegen", () => {
   it("`.not` before a matcher is the value under assertion, not an unresolved member", async () => {
     const src = readFileSync("test/fixtures/corpus/managed-seeds.ddd", "utf8").replaceAll(
       "__PLATFORM__",
-      "node",
+      platformSource("node"),
     );
     expect(src).toContain(".not.toBeNull()");
     const { model } = await parseString(src, { validate: false });

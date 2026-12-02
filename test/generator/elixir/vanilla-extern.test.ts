@@ -37,6 +37,7 @@ system S {
   resource ordersState { for: C, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [ordersState]
     serves: OrdersApi

@@ -59,6 +59,7 @@ system ExWords {
   resource hostileState { for: Hostile, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Hostile]
     dataSources: [hostileState]
     serves: HostileApi

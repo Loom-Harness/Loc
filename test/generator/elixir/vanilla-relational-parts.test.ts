@@ -36,6 +36,7 @@ system RelParts {
   resource projectState { for: Catalog, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Catalog]
     dataSources: [projectState]
     serves: CatalogApi
@@ -152,6 +153,7 @@ system Removal {
   resource cartState { for: Shop, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     dataSources: [cartState]
     serves: ShopApi

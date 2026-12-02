@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system RC {
@@ -36,7 +37,7 @@ system RC {
   resource salesJobs { for: Sales, kind: queue, use: jobQueue }
   resource mail { for: Sales, kind: mailer, use: mailServer }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [salesState, salesJobs, mail]
     serves: A

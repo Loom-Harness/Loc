@@ -49,7 +49,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
 }
 `;
 
@@ -190,7 +190,7 @@ describe("feliz multi-page routing", () => {
           }
         }
         deployable api { platform: node contexts: [C] port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
       }
     `);
     expect(app).not.toContain("open Feliz.Router");
@@ -222,7 +222,7 @@ describe("feliz multi-page routing", () => {
         }
       }
       deployable api { platform: node contexts: [C] port: 3000 }
-      deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+      deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
     }
   `;
 
@@ -291,7 +291,7 @@ system Greeter {
     }
   }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: GreetApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Api: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Api: api } port: 3005 }
 }
 `;
 

@@ -49,6 +49,7 @@ system TenancyShop {
   api LedgerApi from Core
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Ledger]
     serves: LedgerApi
     dataSources: [ledgerState]

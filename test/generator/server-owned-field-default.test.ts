@@ -52,7 +52,7 @@ system D2 {
   deployable pyApi     { platform: python  contexts: [D], dataSources: [s], port: 3001 }
   deployable dotnetApi { platform: dotnet  contexts: [D], dataSources: [s], port: 3002 }
   deployable javaApi   { platform: java    contexts: [D], dataSources: [s], port: 3003 }
-  deployable elixirApi { platform: elixir  contexts: [D], dataSources: [s], port: 3004 }
+  deployable elixirApi { platform: elixir design: coreComponents  contexts: [D], dataSources: [s], port: 3004 }
 }
 `;
 

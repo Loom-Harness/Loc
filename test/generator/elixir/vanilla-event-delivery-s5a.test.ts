@@ -39,6 +39,7 @@ system Shop {
   resource ordState { for: Ordering, kind: state, use: primarySql }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Ordering]
     dataSources: [ordState]
     serves: SalesApi
@@ -85,6 +86,7 @@ system FulfillmentSys {
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi
@@ -173,6 +175,7 @@ system FulfillmentSys {
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi
@@ -265,6 +268,7 @@ system Durable {
   resource ordState { for: Ordering, kind: state, use: primarySql }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Ordering]
     dataSources: [ordState]
     serves: SalesApi

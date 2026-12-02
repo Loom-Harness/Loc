@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 function source(persistence?: string): string {
   const platform = persistence ? `node { persistence: ${persistence} }` : "node";
@@ -45,7 +46,7 @@ function source(persistence?: string): string {
   resource yardState { for: Yard, kind: state, use: primary }
 
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Yard]
     dataSources: [yardState]
     serves: YardApi

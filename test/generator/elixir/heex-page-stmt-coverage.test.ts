@@ -45,7 +45,7 @@ async function landingHeex(uiBody: string, extra = ""): Promise<string> {
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
       deployable phoenixApp {
-        platform: elixir, contexts: [C], dataSources: [cState], serves: DemoApi, ui: DemoUi, port: 4000
+        platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi, ui: DemoUi, port: 4000
       }
     }
   `;

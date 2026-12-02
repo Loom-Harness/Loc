@@ -20,6 +20,7 @@ import {
 } from "../../../src/ir/util/workflow-command-route.js";
 import { expectReach } from "../../_helpers/census-reach.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const CORPUS = "test/fixtures/corpus";
 
@@ -29,7 +30,10 @@ describe("workflowRouteErrorStatuses", () => {
     let withArms = 0;
     const mismatches: string[] = [];
     for (const f of readdirSync(CORPUS).filter((n) => n.endsWith(".ddd"))) {
-      const text = readFileSync(join(CORPUS, f), "utf8").replaceAll("__PLATFORM__", "node");
+      const text = readFileSync(join(CORPUS, f), "utf8").replaceAll(
+        "__PLATFORM__",
+        platformSource("node"),
+      );
       let loom: Awaited<ReturnType<typeof buildLoomModel>>;
       try {
         loom = await buildLoomModel(text);

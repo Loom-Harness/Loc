@@ -48,7 +48,7 @@ const AGG_SRC = `system EsFold {
   api OrdersApi from Core
   storage pg { type: postgres }
   resource orderLog { for: Orders, kind: eventLog, use: pg }
-  deployable api { platform: elixir, contexts: [Orders], dataSources: [orderLog], serves: OrdersApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [orderLog], serves: OrdersApi, port: 4000 }
 }`;
 
 describe("vanilla elixir ES applier fold — collection/scalar mutations", () => {
@@ -129,7 +129,7 @@ const WF_SRC = `system EsFoldWf {
   api FulfillmentApi from Fulfillment
   storage pg { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Fulfillment], dataSources: [fulfillmentState], serves: FulfillmentApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Fulfillment], dataSources: [fulfillmentState], serves: FulfillmentApi, port: 4000 }
 }`;
 
 describe("vanilla elixir ES workflow applier fold — collection/scalar mutations", () => {

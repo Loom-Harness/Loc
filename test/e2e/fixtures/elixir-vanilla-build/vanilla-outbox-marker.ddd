@@ -57,6 +57,7 @@ system FulfillmentSys {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     channels: [lifecycleBus]

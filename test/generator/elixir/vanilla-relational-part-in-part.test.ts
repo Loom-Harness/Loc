@@ -30,7 +30,7 @@ const SRC = `system Warehouse {
   api OrdersApi from Core
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
 }`;
 
 async function files(): Promise<Map<string, string>> {

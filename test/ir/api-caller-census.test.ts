@@ -70,6 +70,7 @@ import { API_BASE_PATH } from "../../src/util/api-base.js";
 import { lowerFirst, plural, snake } from "../../src/util/naming.js";
 import { requiredGoldenCaseNames } from "../_helpers/golden-coverage.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSource } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 import {
@@ -104,7 +105,7 @@ const hasE2EBlock = (src: string): boolean => /(^|\n)\s*test\s+e2e\s+"/.test(src
 /** The shared systems + corpus fixtures spell `platform: __PLATFORM__`; the
  *  census is platform-independent (it reads routes, not emitted code), so it
  *  resolves the token to the node backend the way `run.mjs` does. */
-const asNode = (src: string): string => src.replaceAll("__PLATFORM__", "node");
+const asNode = (src: string): string => src.replaceAll("__PLATFORM__", platformSource("node"));
 
 function loadPopulation(): { cases: CensusCase[]; e2eLessCorpus: string[] } {
   const cases: CensusCase[] = [];

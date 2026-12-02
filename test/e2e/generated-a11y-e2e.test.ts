@@ -108,7 +108,7 @@ function scaffoldSystem(profile: FrameworkProfile): string {
       resource ordersState { for: Orders, kind: state, use: primary }
       api SalesApi from Sales
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
-      deployable web { platform: ${profile.platform}, targets: api, ui: WebApp, port: 3009 }
+      deployable web { platform: ${profile.platform}${designClauseFor(profile.framework)}, targets: api, ui: WebApp, port: 3009 }
     }
   `;
 }
@@ -122,6 +122,7 @@ import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join, normalize, extname } from "node:path";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 const ROOT = process.argv[2];
 const PORT = Number(process.argv[3]);
 const MIME = {

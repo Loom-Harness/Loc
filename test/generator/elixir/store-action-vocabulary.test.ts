@@ -15,6 +15,7 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const system = (storeActions: string, platform = "elixir"): string => `
 system Demo {
@@ -47,7 +48,7 @@ ${storeActions}
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable app {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [st]
     serves: A
@@ -108,7 +109,7 @@ describe("LiveView store actions refuse what a pure store module cannot hold", (
       .replace("    ui: Web { C: app }\n", "")
       .replace(
         /\n}$/,
-        "\n  deployable web { platform: web targets: app ui: Web { C: app } port: 3000 }\n}",
+        "\n  deployable web { platform: web design: mantine targets: app ui: Web { C: app } port: 3000 }\n}",
       );
     expect(src).toContain("platform: web");
     const codes = await irCodes(src);

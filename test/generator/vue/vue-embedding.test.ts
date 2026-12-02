@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Backend-host embedding for Vue (vue-frontend-plan.md Slice 8) — a
@@ -21,7 +22,8 @@ system Sys {
   resource ordersState { for: Orders, kind: state, use: primary }
   ui WebApp { framework: vue  page Home { route: "/" } }
   deployable app {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
+    design: vuetify
     contexts: [Orders]
     dataSources: [ordersState]
     hosts: WebApp

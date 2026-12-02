@@ -44,7 +44,7 @@ system Docs {
     }
   }
   deployable api { platform: node contexts: [Library] dataSources: [libState] serves: LibApi port: 8080 }
-  deployable web { platform: feliz targets: api ui: WebApp { K: api } port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { K: api } port: 3000 }
 }
 `;
 

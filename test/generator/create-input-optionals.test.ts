@@ -36,7 +36,7 @@ system Demo {
   deployable dotnetApi  { platform: dotnet          contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 8080 }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
-  deployable phoenixApi { platform: elixir contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 4000 }
+  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 4000 }
 }
 `;
 

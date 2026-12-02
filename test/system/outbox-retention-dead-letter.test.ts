@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // Every outbox relay — each backend, each persistence adapter, the standalone
 // and the broker-publishing shape — must agree on three behaviours:
@@ -33,7 +34,7 @@ system Acme {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  deployable api { platform: ${deployable} contexts: [Orders] dataSources: [ordersState] port: 3000 }
+  deployable api { platform: ${platformSource(deployable)} contexts: [Orders] dataSources: [ordersState] port: 3000 }
 }
 `;
 
@@ -73,8 +74,8 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: ${platform} contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  deployable shipApi  { platform: ${platform} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+  deployable salesApi { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
+  deployable shipApi  { platform: ${platformSource(platform)} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;
 
@@ -212,7 +213,7 @@ describe("outbox relay retention + dead letters", () => {
   it("node: every runtime helper the outbox workflow file calls is imported", async () => {
     const src = readFileSync("test/fixtures/corpus/outbox.ddd", "utf8").replaceAll(
       "__PLATFORM__",
-      "node",
+      platformSource("node"),
     );
     const files = await generateSystemFiles(src);
     const workflows = [...files.entries()].filter(([p]) => p.endsWith("http/workflows.ts"));

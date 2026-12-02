@@ -24,6 +24,7 @@ system Notify {
   resource mail { for: Orders, kind: mailer, use: mailServer }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState, mail]
     serves: OrdersApi

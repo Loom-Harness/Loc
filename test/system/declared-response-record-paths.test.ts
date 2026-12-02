@@ -19,6 +19,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
 type Platform = (typeof PLATFORMS)[number];
@@ -27,7 +28,7 @@ function fixture(file: string, platform: Platform, withHandlers: boolean): strin
   const src = readFileSync(
     new URL(`../fixtures/corpus/${file}`, import.meta.url),
     "utf8",
-  ).replaceAll("__PLATFORM__", platform);
+  ).replaceAll("__PLATFORM__", platformSource(platform));
   if (!withHandlers) return src;
   return src.replace(
     /^(\s*context\s+\w+)(\s+with\s+[^{]*?)?\s*\{/gm,

@@ -53,7 +53,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web  targets: api  port: 3001  ui: Web { Shop: api } }
+  deployable web { platform: web design: mantine  targets: api  port: 3001  ui: Web { Shop: api } }
 }`;
 
 async function diagnostics(uiBody: string) {
@@ -134,7 +134,7 @@ describe("loom.page-primitive-extra-children — the gate", () => {
     const src = wrap(
       `page P { route: "/"  state { name: string = "x"  secret: string = "" }
          body: Text { name, Bold { name }, Italic { secret } } }`,
-    ).replace("platform: node", "platform: elixir");
+    ).replace("platform: node", "platform: elixir design: coreComponents");
     const { model, errors } = await parseString(src);
     if (errors.length) throw new Error(errors.join("\n"));
     const d = validateLoomModel(enrichLoomModel(lowerModel(model)));

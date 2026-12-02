@@ -36,6 +36,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Both contexts ride ONE deployable over ONE database, so this is not a
  *  distribution question — the two contexts compile into the same project,
@@ -66,7 +67,7 @@ system CrossContextTest {
   storage primary { type: postgres }
   resource dirState { for: Directory, kind: state, use: primary }
   resource dispState { for: Dispatch, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000 }
 }
 `;
 

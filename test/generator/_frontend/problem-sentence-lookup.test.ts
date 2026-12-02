@@ -22,6 +22,7 @@ import { describe, expect, it } from "vitest";
 import { renderGettextCatalog } from "../../../src/generator/elixir/i18n.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** A static-bundle `framework` renders on `platform: web`, named by the ui. */
 const source = (framework: string, design?: string) => `
@@ -40,7 +41,7 @@ const source = (framework: string, design?: string) => `
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: web, targets: api, ui: Web { Ops: api }, ${design ? `design: ${design}, ` : ""}port: 3001 }
+    deployable web { platform: web, targets: api, ui: Web { Ops: api }, design: ${design ?? "mantine"}, port: 3001 }
   }
 `;
 
@@ -56,7 +57,7 @@ const scaffolded = (platform: string) => `
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
-    deployable web { platform: ${platform}, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: ${platform}${designClauseFor(platform)}, targets: api, ui: Web, port: 3001 }
   }
 `;
 

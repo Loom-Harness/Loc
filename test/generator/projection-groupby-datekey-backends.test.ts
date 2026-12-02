@@ -28,6 +28,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system DayKey {
   subdomain Sales { context Orders {
@@ -45,7 +46,7 @@ const SYSTEM = (platform: string) => `system DayKey {
   api SalesApi from Sales
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable api { platform: ${platform} contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
 }`;
 
 async function build(platform: string): Promise<Map<string, string>> {
@@ -105,6 +106,6 @@ async function buildPlainKey(): Promise<Map<string, string>> {
   api SalesApi from Sales
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
+  deployable api { platform: elixir design: coreComponents contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
 }`);
 }

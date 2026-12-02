@@ -178,7 +178,7 @@ describe("an enum's value set reaches the schema", () => {
     // not exist on Ecto) — it must NOT skip this one, or the elixir app would
     // be the single backend whose database still accepted a deleted value.
     const ecto = await generateSystemFiles(
-      NODE(ENUM3, "Skill").replace("platform: node", "platform: elixir"),
+      NODE(ENUM3, "Skill").replace("platform: node", "platform: elixir design: coreComponents"),
     );
     const mig = [...ecto.entries()].find(([p]) => /priv\/repo\/migrations\/.*\.exs$/.test(p));
     expect(mig, "no Ecto migration emitted").toBeDefined();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { realtimeStreamCredential } from "../../../src/ir/util/realtime-rooms.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Realtime stream authentication — the cross-frontend contract (M-T4.12,
@@ -73,7 +74,7 @@ system RealtimeAuth {
     auth: required
   }
   deployable webApp {
-    platform: ${framework === "feliz" ? "feliz" : "web"}
+    platform: ${framework === "feliz" ? "feliz" : "web"}${designClauseFor(framework)}
     targets: backend
     ui: WebApp { Fulfillment: backend }
     port: 3001

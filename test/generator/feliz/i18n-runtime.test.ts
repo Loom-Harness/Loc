@@ -35,7 +35,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Sales] serves: SalesApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: Web { Sales: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: Web { Sales: api } port: 3005 }
 }`;
 
 async function appFs(src: string): Promise<string> {
@@ -140,7 +140,7 @@ system Shop {
     page About { route: "/about" body: Heading { "About" } }
   }
   deployable api { platform: node contexts: [Sales] serves: SalesApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: Web { Sales: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: Web { Sales: api } port: 3005 }
 }`;
     const fs = await appFs(src);
     expect(fs).toContain('prop.text (I18n.t "chrome.skipToContent" "Skip to content")');

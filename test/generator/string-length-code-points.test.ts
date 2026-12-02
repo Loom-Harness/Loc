@@ -48,7 +48,7 @@ const SOURCE = `
     deployable dotnetApi { platform: dotnet contexts: [Cat] dataSources: [st] serves: CatApi port: 8081 }
     deployable javaApi { platform: java contexts: [Cat] dataSources: [st] serves: CatApi port: 8082 }
     deployable pythonApi { platform: python contexts: [Cat] dataSources: [st] serves: CatApi port: 8083 }
-    deployable elixirApi { platform: elixir contexts: [Cat] dataSources: [st] serves: CatApi port: 8084 }
+    deployable elixirApi { platform: elixir design: coreComponents contexts: [Cat] dataSources: [st] serves: CatApi port: 8084 }
   }
 `;
 

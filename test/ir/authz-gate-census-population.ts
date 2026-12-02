@@ -12,6 +12,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSource } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 import { E2E_LESS_CORPUS_FIXTURES } from "./api-caller-census-pins.js";
@@ -47,7 +48,7 @@ export interface CensusCase {
   readonly tokenized: string | null;
 }
 
-const asNode = (src: string): string => src.replaceAll("__PLATFORM__", "node");
+const asNode = (src: string): string => src.replaceAll("__PLATFORM__", platformSource("node"));
 
 export function loadPopulation(): CensusCase[] {
   const cases: CensusCase[] = [];

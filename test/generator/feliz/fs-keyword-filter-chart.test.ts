@@ -38,7 +38,7 @@ system Shop {
       body: Stack { Chart { kind: "bar", of: Shop.ByLabel, x: r => r.label, y: r => r.default } } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: App { Shop: api } port: 3001 }
+  deployable web { platform: feliz design: corporate targets: api ui: App { Shop: api } port: 3001 }
 }`;
 
 async function appFs(): Promise<string> {

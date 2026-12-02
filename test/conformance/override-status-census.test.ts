@@ -66,6 +66,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Every rung an `httpStatus` clause can retarget that this fixture reaches,
  *  mapped to a NON-DEFAULT code.  Each value is chosen to be unreachable by
@@ -151,7 +152,7 @@ system Census {
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [S]
     dataSources: [st]
     serves: A

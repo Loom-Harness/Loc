@@ -50,7 +50,7 @@ system Sales {
   storage db { type: postgres }
   resource st { for: Sales, kind: state, use: db }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Sales: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Sales: api } port: 3005 }
 }
 `;
 

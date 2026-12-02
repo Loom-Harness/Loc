@@ -13,6 +13,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 async function diagnose(
   source: string,
@@ -123,7 +124,7 @@ describe("loom.projection-cross-context-source-unsupported", () => {
   const perRow = (platform: string): string =>
     crossContext("where o.total > 0")
       .replace("        select n = count()", "        select n = o.total")
-      .replace("platform: java", `platform: ${platform}`);
+      .replace("platform: java", `platform: ${platformSource(platform)}`);
 
   it("refuses a per-row cross-context read where the source find is synthesised per context", async () => {
     for (const platform of ["node", "python", "dotnet"]) {

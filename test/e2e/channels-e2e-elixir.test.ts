@@ -65,7 +65,7 @@ system Acme {
   api SalesApi from Sales
   deployable salesApi { platform: node contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
   api FulfilmentApi from Fulfilment
-  deployable shipApi  { platform: elixir contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+  deployable shipApi  { platform: elixir design: coreComponents contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;
 

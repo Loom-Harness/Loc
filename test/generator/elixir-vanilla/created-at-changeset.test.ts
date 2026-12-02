@@ -38,6 +38,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -76,6 +77,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi

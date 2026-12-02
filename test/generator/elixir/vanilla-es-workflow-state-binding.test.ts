@@ -63,6 +63,7 @@ function sys(slot: string): string {
   resource fulfillmentState { for: Fulfillment, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi

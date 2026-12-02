@@ -320,7 +320,7 @@ system Multi {
   deployable consNode { platform: node   contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3001 }
   deployable consNet  { platform: dotnet contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3002 }
   deployable consPy   { platform: python contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3003 }
-  deployable consEx   { platform: elixir contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3004 }
+  deployable consEx   { platform: elixir design: coreComponents contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3004 }
   deployable consJv   { platform: java   contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3005 }
 }
 `;

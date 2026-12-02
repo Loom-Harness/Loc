@@ -18,6 +18,7 @@ import type { FindIR } from "../../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 function findInModel(
   ir: { systems: { subdomains: { contexts: { repositories: { finds: FindIR[] }[] }[] }[] }[] },
@@ -104,7 +105,7 @@ const deployable = (platform: string) => `
   api A from D
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 8081 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 8081 }
 `;
 
 // elixir on the vanilla foundation (Slice-2-supported); contrast with the

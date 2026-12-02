@@ -39,6 +39,7 @@ system CamelWire {
   resource buildState { for: Builds, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Builds]
     dataSources: [buildState]
     serves: BuildsApi

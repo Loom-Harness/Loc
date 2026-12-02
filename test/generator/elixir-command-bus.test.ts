@@ -34,6 +34,7 @@ const SOURCE = `system Shop {
   resource st { for: Ordering, kind: state, use: pg }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Ordering]
     dataSources: [st]
     port: 4000

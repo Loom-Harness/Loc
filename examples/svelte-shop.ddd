@@ -163,6 +163,7 @@ system SvelteShop {
 
     deployable web {
         platform: web
+        design: shadcnSvelte
         targets: api
         ui: WebApp { Sales: api }
         port: 3002

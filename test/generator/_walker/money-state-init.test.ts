@@ -28,6 +28,7 @@ import { describe, expect, it } from "vitest";
 import { coerceMoneyStateInit } from "../../../src/generator/_expr/js-intrinsics.js";
 import type { TypeIR } from "../../../src/ir/types/loom-ir.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const money: TypeIR = { kind: "primitive", name: "money" } as TypeIR;
 const decimal: TypeIR = { kind: "primitive", name: "decimal" } as TypeIR;
@@ -61,7 +62,7 @@ system S {
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-  deployable web { platform: web, targets: api, ui: W { C: api }, port: 3001 }
+  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: W { C: api }, port: 3001 }
 }
 `;
 

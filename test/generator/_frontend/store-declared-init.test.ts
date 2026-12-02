@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const STORES = `
     store Mem {
@@ -64,7 +65,7 @@ async function storeModules(framework: string): Promise<Map<string, string>> {
         }
       }
       deployable api { platform: node, contexts: [C], port: 3000 }
-      deployable web { platform: web, targets: api, ui: Web, port: 3001 }
+      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
   `);
   // Key each emitted store module by its lowercase store name, so the

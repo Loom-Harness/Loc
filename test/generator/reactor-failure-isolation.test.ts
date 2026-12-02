@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = readFileSync(
   new URL("../fixtures/corpus/reactor-failure.ddd", import.meta.url),
@@ -19,7 +20,7 @@ const FIXTURE = readFileSync(
 /** The fixture on `platform`, optionally with its channel made durable — the
  *  shape that wires the outbox relay next to the request path. */
 const source = (platform: string, durable = false): string => {
-  const s = FIXTURE.replace("__PLATFORM__", platform);
+  const s = FIXTURE.replace("__PLATFORM__", platformSource(platform));
   return durable ? s.replace("retention: ephemeral", "retention: work") : s;
 };
 

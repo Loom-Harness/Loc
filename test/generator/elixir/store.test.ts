@@ -90,6 +90,7 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A
@@ -171,6 +172,7 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A
@@ -239,6 +241,7 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A
@@ -294,6 +297,7 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A
@@ -330,6 +334,7 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A
@@ -360,6 +365,7 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable app {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [st]
     serves: A
@@ -388,6 +394,7 @@ system Demo {
   }
   deployable web {
     platform: web
+    design: mantine
     targets: api
     ui: Web { C: api }
     port: 3001
@@ -457,7 +464,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable app { platform: elixir contexts: [C] dataSources: [st] serves: A ui: Web { C: app } port: 4000 }
+  deployable app { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A ui: Web { C: app } port: 4000 }
 }`;
 
   it("emits phx-click AND a synthesized handle_event dispatching the store action", async () => {

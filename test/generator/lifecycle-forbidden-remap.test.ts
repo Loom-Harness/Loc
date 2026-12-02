@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The ONLY guarded routes are the canonical `create` and `destroy`; `bump` is
  *  the UNGATED control operation, so an emitter that gated everything would be
@@ -56,7 +57,7 @@ system Gated {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

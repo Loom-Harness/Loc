@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/parse.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // `platform: web` — the one frontend platform for the static-bundle
@@ -31,7 +32,7 @@ describe("validator: web deployable", () => {
   ])("accepts a web deployable with `targets:` + `ui:` (%s)", async (fw) => {
     const { errors } = await parseString(
       sys(`ui WebApp { ${fw} }
-             deployable web { platform: web, targets: api, ui: WebApp }`),
+             deployable web { platform: web${designClauseFor(fw.replace("framework: ", "") || "react")}, targets: api, ui: WebApp }`),
     );
     expect(errors, errors.join("\n")).toEqual([]);
   });
@@ -47,14 +48,16 @@ describe("validator: web deployable", () => {
         }
         ui WebApp with scaffold(subdomains: [M]) { }
         deployable api { platform: node, contexts: [C], port: 3000 }
-        deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     `);
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
   it("emits `loom.web-deployable-missing-ui` on a web deployable with no ui binding", async () => {
-    const { errors } = await parseString(sys(`deployable web { platform: web, targets: api }`));
+    const { errors } = await parseString(
+      sys(`deployable web { platform: web design: mantine, targets: api }`),
+    );
     expect(
       errors.some(
         (e) => /Web deployable 'web' must declare a 'ui:' binding/.test(e) && /scaffold/.test(e),
@@ -66,7 +69,7 @@ describe("validator: web deployable", () => {
   it("requires `targets:`", async () => {
     const { errors } = await parseString(
       sys(`ui WebApp { }
-           deployable web { platform: web, ui: WebApp }`),
+           deployable web { platform: web design: mantine, ui: WebApp }`),
     );
     expect(
       errors.some((e) => /Frontend deployable 'web' must declare 'targets:/.test(e)),
@@ -77,8 +80,8 @@ describe("validator: web deployable", () => {
   it("rejects a web deployable targeting another frontend", async () => {
     const { errors } = await parseString(
       sys(`ui WebApp { }
-           deployable web1 { platform: web, targets: api, ui: WebApp }
-           deployable web2 { platform: web, targets: web1, ui: WebApp }`),
+           deployable web1 { platform: web design: mantine, targets: api, ui: WebApp }
+           deployable web2 { platform: web design: mantine, targets: web1, ui: WebApp }`),
     );
     expect(
       errors.some((e) => /cannot target another frontend/.test(e)),
@@ -121,7 +124,7 @@ describe("validator: web deployable", () => {
   it("rejects realization axes (frontends carry none)", async () => {
     const { errors } = await parseString(
       sys(`ui WebApp { }
-           deployable web { platform: web { persistence: drizzle }, targets: api, ui: WebApp }`),
+           deployable web { platform: web { persistence: drizzle } design: mantine, targets: api, ui: WebApp }`),
     );
     expect(
       errors.some((e) => /realization axes apply to backend deployables/.test(e)),

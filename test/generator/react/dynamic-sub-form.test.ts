@@ -146,7 +146,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: web targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { Shop: api } port: 3005 }
 }
 `;
 

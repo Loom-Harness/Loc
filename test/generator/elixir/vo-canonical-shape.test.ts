@@ -65,6 +65,7 @@ const SRC = `system Ports {
   resource dockingState { for: Docking, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Docking]
     dataSources: [dockingState]
     serves: DockingApi

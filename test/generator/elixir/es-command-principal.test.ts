@@ -52,6 +52,7 @@ system EsPrincipal {
   resource es { for: Main, kind: eventLog, use: pg }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Main]
     dataSources: [st, es]
     serves: MainApi

@@ -58,6 +58,7 @@ system Shop {
   }
   deployable webApp {
     platform: web
+    design: mantine
     targets: api
     ui: WebApp { Catalog: api }
     port: 3001

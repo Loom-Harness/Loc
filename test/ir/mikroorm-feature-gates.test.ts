@@ -25,6 +25,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A one-context system whose `platform:` clause and context body are the
  *  variables — so the mikroorm and drizzle legs of each case are the SAME
@@ -50,7 +51,7 @@ ${body}
   resource s { for: Orders, kind: state, use: pg }
 ${systemTail}
   deployable d {
-    platform: ${platformClause}
+    platform: ${platformSource(platformClause)}
     contexts: [Orders]
     dataSources: [s]
 ${depTail}
@@ -80,6 +81,7 @@ const FRONTEND_TAIL = `  ui Web { framework: react
   }
   deployable web {
     platform: web
+    design: mantine
     targets: d
     hosts: [Web]
     port: 5173

@@ -10,6 +10,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 async function esErrors(source: string): Promise<string[]> {
   const { model } = await parseString(source, { validate: false });
@@ -34,7 +35,7 @@ system Ledger {
   }
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
-  deployable api { platform: ${platform}, contexts: [Accounts], dataSources: [accountsLog], port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Accounts], dataSources: [accountsLog], port: 4000 }
 }
 `;
 }

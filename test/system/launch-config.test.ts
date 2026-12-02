@@ -52,8 +52,8 @@ system Debug2 {
   api OrdersApi from Sales
   ui SalesUi with scaffold(subdomains: [Sales]) { }
   deployable pyApi      { platform: python contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8000 }
-  deployable phoenixApi { platform: elixir contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000 }
-  deployable webApp     { platform: web targets: pyApi ui: SalesUi port: 3001 }
+  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000 }
+  deployable webApp     { platform: web design: mantine targets: pyApi ui: SalesUi port: 3001 }
 }
 `;
 

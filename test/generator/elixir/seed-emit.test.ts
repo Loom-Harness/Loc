@@ -44,7 +44,7 @@ const SEEDED = `system SeedSys {
   api A from D
   storage primary { type: postgres }
   resource st { for: Catalog, kind: state, use: primary }
-  deployable api1 { platform: elixir, contexts: [Catalog], dataSources: [st], serves: A, port: 8081 }
+  deployable api1 { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [st], serves: A, port: 8081 }
 }`;
 
 // The same system with every `seed` block removed — the strict-additivity
@@ -66,7 +66,7 @@ const UNSEEDED = `system UnseededSys {
   api A from D
   storage primary { type: postgres }
   resource st { for: Catalog, kind: state, use: primary }
-  deployable api1 { platform: elixir, contexts: [Catalog], dataSources: [st], serves: A, port: 8081 }
+  deployable api1 { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [st], serves: A, port: 8081 }
 }`;
 
 const SEEDS = "api1/lib/api1/catalog/seeds.ex";
@@ -243,7 +243,7 @@ describe("elixir/vanilla generator — first-boot seeding", () => {
       api A from Bank
       storage primary { type: postgres }
       resource bankLog { for: Bank, kind: eventLog, use: primary }
-      deployable api1 { platform: elixir, contexts: [Bank], dataSources: [bankLog], serves: A, port: 8081 }
+      deployable api1 { platform: elixir design: coreComponents, contexts: [Bank], dataSources: [bankLog], serves: A, port: 8081 }
     }`;
     const files = await generateSystemFiles(ES);
     const seeds = files.get("api1/lib/api1/bank/seeds.ex")!;

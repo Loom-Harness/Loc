@@ -840,6 +840,7 @@ system DevPlatform {
 
     deployable phoenixApi {
         platform: elixir
+        design: coreComponents
         contexts: [Catalog, Builds, People]
         dataSources: [catalogState, buildsState, peopleState, catalogCache]
         serves: ProjectsApi, DeliveryApi, AccountsApi

@@ -22,6 +22,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** feliz and flutter host their own framework; the other frontends are a
  *  `platform: web` bundle rendering the framework the ui names. */
@@ -51,7 +52,7 @@ const displaySystem = (target: string): string => `
     storage primary { type: postgres }
     resource appState { for: Projects, kind: state, use: primary }
     deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000 }
-    deployable web { platform: ${platformOf(target)}, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
 `;
 
@@ -76,7 +77,7 @@ const noDisplaySystem = (target: string): string => `
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
-    deployable web { platform: ${platformOf(target)}, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
 `;
 

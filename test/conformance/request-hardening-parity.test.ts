@@ -56,7 +56,7 @@ system Fulfil {
   deployable pyApi     { platform: python, contexts: [F], dataSources: [st], serves: FApi, port: 3001 }
   deployable netApi    { platform: dotnet, contexts: [F], dataSources: [st], serves: FApi, port: 3002 }
   deployable javaApi   { platform: java,   contexts: [F], dataSources: [st], serves: FApi, port: 3003 }
-  deployable exApi     { platform: elixir, contexts: [F], dataSources: [st], serves: FApi, port: 3004 }
+  deployable exApi     { platform: elixir design: coreComponents, contexts: [F], dataSources: [st], serves: FApi, port: 3004 }
 }
 `;
 

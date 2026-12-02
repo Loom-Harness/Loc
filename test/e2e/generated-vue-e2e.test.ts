@@ -49,7 +49,7 @@ function injectDesign(src: string, qualified: string): string {
 function retargetDesign(src: string, qualified: string): string {
   const existing = /(\bdesign:\s*)(?:"[^"]*"|\w+)/;
   if (existing.test(src)) return src.replace(existing, `$1"${qualified}"`);
-  // Single-line: `deployable webApp { platform: web, … }`.
+  // Single-line: `deployable webApp { platform: web design: mantine, … }`.
   const singleLine = /(deployable \w+ \{[^}\n]*platform:\s*vue[^}\n]*)\}/;
   if (singleLine.test(src)) {
     return src.replace(singleLine, (_, head) => `${head}design: "${qualified}" }`);

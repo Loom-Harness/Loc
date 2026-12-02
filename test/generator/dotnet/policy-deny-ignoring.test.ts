@@ -13,6 +13,7 @@
 import { describe, expect, it } from "vitest";
 import { dapperScopeClass, inlineDapperScope } from "../../_helpers/dapper-scope.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (persistence: string) => `
   system S {
@@ -35,7 +36,7 @@ const SRC = (persistence: string) => `
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable d { platform: ${persistence}  contexts: [C]  dataSources: [cState]  port: 3000 }
+    deployable d { platform: ${platformSource(persistence)}  contexts: [C]  dataSources: [cState]  port: 3000 }
   }
 `;
 

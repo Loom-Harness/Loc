@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Predicates spelled as the `.ddd` writes them — the needles. */
 const SOURCES = [
@@ -65,7 +66,7 @@ system S {
   api ShopApi from D
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
-  deployable app { platform: ${platform}, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 8080 }
+  deployable app { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 8080 }
 }
 `;
 

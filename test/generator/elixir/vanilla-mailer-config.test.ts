@@ -37,6 +37,7 @@ system Sys {
   ${resource}
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: ${dataSources}
     serves: A

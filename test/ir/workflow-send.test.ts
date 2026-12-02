@@ -20,6 +20,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { isStepStmt } from "../../src/language/generated/ast.js";
 import { printStmt } from "../../src/language/print/print-stmt.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A two-context system: `Ordering` sends to its own handlers and to
  *  `Billing`'s.  `billingHost` decides where Billing is hosted. */
@@ -60,7 +61,7 @@ ${body}
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
   resource bs { for: Billing, kind: state, use: pg }
-  deployable api { platform: ${opts.platform ?? "node"}, contexts: [Ordering${opts.billingHost === "billing" ? "" : ", Billing"}], dataSources: [os${opts.billingHost === "billing" ? "" : ", bs"}], port: 3000 }
+  deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Ordering${opts.billingHost === "billing" ? "" : ", Billing"}], dataSources: [os${opts.billingHost === "billing" ? "" : ", bs"}], port: 3000 }
 ${opts.billingHost === "billing" ? "  deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001 }" : ""}
 }`;
 

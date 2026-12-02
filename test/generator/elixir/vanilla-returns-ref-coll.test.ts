@@ -42,6 +42,7 @@ system Club {
   resource st { for: Membership, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Membership]
     dataSources: [st]
     serves: ClubApi

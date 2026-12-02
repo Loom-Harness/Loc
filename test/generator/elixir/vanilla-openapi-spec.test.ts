@@ -38,6 +38,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -125,6 +126,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -178,6 +180,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -230,6 +233,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -292,7 +296,7 @@ system S {
   api A from O
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [O] dataSources: [oState] serves: A port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [O] dataSources: [oState] serves: A port: 4000 }
 }
 `;
 
@@ -358,6 +362,7 @@ system Nul {
   resource st { for: Cat, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Cat]
     dataSources: [st]
     serves: CatApi

@@ -3,6 +3,7 @@ import { validate } from "../../src/api/index.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { criterionRead } from "../_helpers/criterion-read.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The PREDICATE-POSITION census: every (position × query adapter × shape)
@@ -158,7 +159,7 @@ ${bodyFor(position, shapes)}
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   deployable api {
-    platform: ${ADAPTERS[adapter]}
+    platform: ${platformSource(ADAPTERS[adapter])}
     contexts: [C]
     dataSources: [cState]
     serves: OrdersApi

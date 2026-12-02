@@ -54,6 +54,7 @@ system HeexOpForm {
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Shop]
     dataSources: [shopState]
     serves: ShopApi

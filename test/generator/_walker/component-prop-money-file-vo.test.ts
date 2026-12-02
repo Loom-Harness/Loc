@@ -32,6 +32,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const propSystem = (framework: string): string => `
   system Props {
@@ -71,7 +72,7 @@ const propSystem = (framework: string): string => `
       platform: node, contexts: [Shop], dataSources: [shopState, shopFiles],
       serves: ShopApi, port: 4500
     }
-    deployable web { platform: web, targets: api, ui: Web { Shop: api } }
+    deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { Shop: api } }
   }
 `;
 
@@ -181,7 +182,7 @@ describe("a component parameter may be money / File / a value object", () => {
           platform: node, contexts: [Shop], dataSources: [shopState],
           serves: ShopApi, port: 4501
         }
-        deployable web { platform: web, targets: api, ui: Web { Shop: api } }
+        deployable web { platform: web design: mantine, targets: api, ui: Web { Shop: api } }
       }
     `;
     const files = await generateSystemFiles(moneyPropOnly);

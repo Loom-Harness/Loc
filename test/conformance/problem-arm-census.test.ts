@@ -35,6 +35,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Carries an INVARIANT (so the wire-validation arm is emitted — .NET only
  *  renders its FluentValidation handler when a rule exists) and an operation
@@ -61,7 +62,7 @@ system Census {
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [S]
     dataSources: [st]
     serves: A

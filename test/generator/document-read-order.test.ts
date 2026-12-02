@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // A `shape: document` aggregate's WHOLE-TABLE read is ordered by id — on every
@@ -63,7 +64,8 @@ system DocReadOrder {
 }
 `;
 
-const sourceFor = (platform: string): string => SOURCE.replace("__PLATFORM__", platform);
+const sourceFor = (platform: string): string =>
+  SOURCE.replace("__PLATFORM__", platformSource(platform));
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
   const key = [...files.keys()].find((k) => k.endsWith(suffix));

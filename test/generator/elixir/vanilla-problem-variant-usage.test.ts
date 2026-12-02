@@ -22,11 +22,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const CORPUS = join(import.meta.dirname, "..", "..", "fixtures", "corpus");
 
 function elixirSource(fixture: string): string {
-  return readFileSync(join(CORPUS, `${fixture}.ddd`), "utf8").replace(/__PLATFORM__/g, "elixir");
+  return readFileSync(join(CORPUS, `${fixture}.ddd`), "utf8").replace(
+    /__PLATFORM__/g,
+    platformSource("elixir"),
+  );
 }
 
 async function controllers(fixture: string): Promise<Map<string, string>> {

@@ -45,6 +45,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 /** Every position the `loom.java-reserved-identifier-unsupported` gate used to
  *  refuse, in one model: aggregate field (scalar / bool / money / VO / VO array
@@ -93,7 +94,7 @@ system RW {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [st]
     serves: A

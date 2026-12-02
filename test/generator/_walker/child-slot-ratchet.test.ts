@@ -48,6 +48,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { felizTarget } from "../../../src/generator/feliz/feliz-target.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const GENERATOR_ROOT = path.join(repoRoot, "src", "generator");
@@ -263,7 +264,7 @@ describe("the default is load-bearing end to end", () => {
         }
       }
       deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-      deployable web { platform: ${framework} targets: api ui: WebApp { Sales: api } port: 3000 }
+      deployable web { platform: ${framework}${designClauseFor(framework)} targets: api ui: WebApp { Sales: api } port: 3000 }
     }
   `;
 

@@ -162,6 +162,7 @@ system StorefrontPhoenix {
 
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Storefront]
     dataSources: [storefrontState]
     serves: StorefrontApi

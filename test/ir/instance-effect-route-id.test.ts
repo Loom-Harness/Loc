@@ -11,6 +11,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.instance-effect-needs-route-id";
 
@@ -46,7 +47,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(plat)} targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: ${hostOf(plat)}${designClauseFor(plat)} targets: api ui: Web { C: api } port: 3001 }
 }`;
 
 const RESERVE_ACTION = `action reserveNow() {
@@ -122,7 +123,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(plat)} targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: ${hostOf(plat)}${designClauseFor(plat)} targets: api ui: Web { C: api } port: 3001 }
 }`;
 
 describe("loom.match-await-arg-mismatch (senior-toolchain arity check)", () => {

@@ -105,7 +105,10 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
   });
 
   it("Elixir binds the loaded saga row, not a free `state`", async () => {
-    const wf = await fileEndingWith("platform: elixir", "workflows/fulfillment.ex");
+    const wf = await fileEndingWith(
+      "platform: elixir design: coreComponents",
+      "workflows/fulfillment.ex",
+    );
     // The defect: `with state <- (%{state | status: "Pending"})` — the RHS
     // `state` was never bound anywhere in `run/1`.
     expect(wf).toContain('key = params["orderId"]');
@@ -271,7 +274,10 @@ describe("a create that ASSIGNS the correlation field from a param (F58 residue)
   });
 
   it("Elixir binds BOTH the row and the param the assignment reads", async () => {
-    const wf = await assignedFile("platform: elixir", "workflows/fulfilment.ex");
+    const wf = await assignedFile(
+      "platform: elixir design: coreComponents",
+      "workflows/fulfilment.ex",
+    );
     // The param destructure — its collector had no `assign` arm, so `order`
     // was an undefined variable in the emitted `run/1`.
     expect(wf).toContain('%{"order" => order} = params');

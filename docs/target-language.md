@@ -405,7 +405,7 @@ ui Web with scaffold(api: SalesApi) {
 | Construct | Notes | When |
 | --- | --- | --- |
 | `ui`, `area`, `page`, `component` (with `slot` and `action` params), `state`, `derived`, lambdas, `match`, `match await` | A closed library of primitives: layout, forms, display. | today |
-| `design: <pack>` | Every ui names its pack on the deployable that renders it; there is no default pack. | today, changing |
+| `design: <pack>` | Every ui names its pack on the deployable that renders it; there is no default pack, and a deployable that omits it is `loom.design-required`. | today |
 | `store` with `persist: local` | Shared client state that survives a reload. | today |
 | `action`, calls to the API, `navigate`, `toast` | Named handlers. | today |
 | `signOut()` | A view effect like `navigate()` and `toast()`, legal only in an action body. Sign-out is the author's own action calling it; the scaffold writes that action into the frame as visible source. | coming |

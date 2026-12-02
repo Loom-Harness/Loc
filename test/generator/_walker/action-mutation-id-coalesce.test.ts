@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SYS = (framework: string) => `
 system Soft {
@@ -54,7 +55,7 @@ system Soft {
     port: 4501
   }
   deployable web {
-    platform: web
+    platform: web${designClauseFor(framework)}
     targets: api
     ui: WebApp { Work: api }
     port: 4502

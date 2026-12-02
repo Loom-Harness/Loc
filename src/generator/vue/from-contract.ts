@@ -100,6 +100,7 @@ import {
 import type { LoadedPack } from "../_packs/loader.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
+import { requireDesign } from "../_packs/require-design.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
@@ -212,8 +213,8 @@ export function generateVueFromContract(
   const aggregates = clientAggregates(contract, contextNames);
 
   // `deployable.design` is fully qualified by lowering ("vuetify@v3");
-  // the `??` default is defensive against programmatic IR construction.
-  const design = host.design ?? "vuetify@v3";
+  // it is always declared.
+  const design = requireDesign(host);
   const pack = loadPack(resolvePackDir(design, host.designBaseDir));
 
   // Every deployable rendering a Vue ui declares a `ui:` binding (validator rule

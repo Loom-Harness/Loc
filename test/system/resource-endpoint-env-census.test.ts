@@ -23,6 +23,7 @@ import { registeredSourceTypes, sourceTypeFor } from "../../src/util/source-type
 import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = path.join(REPO_ROOT, "test/fixtures/corpus/resource-endpoints.ddd");
 const CLIENT_KINDS = ["objectStore", "queue", "api", "email"] as const;
@@ -80,7 +81,7 @@ describe("resource endpoint env census", () => {
 
   it.each(BACKENDS)("every %s client reads its host env var", async (backend) => {
     const src = fs.readFileSync(FIXTURE, "utf8");
-    const files = await generateSystemFiles(src.replace("__PLATFORM__", backend));
+    const files = await generateSystemFiles(src.replace("__PLATFORM__", platformSource(backend)));
     const client = [...files].filter(([p]) => isClientSource(p)).map(([, c]) => c);
     const misses: string[] = [];
     let checked = 0;

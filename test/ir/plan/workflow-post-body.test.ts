@@ -9,11 +9,12 @@ import { describe, expect, it } from "vitest";
 import { workflowPostBody } from "../../../src/ir/plan/index.js";
 import { commandWorkflowsOf } from "../../../src/ir/util/workflow-command-route.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function stepsOf(fixture: string): Promise<Record<string, string[]>> {
   const text = readFileSync(`test/fixtures/corpus/${fixture}.ddd`, "utf8").replaceAll(
     "__PLATFORM__",
-    "node",
+    platformSource("node"),
   );
   const loom = await buildLoomModel(text);
   const out: Record<string, string[]> = {};

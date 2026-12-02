@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOFT = `
 system S {
@@ -65,7 +66,9 @@ async function gen(src: string, platform: string): Promise<Map<string, string>> 
   const key = `${src.length}:${src.slice(0, 40)}:${platform}`;
   let files = cache.get(key);
   if (!files) {
-    files = await generateSystemFiles(src.replace("platform: node ", `platform: ${platform} `));
+    files = await generateSystemFiles(
+      src.replace("platform: node ", `platform: ${platformSource(platform)} `),
+    );
     cache.set(key, files);
   }
   return files;
