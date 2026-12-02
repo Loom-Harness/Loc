@@ -11,6 +11,7 @@ import {
   resourceCalls,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
 import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
   handlerConcurrency,
@@ -31,6 +32,7 @@ import {
   renderHatchWrapper,
 } from "./hatch-wrapper.js";
 import { projectionWireName } from "./projection-builder.js";
+import { answersReferencedDelete } from "./referenced-delete.js";
 
 // ---------------------------------------------------------------------------
 // Explicit application/transport layer → Hono emission
@@ -863,7 +865,11 @@ function emitRouteHandler(
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const chunks = renderWorkflowStmtChunks(
     h.statements,
-    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined, writeScope)),
+    announcer.wrap(
+      answersReferencedDelete(
+        honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined, writeScope),
+      ),
+    ),
     "    ",
   );
   chunks.forEach((chunk, i) => {
@@ -1138,7 +1144,9 @@ function entryHandlerBody(
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const body = renderWorkflowStmtChunks(
     h.statements,
-    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined)),
+    announcer.wrap(
+      answersReferencedDelete(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined)),
+    ),
     "        ",
   ).flatMap((chunk, i) =>
     cc && i === cc.loadIndex
@@ -1423,6 +1431,7 @@ export function buildExplicitRoutesFile(
       externBody: contexts.some((c) =>
         [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])].some((h) => h.extern),
       ),
+      referencedDelete: handlersDeleteRows(contexts),
     }),
   );
   body.push("");
@@ -1727,6 +1736,7 @@ function handlerBodyImports(
     "NotImplementedError",
     "ConcurrencyError",
     "SavePreconditionError",
+    "ReferencedInUseError",
   ].filter((name) => new RegExp(`\\b${name}\\b`).test(symbolStr));
   const out: BodyImports = {
     errors: [],

@@ -1,0 +1,49 @@
+{
+  "title": "a still-referenced delete through a scaffolded destroy handler answers the referenced-in-use refusal the derived destroy route answers, and an unreferenced one deletes",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node",
+    "java"
+  ],
+  "note": "the twin of the derived destroy route's foreign-key arm, spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; java's integrity advice already answers it, the other frozen backends do not",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend's destroy handler has no still-referenced arm: the restrict violation reaches its generic handler and answers 500.",
+        "issue": "#6891-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a rack a book still names refuses its delete": "→ 500\\b"
+        },
+        "reason": "frozen target: a scaffolded handler's still-referenced delete is answered on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend's destroy handler has no still-referenced arm: the restrict violation reaches its generic handler and answers 500.",
+        "issue": "#6891-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a rack a book still names refuses its delete": "→ 500\\b"
+        },
+        "reason": "frozen target: a scaffolded handler's still-referenced delete is answered on node only"
+      },
+      "python": {
+        "//": "A frozen backend's destroy handler has no still-referenced arm: the restrict violation reaches its generic handler and answers 500.",
+        "issue": "#6891-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a rack a book still names refuses its delete": "→ 500\\b"
+        },
+        "reason": "frozen target: a scaffolded handler's still-referenced delete is answered on node only"
+      },
+      "elixir": {
+        "//": "A frozen backend's destroy handler has no still-referenced arm: the restrict violation reaches its generic handler and answers 500.",
+        "issue": "#6891-FROZEN",
+        "expect": "fail",
+        "tests": {
+          "a rack a book still names refuses its delete": "→ 500\\b"
+        },
+        "reason": "frozen target: a scaffolded handler's still-referenced delete is answered on node only"
+      }
+    }
+  }
+}

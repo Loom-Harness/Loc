@@ -16,6 +16,7 @@ import {
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
+import { handlersDeleteRows, referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import { migratesAtBoot } from "../../../ir/util/databases.js";
@@ -387,6 +388,7 @@ function errorsTs(
   emitValueObjectInvariant = false,
   emitDomainFloorCodes = false,
   emitSavePrecondition = false,
+  emitReferencedInUse = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
@@ -479,6 +481,20 @@ export class SavePreconditionError extends Error {
     super(\`\${aggregate} \${id} failed its save-time precondition (\${error})\`);
     this.name = "SavePreconditionError";
     this.error = error;
+  }
+}
+`
+    : ""
+}${
+  emitReferencedInUse
+    ? `/** A delete the request asked for hit a row another row still names (its
+ *  foreign key is \`ON DELETE RESTRICT\`) — raised by a command handler's
+ *  \`Repo.remove(o)\`.  The per-router catch answers it with the resolved
+ *  \`ReferencedInUse\` status; \`message\` is the problem detail. */
+export class ReferencedInUseError extends Error {
+  constructor(aggregate: string) {
+    super(\`${referencedDeleteAnswer().detail("${aggregate}")}\`);
+    this.name = "ReferencedInUseError";
   }
 }
 `
@@ -1094,6 +1110,9 @@ export function generateTypeScriptForContexts(
       emitVoInvariant,
       emitDomainFloorCodes,
       aggregatesHaveSavePreconditions(merged.aggregates),
+      // A command handler's delete raises the still-referenced refusal; a
+      // project whose handlers delete nothing stays byte-identical.
+      handlersDeleteRows([merged]),
     ),
   );
   // The server never translates a response: every refusal carries the

@@ -167,6 +167,12 @@ export {
   type ScopedReference,
   scopedReferences,
 } from "./ref-scope.js";
+export {
+  handlerDeletes,
+  handlersDeleteRows,
+  type ReferencedDeleteAnswer,
+  referencedDeleteAnswer,
+} from "./referenced-delete.js";
 export { domainFindShape } from "./repo-find-shape.js";
 export {
   contextOperations,
