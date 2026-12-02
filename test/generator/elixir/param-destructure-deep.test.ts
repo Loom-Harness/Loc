@@ -19,8 +19,8 @@ system Shop {
         operation extend(at: datetime) { until := at }
       }
       repository Orders for Order { }
-      command ExtendOrder { orderId: Order id  n: int }
-      commandHandler ExtendIt(cmd: ExtendOrder): Order id {
+      command ExtendBy { orderId: Order id  n: int }
+      commandHandler ExtendIt(cmd: ExtendBy): Order id {
         let o = Orders.get(cmd.orderId)
         o.extend(now() + days(cmd.n))
         return o.id

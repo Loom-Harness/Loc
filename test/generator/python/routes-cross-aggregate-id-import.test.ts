@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // Regression: an operation whose param is a cross-aggregate `X id` emits
-// `XId(...)` in the FastAPI route, so the route must import `XId`. The import
+// `XId(...)` in the FastAPI route and annotates the handler param as `XId`,
+// so both modules must import `XId`. The import
 // collector used to draw only from the aggregate's own name + fields, so an id
 // reached via an operation param (or a contained-entity field) was referenced
 // but never imported → `NameError` at runtime (surfaced by the python
@@ -32,11 +33,22 @@ system S {
 describe("python routes — cross-aggregate operation-param id import", () => {
   it("imports the foreign id type referenced only through an operation param", async () => {
     const files = await generateSystemFiles(SRC);
-    const routes = files.get("api/app/http/order_routes.py");
-    expect(routes, "order_routes.py should be emitted").toBeDefined();
-    // The op body wraps the param as ProductId(...) — that reference must be imported.
-    expect(routes).toMatch(/ProductId\(/);
+    // `api SalesApi from Sales` binds the op route explicitly in the api's
+    // router; it wraps the param as ProductId(...) — that reference must be
+    // imported.
+    const routes = files.get("api/app/http/sales_api_routes.py");
+    expect(routes, "sales_api_routes.py should be emitted").toBeDefined();
+    expect(routes).toContain(
+      "AttachOrderCommand(id=OrderId(id), product_id=ProductId(body.productId))",
+    );
     expect(routes, "ProductId referenced but not imported (NameError at runtime)").toMatch(
+      /from app\.domain\.ids import[^\n]*\bProductId\b/,
+    );
+    // The scaffolded handler names the foreign id only through the op param.
+    const handler = files.get("api/app/application/attach_order.py");
+    expect(handler, "attach_order.py should be emitted").toBeDefined();
+    expect(handler).toContain("product_id: ProductId");
+    expect(handler, "ProductId referenced but not imported (NameError at runtime)").toMatch(
       /from app\.domain\.ids import[^\n]*\bProductId\b/,
     );
   });

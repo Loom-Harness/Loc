@@ -181,7 +181,9 @@ describe("vanilla — Slice P4.2 event-sourcing emit", () => {
     expect(ctl).toContain("defp command_error(conn, {:forbidden, ");
     expect(ctl).toContain('ProblemDetails.problem_response(conn, 422, "Unprocessable Entity"');
     const router = get(f, "/router.ex");
-    expect(router).toContain('post "/accounts/:id/deposit", AccountController, :deposit');
+    // `api A … from Core` serves the operation through the route `scaffoldApi`
+    // writes, on the api's routes controller.
+    expect(router).toContain('post "/accounts/:id/deposit", ARoutesController, :deposit_account');
     // event-sourced aggregates have no generic field-update / delete surface
     expect(router).not.toContain('patch "/accounts/:id"');
     expect(router).not.toContain('delete "/accounts/:id"');

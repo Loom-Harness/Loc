@@ -27,34 +27,60 @@ async function build() {
 describe("python when gate + can-query", () => {
   it("injects the DisallowedError state gate before the operation body", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain("from app.domain.errors import DisallowedError");
-    expect(routes).toContain('if not (found.status == "Draft"):');
-    expect(routes).toContain(
+    // The gate is the aggregate method's own: it runs on the loaded aggregate
+    // before the mutation, so every caller (the scaffolded handler the api's
+    // route dispatches to included) goes through it.
+    const domain = files.get("api/app/domain/order.py")!;
+    expect(domain).toContain("from app.domain.errors import DisallowedError");
+    const submit = domain.slice(domain.indexOf("    def submit(self) -> None:"));
+    expect(submit).toContain('if not (self._status == "Draft"):');
+    expect(submit).toContain(
       "raise DisallowedError(\"operation 'submit' is not allowed in the current state of Order.\")",
     );
-    // The gate runs after the load and before the domain mutation.
-    const submit = routes.slice(routes.indexOf("async def submit_order"));
-    expect(submit.indexOf("DisallowedError")).toBeLessThan(submit.indexOf("found.submit()"));
+    expect(submit.indexOf("DisallowedError")).toBeLessThan(
+      submit.indexOf('self._status = "Submitted"'),
+    );
+    // The handler loads the aggregate and calls the gated method.
+    const handler = files.get("api/app/application/submit_order.py")!;
+    const loadAt = handler.indexOf("o = await orders.get_by_id(id)");
+    expect(loadAt).toBeGreaterThan(-1);
+    expect(handler.indexOf("o.submit()")).toBeGreaterThan(loadAt);
   });
 
   it("emits the side-effect-free can_<op> companion returning { allowed }", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain("class CanResponse(BaseModel):");
-    expect(routes).toContain("    allowed: bool");
-    expect(routes).toContain(
-      '@router.get("/{id}/can_submit", response_model=CanResponse, operation_id="canSubmitOrder"',
+    const api = files.get("api/app/http/orders_api_routes.py")!;
+    expect(api).toContain('@router.get("/orders/{id}/can_submit", operation_id="canSubmitOrder"');
+    expect(api).toContain(
+      "result = await dispatch_can_submit_order_query(session, CanSubmitOrderQuery(id=OrderId(id)))",
     );
-    expect(routes).toContain("async def can_submit_order(");
-    expect(routes).toContain('return {"allowed": found.status == "Draft"}');
+    const canSubmit = files.get("api/app/application/can_submit_order.py")!;
+    expect(canSubmit).toContain("async def can_submit_order(");
+    expect(canSubmit).toContain('return {"allowed": ((o.status == "Draft"))}');
     // A predicate that calls an aggregate function renders the method — by its
     // PUBLIC name, the same one the `def` site now emits
     // (`aggregate-function-visibility.test.ts`).
-    expect(routes).toContain('return {"allowed": found.can_cancel()}');
+    expect(files.get("api/app/application/can_cancel_order.py")!).toContain(
+      'return {"allowed": ((o.can_cancel()))}',
+    );
     // The can-query loads but does not mutate / save.
-    const canBlock = routes.slice(routes.indexOf("async def can_submit_order"));
-    expect(canBlock.slice(0, canBlock.indexOf("@router")).includes("repo.save")).toBe(false);
+    expect(canSubmit).not.toContain(".save(");
+    expect(canSubmit).not.toContain("o.submit(");
+  });
+
+  it("declares the can_<op> answer as the { allowed } model", async () => {
+    const files = await build();
+    const api = files.get("api/app/http/orders_api_routes.py")!;
+    const decorator =
+      api.split("\n").find((l) => l.startsWith('@router.get("/orders/{id}/can_submit"')) ?? "";
+    const model =
+      decorator.match(/response_model=(\w+)/)?.[1] ?? decorator.match(/200: \{"model": (\w+)/)?.[1];
+    expect(model, "the can_submit route declares a 200 body model").toBeDefined();
+    const http = [...files]
+      .filter(([p]) => p.startsWith("api/app/http/"))
+      .map(([, c]) => c)
+      .join("\n");
+    expect(http).toMatch(new RegExp(`class ${model}\\(BaseModel\\):\\n {4}allowed: bool\\n`));
   });
 
   it("maps DisallowedError to a 409 Disallowed problem response in the app", async () => {

@@ -244,22 +244,30 @@ describe("audited — TypeScript emission", () => {
     expect(schema).toContain('export const auditRecords = pgTable("audit_records"');
     expect(schema).toContain('jsonb("before")');
 
-    const routes = files.get("api/http/cart.routes.ts")!;
+    // `api MApi from M` routes `cancel` to the handler `scaffoldHandlers`
+    // emits; node renders it into the context's dispatch module.
+    const dispatch = files.get("api/http/c-dispatch.ts")!;
     // The save and the audit insert share one transaction (atomic).
-    expect(routes).toContain("await db.transaction(async (tx) => {");
-    // The repo built on the route's `tx` takes the DEFERRING dispatcher, not
+    expect(dispatch).toContain("await db.transaction(async (tx) => {");
+    // The repo built on the handler's `tx` takes the DEFERRING dispatcher, not
     // the root one: dispatching inside the caller's open transaction
     // deadlocks an in-process subscriber on a single-connection driver
     // (see audited-route-dispatch.test.ts).
-    expect(routes).toContain("const repoTx = new CartRepository(tx, __deferred);");
-    expect(routes).toContain("await repoTx.save(aggregate, expectedVersion);");
-    expect(routes).toContain("await tx.insert(schema.auditRecords).values({");
-    expect(routes).toContain('operationId: "cancelCart",');
-    expect(routes).toContain('action: "cancel",');
-    expect(routes).toContain('targetType: "Cart",');
-    expect(routes).toContain("targetId: id,");
-    expect(routes).toContain("const before = repoTx.toWire(aggregate);");
-    expect(routes).toContain("const after = repoTx.toWire(aggregate);");
+    expect(dispatch).toContain("const __deferred = deferredDispatcher(events);");
+    expect(dispatch).toContain("const carts = new CartRepository(tx, __deferred);");
+    expect(dispatch).toContain("await carts.save(o);");
+    expect(dispatch).toContain("await tx.insert(schema.auditRecords).values({");
+    expect(dispatch).toContain('operationId: "cancelCart",');
+    expect(dispatch).toContain('action: "cancel",');
+    expect(dispatch).toContain('targetType: "Cart",');
+    expect(dispatch).toContain("targetId: o.id as string,");
+    expect(dispatch).toContain("const __auditBefore0 = carts.toWire(o);");
+    expect(dispatch).toContain("after: carts.toWire(o),");
+    // The insert follows the save, inside the same transaction callback.
+    const body = dispatch.slice(dispatch.indexOf("dispatchCancelCartCommand"));
+    expect(body.indexOf("await carts.save(o);")).toBeLessThan(
+      body.indexOf("await tx.insert(schema.auditRecords)"),
+    );
   });
 
   it("stamps the request correlation id + scope id onto the audit row from the carrier", async () => {
@@ -269,18 +277,23 @@ describe("audited — TypeScript emission", () => {
     expect(schema).toContain('correlationId: text("correlation_id")');
     expect(schema).toContain('scopeId: text("scope_id")');
     expect(schema).toContain('index("audit_records_correlation_idx").on(t.correlationId)');
-    // The route reads the ambient RequestContext and stamps both onto the row.
-    const routes = files.get("api/http/cart.routes.ts")!;
-    expect(routes).toContain('import { requestContext } from "../obs/als";');
-    expect(routes).toContain("const reqCtx = requestContext();");
-    expect(routes).toContain("correlationId: reqCtx?.correlationId ?? null,");
-    expect(routes).toContain("scopeId: reqCtx?.scopeId ?? null,");
+    // The handler reads the ambient RequestContext and stamps both onto the row.
+    const dispatch = files.get("api/http/c-dispatch.ts")!;
+    expect(dispatch).toMatch(/import \{[^}]*\brequestContext\b[^}]*\} from "\.\.\/obs\/als";/);
+    expect(dispatch).toContain("const __auditCtx0 = requestContext();");
+    expect(dispatch).toContain("correlationId: __auditCtx0?.correlationId ?? null,");
+    expect(dispatch).toContain("scopeId: __auditCtx0?.scopeId ?? null,");
   });
 
   it("instruments only the audited operation, not the plain one", async () => {
-    const routes = (await generateSystemFiles(SYSTEM())).get("api/http/cart.routes.ts")!;
+    const files = await generateSystemFiles(SYSTEM());
+    const http = [...files.entries()]
+      .filter(([p]) => p.startsWith("api/http/"))
+      .map(([, c]) => c)
+      .join("\n");
     // Exactly one audit insert site (cancel); touch is uninstrumented.
-    expect(routes.match(/tx\.insert\(schema\.auditRecords\)/g)).toHaveLength(1);
+    expect(http.match(/tx\.insert\(schema\.auditRecords\)/g)).toHaveLength(1);
+    expect(files.get("api/http/c-dispatch.ts")).toContain("dispatchTouchCartCommand");
   });
 
   it("emits no audit table or transaction when no operation is audited (toggle off)", async () => {
@@ -291,6 +304,7 @@ describe("audited — TypeScript emission", () => {
     const files = await generateSystemFiles(src);
     expect(files.get("api/db/schema.ts")).not.toContain("auditRecords");
     expect(files.get("api/http/cart.routes.ts")).not.toContain("tx.insert(schema.auditRecords)");
+    expect(files.get("api/http/c-dispatch.ts")).not.toContain("tx.insert(schema.auditRecords)");
   });
 });
 

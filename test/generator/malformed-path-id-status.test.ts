@@ -95,18 +95,22 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
   });
 
   it("python: the {id} path param ENFORCES the uuid format it publishes", async () => {
-    const routes = fileEndingWith(
-      await generateSystemFiles(src("python")),
-      "app/http/order_routes.py",
+    const files = await generateSystemFiles(src("python"));
+    // `api A from D` — the by-id read and the destroy live on the api router,
+    // which binds `{id}` through the shared `UuidStr` wire type.
+    const routes = fileEndingWith(files, "app/http/a_routes.py");
+    expect(routes).toContain("from app.http.wire_models import UuidStr");
+    expect(routes).toContain("async def get_order_by_id_route(id: UuidStr,");
+    expect(routes).toContain("async def destroy_order_route(id: UuidStr,");
+    // A bare `str` carrying a documentation-only `format` let a malformed id
+    // sail through to the repository: the type ENFORCES the pattern…
+    const wire = fileEndingWith(files, "app/http/wire_models.py");
+    expect(wire).toContain(
+      'StringConstraints(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")',
     );
-    // `json_schema_extra` alone was documentation: the param stayed a bare
-    // `str` and a malformed id sailed through to the repository.
-    expect(routes).toContain(
-      'Path(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"',
-    );
-    // …and the published `format` is unchanged, so the cross-backend
-    // path-param parity dimension (type + format) still compares equal.
-    expect(routes).toContain('json_schema_extra={"format": "uuid"}');
+    // …and publishes `format: uuid`, so the cross-backend path-param parity
+    // dimension (type + format) still compares equal.
+    expect(wire).toContain('WithJsonSchema({"type": "string", "format": "uuid"})');
   });
 
   // elixir — the fifth backend, never measured when the four above were
@@ -155,7 +159,7 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
   });
 
   it("node / .NET: the two that already answered 422 keep their mechanism", async () => {
-    const hono = fileEndingWith(await generateSystemFiles(src("node")), "http/order.routes.ts");
+    const hono = fileEndingWith(await generateSystemFiles(src("node")), "http/a-routes.ts");
     expect(hono).toContain("params: z.object({ id: UuidString })");
 
     const dotnet = await generateSystemFiles(src("dotnet"));

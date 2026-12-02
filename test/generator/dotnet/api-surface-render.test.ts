@@ -70,24 +70,36 @@ function normalisePath(p: string): string {
   return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }
 
-/** The controller source + its `[Route("...")]` base. */
-function controller(files: Map<string, string>): { src: string; base: string } {
-  const src =
-    [...files].find(([p, c]) => p.endsWith(".cs") && /\[Route\("api\/orders"\)\]/.test(c))?.[1] ??
-    "";
-  return { src, base: src.match(/\[Route\("([^"]*)"\)\]/)?.[1] ?? "" };
+/** Every `[Http<M>]` action across the emitted controllers, as absolute
+ *  method+path plus the attribute block above it.  The derived router's
+ *  `[Route("api/orders")]` class mounts relative paths; a served api's
+ *  explicit-route controller mounts absolute ones (`[HttpGet("/api/…")]`). */
+interface Action {
+  readonly key: string;
+  readonly attrs: string;
 }
-
-/** `[Http<M>]` / `[Http<M>("<p>")]` → absolute method+path (attribute paths
- *  carry no leading slash). */
-function scrapeRoutes(files: Map<string, string>): Route[] {
-  const { src, base } = controller(files);
-  const out: Route[] = [];
-  for (const m of src.matchAll(/\[Http(Get|Post|Put|Patch|Delete)(?:\("([^"]*)"\))?\]/g)) {
-    const seg = m[2] ? `/${m[2]}` : "";
-    out.push({ method: m[1]!, path: normalisePath(`/${base}${seg}`) });
+function scrapeActions(files: Map<string, string>): Action[] {
+  const out: Action[] = [];
+  for (const [p, src] of files) {
+    if (!p.endsWith("Controller.cs")) continue;
+    const base = src.match(/^\[Route\("([^"]*)"\)\]/m)?.[1] ?? "";
+    for (const m of src.matchAll(
+      /\[Http(Get|Post|Put|Patch|Delete)(?:\("([^"]*)"\))?\]([\s\S]*?)public\s/g,
+    )) {
+      const seg = m[2] ?? "";
+      const path = seg.startsWith("/") ? seg : `/${base}${seg ? `/${seg}` : ""}`;
+      out.push({ key: key({ method: m[1]!, path: normalisePath(path) }), attrs: m[3]! });
+    }
   }
   return out;
+}
+
+/** `[Http<M>]` / `[Http<M>("<p>")]` → absolute method+path. */
+function scrapeRoutes(files: Map<string, string>): Route[] {
+  return scrapeActions(files).map((a) => {
+    const [method, path] = a.key.split(" ");
+    return { method: method!, path: path! };
+  });
 }
 
 type Shape = "none" | "paged" | "array" | "idEnvelope" | "canEnvelope" | "entity";
@@ -104,7 +116,6 @@ function shapeOfFields(fields: readonly string[]): Shape {
 /** The 2xx `[ProducesResponseType]`, resolved through the emitted `record`.
  *  A bare `[ProducesResponseType(204)]` names no type: bodiless. */
 function scrapeShapes(files: Map<string, string>): Map<string, MaybeShape> {
-  const { src, base } = controller(files);
   const all = [...files.values()].join("\n");
 
   const record = (name: string): MaybeShape => {
@@ -120,34 +131,30 @@ function scrapeShapes(files: Map<string, string>): Map<string, MaybeShape> {
   };
 
   const out = new Map<string, MaybeShape>();
-  const re = /\[Http(Get|Post|Put|Patch|Delete)(?:\("([^"]*)"\))?\]([\s\S]*?)public\s/g;
-  for (const m of src.matchAll(re)) {
-    const seg = m[2] ? `/${m[2]}` : "";
-    const k = key({ method: m[1]!, path: normalisePath(`/${base}${seg}`) });
+  for (const a of scrapeActions(files)) {
     const success = [
-      ...m[3]!.matchAll(/\[ProducesResponseType\((?:typeof\((.+?)\), )?(2\d\d)\)\]/g),
+      ...a.attrs.matchAll(/\[ProducesResponseType\((?:typeof\((.+?)\), )?(2\d\d)\)\]/g),
     ];
-    out.set(k, success.length === 0 ? undefined : success[0]![1] ? record(success[0]![1]) : "none");
+    out.set(
+      a.key,
+      success.length === 0 ? undefined : success[0]![1] ? record(success[0]![1]) : "none",
+    );
   }
   return out;
 }
 
 /** The 4xx/5xx `[ProducesResponseType(typeof(ProblemResponse), NNN, "application/problem+json")]` per route. */
 function scrapeErrors(files: Map<string, string>): Map<string, number[]> {
-  const { src, base } = controller(files);
   const out = new Map<string, number[]>();
-  for (const m of src.matchAll(
-    /\[Http(Get|Post|Put|Patch|Delete)(?:\("([^"]*)"\))?\]([\s\S]*?)public\s/g,
-  )) {
-    const seg = m[2] ? `/${m[2]}` : "";
+  for (const a of scrapeActions(files)) {
     const codes = [
-      ...m[3]!.matchAll(
+      ...a.attrs.matchAll(
         /\[ProducesResponseType\((?:typeof\(.+?\), )?([45]\d\d)(?:, "application\/problem\+json")?\)\]/g,
       ),
     ]
       .map((c) => Number(c[1]))
       .sort((a, b) => a - b);
-    out.set(key({ method: m[1]!, path: normalisePath(`/${base}${seg}`) }), codes);
+    out.set(a.key, codes);
   }
   return out;
 }

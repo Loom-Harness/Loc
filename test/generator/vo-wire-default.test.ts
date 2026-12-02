@@ -57,7 +57,8 @@ describe("a value-object field default renders in the WIRE shape", () => {
     // file cannot even name the domain type (CS0246).
     expect(req).not.toContain("= new Money(");
 
-    const ctl = fileEndingWith(files, "InvoicesController.cs");
+    // `api … from` routes the create on the api controller.
+    const ctl = fileEndingWith(files, "BillingApiRoutesController.cs");
     expect(ctl).toContain('request.Total is null ? new Money(0m, "USD")');
   });
 
@@ -83,7 +84,8 @@ describe("a value-object field default renders in the WIRE shape", () => {
     expect(req).toContain("IReadOnlyList<string>? Tags = null");
     expect(req).not.toMatch(/Tags = \[/);
 
-    const ctl = fileEndingWith(files, "InvoicesController.cs");
+    // `api … from` routes the create on the api controller.
+    const ctl = fileEndingWith(files, "BillingApiRoutesController.cs");
     expect(ctl).toContain("request.Tags is null ? [] : request.Tags.Select(__e => __e).ToList()");
   });
 

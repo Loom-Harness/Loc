@@ -189,13 +189,20 @@ describe("Hono (node) generator — lifecycle stamps", () => {
   });
 
   it("neither the create route nor the update route stamps", async () => {
-    const routes = find(await build(SRC), /order\.routes\.ts$/);
-    expect(routes).not.toContain("_stampOnCreate");
-    expect(routes).not.toContain("_stampOnUpdate");
+    // `api A from D` — the create and update routes dispatch to the scaffolded
+    // handlers, which own the create → save and load → update → save.
+    const files = await build(SRC);
+    for (const re of [/order\.routes\.ts$/, /a-routes\.ts$/, /shop-dispatch\.ts$/]) {
+      const http = find(files, re);
+      expect(http).not.toContain("_stampOnCreate");
+      expect(http).not.toContain("_stampOnUpdate");
+    }
+    const dispatch = find(files, /shop-dispatch\.ts$/);
     // The handler is just create → save.
-    expect(routes).toMatch(
-      /const created = Order\.create\(\{[^}]*\}\);\s*\n\s*await repo\.save\(created\);/,
+    expect(dispatch).toMatch(
+      /const o = Order\.create\(\{[^}]*\}\);\s*\n\s*await orders\.save\(o\);/,
     );
+    expect(dispatch).toMatch(/o\.update\([^\n]*\);\s*\n\s*await orders\.save\(o\);/);
   });
 
   it("a CLAIM-valued principal stamp reads the claim off the ambient principal, not the actor id", async () => {

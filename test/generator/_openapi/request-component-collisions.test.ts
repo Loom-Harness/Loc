@@ -91,16 +91,23 @@ describe("request-component names (F-026)", () => {
 
     // The component name is ALSO the emitted const identifier and the `schema:`
     // reference in `createRoute`.  A fix that moved only the `.openapi()` label
-    // would emit TypeScript that does not compile, so all three are pinned per
-    // file — this is the assertion that fails if the three drift apart.
-    for (const [file, name] of [
-      [routes, "WorkOrdersScheduleWorkOrderRequest"],
-      [workflows, "WorkflowsScheduleWorkOrderRequest"],
+    // would emit TypeScript that does not compile, so all three are pinned —
+    // this is the assertion that fails if the three drift apart.  The
+    // operation's route is the one `api OpsApi from Ops` scaffolds, so its
+    // reference (and the import that binds it) lives in the api's routes
+    // module, beside the component the aggregate's module declares.
+    const apiRoutes = files.get("api/http/opsApi-routes.ts") ?? "";
+    for (const [decl, ref, name] of [
+      [routes, apiRoutes, "WorkOrdersScheduleWorkOrderRequest"],
+      [workflows, workflows, "WorkflowsScheduleWorkOrderRequest"],
     ] as const) {
-      expect(file).toContain(`const ${name} = z.object({`);
-      expect(file).toContain(`}).openapi("${name}");`);
-      expect(file).toContain(`schema: ${name} }`);
+      expect(decl).toContain(`const ${name} = z.object({`);
+      expect(decl).toContain(`}).openapi("${name}");`);
+      expect(ref).toContain(`schema: ${name} }`);
     }
+    expect(apiRoutes).toMatch(
+      /import \{[^}]*\bWorkOrdersScheduleWorkOrderRequest\b[^}]*\} from "\.\/workOrder\.routes";/,
+    );
 
     // The defect itself: neither file may still publish the bare name that the
     // other one also minted.
@@ -357,7 +364,10 @@ describe("the create request is an owner too (F-026)", () => {
     // The const identifier and the `schema:` reference move with the label, or
     // the emitted TypeScript does not compile.
     expect(routes).toContain("const WorkOrdersCreateWorkOrderRequest = z.object({");
-    expect(routes).toContain("schema: WorkOrdersCreateWorkOrderRequest }");
+    // The create's route is the one `api SApi from S` scaffolds.
+    expect(files.get("api/http/sApi-routes.ts")).toContain(
+      "schema: WorkOrdersCreateWorkOrderRequest }",
+    );
 
     // `schedule` does NOT collide in this model, so it stays short — the narrow
     // property, checked on the same document as a real collision.

@@ -275,10 +275,15 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
         'route POST "/echo/{text}" -> Sales.Echo',
         'route GET "/orders/{orderId}" -> Sales.Fetch',
       );
-    const derived = await fileEndingWith(src, "Api/OrdersController.cs");
-    expect(derived).not.toContain("CreatedAtAction(");
-    expect(derived).toContain('return Created($"/api/orders/{id.Value}", ');
-    expect(derived).toContain("[HttpPost]");
+    // `api A from D` routes the create on the api controller, beside the
+    // explicit route; the derived controller no longer carries it.
+    const api = await fileEndingWith(src, "Api/ARoutesController.cs");
+    const at = api.indexOf('[HttpPost("/api/orders")]');
+    expect(at, "no POST /api/orders action").toBeGreaterThan(-1);
+    const create = api.slice(at);
+    const action = create.slice(0, create.indexOf("\n    }\n"));
+    expect(action).not.toContain("CreatedAtAction(");
+    expect(action).toMatch(/return Created\(\$"\/api\/orders\/\{/);
   });
 
   it("a route on a slot the derived surface does not occupy goes `first` (the rule is per-route)", async () => {

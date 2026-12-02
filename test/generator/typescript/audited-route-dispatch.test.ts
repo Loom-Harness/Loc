@@ -49,9 +49,14 @@ const SOURCE = `system Depot {
 describe("audited routes defer dispatch past their own transaction", () => {
   it("hands the repo a deferring dispatcher and flushes after the tx closes", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const routes = [...files.entries()].find(([p]) => p.endsWith("http/parcel.routes.ts"));
-    expect(routes, "no parcel.routes.ts emitted").toBeDefined();
-    const src = routes![1];
+    // `api YardApi from Ops` — the `send` route dispatches to the scaffolded
+    // `SendParcel` handler, which owns the transaction.
+    const dispatch = [...files.entries()].find(([p]) => p.endsWith("http/yard-dispatch.ts"));
+    expect(dispatch, "no yard-dispatch.ts emitted").toBeDefined();
+    const all = dispatch![1];
+    const at = all.indexOf("export async function dispatchSendParcelCommand(");
+    expect(at, "no SendParcel handler emitted").toBeGreaterThan(-1);
+    const src = all.slice(at, all.indexOf("\n}\n", at));
 
     // The transaction must exist at all — otherwise this test would pass
     // vacuously on a non-audited aggregate (§63's empty-population shape).
@@ -61,12 +66,15 @@ describe("audited routes defer dispatch past their own transaction", () => {
     // The repo inside the tx gets the DEFERRING dispatcher, never the root one.
     expect(src).toContain("const __deferred = deferredDispatcher(events);");
     expect(src).toContain("new ParcelRepository(tx, __deferred)");
+    expect(src).toContain("tx.insert(schema.auditRecords)");
     expect(src, "a repo built on tx must never receive the root dispatcher").not.toContain(
       "new ParcelRepository(tx, events)",
     );
-    // And the buffer is flushed — a deferral that never flushes would silently
-    // drop every event instead of deadlocking, which is worse.
+    // And the buffer is flushed, after the transaction closes — a deferral that
+    // never flushes would silently drop every event instead of deadlocking,
+    // which is worse.
     expect(src).toContain("await __deferred.flush();");
+    expect(src).toMatch(/\n {2}\}\);\n {2}await __deferred\.flush\(\);/);
   });
 
   it("emits a deferredDispatcher whose flush runs only after commit", async () => {

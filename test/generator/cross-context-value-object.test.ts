@@ -174,8 +174,12 @@ describe("a value object declared in another context is DECLARED where it is use
   });
 
   it("dotnet: the controller materialises the domain VO from the request record", async () => {
-    const controller = await emitted("Api/PaymentsController.cs");
-    expect(controller).toContain("new Money(");
+    // `api RightApi from Right` — Payment's create/update routes live on the api
+    // controller, which dispatches the scaffolded commands.
+    const controller = await emitted("Api/RightApiRoutesController.cs");
+    expect(controller).toContain(
+      "new CreatePaymentCommand(new Money(request.Paid.Amount, request.Paid.Currency))",
+    );
   });
 
   it("react: the scaffolded create form renders the VO's fields, not one text input", async () => {
@@ -235,8 +239,11 @@ describe("the backends with a shared value-object module import it where it is u
     const routes = await emitted("api_py/app/http/payment_routes.py");
     expect(routes).toContain("MoneyModel");
     expect(routes).toContain("Money as MoneyModel");
-    // …and converts the wire model to the DOMAIN value object before the call.
-    expect(routes).toContain("Money(body.paid.amount, body.paid.currency)");
+    // …and the api router converts the wire model to the DOMAIN value object
+    // before it dispatches the scaffolded command.
+    const api = await emitted("api_py/app/http/right_api_routes.py");
+    expect(api).toContain("from app.domain.value_objects import Money");
+    expect(api).toContain("CreatePaymentCommand(paid=Money(body.paid.amount, body.paid.currency))");
   });
 
   it("java: the service materialises the domain VO from the request record", async () => {

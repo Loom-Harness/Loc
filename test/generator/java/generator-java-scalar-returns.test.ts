@@ -67,14 +67,19 @@ describe("java generator — scalar (non-union) operation returns (BUG-003)", ()
   });
 
   it("controller returns ResponseEntity<WireType> + ResponseEntity.ok(result), not void/204", async () => {
-    const c = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
+    // The served api's route controller dispatches the scaffolded handlers.
+    const c = (await files()).get(`${ROOT}/api/ARoutesController.java`)!;
     // string scalar → wire String (concrete ResponseEntity type)
     expect(c).toContain("public ResponseEntity<String> describeOrder(@PathVariable UUID id");
-    expect(c).toContain("var result = service.describe(new OrderId(id)");
+    expect(c).toContain(
+      "var result = shopDispatch.describeOrderCommand(new DescribeOrderCommand(new OrderId(id))",
+    );
     expect(c).toContain("return ResponseEntity.ok(result);");
     // money scalar → wire String too (precise-decimal string)
     expect(c).toContain("public ResponseEntity<String> quoteOrder(@PathVariable UUID id");
-    expect(c).toContain("var result = service.quote(new OrderId(id)");
+    expect(c).toContain(
+      "var result = shopDispatch.quoteOrderCommand(new QuoteOrderCommand(new OrderId(id))",
+    );
     // bool scalar → BOXED `Boolean` (a generic type argument can't be the
     // primitive `boolean` — `ResponseEntity<boolean>` doesn't compile)
     expect(c).toContain("public ResponseEntity<Boolean> takenOrder(@PathVariable UUID id");
@@ -104,14 +109,14 @@ describe("java generator — scalar (non-union) operation returns (BUG-003)", ()
   });
 
   it("the op route publishes a 200 whose body springdoc infers, plus its derived error set", async () => {
-    const ctl = [...(await files())].find(([p]) => p.endsWith("OrdersController.java"))?.[1] ?? "";
+    const ctl = (await files()).get(`${ROOT}/api/ARoutesController.java`) ?? "";
     // Wiring nothing boots in this suite: the 200 annotation carries no
     // `content`, so springdoc infers the body from the concrete
     // `ResponseEntity<String>` return (only a union's `ResponseEntity<?>`
     // names one); the error set is the derived operation matrix.
     for (const op of ["describe", "quote"]) {
       const block = ctl.slice(
-        ctl.indexOf(`@PostMapping("/{id}/${op}")`),
+        ctl.indexOf(`@PostMapping("/api/orders/{id}/${op}")`),
         ctl.indexOf(` ${op}Order(`),
       );
       expect(block, op).toContain('ApiResponse(responseCode = "200", description = "OK")');

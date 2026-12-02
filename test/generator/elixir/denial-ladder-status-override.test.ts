@@ -221,9 +221,16 @@ describe("elixir denial ladder — the emitted @spec matches the typed-denial te
     const ctx = files.get([...files.keys()].find((k) => k.endsWith("/sales.ex"))!) ?? "";
     expect(ctx, "the context facade was not emitted").not.toBe("");
     // Three guarded ops: the relational returning op, the document returning
-    // op, and the document NAMED op — one per `denialSpec` site.
-    const specs = ctx.split("\n").filter((l) => l.includes("{:error, {atom(), term()}}"));
-    expect(specs.length, "expected all three guarded-op specs to carry the 2-tuple").toBe(3);
+    // op, and the document NAMED op — one per `denialSpec` site — plus the
+    // NAMED op's unsaved `__apply_` variant, which the scaffolded handler a
+    // `from` api dispatches to composes before its single save.
+    const specced = [...ctx.matchAll(/@spec (\w+)\([^\n]*\) ::\n\s*([^\n]*)/g)].filter((m) =>
+      m[2]!.includes("{:error, {atom(), term()}}"),
+    );
+    expect(
+      specced.map((m) => m[1]).sort(),
+      "expected every guarded-op spec to carry the 2-tuple",
+    ).toEqual(["__apply_touch_cart", "close_cart", "settle_order", "touch_cart"]);
     // The bare-atom form must be gone: it is what the guards never return.
     expect(ctx).not.toContain("{:error, atom()}");
   });

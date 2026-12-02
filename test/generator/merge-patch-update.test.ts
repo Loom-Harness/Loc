@@ -117,10 +117,18 @@ describe("merge-patch update — node (Hono)", () => {
     expect(schema).toContain(
       "data.minPages === undefined || data.pages === undefined || (data.minPages <= data.pages)",
     );
-    expect(routes).toContain("(body.title === undefined ? aggregate.title : body.title)");
-    expect(routes).toContain(
-      "(body.note === undefined ? aggregate.note : (body.note == null ? null : body.note))",
+    // `api DeskApi from Work` — the route carries each key's presence into the
+    // scaffolded `UpdateMemo` command (absent stays `undefined`, an explicit
+    // null stays null), and the handler merges absent keys from the load.
+    const files = await filesFor("node");
+    const api = fileEndingWith(files, "http/deskApi-routes.ts");
+    expect(api).toContain("title: body.title === undefined ? undefined : body.title");
+    expect(api).toContain(
+      "note: body.note === undefined ? undefined : (body.note == null ? null : body.note)",
     );
+    const dispatch = fileEndingWith(files, "http/desk-dispatch.ts");
+    expect(dispatch).toContain("(cmd.title === undefined ? o.title : cmd.title)");
+    expect(dispatch).toContain("(cmd.note === undefined ? o.note : cmd.note)");
   });
 
   it("answers a refused null with the missing-field sentence", async () => {
@@ -140,13 +148,15 @@ describe("merge-patch update — .NET", () => {
     expect(req).toContain(
       'if (_present.Contains("title") && _title is null) yield return new ValidationResult("The Title field is required."',
     );
-    const handler = fileEndingWith(files, "Commands/UpdateHandler.cs");
+    // `api DeskApi from Work` routes the update to the scaffolded
+    // `UpdateMemo` command; its handler and validator carry the merge.
+    const handler = fileEndingWith(files, "Commands/UpdateMemoHandler.cs");
     expect(handler).toContain(
-      '(command.PatchedKeys.Contains("note") ? command.Note : aggregate.Note)',
+      '((command.PatchedKeys?.Contains("note") ?? true) ? command.Note : o.Note)',
     );
-    const validator = fileEndingWith(files, "Commands/UpdateCommandValidator.cs");
+    const validator = fileEndingWith(files, "Commands/UpdateMemoCommandValidator.cs");
     expect(validator).toContain(
-      '!x.PatchedKeys.Contains("minPages") || !x.PatchedKeys.Contains("pages") || (x.MinPages <= x.Pages)',
+      '!(x.PatchedKeys?.Contains("minPages") ?? true) || !(x.PatchedKeys?.Contains("pages") ?? true) || (x.MinPages <= x.Pages)',
     );
   });
 
@@ -176,8 +186,14 @@ describe("merge-patch update — python", () => {
       'missing.append(InitErrorDetails(type="missing", loc=("title",), input=None))',
     );
     expect(model).toContain("if self.minPages is not None and self.pages is not None and not");
-    expect(routes).toContain("(body.title if body.title is not None else found.title)");
-    expect(routes).toContain('(body.note if "note" in body.model_fields_set else found.note)');
+    // `api DeskApi from Work` — the route hands the carried keys to the
+    // scaffolded `update_memo` handler, which merges absent keys from the load.
+    const files = await filesFor("python");
+    const api = fileEndingWith(files, "app/http/desk_api_routes.py");
+    expect(api).toContain("patched=frozenset(body.model_fields_set)");
+    const handler = fileEndingWith(files, "app/application/update_memo.py");
+    expect(handler).toContain('(title if patched is None or "title" in patched else o.title)');
+    expect(handler).toContain('(note if patched is None or "note" in patched else o.note)');
   });
 });
 

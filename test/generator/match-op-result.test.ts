@@ -184,6 +184,8 @@ describe("matched op result — java", () => {
       "ChargeHandler.java",
       "LedgerDispatcher.java",
       "LedgerWorkflows.java",
+      // The scaffolded `WithdrawAccount` handler `api … from` dispatches to.
+      "WithdrawAccountHandler.java",
     ]);
     for (const [p, c] of bodies) {
       expect(c, p).toContain("import com.loom.d.features.accounts.intOrInsufficient_Insufficient;");

@@ -35,7 +35,7 @@ const SRC = `
         }
       }
     }
-    api SalesApi from Sales {
+    api SalesApi {
       route POST   "/orders/{id}/cancellations" -> Ordering.CancelOrder
       route GET    "/orders/{id}"               -> Ordering.GetOrder
     }
@@ -94,7 +94,7 @@ const EXTERN_SRC = `
         extern queryHandler   GetQuote(orderId: Order id): string;
       }
     }
-    api SalesApi from Sales {
+    api SalesApi {
       route POST "/orders"                  -> Ordering.PlaceOrder
       route GET  "/orders/{orderId}/quote"  -> Ordering.GetQuote
     }

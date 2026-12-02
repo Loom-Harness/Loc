@@ -257,16 +257,18 @@ describe("typescript generator", () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
-      const routes = files.get("http/order.routes.ts")!;
-      // create: payload bound to `out` so c.json doesn't re-evaluate, +
+      // `api SalesApi from Sales` — create and get-by-id answer from the api
+      // router, with the scaffolded handler's result in `__result`.
+      const routes = files.get("http/salesApi-routes.ts")!;
+      // create: payload bound to `out` so the json call doesn't re-evaluate, +
       // wire_out fires immediately before the return.
       expect(routes).toMatch(
-        /const out = \{ id: created\.id as string \};\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(out as Record<string, unknown>\) \}\);\n\s+return c\.json\(out, 201\);/,
+        /const out = \{ id: __result as string \};\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(out as Record<string, unknown>\) \}\);\n\s+return httpCtx\.json\(out, 201\);/,
       );
       // get-by-id success: same pattern, with the existing z.infer cast
-      // kept at the c.json site so the response shape still typechecks.
+      // kept at the json site so the response shape still typechecks.
       expect(routes).toMatch(
-        /const out = repo\.toWire\(found\);\n\s+.*"wire_out"[^\n]+\n\s+return c\.json\(out as z\.infer<typeof OrderResponse>, 200\);/,
+        /const out = __result;\n\s+.*"wire_out"[^\n]+\n\s+return httpCtx\.json\(out as z\.infer<typeof OrderResponse>, 200\);/,
       );
       // Array finds skip wire_out — `Object.keys` over an array returns
       // positional indices, not a useful key set.
@@ -276,13 +278,13 @@ describe("typescript generator", () => {
 
     it("--trace off: success responses keep the original one-line c.json (no binding, no wire_out)", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
-      const routes = files.get("http/order.routes.ts")!;
+      const routes = files.get("http/salesApi-routes.ts")!;
       expect(routes).not.toMatch(/event: "wire_out"/);
       expect(routes).not.toMatch(/const out =/);
       // Original one-line returns unchanged.
-      expect(routes).toMatch(/return c\.json\(\{ id: created\.id as string \}, 201\);/);
+      expect(routes).toMatch(/return httpCtx\.json\(\{ id: __result as string \}, 201\);/);
       expect(routes).toMatch(
-        /return c\.json\(repo\.toWire\(found\) as z\.infer<typeof OrderResponse>, 200\);/,
+        /return httpCtx\.json\(__result as z\.infer<typeof OrderResponse>, 200\);/,
       );
     });
 
@@ -302,12 +304,13 @@ describe("typescript generator", () => {
       const filesOn = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
-      const routesOn = filesOn.get("http/order.routes.ts")!;
-      // wire_in fires AFTER `const body = c.req.valid("json");` so the
+      // The operation routes live on the api router (`api SalesApi from Sales`).
+      const routesOn = filesOn.get("http/salesApi-routes.ts")!;
+      // wire_in fires AFTER `const body = httpCtx.req.valid("json");` so the
       // validated shape is what's logged.  `keys: Object.keys(body as
       // Record<string, unknown>)` is the safe runtime read (Zod always
       // returns a plain object).
-      expect(routesOn).toMatch(/const body = c\.req\.valid\("json"\);[\s\S]+?wire_in/);
+      expect(routesOn).toMatch(/const body = httpCtx\.req\.valid\("json"\);[\s\S]+?wire_in/);
       expect(routesOn).toMatch(
         /\.get\("log"\)\.trace\(\{ event: "wire_in", keys: Object\.keys\(body as Record<string, unknown>\) \}\)/,
       );
@@ -315,7 +318,8 @@ describe("typescript generator", () => {
       // Off: no wire_in lines, no keys-of-body — operation route stays
       // byte-identical to the pre-Phase-6d shape at the body-parse seam.
       const filesOff = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
-      const routesOff = filesOff.get("http/order.routes.ts")!;
+      const routesOff = filesOff.get("http/salesApi-routes.ts")!;
+      expect(routesOff).toContain('operationId: "addLineOrder"');
       expect(routesOff).not.toMatch(/event: "wire_in"/);
     });
 
@@ -457,7 +461,7 @@ describe("typescript generator", () => {
           queryHandler GetOrder(code: string): Order {
             if let x = Orders.findBy(code: code) { return x } else { notFound "not_found" }
           }
-          queryHandler ListOrders(c: string): Order[] {
+          queryHandler OrdersWithCode(c: string): Order[] {
             let r = Orders.all(OrdersByCode(c))
             return r
           }
@@ -596,15 +600,15 @@ describe("typescript generator", () => {
     it("routes emit catalog log events at the right levels via the bound child logger", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
       const routes = files.get("http/order.routes.ts")!;
-      // Business-narrative info lines from the create + operation seams.
-      // The renderer bridges `c.get("log")` through an untyped cast
-      // (zod-openapi's Env constraint rejects custom Variables) — the
-      // same shape the trace_id read uses.
-      expect(routes).toMatch(
-        /\.get\("log"\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: created\.id as string \}\)/,
+      // Business-narrative info lines from the create + operation seams, in
+      // the scaffolded handlers `api SalesApi from Sales` dispatches to; they
+      // log through the request-scoped logger.
+      const dispatch = files.get("http/sales-dispatch.ts")!;
+      expect(dispatch).toMatch(
+        /requestLog\(\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: o\.id as string \}\)/,
       );
-      expect(routes).toMatch(
-        /\.get\("log"\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id \}\)/,
+      expect(dispatch).toMatch(
+        /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: o\.id as string \}\)/,
       );
       // onError: client/domain faults → warn; system faults → error.
       expect(routes).toMatch(
@@ -630,9 +634,13 @@ describe("typescript generator", () => {
     const orderRoutes = files.get("http/order.routes.ts")!;
     expect(orderRoutes).toMatch(/from "@hono\/zod-openapi"/);
     expect(orderRoutes).toMatch(/createRoute\(\{/);
-    expect(orderRoutes).toMatch(/operationId: "createOrder"/);
-    expect(orderRoutes).toMatch(/operationId: "getOrderById"/);
-    expect(orderRoutes).toMatch(/operationId: "addLineOrder"/);
+    // `api SalesApi from Sales` — the create / by-id / operation routes live
+    // on the api router.
+    const apiRoutes = files.get("http/salesApi-routes.ts")!;
+    expect(apiRoutes).toMatch(/from "@hono\/zod-openapi"/);
+    expect(apiRoutes).toMatch(/operationId: "createOrder"/);
+    expect(apiRoutes).toMatch(/operationId: "getOrderById"/);
+    expect(apiRoutes).toMatch(/operationId: "addLineOrder"/);
     const httpIndex = files.get("http/index.ts")!;
     expect(httpIndex).toMatch(/app\.doc31\("\/openapi\.json"/);
     expect(httpIndex).toMatch(/openapi: "3\.1\.0"/);
@@ -778,12 +786,18 @@ describe("typescript generator", () => {
       /throw new NotImplementedError\("extern operation 'confirm' on Order is not implemented/,
     );
 
-    // 4. Route calls the operation directly — no registry, no editor.
-    const routes = files.get("http/order.routes.ts")!;
-    expect(routes).toMatch(/import \{ Order \} from "\.\.\/domain\/order"/);
-    expect(routes).not.toMatch(/order-extern/);
-    expect(routes).not.toMatch(/externHandlers/);
-    expect(routes).toMatch(/aggregate\.confirm\(\);/);
+    // 4. The scaffolded handler the route dispatches to calls the operation
+    //    directly — no registry, no editor.
+    const routes = files.get("http/sales-dispatch.ts")!;
+    for (const [p, http] of files) {
+      if (!p.startsWith("http/")) continue;
+      expect(http, p).not.toMatch(/order-extern/);
+      expect(http, p).not.toMatch(/externHandlers/);
+      // Callers reach the class through the generated `order.ts` re-export,
+      // never the base or the user's file directly.
+      expect(http, p).not.toMatch(/from "\.\.\/domain\/order\.(base|extern)"/);
+    }
+    expect(routes).toMatch(/o\.confirm\(\);/);
 
     // 5. No boot-time registry verify — a missing impl is a COMPILE error now.
     const httpIndex = files.get("http/index.ts")!;
@@ -819,14 +833,18 @@ describe("typescript generator", () => {
         }
       `;
       const files = await generateBackendFromSource(src, "node");
-      const routes = files.get("http/order.routes.ts")!;
-      // The op is aggregate-owned now: the route just calls it (preconditions →
-      // hook → invariants run inside the method).  No editor, no registry, no
-      // per-op ExternHandlerError wrap.
-      expect(routes).toMatch(/aggregate\.confirm\(\);/);
-      expect(routes).not.toMatch(/_externEditor/);
-      expect(routes).not.toMatch(/externHandlers/);
-      expect(routes).not.toMatch(/throw new ExternHandlerError\(/);
+      // The op is aggregate-owned now: the scaffolded handler the route
+      // dispatches to just calls it (preconditions → hook → invariants run
+      // inside the method).  No editor, no registry, no per-op
+      // ExternHandlerError wrap.
+      const dispatch = files.get("http/sales-dispatch.ts")!;
+      expect(dispatch).toMatch(/o\.confirm\(\);/);
+      const routes = files.get("http/salesApi-routes.ts")!;
+      for (const http of [dispatch, routes]) {
+        expect(http).not.toMatch(/_externEditor/);
+        expect(http).not.toMatch(/externHandlers/);
+        expect(http).not.toMatch(/throw new ExternHandlerError\(/);
+      }
       // The shared onError still maps a stray ExternHandlerError (a Phase-1
       // extern commandHandler failure) to a 500 problem body.
       expect(routes).toMatch(
@@ -1324,12 +1342,20 @@ describe("typescript generator", () => {
       const order = files.get("domain/order.ts")!;
       expect(order).toMatch(/cancel\([^)]*currentUser: User[^)]*\)/);
       expect(order).toMatch(/currentUser\.role/);
-      const route = files.get("http/order.routes.ts")!;
+      // `api SalesApi from Sales` — the route reads the principal and hands it
+      // to the scaffolded handler, which threads it into the call.
+      const route = files.get("http/salesApi-routes.ts")!;
       // The context's Variables map doesn't declare `currentUser`, so the
-      // read goes through a cast (`(c as unknown as { get(k: "currentUser") … })`)
-      // — a bare `c.get("currentUser")` fails to type-check (key never).
-      expect(route).toMatch(/const currentUser = \(c as unknown as \{ get\(k: "currentUser"\)/);
-      expect(route).toMatch(/aggregate\.cancel\(currentUser\)/);
+      // read goes through a cast (`(httpCtx as unknown as { get(k: "currentUser") … })`)
+      // — a bare `httpCtx.get("currentUser")` fails to type-check (key never).
+      expect(route).toMatch(
+        /await dispatchCancelOrderCommand\(db, events, cmd, \(httpCtx as unknown as \{ get\(k: "currentUser"\)[^\n]*\.get\("currentUser"\), __cc\);/,
+      );
+      const handler = files.get("http/orders-dispatch.ts")!;
+      expect(handler).toContain(
+        'const currentUser = __currentUser as import("../auth/user-types").User;',
+      );
+      expect(handler).toMatch(/o\.cancel\(currentUser\)/);
     });
 
     const SRC_WORKFLOW_GUARD = `
@@ -1425,8 +1451,11 @@ describe("typescript generator", () => {
         }
       `;
       const files = await emitForAuthSystem(src);
-      const route = files.get("http/order.routes.ts")!;
+      const route = files.get("http/salesApi-routes.ts")!;
       expect(route).toMatch(/operationId: "blockOrder"/);
+      expect(route).toMatch(/operationId: "nudgeOrder"/);
+      const block = route.slice(route.indexOf('operationId: "blockOrder"'));
+      expect(block.slice(0, block.indexOf("}),"))).toContain("403:");
       expect(route).toMatch(
         /403: \{ description: "Forbidden", content: \{ "application\/problem\+json": \{ schema: ProblemDetails \} \} \}/,
       );
@@ -1481,17 +1510,18 @@ describe("typescript generator", () => {
 
     it("the handler evaluates a row-free hoisted gate before the load and the call", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
-      const route = files.get("http/order.routes.ts")!;
+      // The scaffolded `CancelOrder` handler the route dispatches to.
+      const route = files.get("http/orders-dispatch.ts")!;
       const gate = route.indexOf('throw new ForbiddenError("Forbidden: currentUser.role');
-      const load = route.indexOf("await repo.getById(");
-      const call = route.indexOf("aggregate.cancel(");
+      const load = route.indexOf("await orders.getById(");
+      const call = route.indexOf("o.cancel(");
       expect(gate).toBeGreaterThan(-1);
       // The gate reads no row, so the gate ladder runs it before the load (a
       // refused caller learns nothing about the row) and so before the call.
       expect(gate).toBeLessThan(load);
       expect(load).toBeLessThan(call);
       // The aggregate method no longer takes the principal.
-      expect(route).toMatch(/aggregate\.cancel\(\);/);
+      expect(route).toMatch(/o\.cancel\(\);/);
     });
 
     it("errors.ts exports ForbiddenError", async () => {
@@ -1534,23 +1564,31 @@ describe("typescript generator", () => {
 
     it("403 precedes 409 — an unauthorized caller never learns the row's state", async () => {
       const files = await emitForAuthSystem(SRC_GATE_ORDER);
-      const route = files.get("http/order.routes.ts")!;
+      // The scaffolded handler runs the hoisted `requires` gate, then calls
+      // the method, whose first statement is the `when` gate.
+      const route = files.get("http/orders-dispatch.ts")!;
       const forbidden = route.indexOf("throw new ForbiddenError(");
-      const disallowed = route.indexOf("throw new DisallowedError(");
+      const call = route.indexOf("o.cancel(cmd.reason);");
       expect(forbidden).toBeGreaterThan(-1);
+      expect(call).toBeGreaterThan(-1);
+      expect(forbidden).toBeLessThan(call);
+      const order = files.get("domain/order.ts")!;
+      const method = order.slice(order.indexOf("public cancel("));
+      const disallowed = method.indexOf("throw new DisallowedError(");
       expect(disallowed).toBeGreaterThan(-1);
-      expect(forbidden).toBeLessThan(disallowed);
+      expect(disallowed).toBeLessThan(method.indexOf('this._status = "cancelled";'));
     });
 
     it("an arg-aware gate reads the same wire value the call is about to pass", async () => {
       const files = await emitForAuthSystem(SRC_GATE_ORDER);
-      const route = files.get("http/order.routes.ts")!;
+      const route = files.get("http/orders-dispatch.ts")!;
       // `reason` is an operation PARAMETER: inside the method it was a local,
-      // but at the handler it is only reachable at `body.reason` — a bare
-      // `reason` here would not even compile.
-      expect(route).toMatch(/body\.reason !== ""/);
+      // but at the handler it is only reachable at `cmd.reason` — a bare
+      // `reason` here would not even compile — and the call passes the same.
+      expect(route).toMatch(/cmd\.reason !== ""/);
+      expect(route).toContain("o.cancel(cmd.reason);");
       // A row-aware term still resolves against the loaded aggregate.
-      expect(route).toMatch(/aggregate\.amount > 0/);
+      expect(route).toMatch(/o\.amount > 0/);
       expect(files.get("domain/order.ts")!).not.toMatch(/ForbiddenError/);
     });
 

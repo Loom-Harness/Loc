@@ -72,7 +72,10 @@ describe("java generator — hosts: fullstack embed (M-T6.5)", () => {
     const files = await generateSystemFiles(src("react", "mantine"));
     const c = files.get(`${ROOT}/features/products/ProductsController.java`)!;
     expect(c).toContain('@RequestMapping("/api/products")');
-    expect(c).toContain('URI.create("/api/products/" + id.value())');
+    // The served api's create route carries the Location header.
+    const routes = files.get(`${ROOT}/api/ARoutesController.java`)!;
+    expect(routes).toContain('@PostMapping("/api/products")');
+    expect(routes).toContain('URI.create("/api/products/" + ');
   });
 
   it("emits SpaWebConfig with the / forward and the index.html fallback resolver", async () => {

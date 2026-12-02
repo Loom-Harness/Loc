@@ -83,7 +83,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route.
   "ui.ts": 19,
 
-  "workflow.ts": 9,
+  // `CommandHandlerIR.origin` / `QueryHandlerIR.origin`: present only on a
+  // handler a macro emitted (`scaffoldHandlers`); an authored one has none.
+  "workflow.ts": 11,
 
   "workflow-stmt.ts": 14,
 };

@@ -82,11 +82,19 @@ const EXPECTED: Record<
     // the getById arm reverted, a `.ts`-wide version still went green.)
     exts: [".routes.ts"],
     needles: [
-      // the getById route — was `AggregateNotFoundError("not_found")`
-      "if (!found) throw new AggregateNotFoundError(`Order ${id} not found`);",
-      // the history route — the same bypass, same fix
+      // the history route — was `AggregateNotFoundError("not_found")`
       "if (!__entries) throw new AggregateNotFoundError(`Order ${id} not found`);",
     ],
+  },
+  // The getById read: `api OrdersApi from M` routes it to the scaffolded
+  // `GetOrderById` handler, which loads through the shared producer (the
+  // repository's `getById`, asserted on its own file below) rather than
+  // hand-rolling a miss; the api's routes module renders that error's message.
+  nodeDispatch: {
+    platform: "node",
+    port: 3009,
+    exts: ["-dispatch.ts"],
+    needles: ["const o = await orders.getById(query.id);"],
   },
   // The shared producer the two node routes were bypassing — asserted on its
   // own file so "the route matches the repository" is two facts, not one.
@@ -99,15 +107,13 @@ const EXPECTED: Record<
   dotnet: {
     platform: "dotnet",
     port: 3002,
-    exts: [".cs"],
-    // The route no longer answers ASP.NET's OWN 404; it throws so the app's
-    // DomainExceptionFilter renders the envelope (which is also what keeps it
-    // inside RS-22).
-    // Namespace-suffix match: the root is derived from the DEPLOYABLE name, so
-    // pinning `global::<Root>.` would assert the namespace derivation, not the
-    // rule.  What matters is the exception TYPE (the one the shared filter
-    // catches) and the message.
-    needles: ['.Domain.Common.AggregateNotFoundException($"Order {id} not found")'],
+    // The getById route dispatches to the scaffolded `GetOrderById` handler;
+    // that handler throws, so the app's DomainExceptionFilter renders the
+    // envelope (which is also what keeps it inside RS-22) — it never answers
+    // ASP.NET's OWN 404.  Scoped to the handler's own file: the update and
+    // destroy handlers spell the byte-identical line.
+    exts: ["GetOrderByIdEntryHandler.cs"],
+    needles: ['throw new AggregateNotFoundException($"Order {command.Id} not found")'],
   },
   // The by-id READ path — the one that bypassed.  Scoped to `Service.java` for
   // the same reason node is scoped to `.routes.ts`: a `.java`-wide search is
@@ -194,9 +200,13 @@ describe("RS-27 — a 404-by-id detail is the same sentence on all five backends
     // wire divergences across 5 cases: wrong `type`, null `detail`, null
     // `instance`, an injected `traceId` — RS-22 on every count.)
     //
-    // So: the POSITIVE, scoped to the controller…
-    expect(controller).toContain(
-      'throw new global::Api.Domain.Common.AggregateNotFoundException($"Order {id} not found");',
+    // So: the POSITIVE, scoped to the route — it hands the read to the
+    // scaffolded handler, and the handler throws…
+    expect(sourceFor(files, "OrdersApiRoutesController.cs")).toContain(
+      "var __result = await _mediator.Send(new GetOrderByIdEntryQuery(new OrderId(id)));",
+    );
+    expect(sourceFor(files, "GetOrderByIdEntryHandler.cs")).toContain(
+      '?? throw new AggregateNotFoundException($"Order {command.Id} not found");',
     );
     // …and a BLANKET ban on the framework 404 anywhere in the controller, which
     // now holds because every arm goes through the filter.
@@ -217,8 +227,15 @@ describe("RS-27 — a 404-by-id detail is the same sentence on all five backends
     // `@RestControllerAdvice` — which is literally what the java behavioural leg
     // read (`golden {…} ≠ java ""`).  The route hands the service's value
     // straight back and lets the service throw.
-    expect(controller).toContain(
-      "return ResponseEntity.ok(service.getOrderById(new OrderId(id)));",
+    // `api OrdersApi from M` serves the read through the scaffolded
+    // `GetOrderById` handler, which loads through the repository's `getById`
+    // (the shared producer, `javaRepository` above).
+    expect(sourceFor(files, "OrdersApiRoutesController.java")).toContain(
+      "var result = cDispatch.getOrderByIdQuery(new GetOrderByIdQuery(new OrderId(id)));\n" +
+        "        return ResponseEntity.ok(OrderResponse.from(result));",
+    );
+    expect(sourceFor(files, "GetOrderByIdHandler.java")).toContain(
+      "var o = ordersRepository.getById(id);",
     );
     expect(controller).not.toContain("ResponseEntity.notFound().build()");
     // The advice that renders it — `e.getMessage()` is what carries the sentence.

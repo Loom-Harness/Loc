@@ -3,7 +3,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 // An enum-typed `user { … }` claim, gated on in an operation `requires`: the
 // enum type is emitted into the domain tree, but the auth modules and the
-// route file spell it, so each must import it; and the "no claim" values the
+// handler module that runs the gate spell it, so each must import it; and the "no claim" values the
 // auth modules fabricate must be assignable to the enum type.
 
 const SRC = `
@@ -39,9 +39,10 @@ describe("enum-typed user claim (node)", () => {
     expect(file(files, "auth/user-types.ts")).toContain(
       'import type { Tier } from "../domain/value-objects";',
     );
-    const routes = file(files, "http/note.routes.ts");
-    expect(routes).toContain("Tier.Gold");
-    expect(routes).toMatch(/import \{[^}]*\bTier\b[^}]*\} from "\.\.\/domain\/value-objects";/);
+    // `api SApi from S` — the gate runs in the scaffolded `PinNote` handler.
+    const handlers = file(files, "http/c-dispatch.ts");
+    expect(handlers).toContain("Tier.Gold");
+    expect(handlers).toMatch(/import \{[^}]*\bTier\b[^}]*\} from "\.\.\/domain\/value-objects";/);
   });
 
   it("casts the empty enum claim to the claim type", async () => {

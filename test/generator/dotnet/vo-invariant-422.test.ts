@@ -78,7 +78,8 @@ describe("dotnet — VO invariant → 422 at the wire", () => {
   });
 
   it("the controller runs the request validator before constructing domain VOs", async () => {
-    const c = find(await files(), "Api/ItemsController.cs");
+    // The served api's create route maps the request onto the command.
+    const c = find(await files(), "Api/CatalogApiRoutesController.cs");
     expect(c).toContain("using FluentValidation;");
     // The ValidateAndThrow precedes the throwing `new Quantity(...)` mapping.
     const validateAt = c.indexOf("new CreateItemRequestValidator().ValidateAndThrow(request);");

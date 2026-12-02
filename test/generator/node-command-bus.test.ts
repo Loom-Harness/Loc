@@ -6,7 +6,9 @@
 // generated project's `tsc` when a record has no case.  These assertions are
 // for wiring no booted tier observes (the bus has no caller yet) and for
 // absence (no string-keyed lookup); the `tsc` proof is the corpus-tsc leg over
-// `send-routes`.
+// `send-routes`.  The operation is `setCarrier`, not `ship`: `api SalesApi
+// from Sales` scaffolds an `<Op><Agg>` handler per operation, and `ship` would
+// claim the authored `ShipOrder` command's name.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
@@ -17,18 +19,18 @@ const SOURCE = `system Shop {
       aggregate Order with crudish {
         code: string
         carrier: string = ""
-        operation ship(c: string) { carrier := c }
+        operation setCarrier(c: string) { carrier := c }
       }
       repository Orders for Order { }
       command ShipOrder { id: Order id  carrier: string }
       commandHandler ShipOrderHandler(cmd: ShipOrder) {
         let o = Orders.get(cmd.id)
-        o.ship(cmd.carrier)
+        o.setCarrier(cmd.carrier)
       }
       command Unrouted { id: Order id }
       commandHandler UnroutedHandler(cmd: Unrouted) {
         let o = Orders.get(cmd.id)
-        o.ship("x")
+        o.setCarrier("x")
       }
       query GetOrderCarrier { id: Order id  prefix: string }
       queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string {

@@ -20,9 +20,10 @@ const SRC = `
 describe(".NET wire → command mapping — optional id", () => {
   it("unwraps the Guid? request field with .Value inside the null guard", async () => {
     const files = await generateBackendFiles(SRC, "dotnet");
-    const key = [...files.keys()].find((k) => k.endsWith("ChoresController.cs"));
-    if (!key) throw new Error(`no ChoresController.cs; have:\n${[...files.keys()].join("\n")}`);
-    const ctrl = files.get(key)!;
+    // The served api's create route maps the request onto the command.
+    const ctrl = files.get("Api/FixtureApiRoutesController.cs");
+    if (!ctrl)
+      throw new Error(`no FixtureApiRoutesController.cs; have:\n${[...files.keys()].join("\n")}`);
     expect(ctrl).toContain("(request.Owner is null ? null : new PersonId(request.Owner!.Value))");
     expect(ctrl).not.toContain("new PersonId(request.Owner!)\n");
   });

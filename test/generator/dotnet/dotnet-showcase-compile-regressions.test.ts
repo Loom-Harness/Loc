@@ -9,7 +9,7 @@
 //   2. seed rows — the `Create(...)` factory takes EVERY create-input
 //      positionally, so omitted optionals must be filled (CS7036) and a
 //      datetime string literal must parse to a UTC DateTime (CS1503).
-//   3. create controller — an optional id-ref wire member is `Guid?`; the
+//   3. create route — an optional id-ref wire member is `Guid?`; the
 //      null-forgiving `!` does not unwrap a nullable VALUE type, so the id
 //      ctor arg needs `.Value` (CS1503).
 //   4. AuditableInterceptor — a stamp value reaching THROUGH the principal
@@ -127,9 +127,10 @@ describe(".NET showcase compile regressions (conformance-parity breakers)", () =
   });
 
   it("the create controller unwraps an optional id-ref wire member with .Value", async () => {
-    const ctrl = find(await build(), "Api/ProjectsController.cs");
+    // The served api `A`'s create route maps the request onto the command.
+    const ctrl = find(await build(), "Api/ARoutesController.cs");
     expect(ctrl).toContain(
-      "(request.Parent is null ? null : new ProjectId(request.Parent!.Value))",
+      "new CreateProjectCommand(request.Name, (request.Description is null ? null : request.Description!), request.Active, (request.Parent is null ? null : new ProjectId(request.Parent!.Value)),",
     );
     expect(ctrl).not.toContain("new ProjectId(request.Parent!)");
   });

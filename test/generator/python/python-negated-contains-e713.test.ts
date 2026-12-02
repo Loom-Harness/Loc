@@ -13,7 +13,7 @@
 //   value-object invariant, both shapes    emit/value-objects.ts
 //   wire-boundary model_validator          emit/wire-constraints.ts
 //   audit-history route `requires` gate    routes-builder.ts (historyRoute)
-//   operation `when` state gate            routes-builder.ts (whenGate)
+//   operation `when` state gate            emit/aggregate.ts
 //
 // Each case below pins the `not in` form AND asserts the E713 form is absent —
 // the second half is what actually fails when a site regresses, since a stray
@@ -105,7 +105,18 @@ describe("python — negated `contains` emits `not in` (ruff E713)", () => {
     const routes = await fileEndingWith("app/http/order_routes.py");
     const history = routes.slice(routes.indexOf('@router.get("/{id}/history"'));
     expect(history).toContain('if "sales.readOrders" not in current_user_.permissions:');
-    expect(routes).toContain('if "archivable" not in found.tags:');
     expect(e713Hits(routes)).toEqual([]);
+    // The `when` gate is the aggregate method's own, so it renders in the
+    // domain module; the scaffolded handlers the api dispatches to never
+    // re-wrap it, and the read gates they carry use the same `not in` form.
+    const dom = await fileEndingWith("app/domain/order.py");
+    expect(dom).toContain('if "archivable" not in self._tags:');
+    const archive = await fileEndingWith("app/application/archive_order.py");
+    expect(archive).toContain('if "sales.readOrders" not in current_user.permissions:');
+    const handlers = [...(await files())].filter(([p]) =>
+      /app\/(application|http)\/\w+\.py$/.test(p),
+    );
+    expect(handlers.length).toBeGreaterThan(0);
+    for (const [p, src] of handlers) expect(e713Hits(src), p).toEqual([]);
   });
 });

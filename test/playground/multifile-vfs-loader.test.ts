@@ -209,8 +209,9 @@ describe("playground project loader (VFS-backed)", () => {
     // Money emitted into the deployable's value-objects bundle.
     const vos = files.get("api/domain/value-objects.ts") ?? "";
     expect(vos).toContain("Money");
-    // Product's routes reference Money via the shared bundle.
-    const routes = files.get("api/http/product.routes.ts") ?? "";
+    // The api's routes (`api CatalogApi from M` serves the create) reference
+    // Money via the shared bundle.
+    const routes = files.get("api/http/catalogApi-routes.ts") ?? "";
     expect(routes).toContain('import { Money } from "../domain/value-objects"');
   });
 

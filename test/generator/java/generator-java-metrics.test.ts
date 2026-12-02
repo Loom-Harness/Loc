@@ -78,11 +78,14 @@ describe("Java Prometheus metrics", () => {
     expect(metrics).toContain("public void recordDomainOperation(String aggregate, String op) {");
     expect(metrics).toContain("public void recordDomainFault(String kind) {");
 
-    // Controllers inject HttpMetrics and record every operation / create.
-    const controller = get(files, "/OrdersController.java");
-    expect(controller).toContain(", HttpMetrics httpMetrics");
-    expect(controller).toContain('httpMetrics.recordDomainOperation("Order", "create")');
-    expect(controller).toContain('httpMetrics.recordDomainOperation("Order", "confirm")');
+    // The command handlers a served api's routes dispatch to inject
+    // HttpMetrics and record every operation / create.
+    const create = get(files, "/application/workflows/CreateOrderHandler.java");
+    expect(create).toContain(", HttpMetrics httpMetrics");
+    expect(create).toContain('httpMetrics.recordDomainOperation("Order", "create")');
+    const confirm = get(files, "/application/workflows/ConfirmOrderHandler.java");
+    expect(confirm).toContain(", HttpMetrics httpMetrics");
+    expect(confirm).toContain('httpMetrics.recordDomainOperation("Order", "confirm")');
 
     // The exception advice injects HttpMetrics and records faults by kind.
     const advice = get(files, "/ApiExceptionAdvice.java");

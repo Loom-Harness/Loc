@@ -109,6 +109,10 @@ describe("loom.member-name-collision — one member namespace per aggregate", ()
   });
 });
 
+// The api is an explicit route, not `from O`: `from` scaffolds a handler set
+// per aggregate, so a duplicated aggregate would also duplicate every
+// scaffolded handler name, and each case here pins the one collision it
+// declares.
 const twoContexts = (second: string, depPlatform = "node", sameDeployable = true): string => `
 system S {
   subdomain O {
@@ -126,7 +130,7 @@ system S {
 ${second}
     }
   }
-  api A from O
+  api A { route POST "/orders/{orderId}/bump" -> Sales.bumpIt }
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   resource b { for: Billing, kind: state, use: pg }

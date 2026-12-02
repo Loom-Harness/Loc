@@ -1,8 +1,9 @@
 // The BY-ID read's gate, on all five backends at once.
 //
-// Every non-abstract aggregate serves `GET /<aggs>/{id}`.  The route is
-// compiler-derived; it is gated by the aggregate's read gate, the same line
-// that gates the list read:
+// Every non-abstract aggregate serves `GET /<aggs>/{id}`.  Under `api X from S`
+// the route dispatches to the scaffolded `GetOrderById` query handler (node:
+// `http/<ctx>-dispatch.ts`, java/python: the application handler), which is
+// gated by the aggregate's read gate, the same line that gates the list read:
 //
 //     policy { read Order requires currentUser.role == "admin" }
 //
@@ -53,10 +54,12 @@ async function fileEndingWith(src: string, suffix: string): Promise<string> {
 const BACKENDS = [
   {
     name: "node",
-    file: "http/order.routes.ts",
-    region: (out: string): string => sliceFrom(out, 'operationId: "getOrderById"', "\n  );"),
-    guard: 'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: find byId");',
-    read: "repo.findById(",
+    file: "http/orders-dispatch.ts",
+    region: (out: string): string =>
+      sliceFrom(out, "export async function dispatchGetOrderByIdQuery(", "\n}\n"),
+    guard:
+      'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: read Order requires currentUser.role == \\"admin\\"");',
+    read: "orders.getById(",
   },
   {
     name: "dotnet",
@@ -68,18 +71,18 @@ const BACKENDS = [
   },
   {
     name: "java",
-    file: "OrdersController.java",
-    region: (out: string): string => sliceFrom(out, "getOrderById(@PathVariable", "\n    }"),
+    file: "GetOrderByIdHandler.java",
+    region: (out: string): string => sliceFrom(out, "public Order handle(", "\n    }"),
     guard:
-      'if (!(Objects.equals(currentUser.role(), "admin"))) throw new ForbiddenException("Forbidden: find byId");',
-    read: "service.getOrderById(",
+      'if (!(Objects.equals(currentUser.role(), "admin"))) throw new ForbiddenException("Forbidden: read Order requires currentUser.role == \\"admin\\"");',
+    read: "ordersRepository.getById(",
   },
   {
     name: "python",
-    file: "http/order_routes.py",
+    file: "application/get_order_by_id.py",
     region: (out: string): string => sliceFrom(out, "async def get_order_by_id(", "\n\n"),
-    guard: 'raise ForbiddenError("Forbidden: find byId")',
-    read: "repo.get_by_id(",
+    guard: 'raise ForbiddenError("Forbidden: read Order requires currentUser.role == \\"admin\\"")',
+    read: "orders.get_by_id(",
   },
   {
     name: "elixir",
@@ -126,8 +129,8 @@ describe("an UNGATED by-id read emits no gate machinery", () => {
 
 describe("the by-id route declares 403 only when gated", () => {
   it("node: 403 in the /{id} route's declared responses", async () => {
-    const gated = await fileEndingWith(system("node", "", GATE), "http/order.routes.ts");
-    const ungated = await fileEndingWith(system("node"), "http/order.routes.ts");
+    const gated = await fileEndingWith(system("node", "", GATE), "http/salesApi-routes.ts");
+    const ungated = await fileEndingWith(system("node"), "http/salesApi-routes.ts");
     const responses = (s: string): string => sliceFrom(s, 'operationId: "getOrderById"', "}),");
     expect(responses(gated)).toContain("403:");
     expect(responses(ungated)).not.toContain("403:");
@@ -178,11 +181,11 @@ const withAuth = (src: string, enforcement: string): string =>
   );
 
 const DENY_GUARD: Record<(typeof BACKENDS)[number]["name"], string> = {
-  node: 'if (!(false)) throw new ForbiddenError("Forbidden: find byId");',
+  node: "if (!(false)) throw new ForbiddenError(",
   dotnet:
     'if (!(System.Array.Empty<object>().Length != 0)) throw new ForbiddenException("Forbidden: find byId");',
-  java: 'if (!(false)) throw new ForbiddenException("Forbidden: find byId");',
-  python: 'raise ForbiddenError("Forbidden: find byId")',
+  java: "if (!(false)) throw new ForbiddenException(",
+  python: "raise ForbiddenError(",
   elixir: "if not (Enum.member?([], :default_deny)) do",
 };
 
@@ -203,11 +206,10 @@ describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () 
   }
 
   it("node: the ungated LIST read is denied too, and both routes declare 403", async () => {
-    const out = await fileEndingWith(
-      withAuth(system("node"), "denyByDefault"),
-      "http/order.routes.ts",
-    );
-    expect(out).toContain('if (!(false)) throw new ForbiddenError("Forbidden: find all");');
-    expect(sliceFrom(out, 'operationId: "getOrderById"', "}),")).toContain("403:");
+    const src = withAuth(system("node"), "denyByDefault");
+    const list = await fileEndingWith(src, "http/order.routes.ts");
+    expect(list).toContain('if (!(false)) throw new ForbiddenError("Forbidden: find all");');
+    const api = await fileEndingWith(src, "http/salesApi-routes.ts");
+    expect(sliceFrom(api, 'operationId: "getOrderById"', "}),")).toContain("403:");
   });
 });

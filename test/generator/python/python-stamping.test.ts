@@ -53,14 +53,15 @@ describe("python generator — lifecycle stamps", () => {
     expect(domain).toContain("        self._updated_by = current_user.id");
   });
 
-  it("the update operation route stamps before save", async () => {
+  it("the update operation handler stamps before save", async () => {
     const files = await generateSystemFiles(AUDITABLE);
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain("    found._stamp_on_update(current_user)");
-    // Versioning is default-on (M-T3.4): the update path threads the If-Match
-    // precondition between the stamp and the guarded save.
-    expect(routes).toMatch(
-      /found\._stamp_on_update\(current_user\)\n\s*_expected = parse_if_match\(request\)\n\s*await repo\.save\(found, expected_version=_expected\)/,
+    // `api A from D` dispatches the op route to the scaffolded SetCodeOrder
+    // handler, which stamps the request's principal between the op and the
+    // save (the If-Match check runs on the load, ahead of the op).
+    const handler = files.get("api/app/application/set_code_order.py")!;
+    expect(handler).toContain("from app.auth.user import current_user as ambient_principal");
+    expect(handler).toMatch(
+      /o\.set_code\(next\)\n\s*if \(__principal := ambient_principal\(\)\) is not None:\n\s*o\._stamp_on_update\(__principal\)\n\s*await orders\.save\(o\)/,
     );
   });
 

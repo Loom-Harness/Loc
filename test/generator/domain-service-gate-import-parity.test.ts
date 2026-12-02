@@ -73,19 +73,20 @@ function bySuffix(files: Map<string, string>, suffix: string): string {
 }
 
 /** The four backends that render the gate's service call UNQUALIFIED, with the
- *  file that hosts it, the call text proving the site is reached (the VACUITY
+ *  file that hosts it (under `api OrdApi from S`, the scaffolded `TouchOrder`
+ *  handler the route dispatches to, on the backends that emit one), the call text proving the site is reached (the VACUITY
  *  GUARD — without it a passing `toContain` could be asserting over a file that
  *  no longer carries the gate at all), and the import that must accompany it. */
 const QUALIFIED_BY_IMPORT = [
   {
     platform: "dotnet",
-    file: "Application/Orders/Commands/DestroyOrderHandler.cs",
+    file: "Application/Orders/Commands/TouchOrderHandler.cs",
     call: "Rules.Fee(",
     requiredImport: "using D.Domain.Services;",
   },
   {
     platform: "node",
-    file: "http/order.routes.ts",
+    file: "http/ord-dispatch.ts",
     call: "Rules.fee(",
     requiredImport: 'import { Rules } from "../domain/services";',
   },
@@ -97,7 +98,7 @@ const QUALIFIED_BY_IMPORT = [
   },
   {
     platform: "python",
-    file: "app/http/order_routes.py",
+    file: "app/application/touch_order.py",
     call: "fee(",
     requiredImport: "from app.domain.services.rules import fee",
   },

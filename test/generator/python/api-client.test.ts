@@ -24,11 +24,13 @@ async function emit(src: string) {
 function system(paramType: string): string {
   return `
 system Acme {
-  subdomain Core {
+  subdomain Ordering {
     context Orders {
       aggregate Order with crudish { code: string  status: string }
       repository Orders for Order
     }
+  }
+  subdomain Logistics {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
       repository Shipments for Shipment
@@ -40,7 +42,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi from Core
+  api OrdersApi from Ordering
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
@@ -69,11 +71,13 @@ async function client(paramType = "string"): Promise<string> {
 function fileSystem(): string {
   return `
 system Acme {
-  subdomain Core {
+  subdomain Ordering {
     context Orders {
       aggregate Order with crudish { code: string  status: string  spec: File? }
       repository Orders for Order
     }
+  }
+  subdomain Logistics {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
       repository Shipments for Shipment
@@ -85,7 +89,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi from Core
+  api OrdersApi from Ordering
   storage primary { type: postgres }
   storage blobs   { type: localDisk }
   resource ordersState   { for: Orders,   kind: state, use: primary }
@@ -175,12 +179,12 @@ describe("Python typed in-system api client", () => {
   });
 
   it("exposes ONLY the operations the SERVING deployable mounts", async () => {
-    // `api OrdersApi from Core` names a SUBDOMAIN, and Core holds both Orders
-    // and Shipping — but `ordersSvc` hosts only Orders, so it mounts only the
-    // Order routes.  Emitting client functions for the Shipping operations
-    // would compile clean and 404 at runtime, which is the precise failure this
-    // feature exists to prevent.  Scoping is `servedContextsFor`, shared by all
-    // five backends because each previously had its own wrong copy.
+    // The caller binds `OrdersApi`, which `ordersSvc` serves and which routes
+    // into Orders only; Shipping is the caller's own context and no api it binds
+    // mounts a Shipment route.  Emitting client functions for the Shipping
+    // operations would compile clean and 404 at runtime, which is the precise
+    // failure this feature exists to prevent.  Scoping is `servedContextsFor`,
+    // shared by all five backends.
     const src = await client();
     expect(src).not.toMatch(/Shipment/);
   });

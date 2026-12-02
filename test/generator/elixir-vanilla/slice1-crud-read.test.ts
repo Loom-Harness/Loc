@@ -111,7 +111,11 @@ describe("vanilla — Slice 1 CRUD read path", () => {
     const routerKey = [...files.keys()].find((k) => k.endsWith("/router.ex"))!;
     const router = files.get(routerKey)!;
     expect(router).toMatch(/scope "\/api"[\s\S]*get "\/tasks", TaskController, :index/);
-    expect(router).toMatch(/scope "\/api"[\s\S]*get "\/tasks\/:id", TaskController, :show/);
+    // `api TrackerApi from Productivity` serves the by-id read through the
+    // route `scaffoldApi` writes, on the api's routes controller.
+    expect(router).toMatch(
+      /scope "\/api"[\s\S]*get "\/tasks\/:id", TrackerApiRoutesController, :get_task_by_id/,
+    );
   });
 
   it("mix.exs still has zero Ash deps (Slice 0 baseline preserved)", async () => {

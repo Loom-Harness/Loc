@@ -54,70 +54,89 @@ function source(persistence?: string): string {
 }`;
 }
 
-async function routesFor(persistence?: string): Promise<string> {
-  const files = await generateSystemFiles(source(persistence));
-  const routes = [...files.entries()].find(([p]) => p.endsWith("http/parcel.routes.ts"));
-  expect(routes, "no parcel.routes.ts emitted").toBeDefined();
-  return routes![1];
+/** The emitted `settle` path under `api YardApi from Ops`: the api route and
+ *  the scaffolded `SettleParcel` handler it dispatches to.  Each is sliced to
+ *  `settle` alone — the files also carry the crudish create/update/destroy, and
+ *  an assertion that matched anywhere would pass on THEIR audit block while
+ *  `settle` stayed void (the §63 shape: a check that never reaches the thing it
+ *  names). */
+async function settlePath(src: string): Promise<{ route: string; handler: string }> {
+  const files = await generateSystemFiles(src);
+  return {
+    route: opRoute(files, "settleParcel"),
+    handler: opHandler(files, "dispatchSettleParcelCommand"),
+  };
 }
 
-/** The emitted `settle` handler only — the file also carries the crudish
- *  create/update/destroy routes, and an assertion that matched anywhere in the
- *  file would pass on THEIR audit block while `settle` stayed void (the
- *  §63 shape: a check that never reaches the thing it names). */
-function settleHandler(src: string): string {
-  const start = src.indexOf('operationId: "settleParcel"');
-  expect(start, "no settleParcel route emitted").toBeGreaterThan(-1);
+function fileEnding(files: Map<string, string>, suffix: string): string {
+  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  expect(hit, `no ${suffix} emitted`).toBeDefined();
+  return hit![1];
+}
+
+function opRoute(files: Map<string, string>, operationId: string): string {
+  const src = fileEnding(files, "http/yardApi-routes.ts");
+  const start = src.indexOf(`operationId: "${operationId}"`);
+  expect(start, `no ${operationId} route emitted`).toBeGreaterThan(-1);
   const end = src.indexOf("app.openapi(", start);
   return src.slice(start, end === -1 ? src.length : end);
 }
 
+function opHandler(files: Map<string, string>, fn: string): string {
+  const src = fileEnding(files, "http/yard-dispatch.ts");
+  const start = src.indexOf(`export async function ${fn}(`);
+  expect(start, `no ${fn} emitted`).toBeGreaterThan(-1);
+  return src.slice(start, src.indexOf("\n}\n", start));
+}
+
 describe("an audited operation that returns a value gets the returning route", () => {
   it("drizzle: declares 200 with the union schema and keeps the audit write transactional", async () => {
-    const handler = settleHandler(await routesFor());
+    const { route, handler } = await settlePath(source());
 
     // 1. The RETURNING route shape: a declared 200 carrying the tagged union,
     //    the error-variant translation, and the result on the success path.
-    expect(handler, "the union's 200 must be declared").toContain(
+    expect(route, "the union's 200 must be declared").toContain(
       '200: { description: "OK", content: { "application/json": { schema: intOrNotFoundSuccess } } }',
     );
-    expect(handler, "the error variant must translate to ProblemDetails").toContain(
-      'if (result.type === "NotFound") {',
+    expect(route, "the error variant must translate to ProblemDetails").toContain(
+      'if (handlerResult.type === "NotFound") {',
     );
-    expect(handler, "the tagged result must reach the client").toContain(
-      "return c.json(result, 200);",
+    expect(route, "the tagged result must reach the client").toContain(
+      "return httpCtx.json(handlerResult as unknown as z.infer<typeof intOrNotFoundSuccess>, 200);",
     );
     // …and the void handler's terminal answer must NOT be what this route emits.
-    expect(handler, "an operation with a declared return type must not answer 204").not.toContain(
-      "return c.body(null, 204);",
+    expect(route, "an operation with a declared return type must not answer 204").not.toContain(
+      "httpCtx.body(null, 204)",
     );
 
-    // 2. The AUDIT half, unchanged: one transaction around load → mutate → save
-    //    → audit insert, the result carried out of it, dispatch after commit
+    // 2. The AUDIT half: one transaction around load → mutate → save → audit
+    //    insert, the result carried out of it, dispatch after commit
     //    (D-WRITE-TX).
-    expect(handler).toContain("const result = await db.transaction(async (tx) => {");
-    expect(handler).toContain("const repoTx = new ParcelRepository(tx, __deferred);");
-    expect(handler).toContain("const before = repoTx.toWire(aggregate);");
-    expect(handler).toContain("const __result = aggregate.settle(body.fee);");
-    expect(handler).toContain("const after = repoTx.toWire(aggregate);");
+    expect(handler).toContain("await db.transaction(async (tx) => {");
+    expect(handler).toContain("const parcels = new ParcelRepository(tx, __deferred);");
+    expect(handler).toContain("const __auditBefore0 = parcels.toWire(o);");
+    expect(handler).toContain("const r = o.settle(cmd.fee);");
+    expect(handler).toContain("after: parcels.toWire(o),");
     expect(handler).toContain("await tx.insert(schema.auditRecords).values({");
-    expect(handler, "the result must leave the transaction").toContain("return __result;");
+    expect(handler, "the result must leave the transaction").toContain("return handlerResult;");
     expect(handler).toContain("await __deferred.flush();");
 
-    // 3. Order matters: the ProblemDetails translation runs on the COMMITTED
-    //    value, so the audit insert precedes it in the emitted source.
+    // 3. Order: the audit row is staged inside the transaction, before the
+    //    result is matched and carried out of it.
     expect(handler.indexOf("await tx.insert(schema.auditRecords).values({")).toBeLessThan(
-      handler.indexOf('if (result.type === "NotFound") {'),
+      handler.indexOf("switch (r.type) {"),
     );
   });
 
   it("mikroorm: the same route on the other persistence adapter", async () => {
-    const handler = settleHandler(await routesFor("mikroorm"));
-    expect(handler).toContain("const result = await db.transactional(async (tx) => {");
+    const { route, handler } = await settlePath(source("mikroorm"));
+    expect(handler).toContain("await db.transactional(async (tx) => {");
     expect(handler).toContain("await tx.insert(AuditRecordRow, {");
-    expect(handler).toContain("return __result;");
-    expect(handler).toContain("return c.json(result, 200);");
-    expect(handler).not.toContain("return c.body(null, 204);");
+    expect(handler).toContain("return handlerResult;");
+    expect(route).toContain(
+      "return httpCtx.json(handlerResult as unknown as z.infer<typeof intOrNotFoundSuccess>, 200);",
+    );
+    expect(route).not.toContain("httpCtx.body(null, 204)");
   });
 
   it("provenanced: a returning operation flushes its provenance rows in the same transaction", async () => {
@@ -151,30 +170,35 @@ describe("an audited operation that returns a value gets the returning route", (
     port: 4000
   }
 }`);
-    const src = [...files.entries()].find(([p]) => p.endsWith("http/parcel.routes.ts"))![1];
-    const start = src.indexOf('operationId: "retotalParcel"');
-    expect(start, "no retotalParcel route emitted").toBeGreaterThan(-1);
-    const end = src.indexOf("app.openapi(", start);
-    const handler = src.slice(start, end === -1 ? src.length : end);
-    expect(handler).toContain("const result = await db.transaction(async (tx) => {");
-    expect(handler).toContain("const __prov = aggregate.drainProv();");
+    const route = opRoute(files, "retotalParcel");
+    const handler = opHandler(files, "dispatchRetotalParcelCommand");
+    expect(handler).toContain("await db.transaction(async (tx) => {");
+    expect(handler).toContain("o.drainProv();");
     expect(handler).toContain("await tx.insert(schema.provenanceRecords).values({");
-    expect(handler).toContain("return __result;");
-    expect(handler).toContain("return c.json(result, 200);");
-    expect(handler).not.toContain("return c.body(null, 204);");
+    expect(handler.indexOf("o.drainProv();")).toBeLessThan(
+      handler.indexOf("return handlerResult;"),
+    );
+    expect(handler).toContain("return handlerResult;");
+    expect(route).toContain(
+      '200: { description: "OK", content: { "application/json": { schema: intOrNotFoundSuccess } } }',
+    );
+    expect(route).not.toContain("httpCtx.body(null, 204)");
   });
 
-  it("an UNAUDITED returning operation keeps the plain (non-transactional) shape", async () => {
-    // The control: without `audited` the same operation must still emit the
-    // direct `repo` path, so the assertions above are attributable to the
-    // audit crossing rather than to the returning route in general.
-    const files = await generateSystemFiles(
+  it("an UNAUDITED returning operation keeps the plain shape", async () => {
+    // The control: without `audited` the same operation writes no audit row,
+    // so the assertions above are attributable to the audit crossing rather
+    // than to the returning route in general.  (Every scaffolded write opens a
+    // transaction, audited or not — D-WRITE-TX.)
+    const { route, handler } = await settlePath(
       source().replace("aggregate Parcel audited", "aggregate Parcel"),
     );
-    const src = [...files.entries()].find(([p]) => p.endsWith("http/parcel.routes.ts"))![1];
-    const handler = settleHandler(src);
-    expect(handler).toContain("const result = aggregate.settle(body.fee);");
-    expect(handler).toContain("await repo.save(aggregate, expectedVersion);");
-    expect(handler).not.toContain("db.transaction(");
+    expect(handler).toContain("const r = o.settle(cmd.fee);");
+    expect(handler).toContain("await parcels.save(o);");
+    expect(handler).not.toContain("auditRecords");
+    expect(handler).not.toContain("auditActor");
+    expect(route).toContain(
+      "return httpCtx.json(handlerResult as unknown as z.infer<typeof intOrNotFoundSuccess>, 200);",
+    );
   });
 });

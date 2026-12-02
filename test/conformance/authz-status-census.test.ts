@@ -168,12 +168,14 @@ const SITES_403: Record<Platform, Producer403> = {
  *  backend.  Anchored on the full literal so it cannot slide onto the FIND
  *  guard's (divergent) string, which is the whole point of asserting them apart. */
 const OP_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
+  // `api A from S` routes `bump` to its scaffolded handler: node renders it in
+  // the context's dispatch module, python in its application module.
   node: {
-    file: "http/item.routes.ts",
+    file: "http/s-dispatch.ts",
     at: /ForbiddenError\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   python: {
-    file: "http/item_routes.py",
+    file: "application/bump_item.py",
     at: /ForbiddenError\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   dotnet: {

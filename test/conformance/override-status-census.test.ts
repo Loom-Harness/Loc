@@ -194,7 +194,8 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "getById's DECLARED OpenAPI response set",
-      file: "http/line.routes.ts",
+      // `api A … from S` serves the by-id read through its scaffolded route.
+      file: "http/a-routes.ts",
       // Skips past the 200 success entry — the error entry is the SECOND.
       at: /operationId: "getLineById",[\s\S]{0,400}?200: \{ description: "OK"[^\n]*\n\s*(\d+): \{ description:/,
     },
@@ -249,7 +250,7 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "getById's DECLARED [ProducesResponseType] set",
-      file: "Api/LinesController.cs",
+      file: "Api/ARoutesController.cs",
       at: /ProducesResponseType\(typeof\(ProblemResponse\), (\d+), "application\/problem\+json"\)\][\s\S]{0,200}?GetLineById\(/,
     },
     {
@@ -299,11 +300,11 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "getById's DECLARED @ApiResponse set",
-      file: "LinesController.java",
+      file: "api/ARoutesController.java",
       // The declared problem responses ascend; the rung sorts below the
       // wire-validation 422 a malformed `{id}` also declares, so the FIRST
       // problem+json response after the mapping is the rung.
-      at: /@GetMapping\("\/\{id\}"\)[\s\S]*?responseCode = "(\d+)", description = "[^"]*", content = @[\w.]+\.Content\(mediaType/,
+      at: /@GetMapping\("\/api\/lines\/\{id\}"\)[\s\S]*?responseCode = "(\d+)", description = "[^"]*", content = @[\w.]+\.Content\(mediaType/,
     },
     {
       rung: "Disallowed",
@@ -352,8 +353,9 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "getById's DECLARED `responses=` set",
-      file: "http/line_routes.py",
-      at: /operation_id="getLineById", responses=\{(\d+):/,
+      file: "http/a_routes.py",
+      // Skips past the 200 success entry — the error entry is the SECOND.
+      at: /operation_id="getLineById", responses=\{200: \{[^}]*\}, (\d+):/,
     },
     {
       rung: "Disallowed",
@@ -396,7 +398,7 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "getById's DECLARED OpenApiSpex operation response set",
-      file: "controllers/line_controller.ex",
+      file: "controllers/a_routes_controller.ex",
       // Skips past the 200 success entry — the error entry is the SECOND.
       at: /operation_id: "getLineById",[\s\S]{0,600}?200 => %OpenApiSpex\.Response\{[^\n]*\n\s*(\d+) => %OpenApiSpex\.Response\{/,
     },

@@ -12,8 +12,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 //     (correlation_id)).
 //   - the repository: a `record_audit(...)` helper that stages the row in the
 //     request session (same txn as the save), stamped from RequestContext.
-//   - the route handler: before/after wire snapshots either side of the
-//     mutation + the record_audit call; the record is never on the response.
+//   - the operation's application handler: before/after wire snapshots
+//     either side of the mutation + the record_audit call; the record is
+//     never on the response.
 //   - the `audit_records` table, from the shared MigrationsIR.
 //
 // Boot-verified via LOOM_PYTHON_BUILD against
@@ -66,33 +67,43 @@ describe("python per-operation audit runtime", () => {
     );
   });
 
-  it("captures before/after around the mutation and records it in the route", async () => {
-    const f = (await build()).get("api/app/http/order_routes.py")!;
+  it("captures before/after around the mutation and records it in the handler", async () => {
+    // `api OrderingApi from Ordering` dispatches the cancel route to the
+    // scaffolded CancelOrder handler, which owns the load → mutate → save.
+    const f = (await build()).get("api/app/application/cancel_order.py")!;
+    // Versioning is default-on (M-T3.4): the load is guarded on expected_version.
+    const guardAt = f.indexOf(
+      "if expected_version is not None and expected_version != o.row_version:",
+    );
     // cancel() is a void op → before BEFORE the call, after AFTER save.
-    const beforeAt = f.indexOf("__before = repo.to_wire(found)");
-    const callAt = f.indexOf("found.cancel(", beforeAt);
-    // Versioning is default-on (M-T3.4): the guarded save carries expected_version.
-    const saveAt = f.indexOf("await repo.save(found, expected_version=_expected)", callAt);
-    const afterAt = f.indexOf("__after = repo.to_wire(found)", saveAt);
-    const recordAt = f.indexOf("await repo.record_audit(", afterAt);
-    expect(beforeAt).toBeGreaterThan(-1);
+    const beforeAt = f.indexOf("__audit_before_0 = orders.to_wire(o)", guardAt);
+    const callAt = f.indexOf("o.cancel(", beforeAt);
+    const saveAt = f.indexOf("await orders.save(o)", callAt);
+    const recordAt = f.indexOf("await orders.record_audit(", saveAt);
+    const afterAt = f.indexOf("after=orders.to_wire(o),", recordAt);
+    expect(guardAt).toBeGreaterThan(-1);
+    expect(beforeAt).toBeGreaterThan(guardAt);
     expect(callAt).toBeGreaterThan(beforeAt);
     expect(saveAt).toBeGreaterThan(callAt);
-    expect(afterAt).toBeGreaterThan(saveAt);
-    expect(recordAt).toBeGreaterThan(afterAt);
+    expect(recordAt).toBeGreaterThan(saveAt);
+    expect(afterAt).toBeGreaterThan(recordAt);
     expect(f).toContain('operation_id="cancelOrder",');
     expect(f).toContain('action="cancel",');
     expect(f).toContain('target_type="Order",');
-    expect(f).toContain("target_id=str(id),");
-    expect(f).toContain("before=__before,");
-    expect(f).toContain("after=__after,");
+    expect(f).toContain("target_id=str(o.id),");
+    expect(f).toContain("before=__audit_before_0,");
   });
 
   it("never returns the audit record on the operation response", async () => {
-    const f = (await build()).get("api/app/http/order_routes.py")!;
-    // The void audited op still returns the 204 Response, not the record.
-    expect(f).toContain("return Response(status_code=204)");
-    expect(f).not.toContain("return __after");
+    const files = await build();
+    const handler = files.get("api/app/application/cancel_order.py")!;
+    // The void audited handler returns nothing …
+    expect(handler).toMatch(/async def cancel_order\([^)]*\) -> None:/);
+    expect(handler).not.toContain("return ");
+    // … and its route answers the 204 Response, not the record.
+    const route = files.get("api/app/http/ordering_api_routes.py")!;
+    const block = route.slice(route.indexOf('@router.post("/orders/{id}/cancel"'));
+    expect(block.slice(0, block.indexOf("\n\n"))).toContain("return Response(status_code=204)");
   });
 
   // The DDL moved to the shared MigrationsIR (`auditTableShape`), so it is

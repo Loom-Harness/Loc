@@ -45,11 +45,6 @@ async function generate(): Promise<Map<string, string>> {
   return generateBackendFromSource(SRC, "node");
 }
 
-function routesFile(files: Map<string, string>): string {
-  const key = [...files.keys()].find((k) => k.includes("account") && k.includes("route"))!;
-  return files.get(key)!;
-}
-
 describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)", () => {
   it("renders create(...) as a shell + emit-body factory, not a state writer", async () => {
     const domain = (await generate()).get("domain/account.ts")!;
@@ -84,15 +79,25 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
   });
 
   it("wires the POST route to the create action's params (not the field set)", async () => {
-    const routes = routesFile(await generate());
+    const files = await generate();
     // Request schema is the command params: owner only, no balance.
-    expect(routes).toContain("const CreateAccountRequest = z.object({");
-    expect(routes).toMatch(
+    const schemas = files.get("http/account.routes.ts")!;
+    expect(schemas).toContain("export const CreateAccountRequest = z.object({");
+    expect(schemas).toMatch(
       /CreateAccountRequest = z\.object\(\{\s*owner: z\.string\(\)[^\n]*,\s*\}\)/,
     );
-    // Handler calls the factory with the command params, then saves (append).
-    expect(routes).toContain("const created = Account.create({ owner: body.owner });");
-    expect(routes).toContain("await repo.save(created);");
+    // The api route validates against it and hands the params to the
+    // scaffolded create handler…
+    const routes = files.get("http/accountsApi-routes.ts")!;
+    expect(routes).toContain(
+      'request: { body: { content: { "application/json": { schema: CreateAccountRequest } } } },',
+    );
+    expect(routes).toContain("const cmd = { owner: body.owner };");
+    // …which calls the factory with the command params, then saves (append).
+    const dispatch = files.get("http/accounts-dispatch.ts")!;
+    expect(dispatch).toMatch(
+      /const o = Account\.create\(\{ owner: cmd\.owner \}\);\n\s*await accounts\.save\(o\);/,
+    );
   });
 
   it("flags an event-sourced aggregate with more than one create", async () => {
@@ -126,9 +131,14 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
     `,
       "node",
     );
-    const routes = routesFile(files);
-    // No POST create route / request schema when there's no creator.
-    expect(routes).not.toContain("CreateAccountRequest");
-    expect(routes).not.toContain("Account.create(");
+    // No POST create route / request schema / factory call anywhere on the
+    // http surface (wire records, api router, scaffolded handlers) when
+    // there's no creator.
+    const http = [...files].filter(([p]) => p.startsWith("http/"));
+    expect(http.map(([p]) => p)).toContain("http/accounts-dispatch.ts");
+    for (const [p, routes] of http) {
+      expect(routes, p).not.toContain("CreateAccountRequest");
+      expect(routes, p).not.toContain("Account.create(");
+    }
   });
 });

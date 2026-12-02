@@ -276,7 +276,12 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
   it("each backend still emits the by-id SENTENCE beside the predicate-miss TOKEN", async () => {
     const byId: Array<[string, string, string]> = [
       ["node", "db/repositories/order-repository.ts", "`Order ${id} not found`"],
-      ["dotnet", "Api/OrdersController.cs", '$"Order {id} not found"'],
+      // The by-id read is the scaffolded `GetOrderById` handler `from M` routes to.
+      [
+        "dotnet",
+        "Application/Orders/Queries/GetOrderByIdEntryHandler.cs",
+        '$"Order {command.Id} not found"',
+      ],
       ["java", "features/orders/OrderService.java", '"Order " + id + " not found"'],
       ["python", "db/repositories/order_repository.py", 'f"Order {id} not found"'],
       [

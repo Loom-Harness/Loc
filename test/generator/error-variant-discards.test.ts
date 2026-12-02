@@ -70,16 +70,32 @@ function expectBefore(body: string, first: string, then: string): void {
 }
 
 describe("an error variant discards the operation's writes", () => {
-  it("node answers the error before repo.save", async () => {
-    const src = await fileOf("node", EARLY, "api/http/account.routes.ts");
-    const route = slice(src, "aggregate.withdraw(", "return c.json(result, 200)");
-    expectBefore(route, 'result.type === "InsufficientCredit"', "await repo.save(aggregate");
+  // Node and python run the operation in the scaffolded `WithdrawAccount`
+  // handler the `api A from S` route dispatches to: the variant is matched
+  // first, and only the success arm saves.
+  it("node answers the error before the save", async () => {
+    const src = await fileOf("node", EARLY, "api/http/c-dispatch.ts");
+    const fn = slice(src, "export async function dispatchWithdrawAccountCommand(", "\n}\n");
+    const op = slice(fn, "const r = o.withdraw(", "if (handlerResult.type");
+    expectBefore(op, "switch (r.type) {", "await accounts.save(o);");
+    expect(slice(op, 'case "Account": {', "break;")).toContain("await accounts.save(o);");
+    expect(slice(op, 'case "InsufficientCredit": {', "break;")).not.toContain(".save(");
+    expect(op.match(/\.save\(/g)).toHaveLength(1);
+    // The error rolls the transaction back and publishes nothing.
+    expect(fn).toContain('if (handlerResult.type === "InsufficientCredit") throw __rollback;');
+    expectBefore(
+      fn,
+      'if (!(handlerResult.type === "InsufficientCredit")) {',
+      "await __deferred.flush();",
+    );
   });
 
-  it("python answers the error before repo.save", async () => {
-    const src = await fileOf("python", EARLY, "api/app/http/account_routes.py");
-    const route = slice(src, "result = found.withdraw(", "\n\n");
-    expectBefore(route, 'result["type"] == "InsufficientCredit"', "await repo.save(found");
+  it("python answers the error before the save", async () => {
+    const src = await fileOf("python", EARLY, "api/app/application/withdraw_account.py");
+    const fn = slice(src, "r = o.withdraw(", "handler_result:");
+    expectBefore(fn, 'if r["type"] == "Account":', "await accounts.save(o)");
+    expect(fn).toContain('elif r["type"] == "InsufficientCredit":\n        pass');
+    expect(fn.match(/\.save\(/g)).toHaveLength(1);
   });
 
   it("dotnet's handler returns the error before SaveAsync", async () => {

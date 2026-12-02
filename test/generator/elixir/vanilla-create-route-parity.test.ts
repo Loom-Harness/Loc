@@ -25,11 +25,16 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // document none — parity still holds, but vacuously.)
 // ---------------------------------------------------------------------------
 
-/** Aggregates the router wires a `POST /<plural>` create route for. */
+/** Aggregates the router wires a `POST /<plural>` create route for — either
+ *  the per-aggregate controller's `:create`, or an api's explicit route to the
+ *  scaffolded `Create<Agg>` handler (`:create_<agg>`, what `api … from`
+ *  binds). */
 function routerCreateAggregates(router: string): Set<string> {
   const out = new Set<string>();
-  for (const m of router.matchAll(/post\s+"\/\w+",\s+(\w+)Controller,\s+:create/g)) {
-    out.add(m[1]!);
+  const pascal = (snake: string): string =>
+    snake.replace(/(?:^|_)([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+  for (const m of router.matchAll(/post\s+"\/\w+",\s+(\w+)Controller,\s+:create(?:_(\w+))?$/gm)) {
+    out.add(m[2] ? pascal(m[2]) : m[1]!);
   }
   return out;
 }

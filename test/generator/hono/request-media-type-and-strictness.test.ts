@@ -54,8 +54,10 @@ system Acme {
 }
 `;
 
-/** `http/order.routes.ts`, `http/workflows.ts` and the api's routed reads
- *  (`http/salesApi-routes.ts`) from one generation. */
+/** `http/order.routes.ts` (the request schemas), `http/workflows.ts` and the
+ *  api router (`http/salesApi-routes.ts` — under `from Sales` it carries the
+ *  create / update / operation / by-id routes as well as the routed reads)
+ *  from one generation. */
 async function routers(): Promise<{ agg: string; workflows: string; api: string }> {
   const files = await generateSystemFiles(SRC);
   const pick = (suffix: string): string => {
@@ -83,9 +85,9 @@ function schemaBlock(src: string, name: string): string {
 
 describe("hono request boundary — media-type gate (F1)", () => {
   it("every validated-body read is guarded by requireJsonContentType first", async () => {
-    const { agg, workflows } = await routers();
+    const { api, workflows } = await routers();
     for (const [name, src] of [
-      ["order.routes.ts", agg],
+      ["salesApi-routes.ts", api],
       ["workflows.ts", workflows],
     ] as const) {
       const ls = src.split("\n");
@@ -105,8 +107,8 @@ describe("hono request boundary — media-type gate (F1)", () => {
   });
 
   it("the routers import the guard from ./problem-details", async () => {
-    const { agg, workflows } = await routers();
-    for (const src of [agg, workflows]) {
+    const { api, workflows } = await routers();
+    for (const src of [api, workflows]) {
       expect(src).toMatch(/import \{[^}]*requireJsonContentType[^}]*\} from "\.\/problem-details"/);
     }
   });
@@ -124,20 +126,24 @@ describe("hono request boundary — media-type gate (F1)", () => {
   });
 
   it("415 is DECLARED on every body-carrying route, and only those", async () => {
-    const { agg, workflows } = await routers();
+    const { api, workflows } = await routers();
     // create (POST /orders), the named operation, and the crudish update all
     // carry a body; the workflow command route does too.
     const declared = (src: string): number => (src.match(/^ +415: \{ description:/gm) ?? []).length;
     const bodies = (src: string): number =>
       (src.match(/const body = \w+\.req\.valid\("json"\)/g) ?? []).length;
-    expect(bodies(agg), "the fixture must exercise several body routes").toBeGreaterThan(1);
-    expect(declared(agg)).toBe(bodies(agg));
+    expect(bodies(api), "the fixture must exercise several body routes").toBeGreaterThan(1);
+    expect(declared(api)).toBe(bodies(api));
     expect(declared(workflows)).toBe(bodies(workflows));
-    expect(agg).toContain('415: { description: "Unsupported Media Type"');
-    // A read/delete route has no body to refuse — the GET-by-id route block
-    // must not have picked one up.
-    const getById = agg.slice(agg.indexOf('method: "get"'));
-    expect(getById.slice(0, getById.indexOf("app.openapi(") + 1)).not.toContain("415:");
+    expect(api).toContain('415: { description: "Unsupported Media Type"');
+    // A read/delete route has no body to refuse — the GET-by-id and DELETE
+    // route blocks must not have picked one up.
+    for (const method of ["get", "delete"]) {
+      const at = api.indexOf(`      method: "${method}",\n      path: "/orders/{id}",`);
+      expect(at, `${method.toUpperCase()} /orders/{id} route`).toBeGreaterThan(-1);
+      const next = api.indexOf("  app.openapi(", at);
+      expect(api.slice(at, next < 0 ? undefined : next)).not.toContain("415:");
+    }
   });
 });
 
@@ -160,12 +166,12 @@ describe("hono request boundary — body validators are strict (F7)", () => {
   });
 
   it("a QUERY parameter keeps its coercion — the value really is a string there", async () => {
-    const { agg, api } = await routers();
+    const { api } = await routers();
     // `GET /orders/projections/orders_by_qty?min=…` — the criterion's param.
     expect(api).toContain(
       'request: { query: z.object({ min: z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." })',
     );
     // And a path id stays the uuid-format string it already was.
-    expect(agg).toContain("z.object({ id: UuidString })");
+    expect(api).toContain("z.object({ id: UuidString })");
   });
 });

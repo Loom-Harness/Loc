@@ -76,20 +76,31 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
   });
 
   it("update route reads If-Match and threads it as the expected version", async () => {
-    const routes = fileEndingWith(
-      await generateSystemFiles(nodeSystem("with versioned")),
-      "customer.routes.ts",
+    // `api SalesApi from Sales` — the route carries the header into the
+    // scaffolded `UpdateCustomer` handler, which checks it against the loaded
+    // row and saves that row's version.
+    const files = await generateSystemFiles(nodeSystem("with versioned"));
+    const routes = fileEndingWith(files, "salesApi-routes.ts");
+    const route = routes.slice(routes.indexOf('operationId: "updateCustomer"'));
+    expect(route.slice(0, route.indexOf("\n  );"))).toContain(
+      'const __cc: { ifMatch?: string; version?: number } = { ifMatch: httpCtx.req.header("if-match") };',
     );
-    expect(routes).toContain('const ifMatch = c.req.header("if-match");');
+    const dispatch = fileEndingWith(files, "ordering-dispatch.ts");
+    const at = dispatch.indexOf("export async function dispatchUpdateCustomerCommand(");
+    expect(at).toBeGreaterThan(-1);
+    const handler = dispatch.slice(at, dispatch.indexOf("\n}\n", at));
     // Parsed through the shared `parseIfMatch` (problem-details.ts), not a bare
     // `Number(ifMatch)`: an entity-tag is a QUOTED string, so a client sending
     // back the ETag this API now gives it (`If-Match: "3"`) produced
     // `Number('"3"') === NaN`, matched no row, and answered a spurious 409.
-    expect(routes).toContain(
-      "const expectedVersion = parseIfMatch(ifMatch, aggregate.rowVersion);",
+    expect(handler).toContain("const __expected = parseIfMatch(__cc.ifMatch, o.rowVersion);");
+    expect(handler).toContain(
+      'if (__expected !== o.rowVersion) throw new ConcurrencyError("Customer", cmd.id);',
     );
-    expect(routes).not.toContain("Number(ifMatch)");
-    expect(routes).toContain("await repo.save(aggregate, expectedVersion);");
+    expect(handler).not.toContain("Number(");
+    expect(handler.indexOf("throw new ConcurrencyError(")).toBeLessThan(
+      handler.indexOf("await customers.save(o);"),
+    );
   });
 
   it("onError maps ConcurrencyError to 409 Conflict with a distinct `conflict` event", async () => {
@@ -126,14 +137,16 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
   it("an aggregate without `with versioned` still gets the guarded write — default-on (M-T3.4)", async () => {
     const files = await generateSystemFiles(nodeSystem(""));
     const repo = fileEndingWith(files, "customer-repository.ts");
-    const routes = fileEndingWith(files, "customer.routes.ts");
+    const routes = fileEndingWith(files, "salesApi-routes.ts");
+    const dispatch = fileEndingWith(files, "ordering-dispatch.ts");
     // Versioning is default-on: the guarded write + 409 arm appear without the
     // capability spelled out in source.
     expect(repo).toContain("ConcurrencyError");
     expect(repo).toContain("expectedVersion");
     expect(repo).toContain("rowVersion");
-    expect(routes).toContain("ConcurrencyError");
+    expect(dispatch).toContain("ConcurrencyError");
     expect(routes).toContain("if-match");
+    expect(routes).toContain("if (err instanceof ConcurrencyError) {");
     expect(routes).toContain('event: "conflict"');
   });
 });

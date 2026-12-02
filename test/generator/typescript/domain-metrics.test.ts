@@ -49,15 +49,19 @@ describe("Hono domain metrics (M-T7.1)", () => {
     expect(metrics).toContain("export function recordDomainFault(kind: string): void {");
   });
 
-  it("records operations + faults at the domain seams in the routes file", async () => {
+  it("records operations + faults at the domain seams", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const routes = get(files, "/http/order.routes.ts");
-    expect(routes).toContain(
-      'import { recordDomainFault, recordDomainOperation } from "../obs/metrics"',
+    // `api OrdersApi from Sales` — the scaffolded handlers invoke the domain,
+    // the api router's onError maps the faults.
+    const dispatch = get(files, "/http/orders-dispatch.ts");
+    expect(dispatch).toMatch(
+      /import \{[^}]*\brecordDomainOperation\b[^}]*\} from "\.\.\/obs\/metrics"/,
     );
     // Operation invoked → operation counter (op name), create → op="create".
-    expect(routes).toContain('recordDomainOperation("Order", "confirm")');
-    expect(routes).toContain('recordDomainOperation("Order", "create")');
+    expect(dispatch).toContain('recordDomainOperation("Order", "confirm")');
+    expect(dispatch).toContain('recordDomainOperation("Order", "create")');
+    const routes = get(files, "/http/ordersApi-routes.ts");
+    expect(routes).toMatch(/import \{[^}]*\brecordDomainFault\b[^}]*\} from "\.\.\/obs\/metrics"/);
     // Faults in onError → fault counter, keyed by the catalog kind only.
     expect(routes).toContain('recordDomainFault("forbidden")');
     expect(routes).toContain('recordDomainFault("domain_error")');

@@ -177,18 +177,18 @@ describe("no emitted `double.Parse` can reach an EF expression tree", () => {
   });
 
   it("every file that emits a Parse also materialises first", async () => {
-    const BOUNDARIES = [
-      "ToListAsync(",
-      "FirstOrDefaultAsync(",
-      "QuerySingleAsync<",
-      "QueryAsync<",
-      "await _repo.",
-    ];
+    const BOUNDARIES = ["ToListAsync(", "FirstOrDefaultAsync(", "QuerySingleAsync<", "QueryAsync<"];
+    // An awaited repository call (`await _repo.…`, a scaffolded handler's
+    // `await _samples.All(…)`) hands back loaded domain objects: an
+    // `IQueryable` is not awaitable, so whatever an `await _<field>.` yields is
+    // already materialised.
+    const AWAITED_REPO = /await _\w+\./;
     for (const persistence of ["efcore", "dapper"]) {
       for (const [path, content] of await csFiles(persistence)) {
         if (!content.includes("double.Parse(")) continue;
         const at = Math.min(
           ...BOUNDARIES.map((b) => content.indexOf(b))
+            .concat(content.search(AWAITED_REPO))
             .filter((i) => i >= 0)
             .concat(Number.MAX_SAFE_INTEGER),
         );

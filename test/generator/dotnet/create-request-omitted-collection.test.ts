@@ -1,7 +1,7 @@
 // An omitted non-nullable collection on a CREATE body is the empty collection —
 // node's create-body `.default([])`, `createOmissionValue`'s `empty-collection`
 // arm.  .NET carries it as a nullable request param (an empty collection
-// expression is not a C# parameter-default constant) that the controller
+// expression is not a C# parameter-default constant) that the create route
 // coalesces to `[]`.  The update is a merge patch (RS-47): an omitted
 // collection there keeps the stored one, never `[]`.
 
@@ -41,7 +41,8 @@ describe("dotnet create request — omitted collections", () => {
     expect(create).toContain("IReadOnlyList<CondRequest>? Conds = null");
     expect(create).not.toMatch(/\[Required\][^,]*IReadOnlyList/);
     // A declared default keeps its own value; a nullable collection is untouched.
-    const ctl = files.get("api/Api/ProvsController.cs")!;
+    // The served api's create route maps the request onto the command.
+    const ctl = files.get("api/Api/RARoutesController.cs")!;
     expect(ctl).toContain("request.Options is null ? [] : request.Options");
     expect(ctl).toContain("request.Products is null ? [] : request.Products");
     expect(ctl).toContain("request.Conds is null ? [] : request.Conds");

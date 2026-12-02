@@ -46,7 +46,7 @@ describe("vanilla — Slice P4.0 per-operation endpoints", () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
     const router = files.get([...files.keys()].find((k) => k.endsWith("/router.ex"))!)!;
     expect(router).toMatch(
-      /scope "\/api"[\s\S]*post "\/accounts\/:id\/deposit", AccountController, :deposit/,
+      /scope "\/api"[\s\S]*post "\/accounts\/:id\/deposit", AccountsApiRoutesController, :deposit_account/,
     );
   });
 
@@ -79,8 +79,12 @@ describe("vanilla — Slice P4.0 per-operation endpoints", () => {
     const router = files.get([...files.keys()].find((k) => k.endsWith("/router.ex"))!)!;
     // The generic create/show/index routes still exist; the op did not
     // displace them.
-    expect(router).toMatch(/post "\/accounts", AccountController, :create/);
-    expect(router).toMatch(/get "\/accounts\/:id", AccountController, :show/);
+    expect(router).toMatch(/post "\/accounts", AccountsApiRoutesController, :create_account/);
+    expect(router).toMatch(
+      /get "\/accounts\/:id", AccountsApiRoutesController, :get_account_by_id/,
+    );
+    expect(router.match(/post "\/accounts"/g)).toHaveLength(1);
+    expect(router.match(/get "\/accounts\/:id"/g)).toHaveLength(1);
   });
 
   it("a NO-guard named op keeps the flat linear body (no `with ensure(...)` wrap)", async () => {

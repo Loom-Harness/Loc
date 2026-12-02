@@ -68,12 +68,22 @@ describe("python generator — versioned optimistic-concurrency", () => {
   });
 
   it("route parses the expected version off the If-Match header", async () => {
-    const routes = fileEndingWith(
-      await generateSystemFiles(pySystem("with versioned")),
-      "routes.py",
-    );
+    const files = await generateSystemFiles(pySystem("with versioned"));
+    // `api SalesApi from Sales` binds the route explicitly; it hands the parsed
+    // token to the scaffolded UpdateCustomer handler …
+    const routes = fileEndingWith(files, "sales_api_routes.py");
     expect(routes).toContain("_expected = parse_if_match(request)");
-    expect(routes).toContain("await repo.save(found, expected_version=_expected)");
+    expect(routes).toContain("expected_version=_expected)");
+    // … which refuses a stale token against the loaded version before the
+    // mutation, then saves through the guarded upsert.
+    const handler = fileEndingWith(files, "application/update_customer.py");
+    expect(handler).toContain(
+      "if expected_version is not None and expected_version != o.row_version:",
+    );
+    expect(handler).toContain(
+      'raise ConcurrencyError(f"Customer {id} was modified by another request")',
+    );
+    expect(handler).toContain("await customers.save(o)");
   });
 
   it("registers a ConcurrencyError handler → 409 with a distinct `conflict` event", async () => {
@@ -100,7 +110,7 @@ describe("python generator — versioned optimistic-concurrency", () => {
   it("routes the version token onto reads but off create/update bodies", async () => {
     const routes = fileEndingWith(
       await generateSystemFiles(pySystem("with versioned")),
-      "routes.py",
+      "customer_routes.py",
     );
     // Read model carries the token.
     // `Int32`: a declared `int` carries its int4 bound + published format

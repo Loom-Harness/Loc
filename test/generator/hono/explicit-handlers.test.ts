@@ -26,7 +26,9 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 // `$ref`).  Collection / id / scalar returns keep `z.unknown()`: their
 // `<expr> as unknown` body cast is deliberately loose, and a typed schema would
 // reject the handler's return value under strict tsc (compile-gated in
-// test/e2e/generated-build.test.ts).
+// test/e2e/generated-build.test.ts).  The id-returning handler is
+// `CancelById`, not `CancelOrder`: `api SalesApi from Sales` scaffolds a
+// `CancelOrder` handler for `operation cancel()`.
 const TYPED_200_SRC = `
 system Shop {
   subdomain Sales {
@@ -39,7 +41,7 @@ system Shop {
       repository Orders for Order { }
       queryHandler GetOrder(orderId: Order id): Order { let o = Orders.get(orderId)  return o }
       queryHandler CountOrders(): int { return 0 }
-      commandHandler CancelOrder(orderId: Order id): Order id {
+      commandHandler CancelById(orderId: Order id): Order id {
         let o = Orders.get(orderId)
         o.cancel()
         return o.id
@@ -50,7 +52,7 @@ system Shop {
   api SalesApi from Sales {
     route GET  "/orders/{orderId}"        -> Ordering.GetOrder
     route GET  "/orders/count"            -> Ordering.CountOrders
-    route POST "/orders/{orderId}/cancel" -> Ordering.CancelOrder
+    route POST "/orders/{orderId}/cancel" -> Ordering.CancelById
     route POST "/orders/{orderId}/purge"  -> Ordering.Purge
   }
   storage pg { type: postgres }

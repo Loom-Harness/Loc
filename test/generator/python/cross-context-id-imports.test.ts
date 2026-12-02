@@ -1,4 +1,4 @@
-// A python route module must IMPORT every id brand it constructs.
+// A python route or handler module must IMPORT every id brand it names.
 //
 // The id-import candidate pool was `ctx.aggregates` (this bounded context) plus
 // the NON-hosted foreign brands.  An `X id` field pointing at an aggregate in
@@ -53,18 +53,27 @@ const SYSTEM = `
 `;
 
 describe("python — a cross-context id brand is imported where it is constructed", () => {
-  it("imports the sibling context's brand into the route module that wraps it", async () => {
+  it("imports the sibling context's brand into the modules that name it", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const routes = files.get("api/app/http/thing_routes.py");
-    expect(routes, "thing_routes.py was emitted").toBeDefined();
+    // `api SApi from S` binds the create route explicitly in the api's router,
+    // which wraps the wire id into the brand and dispatches to the handler.
+    const routes = files.get("api/app/http/s_api_routes.py");
+    expect(routes, "s_api_routes.py was emitted").toBeDefined();
     const src = routes ?? "";
     // It CONSTRUCTS the foreign brand …
-    expect(src).toContain("OwnerId(body.owner)");
+    expect(src).toContain("CreateThingCommand(title=body.title, owner=OwnerId(body.owner))");
     // … so it must import it.  This is the assertion that fails without the fix.
     const importLine = src.split("\n").find((l) => l.startsWith("from app.domain.ids import"));
     expect(importLine, "the module imports its id brands").toBeDefined();
     expect(importLine).toContain("OwnerId");
     expect(importLine).toContain("ThingId");
+    // The create handler annotates its param with the same foreign brand.
+    const handler = files.get("api/app/application/create_thing.py") ?? "";
+    expect(handler).toContain("owner: OwnerId");
+    const handlerImport = handler
+      .split("\n")
+      .find((l) => l.startsWith("from app.domain.ids import"));
+    expect(handlerImport).toContain("OwnerId");
   });
 
   it("still brands the sibling aggregate's id in ids.py", async () => {

@@ -90,14 +90,20 @@ describe("python extern operations", () => {
 
   it("route drives the op like any other operation — no registry dispatch", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain("found.confirm()");
-    expect(routes).toContain("found.flag(");
-    // None of the deleted injected-handler apparatus survives.
-    expect(routes).not.toContain("order_handlers");
-    expect(routes).not.toContain("check_confirm");
-    expect(routes).not.toContain("ExternHandlerError");
-    expect(routes).not.toContain("Missing extern handler");
+    // The api's routes dispatch to the scaffolded handlers, which call the op
+    // on the loaded aggregate directly.
+    expect(files.get("api/app/application/confirm_order.py")!).toContain("o.confirm()");
+    expect(files.get("api/app/application/flag_order.py")!).toContain("o.flag(score)");
+    // None of the deleted injected-handler apparatus survives in any route or
+    // handler module.
+    const modules = [...files].filter(([p]) => /^api\/app\/(http|application)\/\w+\.py$/.test(p));
+    expect(modules.length).toBeGreaterThan(0);
+    for (const [p, src] of modules) {
+      expect(src, p).not.toContain("order_handlers");
+      expect(src, p).not.toContain("check_confirm");
+      expect(src, p).not.toContain("ExternHandlerError");
+      expect(src, p).not.toContain("Missing extern handler");
+    }
   });
 
   it("deleted apparatus: no handlers module, no boot verify, no ExternHandlerError", async () => {

@@ -82,7 +82,7 @@ describe("python auth gate", () => {
     expect(authAt).toBeLessThan(corsAt);
   });
 
-  it("the gate is hoisted OUT of the aggregate — the route owns it, the entity takes no actor", async () => {
+  it("the gate is hoisted OUT of the aggregate — the handler owns it, the entity takes no actor", async () => {
     const files = await build();
     const domain = files.get("api/app/domain/order.py")!;
     // Authorization is not an invariant (op-gates.ts): the entity neither
@@ -91,19 +91,25 @@ describe("python auth gate", () => {
     expect(domain).toContain("def cancel(self) -> None:");
     expect(domain).not.toContain("raise ForbiddenError(");
     expect(domain).not.toContain("current_user");
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain("current_user: User = request.state.current_user");
-    expect(routes).toContain("raise ForbiddenError(");
-    expect(routes).toContain("found.cancel()");
-    expect(routes).toContain(
+    // `api OrdersApi … from Sales` binds the op route explicitly; the route
+    // reads the principal and hands it to the scaffolded CancelOrder handler,
+    // which owns the gate.
+    const api = files.get("api/app/http/orders_api_routes.py")!;
+    const route = api.slice(api.indexOf('@router.post("/orders/{id}/cancel"'));
+    expect(route).toContain("current_user: User = request.state.current_user");
+    expect(route.split("\n")[0]).toContain(
       '403: {"model": ProblemDetails, "description": "Forbidden", "content": PROBLEM_JSON}',
     );
+    const handler = files.get("api/app/application/cancel_order.py")!;
+    expect(handler).toContain("raise ForbiddenError(");
+    expect(handler).toContain("o.cancel()");
     // The gate reads no row, so it runs before the load (the gate ladder,
     // ir/plan/gate-ladder.ts) and the domain body never runs for an
     // unauthorized caller.
-    const load = routes.indexOf("found = await repo.");
-    const gate = routes.indexOf("raise ForbiddenError(");
-    const call = routes.indexOf("found.cancel()");
+    const load = handler.indexOf("o = await orders.get_by_id(");
+    const gate = handler.indexOf("raise ForbiddenError(");
+    const call = handler.indexOf("o.cancel()");
+    expect(load).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(load);
     expect(load).toBeLessThan(call);
   });

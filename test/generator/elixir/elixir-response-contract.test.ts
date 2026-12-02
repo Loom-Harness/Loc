@@ -57,8 +57,10 @@ const SCAFFOLD = `
   }
 `;
 
-// Same aggregate, plain context + auto-derived api — NO declared records, so the
-// emitter keeps the wireShape path.  The byte-identity baseline.
+// Same aggregate behind `api SalesApi from Sales`.  `from` desugars to
+// `scaffoldApi(of: Sales)` + `scaffoldHandlers` on every context, so this
+// baseline also reads a scaffolded record; it pins that the `from` spelling and
+// the explicit one agree byte for byte.
 const BASELINE = `
   system Shop {
     subdomain Sales {
@@ -90,8 +92,10 @@ const BASELINE = `
   }
 `;
 
-// A plain context HAND-DECLARING a divergent `response OrderResponse` (fewer
-// fields), plus the `LineResponse` sibling it references.
+// A context HAND-DECLARING a divergent `response OrderResponse` (fewer
+// fields), plus the `LineResponse` sibling it references.  Its api binds an
+// authored query explicitly: `api … from` would scaffold the `OrderResponse`
+// record itself, and a scaffold never takes over an authored name.
 const DIVERGENT = `
   system Shop {
     subdomain Sales {
@@ -116,9 +120,12 @@ const DIVERGENT = `
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
+        queryHandler FetchOrder(orderId: Order id): Order { let o = Orders.get(orderId) return o }
       }
     }
-    api SalesApi from Sales
+    api SalesApi {
+      route GET "/orders/{orderId}" -> Ordering.FetchOrder
+    }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: elixir, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

@@ -103,10 +103,13 @@ describe("multi-file regression — byte-identical with the single-file baseline
     // and that the type reference resolves through the linker.
     const vos = files.get("api/domain/value-objects.ts") ?? "";
     expect(vos, "expected value-objects.ts to contain Money").toContain("Money");
-    const productRoutes = files.get("api/http/product.routes.ts") ?? "";
-    expect(productRoutes, "expected product routes to import Money").toContain(
+    // `api MApi from M` routes the create through the api's routes module,
+    // which constructs the Money it hands the scaffolded create handler.
+    const apiRoutes = files.get("api/http/mApi-routes.ts") ?? "";
+    expect(apiRoutes, "expected the api routes to import Money").toContain(
       'import { Money } from "../domain/value-objects"',
     );
+    expect(apiRoutes).toContain("new Money(body.price.amount, body.price.currency)");
   });
 
   function writeProject(rootDir: string, files: Record<string, string>): void {

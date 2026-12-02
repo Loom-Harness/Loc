@@ -36,9 +36,13 @@ describe("java generator — embedded-SPA fullstack mount", () => {
   });
 
   it("controllers move under /api and the Location header carries the prefix", async () => {
-    const c = (await files()).get(`${ROOT}/features/products/ProductsController.java`)!;
+    const f = await files();
+    const c = f.get(`${ROOT}/features/products/ProductsController.java`)!;
     expect(c).toContain('@RequestMapping("/api/products")');
-    expect(c).toContain('URI.create("/api/products/" + id.value())');
+    // The served api's create route carries the Location header.
+    const routes = f.get(`${ROOT}/api/ARoutesController.java`)!;
+    expect(routes).toContain('@PostMapping("/api/products")');
+    expect(routes).toContain('URI.create("/api/products/" + ');
   });
 
   it("emits SpaWebConfig with the / forward and the index.html fallback resolver", async () => {

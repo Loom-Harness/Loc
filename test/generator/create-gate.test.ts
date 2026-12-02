@@ -52,17 +52,30 @@ function findFile(files: Map<string, string>, pattern: RegExp): string | undefin
 describe("create gate — non-constructible aggregates emit no create", () => {
   it("Hono: Product has a POST create route; Ledger has none", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const product = findFile(files, /product\.routes\.ts$/i)!;
-    const ledger = findFile(files, /ledger\.routes\.ts$/i)!;
+    // `api ShopApi from Shop` routes dispatch to the scaffolded handlers: the
+    // request DTO lives beside the aggregate's wire records, the route in the
+    // api router, the factory call in the context's dispatch module.
+    const product = findFile(files, /hono_api\/http\/product\.routes\.ts$/)!;
+    const api = findFile(files, /hono_api\/http\/shopApi-routes\.ts$/)!;
+    const dispatch = findFile(files, /hono_api\/http\/catalog-dispatch\.ts$/)!;
     // Product (crudish) carries the create surface.
     expect(product).toMatch(/CreateProductRequest/);
-    expect(product).toMatch(/Product\.create\(/);
-    // Ledger has no create route, DTO, response or factory call — only its
-    // mutating `adjust` op surface remains.
-    expect(ledger).not.toMatch(/CreateLedgerRequest/);
-    expect(ledger).not.toMatch(/CreateLedgerResponse/);
-    expect(ledger).not.toMatch(/Ledger\.create\(/);
-    expect(ledger).toMatch(/adjust/i);
+    expect(api).toMatch(
+      /method: "post",\s*\n\s*path: "\/products",[\s\S]*?schema: CreateProductRequest/,
+    );
+    expect(dispatch).toMatch(/Product\.create\(/);
+    // Ledger has no create route, DTO, response or factory call anywhere on the
+    // http surface — only its mutating `adjust` op surface remains.
+    const http = [...files].filter(([p]) => p.startsWith("hono_api/http/"));
+    expect(http.length).toBeGreaterThan(0);
+    for (const [, body] of http) {
+      expect(body).not.toMatch(/CreateLedgerRequest/);
+      expect(body).not.toMatch(/CreateLedgerResponse/);
+      expect(body).not.toMatch(/Ledger\.create\(/);
+      expect(body).not.toMatch(/path: "\/ledgers",/);
+    }
+    expect(api).toMatch(/path: "\/ledgers\/\{id\}\/adjust"/);
+    expect(dispatch).toMatch(/o\.adjust\(/);
   });
 
   it(".NET: Product emits Create command/DTO/factory; Ledger emits none", async () => {
@@ -78,13 +91,19 @@ describe("create gate — non-constructible aggregates emit no create", () => {
     const ledgerDomain = findFile(files, /Domain\/Ledgers\/Ledger\.cs$/)!;
     expect(ledgerDomain).not.toMatch(/public static Ledger Create\(/);
 
-    // Ledger controller has the adjust action but no bare [HttpPost] create.
+    // Neither controller has a bare create for Ledger; the api controller
+    // carries the adjust action.
     const ledgerCtrl = findFile(files, /LedgersController\.cs$/)!;
+    const apiCtrl = findFile(files, /ShopApiRoutesController\.cs$/)!;
+    for (const ctrl of [ledgerCtrl, apiCtrl]) {
+      expect(ctrl).not.toMatch(/CreateLedgerResponse/);
+      expect(ctrl).not.toMatch(/\[HttpPost\("\/api\/ledgers"\)\]/);
+    }
     expect(ledgerCtrl).not.toMatch(
       /\[HttpPost\]\s*\n\s*\[ProducesResponseType\(typeof\(CreateLedgerResponse\)/,
     );
-    expect(ledgerCtrl).not.toMatch(/CreateLedgerResponse/);
-    expect(ledgerCtrl).toMatch(/Adjust/);
+    expect(apiCtrl).toMatch(/\[HttpPost\("\/api\/ledgers\/\{id\}\/adjust"\)\]/);
+    expect(apiCtrl).toMatch(/AdjustLedger/);
 
     // Ledger request DTOs exist (for adjust) but carry no CreateLedgerRequest.
     const ledgerReqs = findFile(files, /Ledgers\/Requests\/LedgerRequests\.cs$/);

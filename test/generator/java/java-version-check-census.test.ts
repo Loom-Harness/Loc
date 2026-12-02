@@ -8,9 +8,10 @@
 //      a version check on an operation's NAME, and bind the `If-Match` header
 //      at exactly one site (the fact-driven `ifMatchHeaderParam`).
 //   2. OUTPUT: over every corpus fixture that generates on java, each
-//      operation route binds `If-Match` — and its service method takes the
-//      expected version — exactly when the fact says the operation's contract
-//      is `if-match`; no workflow / handler file reads it.
+//      operation route binds `If-Match` — and its service method, or the
+//      scaffolded handler an explicit route dispatches to, takes the expected
+//      version — exactly when the fact says the operation's contract is
+//      `if-match`; no other workflow / handler file reads it.
 //   3. GUARD: the `versioned` counter column is never written by the entity
 //      flush (`updatable = false`): a flush that re-wrote the handle's stale
 //      value undid a concurrent writer's bump, so two writers both landed.
@@ -91,10 +92,54 @@ describe("java checksVersion census — emitted routes and saves", () => {
     const loom = await buildLoomModel(corpusSourceFor(id, "java"));
     const javaFiles = [...files].filter(([p]) => p.endsWith(".java"));
     let checked = 0;
+    // A served api's explicit routes (`<Api>RoutesController`) dispatch an
+    // operation / destroy to its scaffolded `<Op><Agg>Handler`, which takes
+    // the expected version in a `handle(…, Integer ifMatch)` overload.
+    const routes = javaFiles
+      .filter(([p]) => p.endsWith("RoutesController.java"))
+      .map(([, t]) => t)
+      .join("\n");
+    const handlerTakesIfMatch = (file: string): boolean | undefined => {
+      const text = javaFiles.find(([p]) => p.endsWith(`/${file}`))?.[1];
+      return text === undefined
+        ? undefined
+        : /public [^\n]*\bhandle\([^\n]*Integer ifMatch\)/.test(text);
+    };
+    const pascalName = (n: string): string => n.charAt(0).toUpperCase() + n.slice(1);
     for (const ctx of enrichedContexts(loom)) {
       for (const agg of ctx.aggregates) {
-        // The derived controller: an explicit route (`<Api>RoutesController`)
-        // dispatches to a handler, whose save is checked in `handle`.
+        const explicitDestroy = new RegExp(
+          `public [^\\n]*\\bdestroy${agg.name}\\(([^\\n]*)\\) \\{`,
+        ).exec(routes);
+        if (explicitDestroy) {
+          expect(
+            explicitDestroy[1].includes('@RequestHeader(value = "If-Match"'),
+            `${agg.name}.destroy explicit route binds If-Match`,
+          ).toBe(readsIfMatch(destroyVersionCheck(agg)));
+          const takes = handlerTakesIfMatch(`Destroy${agg.name}Handler.java`);
+          if (takes !== undefined)
+            expect(takes, `${agg.name}.destroy handler`).toBe(
+              readsIfMatch(destroyVersionCheck(agg)),
+            );
+        }
+        for (const op of agg.operations) {
+          if (op.visibility !== "public") continue;
+          const route = new RegExp(
+            `public [^\\n]*\\b${op.name}${agg.name}\\(([^\\n]*)\\) \\{`,
+          ).exec(routes);
+          if (!route) continue;
+          const wants = readsIfMatch(operationVersionCheck(agg, op));
+          expect(
+            route[1].includes('@RequestHeader(value = "If-Match"'),
+            `${agg.name}.${op.name} explicit route binds If-Match`,
+          ).toBe(wants);
+          const takes = handlerTakesIfMatch(`${pascalName(op.name)}${agg.name}Handler.java`);
+          if (takes === undefined) continue;
+          expect(takes, `${agg.name}.${op.name} handler takes the expected version`).toBe(wants);
+          checked++;
+        }
+        // The derived controller renders the contract on the route and passes
+        // it to the service.
         const controller = javaFiles.find(
           ([p, t]) =>
             p.endsWith("Controller.java") &&

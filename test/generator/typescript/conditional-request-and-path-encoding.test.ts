@@ -91,17 +91,22 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 describe("conditional requests — ETag out, If-Match in", () => {
   it("a versioned aggregate's by-id read publishes the tag the write expects back", async () => {
     const files = await emit(SRC(", versioned"));
-    const routes = fileEndingWith(files, "http/order.routes.ts");
-    // The read hands the client a tag...
-    expect(routes).toContain('c.header("etag", versionETag(found.rowVersion));');
-    // ...and the write parses the header it gets back through the shared
-    // helper, NOT `Number(...)` on a quoted string.
-    expect(routes).toContain(
-      "const expectedVersion = parseIfMatch(ifMatch, aggregate.rowVersion);",
-    );
-    expect(routes).not.toContain("Number(ifMatch)");
+    // `api OrdersApi from Core` — the api router answers HTTP, the scaffolded
+    // handlers in the context's dispatch module load and save.
+    const routes = fileEndingWith(files, "http/ordersApi-routes.ts");
+    const dispatch = fileEndingWith(files, "http/orders-dispatch.ts");
+    // The read hands the client a tag: the handler reports the loaded row's
+    // version, the route publishes it...
+    expect(dispatch).toContain("__cc.version = o.rowVersion;");
+    expect(routes).toContain('httpCtx.header("etag", versionETag(__cc.version!));');
+    // ...and the write carries the header it gets back to the handler, which
+    // parses it through the shared helper, NOT `Number(...)` on a quoted string.
+    expect(routes).toContain('{ ifMatch: httpCtx.req.header("if-match") }');
+    expect(dispatch).toContain("const __expected = parseIfMatch(__cc.ifMatch, o.rowVersion);");
+    expect(routes).not.toContain("Number(");
+    expect(dispatch).not.toContain("Number(__cc.ifMatch)");
     // Both helpers are imported (the import list is patched by usage).
-    expect(routes).toMatch(/import \{[^}]*\bparseIfMatch\b[^}]*\} from "\.\/problem-details";/);
+    expect(dispatch).toMatch(/import \{[^}]*\bparseIfMatch\b[^}]*\} from "\.\/problem-details";/);
     expect(routes).toMatch(/import \{[^}]*\bversionETag\b[^}]*\} from "\.\/problem-details";/);
   });
 

@@ -29,6 +29,8 @@ system Acme {
       aggregate Order with crudish { code: string  status: string }
       repository Orders for Order { }
     }
+  }
+  subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
       repository Shipments for Shipment { }
@@ -135,12 +137,12 @@ describe("Java typed in-system api client", () => {
   });
 
   it("exposes ONLY the operations the SERVING deployable mounts", async () => {
-    // `api OrdersApi from Core` names a SUBDOMAIN, and Core holds both Orders
-    // and Shipping — but `ordersSvc` hosts only Orders, so it mounts only the
-    // Order routes.  Emitting client functions for the Shipping operations
-    // would compile clean and 404 at runtime, which is the precise failure this
-    // feature exists to prevent.  Scoping is `servedContextsFor`, shared by all
-    // five backends because each previously had its own wrong copy.
+    // `api OrdersApi from Core` names a SUBDOMAIN; the client mirrors the
+    // routes `ordersSvc` mounts for it (`servedContextsFor`, shared by all five
+    // backends).  A deployable serving an api must host every context the api
+    // routes into (`loom.serves-context-unhosted`), so Shipping lives in its
+    // own subdomain here and none of its operations may leak into the client —
+    // a leaked function would compile clean and 404 at runtime.
     const src = await client();
     expect(src).not.toMatch(/Shipment/);
   });

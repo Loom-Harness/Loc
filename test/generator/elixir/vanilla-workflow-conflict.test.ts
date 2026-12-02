@@ -26,7 +26,7 @@ system Shop {
         operation cancel() { status := "cancelled" }
       }
       repository Orders for Order { }
-      commandHandler CancelOrder(orderId: Order id): Order id {
+      commandHandler RequestCancellation(orderId: Order id): Order id {
         let o = Orders.get(orderId)
         o.cancel()
         return o.id
@@ -42,7 +42,7 @@ system Shop {
     }
   }
   api SalesApi from Sales {
-    route POST "/orders/{orderId}/cancellations" -> Ordering.CancelOrder
+    route POST "/orders/{orderId}/cancellations" -> Ordering.RequestCancellation
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

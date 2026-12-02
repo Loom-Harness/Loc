@@ -76,37 +76,42 @@ interface Spelling {
   readonly arm: (status: number, title: string) => string;
 }
 
+// `api SalesApi from Sales` — the create and destroy routes live on the api's
+// router / controller and dispatch to the scaffolded handlers.
 const SPELLINGS: Record<string, Spelling> = {
   node: {
-    declFile: "api/http/order.routes.ts",
-    createSlice: ['operationId: "createOrder"', "async (c) =>"],
-    destroySlice: ['operationId: "destroyOrder"', "async (c) =>"],
+    declFile: "api/http/salesApi-routes.ts",
+    createSlice: ['operationId: "createOrder"', "async (httpCtx) =>"],
+    destroySlice: ['operationId: "destroyOrder"', "async (httpCtx) =>"],
     arm: (s, t) => `return problem(${s}, "${t}", err.detail, "problem.forbidden");`,
   },
   dotnet: {
-    declFile: "api/Api/OrdersController.cs",
-    createSlice: ["[HttpPost]", "public async Task<ActionResult<CreateOrderResponse>> CreateOrder"],
-    destroySlice: ['[HttpDelete("{id}")]', "public async Task<IActionResult> DestroyOrder"],
+    declFile: "api/Api/SalesApiRoutesController.cs",
+    createSlice: ['[HttpPost("/api/orders")]', "public async Task<IActionResult> CreateOrder"],
+    destroySlice: [
+      '[HttpDelete("/api/orders/{id}")]',
+      "public async Task<IActionResult> DestroyOrder",
+    ],
     arm: (s, t) => `Problem(context, ${s}, "${t}", "Forbidden", trace_id, "problem.forbidden");`,
   },
   java: {
-    declFile: "OrdersController.java",
+    declFile: "SalesApiRoutesController.java",
     // springdoc reads each method's `@ApiResponse` annotations, between its
     // mapping and its signature — route-scoped.
-    createSlice: ["@PostMapping\n", "createOrder("],
-    destroySlice: ['@DeleteMapping("/{id}")', "destroyOrder("],
+    createSlice: ['@PostMapping("/api/orders")\n', "createOrder("],
+    destroySlice: ['@DeleteMapping("/api/orders/{id}")', "destroyOrder("],
     arm: (s, t) =>
       `return respond(problem(${s}, "${t}", "Forbidden", "problem.forbidden", request), ${s});`,
   },
   python: {
-    declFile: "api/app/http/order_routes.py",
+    declFile: "api/app/http/sales_api_routes.py",
     createSlice: ['operation_id="createOrder"', "\n"],
     destroySlice: ['operation_id="destroyOrder"', "\n"],
     arm: (s, t) => `return problem(request, ${s}, "${t}", "Forbidden", code="problem.forbidden")`,
   },
   elixir: {
     // Each action's `operation` spec sits on the controller; a blank line ends it.
-    declFile: "api/lib/api_web/controllers/order_controller.ex",
+    declFile: "api/lib/api_web/controllers/sales_api_routes_controller.ex",
     createSlice: ['operation_id: "createOrder"', "\n\n"],
     destroySlice: ['operation_id: "destroyOrder"', "\n\n"],
     // Phoenix gates in the CONTEXT and the controller maps the typed tuple.

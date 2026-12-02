@@ -67,22 +67,40 @@ function normalisePath(p: string): string {
   return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }
 
-/** The routes module + its full mount prefix, read from the emitted source. */
-function routerSource(files: Map<string, string>): { src: string; prefix: string } {
-  const src = [...files].find(([p]) => p.endsWith("order_routes.py"))?.[1] ?? "";
+/** Every router module the app mounts + its full mount prefix, read from the
+ *  emitted source: the per-aggregate router (the list read) and the api's
+ *  explicit-route router (`api DApi from D` binds the rest there, each route
+ *  dispatching to its scaffolded handler). */
+function routerSources(files: Map<string, string>): { src: string; prefix: string }[] {
   const main = [...files].find(([p]) => p.endsWith("app/main.py"))?.[1] ?? "";
-  const mount = main.match(/include_router\(\s*order_router[^)]*prefix\s*=\s*"([^"]*)"/)?.[1] ?? "";
-  return {
-    src,
-    prefix: `${mount}${src.match(/APIRouter\([^)]*prefix\s*=\s*"([^"]*)"/)?.[1] ?? ""}`,
-  };
+  const out: { src: string; prefix: string }[] = [];
+  for (const m of main.matchAll(/^from app\.http\.(\w+) import router as (\w+)$/gm)) {
+    const src = [...files].find(([p]) => p.endsWith(`app/http/${m[1]}.py`))?.[1] ?? "";
+    const mount =
+      main.match(new RegExp(`include_router\\(\\s*${m[2]}[^)]*prefix\\s*=\\s*"([^"]*)"`))?.[1] ??
+      "";
+    out.push({
+      src,
+      prefix: `${mount}${src.match(/APIRouter\([^)]*prefix\s*=\s*"([^"]*)"/)?.[1] ?? ""}`,
+    });
+  }
+  return out;
+}
+
+/** Every pydantic model class the http layer declares, across modules. */
+function httpModels(files: Map<string, string>): string {
+  return [...files]
+    .filter(([p]) => /app\/http\/\w+\.py$/.test(p))
+    .map(([, c]) => c)
+    .join("\n");
 }
 
 function scrapeRoutes(files: Map<string, string>): Route[] {
-  const { src, prefix } = routerSource(files);
   const out: Route[] = [];
-  for (const m of src.matchAll(/@router\.(get|post|put|patch|delete)\("([^"]*)"/g)) {
-    out.push({ method: m[1]!, path: normalisePath(`${prefix}${m[2]}`) });
+  for (const { src, prefix } of routerSources(files)) {
+    for (const m of src.matchAll(/@router\.(get|post|put|patch|delete)\("([^"]*)"/g)) {
+      out.push({ method: m[1]!, path: normalisePath(`${prefix}${m[2]}`) });
+    }
   }
   return out;
 }
@@ -98,38 +116,47 @@ function shapeOfFields(fields: readonly string[]): Shape {
   return "entity";
 }
 
-/** `response_model=X` resolved to its pydantic field list; no model +
- *  `status_code=204` is a bodiless answer. */
+/** `response_model=X` (or the declared `200: {"model": X`) resolved to its
+ *  pydantic field list; no model is a bodiless answer. */
 function scrapeShapes(files: Map<string, string>): Map<string, MaybeShape> {
-  const { src, prefix } = routerSource(files);
+  const models = httpModels(files);
 
   const model = (name: string): MaybeShape => {
-    const root = src.match(new RegExp(`class ${name}\\(RootModel\\[list\\[`));
+    const root = models.match(new RegExp(`class ${name}\\(RootModel\\[list\\[`));
     if (root) return "array";
-    const body = src.match(new RegExp(`class ${name}\\(BaseModel\\):\\n((?: +.*\\n|\\n)*)`))?.[1];
+    const body = models.match(
+      new RegExp(`class ${name}\\(BaseModel\\):\\n((?: +.*\\n|\\n)*)`),
+    )?.[1];
     if (body === undefined) return undefined;
     return shapeOfFields([...body.matchAll(/^ {4}(\w+): /gm)].map((m) => m[1]!));
   };
 
   const out = new Map<string, MaybeShape>();
-  for (const m of src.matchAll(/@router\.(get|post|put|patch|delete)\("([^"]*)"([^\n]*)\)/g)) {
-    const k = key({ method: m[1]!, path: normalisePath(`${prefix}${m[2]}`) });
-    const named = m[3]!.match(/response_model=(\w+)/)?.[1];
-    out.set(k, named ? model(named) : "none");
+  for (const { src, prefix } of routerSources(files)) {
+    for (const m of src.matchAll(/@router\.(get|post|put|patch|delete)\("([^"]*)"([^\n]*)\)/g)) {
+      const k = key({ method: m[1]!, path: normalisePath(`${prefix}${m[2]}`) });
+      const named =
+        m[3]!.match(/response_model=(\w+)/)?.[1] ?? m[3]!.match(/\b20[01]: \{"model": (\w+)/)?.[1];
+      out.set(k, named ? model(named) : "none");
+    }
   }
   return out;
 }
 
-/** `responses={400: {"model": ProblemDetails, …}, …}` per decorator. */
+/** `responses={400: {"model": ProblemDetails, …}, …}` per decorator — the
+ *  error statuses, so a declared 200/201 success model is not one. */
 function scrapeErrors(files: Map<string, string>): Map<string, number[]> {
-  const { src, prefix } = routerSource(files);
   const out = new Map<string, number[]>();
-  for (const m of src.matchAll(/@router\.(get|post|put|patch|delete)\("([^"]*)"([^\n]*)\)/g)) {
-    const codes = [...m[3]!.matchAll(/(\d{3}): \{"model"/g)].map((c) => Number(c[1]));
-    out.set(
-      key({ method: m[1]!, path: normalisePath(`${prefix}${m[2]}`) }),
-      codes.sort((a, b) => a - b),
-    );
+  for (const { src, prefix } of routerSources(files)) {
+    for (const m of src.matchAll(/@router\.(get|post|put|patch|delete)\("([^"]*)"([^\n]*)\)/g)) {
+      const codes = [...m[3]!.matchAll(/(\d{3}): \{"model"/g)]
+        .map((c) => Number(c[1]))
+        .filter((c) => c >= 400);
+      out.set(
+        key({ method: m[1]!, path: normalisePath(`${prefix}${m[2]}`) }),
+        codes.sort((a, b) => a - b),
+      );
+    }
   }
   return out;
 }
@@ -161,7 +188,7 @@ describe("python render fidelity — the router renders exactly the derived surf
     const files = await generateSystemFiles(SOURCE);
     const mounted = scrapeRoutes(files).map(key).sort();
     expect(mounted.length, "scraped no routes — the scraper is stale").toBeGreaterThan(0);
-    // EXACT both ways — this fixture's router emits only lifted route classes
+    // EXACT both ways — this fixture's routers emit only the derived surface
     // (no audited history), so an extra mounted route fails like a missing one.
     expect(mounted).toEqual(derived);
   });

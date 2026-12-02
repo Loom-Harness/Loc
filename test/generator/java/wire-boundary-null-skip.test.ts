@@ -183,20 +183,30 @@ describe("java — F32: the workflow body is a wire boundary like every other", 
 
 describe("java — F33: a create route publishes the 201 it answers", () => {
   it("the create route publishes 201; the by-id read publishes 200", async () => {
-    const ctrl = await file("wallets/WalletsController.java");
+    // The served api's route controller mounts the create and the by-id read.
+    const ctrl = await file("api/ARoutesController.java");
     const codes = (from: string, to: string): string[] => {
       const block = ctrl.slice(ctrl.indexOf(from), ctrl.indexOf(to));
       return [...block.matchAll(/responseCode = "(\d{3})"/g)].map((m) => m[1]!);
     };
-    expect(codes("@PostMapping", "createWallet(")).toEqual(["201", "400", "415", "422"]);
-    expect(codes('@GetMapping("/{id}")', "getWalletById(")).toEqual(["200", "404", "422"]);
+    expect(codes('@PostMapping("/api/wallets")', "createWallet(")).toEqual([
+      "201",
+      "400",
+      "415",
+      "422",
+    ]);
+    expect(codes('@GetMapping("/api/wallets/{id}")', "getWalletById(")).toEqual([
+      "200",
+      "404",
+      "422",
+    ]);
   });
 
   it("the 201 is published by @ApiResponse, not claimed by @ResponseStatus", async () => {
     // `@ResponseStatus` is IGNORED at runtime on a ResponseEntity-returning
     // method, so the controller must NOT claim one on the create; the status
     // it answers (`ResponseEntity.created`) is documented by `@ApiResponse`.
-    const ctrl = await file("wallets/WalletsController.java");
+    const ctrl = await file("api/ARoutesController.java");
     expect(ctrl).toContain("ResponseEntity.created(");
     const create = ctrl.indexOf("createWallet(");
     const annotated = ctrl.indexOf("@ResponseStatus(HttpStatus.CREATED)");

@@ -286,6 +286,8 @@ system AC {
       aggregate Order with crudish { code: string }
       repository Orders for Order { }
     }
+  }
+  subdomain L {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string }
       repository Shipments for Shipment { }

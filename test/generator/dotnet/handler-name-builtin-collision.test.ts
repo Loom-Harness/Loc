@@ -11,6 +11,10 @@
 // CS1729.  Such a handler's types take the `<Name>Entry` stem instead, so both
 // slices stand.
 //
+// The api is hand-written rather than `api A from D`: a `from` api scaffolds
+// handlers named `GetOrderById` / `CreateOrder` / `DestroyOrder` itself, and a
+// scaffold never takes over an authored name (`loom.scaffold-name-taken`).
+//
 // The oracle is arity: every `new <Record>(…)` a generated controller sends
 // must name a record declared with that many positional parameters.  The other
 // four backends name a handler's files apart from the auto CRUD surface; their
@@ -36,7 +40,7 @@ system S {
     commandHandler DestroyOrder(orderId: Order id, why: string) { let o = Orders.get(orderId)  Orders.remove(o) }
     commandHandler CreateOrder(code: string, n: int): Order id { let o = Order.create(code: code, n: n) return o.id }
   }}
-  api A from D {
+  api A {
     route GET "/x/{orderId}" -> Shop.GetOrderById
     route GET "/all2" -> Shop.All
     route POST "/b/{orderId}" -> Shop.Bump

@@ -6,7 +6,8 @@
 // asserted the derivation against hand-written expectations would pass
 // happily while drifting from the emitters — so instead this parses a real
 // `.ddd`, generates the Hono project, scrapes the `createRoute({ method, path })`
-// pairs out of the emitted routes file, and asserts the two sets agree.
+// pairs out of the emitted route modules (the api's and the aggregate's), and
+// asserts the two sets agree.
 //
 // WHERE THE FOUR-BACKEND PARITY GATE WENT.  Until the route-builder
 // unification, `test/ir/api-surface-parity.test.ts` held python / java /
@@ -94,23 +95,53 @@ function scrapeHonoRoutes(src: string): { method: string; path: string }[] {
   return out;
 }
 
-/** Per `operationId`, the SUCCESS response the Hono route declares: the 2xx
- *  status and the zod schema constant it names (`undefined` = no body). */
+/** The Hono route modules that serve the Orders context's surface, each with
+ *  the prefix `http/index.ts` mounts it under: the `from Core` api's routes
+ *  (`app.route("/api", coreApiRoutes(…))`) and the aggregate's own router
+ *  (`app.route("/api/orders", orderRoutes(…))`), which keeps the reads the api
+ *  does not route (the list/find). */
+function honoRouteModules(files: Map<string, string>): { src: string; base: string }[] {
+  const index = [...files.entries()].find(([p]) => p.endsWith("http/index.ts"))?.[1] ?? "";
+  const out: { src: string; base: string }[] = [];
+  for (const [suffix, fn] of [
+    ["coreApi-routes.ts", "coreApiRoutes"],
+    ["order.routes.ts", "orderRoutes"],
+  ] as const) {
+    const src = [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
+    const base = index.match(new RegExp(`app\\.route\\("([^"]*)", ${fn}\\(`))?.[1];
+    expect(src, `hono emitted ${suffix}`).toBeDefined();
+    expect(base, `http/index.ts mounts ${fn}`).toBeDefined();
+    out.push({ src: src!, base: base! });
+  }
+  return out;
+}
+
+/** A router-relative path resolved to the absolute one it serves: a `"/"`
+ *  sub-route under `app.route("/api/orders", …)` mounts at `/api/orders`, NOT
+ *  `/api/orders/`. */
+const absPath = (base: string, relPath: string): string =>
+  relPath === "/" ? base : `${base}${relPath}`;
+
+/** Per `<method> <router-relative path>`, the SUCCESS response the Hono route
+ *  declares: the 2xx status and the zod schema constant it names
+ *  (`undefined` = no body). */
 function scrapeHonoSuccessBodies(src: string): Map<string, string | undefined> {
   const out = new Map<string, string | undefined>();
-  // Each `createRoute({...})` block, sliced on `operationId:` boundaries.
-  const blocks = src.split(/operationId:\s*"/).slice(1);
-  for (const raw of blocks) {
-    const id = raw.slice(0, raw.indexOf('"'));
-    const head = raw.slice(0, raw.indexOf("}),"));
+  // Each `app.openapi(createRoute({...}), …)` block.
+  for (const raw of src.split(/app\.openapi\(/).slice(1)) {
+    const route = raw.match(/method:\s*"(\w+)",\s*\n\s*path:\s*"([^"]*)"/);
+    if (!route) continue;
+    const key = `${route[1]} ${route[2]}`;
+    const head = raw.slice(0, raw.indexOf("async (c)"));
     // The first 2xx arm wins; a `204` with no `content:` has no body.
     const m = head.match(/\n\s*(2\d\d):\s*\{([\s\S]*?)\n\s*(?:\d{3}:|\},)/);
     if (!m) {
-      out.set(id, undefined);
+      out.set(key, undefined);
       continue;
     }
-    const schema = m[2]!.match(/schema:\s*([A-Za-z_][A-Za-z0-9_]*)/);
-    out.set(id, schema?.[1]);
+    // A named constant, or an inline `z.object({ … })` (the gate probe's).
+    const schema = m[2]!.match(/schema:\s*(z\.object\(\{[^}]*\}\)|[A-Za-z_][A-Za-z0-9_]*)/);
+    out.set(key, schema?.[1]);
   }
   return out;
 }
@@ -120,6 +151,8 @@ function scrapeHonoSuccessBodies(src: string): Map<string, string | undefined> {
  *  pass — the shape is what the wire carries. */
 function shapeOfSchema(src: string, name: string | undefined): string {
   if (!name) return "none";
+  // The gate probe answers its verdict inline: `{ allowed: boolean }`.
+  if (/^z\.object\(\{\s*allowed:\s*z\.boolean\(\)\s*\}\)$/.test(name)) return "verdict";
   const decl = src.match(
     new RegExp(`const ${name} = z\\.object\\(([\\s\\S]*?)\\)\\s*(?:\\.openapi|;)`),
   );
@@ -135,6 +168,7 @@ function shapeOfSchema(src: string, name: string | undefined): string {
  *  `createName` / `pagedName` / `absentAgg` ladder they all share. */
 function clientExpectedShape(op: { kind: string; responseType?: unknown }): string {
   if (op.kind === "create") return "idEnvelope";
+  if (op.kind === "gateProbe") return "verdict";
   const t = op.responseType as { kind?: string; ctor?: string } | undefined;
   if (!t) return "none";
   if (t.kind === "genericInstance" && t.ctor === "paged") return "paged";
@@ -153,29 +187,21 @@ describe("api-surface lift", () => {
     const derived = deriveContextOperations(ctx!);
 
     const files = await generateSystemFiles(SOURCE);
-    const routesFile = [...files.entries()].find(([p]) => p.endsWith("order.routes.ts"));
-    expect(routesFile, "hono emitted an order.routes.ts").toBeDefined();
 
     // Compare ABSOLUTE paths — what a client actually puts on the wire.
     //
-    // This used to normalize the lift's absolute path down to Hono's
-    // router-relative one with `p.replace("/api/orders", "") || "/"`, and that
-    // `|| "/"` made the test blind to the one difference that matters at
-    // runtime: `/api/orders/` and `/api/orders` BOTH collapsed to `"/"`, so a
-    // derivation emitting the trailing-slash form compared equal to a callee
-    // serving the bare form.  It does not answer equal on the wire — Hono 404s
-    // the slashed request — and `createOrder`/`allOrder` were broken on all
-    // five backends behind that green assertion.
-    //
-    // So the composition runs the other way now: Hono's relative path is
-    // resolved to the absolute one it actually serves (a `"/"` sub-route under
-    // `app.route("/api/orders", …)` mounts at `/api/orders`, NOT
-    // `/api/orders/`), and the lift's absolute path is compared verbatim.
-    const abs = (relPath: string): string =>
-      relPath === "/" ? "/api/orders" : `/api/orders${relPath}`;
-
-    const emitted = scrapeHonoRoutes(routesFile![1])
-      .map((r) => `${r.method} ${abs(r.path)}`)
+    // Never normalize the lift's absolute path down to Hono's router-relative
+    // one with `p.replace("/api/orders", "") || "/"`: the `|| "/"` makes the
+    // test blind to the one difference that matters at runtime —
+    // `/api/orders/` and `/api/orders` BOTH collapse to `"/"`, so a derivation
+    // emitting the trailing-slash form would compare equal to a callee serving
+    // the bare form, and Hono 404s the slashed request.  So each router's
+    // relative path is resolved to the absolute one it actually serves
+    // (`absPath`), and the lift's absolute path is compared verbatim.
+    const emitted = honoRouteModules(files)
+      .flatMap(({ src, base }) =>
+        scrapeHonoRoutes(src).map((r) => `${r.method} ${absPath(base, r.path)}`),
+      )
       .sort();
     const lifted = derived.map((o) => `${o.method} ${o.path}`).sort();
 
@@ -197,20 +223,32 @@ describe("api-surface lift", () => {
     expect(ctx, "Orders context lowered").toBeDefined();
 
     const files = await generateSystemFiles(SOURCE);
-    const routesFile = [...files.entries()].find(([p]) => p.endsWith("order.routes.ts"));
-    expect(routesFile, "hono emitted an order.routes.ts").toBeDefined();
-    const src = routesFile![1];
-
-    const emitted = scrapeHonoSuccessBodies(src);
+    const modules = honoRouteModules(files);
+    // The schema constants resolve across both modules (the api's routes
+    // import the aggregate router's `OrderResponse`).
+    const allSrc = modules.map((m) => m.src).join("\n");
+    const emitted = new Map<string, string | undefined>();
+    for (const { src, base } of modules) {
+      for (const [key, schema] of scrapeHonoSuccessBodies(src)) {
+        const [method, rel] = key.split(" ");
+        emitted.set(`${method} ${absPath(base, rel!)}`, schema);
+      }
+    }
     const mismatches: string[] = [];
+    let compared = 0;
     for (const op of deriveContextOperations(ctx!)) {
-      if (!emitted.has(op.id)) continue; // not a lifted route — covered elsewhere
-      const callee = shapeOfSchema(src, emitted.get(op.id));
+      const key = `${op.method} ${op.path}`;
+      if (!emitted.has(key)) continue; // not a lifted route — covered elsewhere
+      compared++;
+      const callee = shapeOfSchema(allSrc, emitted.get(key));
       const client = clientExpectedShape(op);
       if (callee !== client) {
         mismatches.push(`${op.id}: callee sends ${callee}, client parses ${client}`);
       }
     }
+    expect(compared, "no lifted route matched an emitted one — the scraper is stale").toBe(
+      deriveContextOperations(ctx!).length,
+    );
     expect(mismatches, mismatches.join("\n")).toEqual([]);
   });
 
@@ -251,20 +289,19 @@ describe("api-surface lift", () => {
     const model = await buildLoomModel(SOURCE);
     const derived = deriveContextOperations(ordersContext(model)!);
     const files = await generateSystemFiles(SOURCE);
-    const src = [...files.entries()].find(([p]) => p.endsWith("order.routes.ts"))?.[1] ?? "";
-    const abs = (relPath: string): string =>
-      relPath === "/" ? "/api/orders" : `/api/orders${relPath}`;
     const declared = new Map<string, number[]>();
-    for (const block of src.split(/app\.openapi\(/).slice(1)) {
-      const m = block.match(/method:\s*"(\w+)",\s*\n\s*path:\s*"([^"]*)"/);
-      if (!m) continue;
-      // Bound at the handler, not the first "})," — the zod param object
-      // closes with one of those before the responses map does.
-      const head = block.slice(0, block.indexOf("async (c)"));
-      const statuses = [...head.matchAll(/\n\s*([45]\d\d): \{ description:/g)]
-        .map((c) => Number(c[1]))
-        .sort((a, b) => a - b);
-      declared.set(`${m[1]} ${abs(m[2]!)}`, statuses);
+    for (const { src, base } of honoRouteModules(files)) {
+      for (const block of src.split(/app\.openapi\(/).slice(1)) {
+        const m = block.match(/method:\s*"(\w+)",\s*\n\s*path:\s*"([^"]*)"/);
+        if (!m) continue;
+        // Bound at the handler, not the first "})," — the zod param object
+        // closes with one of those before the responses map does.
+        const head = block.slice(0, block.indexOf("async (c)"));
+        const statuses = [...head.matchAll(/\n\s*([45]\d\d): \{ description:/g)]
+          .map((c) => Number(c[1]))
+          .sort((a, b) => a - b);
+        declared.set(`${m[1]} ${absPath(base, m[2]!)}`, statuses);
+      }
     }
     expect(declared.size, "scraped no routes — the scraper is stale").toBeGreaterThan(0);
     for (const op of derived) {

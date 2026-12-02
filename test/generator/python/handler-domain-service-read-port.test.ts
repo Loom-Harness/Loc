@@ -141,10 +141,10 @@ describe("a reading domain service called from an explicit handler (M-T5.14 pyth
     const all = await files();
     const serviceFns = ["for_amount", "is_holder_free", "both_free"];
     const offenders: string[] = [];
-    let scanned = 0;
+    const scanned: string[] = [];
     for (const [path, content] of all) {
       if (!path.includes("app/application/")) continue;
-      scanned++;
+      scanned.push(path.slice(path.lastIndexOf("/") + 1));
       const body = content.slice(content.indexOf("async def "));
       for (const fn of serviceFns) {
         if (!new RegExp(`\\b${fn}\\(`).test(body)) continue;
@@ -153,8 +153,11 @@ describe("a reading domain service called from an explicit handler (M-T5.14 pyth
         }
       }
     }
-    // Three handlers plus the package `__init__.py`.
-    expect(scanned, "no handler modules emitted — the sweep would be vacuous").toBe(4);
+    // The three authored handlers are in the sweep (beside the CRUD handlers
+    // `api A from D` scaffolds for each aggregate), so it is not vacuous.
+    expect(scanned, "the authored handler modules are swept").toEqual(
+      expect.arrayContaining(["check_holder.py", "check_both.py", "quote_fee.py"]),
+    );
     expect(offenders, "these handlers call a service function they never imported").toEqual([]);
   });
 });

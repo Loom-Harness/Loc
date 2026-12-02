@@ -21,7 +21,7 @@ import {
   operationVersionCheck,
   readsIfMatch,
 } from "../../../src/ir/enrich/version-check.js";
-import { lowerFirst } from "../../../src/util/naming.js";
+import { lowerFirst, upperFirst } from "../../../src/util/naming.js";
 import { camelId, opDestroy, opOperation } from "../../../src/util/openapi-ids.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 import { corpusSourceFor, generateCorpusCase } from "../../fixtures/corpus/harness.js";
@@ -94,19 +94,46 @@ describe("node checksVersion census — emitted routes and saves", () => {
   it.each(NODE_CASES)("%s: every operation route renders its contract", async (id) => {
     const files = await generateCorpusCase(id, "node");
     const loom = await buildLoomModel(corpusSourceFor(id, "node"));
+    // An aggregate's routes are DERIVED (`http/<agg>.routes.ts`, which loads,
+    // checks and saves in the route) or, under `api X from S`, EXPLICIT (an
+    // `http/<api>-routes.ts` route that carries `If-Match` into the scaffolded
+    // handler `dispatch<Op><Agg>Command` in `http/<ctx>-dispatch.ts`, which
+    // refuses a stale tag right after its load).  Both shapes are judged.
+    const apiRouters = [...files].filter(([p]) => /\/http\/[\w-]+-routes\.ts$/.test(p));
+    const dispatchers = [...files].filter(([p]) => /\/http\/[\w-]+-dispatch\.ts$/.test(p));
+    const STALE = /__expected !== \w+\.rowVersion\) throw new ConcurrencyError\(/;
+    /** The scaffolded handler for `operationId`, from every dispatch module. */
+    const handlersFor = (operationId: string): string[] =>
+      dispatchers.flatMap(([, text]) => {
+        const sig = `export async function dispatch${upperFirst(operationId)}Command(`;
+        const at = text.indexOf(sig);
+        return at < 0 ? [] : [text.slice(at, text.indexOf("\n}\n", at))];
+      });
+    /** Judge one explicit route + its handler against the fact. */
+    const judgeExplicit = (block: string, operationId: string, wants: boolean, label: string) => {
+      expect(block.includes('httpCtx.req.header("if-match")'), `${label} reads If-Match`).toBe(
+        wants,
+      );
+      const handlers = handlersFor(operationId);
+      expect(handlers.length, `${label} has its scaffolded handler`).toBeGreaterThan(0);
+      for (const h of handlers) {
+        expect(STALE.test(h), `${label} refuses a stale tag`).toBe(wants);
+      }
+    };
     let checked = 0;
     for (const ctx of enrichedContexts(loom)) {
       for (const agg of ctx.aggregates) {
         const routes = [...files].find(([p]) =>
           p.endsWith(`/http/${lowerFirst(agg.name)}.routes.ts`),
         )?.[1];
-        if (!routes) continue;
-        const blocks = routeBlocks(routes);
+        const blocks = routes ? routeBlocks(routes) : new Map<string, string>();
+        const explicit = apiRouters.map(([, text]) => routeBlocks(text));
         // The canonical DELETE reads `If-Match` exactly where the fact says so,
         // and refuses a stale tag with the ConcurrencyError a stale save raises.
-        const destroyBlock = blocks.get(camelId(opDestroy(agg.name)));
+        const destroyId = camelId(opDestroy(agg.name));
+        const wantsDestroy = readsIfMatch(destroyVersionCheck(agg));
+        const destroyBlock = blocks.get(destroyId);
         if (destroyBlock) {
-          const wantsDestroy = readsIfMatch(destroyVersionCheck(agg));
           expect(
             destroyBlock.includes('c.req.header("if-match")'),
             `${agg.name}.destroy reads If-Match`,
@@ -116,19 +143,31 @@ describe("node checksVersion census — emitted routes and saves", () => {
             `${agg.name}.destroy refuses a stale tag`,
           ).toBe(wantsDestroy);
         }
+        for (const api of explicit) {
+          const block = api.get(destroyId);
+          if (block) judgeExplicit(block, destroyId, wantsDestroy, `${agg.name}.destroy`);
+        }
         for (const op of agg.operations) {
-          const block = blocks.get(camelId(opOperation(agg.name, op.name)));
-          if (!block) continue;
+          const opId = camelId(opOperation(agg.name, op.name));
           const wants = readsIfMatch(operationVersionCheck(agg, op));
-          expect(
-            block.includes('c.req.header("if-match")'),
-            `${agg.name}.${op.name} reads If-Match`,
-          ).toBe(wants);
-          expect(
-            /\.save\(aggregate, expectedVersion\)/.test(block),
-            `${agg.name}.${op.name} saves against the expected version`,
-          ).toBe(wants);
-          checked++;
+          const block = blocks.get(opId);
+          if (block) {
+            expect(
+              block.includes('c.req.header("if-match")'),
+              `${agg.name}.${op.name} reads If-Match`,
+            ).toBe(wants);
+            expect(
+              /\.save\(aggregate, expectedVersion\)/.test(block),
+              `${agg.name}.${op.name} saves against the expected version`,
+            ).toBe(wants);
+            checked++;
+          }
+          for (const api of explicit) {
+            const explicitBlock = api.get(opId);
+            if (!explicitBlock) continue;
+            judgeExplicit(explicitBlock, opId, wants, `${agg.name}.${op.name}`);
+            checked++;
+          }
         }
       }
     }
@@ -138,7 +177,7 @@ describe("node checksVersion census — emitted routes and saves", () => {
     // Workflow / handler bodies are `handle`-checked: the save is the
     // repository's own guarded write against the version it loaded.
     for (const [p, text] of files) {
-      if (!/\/http\/(workflows|channels|[\w-]+-routes)\.ts$/.test(p)) continue;
+      if (!/\/http\/(workflows|channels|[\w-]+-routes|[\w-]+-dispatch)\.ts$/.test(p)) continue;
       expect(text, p).not.toMatch(/\.save\(\w+, /);
     }
   });

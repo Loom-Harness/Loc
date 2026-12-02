@@ -249,7 +249,7 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
           }
         }
       }
-      api SalesApi from Sales {
+      api SalesApi {
         route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
         route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
       }

@@ -7,6 +7,9 @@
 // (test/e2e error-response dimension) diverges (node declared 409, the four
 // matrix-driven backends did not — the gap this test pins shut).
 //
+// `api SalesApi from Sales` serves the update through the route `scaffoldApi`
+// writes, so each backend declares it in the api's routes module.
+//
 // Versioning is default-on (M-T3.4): EVERY aggregate is versioned, so the 409
 // is declared on every update op whether or not the source writes
 // `with versioned`.  Each backend's negative sibling below pins that the
@@ -60,21 +63,21 @@ const updateWindow = (src: string, anchor: RegExp): string => {
 describe("versioned → 409 declared on the update op (cross-backend OpenAPI parity)", () => {
   it("Hono declares 409 on the update route", async () => {
     const files = await generateSystemFiles(system("node", "with versioned"));
-    const routes = fileMatching(files, (p) => p.endsWith("customer.routes.ts"));
-    const win = updateWindow(routes, /path: "\/\{id\}\/update"/);
+    const routes = fileMatching(files, (p) => p.endsWith("salesApi-routes.ts"));
+    const win = updateWindow(routes, /path: "\/customers\/\{id\}\/update"/);
     expect(win).toContain('409: { description: "Conflict"');
   });
 
   it("Hono declares 409 on the update route by DEFAULT (versioning default-on)", async () => {
     const files = await generateSystemFiles(system("node", ""));
-    const routes = fileMatching(files, (p) => p.endsWith("customer.routes.ts"));
-    const win = updateWindow(routes, /path: "\/\{id\}\/update"/);
+    const routes = fileMatching(files, (p) => p.endsWith("salesApi-routes.ts"));
+    const win = updateWindow(routes, /path: "\/customers\/\{id\}\/update"/);
     expect(win).toContain('409: { description: "Conflict"');
   });
 
   it(".NET declares 409 on the UpdateCustomer action", async () => {
     const files = await generateSystemFiles(system("dotnet", "with versioned"));
-    const ctrl = fileMatching(files, (p) => p.endsWith("CustomersController.cs"));
+    const ctrl = fileMatching(files, (p) => p.endsWith("SalesApiRoutesController.cs"));
     const win = updateWindow(
       ctrl,
       /ProducesResponseType[^\n]*\n[^\n]*UpdateCustomer|UpdateCustomer/,
@@ -92,7 +95,7 @@ describe("versioned → 409 declared on the update op (cross-backend OpenAPI par
 
   it(".NET declares 409 on UpdateCustomer by DEFAULT (versioning default-on)", async () => {
     const files = await generateSystemFiles(system("dotnet", ""));
-    const ctrl = fileMatching(files, (p) => p.endsWith("CustomersController.cs"));
+    const ctrl = fileMatching(files, (p) => p.endsWith("SalesApiRoutesController.cs"));
     const around = ctrl.slice(
       Math.max(0, ctrl.indexOf("UpdateCustomer") - 400),
       ctrl.indexOf("UpdateCustomer"),
@@ -104,9 +107,9 @@ describe("versioned → 409 declared on the update op (cross-backend OpenAPI par
 
   /** The `@ApiResponse` codes on the Java update mapping, in order. */
   function javaUpdateStatuses(files: Map<string, string>): string[] {
-    const ctrl = fileMatching(files, (p) => p.endsWith("CustomersController.java"));
+    const ctrl = fileMatching(files, (p) => p.endsWith("SalesApiRoutesController.java"));
     const block = ctrl.slice(
-      ctrl.indexOf('@PostMapping("/{id}/update")'),
+      ctrl.indexOf('@PostMapping("/api/customers/{id}/update")'),
       ctrl.indexOf("updateCustomer("),
     );
     return [...block.matchAll(/responseCode = "(\d{3})"/g)].map((m) => m[1]!);
@@ -124,14 +127,14 @@ describe("versioned → 409 declared on the update op (cross-backend OpenAPI par
 
   it("Python declares 409 on the updateCustomer route", async () => {
     const files = await generateSystemFiles(system("python", "with versioned"));
-    const routes = fileMatching(files, (p) => p.endsWith("customer_routes.py"));
+    const routes = fileMatching(files, (p) => p.endsWith("sales_api_routes.py"));
     const win = updateWindow(routes, /operation_id="updateCustomer"/);
     expect(win).toContain('409: {"model": ProblemDetails');
   });
 
   it("Python declares 409 on updateCustomer by DEFAULT (versioning default-on)", async () => {
     const files = await generateSystemFiles(system("python", ""));
-    const routes = fileMatching(files, (p) => p.endsWith("customer_routes.py"));
+    const routes = fileMatching(files, (p) => p.endsWith("sales_api_routes.py"));
     const win = updateWindow(routes, /operation_id="updateCustomer"/);
     expect(win).toContain('409: {"model": ProblemDetails');
   });

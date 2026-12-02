@@ -101,11 +101,15 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
     expect(emitsRestCreate(counter)).toBe(false);
 
     const files = await generateSystemFiles(BARE_FIXTURE);
-    const routes = findFile(files, /counter\.routes\.ts$/i)!;
-    // No create request schema and no create-route factory call (the only
-    // POST that remains is the `bump` operation endpoint, not a create).
-    expect(routes).not.toMatch(/CreateCounterRequest/);
-    expect(routes).not.toMatch(/Counter\.create\(/);
+    // No create request schema and no create-route factory call anywhere on the
+    // http surface — wire records, the api router, the scaffolded handlers (the
+    // only POST that remains is the `bump` operation endpoint, not a create).
+    const http = [...files].filter(([p]) => p.startsWith("hono_api/http/"));
+    expect(http.map(([p]) => p)).toContain("hono_api/http/catalog-dispatch.ts");
+    for (const [, body] of http) {
+      expect(body).not.toMatch(/CreateCounterRequest/);
+      expect(body).not.toMatch(/Counter\.create\(/);
+    }
     // The domain factory is still emitted for seeds/tests.
     const domain = findFile(files, /domain\/counter\.ts$/i)!;
     expect(domain).toMatch(/static create\(/);
@@ -127,8 +131,12 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
     expect(routes).toMatch(
       /label:\s*z\.string\(\)\.refine\(\(s: string\) => !s\.includes\("\\u0000"\)\)\.default\("untitled"\)/,
     );
-    // The route still names every field — the wire has a value for each.
-    expect(routes).toMatch(/Counter\.create\(\{ count: body\.count, label: body\.label \}\)/);
+    // The route still names every field — the wire has a value for each — and
+    // the scaffolded create handler hands each one to the factory.
+    const api = findFile(files, /hono_api\/http\/shopApi-routes\.ts$/)!;
+    expect(api).toMatch(/const cmd = \{ count: body\.count, label: body\.label \};/);
+    const dispatch = findFile(files, /hono_api\/http\/catalog-dispatch\.ts$/)!;
+    expect(dispatch).toMatch(/Counter\.create\(\{ count: cmd\.count, label: cmd\.label \}\)/);
     // The DOMAIN factory now owns the default too: an omittable input is `?` and
     // materializes its declared value, so `Counter.create({})` is legal in-process
     // (a seed, a unit test, another aggregate) and applies 0 / "untitled".
@@ -257,7 +265,8 @@ describe("money create default on the .NET request record", () => {
     const dto = findFile(files, /Carts\/Requests\/CartRequests\.cs$/)!;
     expect(dto).toMatch(/string\? Total = null/);
     expect(dto).not.toMatch(/Total = 0\.00m/);
-    const ctrl = findFile(files, /Api\/CartsController\.cs$/)!;
+    // `api CartApi from D` — the create route lives on the api controller.
+    const ctrl = findFile(files, /Api\/CartApiRoutesController\.cs$/)!;
     expect(ctrl).toMatch(/request\.Total is null \? 0\.00m :/);
   });
 });

@@ -116,36 +116,48 @@ system Demo {
 describe("python routes", () => {
   it("create route only on aggregates with a canonical create (201 + {id})", async () => {
     const files = await build("domain.ddd");
-    const order = files.get("api/app/http/order_routes.py")!;
-    const customer = files.get("api/app/http/customer_routes.py")!;
-    // Order declares no canonical create — no POST create route, no domain import.
-    expect(order).not.toContain('@router.post("", status_code=201');
-    expect(order).not.toContain("from app.domain.order import Order\n");
-    // Customer is — full create route.
-    expect(customer).toContain(
-      '@router.post("", status_code=201, response_model=CreateCustomerResponse, operation_id="createCustomer", responses={400: {"model": ProblemDetails, "description": "Bad Request", "content": PROBLEM_JSON}, 415: {"model": ProblemDetails, "description": "Unsupported Media Type", "content": PROBLEM_JSON}, 422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
+    // `api SalesApi from Sales` binds its routes explicitly in the api's router,
+    // each dispatching to the scaffolded handler under app/application/.
+    const api = files.get("api/app/http/sales_api_routes.py")!;
+    // Order declares no canonical create — no POST create route, no create handler.
+    expect(api).not.toContain('@router.post("/orders", status_code=201');
+    expect(files.has("api/app/application/create_order.py")).toBe(false);
+    // Customer is — full create route, dispatching to the create handler.
+    expect(api).toContain(
+      '@router.post("/customers", status_code=201, response_model=CreateCustomerResponse, operation_id="createCustomer", responses={400: {"model": ProblemDetails, "description": "Bad Request", "content": PROBLEM_JSON}, 415: {"model": ProblemDetails, "description": "Unsupported Media Type", "content": PROBLEM_JSON}, 422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
     );
-    expect(customer).toContain(
-      "created = Customer.create(name=body.name, is_deleted=body.isDeleted)",
+    expect(api).toContain(
+      "result = await dispatch_create_customer_command(session, CreateCustomerCommand(name=body.name, is_deleted=body.isDeleted))",
     );
-    expect(customer).toContain('return {"id": created.id}');
+    expect(api).toContain('return {"id": result}');
+    const handler = files.get("api/app/application/create_customer.py")!;
+    expect(handler).toContain("o = Customer.create(name=name, is_deleted=is_deleted)");
+    expect(handler).toContain("return o.id");
   });
 
   it("operation routes load, invoke with coerced args, save, 204", async () => {
     const files = await build("domain.ddd");
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain(
-      '@router.post("/{id}/add_line", status_code=204, operation_id="addLineOrder", responses={400: {"model": ProblemDetails, "description": "Bad Request", "content": PROBLEM_JSON}, 404: {"model": ProblemDetails, "description": "Not Found", "content": PROBLEM_JSON}, 409: {"model": ProblemDetails, "description": "Conflict", "content": PROBLEM_JSON}, 415: {"model": ProblemDetails, "description": "Unsupported Media Type", "content": PROBLEM_JSON}, 422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
+    const api = files.get("api/app/http/sales_api_routes.py")!;
+    expect(api).toContain(
+      '@router.post("/orders/{id}/add_line", status_code=204, operation_id="addLineOrder", responses={400: {"model": ProblemDetails, "description": "Bad Request", "content": PROBLEM_JSON}, 404: {"model": ProblemDetails, "description": "Not Found", "content": PROBLEM_JSON}, 409: {"model": ProblemDetails, "description": "Conflict", "content": PROBLEM_JSON}, 415: {"model": ProblemDetails, "description": "Unsupported Media Type", "content": PROBLEM_JSON}, 422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
     );
-    expect(routes).toContain("found = await repo.get_by_id(OrderId(id))");
-    expect(routes).toContain(
-      "found.add_line(body.qty, Money(body.price.amount, body.price.currency))",
+    // The route coerces the wire args into the command record …
+    expect(api).toContain(
+      "AddLineOrderCommand(id=OrderId(id), qty=body.qty, price=Money(body.price.amount, body.price.currency))",
     );
     // Versioning is default-on (M-T3.4): the update path threads the If-Match
-    // precondition into a guarded save.
-    expect(routes).toContain("_expected = parse_if_match(request)");
-    expect(routes).toContain("await repo.save(found, expected_version=_expected)");
-    expect(routes).toContain("return Response(status_code=204)");
+    // precondition into the handler's guarded load.
+    expect(api).toContain("_expected = parse_if_match(request)");
+    expect(api).toContain("expected_version=_expected)");
+    expect(api).toContain("return Response(status_code=204)");
+    // … and the handler loads, checks the expected version, invokes, saves.
+    const handler = files.get("api/app/application/add_line_order.py")!;
+    expect(handler).toContain("o = await orders.get_by_id(id)");
+    expect(handler).toContain(
+      "if expected_version is not None and expected_version != o.row_version:",
+    );
+    expect(handler).toContain("o.add_line(qty, price)");
+    expect(handler).toContain("await orders.save(o)");
   });
 
   it("all + byId routes project through to_wire with parity operationIds", async () => {
@@ -158,10 +170,18 @@ describe("python routes", () => {
     expect(routes).toContain(
       '@router.get("", response_model=OrderPaged, operation_id="allOrder", responses={422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
     );
-    expect(routes).toContain(
-      '@router.get("/{id}", response_model=OrderResponse, operation_id="getOrderById", responses={404: {"model": ProblemDetails, "description": "Not Found", "content": PROBLEM_JSON}, 422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
+    // The by-id read is the api's explicit route, dispatching to the scaffolded
+    // query handler, which projects through to_wire.
+    const api = files.get("api/app/http/sales_api_routes.py")!;
+    expect(api).toContain(
+      '@router.get("/orders/{id}", operation_id="getOrderById", responses={200: {"model": OrderResponse, "description": "OK"}, 404: {"model": ProblemDetails, "description": "Not Found", "content": PROBLEM_JSON}, 422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
     );
-    expect(routes).toContain("return repo.to_wire(await repo.get_by_id(OrderId(id)))");
+    expect(api).toContain(
+      "result = await dispatch_get_order_by_id_query(session, GetOrderByIdQuery(id=OrderId(id)))",
+    );
+    const handler = files.get("api/app/application/get_order_by_id.py")!;
+    expect(handler).toContain("o = await orders.get_by_id(id)");
+    expect(handler).toContain("return orders.to_wire(o)");
   });
 
   it("routers mount at the plural slug and main.py wires them + error handlers", async () => {

@@ -14,7 +14,7 @@
 //     where id = :id and version = :expected`, one row == bumped, zero rows on
 //     an existing row == another writer won the race.
 //  2. The think-time CAS is unchanged: the controller reads the `If-Match`
-//     header, the service compares it against the loaded aggregate's version and
+//     header, the handler (or service) compares it against the loaded aggregate's version and
 //     throws `ObjectOptimisticLockingFailureException`; the RFC 7807 advice maps
 //     that (and the write-time zero-row case) to 409 Conflict with a distinct
 //     `conflict` catalog event.
@@ -182,10 +182,10 @@ describe("java generator — versioned optimistic-concurrency", () => {
     );
   });
 
-  it("controller binds the If-Match header and passes it to the service", async () => {
-    const controller = (await generateSystemFiles(javaSystem("with versioned"))).get(
-      `${feature}/CustomersController.java`,
-    )!;
+  it("controller binds the If-Match header and passes it to the handler", async () => {
+    const files = await generateSystemFiles(javaSystem("with versioned"));
+    // The served api's route controller dispatches the scaffolded handler.
+    const controller = files.get(`${ROOT}/api/SalesApiRoutesController.java`)!;
     // Bound as a STRING and parsed by the shared helper, not converted by
     // Spring's binder: an entity-tag is quoted (`If-Match: "3"`), and
     // `Integer.valueOf("\"3\"")` throws — a 400 for a spec-correct request.
@@ -193,7 +193,11 @@ describe("java generator — versioned optimistic-concurrency", () => {
       '@RequestHeader(value = "If-Match", required = false) String ifMatch',
     );
     expect(controller).toContain(
-      "service.update(new CustomerId(id), request, IfMatch.expectedVersion(ifMatch));",
+      "orderingDispatch.updateCustomerCommand(new UpdateCustomerCommand(new CustomerId(id), body.newName()), IfMatch.expectedVersion(ifMatch));",
+    );
+    // …and the handler compares it before mutating.
+    expect(files.get(`${ROOT}/application/workflows/UpdateCustomerHandler.java`)).toContain(
+      "if (ifMatch != null && o.rowVersion() != ifMatch) throw new ObjectOptimisticLockingFailureException(Customer.class, id.value());",
     );
   });
 

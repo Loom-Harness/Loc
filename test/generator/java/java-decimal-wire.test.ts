@@ -141,6 +141,8 @@ system Cross {
       aggregate Order with crudish { code: string  factor: decimal }
       repository Orders for Order { }
     }
+  }
+  subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string }
       repository Shipments for Shipment { }

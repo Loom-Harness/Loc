@@ -37,9 +37,22 @@ function routesOf(files: Map<string, string>): string {
   return hit[1];
 }
 
+/** The create PATH under `api SalesApi from Sales`: the api route that binds
+ *  the request, and the scaffolded handler that calls the factory. */
+function createPathOf(files: Map<string, string>, ...suffixes: string[]): string {
+  return suffixes
+    .map((suffix) => {
+      const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
+      if (!hit) throw new Error(`no file ending in ${suffix}`);
+      return hit[1];
+    })
+    .join("\n");
+}
+
 describe("server-sourced create-path defaults — Hono", () => {
   it("a now() default is wire-optional and coalesced per-request (not a frozen wire default)", async () => {
-    const routes = routesOf(await generateSystemFiles(HONO("createdAt: datetime = now()")));
+    const files = await generateSystemFiles(HONO("createdAt: datetime = now()"));
+    const routes = routesOf(files);
     // Wire field is optional — NOT a boot-frozen `.default(new Date())`.
     // (The declared ISO-datetime string parser replaced `z.coerce.date()` —
     // schemathesis F7, same wire declaration, no cross-type coercion.)
@@ -47,25 +60,27 @@ describe("server-sourced create-path defaults — Hono", () => {
       /createdAt:\s*z\.string\(\)\.datetime\(\{ offset: true, local: true \}\)\.transform\(\(s: string\) => new Date\(s\)\)\.optional\(\)/,
     );
     expect(routes).not.toMatch(/createdAt:[^\n]*\.default\(new Date\(\)\)/);
-    // The factory coalesces the per-request value: omitted → a fresh `new Date()`.
-    expect(routes).toMatch(
-      /Order\.create\(\{[^}]*createdAt: body\.createdAt !== undefined \? body\.createdAt : new Date\(\)[^}]*\}\)/,
+    // The create path coalesces the per-request value: omitted → a fresh
+    // `new Date()`, at the route's command or at the handler's factory call.
+    const path = createPathOf(files, "http/salesApi-routes.ts", "http/sales-dispatch.ts");
+    expect(path).toMatch(
+      /createdAt: (body|cmd)\.createdAt !== undefined \? (body|cmd)\.createdAt : new Date\(\)/,
     );
   });
 
   it("a currentUser.* default binds the ambient principal and coalesces", async () => {
-    const routes = routesOf(
-      await generateSystemFiles(
-        HONO("ownerId: string = currentUser.tenantId", "user { tenantId: string }"),
-      ),
+    const files = await generateSystemFiles(
+      HONO("ownerId: string = currentUser.tenantId", "user { tenantId: string }"),
     );
+    const routes = routesOf(files);
     expect(routes).toMatch(
       /ownerId:\s*z\.string\(\)\.refine\(\(s: string\) => !s\.includes\("\\u0000"\)\)\.optional\(\)/,
     );
-    // The create handler binds the principal.
-    expect(routes).toMatch(/const currentUser = .*get\("currentUser"\)/);
-    expect(routes).toMatch(
-      /Order\.create\(\{[^}]*ownerId: body\.ownerId !== undefined \? body\.ownerId : currentUser\.tenantId[^}]*\}\)/,
+    // The create path binds the principal and coalesces to it.
+    const path = createPathOf(files, "http/salesApi-routes.ts", "http/sales-dispatch.ts");
+    expect(path).toMatch(/const currentUser = .*(get\("currentUser"\)|__currentUser)/);
+    expect(path).toMatch(
+      /ownerId: (body|cmd)\.ownerId !== undefined \? (body|cmd)\.ownerId : currentUser\.tenantId/,
     );
   });
 
@@ -116,7 +131,8 @@ describe("server-sourced create-path defaults — .NET", () => {
     const dto = fileEndingWith(files, "Requests/OrderRequests.cs");
     // Nullable optional param (`= null`) — NOT a non-constant record default.
     expect(dto).toMatch(/record CreateOrderRequest\([\s\S]*string\? CreatedAt = null[\s\S]*\)/);
-    const ctrl = fileEndingWith(files, "OrdersController.cs");
+    // `api SalesApi from Sales` — the create action lives on the api controller.
+    const ctrl = fileEndingWith(files, "SalesApiRoutesController.cs");
     // Per-request coalesce at the create command construction.  The parse half
     // is the GUARDED form since M-T6.48 (a malformed datetime is a 422, not the
     // FormatException 500 a bare `DateTime.Parse` threw), so the coalesce reads
@@ -133,7 +149,8 @@ describe("server-sourced create-path defaults — .NET", () => {
     );
     const dto = fileEndingWith(files, "Requests/OrderRequests.cs");
     expect(dto).toMatch(/string\? OwnerId = null/);
-    const ctrl = fileEndingWith(files, "OrdersController.cs");
+    // `api SalesApi from Sales` — the create action lives on the api controller.
+    const ctrl = fileEndingWith(files, "SalesApiRoutesController.cs");
     expect(ctrl).toMatch(
       /request\.OwnerId is null \? RequestContext\.Current!\.CurrentUser!\.TenantId : request\.OwnerId/,
     );
@@ -172,13 +189,15 @@ describe("server-sourced create-path defaults — Python", () => {
     // Optional model field — NOT a class-def-frozen `= datetime.now(UTC)`.
     expect(routes).toMatch(/createdAt:\s*datetime \| None = None/);
     expect(routes).not.toMatch(/createdAt:\s*datetime = datetime\.now/);
-    // Per-request coalesce in the handler.
-    expect(routes).toMatch(
+    // Per-request coalesce on the create path: the api route that builds the
+    // scaffolded `CreateOrderCommand`.
+    const api = fileEndingWith(files, "http/sales_api_routes.py");
+    expect(api).toMatch(
       // RS-38: a supplied value is truncated to the millisecond at ingress.
       /created_at=body\.createdAt\.replace\(microsecond=body\.createdAt\.microsecond \/\/ 1000 \* 1000\) if body\.createdAt is not None else datetime\.now\(UTC\)/,
     );
     // The route imports UTC for the coalesce.
-    expect(routes).toMatch(/from datetime import UTC, datetime/);
+    expect(api).toMatch(/from datetime import UTC, datetime/);
   });
 
   it("a currentUser.* default binds the request principal (no import-time NameError)", async () => {
@@ -188,8 +207,9 @@ describe("server-sourced create-path defaults — Python", () => {
     const routes = fileEndingWith(files, "http/order_routes.py");
     // NOT `ownerId: str = current_user.tenant_id` (that AttributeErrors at import).
     expect(routes).toMatch(/ownerId:\s*WireStr \| None = None/);
-    expect(routes).toMatch(/current_user: User = request\.state\.current_user/);
-    expect(routes).toMatch(
+    const api = fileEndingWith(files, "http/sales_api_routes.py");
+    expect(api).toMatch(/current_user: User = request\.state\.current_user/);
+    expect(api).toMatch(
       /owner_id=body\.ownerId if body\.ownerId is not None else current_user\.tenant_id/,
     );
   });

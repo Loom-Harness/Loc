@@ -35,7 +35,7 @@ system Shop {
         operation cancel() { status := "cancelled" }
       }
       repository Orders for Order { }
-      commandHandler CancelOrder(orderId: Order id): Order id {
+      commandHandler RequestCancellation(orderId: Order id): Order id {
         let o = Orders.get(orderId)
         o.cancel()
         return o.id
@@ -47,7 +47,7 @@ system Shop {
     }
   }
   api SalesApi from Sales {
-    route POST "/orders/{orderId}/cancellations" -> Ordering.CancelOrder
+    route POST "/orders/{orderId}/cancellations" -> Ordering.RequestCancellation
     route GET  "/orders/{orderId}/status"        -> Ordering.GetStatus
   }
   storage pg { type: postgres }
@@ -82,7 +82,7 @@ describe("elixir — explicit commandHandler/queryHandler → plain Ecto/Phoenix
     const router = fileEndingWith(await files(), "lib/api_web/router.ex");
     const apiBlock = router.slice(router.indexOf('scope "/api"'));
     expect(apiBlock).toContain(
-      'post "/orders/:orderId/cancellations", SalesApiRoutesController, :cancel_order',
+      'post "/orders/:orderId/cancellations", SalesApiRoutesController, :request_cancellation',
     );
     expect(apiBlock).toContain(
       'get "/orders/:orderId/status", SalesApiRoutesController, :get_status',
@@ -455,7 +455,7 @@ describe("elixir — a routed action checks and coerces its query/path params", 
   it("a body-carrying route checks only its path params", async () => {
     const m = await generateSystemFiles(SRC);
     const ctrl = fileEndingWith(m, "lib/api_web/controllers/sales_api_routes_controller.ex");
-    expect(actionBody(ctrl, "cancel_order")).toContain(
+    expect(actionBody(ctrl, "request_cancellation")).toContain(
       'case __check_find_params(params, [{"orderId", :uuid, true}]) do',
     );
   });

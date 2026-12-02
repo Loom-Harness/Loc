@@ -46,6 +46,11 @@ async function buildAcme(): Promise<{ files: Map<string, string> }> {
   return { files: await generateSystemFilesFromProject(path.join(repoRoot, "examples/acme.ddd")) };
 }
 
+/** The http modules that build no router: the shared problem-details module,
+ *  the app entry, and each context's command bus and dispatch module (the
+ *  scaffolded handlers the api routers call). */
+const NOT_ROUTERS = /\/(problem-details|index|[\w-]+-bus|[\w-]+-dispatch)\.ts$/;
+
 function honoRootOf(files: Map<string, string>): string {
   const indexKey = [...files.keys()].find((k) => k.endsWith("/http/index.ts"))!;
   return indexKey.slice(0, -"/http/index.ts".length);
@@ -132,13 +137,11 @@ describe("Hono validation-error extension — emission", () => {
     const root = honoRootOf(files);
     // Spot-check every emitted router file under http/.
     const routerFiles = [...files.keys()].filter(
-      (k) =>
-        k.startsWith(`${root}/http/`) &&
-        k.endsWith(".ts") &&
-        !k.endsWith("/problem-details.ts") &&
-        !k.endsWith("/index.ts"),
+      (k) => k.startsWith(`${root}/http/`) && k.endsWith(".ts") && !NOT_ROUTERS.test(k),
     );
     expect(routerFiles.length).toBeGreaterThan(0);
+    // The api routers (`api X from S`) are among them.
+    expect(routerFiles).toContain(`${root}/http/customerMgmtApi-routes.ts`);
     for (const k of routerFiles) {
       const src = files.get(k)!;
       expect(src, `router ${k} should import from problem-details`).toMatch(
@@ -153,11 +156,7 @@ describe("Hono validation-error extension — emission", () => {
     const { files } = await buildAcme();
     const root = honoRootOf(files);
     const routerFiles = [...files.keys()].filter(
-      (k) =>
-        k.startsWith(`${root}/http/`) &&
-        k.endsWith(".ts") &&
-        !k.endsWith("/problem-details.ts") &&
-        !k.endsWith("/index.ts"),
+      (k) => k.startsWith(`${root}/http/`) && k.endsWith(".ts") && !NOT_ROUTERS.test(k),
     );
     for (const k of routerFiles) {
       const src = files.get(k)!;
@@ -178,7 +177,9 @@ describe("Hono validation-error extension — emission", () => {
     // alongside 400.  See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/validation-error-extension.md.
     const { files } = await buildAcme();
     const root = honoRootOf(files);
-    const customerSrc = files.get(`${root}/http/customer.routes.ts`)!;
+    // `api CustomerMgmtApi from CustomerMgmt` — the create / update / read /
+    // destroy routes live on the api router.
+    const customerSrc = files.get(`${root}/http/customerMgmtApi-routes.ts`)!;
     const fourHundreds = customerSrc.match(
       /400:\s*\{ description: "Bad Request", content: \{ "application\/problem\+json": \{ schema: ProblemDetails \} \} \}/g,
     );
@@ -194,8 +195,8 @@ describe("Hono validation-error extension — emission", () => {
     // is containment, not equality; the exact per-route sets are pinned by
     // declared-validation-status-and-method-guard.test.ts.
     expect(fourTwentyTwos!.length).toBeGreaterThanOrEqual(fourHundreds!.length);
-    // …and the read routes are exactly the surplus: getById + destroy + the
-    // paged collection GET, none of which declares a 400.
+    // …and the read routes are the surplus: getById + destroy, neither of
+    // which declares a 400.
     expect(fourTwentyTwos!.length).toBeGreaterThan(fourHundreds!.length);
   });
 });

@@ -237,7 +237,12 @@ describe("python: keyword member names (python-reserved-words)", async () => {
     expect(read("app/http/sales_api_routes.py")).toContain(
       'def_: Annotated[WireStr, Path(alias="def")]',
     );
-    expect(routes).toContain("found.class_(body.except_)");
+    // The `class` operation's route reads the body by attribute into the
+    // scaffolded command, whose handler calls the escaped method.
+    expect(read("app/http/sales_api_routes.py")).toContain(
+      "ClassThingCommand(id=ThingId(id), except_=body.except_)",
+    );
+    expect(read("app/application/class_thing.py")).toContain("o.class_(except_)");
     // Pydantic resolves a field validator by ATTRIBUTE, not alias: naming the
     // alias (`"lambda"`) is a PydanticUserError at import — uvicorn never boots.
     expect(routes).toContain('    @field_validator("lambda_", mode="wrap")');

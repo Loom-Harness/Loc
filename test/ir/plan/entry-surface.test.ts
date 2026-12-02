@@ -52,8 +52,9 @@ describe("entrySurface", () => {
       principal: "caller",
       role: "infrastructure",
     });
+    // `api … from …` serves the create as the route `scaffoldApi` writes.
     expect(at(s, "post", "/api/employees")).toMatchObject({
-      kind: "create",
+      kind: "explicitRoute",
       principal: "caller",
       role: "api",
     });

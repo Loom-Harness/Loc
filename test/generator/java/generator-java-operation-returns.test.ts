@@ -4,9 +4,9 @@
 // (entity package, domain-typed) the aggregate method returns, a
 // Jackson-polymorphic wire DTO (`type` discriminator, the pinned
 // cross-backend tag), a service that threads the union through
-// (capture → save → return), and a controller switch translating
-// error variants to RFC-7807 ProblemDetail at their mapped status and
-// success variants to 200 with the wire record.  Boot-verified
+// (capture → save → return), and a route translating error variants to
+// RFC-7807 ProblemDetail at their mapped status and success variants to 200
+// with the wire record.  Boot-verified
 // end-to-end against Postgres via
 // test/e2e/fixtures/java-build/operation-returns.ddd.
 // ---------------------------------------------------------------------------
@@ -77,19 +77,26 @@ describe("java generator — exception-less operation returns", () => {
   });
 
   it("controller switches the union: error → ProblemDetail at status, success → 200 wire DTO", async () => {
-    const c = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
+    const f = await files();
+    // The served api's route dispatches to the scaffolded handler, which
+    // already answers the tagged wire union.
+    const c = f.get(`${ROOT}/api/ARoutesController.java`)!;
     expect(c).toContain(
-      'public ResponseEntity<?> rejectOrder(@PathVariable UUID id, @io.swagger.v3.oas.annotations.Parameter(hidden = true) @RequestHeader(value = "If-Match", required = false) String ifMatch) {',
+      'public ResponseEntity<?> rejectOrder(@PathVariable UUID id, @Parameter(hidden = true) @RequestHeader(value = "If-Match", required = false) String ifMatch) {',
     );
-    expect(c).toContain("return switch (result) {");
-    expect(c).toContain(
-      "ResponseEntity.ok((stringOrNotFoundResponse) new stringOrNotFoundResponse_string(v.value()));",
+    const at = c.indexOf("public ResponseEntity<?> rejectOrder(");
+    const action = c.slice(at, c.indexOf("\n    }\n", at));
+    expect(action).toContain(
+      "if (result instanceof com.loom.ruapi.application.workflows.stringOrNotFoundResponse_NotFound __e) {",
     );
-    expect(c).toContain("var problem = ProblemDetail.forStatus(404);");
-    expect(c).toContain('problem.setTitle("Not Found");');
-    expect(c).toContain('problem.setType(URI.create("/errors/not-found"));');
-    expect(c).toContain(
-      "yield ResponseEntity.status(404).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);",
+    expect(action).toContain("var problem = ProblemDetail.forStatus(404);");
+    expect(action).toContain('problem.setTitle("Not Found");');
+    expect(action).toContain('problem.setType(URI.create("/errors/not-found"));');
+    expect(action).toContain(
+      "return ResponseEntity.status(404).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);",
     );
+    expect(action).toContain("return ResponseEntity.ok(result);");
+    const handler = f.get(`${ROOT}/application/workflows/RejectOrderHandler.java`)!;
+    expect(handler).toContain("handlerResult = new stringOrNotFoundResponse_string(v);");
   });
 });

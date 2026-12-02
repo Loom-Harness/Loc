@@ -253,7 +253,8 @@ system N {
 });
 
 // An OPERATION's return value: the route answers the domain value the method
-// returned, so a `datetime` in it is a JS `Date` until the route encodes it.
+// returned (through the scaffolded handler `api A from S` dispatches to), so a
+// `datetime` in it is a JS `Date` until the route encodes it.
 // The behaviour is observable only on a whole second (`toJSON` pads it to
 // `.000`; every other instant already has three digits), which the corpus
 // `now()` hits about one run in a thousand — so this drives the emitted success
@@ -288,21 +289,32 @@ system O {
 }`;
 
 /** The 200 body the emitted `opName` route answers for `result`: the success
- *  `c.json(…, 200)` the handler reaches — the arm guarded on `result.type` when
- *  one matches, else the fallthrough — evaluated, then serialised exactly as
- *  Hono's `c.json` does. */
+ *  `httpCtx.json(…, 200)` the route reaches after its scaffolded handler returns
+ *  — the arm guarded on the result's `type` when one matches, else the
+ *  fallthrough — evaluated, then serialised exactly as Hono's `c.json` does. */
 function answerOf(routes: string, opName: string, result: unknown): unknown {
-  const start = routes.indexOf(`const result = aggregate.${opName}(`);
+  const start = routes.indexOf(`operationId: "${opName}Order",`);
   expect(start, opName).toBeGreaterThan(-1);
   const handler = routes.slice(start, routes.indexOf("\n  );", start));
-  const bodies = [...handler.matchAll(/return c\.json\((.*), 200\);/g)].map((m) => m[1]!);
+  const bound = /const (\w+) = await dispatch\w+\(/.exec(handler);
+  expect(bound, `${opName}: the route binds its handler's result`).not.toBeNull();
+  const name = bound![1]!;
+  // The TS-only cast the route spells on its answer; what is left is plain JS.
+  const js = (expr: string): string =>
+    expr.replace(/ as unknown(?: as z\.infer<typeof \w+>)?$/, "");
+  const bodies = [...handler.matchAll(/return httpCtx\.json\((.*), 200\);/g)].map((m) => m[1]!);
   expect(bodies.length, opName).toBeGreaterThan(0);
   const guarded = [
-    ...handler.matchAll(/if \(result\.type === (".*?")\) \{\n\s*return c\.json\((.*), 200\);/g),
+    ...handler.matchAll(
+      new RegExp(
+        `if \\(${name}\\.type === (".*?")\\) \\{\\n\\s*return httpCtx\\.json\\((.*), 200\\);`,
+        "g",
+      ),
+    ),
   ];
   const tag = (result as { type?: string }).type;
   const expr = guarded.find((g) => JSON.parse(g[1]!) === tag)?.[2] ?? bodies[bodies.length - 1]!;
-  return JSON.parse(JSON.stringify(new Function("result", `return (${expr});`)(result)));
+  return JSON.parse(JSON.stringify(new Function(name, `return (${js(expr)});`)(result)));
 }
 
 describe("node datetime wire form — operation returns", () => {
@@ -310,7 +322,7 @@ describe("node datetime wire form — operation returns", () => {
   const at = () => new Date(whole);
 
   it("answers a whole-second instant inside a union success variant without a fraction", async () => {
-    const routes = (await generateSystemFiles(OP_SOURCE)).get("d/http/order.routes.ts")!;
+    const routes = (await generateSystemFiles(OP_SOURCE)).get("d/http/a-routes.ts")!;
     const body = answerOf(routes, "quote", {
       type: "Quote",
       at: at(),
@@ -333,7 +345,7 @@ describe("node datetime wire form — operation returns", () => {
   });
 
   it("answers a whole-second scalar datetime return without a fraction", async () => {
-    const routes = (await generateSystemFiles(OP_SOURCE)).get("d/http/order.routes.ts")!;
+    const routes = (await generateSystemFiles(OP_SOURCE)).get("d/http/a-routes.ts")!;
     expect(answerOf(routes, "clock", at())).toBe(whole);
   });
 });

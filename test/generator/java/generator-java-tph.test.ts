@@ -57,13 +57,13 @@ describe("java generator — TPH (sharedTable) inheritance", () => {
     expect(jpa).toContain("extends JpaRepository<Car, VehicleId>");
     const svc = files_.get(`${ROOT}/features/cars/CarService.java`)!;
     expect(svc).toContain("public VehicleId createCar(CreateCarRequest request) {");
-    const c = files_.get(`${ROOT}/features/cars/CarsController.java`)!;
-    // The needle lost its trailing `;` when the getById route stopped binding a
-    // nullable local (RS-27: `var response = service.getCarById(…);` →
-    // `return ResponseEntity.ok(service.getCarById(…));`).  What this test is
-    // ABOUT is unchanged — the controller passes the BASE id class through — so
-    // the assertion is re-anchored on the call itself rather than on the
-    // statement that used to wrap it.
-    expect(c).toContain("service.getCarById(new VehicleId(id))");
+    // The served api's route controller passes the BASE id class through to
+    // the scaffolded handlers, as the repository they call takes it.
+    const c = files_.get(`${ROOT}/api/ARoutesController.java`)!;
+    expect(c).toContain("new GetCarByIdQuery(new VehicleId(id))");
+    expect(c).not.toContain("new CarId(");
+    expect(files_.get(`${ROOT}/features/cars/CarRepository.java`)).toContain(
+      "Car getById(VehicleId id);",
+    );
   });
 });

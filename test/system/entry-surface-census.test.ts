@@ -80,12 +80,6 @@ const DOC_PAGES: Record<MountedBackend, readonly string[]> = {
  *  `<.ddd> [<backend>] <unlisted|unmounted> <slot>`, exactly as the census
  *  reports it, so a waiver covers one route and nothing else. */
 const DISAGREEMENTS: Readonly<Record<string, string>> = {
-  "test/fixtures/corpus/target-reserved-words.ddd [elixir] unmounted post /api/verbses/{}/get":
-    "#6423",
-  "test/fixtures/corpus/target-reserved-words.ddd [elixir] unmounted post /api/verbses/{}/list":
-    "#6423",
-  "test/fixtures/corpus/target-reserved-words.ddd [elixir] unmounted post /api/verbses/{}/delete":
-    "#6423",
   "test/fixtures/corpus/channels-broker-projection.ddd [python] unlisted get /api/realtime/events":
     "#6424",
 };

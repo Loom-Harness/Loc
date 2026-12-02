@@ -8,12 +8,15 @@
 // parentheses hide nothing — it sees `UnaryOp(Not, Compare(Is))` and reports
 // "Test for object identity should be `is not`".
 //
-// One `.ddd` line produces TWO offending sites, which is why this was worth its
-// own test rather than one assertion inside another:
+// One `.ddd` line renders the condition in two modules:
 //
 //   operation invoice(at: datetime) when invoicedAt == null { … }
-//     → app/domain/work_order.py        the aggregate method's state gate
-//     → app/http/work_order_routes.py   the route's pre-check, same condition
+//     → app/domain/work_order.py                     the aggregate method's
+//                                                    (negated) state gate
+//     → app/application/can_invoice_work_order.py    the can-probe's (positive)
+//                                                    `allowed` answer
+//
+// and neither the api's route nor the scaffolded handler may re-wrap it.
 //
 // Confirmed against real `ruff check` on a generated project (the linter the
 // emitted `pyproject.toml` itself declares), before and after.
@@ -26,7 +29,13 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const DOMAIN = "ops_svc/app/domain/work_order.py";
-const ROUTES = "ops_svc/app/http/work_order_routes.py";
+const CAN_INVOICE = "ops_svc/app/application/can_invoice_work_order.py";
+const CAN_SETTLE = "ops_svc/app/application/can_settle_work_order.py";
+
+/** Every route and handler module the deployable emits. */
+function routeAndHandlerModules(files: Map<string, string>): [string, string][] {
+  return [...files].filter(([p]) => /^ops_svc\/app\/(http|application)\/\w+\.py$/.test(p));
+}
 
 function system(members: string): string {
   return `system Acme {
@@ -51,7 +60,7 @@ ${members}
 }
 
 describe("python negated null guards flip `is` rather than wrapping it (E714)", () => {
-  it("`when x == null` gates on `x is not None` in BOTH the domain and the route", async () => {
+  it("`when x == null` gates on `x is not None` in the domain, never re-wrapped", async () => {
     const files = await generateSystemFiles(
       system(`        operation invoice(at: datetime) when invoicedAt == null {
           invoicedAt := at
@@ -59,15 +68,17 @@ describe("python negated null guards flip `is` rather than wrapping it (E714)", 
     );
 
     const domain = files.get(DOMAIN);
-    const routes = files.get(ROUTES);
+    const can = files.get(CAN_INVOICE);
     expect(domain, `${DOMAIN} was not emitted`).toBeDefined();
-    expect(routes, `${ROUTES} was not emitted`).toBeDefined();
+    expect(can, `${CAN_INVOICE} was not emitted`).toBeDefined();
 
     expect(domain!).toContain("if self._invoiced_at is not None:");
-    expect(routes!).toContain("if found.invoiced_at is not None:");
-    // The E714 shape itself, in both files.
+    expect(can!).toContain('return {"allowed": ((o.invoiced_at is None))}');
+    // The E714 shape itself, in the domain and in every route/handler module.
     expect(domain!).not.toMatch(/not\s*\([^)]*\bis None\b/);
-    expect(routes!).not.toMatch(/not\s*\([^)]*\bis None\b/);
+    const modules = routeAndHandlerModules(files);
+    expect(modules.length).toBeGreaterThan(0);
+    for (const [p, src] of modules) expect(src, p).not.toMatch(/not\s*\([^)]*\bis None\b/);
   });
 
   it("`when x != null` gates on `x is None` (the mirror)", async () => {
@@ -78,7 +89,10 @@ describe("python negated null guards flip `is` rather than wrapping it (E714)", 
     );
 
     expect(files.get(DOMAIN)!).toContain("if self._invoiced_at is None:");
-    expect(files.get(ROUTES)!).toContain("if found.invoiced_at is None:");
+    expect(files.get(CAN_SETTLE)!).toContain('return {"allowed": ((o.invoiced_at is not None))}');
+    for (const [p, src] of routeAndHandlerModules(files)) {
+      expect(src, p).not.toMatch(/not\s*\([^)]*\bis not None\b/);
+    }
   });
 
   it("NON-VACUITY: a non-null guard still emits the plain `not (…)` wrapper", async () => {

@@ -33,7 +33,7 @@ const SYS = (handlers: string, routes: string) => `
         ${handlers}
       }
     }
-    api SalesApi from Sales {
+    api SalesApi {
       ${routes}
     }
     storage pg { type: postgres }

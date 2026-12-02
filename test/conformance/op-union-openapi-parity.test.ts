@@ -113,14 +113,17 @@ const jsonProblemRequired = (schema: { allOf: { required?: string[] }[] }): stri
 const jsonAnyOfRefs = (schema: { anyOf: { $ref: string }[] }): string[] =>
   sorted(schema.anyOf.map((r) => r.$ref.replace("#/components/schemas/", "")));
 
+// `api A from D` serves both operations through the routes `scaffoldApi`
+// writes, so each backend publishes them from the api's routes module.
+
 function fromNode(out: Map<string, string>): Published {
-  const src = fileEnding(out, "http/order.routes.ts");
+  const src = fileEnding(out, "http/a-routes.ts");
   const ops: Published["ops"] = {};
   for (const op of OPS) {
     const i = src.indexOf(`operationId: "${op}Order"`);
-    const route = src.slice(i, src.indexOf("async (c)", i));
+    const route = src.slice(i, src.indexOf("async (", i));
     const success = route.match(/200: \{[^\n]*schema: (\w+) \}/)![1]!;
-    const decl = src.match(new RegExp(`export const ${success} = (.*)\\.openapi`))![1]!;
+    const decl = src.match(new RegExp(`(?:export )?const ${success} = (.*)\\.openapi`))![1]!;
     const errors: Record<string, string[]> = {};
     for (const m of route.matchAll(/(\d{3}): \{[^\n]*schema: z\.union\(\[([\w, ]+)\]\)/g)) {
       errors[m[1]!] = sorted(m[2]!.split(", "));
@@ -129,7 +132,7 @@ function fromNode(out: Map<string, string>): Published {
   }
   const problems: Published["problems"] = {};
   for (const m of src.matchAll(
-    /export const (\w+Problem) = ProblemDetails\.extend\(\{ (.*) \}\)/g,
+    /(?:export )?const (\w+Problem) = ProblemDetails\.extend\(\{ (.*) \}\)/g,
   )) {
     problems[m[1]!] = sorted(
       m[2]!
@@ -143,7 +146,7 @@ function fromNode(out: Map<string, string>): Published {
 
 function fromPython(out: Map<string, string>): Published {
   const src = fileEnding(out, "app/http/problem.py");
-  const routes = fileEnding(out, "app/http/order_routes.py");
+  const routes = fileEnding(out, "app/http/a_routes.py");
   // Each body is a `DeclaredSchema` model carrying its JSON schema; the route
   // names the models in its own `responses=`.
   const components = Object.fromEntries(
@@ -223,12 +226,13 @@ function fromJava(out: Map<string, string>): Published {
  *  `anyOf: [ProblemDetails, <Tag>Problem]` accepts — and publishes no
  *  `<Tag>Problem` component. */
 function fromDotnet(out: Map<string, string>): Published {
-  const ctrl = fileEnding(out, "Api/OrdersController.cs");
+  const ctrl = fileEnding(out, "Api/ARoutesController.cs");
   const ops: Published["ops"] = {};
   for (const op of OPS) {
-    const i = ctrl.indexOf(`[HttpPost("{id}/${op}")]`);
+    const i = ctrl.indexOf(`[HttpPost("/api/orders/{id}/${op}")]`);
+    expect(i, `dotnet: no route for ${op}`).toBeGreaterThanOrEqual(0);
     const block = ctrl.slice(i, ctrl.indexOf("public async", i));
-    const success = block.match(/\[ProducesResponseType\(typeof\([\w.]*?(\w+)\), 200\)\]/)![1]!;
+    const success = block.match(/\[ProducesResponseType\(typeof\([\w.:]*?(\w+)\), 200\)\]/)![1]!;
     const unionFile = [...out.entries()].find(
       ([k, v]) => k.endsWith(".cs") && v.includes(`public abstract record ${success} `),
     )![1];

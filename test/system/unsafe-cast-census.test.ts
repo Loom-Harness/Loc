@@ -40,6 +40,8 @@ const PINNED: Readonly<Record<string, number>> = {
   "src/macros/api/_mk.ts": 1,
   // The reflective structural clone, in and out.
   "src/macros/api/factories.ts": 2,
+  // A hand-built `MacroCall` node (the `api X from S` desugar).
+  "src/macros/expander.ts": 1,
   // A hand-built `Capability` node.
   "src/macros/prelude.ts": 1,
   // A member-only suffix list, and a reflective container-slot write.

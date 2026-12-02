@@ -63,47 +63,57 @@ function normalisePath(p: string): string {
   return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }
 
-function controllerSource(files: Map<string, string>): { src: string; base: string } {
-  const src =
-    [...files].find(
-      ([p, c]) => p.endsWith(".java") && /@RequestMapping\("\/api\/orders"\)/.test(c),
-    )?.[1] ?? "";
-  return { src, base: src.match(/@RequestMapping\("([^"]*)"\)/)?.[1] ?? "" };
-}
-
-/** Class `@RequestMapping("<base>")` + method `@<M>Mapping[("<p>")]` — a BARE
- *  annotation mounts at the class path itself (create / findAll). */
-function scrapeControllerRoutes(files: Map<string, string>): Route[] {
-  const { src, base } = controllerSource(files);
-  const out: Route[] = [];
-  for (const m of src.matchAll(/@(Get|Post|Put|Patch|Delete)Mapping(?:\("([^"]*)"\))?/g)) {
-    out.push({ method: m[1]!, path: normalisePath(`${base}${m[2] ?? ""}`) });
+/** Every controller's mappings: class `@RequestMapping("<base>")` (absent on
+ *  a served api's explicit-route controller, whose mappings are absolute) +
+ *  method `@<M>Mapping[("<p>")]` — a BARE annotation mounts at the class path
+ *  itself (create / findAll).  Each mapping carries the lines between it and
+ *  its method signature (its annotations).  Only `/api/orders` routes count:
+ *  the auth / health / test-reset controllers are not the aggregate surface. */
+function scrapeMappings(files: Map<string, string>): { key: string; lines: string[] }[] {
+  const out: { key: string; lines: string[] }[] = [];
+  for (const [p, src] of files) {
+    if (!p.endsWith("Controller.java")) continue;
+    const base = src.match(/^@RequestMapping\("([^"]*)"\)/m)?.[1] ?? "";
+    let current: { key: string; lines: string[] } | undefined;
+    for (const line of src.split("\n")) {
+      const m = line.match(/@(Get|Post|Put|Patch|Delete)Mapping(?:\("([^"]*)"\))?/);
+      if (m) {
+        const path = normalisePath(`${base}${m[2] ?? ""}`);
+        current = { key: key({ method: m[1]!, path }), lines: [] };
+        if (path === "/api/orders" || path.startsWith("/api/orders/")) out.push(current);
+        continue;
+      }
+      if (current && /^\s*public /.test(line)) {
+        current = undefined;
+        continue;
+      }
+      current?.lines.push(line);
+    }
   }
   return out;
+}
+
+function scrapeControllerRoutes(files: Map<string, string>): Route[] {
+  return scrapeMappings(files).map((m) => {
+    const [method, path] = m.key.split(" ");
+    return { method: method!, path: path! };
+  });
 }
 
 /** Each mapping's published error statuses — the `@ApiResponse(responseCode
  *  = "4xx"/"5xx")` annotations between the mapping and its method signature:
  *  java's published contract. */
 function scrapeDocumentedRoutes(files: Map<string, string>): Map<string, number[]> {
-  const { src, base } = controllerSource(files);
   const out = new Map<string, number[]>();
-  let current: string | undefined;
-  for (const line of src.split("\n")) {
-    const m = line.match(/@(Get|Post|Put|Patch|Delete)Mapping(?:\("([^"]*)"\))?/);
-    if (m) {
-      current = key({ method: m[1]!, path: normalisePath(`${base}${m[2] ?? ""}`) });
-      out.set(current, []);
-      continue;
-    }
-    if (current && /^\s*public /.test(line)) {
-      current = undefined;
-      continue;
-    }
-    const code = line.match(/ApiResponse\(responseCode = "(\d{3})"/)?.[1];
-    if (current && code && Number(code) >= 400) out.get(current)!.push(Number(code));
+  for (const m of scrapeMappings(files)) {
+    const codes = m.lines
+      .map((l) => l.match(/ApiResponse\(responseCode = "(\d{3})"/)?.[1])
+      .filter((c): c is string => c !== undefined)
+      .map(Number)
+      .filter((c) => c >= 400)
+      .sort((a, b) => a - b);
+    out.set(m.key, codes);
   }
-  for (const codes of out.values()) codes.sort((a, b) => a - b);
   return out;
 }
 

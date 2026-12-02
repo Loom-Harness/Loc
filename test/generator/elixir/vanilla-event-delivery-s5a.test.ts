@@ -196,7 +196,11 @@ system FulfillmentSys {
 
   it("a NON-emitting op keeps the byte-identical plain persist pipe (no case restructure)", async () => {
     const ctx = get(await generateSystemFiles(NO_SAGA), "lib/api/ordering.ex");
-    const body = ctx.slice(ctx.indexOf("def touch_order(%"));
+    // `touch_order`'s own body — up to its `end`, so the functions the context
+    // defines after it (the emitting ops among them) are not in the slice.
+    const start = ctx.indexOf("def touch_order(%");
+    expect(start).toBeGreaterThan(-1);
+    const body = ctx.slice(start, ctx.indexOf("\n  end\n", start));
 
     // The plain terminal pipe — unchanged from before S5a.
     // (M-T6.27: the versioned bump rides `optimistic_lock(:version)` now.)

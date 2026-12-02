@@ -719,19 +719,23 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
 
   it("runs the history flush on the EntityManager (db.transactional + em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
-    const routes = files.get("api/http/order.routes.ts")!;
-    expect(routes).toContain(
+    // `api A from S` routes `reprice` to its scaffolded handler, which the
+    // context's dispatch module carries.
+    const dispatch = files.get("api/http/o-dispatch.ts")!;
+    expect(dispatch).toContain(
       'import { AuditRecordRow, ProvenanceRecordRow } from "../db/entities";',
     );
-    expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
-    expect(routes).toContain("db: EntityManager");
-    expect(routes).toContain("await db.transactional(async (tx) => {");
-    expect(routes).toContain("await tx.insert(AuditRecordRow, {");
-    expect(routes).toContain("await tx.insert(ProvenanceRecordRow, {");
+    expect(dispatch).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
+    expect(dispatch).toContain("db: EntityManager");
+    expect(dispatch).toContain("await db.transactional(async (tx) => {");
+    expect(dispatch).toContain("await tx.insert(AuditRecordRow, {");
+    expect(dispatch).toContain("await tx.insert(ProvenanceRecordRow, {");
     // The drizzle transaction seam is gone on the mikro emission.
-    expect(routes).not.toContain("db.transaction(");
-    expect(routes).not.toContain("schema.auditRecords");
-    expect(routes).not.toContain("NodePgDatabase");
+    for (const src of [dispatch, files.get("api/http/order.routes.ts")!]) {
+      expect(src).not.toContain("db.transaction(");
+      expect(src).not.toContain("schema.auditRecords");
+      expect(src).not.toContain("NodePgDatabase");
+    }
   });
 
   it("the transactional repo joins the ambient transaction (keepTransactionContext fork)", async () => {

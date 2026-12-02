@@ -88,12 +88,14 @@ function routeBlock(src: string, method: string, path: string): string {
 
 describe("hono declared responses — 422 rides every parsed request part (F6)", () => {
   it("the by-id read and the destroy declare the 422 their param validator answers", async () => {
-    const { order } = await routers();
+    // `api SalesApi from Sales` routes the by-id read and the destroy on the
+    // api router, at the aggregate's collection path.
+    const { api } = await routers();
     for (const [method, path] of [
-      ["get", "/{id}"],
-      ["delete", "/{id}"],
+      ["get", "/orders/{id}"],
+      ["delete", "/orders/{id}"],
     ] as const) {
-      const block = routeBlock(order, method, path);
+      const block = routeBlock(api, method, path);
       // The validator that PRODUCES the 422 …
       expect(block, `${method} ${path} parses {id}`).toContain(
         "request: { params: z.object({ id: UuidString }) },",
@@ -193,9 +195,12 @@ describe("hono static sub-paths — a wrong verb answers 405, not the {id} valid
   });
 
   it("an aggregate with no static sub-path emits no guard — nothing to discriminate", async () => {
-    const { tag } = await routers();
+    const { tag, api } = await routers();
     expect(tag, "Tag has no static sub-path").not.toContain("staticSubpathMethods");
-    // …and it still gets the F6 declaration, so the two fixes are independent.
-    expect(routeBlock(tag, "get", "/{id}")).toContain('422: { description: "Unprocessable Entity"');
+    // …and its by-id read still gets the F6 declaration, so the two fixes are
+    // independent.
+    expect(routeBlock(api, "get", "/tags/{id}")).toContain(
+      '422: { description: "Unprocessable Entity"',
+    );
   });
 });

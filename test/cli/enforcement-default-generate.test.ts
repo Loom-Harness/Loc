@@ -63,8 +63,13 @@ function generate(name: string, source: string): { status: number; out: string; 
   }
 }
 
+/** `api SupportApi from S` serves `close` through the route `scaffoldApi`
+ *  writes (the api's routes module), dispatching to the handler
+ *  `scaffoldHandlers` emits (the context's dispatch module). */
 const routes = (dir: string): string =>
-  fs.readFileSync(path.join(dir, "api", "http", "ticket.routes.ts"), "utf8");
+  fs.readFileSync(path.join(dir, "api", "http", "supportApi-routes.ts"), "utf8");
+const dispatch = (dir: string): string =>
+  fs.readFileSync(path.join(dir, "api", "http", "tickets-dispatch.ts"), "utf8");
 
 describe("the enforcement default on the node leg (`ddd generate system`)", () => {
   it("refuses an ungated route under the DEFAULT and writes no app", () => {
@@ -78,16 +83,16 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
   it("generates the same model under an explicit `enforcement: opt` — route ungated", () => {
     const r = generate("ungated-opt", model("", false, "enforcement: opt\n    "));
     expect(r.status, r.out).toBe(0);
-    const src = routes(r.dir);
-    expect(src).toContain(`path: "/{id}/close"`);
-    expect(src).toContain("aggregate.close();");
-    expect(src).not.toContain("throw new ForbiddenError");
+    expect(routes(r.dir)).toContain(`path: "/tickets/{id}/close"`);
+    const handler = dispatch(r.dir);
+    expect(handler).toContain("o.close();");
+    expect(handler).not.toContain("throw new ForbiddenError");
   });
 
   it("generates a GATED route under the default, and the node route denies with 403", () => {
     const r = generate("gated-default", model('requires currentUser.role == "agent"\n        '));
     expect(r.status, r.out).toBe(0);
-    expect(routes(r.dir)).toContain(
+    expect(dispatch(r.dir)).toContain(
       'if (!(currentUser.role === "agent")) throw new ForbiddenError(',
     );
     // …and the generated handler maps that error to a 403 problem response.

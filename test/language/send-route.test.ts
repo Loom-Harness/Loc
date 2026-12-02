@@ -45,7 +45,11 @@ describe("route … send <Ctx>.<Record>", () => {
   it("reaches the record's one handler in the IR", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const loom = enrichLoomModel(lowerModel(model));
-    const routes = loom.systems[0]!.apis[0]!.routes;
+    // `from Sales` also scaffolds the CRUD routes; the two authored send
+    // routes are the subject here.
+    const routes = loom.systems[0]!.apis[0]!.routes.filter((r) =>
+      ["/orders/{id}/ship", "/orders/{id}/hook"].includes(r.path),
+    );
     const ctx = loom.systems[0]!.subdomains[0]!.contexts.find((c) => c.name === "Ordering")!;
     expect(routes.map((r) => routeHandler(r, ctx)?.handler.name)).toEqual([
       "ShipOrderHandler",

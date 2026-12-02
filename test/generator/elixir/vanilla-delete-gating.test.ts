@@ -42,6 +42,7 @@ async function files(cap: string) {
     ctx: get("lib/api/teams.ex"),
     ctl: get("/controllers/squad_controller.ex"),
     router: get("/router.ex"),
+    handler: f.get([...f.keys()].find((k) => k.endsWith("/teams/handlers/destroy_squad.ex"))!),
   };
 }
 
@@ -72,7 +73,7 @@ describe("vanilla — CRUD delete seam gated on a reachable destroy", () => {
   });
 
   it("crudish (has destroy): emits the full delete seam + DELETE route", async () => {
-    const { repo, ctx, ctl, router } = await files("crudish");
+    const { repo, ctx, router, handler } = await files("crudish");
 
     expect(repo).toContain("def delete(%Api.Teams.Squad{} = record) do");
     expect(repo).toContain("Repo.delete(record)");
@@ -81,9 +82,11 @@ describe("vanilla — CRUD delete seam gated on a reachable destroy", () => {
       "defdelegate delete_squad(record), to: Api.Teams.SquadRepository, as: :delete",
     );
 
-    expect(ctl).toContain('def delete(conn, %{"id" => id}) do');
-    expect(ctl).toContain("Teams.delete_squad(record)");
+    // `api CoreApi from Core` routes DELETE to the scaffolded DestroySquad
+    // handler, which deletes through the context seam.
+    expect(handler, "DestroySquad handler emitted").toBeDefined();
+    expect(handler).toContain("{:ok, _} <- Context.delete_squad(o) do");
 
-    expect(router).toMatch(/delete "\/squads\/:id", SquadController, :delete/);
+    expect(router).toMatch(/delete "\/squads\/:id", CoreApiRoutesController, :destroy_squad/);
   });
 });

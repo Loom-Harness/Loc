@@ -143,7 +143,11 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
   it("router has POST/DELETE routes spliced into /api, matching its own spec", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
     const router = files.get([...files.keys()].find((k) => k.endsWith("/router.ex"))!)!;
-    expect(router).toMatch(/scope "\/api"[\s\S]*post "\/tasks", TaskController, :create/);
+    // `api TrackerApi from Productivity` serves the writes through the routes
+    // `scaffoldApi` writes, on the api's routes controller.
+    expect(router).toMatch(
+      /scope "\/api"[\s\S]*post "\/tasks", TrackerApiRoutesController, :create_task/,
+    );
     // `POST /tasks/:id/update`, not the generic `PATCH /tasks/:id` this used to
     // assert.  The old expectation pinned a route the backend's OWN emitted
     // OpenAPI never advertised — the `/tasks/{id}` PathItem carries only `get`
@@ -152,10 +156,12 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
     // did not serve, every client built from that contract 404'd, and this test
     // held the mismatch in place by asserting the router half of it.
     expect(router).toMatch(
-      /scope "\/api"[\s\S]*post "\/tasks\/:id\/update", TaskController, :update/,
+      /scope "\/api"[\s\S]*post "\/tasks\/:id\/update", TrackerApiRoutesController, :update_task/,
     );
     expect(router).not.toMatch(/patch "\/tasks\/:id"/);
-    expect(router).toMatch(/scope "\/api"[\s\S]*delete "\/tasks\/:id", TaskController, :delete/);
+    expect(router).toMatch(
+      /scope "\/api"[\s\S]*delete "\/tasks\/:id", TrackerApiRoutesController, :destroy_task/,
+    );
   });
 
   it("Slice 1 read-path contract still holds", async () => {

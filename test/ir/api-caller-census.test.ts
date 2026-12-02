@@ -257,12 +257,20 @@ const verbOf = (
   createIds: ReadonlyMap<string, string>,
 ): boolean => aggregateVerbCandidates(agg, method, createIds).some((c) => ids.has(c));
 
+/** A route's slot: method plus path with every `{token}` anonymised, so
+ *  `/orders/{id}` and `/orders/{orderId}` name the same slot. */
+const slotOf = (method: string, path: string): string =>
+  `${method.toUpperCase()} ${path.replace(/\{[^}]+\}/g, "{}")}`;
+
 function censusOf(model: LoomModel): Census {
   const derived: DerivedOp[] = [];
-  // Derived operation id → the explicit route that serves its slot.  An
-  // aggregate verb (`api.orders.getById(id)`) whose slot a route claims is
-  // answered by that route, so the call is credited to the route.
-  const claimedBy = new Map<string, string>();
+  // Slot → the derived operation id an explicit route serving that slot
+  // answers for.  A slot an explicit route claims (an `api X from S` api's
+  // scaffolded routes, or an authored route on a derived slot) is ONE
+  // operation: it keeps the derived id, so a call through the aggregate verb
+  // (`api.orders.getById(id)`) and a call through the routed handler
+  // (`api.ordering.getOrderById(…)`) credit the same entry.
+  const claimedSlots = new Map<string, string>();
   // The operationId each aggregate's REST create answers to: an event-sourced
   // aggregate's named factory (`openAccount`) names it, `api.<aggs>.create` calls it.
   const createIds = new Map<string, string>();
@@ -285,12 +293,7 @@ function censusOf(model: LoomModel): Census {
         if (!served.has(ctx.name)) continue;
         for (const op of contextOperations(ctx)) {
           if (op.kind === "create") createIds.set(op.aggregate, op.id);
-          // A slot an explicit route claims is served by that route, which the
-          // routed-handler pass below lists.
-          if (op.claimedByExplicitRoute) {
-            claimedBy.set(op.id, routedOpId(op.method, op.path));
-            continue;
-          }
+          if (op.claimedByExplicitRoute) claimedSlots.set(slotOf(op.method, op.path), op.id);
           derived.push({
             id: op.id,
             kind: op.kind,
@@ -327,6 +330,8 @@ function censusOf(model: LoomModel): Census {
           if (!resolved) continue;
           const ctx = resolved.context;
           const full = `${API_BASE_PATH}${route.path}`;
+          // A route on a derived slot is already listed under the derived id.
+          if (claimedSlots.has(slotOf(route.method, full))) continue;
           const id = routedOpId(route.method, full);
           if (derived.some((x) => x.id === id)) continue;
           derived.push({
@@ -367,7 +372,11 @@ function censusOf(model: LoomModel): Census {
             servedApis,
           );
           if (routed) {
-            called.add(routedOpId(routed.route.method, `${API_BASE_PATH}${routed.route.path}`));
+            const full = `${API_BASE_PATH}${routed.route.path}`;
+            called.add(
+              claimedSlots.get(slotOf(routed.route.method, full)) ??
+                routedOpId(routed.route.method, full),
+            );
             continue;
           }
         }
@@ -377,12 +386,7 @@ function censusOf(model: LoomModel): Census {
         }
         const candidates = aggregateVerbCandidates(agg, call.method, createIds);
         const hits = candidates.filter((c) => ids.has(c));
-        const claimedHits = candidates.flatMap((c) => {
-          const route = claimedBy.get(c);
-          return route && ids.has(route) ? [route] : [];
-        });
-        for (const route of claimedHits) called.add(route);
-        if (hits.length === 0 && claimedHits.length === 0) {
+        if (hits.length === 0) {
           unattributed.add(`api.${call.aggregateSlug}.${call.method} (no derived operation)`);
         }
         for (const h of hits) called.add(h);

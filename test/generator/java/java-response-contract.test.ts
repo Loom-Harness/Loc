@@ -107,7 +107,9 @@ const BASELINE = `
 `;
 
 // A plain context HAND-DECLARING a divergent `response OrderResponse` (fewer
-// fields), plus the `LineResponse` sibling it references.
+// fields), plus the `LineResponse` sibling it references, served by a
+// hand-written api (an `api … from` would scaffold `OrderResponse` itself, and
+// a scaffold never takes over an authored name).
 const DIVERGENT = `
   system Shop {
     subdomain Sales {
@@ -132,9 +134,16 @@ const DIVERGENT = `
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
+        criterion ByCode(c: string) of Order = this.code == c
+        queryHandler ListOrders(c: string): Order[] {
+          let r = Orders.all(ByCode(c))
+          return r
+        }
       }
     }
-    api SalesApi from Sales
+    api SalesApi {
+      route GET "/orders/by/{c}" -> Ordering.ListOrders
+    }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: java, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

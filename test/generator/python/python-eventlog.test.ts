@@ -110,6 +110,16 @@ describe("python event sourcing", () => {
     const routes = files.get("api/app/http/account_routes.py")!;
     expect(routes).toContain("class CreateAccountRequest(BaseModel):");
     expect(routes).toContain("    owner: str");
-    expect(routes).toContain("created = Account.create(owner=body.owner)");
+    // `api LedgerApi from Core` binds POST /accounts to the scaffolded handler
+    // named for the create action (`open`), which takes the action's params.
+    const api = files.get("api/app/http/ledger_api_routes.py")!;
+    expect(api).toContain(
+      "result = await dispatch_open_account_command(session, OpenAccountCommand(owner=body.owner))",
+    );
+    const handler = files.get("api/app/application/open_account.py")!;
+    expect(handler).toContain(
+      "async def open_account(session: AsyncSession, owner: str) -> AccountId:",
+    );
+    expect(handler).toContain("o = Account.create(owner=owner)");
   });
 });

@@ -114,11 +114,19 @@ function honoIdPattern(files: Map<string, string>): string {
   return m![1];
 }
 
-/** The same, from python's `Path(pattern=r"…")` annotation. */
+/** The same, from python: the by-id route types its `{id}` as the shared
+ *  `UuidStr`, whose `StringConstraints(pattern=r"…")` is the predicate. */
 function pythonIdPattern(files: Map<string, string>): string {
-  const py = sourceFor(files, "_routes.py");
-  const m = /Path\(pattern=r"(\^\[0-9a-fA-F\].+?\$)"/.exec(py);
-  expect(m, "python's `{id}` Path carries a uuid pattern").not.toBeNull();
+  const routes = sourceFor(files, "orders_api_routes.py");
+  expect(routes, "python's by-id route binds `{id}` as UuidStr").toContain(
+    "async def get_order_by_id_route(id: UuidStr,",
+  );
+  const wire = sourceFor(files, "app/http/wire_models.py");
+  const m =
+    /UuidStr = Annotated\[\s*str,\s*StringConstraints\(pattern=r"(\^\[0-9a-fA-F\].+?\$)"/.exec(
+      wire,
+    );
+  expect(m, "python's `{id}` UuidStr carries a uuid pattern").not.toBeNull();
   return m![1];
 }
 
@@ -159,15 +167,18 @@ describe("`{id}` path param — one accepted shape across all five backends", ()
       );
     }
     // And the by-id route reaches the shared schema rather than inlining one.
-    expect(sourceFor(files, ".routes.ts")).toContain("params: z.object({ id: UuidString })");
+    expect(sourceFor(files, "ordersApi-routes.ts")).toContain(
+      "params: z.object({ id: UuidString })",
+    );
   });
 
   it.each([
     // `@PathVariable UUID` → `UUID.fromString`: accepts dashed-hex, measured.
     ["java", 3003, ".java", "@PathVariable UUID id"] as const,
-    // `[FromRoute] Guid` → `Guid.TryParse` (the 422 comes from
-    // `MalformedPathIdFilter`): accepts dashed-hex, measured.
-    ["dotnet", 3002, ".cs", "[FromRoute] Guid id"] as const,
+    // A `Guid id` route parameter → `Guid.TryParse` (the 422 comes from the
+    // global `MalformedPathIdFilter`, which keys on a Guid `id` parameter):
+    // accepts dashed-hex, measured.
+    ["dotnet", 3002, ".cs", "Task<IActionResult> GetOrderById(Guid id)"] as const,
     // `Ecto.UUID.cast/1`: accepts dashed-hex, measured.
     ["elixir", 3005, ".ex", "Ecto.UUID.cast(id)"] as const,
   ])("%s binds the permissive id parser", async (platform, port, ext, needle) => {

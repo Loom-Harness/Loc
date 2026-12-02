@@ -82,7 +82,9 @@ describe("vanilla — T2.c operation-return emit", () => {
 
   it("mounts the POST member route for the returning op", async () => {
     const router = get(await files(), "/router.ex");
-    expect(router).toContain('post "/orders/:id/reserve", OrderController, :reserve');
+    // `api A from Core` serves the operation through the route `scaffoldApi`
+    // writes, on the api's routes controller.
+    expect(router).toContain('post "/orders/:id/reserve", ARoutesController, :reserve_order');
   });
 
   it("does not emit the unused problem_variant helper without a returning op", async () => {

@@ -214,18 +214,21 @@ describe("python observability", () => {
   // S2 — info narrative (domain-seam-log-parity.md): aggregate_created (create
   // route after persist), operation_invoked (per-op route after load),
   // event_dispatched (repository publish loop).
-  it("the create route logs aggregate_created after persist", async () => {
+  it("the create handler logs aggregate_created after persist", async () => {
     const files = await build(SAGA);
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain("from app.obs.log import log");
-    expect(routes).toContain('log("info", "aggregate_created", aggregate="Order", id=created.id)');
+    // `api … from` dispatches POST to the scaffolded CreateOrder handler.
+    const handler = files.get("api/app/application/create_order.py")!;
+    expect(handler).toContain("from app.obs.log import log");
+    const logAt = handler.indexOf('log("info", "aggregate_created", aggregate="Order", id=o.id)');
+    expect(logAt).toBeGreaterThan(-1);
+    expect(handler.indexOf("await orders.save(o)")).toBeLessThan(logAt);
   });
 
-  it("each operation route logs operation_invoked with aggregate/op/id", async () => {
+  it("each operation handler logs operation_invoked with aggregate/op/id", async () => {
     const files = await build(SAGA);
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain(
-      'log("info", "operation_invoked", aggregate="Order", op="place", id=id)',
+    const handler = files.get("api/app/application/place_order.py")!;
+    expect(handler).toContain(
+      'log("info", "operation_invoked", aggregate="Order", op="place", id=o.id)',
     );
   });
 

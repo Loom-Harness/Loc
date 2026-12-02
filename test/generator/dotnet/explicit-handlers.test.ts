@@ -274,13 +274,19 @@ describe("dotnet — a routed action declares its OpenAPI responses", () => {
 
   it("a paged-run read declares an untyped 200 plus the 422 its paging parameters answer", async () => {
     const ctrl = fileEndingWith(await generateSystemFiles(PAGED_SRC), "Api/ARoutesController.cs");
-    expect(ctrl).toContain("[ProducesResponseType(200)]");
+    // The controller also carries `api A from Sales`' scaffolded routes; the
+    // claim is about the in_region action alone.
+    const start = ctrl.indexOf('[HttpGet("/api/orders/projections/in_region")]');
+    expect(start).toBeGreaterThan(-1);
+    const action = ctrl.slice(start, ctrl.indexOf("public async Task", start));
+    expect(action).toContain("[ProducesResponseType(200)]");
     // It reads no body and loads no single row: neither 400 nor 404.
-    expect(ctrl).toContain(
+    expect(action).toContain(
       '[ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]',
     );
-    expect(ctrl).not.toContain(
+    expect(action).not.toContain(
       '[ProducesResponseType(typeof(ProblemResponse), 404, "application/problem+json")]',
     );
+    expect(action).not.toContain(", 400,");
   });
 });

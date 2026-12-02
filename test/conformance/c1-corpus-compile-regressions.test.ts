@@ -90,10 +90,10 @@ describe("python — the generated modules are ruff-clean on the two shapes that
     const files = await generateCorpusCase("domain-services", "python");
     const agg = bySuffix(files, "app/domain/account.py");
     expect(agg).not.toContain("from app.domain.services.fee_quote import for_amount");
-    // …while the route module, which renders the gate, still does.
-    const routes = bySuffix(files, "app/http/account_routes.py");
-    expect(routes).toContain("from app.domain.services.fee_quote import for_amount");
-    expect(routes).toContain("for_amount(");
+    // …while the scaffolded handler module, which renders the gate, still does.
+    const handler = bySuffix(files, "app/application/withdraw_account.py");
+    expect(handler).toContain("from app.domain.services.fee_quote import for_amount");
+    expect(handler).toContain("for_amount(");
   });
 
   it("workflow-primitive-params: only the params the body reads are bound, and UTC is not imported", async () => {

@@ -101,8 +101,10 @@ const BASELINE = `
 
 // A plain context that HAND-DECLARES a divergent `response OrderResponse`
 // (fewer fields than the apiRead matrix), plus the `LineResponse` sibling it
-// references.  The emitter must READ this record, so the emitted
-// `OrderResponse` diverges from the wireShape baseline.
+// references, served by a hand-written api (an `api … from` would scaffold
+// `OrderResponse` itself, and a scaffold never takes over an authored name).
+// The emitter must READ this record, so the emitted `OrderResponse` diverges
+// from the baseline.
 const DIVERGENT = `
   system Shop {
     subdomain Sales {
@@ -127,9 +129,16 @@ const DIVERGENT = `
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
+        criterion ByCode(c: string) of Order = this.code == c
+        queryHandler ListOrders(c: string): Order[] {
+          let r = Orders.all(ByCode(c))
+          return r
+        }
       }
     }
-    api SalesApi from Sales
+    api SalesApi {
+      route GET "/orders/by/{c}" -> Ordering.ListOrders
+    }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

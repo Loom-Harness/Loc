@@ -300,22 +300,33 @@ function workflowCommandGated(wf: WorkflowIR): boolean {
 function surfacesOf(model: LoomModel): Surfaces {
   const gated: GatedSurface[] = [];
   const allRoutes = new Set<string>();
+  // The lifted class that claimed each `<METHOD> <path>` slot.  An
+  // `api X from S` api serves its aggregates' create / read / operation /
+  // destroy slots through the explicit routes `scaffoldApi` writes, so the same
+  // slot reaches this walk twice — once lifted, once routed — and is ONE
+  // surface: it is censused once, under its lifted class, with the gates of
+  // both readings.
+  const liftedClass = new Map<string, string>();
   const add = (
     routeClass: string,
     method: string,
     routePath: string,
     gates: readonly GateKind[],
   ): void => {
-    allRoutes.add(`${method} ${routePath}`);
-    const uniq = GATE_KINDS.filter((k) => gates.includes(k));
+    const route = `${method} ${routePath}`;
+    allRoutes.add(route);
+    const lifted = routeClass === "explicitHandler" ? liftedClass.get(route) : undefined;
+    if (!lifted && routeClass !== "explicitHandler") liftedClass.set(route, routeClass);
+    const cls = lifted ?? routeClass;
+    const key = `${cls} ${route}`;
+    const prior = gated.find((g) => g.key === key);
+    const uniq = GATE_KINDS.filter((k) => gates.includes(k) || prior?.gates.includes(k));
     if (uniq.length === 0) return;
-    gated.push({
-      key: `${routeClass} ${method} ${routePath}`,
-      routeClass,
-      method,
-      path: routePath,
-      gates: uniq,
-    });
+    if (prior) {
+      gated[gated.indexOf(prior)] = { ...prior, gates: uniq };
+      return;
+    }
+    gated.push({ key, routeClass: cls, method, path: routePath, gates: uniq });
   };
 
   for (const sys of model.systems) {

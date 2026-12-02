@@ -1,7 +1,8 @@
 // M-T6.48 (.NET arm) — malformed numeric input answered **500**.
 //
-// `money` and `datetime` cross the wire as strings, and the controller turned
-// them into domain values with a bare parse:
+// `money` and `datetime` cross the wire as strings, and the controller (here
+// the served api's route controller) turned them into domain values with a
+// bare parse:
 //
 //     decimal.Parse(request.NewPrice, CultureInfo.InvariantCulture)
 //
@@ -85,7 +86,7 @@ describe(".NET wire ingress — a malformed money/datetime is 422, not 500", () 
 
   it("the create action guards its money field and names it by JSON pointer", async () => {
     const files = await generateSystemFiles(SRC);
-    const ctrl = bySuffix(files, "Api/OrdersController.cs");
+    const ctrl = bySuffix(files, "Api/OrdApiRoutesController.cs");
     expect(ctrl).toContain(
       "global::D.Domain.Common.WireFormatException.IsMoneyGrammar(request.Price) && " +
         "decimal.TryParse(request.Price, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, " +
@@ -123,7 +124,7 @@ describe(".NET wire ingress — a malformed money/datetime is 422, not 500", () 
   });
 
   it("a datetime field is guarded the same way", async () => {
-    const ctrl = bySuffix(await generateSystemFiles(SRC), "Api/OrdersController.cs");
+    const ctrl = bySuffix(await generateSystemFiles(SRC), "Api/OrdApiRoutesController.cs");
     expect(ctrl).toContain("DateTime.TryParse(request.Due, CultureInfo.InvariantCulture");
     expect(ctrl).toContain(
       `WireFormatException("/due", $"Invalid datetime: \\"{request.Due}\\"", "field.rule")`,
@@ -131,7 +132,7 @@ describe(".NET wire ingress — a malformed money/datetime is 422, not 500", () 
   });
 
   it("a money field INSIDE a value object points at the nested path", async () => {
-    const ctrl = bySuffix(await generateSystemFiles(SRC), "Api/OrdersController.cs");
+    const ctrl = bySuffix(await generateSystemFiles(SRC), "Api/OrdApiRoutesController.cs");
     expect(ctrl).toContain(`WireFormatException("/best/offer",`);
   });
 
@@ -149,7 +150,7 @@ describe(".NET wire ingress — a malformed money/datetime is 422, not 500", () 
   });
 
   it("every action that can now throw it already declares 422", async () => {
-    const ctrl = bySuffix(await generateSystemFiles(SRC), "Api/OrdersController.cs");
+    const ctrl = bySuffix(await generateSystemFiles(SRC), "Api/OrdApiRoutesController.cs");
     // Split into per-action blocks at the [Http…] attributes and assert that
     // any block containing a guard also declares the 422 response.
     const blocks = ctrl.split(/\n {4}\[Http/).slice(1);

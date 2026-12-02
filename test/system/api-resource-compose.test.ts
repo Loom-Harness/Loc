@@ -29,6 +29,8 @@ system Acme {
       aggregate Order with crudish { code: string  status: string }
       repository Orders for Order { }
     }
+  }
+  subdomain Logistics {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
       repository Shipments for Shipment { }

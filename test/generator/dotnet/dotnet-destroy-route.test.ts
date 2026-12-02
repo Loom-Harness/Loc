@@ -1,5 +1,5 @@
-// .NET canonical-destroy consumption — the controller emits a
-// `DELETE /{id}` action + a `Destroy<Agg>Command`/handler + a repo
+// .NET canonical-destroy consumption — the served api's route controller
+// emits a `DELETE /{id}` action + a `Destroy<Agg>Command`/handler + a repo
 // `DeleteAsync`, but ONLY when the aggregate has a canonical (unnamed)
 // destroy (declared or via `crudish`).  Plain aggregates are unchanged, so
 // this is purely additive.  Mirrors the Hono slice
@@ -27,12 +27,12 @@ async function gen(): Promise<Map<string, string>> {
 }
 
 describe(".NET canonical-destroy → DELETE /{id}", () => {
-  it('controller emits a [HttpDelete("{id}")] action dispatching Destroy<Agg>Command', async () => {
+  it('controller emits a [HttpDelete("/api/widgets/{id}")] action dispatching Destroy<Agg>Command', async () => {
     const files = await gen();
-    const controller = files.get("Api/WidgetsController.cs");
-    expect(controller, "WidgetsController.cs should be emitted").toBeDefined();
-    expect(controller).toContain('[HttpDelete("{id}")]');
-    expect(controller).toContain("public async Task<IActionResult> DestroyWidget([FromRoute]");
+    const controller = files.get("Api/FixtureApiRoutesController.cs");
+    expect(controller, "FixtureApiRoutesController.cs should be emitted").toBeDefined();
+    expect(controller).toContain('[HttpDelete("/api/widgets/{id}")]');
+    expect(controller).toContain("public async Task<IActionResult> DestroyWidget(Guid id)");
     expect(controller).toContain(
       "await _mediator.Send(new DestroyWidgetCommand(new WidgetId(id)));",
     );
@@ -49,9 +49,9 @@ describe(".NET canonical-destroy → DELETE /{id}", () => {
     );
     const handler = files.get("Application/Widgets/Commands/DestroyWidgetHandler.cs");
     expect(handler, "DestroyWidgetHandler.cs should be emitted").toBeDefined();
-    expect(handler).toContain("await _repo.GetByIdAsync(command.Id, cancellationToken)");
+    expect(handler).toContain("await _widgets.GetByIdAsync(command.Id, cancellationToken)");
     expect(handler).toContain("throw new AggregateNotFoundException");
-    expect(handler).toContain("await _repo.DeleteAsync(aggregate, cancellationToken);");
+    expect(handler).toContain("await _widgets.DeleteAsync(o, cancellationToken);");
   });
 
   it("repository interface + impl gain DeleteAsync", async () => {
@@ -70,6 +70,9 @@ describe(".NET canonical-destroy → DELETE /{id}", () => {
     const files = await gen();
     expect(files.has("Application/Gadgets/Commands/DestroyGadgetCommand.cs")).toBe(false);
     expect(files.get("Api/GadgetsController.cs")).not.toContain("[HttpDelete");
+    expect(files.get("Api/FixtureApiRoutesController.cs")).not.toContain(
+      '[HttpDelete("/api/gadgets',
+    );
     expect(files.get("Domain/Gadgets/IGadgetRepository.cs")).not.toContain("DeleteAsync");
     expect(files.get("Infrastructure/Repositories/GadgetRepository.cs")).not.toContain(
       "DeleteAsync",

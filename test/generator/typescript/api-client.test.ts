@@ -22,6 +22,8 @@ system Acme {
       aggregate Order with crudish { code: string  status: string }
       repository Orders for Order { }
     }
+  }
+  subdomain Logistics {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
       repository Shipments for Shipment { }
@@ -128,10 +130,12 @@ describe("Hono typed in-system api client", () => {
   });
 
   it("exposes ONLY the operations the SERVING deployable mounts", async () => {
-    // `api OrdersApi from Core` names a SUBDOMAIN holding both Orders and
-    // Shipping, but `ordersSvc` hosts only Orders and so mounts only the Order
-    // routes.  Emitting Shipping client functions would compile clean and 404
-    // at runtime — the precise failure this feature exists to prevent.
+    // `api OrdersApi from Core` routes Core's contexts only; Shipping lives in
+    // another subdomain, and the CALLER hosts it.  Emitting Shipping client
+    // functions would compile clean and 404 at runtime — the precise failure
+    // this feature exists to prevent.  (A serving deployable that hosts only
+    // part of the api's subdomain is refused upstream,
+    // `loom.serves-context-unhosted`.)
     const src = await client();
     expect(src).not.toMatch(/Shipment/);
   });

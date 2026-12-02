@@ -2,9 +2,9 @@
 //
 // The command handler evaluates the predicate against the loaded aggregate
 // before invoking the method — false throws DisallowedException, mapped to a
-// 409 "Disallowed" ProblemDetails by DomainExceptionFilter — and the
-// controller gains a side-effect-free `GET {id}/can_<op>` action dispatching
-// `Can<Op>Query` → `CanResponse { allowed }`.
+// 409 "Disallowed" ProblemDetails by DomainExceptionFilter — and the served
+// api gains a side-effect-free `GET {id}/can_<op>` action dispatching
+// `Can<Op><Agg>Query` → `{ allowed }`.
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
@@ -49,10 +49,13 @@ describe("dotnet generator — when canCommand gate", () => {
   });
 
   it("the controller exposes GET can_<op> and declares 409 on the action", async () => {
-    const ctrl = (await files()).get("Api/OrdersController.cs")!;
-    expect(ctrl).toContain('[HttpGet("{id}/can_cancel")]');
-    expect(ctrl).toContain("new CanCancelQuery(new OrderId(id))");
-    expect(ctrl).toContain(
+    // The served api's route controller carries the op and its probe.
+    const ctrl = (await files()).get("Api/FixtureApiRoutesController.cs")!;
+    expect(ctrl).toContain('[HttpGet("/api/orders/{id}/can_cancel")]');
+    expect(ctrl).toContain("new CanCancelOrderQuery(new OrderId(id))");
+    const at = ctrl.indexOf('[HttpPost("/api/orders/{id}/cancel")]');
+    expect(at).toBeGreaterThan(-1);
+    expect(ctrl.slice(at, ctrl.indexOf("public async Task", at))).toContain(
       '[ProducesResponseType(typeof(ProblemResponse), 409, "application/problem+json")]',
     );
   });

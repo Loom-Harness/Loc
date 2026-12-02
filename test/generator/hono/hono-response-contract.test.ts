@@ -5,8 +5,8 @@
 // Two things are pinned:
 //   (a) Byte-identity — for a scaffolded aggregate the read path produces the
 //       SAME `<Agg>Response` zod schema as the wireShape baseline (the same
-//       aggregate in a plain context with an auto-derived api, which has no
-//       declared record).  Exercises every field branch: VO (→ `<VO>Schema`),
+//       aggregate in a plain context whose api routes a hand-written read,
+//       which has no declared record).  Exercises every field branch: VO (→ `<VO>Schema`),
 //       containment (→ `z.array(<Part>Response)`, NOT double-suffixed),
 //       internal/secret (dropped), derived, and a provenanced trailing field.
 //       M-T3.4 note — versioning is now default-on: the wireShape-derived
@@ -77,8 +77,10 @@ const SCAFFOLD = `
   }
 `;
 
-// Same aggregate, plain context + auto-derived api — NO declared records, so the
-// emitter keeps the wireShape path.  The byte-identity baseline.
+// Same aggregate, plain context + an api routing one hand-written read — NO
+// declared records, so the emitter keeps the wireShape path.  (`from Sales`
+// would scaffold the record, making the baseline the thing under test.)  The
+// byte-identity baseline.
 const BASELINE = `
   system Shop {
     subdomain Sales {
@@ -101,9 +103,12 @@ const BASELINE = `
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
+        queryHandler GetOrder(orderId: Order id): Order { let o = Orders.get(orderId)  return o }
       }
     }
-    api SalesApi from Sales
+    api SalesApi {
+      route GET "/orders/{orderId}" -> Ordering.GetOrder
+    }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -111,7 +116,9 @@ const BASELINE = `
 `;
 
 // A plain context HAND-DECLARING a divergent `response OrderResponse` (fewer
-// fields), plus the `LineResponse` sibling it references.
+// fields), plus the `LineResponse` sibling it references.  The api routes one
+// hand-written read rather than `from Sales`: `from` scaffolds the context's
+// handlers, whose `OrderResponse` record would claim the authored name.
 const DIVERGENT = `
   system Shop {
     subdomain Sales {
@@ -136,9 +143,12 @@ const DIVERGENT = `
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
+        queryHandler GetOrder(orderId: Order id): Order { let o = Orders.get(orderId)  return o }
       }
     }
-    api SalesApi from Sales
+    api SalesApi {
+      route GET "/orders/{orderId}" -> Ordering.GetOrder
+    }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

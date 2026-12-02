@@ -146,13 +146,20 @@ describe("each backend mounts the guard ahead of routing", () => {
       'const staticSubpathMethods: Record<string, string[]> = { by_email: ["GET"] }',
     );
     expect(routes).toContain('app.use("/:__seg"');
-    // Before the `/{id}` route it protects — `app.use` runs in registration
-    // order, so a guard emitted after the route never sees the request.
-    const guard = routes.indexOf('app.use("/:__seg"');
-    const byId = routes.indexOf('path: "/{id}"');
-    expect(guard, "the guard is not emitted").toBeGreaterThan(-1);
-    expect(byId, "the /{id} route is not emitted").toBeGreaterThan(-1);
-    expect(guard).toBeLessThan(byId);
+    // Before the `/{id}` route it protects — hono runs handlers in
+    // registration order, so a guard registered after the route never sees
+    // the request.  Under `api A from D` the `/{id}` routes live on the api
+    // router, so the aggregate router (which carries the guard) must be
+    // mounted ahead of it.
+    expect(routes.indexOf('app.use("/:__seg"'), "the guard is not emitted").toBeGreaterThan(-1);
+    const api = fileEndingWith(files, "http/a-routes.ts");
+    expect(api, "the /{id} route is not emitted").toContain('path: "/customers/{id}"');
+    const index = fileEndingWith(files, "http/index.ts");
+    const guardMount = index.indexOf('app.route("/api/customers", customerRoutes(');
+    const byIdMount = index.indexOf('app.route("/api", aRoutes(');
+    expect(guardMount, "the aggregate router is not mounted").toBeGreaterThan(-1);
+    expect(byIdMount, "the api router is not mounted").toBeGreaterThan(-1);
+    expect(guardMount).toBeLessThan(byIdMount);
   });
 
   it("python — ASGI middleware, added first so it is innermost", async () => {

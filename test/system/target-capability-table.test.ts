@@ -396,6 +396,8 @@ system W {
 }
 `,
   // The issue-#3969 shape: a bulk read feeding a mutation under `deny write`.
+  // No `api … from Core`: that would scaffold a command handler per Ledger
+  // write, each also a held-row mutation, and the witness is the workflow.
   "effect:mutate-held-row@command-body": (platform) => `
 system W {
   user { id: guid  tenantId: string }
@@ -420,10 +422,9 @@ system W {
       policy { deny write on Ledger }
     }
   }
-  api MainApi from Core
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platform}, contexts: [Main], dataSources: [st], port: 3000, auth: required }
 }
 `,
   // A shareable state aggregate: its share aggregate, grantee rules and gate.

@@ -4,6 +4,10 @@
 // fixture's (its golden runs on all five backends); this pins the wiring no
 // booted tier observes yet — the exported function a later caller (the
 // command bus, a workflow `send`) reaches, and the route calling it.
+//
+// The operation is `setCarrier`, not `ship`: `api SalesApi from Sales` runs
+// `scaffoldHandlers`, which names an operation's handler `<Op><Agg>`, and a
+// `ship` operation would claim the authored `ShipOrder` command's name.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
@@ -14,13 +18,13 @@ const SOURCE = `system SendRoutes {
       aggregate Order with crudish {
         code: string
         carrier: string = ""
-        operation ship(c: string) { carrier := c }
+        operation setCarrier(c: string) { carrier := c }
       }
       repository Orders for Order { }
       command ShipOrder { id: Order id  carrier: string }
       commandHandler ShipOrderHandler(cmd: ShipOrder) {
         let o = Orders.get(cmd.id)
-        o.ship(cmd.carrier)
+        o.setCarrier(cmd.carrier)
       }
       query GetOrderCarrier { id: Order id  prefix: string }
       queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string {
@@ -61,8 +65,12 @@ describe("node dispatch<Record> (wiring)", () => {
     expect(src, "the routes module defines no dispatch function").not.toMatch(
       /^export async function dispatch/m,
     );
-    expect(src).toContain(
-      'import { dispatchGetOrderCarrier, dispatchShipOrder } from "./ordering-dispatch";',
+    // One import from the dispatch module names both authored records' functions
+    // (beside the scaffolded handlers' own).
+    const imp = src.match(/^import \{ ([^}]*) \} from "\.\/ordering-dispatch";$/m);
+    expect(imp, "the routes import the context's dispatch module").not.toBeNull();
+    expect(imp![1].split(", ")).toEqual(
+      expect.arrayContaining(["dispatchGetOrderCarrier", "dispatchShipOrder"]),
     );
 
     // The handler loads a versioned row by the path id, so the route hands the

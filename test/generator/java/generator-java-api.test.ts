@@ -68,20 +68,27 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — controller routes (S5)", () => {
   it("emits the canonical route set on /<plural_snake>", async () => {
-    const ctrl = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
+    // The paged list stays on the aggregate controller; the served api's
+    // route controller mounts the rest at absolute paths.
+    const f = await files();
+    const ctrl = f.get(`${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain('@RequestMapping("/api/orders")');
-    expect(ctrl).toContain("    @PostMapping");
-    expect(ctrl).toContain('    @GetMapping("/{id}")');
-    expect(ctrl).toContain("    @GetMapping");
-    expect(ctrl).toContain('    @PostMapping("/{id}/confirm")');
-    expect(ctrl).toContain('    @PostMapping("/{id}/add_item")');
+    expect(ctrl).toContain("    @GetMapping\n");
+    const routes = f.get(`${ROOT}/api/OrdersApiRoutesController.java`)!;
+    expect(routes).toContain('    @PostMapping("/api/orders")');
+    expect(routes).toContain('    @GetMapping("/api/orders/{id}")');
+    expect(routes).toContain('    @PostMapping("/api/orders/{id}/confirm")');
+    expect(routes).toContain('    @PostMapping("/api/orders/{id}/add_item")');
   });
 
   it("create returns 201 `{ id }` with a Location header; ops return 204", async () => {
-    const ctrl = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
-    expect(ctrl).toContain('ResponseEntity.created(URI.create("/api/orders/" + id.value()))');
-    expect(ctrl).toContain(".body(new CreateOrderResponse(id.value()));");
-    expect(ctrl).toContain("@ResponseStatus(HttpStatus.NO_CONTENT)");
+    const ctrl = (await files()).get(`${ROOT}/api/OrdersApiRoutesController.java`)!;
+    expect(ctrl).toContain('ResponseEntity.created(URI.create("/api/orders/" + ');
+    expect(ctrl).toContain(".body(new CreateOrderResponse(result.value()));");
+    const confirm = ctrl.slice(ctrl.indexOf('@PostMapping("/api/orders/{id}/confirm")'));
+    expect(confirm.slice(0, confirm.indexOf("\n    }"))).toContain(
+      "return ResponseEntity.noContent().build();",
+    );
   });
 
   // RS-27 — this test used to be named "getById maps a miss to a bare 404" and
@@ -94,13 +101,19 @@ describe("java generator — controller routes (S5)", () => {
   // than deleted so the old contract stays visible as the thing that changed.
   // (docs/conformance-semantics.md § RS-27.)
   it("getById maps a miss to the shared ProblemDetails 404, not a bare one", async () => {
-    const ctrl = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
-    expect(ctrl).toContain("return ResponseEntity.ok(service.getOrderById(new OrderId(id)));");
+    const f = await files();
+    const ctrl = f.get(`${ROOT}/api/OrdersApiRoutesController.java`)!;
+    expect(ctrl).toContain(
+      "var result = ordersDispatch.getOrderByIdQuery(new GetOrderByIdQuery(new OrderId(id)));\n        return ResponseEntity.ok(OrderResponse.from(result));",
+    );
     expect(ctrl).not.toContain("ResponseEntity.notFound().build()");
-    // The service is what raises it, so the read no longer answers `null`.
-    const svc = (await files()).get(`${ROOT}/features/orders/OrderService.java`)!;
-    expect(svc).toContain(
-      '.orElseThrow(() -> new AggregateNotFoundException("Order " + id + " not found"));',
+    // The handler reads through the repository, which is what raises it, so
+    // the read never answers `null`.
+    expect(f.get(`${ROOT}/application/workflows/GetOrderByIdHandler.java`)).toContain(
+      "var o = ordersRepository.getById(id);",
+    );
+    expect(f.get(`${ROOT}/features/orders/OrderRepositoryImpl.java`)).toContain(
+      'new AggregateNotFoundException("Order " + id + " not found"));',
     );
   });
 });
@@ -265,8 +278,8 @@ describe("java generator — wire validators + advice (S5)", () => {
       // Validator runs ALONGSIDE the record's @NotNull, not after it.
       'if (!(code == null || ((int) code.codePoints().count()) >= 1)) errors.rejectValue("code", "field.min-length", new Object[] {"min", 1}, "Code must be at least 1 character");',
     );
-    const ctrl = files_.get(`${ROOT}/features/orders/OrdersController.java`)!;
-    expect(ctrl).toContain("@Valid @RequestBody CreateOrderRequest request");
+    const ctrl = files_.get(`${ROOT}/api/OrdersApiRoutesController.java`)!;
+    expect(ctrl).toContain("@Valid @RequestBody CreateOrderRequest body");
     expect(ctrl).toContain("import jakarta.validation.Valid;");
     expect(ctrl).toContain("@InitBinder");
     expect(ctrl).toContain(
@@ -351,19 +364,21 @@ system Demo {
     expect(advice).toContain('CatalogLog.event("not_found", "warn", "status", 404);');
   });
 
-  it("the controller logs the S2 info narrative (aggregate_created + operation_invoked)", async () => {
+  it("the handlers log the S2 info narrative (aggregate_created + operation_invoked)", async () => {
     // S2 parity (domain-seam-log-parity.md): the create route emits
     // `aggregate_created` after persist; every op route emits `operation_invoked`
     // with aggregate/op/id — matching Hono/.NET so the narrative anchors faults.
-    const ctrl = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
-    expect(ctrl).toContain(
-      'CatalogLog.event("aggregate_created", "info", "aggregate", "Order", "id", id.value());',
+    // The served api's routes dispatch to scaffolded handlers, which log it.
+    const f = await files();
+    const wf = `${ROOT}/application/workflows`;
+    expect(f.get(`${wf}/CreateOrderHandler.java`)).toContain(
+      'CatalogLog.event("aggregate_created", "info", "aggregate", "Order", "id", o.id().value());',
     );
-    expect(ctrl).toContain(
-      'CatalogLog.event("operation_invoked", "info", "aggregate", "Order", "op", "confirm", "id", id);',
+    expect(f.get(`${wf}/ConfirmOrderHandler.java`)).toContain(
+      'CatalogLog.event("operation_invoked", "info", "aggregate", "Order", "op", "confirm", "id", o.id().value());',
     );
-    expect(ctrl).toContain(
-      'CatalogLog.event("operation_invoked", "info", "aggregate", "Order", "op", "addItem", "id", id);',
+    expect(f.get(`${wf}/AddItemOrderHandler.java`)).toContain(
+      'CatalogLog.event("operation_invoked", "info", "aggregate", "Order", "op", "addItem", "id", o.id().value());',
     );
   });
 

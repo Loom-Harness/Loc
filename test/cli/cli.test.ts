@@ -59,14 +59,16 @@ describe("CLI", () => {
     // emitted-path record the next run prunes against — see
     // `src/system/manifest.ts`).  No `LICENSE`: the licence belongs to
     // `ddd new`, the command that OWNS the project shell
-    // (test/system/generation-defaults.test.ts § G9).
-    expect(real.stdout).toMatch(/Wrote 54 file\(s\)/);
+    // (test/system/generation-defaults.test.ts § G9).  The project includes
+    // the `api SalesApi from Sales` route module and the context's
+    // `scaffoldHandlers` dispatch + bus.
+    expect(real.stdout).toMatch(/Wrote 57 file\(s\)/);
 
     // A dry run over the up-to-date tree must classify everything as
     // unchanged — 0 would-writes, matching what a real re-run does.
     const dry = runCli(["generate", "system", example, "-o", tmp, "--dry-run"]);
     expect(dry.status).toBe(0);
-    expect(dry.stdout).toMatch(/Would write 0 file\(s\) in [^,]+, unchanged: 54/);
+    expect(dry.stdout).toMatch(/Would write 0 file\(s\) in [^,]+, unchanged: 57/);
     fs.rmSync(tmp, { recursive: true });
   });
 
@@ -130,7 +132,7 @@ describe("CLI", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-inc-"));
     const first = runCli(["generate", "system", example, "-o", tmp]);
     expect(first.status).toBe(0);
-    expect(first.stdout).toMatch(/Wrote 54 file\(s\)/);
+    expect(first.stdout).toMatch(/Wrote 57 file\(s\)/);
     // Capture mtimes after the first run so we can verify the second
     // run doesn't re-touch anything.
     const sample = path.join(tmp, proj, "domain", "order.ts");
@@ -138,7 +140,7 @@ describe("CLI", () => {
 
     const second = runCli(["generate", "system", example, "-o", tmp]);
     expect(second.status).toBe(0);
-    expect(second.stdout).toMatch(/Wrote 0 file\(s\) in [^,]+, unchanged: 54$/m);
+    expect(second.stdout).toMatch(/Wrote 0 file\(s\) in [^,]+, unchanged: 57$/m);
     const mtimeAfter = fs.statSync(sample).mtimeMs;
     expect(mtimeAfter).toBe(mtimeBefore);
     fs.rmSync(tmp, { recursive: true });
@@ -165,7 +167,7 @@ describe("CLI", () => {
 
     const result = runCli(["generate", "system", example, "-o", tmp]);
     expect(result.status).toBe(0);
-    expect(result.stdout).toMatch(/Wrote 1 file\(s\) in [^,]+, unchanged: 53$/m);
+    expect(result.stdout).toMatch(/Wrote 1 file\(s\) in [^,]+, unchanged: 56$/m);
     expect(fs.statSync(idsPath).mtimeMs).toBeGreaterThan(idsMtimeBefore);
     expect(fs.statSync(orderPath).mtimeMs).toBe(orderMtimeBefore);
     fs.rmSync(tmp, { recursive: true });

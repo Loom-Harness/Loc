@@ -10,6 +10,9 @@
 // read through an in-system client (a `.ddd` workflow cannot name one), so the
 // emitted client text is the only place the binding shows.  The compile tier
 // over each caller project is what proves the emitted types are well-formed.
+//
+// `Yard` sits in its own subdomain: `api FleetApi from D` routes every context
+// of `D`, and `fleetSvc`, which serves it, hosts only `Fleet`.
 
 import { describe, expect, it } from "vitest";
 import { snake, upperFirst } from "../../src/util/naming.js";
@@ -31,6 +34,8 @@ system Poly {
       repository Drivers for Driver { }
       repository Dispatchers for Dispatcher { }
     }
+  }
+  subdomain Y {
     context Yard {
       aggregate Slot with crudish { label: string }
       repository Slots for Slot { }

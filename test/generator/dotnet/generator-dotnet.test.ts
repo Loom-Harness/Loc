@@ -751,29 +751,27 @@ describe(".NET generator", () => {
       );
     });
 
-    it("controller wires ILogger + emits operation_invoked / aggregate_created from the catalog", async () => {
-      // Phase 8 .NET — every per-aggregate controller gets an
-      // `ILogger<TController> _log` field (matching the
-      // DomainExceptionFilter idiom), Create logs `aggregate_created`
-      // after Mediator.Send returns, and each public op handler logs
-      // `operation_invoked` before dispatching its command.  Same event
+    it("command handlers wire ILogger + emit operation_invoked / aggregate_created from the catalog", async () => {
+      // Phase 8 .NET — a served api's create / operation routes dispatch to
+      // scaffolded command handlers, and each one carries an
+      // `ILogger<THandler> _log` (matching the DomainExceptionFilter idiom):
+      // the create handler logs `aggregate_created` once the aggregate is
+      // saved, an operation handler logs `operation_invoked`.  Same event
       // identity the Hono backend emits; structured fields use Pascal
       // placeholders so Serilog / ASP.NET sinks pick them up.
       const files = await salesFiles();
-      const controller = files.get("Api/OrdersController.cs")!;
-      expect(controller).toMatch(/using Microsoft\.Extensions\.Logging;/);
-      expect(controller).toMatch(/private readonly ILogger<OrdersController> _log;/);
-      expect(controller).toMatch(
-        /public OrdersController\(IMediator mediator, ILogger<OrdersController> log\) \{ _mediator = mediator; _log = log; \}/,
+      const create = files.get("Application/Orders/Commands/CreateOrderHandler.cs")!;
+      expect(create).toMatch(/using Microsoft\.Extensions\.Logging;/);
+      expect(create).toMatch(/private readonly ILogger<CreateOrderHandler> _log;/);
+      expect(create).toMatch(
+        /_log\.LogInformation\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "aggregate_created", "Order", o\.Id\.Value\);/,
       );
-      expect(controller).toMatch(
-        /_log\.LogInformation\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "aggregate_created", "Order", id\.Value\);/,
-      );
-      // sales.ddd's Order has multiple public ops; any op-handler line
-      // satisfies — the assertion captures the catalog shape, not the
-      // specific op name.
-      expect(controller).toMatch(
-        /_log\.LogInformation\("\{Event\} aggregate=\{Aggregate\} op=\{Op\} id=\{Id\}", "operation_invoked", "Order", "[a-zA-Z]+", id\);/,
+      // sales.ddd's Order has `confirm()` among its public ops.
+      const op = files.get("Application/Orders/Commands/ConfirmOrderHandler.cs")!;
+      expect(op).toMatch(/using Microsoft\.Extensions\.Logging;/);
+      expect(op).toMatch(/private readonly ILogger<ConfirmOrderHandler> _log;/);
+      expect(op).toMatch(
+        /_log\.LogInformation\("\{Event\} aggregate=\{Aggregate\} op=\{Op\} id=\{Id\}", "operation_invoked", "Order", "confirm", o\.Id\.Value\);/,
       );
     });
 

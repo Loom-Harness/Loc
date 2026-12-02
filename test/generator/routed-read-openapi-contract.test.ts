@@ -44,11 +44,16 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
 
   it("python: the decorator declares the 200 model and 404 — a read has no body, so no 400", async () => {
     const routes = await fileEndingWith("python", "app/http/a_routes.py");
-    expect(routes).toContain('operation_id="getOrderByCode"');
-    expect(routes).toContain('200: {"model": OrderResponse, "description": "OK"}');
-    expect(routes).not.toContain('400: {"model": ProblemDetails');
-    expect(routes).toContain('404: {"model": ProblemDetails');
-    expect(routes).toContain("from app.http.order_routes import OrderResponse");
+    // The router also carries the `from Sales` CRUD routes (whose bodies do
+    // declare 400), so read the routed read's own decorator.
+    const decorator = routes.split("\n").find((l) => l.includes('operation_id="getOrderByCode"'));
+    expect(decorator, "the getOrderByCode decorator").toBeDefined();
+    expect(decorator).toContain('200: {"model": OrderResponse, "description": "OK"}');
+    expect(decorator).not.toContain('400: {"model": ProblemDetails');
+    expect(decorator).toContain('404: {"model": ProblemDetails');
+    // The response model is imported from the aggregate's routes module (one
+    // import statement, which the CRUD routes' request models share).
+    expect(routes).toMatch(/^from app\.http\.order_routes import \([^)]*\bOrderResponse,/m);
   });
 
   it("java: the contract customizer pins the 200 body and the error set", async () => {

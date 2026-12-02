@@ -748,9 +748,10 @@ const FEATURES: readonly Feature[] = [
     name: "`when` canCommand gate (409 Disallowed + `GET /{id}/can_<op>`)",
     ddd: whenGateDdd,
     // An unenforced state gate is a correctness hole, so the marker is the probe
-    // route each backend must expose beside the guarded operation.
+    // route each backend must expose beside the guarded operation (node serves
+    // it on the route `api A from Sales` scaffolds).
     marker: {
-      node: 'path: "/{id}/can_cancel",',
+      node: 'path: "/orders/{id}/can_cancel",',
       dotnet: "public sealed record CanCancelQuery(OrderId Id) : IQuery<CanResponse>;",
       java: "public boolean canCancel(OrderId id) {",
       python: "async def can_cancel_order(",
@@ -761,10 +762,11 @@ const FEATURES: readonly Feature[] = [
     name: "union operation return (`operation f(): T or E` → RFC-7807)",
     ddd: unionReturnDdd,
     // Markers are the ERROR-variant arm of the response mapping — a backend that
-    // emitted only the success arm would 200 on a domain error.
+    // emitted only the success arm would 200 on a domain error.  Node and .NET
+    // map it on the route `api A from D` scaffolds.
     marker: {
-      node: 'if (result.type === "NotFound") {',
-      dotnet: "case D.Domain.Orders.stringOrNotFound_NotFound v:",
+      node: 'if (handlerResult.type === "NotFound") {',
+      dotnet: "case global::D.Application.EntryResults.stringOrNotFound_NotFound __e:",
       java: "case stringOrNotFound_NotFound v -> {",
       python: 'if result["type"] == "NotFound":',
       elixir: 'def reject_order_result(conn, {:error, "NotFound", data})',

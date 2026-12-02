@@ -3,8 +3,9 @@
 // the generator itself writes, on every backend.  Three call sites, all of
 // them asked for by the model:
 //
-//   1. the hoisted `when` gate — the route / handler re-checks it post-load so
-//      the 409 is produced before the aggregate is touched;
+//   1. the hoisted `when` gate — a handler that re-checks it post-load so the
+//      409 is produced before the aggregate is touched (on the backends whose
+//      handler re-checks; node and python gate inside the method itself);
 //   2. the `GET /{id}/can_<op>` companion, which exists for no other purpose
 //      than evaluating that guard from outside for a UI;
 //   3. a `workflow` body reusing a named domain rule across aggregates
@@ -106,9 +107,10 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).toContain("public isOpen(): boolean");
       expect(domain).not.toContain("private isOpen(");
 
-      const routes = await emitted(WHEN_GATE("node"), "http/doc.routes.ts");
-      // The call sites that were TS2341.
-      expect(routes).toContain("aggregate.isOpen()");
+      // The `can_<op>` handler the api route dispatches to — a call site that
+      // was TS2341 — reaches the function from outside the class.
+      const dispatch = await emitted(WHEN_GATE("node"), "http/c-dispatch.ts");
+      expect(dispatch).toContain("o.isOpen()");
     });
 
     it("dotnet: public method, and both handlers reach it", async () => {
@@ -138,9 +140,11 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).toContain("def is_open(self) -> bool:");
       expect(domain).not.toContain("def _is_open(");
 
-      const routes = await emitted(WHEN_GATE("python"), "app/http/doc_routes.py");
-      expect(routes).toContain("found.is_open()");
-      expect(routes).not.toContain("found._is_open()");
+      // The `can_<op>` query handler the route dispatches to reaches it from
+      // outside the class under the same spelling.
+      const handler = await emitted(WHEN_GATE("python"), "app/application/can_close_doc.py");
+      expect(handler).toContain("o.is_open()");
+      expect(handler).not.toContain("o._is_open()");
     });
 
     it("elixir: a struct-guarded context function, called bare", async () => {

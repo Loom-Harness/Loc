@@ -79,6 +79,13 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
   return m.get(key!)!;
 }
 
+/** The `request:` line of the node route whose operationId is `operationId`. */
+function requestLineOf(routes: string, operationId: string): string {
+  const at = routes.indexOf(`operationId: "${operationId}",`);
+  expect(at, `${operationId} not routed`).toBeGreaterThan(-1);
+  return lineWith(routes.slice(at), "request: {");
+}
+
 /** The source line that declares `needle`, so an assertion reads one route. */
 function lineWith(text: string, needle: string): string {
   const line = text.split("\n").find((l) => l.includes(needle));
@@ -100,7 +107,8 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
     expect(problem).toContain(`status === 415 ? ${JSON.stringify(UNSUPPORTED_MEDIA_TYPE_DETAIL)}`);
     expect(fileEndingWith(m, "http/index.ts")).toContain('app.use("*", emptyBodyAsEmptyObject);');
 
-    const routes = fileEndingWith(m, "http/order.routes.ts");
+    // `api A from D` — the CRUD/operation routes live in the api router.
+    const routes = fileEndingWith(m, "http/a-routes.ts");
     const bodies = routes.split("\n").filter((l) => l.includes("body: { content:"));
     const rename = bodies.find((l) => l.includes("RenameOrderRequest"));
     // `close` takes no parameter: no body schema, and no media-type guard.
@@ -120,10 +128,11 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
     );
     expect(fileEndingWith(m, "app/main.py")).toContain("app.add_middleware(JsonBodyMiddleware)");
 
-    const routes = fileEndingWith(m, "app/http/order_routes.py");
+    const routes = fileEndingWith(m, "app/http/a_routes.py");
     expect(problem).toContain("def _reads_no_body(scope: Scope) -> bool:");
-    expect(lineWith(routes, "async def close_order(")).not.toContain("body");
-    expect(lineWith(routes, "async def rename_order(")).toContain("body: RenameOrderRequest");
+    expect(problem).toContain('("POST", re.compile("^/api/orders/[^/]+/close/?$")),');
+    expect(lineWith(routes, "async def close_order_route(")).not.toContain("body");
+    expect(lineWith(routes, "async def rename_order_route(")).toContain("body: RenameOrderRequest");
     expect(routes).toMatch(/^from fastapi import APIRouter, Depends/m);
     expect(fileEndingWith(m, "app/http/workflows_routes.py")).toContain(
       "body: Annotated[HousekeepingRequest, Body(default_factory=HousekeepingRequest)]",
@@ -151,12 +160,12 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
     expect(fileEndingWith(m, "config/EmptyJsonBodyFilter.java")).toContain(
       "public class EmptyJsonBodyFilter extends OncePerRequestFilter",
     );
-    const controller = fileEndingWith(m, "OrdersController.java");
+    const controller = fileEndingWith(m, "api/ARoutesController.java");
     // Reading the body is what makes malformed JSON 400 and a foreign
     // Content-Type 415 — a route that never binds one accepts anything.
-    expect(lineWith(controller, "public void closeOrder(")).not.toContain("@RequestBody");
-    expect(lineWith(controller, "public void renameOrder(")).toContain(
-      "@Valid @RequestBody RenameOrderRequest request",
+    expect(lineWith(controller, "closeOrder(@PathVariable")).not.toContain("@RequestBody");
+    expect(lineWith(controller, "renameOrder(@PathVariable")).toContain(
+      "@Valid @RequestBody RenameOrderRequest body",
     );
     const workflows = [...m.entries()].find(([k]) => k.endsWith("WorkflowsController.java"))![1];
     expect(lineWith(workflows, "public void housekeeping(")).toContain(
@@ -206,12 +215,10 @@ describe("RS-39 — an absent required field: one 422 everywhere; a create with 
     expect(problem).toContain(
       `return \`\${String(path[path.length - 1])} ${fieldSentenceSuffix("missing")}\`;`,
     );
-    expect(
-      lineWith(fileEndingWith(m, "http/ticket.routes.ts"), "CreateTicketRequest } }"),
-    ).toContain("required: false");
-    expect(
-      lineWith(fileEndingWith(m, "http/order.routes.ts"), "CreateOrderRequest } }"),
-    ).not.toContain("required: false");
+    const routes = fileEndingWith(m, "http/a-routes.ts");
+    expect(requestLineOf(routes, "createTicket")).toContain("required: false");
+    expect(requestLineOf(routes, "createOrder")).toContain("CreateOrderRequest } }");
+    expect(requestLineOf(routes, "createOrder")).not.toContain("required: false");
   });
 
   it("python: pydantic's `missing` reads '<field> is required'; Ticket's create takes a defaulted body", async () => {
@@ -220,7 +227,7 @@ describe("RS-39 — an absent required field: one 422 everywhere; a create with 
       "f\"{e['loc'][-1]} {MISSING_FIELD_SUFFIX}\"",
     );
     expect(
-      lineWith(fileEndingWith(m, "app/http/ticket_routes.py"), "async def create_ticket("),
+      lineWith(fileEndingWith(m, "app/http/a_routes.py"), "async def create_ticket_route("),
     ).toContain("Body(default_factory=CreateTicketRequest)");
   });
 
@@ -236,7 +243,7 @@ describe("RS-39 — an absent required field: one 422 everywhere; a create with 
     expect(fileEndingWith(m, "ApiExceptionAdvice.java")).toContain(
       'var message = missing ? lastKey(pointer) + " is required" : err.getDefaultMessage();',
     );
-    expect(lineWith(fileEndingWith(m, "TicketsController.java"), "createTicket(")).toContain(
+    expect(lineWith(fileEndingWith(m, "api/ARoutesController.java"), "createTicket(")).toContain(
       "@RequestBody(required = false) CreateTicketRequest request",
     );
   });

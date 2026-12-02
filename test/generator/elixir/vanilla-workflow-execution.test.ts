@@ -157,8 +157,9 @@ describe("vanilla — Slice 5c workflow execution", () => {
   it("the CRUD + view + workflow-instance routes from earlier slices still fire", async () => {
     const files = await generateSystemFiles(SOURCE);
     const router = files.get([...files.keys()].find((k) => k.endsWith("/router.ex"))!)!;
-    // Slice 1+2: aggregate CRUD
+    // Slice 1+2: aggregate CRUD — the list on the aggregate's controller, the
+    // create on the api's explicit route to the scaffolded CreateTask handler.
     expect(router).toContain('get "/tasks", TaskController, :index');
-    expect(router).toContain('post "/tasks", TaskController, :create');
+    expect(router).toContain('post "/tasks", TrackerApiRoutesController, :create_task');
   });
 });
