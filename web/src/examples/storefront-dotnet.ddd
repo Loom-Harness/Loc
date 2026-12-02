@@ -162,6 +162,7 @@ system StorefrontDotnet {
 
   // Single fullstack .NET deployable — backend on /api/*, SPA
   // (shadcn pack for variety) served from wwwroot/ at /.
+  api StorefrontApi from Storefront
   deployable app {
     platform: dotnet
     contexts: [Storefront]
@@ -169,5 +170,6 @@ system StorefrontDotnet {
     ui: WebApp
     port: 8080
     design: shadcn
+    serves: StorefrontApi
   }
 }

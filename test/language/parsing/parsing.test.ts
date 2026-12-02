@@ -166,10 +166,14 @@ describe("parsing & validation of examples", () => {
   it("parses sales.ddd without errors", async () => {
     const { model, errors } = await parseExample("examples/sales.ddd");
     expect(errors).toEqual([]);
-    const contexts = model.members.filter(
-      (m): m is import("../../../src/language/generated/ast.js").BoundedContext =>
-        m.$type === "BoundedContext",
-    );
+    // The example's context sits in a subdomain of its own, which the api it
+    // serves is derived from.
+    const contexts = model.members
+      .filter(
+        (m): m is import("../../../src/language/generated/ast.js").Subdomain =>
+          m.$type === "Subdomain",
+      )
+      .flatMap((sd) => sd.contexts);
     expect(contexts).toHaveLength(1);
     const sales = contexts[0]!;
     expect(sales.name).toBe("Sales");

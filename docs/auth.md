@@ -1411,7 +1411,8 @@ ahead of the first repository call.  Because the gate is
 `currentUser`-only it never depends on a handler parameter, so it is hoisted
 unconditionally; a leading `requires` that already spells the same predicate is
 not repeated, and `scaffoldGet` relies on this instead of splicing the gate
-itself.  An `extern` handler is bodyless and keeps its own impl.  An
+itself.  An `extern` handler's body holds only its own gates and reads
+nothing, so no read gate is prepended to it.  An
 exposure-level gate — a
 `scaffoldPaged(requires:)`, a route / handler `requires` — still ANDs on top.
 

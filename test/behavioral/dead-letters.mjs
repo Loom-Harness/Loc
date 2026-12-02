@@ -11,6 +11,8 @@
 //                                                        → the relay's policy
 //   read        the parked row lists and reads by id as a DeadLetter, with its
 //               event, destination, attempts and error  → the built-in reader
+//   masks       the payload's masked event field is null unless the caller
+//               passes its predicate                     → eventPayloadMasks
 //   handler     a queryHandler reads it through `DeadLetters.all()`
 //                                                        → the ambient repository
 //   read gate   a caller without `opsRead` gets 403      → `read DeadLetter requires`
@@ -117,6 +119,11 @@ export async function run() {
         letter.payload?.order === order && !("__origin" in letter.payload) && typeof letter.deadAt === "string", list);
     const byId = await send(reader, "GET", "/api/dead_letters/" + letter?.id);
     check("read: the dead letter reads by id", byId.status === 200 && byId.body.id === letter?.id, byId);
+
+    // masks
+    const asOperator = await send(operator, "GET", "/api/dead_letters/" + letter?.id);
+    check("masks: an event field's mask unless redacts the payload for a caller it does not admit",
+      letter?.payload?.note === null && asOperator.body?.payload?.note === "confidential", { reader: letter?.payload, operator: asOperator.body?.payload });
 
     // handler
     const stuck = await send(reader, "GET", "/api/ops/stuck");

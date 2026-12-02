@@ -80,9 +80,10 @@ export const messages = {
   // src/language/validators/handlers.ts
   // ----------------------------------------------------------------------
   "loom.extern-handler-has-body": (p: { kind: unknown; name: unknown }) =>
-    `extern ${p.kind} '${p.name}' must be bodyless — its implementation is a ` +
-    `scaffold-once, user-owned file the generated dispatch calls, not a DSL body. ` +
-    `End the declaration with ';', or drop 'extern' to make it a normal handler.`,
+    `extern ${p.kind} '${p.name}': its body holds only 'requires' gates — the ` +
+    `implementation is a scaffold-once, user-owned file the generated wrapper calls ` +
+    `after the gates pass. Move this statement into that file, or drop 'extern' to ` +
+    `write the handler in Loom.`,
   "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
     `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
   "loom.handler-missing-body": (p: { kind: unknown; name: unknown }) =>
@@ -201,7 +202,7 @@ export const messages = {
     `aggregate '${p.name}' operation '${p.opName}': 'extern' isn't valid on a private operation. ` +
     `Private operations are callable only from inside the aggregate, so there's nowhere for an external handler to plug in. Make the operation public, or drop 'extern'.`,
   "loom.extern-body-not-precondition": (p: { name: unknown; opName: unknown; kind: unknown }) =>
-    `aggregate '${p.name}' operation '${p.opName}': 'extern' bodies may only contain 'precondition' statements (found '${p.kind}'). ` +
+    `aggregate '${p.name}' operation '${p.opName}': 'extern' bodies may only contain 'requires' and 'precondition' statements (found '${p.kind}'). ` +
     `The user-supplied handler owns mutation, emit, and any other logic — leave the .ddd body to the gates that run before it.`,
   "loom.loop-gate-not-implied": (p: {
     where: unknown;

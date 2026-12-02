@@ -79,7 +79,8 @@ describe("multi-file regression — byte-identical with the single-file baseline
           }
           storage pg { type: postgres }
           resource catalogState { for: Catalog, kind: state, use: pg }
-          deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState] }
+          api MApi from M
+          deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: MApi }
         }
       `,
       "shared/money.ddd": `

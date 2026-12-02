@@ -27,6 +27,7 @@ import {
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
+import { entryResult } from "../../util/entry-result.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -132,6 +133,42 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             },
           ];
     },
+  },
+  "gate:requires@extern": {
+    label: "a `requires` gate on hand-written (`extern`) code",
+    backend: (ctx) => {
+      const gated = (statements: readonly { kind: string }[]) =>
+        statements.some((s) => s.kind === "requires");
+      const uses: ConstructUse[] = [];
+      for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
+        if (!h.extern || !gated(h.statements)) continue;
+        uses.push({
+          what: `extern handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        });
+      }
+      for (const a of ctx.aggregates) {
+        for (const op of a.operations) {
+          if (!op.extern || !gated(op.statements)) continue;
+          uses.push({
+            what: `extern operation '${a.name}.${op.name}'`,
+            source: `${ctx.name}/${a.name}.${op.name}`,
+            origin: op.origin,
+          });
+        }
+      }
+      return uses;
+    },
+  },
+  "result:declaredError@externHandler": {
+    label: "a declared error (`T or E`) on a hand-written (`extern`) handler",
+    backend: (ctx) =>
+      [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => h.extern && entryResult(h) !== undefined)
+        .map((h) => ({
+          what: `extern handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
   },
 };
 

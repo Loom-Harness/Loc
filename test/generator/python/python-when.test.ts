@@ -44,7 +44,7 @@ describe("python when gate + can-query", () => {
     expect(routes).toContain("class CanResponse(BaseModel):");
     expect(routes).toContain("    allowed: bool");
     expect(routes).toContain(
-      '@router.get("/{id}/can_submit", response_model=CanResponse, operation_id="can_submitOrder"',
+      '@router.get("/{id}/can_submit", response_model=CanResponse, operation_id="canSubmitOrder"',
     );
     expect(routes).toContain("async def can_submit_order(");
     expect(routes).toContain('return {"allowed": found.status == "Draft"}');

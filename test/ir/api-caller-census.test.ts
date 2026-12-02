@@ -236,9 +236,13 @@ const routedOpId = (method: string, path: string): string =>
 /** The verb dispatch `renderApiCall` performs: `create` / `getById` are fixed
  *  names; anything else is an operation OR a repository find, and both render
  *  their operationId from the same token pair. */
-const aggregateVerbCandidates = (agg: string, method: string): string[] =>
+const aggregateVerbCandidates = (
+  agg: string,
+  method: string,
+  createIds: ReadonlyMap<string, string>,
+): string[] =>
   method === "create"
-    ? [camelId(opCreate(agg))]
+    ? [createIds.get(agg) ?? camelId(opCreate(agg))]
     : method === "getById"
       ? [camelId(opGetById(agg))]
       : [camelId(opOperation(agg, method)), camelId(opFind(agg, method))];
@@ -246,8 +250,12 @@ const aggregateVerbCandidates = (agg: string, method: string): string[] =>
 /** Does this verb resolve to a derived operation on `agg`?  The routed-handler
  *  fallback below consults it so an aggregate verb always wins — exactly the
  *  precedence `renderApiCall` and `checkApiVerb` apply. */
-const verbOf = (agg: string, method: string, ids: ReadonlySet<string>): boolean =>
-  aggregateVerbCandidates(agg, method).some((c) => ids.has(c));
+const verbOf = (
+  agg: string,
+  method: string,
+  ids: ReadonlySet<string>,
+  createIds: ReadonlyMap<string, string>,
+): boolean => aggregateVerbCandidates(agg, method, createIds).some((c) => ids.has(c));
 
 function censusOf(model: LoomModel): Census {
   const derived: DerivedOp[] = [];
@@ -255,6 +263,9 @@ function censusOf(model: LoomModel): Census {
   // aggregate verb (`api.orders.getById(id)`) whose slot a route claims is
   // answered by that route, so the call is credited to the route.
   const claimedBy = new Map<string, string>();
+  // The operationId each aggregate's REST create answers to: an event-sourced
+  // aggregate's named factory (`openAccount`) names it, `api.<aggs>.create` calls it.
+  const createIds = new Map<string, string>();
   const aggregates: string[] = [];
   for (const sys of model.systems) {
     // Only contexts a BACKEND deployable serves are exposed over HTTP; a
@@ -278,6 +289,7 @@ function censusOf(model: LoomModel): Census {
         const builtins = new Set(ctx.aggregates.filter((a) => a.builtin).map((a) => a.name));
         for (const op of contextOperations(ctx)) {
           if (builtins.has(op.aggregate)) continue;
+          if (op.kind === "create") createIds.set(op.aggregate, op.id);
           // A slot an explicit route claims is served by that route, which the
           // routed-handler pass below lists.
           if (op.claimedByExplicitRoute) {
@@ -352,7 +364,7 @@ function censusOf(model: LoomModel): Census {
         // through the SAME helper the renderer and the two IR-validate checks
         // use, and in the same PRECEDENCE order (aggregate verbs first), so a
         // call this credits is a call the emitter emits.
-        if (!agg || !verbOf(agg, call.method, ids)) {
+        if (!agg || !verbOf(agg, call.method, ids, createIds)) {
           const routed = resolveRoutedHandler(
             call.aggregateSlug,
             call.method,
@@ -368,7 +380,7 @@ function censusOf(model: LoomModel): Census {
           unattributed.add(`api.${call.aggregateSlug}.${call.method} (no such aggregate)`);
           continue;
         }
-        const candidates = aggregateVerbCandidates(agg, call.method);
+        const candidates = aggregateVerbCandidates(agg, call.method, createIds);
         const hits = candidates.filter((c) => ids.has(c));
         const claimedHits = candidates.flatMap((c) => {
           const route = claimedBy.get(c);

@@ -104,12 +104,14 @@ system BrokerChannels {
   channelSource listingsBus { for: Listings, use: queues }
   channelSource historyBus { for: History, use: log }
 
+  api CatalogApi from Catalog
   deployable admin {
     platform: node
     contexts: [Catalog]
     dataSources: [adminState]
     channels: [announcementsBus, listingsBus, historyBus]
     port: 3000
+    serves: CatalogApi
   }
 
   deployable storefront {
@@ -118,5 +120,6 @@ system BrokerChannels {
     dataSources: [shopState]
     channels: [announcementsBus, listingsBus, historyBus]
     port: 3002
+    serves: CatalogApi
   }
 }
