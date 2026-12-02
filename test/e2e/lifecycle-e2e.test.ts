@@ -659,10 +659,12 @@ system Gate {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
+  api GateApi from M
   deployable d {
     platform: ${platform}
     contexts: [C]
     dataSources: [st]
+    serves: GateApi
     port: ${PORT}
     auth: required
   }
