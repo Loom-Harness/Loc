@@ -1,0 +1,87 @@
+{
+  "title": "a merge-patch update through a scaffolded handler judges its gates as the derived route does: the parameter gate reads the merged value, a mask write gate runs only for a key the body carries",
+  "doc": "auth",
+  "backends": [
+    "node",
+    "vanilla"
+  ],
+  "note": "the twin of `auth-simple`'s `Budget` / `Vault` cells spelled with `scaffoldHandlers` + `scaffoldApi(of:)`",
+  "authzLadder": {
+    "//": "The mask write gate's refusal: a body that carries the masked key is refused for every harness principal (neither is an auditor).  The admitted arm — the same patch without the key — is the fixture's `test e2e`.",
+    "seed": {
+      "path": "/api/vaults",
+      "body": {
+        "label": "authz ladder probe",
+        "secret": "s"
+      }
+    },
+    "gated": [
+      {
+        "label": "mask write gate — a merge patch carrying the masked key is refused",
+        "method": "POST",
+        "path": "/api/vaults/{id}/update",
+        "body": {
+          "secret": "rewritten"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 403
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "authzGate": {
+    "//": "`requires amount < 100` on a merge-patch update reads the merged value (the stored one when the body omits `amount`), not the caller; the fixture's `test e2e` drives its 403 and its 204.  `Vault.secret` is masked from every harness principal: its reads redact inside a 200.",
+    "operation POST /api/budgets/{id}/update": "rowDataGate",
+    "find GET /api/vaults": "maskIsNotAStatus",
+    "getById GET /api/vaults/{id}": "maskIsNotAStatus"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries, so the patch that leaves `secret` out answers 403.",
+        "issue": "#6976",
+        "expect": "fail",
+        "tests": {
+          "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
+        },
+        "reason": "frozen target: a scaffolded merge-patch handler conditions its mask write gate on the key's presence on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries, so the patch that leaves `secret` out answers 403.",
+        "issue": "#6976",
+        "expect": "fail",
+        "tests": {
+          "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
+        },
+        "reason": "frozen target: a scaffolded merge-patch handler conditions its mask write gate on the key's presence on node only"
+      },
+      "java": {
+        "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries (403), and judges the parameter gate on the request field rather than the merged value, so a patch that omits `amount` answers 500.",
+        "issue": "#6976",
+        "expect": "fail",
+        "tests": {
+          "a scaffolded merge-patch update's parameter gate reads the merged value": "500",
+          "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
+        },
+        "reason": "frozen target: a scaffolded merge-patch handler judges its gates as the derived route does on node only"
+      },
+      "python": {
+        "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries, so the patch that leaves `secret` out answers 403.",
+        "issue": "#6976",
+        "expect": "fail",
+        "tests": {
+          "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
+        },
+        "reason": "frozen target: a scaffolded merge-patch handler conditions its mask write gate on the key's presence on node only"
+      }
+    }
+  }
+}
