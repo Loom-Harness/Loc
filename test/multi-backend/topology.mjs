@@ -65,7 +65,7 @@ export function variantFor(source, key) {
   const m = member(key);
   const deployable = platformDeployable(source);
   const head = new RegExp(`(\\bdeployable\\s+${deployable}\\s*\\{[^{}]*?\\bplatform:\\s*)__PLATFORM__\\b`);
-  return { source: source.replace(head, `$1${m.clause}`), deployable };
+  return { source: source.replace(head, `$1${m.clause === "elixir" ? "elixir design: coreComponents" : m.clause}`), deployable };
 }
 
 /** The members a run boots: `LOOM_MB_MEMBERS`'s list (in golden order, so the

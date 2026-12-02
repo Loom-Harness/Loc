@@ -48,6 +48,7 @@ system Catalog {
 
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Items]
     dataSources: [itemState]
     serves: CatalogApi

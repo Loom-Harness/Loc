@@ -62,6 +62,7 @@ system Ledgerfront {
 
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Invoicing]
     dataSources: [invoiceState]
     serves: BillingApi

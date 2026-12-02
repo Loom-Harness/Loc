@@ -47,6 +47,7 @@ system Club {
 
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Membership]
     dataSources: [st]
     serves: ClubApi

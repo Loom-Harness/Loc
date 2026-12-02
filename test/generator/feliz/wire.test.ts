@@ -50,7 +50,7 @@ system Shop {
   }
 
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
 }
 `;
 
@@ -105,7 +105,7 @@ describe("feliz wire layer", () => {
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     `);
     const app = [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
@@ -147,7 +147,7 @@ describe("feliz wire layer", () => {
           }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     `);
     const app = [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
@@ -227,7 +227,7 @@ describe("feliz wire layer", () => {
           }
         }
         deployable api { platform: node contexts: [C] port: 3000 }
-        deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
       }
     `);
     const app = [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];

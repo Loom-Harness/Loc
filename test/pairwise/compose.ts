@@ -55,6 +55,7 @@
 // ---------------------------------------------------------------------------
 
 import { upperFirst } from "../../src/util/naming.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import type {
   Authz,
   Capability,
@@ -293,7 +294,7 @@ export function composeSource(c: SourceCase): string {
   if (tenancy) L.push("  resource registryState { for: Registry, kind: state, use: primary }");
   L.push(
     "  deployable d {",
-    `    platform: ${PLATFORM_TOKEN}`,
+    `    platform: ${platformSource(PLATFORM_TOKEN)}`,
     `    contexts: [Main${tenancy ? ", Registry" : ""}]`,
     `    dataSources: [mainState${baseState ? ", mainBase" : ""}${tenancy ? ", registryState" : ""}]`,
     "    serves: MainApi",
@@ -314,5 +315,8 @@ export function composeSource(c: SourceCase): string {
 /** Compose one case's source specialised for a backend, with the persistence
  *  override applied — the pairwise twin of `corpusSourceFor`. */
 export function composeSourceFor(c: PairwiseCase, platform: string): string {
-  return composeSource(c).replaceAll(PLATFORM_TOKEN, platformClause(platform, c.persistence));
+  return composeSource(c).replaceAll(
+    PLATFORM_TOKEN,
+    platformSource(platformClause(platform, c.persistence)),
+  );
 }

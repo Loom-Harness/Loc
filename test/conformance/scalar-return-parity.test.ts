@@ -17,6 +17,7 @@
 import { describe, expect, it } from "vitest";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A single aggregate with one scalar-return op (`describe(): string`) and one
  *  void op (`touch()`) for the 204 contrast, hosted on `<platform>`. */
@@ -32,7 +33,7 @@ system Shop {
   api OApi from Sales
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: ${platform} contexts: [Shop] dataSources: [st] serves: OApi port: 4000 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: OApi port: 4000 }
 }`;
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {

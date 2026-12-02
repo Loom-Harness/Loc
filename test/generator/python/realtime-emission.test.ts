@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Realtime SSE wire — Python / FastAPI (channels.md Part I).  A `delivery:
@@ -46,7 +47,7 @@ ${channel}
   storage primary { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable backend {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi

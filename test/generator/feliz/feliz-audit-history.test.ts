@@ -54,7 +54,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 `;
 
@@ -78,7 +78,7 @@ const scaffoldSystem = (audited: boolean): string => `
     deployable api {
       platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000
     }
-    deployable web { platform: feliz, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: feliz design: corporate, targets: api, ui: Web, port: 3001 }
   }
 `;
 

@@ -66,11 +66,11 @@ system Gw {
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi from Catalog
   deployable admin { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
-  deployable back { platform: web targets: admin ui: Back port: 3001 }
-  deployable shop { platform: web targets: admin ui: Shop port: 3002 }
-  deployable kiosk { platform: web targets: admin ui: Kiosk port: 3003 }
-  deployable ops { platform: web targets: admin ui: Ops port: 3004 }
-  deployable fz { platform: feliz targets: admin ui: Fz port: 3005 }
+  deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
+  deployable shop { platform: web design: vuetify targets: admin ui: Shop port: 3002 }
+  deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk port: 3003 }
+  deployable ops { platform: web design: angularMaterial targets: admin ui: Ops port: 3004 }
+  deployable fz { platform: feliz design: corporate targets: admin ui: Fz port: 3005 }
   deployable mob { platform: flutter targets: admin ui: Mob port: 3006 }
   deployable site {
     platform: gateway

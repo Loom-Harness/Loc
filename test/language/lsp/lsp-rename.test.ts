@@ -361,6 +361,7 @@ describe("RenameProvider — system-scoped declarations", () => {
   }
   deployable web {
     platform: web
+    design: mantine
     targets: backend
     ui: WebUi
     port: 3000

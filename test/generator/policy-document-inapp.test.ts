@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // `Thing` is tenant-owned + document-shaped under the `local` floor; `Note` is
 // document-shaped and read-DENIED.  `Org` is the tenant registry.
@@ -67,7 +68,7 @@ const system = (platform: string) => `
     resource cState { for: C, kind: state, use: primarySql }
     resource rState { for: R, kind: state, use: primarySql }
     deployable api {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [C, R]
       dataSources: [cState, rState]
       serves: DocApi

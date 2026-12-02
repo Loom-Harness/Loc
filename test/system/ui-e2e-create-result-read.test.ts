@@ -64,6 +64,7 @@ system Shop {
   }
   deployable web {
     platform: web
+    design: mantine
     targets: api
     ui: WebApp { Sales: api }
     port: 3000

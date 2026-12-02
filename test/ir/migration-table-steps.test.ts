@@ -9,6 +9,7 @@ import { memorySnapshotStore } from "../../src/system/snapshot.js";
 import { generateEvolvedSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The generalized migration table step: `Old -> New` renames the tables of an
@@ -368,7 +369,8 @@ describe("table step — event-sourced aggregate move", () => {
 describe("table step — a move to a new context through the migration chain", () => {
   for (const platform of ["node", "elixir"] as const) {
     it(`${platform}: the source context records the hand-off, the target the move`, async () => {
-      const src = (s: string) => s.replace("platform: node", `platform: ${platform}`);
+      const src = (s: string) =>
+        s.replace("platform: node", `platform: ${platformSource(platform)}`);
       const files = await generateEvolvedSystemFiles(
         [
           src(SPLIT("Notes")),
@@ -399,7 +401,7 @@ describe("table step — the migration-evolution move fixtures render on every D
     readFileSync(
       new URL(`../e2e/fixtures/migration-evolution/${n}.ddd`, import.meta.url),
       "utf8",
-    ).replaceAll("__PLATFORM__", platform);
+    ).replaceAll("__PLATFORM__", platformSource(platform));
   for (const platform of [
     "node",
     "dotnet",

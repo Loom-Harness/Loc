@@ -20,6 +20,7 @@ import { appendFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { mixDepsGet } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
@@ -39,7 +40,7 @@ system SagaRedelivery {
         }
       }
       repository Products for Product { }
-      event ProductLogged { product: Product id, at: datetime }
+      published event ProductLogged { product: Product id, at: datetime }
       channel History { carries: ProductLogged delivery: queue retention: work }
 ${crossContext ? "" : feedContext("      ")}    }
   }
@@ -55,7 +56,7 @@ ${feedContext("      ")}    }
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
 ${crossContext ? "  resource adminState { for: AdminFeed, kind: state, use: pg }\n" : ""}  deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Catalog${crossContext ? ", AdminFeed" : ""}]
     dataSources: [catalogState${crossContext ? ", adminState" : ""}]
     serves: CatalogApi

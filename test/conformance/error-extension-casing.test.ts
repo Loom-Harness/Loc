@@ -40,6 +40,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
 system E {
@@ -60,7 +61,7 @@ system E {
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [S]
     dataSources: [st]
     serves: A

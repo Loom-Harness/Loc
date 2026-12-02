@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A single aggregate whose operation carries BOTH a `precondition` (the domain
  *  floor) and a `requires` guard (the Forbidden rung). No `unique`, no `when`,
@@ -53,7 +54,7 @@ system Denials {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import { codeLayout, isPublished, sharedPlace } from "../../../src/ir/plan/code-layout.js";
+import { codeLayout, sharedPlace } from "../../../src/ir/plan/code-layout.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
@@ -23,7 +23,7 @@ system S {
   }
   subdomain Sales {
     context Orders {
-      event OrderPlaced { order: Order id }
+      published event OrderPlaced { order: Order id }
       aggregate Order with crudish {
         product: Products.Product id
         region: Region
@@ -88,52 +88,133 @@ describe("codeLayout", () => {
       context: "Orders",
       role: "aggregate",
       published: false,
+      entryPoint: false,
     });
     expect(l.placeOf("value-object", l.homeOf("value-object", "Money")!)).toEqual({
       unit: "kernel",
     });
   });
 
-  it("publishes exactly the aggregate ids and the events", async () => {
+  it("publishes an aggregate's id and the declarations isPublishedDecl admits, nothing else", async () => {
     const l = await layout();
     const orders = l.homeOf("aggregate", "Order")!;
-    expect(l.placeOf("aggregate-id", orders)).toMatchObject({ published: true });
-    expect(l.placeOf("event", orders)).toMatchObject({ published: true });
-    const published = (
-      [
-        "aggregate",
-        "entity-part",
-        "aggregate-id",
-        "event",
-        "enum",
-        "value-object",
-        "criterion",
-        "domain-service",
-        "repository-port",
-        "domain-test",
-        "record",
-        "command-handler",
-        "query-handler",
-        "workflow",
-        "projection",
-        "event-handler",
-        "channel-consumer",
-        "timer",
-        "repository",
-        "table-mapping",
-        "seed",
-        "migration",
-        "routes",
-        "wire-model",
-      ] as const
-    ).filter(isPublished);
-    expect(published).toEqual(["aggregate-id", "event"]);
+    const products = l.homeOf("aggregate", "Product")!;
+    expect(l.placeOf("aggregate-id", orders, "Order")).toMatchObject({ published: true });
+    expect(l.placeOf("event", orders, "OrderPlaced")).toMatchObject({ published: true });
+    expect(l.placeOf("enum", products, "Tier")).toMatchObject({ published: false });
+    expect(l.placeOf("value-object", products, "Dimensions")).toMatchObject({ published: false });
+    expect(l.placeOf("aggregate", orders, "Order")).toMatchObject({ published: false });
+    expect(l.placeOf("repository", orders, "Order")).toMatchObject({ published: false });
   });
 
   it("puts code no context owns in host, platform or kernel", () => {
     expect(sharedPlace("composition")).toEqual({ unit: "host" });
-    expect(sharedPlace("system-api")).toEqual({ unit: "host" });
     expect(sharedPlace("runtime")).toEqual({ unit: "platform" });
     expect(sharedPlace("kernel")).toEqual({ unit: "kernel" });
+  });
+
+  it("lets an api unit import a context's entry points and records, nothing deeper", async () => {
+    const l = await layout();
+    const orders = l.homeOf("aggregate", "Order")!;
+    for (const role of ["command-handler", "query-handler", "workflow", "record"] as const)
+      expect(l.placeOf(role, orders)).toMatchObject({ entryPoint: true });
+    for (const role of ["aggregate", "repository", "table-mapping", "repository-port"] as const)
+      expect(l.placeOf(role, orders)).toMatchObject({ entryPoint: false });
+  });
+});
+
+const GROUPS = `
+system S {
+  subdomain Sales {
+    context Orders {
+      published enum Priority { Low, High }
+      published valueobject Stamp { by: string  tier: Tier }
+      published enum Tier { A, B }
+      enum Internal { X, Y }
+      published event OrderPlaced { order: Order id, customer: Customers.Customer id, priority: Priority, stamp: Stamp }
+      event OrderNoted { order: Order id, customer: Customers.Customer id }
+      aggregate Order with crudish { note: string }
+      repository Orders for Order
+    }
+    context Customers {
+      published event CustomerFlagged { customer: Customer id, lastOrder: Orders.Order id }
+      aggregate Customer with crudish { name: string }
+      repository Customers for Customer
+    }
+    context Billing {
+      published event Billed { invoice: Invoice id, ledger: Ledger.Entry id }
+      aggregate Invoice with crudish { total: int }
+      repository Invoices for Invoice
+    }
+    context Ledger {
+      published event Posted { entry: Entry id, shipment: Shipping.Shipment id }
+      aggregate Entry with crudish { amount: int }
+      repository Entries for Entry
+    }
+    context Shipping {
+      published event Shipped { shipment: Shipment id, invoice: Billing.Invoice id }
+      aggregate Shipment with crudish { ref: string }
+      repository Shipments for Shipment
+    }
+    context Catalog {
+      published event Listed { order: Orders.Order id }
+      aggregate Item with crudish { sku: string }
+      repository Items for Item
+    }
+  }
+  api SalesApi from Sales
+  deployable d {
+    platform: node
+    contexts: [Orders, Customers, Billing, Ledger, Shipping, Catalog]
+    serves: SalesApi
+    port: 3000
+  }
+}
+`;
+
+async function groupsLayout() {
+  const model = enrichLoomModel(lowerModel(await parseValid(GROUPS)));
+  const sys = model.systems[0];
+  return codeLayout({
+    deployable: sys.deployables[0],
+    contexts: sys.subdomains.flatMap((s) => s.contexts),
+    subdomains: sys.subdomains,
+    rootPayloads: model.rootPayloads,
+    apis: sys.apis,
+  });
+}
+
+describe("codeLayout: published parts", () => {
+  it("publishes each aggregate's id and the declarations marked published, nothing else", async () => {
+    const l = await groupsLayout();
+    expect([...l.publishedTypes("Orders")].sort()).toEqual([
+      "Order",
+      "OrderPlaced",
+      "Priority",
+      "Stamp",
+      "Tier",
+    ]);
+  });
+
+  it("groups contexts whose published types name each other; names a group alphabetically", async () => {
+    const l = await groupsLayout();
+    expect(l.publishedGroups).toEqual([
+      // 2-cycle: OrderPlaced names Customer id, CustomerFlagged names Order id.
+      { name: "CustomersOrders", contexts: ["Orders", "Customers"] },
+      // 3-cycle: Billing -> Ledger -> Shipping -> Billing.
+      { name: "BillingLedgerShipping", contexts: ["Billing", "Ledger", "Shipping"] },
+      // Catalog names Orders, nobody names Catalog back: no merge.
+      { name: "Catalog", contexts: ["Catalog"] },
+    ]);
+  });
+
+  it("gives each served api a unit exposing the hosted contexts it dispatches into", async () => {
+    const l = await groupsLayout();
+    expect(l.apis).toEqual([
+      {
+        name: "SalesApi",
+        exposes: ["Orders", "Customers", "Billing", "Ledger", "Shipping", "Catalog"],
+      },
+    ]);
   });
 });

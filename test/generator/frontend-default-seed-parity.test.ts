@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // Angular and Feliz seed constant/enum `= default`s into their forms (create +
 // operation), at parity with React/Svelte, rather than the type-zero.
@@ -16,7 +17,7 @@ system S { subdomain M { context C {
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node, contexts: [C], dataSources: [cState], serves: Api, port: ${port} }
-  deployable web { platform: ${frontend === "feliz" ? "feliz" : "web"}, targets: api, ui: Web { C: api }, port: ${port + 1} } }`;
+  deployable web { platform: ${frontend === "feliz" ? "feliz" : "web"}${designClauseFor(frontend)}, targets: api, ui: Web { C: api }, port: ${port + 1} } }`;
 
 describe("Angular default-seed parity", () => {
   it("seeds constant field + op-param defaults into FormControls", async () => {

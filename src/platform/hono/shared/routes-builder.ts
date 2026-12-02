@@ -186,7 +186,7 @@ import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
-import { errorLadderLines } from "./error-ladder.js";
+import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -600,7 +600,7 @@ export function buildRoutesFile(
   // non-versioned aggregate's route file stays byte-identical.  `NotImplementedError`
   // rides the same rule on `extern` operations: only their scaffold-once stub
   // raises it, and only this file's 501 arm catches it.
-  const hasExternOp = agg.operations.some((o) => o.extern);
+  const hasExternOp = raisesNotImplemented([agg]);
   const errorNames = [
     "DomainError",
     "AggregateNotFoundError",

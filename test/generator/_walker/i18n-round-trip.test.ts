@@ -44,6 +44,7 @@ import { shellChromeAria, shellChromeText } from "../../../src/generator/elixir/
 import { uiCapabilityOfFrameworkOrPlatform } from "../../../src/util/target-capabilities.js";
 import { USER_VISIBLE_SLOTS } from "../../../src/util/user-visible-slots.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 // --- the fixture -------------------------------------------------------------
 
@@ -283,7 +284,7 @@ function frontendSystem(t: FrontendTarget, menu: MenuShape): string {
         } }
     deployable web {
       platform: ${t.platform}
-      ${t.pack ? `design: "${t.pack}"` : ""}
+      ${t.pack ? `design: "${t.pack}"` : designClauseFor(t.platform)}
       targets: api
       ui: WebApp { Shop: api }
       port: 3005
@@ -1046,7 +1047,7 @@ const backendSystem = (platform: string): string => `
     api CatApi from Sales
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
-    deployable api { platform: ${platform} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
+    deployable api { platform: ${platformSource(platform)} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
   }`;
 
 describe("i18n round trip — backend rule-key codes", () => {
@@ -1119,7 +1120,7 @@ const provSystem = (framework: string): string => `
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000 }
-    deployable web { platform: ${SELF_HOSTED.has(framework) ? framework : "web"}, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: ${SELF_HOSTED.has(framework) ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }`;
 
 const PROV_KEYS = {

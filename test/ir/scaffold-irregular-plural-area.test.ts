@@ -38,6 +38,7 @@ const DDD = (agg: string, field: string) => `
     }
     deployable web {
       platform: web
+      design: mantine
       targets: api
       ui: App { Store: api }
       port: 3001

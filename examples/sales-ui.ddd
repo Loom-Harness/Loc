@@ -197,6 +197,7 @@ system SalesAdminApp {
 
   deployable webApp {
     platform: web
+    design: mantine
     targets: api
     ui: SalesAdmin { Sales: api }
     port: 3001

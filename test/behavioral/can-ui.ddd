@@ -42,6 +42,7 @@ system CanUiSystem {
   }
   deployable web {
     platform: web
+    design: mantine
     targets: api
     ui: Web { D: api }
     port: 3001

@@ -33,6 +33,7 @@ system FileScaffold {
   }
   deployable webApp {
     platform: web
+    design: mantine
     targets: api
     hosts: WebApp
   }

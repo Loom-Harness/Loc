@@ -22,7 +22,7 @@ const blog = (postBody: string, extra = "") => `system J { subdomain Core { cont
   repository Tags for Tag { }  repository Posts for Post { } } }
   api A from Core  storage primary { type: postgres }
   resource s { for: Core, kind: state, use: primary }
-  deployable dex { platform: elixir contexts: [Core] dataSources: [s] serves: A port: 4005 } }`;
+  deployable dex { platform: elixir design: coreComponents contexts: [Core] dataSources: [s] serves: A port: 4005 } }`;
 
 const V1 = blog("");
 const V2 = blog("related: Tag id[]");
@@ -89,7 +89,7 @@ const people = (fields: string) => `system P { subdomain C { context C {
   repository People for Person { } } }
   api A from C  storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
-  deployable d { platform: elixir contexts: [C] dataSources: [s] serves: A port: 4000 } }`;
+  deployable d { platform: elixir design: coreComponents contexts: [C] dataSources: [s] serves: A port: 4000 } }`;
 
 describe("elixir delta — renaming a value-object leaf", () => {
   it("renames the leaf column of the singular value object and of the collection", async () => {

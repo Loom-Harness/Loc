@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const BODY = `Stack {
         Anchor { "Greet", to: "/greet/" + who },
@@ -49,7 +50,7 @@ const spaSystem = (target: string): string => {
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
-    deployable web { platform: ${selfHosted ? target : "web"}, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: ${selfHosted ? target : "web"}${designClauseFor(target)}, targets: api, ui: Web, port: 3001 }
   }
 `;
 };
@@ -72,7 +73,7 @@ const phoenixSystem = `
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable phoenixApp {
-      platform: elixir, contexts: [C], dataSources: [cState], serves: DemoApi,
+      platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
       ui: Web, port: 4000
     }
   }

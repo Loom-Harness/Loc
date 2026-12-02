@@ -75,6 +75,7 @@ const FLOOR_AND_DENY = `system PD {
   resource registryState { for: Registry, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Main, Registry]
     dataSources: [mainState, registryState]
     serves: MainApi
@@ -99,6 +100,7 @@ const NON_PRINCIPAL = `system SD {
   resource mainState { for: Main, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Main]
     dataSources: [mainState]
     serves: MainApi
@@ -146,6 +148,7 @@ const DOC_IGNORING = `system DI {
   resource mainState { for: Main, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Main]
     dataSources: [mainState]
     serves: MainApi

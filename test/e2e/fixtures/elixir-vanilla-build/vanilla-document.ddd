@@ -74,6 +74,7 @@ system Carting {
   resource cartState { for: Carts, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Carts]
     dataSources: [cartState]
     serves: CartsApi

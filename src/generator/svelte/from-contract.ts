@@ -74,6 +74,7 @@ import { workflowsModuleScopeOfContract } from "../_frontend/workflows-module.js
 import type { LoadedPack } from "../_packs/loader.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
+import { requireDesign } from "../_packs/require-design.js";
 import { collectUiMessages } from "../_walker/i18n-extract.js";
 import { underRouteBase } from "../_walker/walker-core.js";
 import { walkerModelOfContract } from "../_walker/walker-model.js";
@@ -187,7 +188,7 @@ export function generateSvelteFromContract(
   // and workflows, in context order.
   const pageCtx = pageNamesOfContract(contract, contextNames);
 
-  const design = host.design ?? "shadcnSvelte@v1";
+  const design = requireDesign(host);
   const pack = loadPack(resolvePackDir(design, host.designBaseDir));
 
   if (!host.uiName) {

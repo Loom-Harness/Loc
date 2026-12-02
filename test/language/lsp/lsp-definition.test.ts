@@ -144,6 +144,7 @@ describe("DefinitionProvider — built-in cross references", () => {
           }
           deployable web {
             platform: web
+            design: mantine
             targets: <|>api
             port: 5173
           }

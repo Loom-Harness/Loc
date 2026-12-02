@@ -55,6 +55,7 @@ import {
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.user-component-deferred-target";
 
@@ -86,7 +87,7 @@ ${uiBody}
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
-  deployable web { platform: ${platform} targets: api ui: WebApp { Sales: api } port: 3005 }
+  deployable web { platform: ${platform}${designClauseFor(frontend)} targets: api ui: WebApp { Sales: api } port: 3005 }
 }`;
 };
 
@@ -734,10 +735,9 @@ describe("loom.user-component-deferred-target", () => {
     const ui = `
     component P(head: slot) { body: Card { head } }
     page Home { route: "/" body: Stack { P(head: Text { "hi" }) } }`;
-    const withFramework = sys(ui, "web").replace(
-      "ui WebApp {",
-      "ui WebApp {\n    framework: angular",
-    );
+    const withFramework = sys(ui, "web")
+      .replace("ui WebApp {", "ui WebApp {\n    framework: angular")
+      .replace(" design: mantine", " design: angularMaterial");
     expect(await diagCodes(withFramework)).toContain(CODE);
     // …and the same ui on a react bundle is fine.
     const asReact = sys(ui, "web").replace("ui WebApp {", "ui WebApp {\n    framework: react");

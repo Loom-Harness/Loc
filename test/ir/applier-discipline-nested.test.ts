@@ -47,6 +47,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseErrorsOf, parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 function sys(applierBody: string, platform: string): string {
   return `
@@ -71,7 +72,7 @@ system Ledger {
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Accounts]
     dataSources: [accountsLog]
     serves: LedgerApi

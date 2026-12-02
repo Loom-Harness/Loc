@@ -52,7 +52,7 @@ system Bank {
   api AccountsApi from Core
   storage pg { type: postgres }
   resource s { for: Accounts, kind: state, use: pg }
-  deployable d { platform: elixir, contexts: [Accounts], dataSources: [s], port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Accounts], dataSources: [s], port: 4000 }
 }
 `;
 

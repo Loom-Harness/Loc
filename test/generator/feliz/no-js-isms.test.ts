@@ -95,7 +95,7 @@ system Shop {
     api Shop: ShopApi
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
 }
 `;
 
@@ -168,7 +168,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
 }
 `;
 
@@ -195,7 +195,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-  deployable web { platform: feliz targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
 }
 `;
 

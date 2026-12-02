@@ -41,6 +41,7 @@ system PhoenixEmbedFeliz {
 
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Catalog]
     dataSources: [catalogState]
     serves: CatalogApi

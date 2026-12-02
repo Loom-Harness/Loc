@@ -23,6 +23,9 @@ import { hatchesBeside, localesBeside } from "./case-source.mjs";
 // read them without test/behavioral/node_modules (see registers.mjs).
 import { ADAPTER_ONLY_CASES, BEHAVIOURAL_SKIP, BEHAVIOURAL_XFAIL, declaresE2e, hasBehaviouralBlock, mountsFileRoutes } from "./registers.mjs";
 
+/** The platform clause as source text: Elixir renders its ui, so it names its design. */
+const platformSource = (p) => (p === "elixir" ? "elixir design: coreComponents" : p);
+
 export { BEHAVIOURAL_SKIP, declaresE2e, hasBehaviouralBlock, mountsFileRoutes };
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -103,7 +106,7 @@ export async function featureCases(backendKey, platformClause, workDir, leg) {
     if (!hasBehaviouralBlock(raw)) continue;
     cases.push({
       name: f.id,
-      source: raw.replaceAll("__PLATFORM__", platformClause),
+      source: raw.replaceAll("__PLATFORM__", platformSource(platformClause)),
       locales: localesBeside(join(CORPUS_DIR, `${f.id}.ddd`)),
       hatches: hatchesBeside(join(CORPUS_DIR, `${f.id}.ddd`), f.id, backendKey),
     });
@@ -385,7 +388,7 @@ export function sharedSystemCases(platformClause) {
     .sort();
   return notSkipped(names, platformClause).map((name) => ({
     name,
-    source: readFileSync(join(SYSTEMS_DIR, `${name}.ddd`), "utf8").replaceAll("__PLATFORM__", platformClause),
+    source: readFileSync(join(SYSTEMS_DIR, `${name}.ddd`), "utf8").replaceAll("__PLATFORM__", platformSource(platformClause)),
     locales: localesBeside(join(SYSTEMS_DIR, `${name}.ddd`)),
   }));
 }

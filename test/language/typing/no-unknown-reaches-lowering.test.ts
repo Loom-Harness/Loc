@@ -12,6 +12,7 @@ import { isExpression, type Model } from "../../../src/language/generated/ast.js
 import { tyKey, typingSession } from "../../../src/language/typing/index.js";
 import { lspCodes } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 /** The type of the first expression whose source text is exactly `text`. */
 async function typeOfText(src: string, text: string): Promise<string> {
@@ -200,7 +201,7 @@ describe("domain expressions lowering reads are typed", () => {
   it("a bound api call's body is the request of the operation it calls", async () => {
     const src = readFileSync("test/fixtures/corpus/api-call.ddd", "utf8").replaceAll(
       "__PLATFORM__",
-      "node",
+      platformSource("node"),
     );
     expect(await typeOfText(src, `{ code: code, status: "Draft" }`)).toBe("rec:__Request__");
   });

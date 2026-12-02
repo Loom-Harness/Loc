@@ -764,7 +764,7 @@ nested VO fields.
 
 ### Design pack selection
 
-The file map above is for the default `design: "mantine"`.  Picking a
+The file map above is for `design: mantine`.  Picking a
 different pack swaps the rendered component library, the
 `package.json` dep set, and the theme bootstrapping — the rest of the
 project (routing, RQ hooks, page objects, smoke tests) is identical.
@@ -785,15 +785,15 @@ project (routing, RQ hooks, page objects, smoke tests) is identical.
 | `coreComponents` | `designs/coreComponents/` | v3 | HEEx core components (baseline) — Phoenix LiveView only | `coreComponents@v3` |
 | `daisyui` | `designs/daisyui/` | v1 | HEEx + daisyUI (Tailwind) — Phoenix LiveView only | `daisyui@v1` |
 
-Pack selection per ui framework when `design:` is omitted:
+`design:` is required on every deployable that renders a ui (`loom.design-required`); no pack is defaulted. The reference pack of each ui framework:
 
-| Framework | Default family |
+| Framework | Reference family |
 |---|---|
-| `react` (a `web` deployable or an SPA-embedding backend whose ui states no framework) | `mantine` |
+| `react` (a `web` deployable or an SPA-embedding backend) | `mantine` (`shadcn` is the reference design) |
 | `vue` | `vuetify` |
 | `svelte` | `shadcnSvelte` |
 | `angular` | `angularMaterial` (`primeng` and `spartanNg` also available) |
-| `elixir` (ui `framework: phoenixLiveView`) | `coreComponents` (default; `daisyui` also available) |
+| `elixir` (ui `framework: phoenixLiveView`) | `coreComponents` (`daisyui` also available) |
 | `node`, backend-only `dotnet` | none (no UI mount) |
 
 Picking a pack also locks in a **stack** (a coherent React + router +
@@ -926,7 +926,7 @@ Angular 22 SPA** per `web` deployable whose ui is Angular — `bootstrapApplicat
 the same `vite preview`-style way as the other SPAs in docker.  Pages flow
 through the **same shared markup walker** the React / Vue / Svelte generators use
 (`src/generator/_walker/walker-core.ts`) with `angularTarget` + the
-`angularMaterial` design pack by default (`primeng` and `spartanNg` are the other angular-format packs).  See [`docs/old/plans/angular-frontend-plan.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/angular-frontend-plan.md).
+`angularMaterial` design pack (`primeng` and `spartanNg` are the other angular-format packs).  See [`docs/old/plans/angular-frontend-plan.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/angular-frontend-plan.md).
 
 Angular renders **idiomatic Angular**, not a transliterated React app: standalone
 `@Component`s, signals/`computed` for view state, typed Reactive Forms, and —

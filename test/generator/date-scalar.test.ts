@@ -12,6 +12,7 @@ import { finalizePyModule, PY_IMPORTS } from "../../src/generator/_imports/pytho
 import { PY_CALENDAR_DATE } from "../../src/generator/python/emit/calendar-date.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string) => `
 system Clinic {
@@ -34,7 +35,7 @@ system Clinic {
   api ClinicApi from Care
   storage primary { type: postgres }
   resource clinicState { for: Clinic, kind: state, use: primary }
-  deployable d { platform: ${platform} contexts: [Clinic] dataSources: [clinicState] serves: ClinicApi port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [Clinic] dataSources: [clinicState] serves: ClinicApi port: 4000 }
 }
 `;
 

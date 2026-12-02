@@ -6,6 +6,7 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { parseBuiltinPlatformRef, platformFor } from "../../src/platform/registry.js";
 import { diagText } from "../_helpers/diagnostics.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The `python` platform (FastAPI + SQLAlchemy 2 backend) — wiring slice.
@@ -29,7 +30,7 @@ async function parse(source: string) {
 const sys = (platform: string) => `
   system S {
     subdomain M { context C { } }
-    deployable api { platform: ${platform}, contexts: [C], port: 8000 }
+    deployable api { platform: ${platformSource(platform)}, contexts: [C], port: 8000 }
   }
 `;
 
@@ -115,7 +116,7 @@ describe("python platform — grammar + validation", () => {
       system S {
         subdomain M { context C { } }
         ui W { page Home() { route: "/" body: Heading { "hi" } } }
-        deployable api { platform: python, contexts: [C], ui: W, port: 8000 }
+        deployable api { platform: python design: mantine, contexts: [C], ui: W, port: 8000 }
       }
     `);
     expect(errors).toEqual([]);

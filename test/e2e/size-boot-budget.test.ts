@@ -31,6 +31,7 @@ import zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { SIZE_BOOT_CELLS, type SizeBootCell } from "../budget/size-boot-cells.js";
 import { type BudgetFile, budgetFailures, evaluateBudget } from "../budget/size-boot-ratchet.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { requireDocker } from "./support/docker-probe.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 
@@ -77,7 +78,7 @@ system Budget {${DOMAIN}
 const BOOT_PORT = 8080;
 const backendSystem = (platform: string): string => `
 system Budget {${DOMAIN}
-  deployable api { platform: ${platform} contexts: [Orders] dataSources: [st] serves: SalesApi port: ${BOOT_PORT} }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [st] serves: SalesApi port: ${BOOT_PORT} }
 }`;
 
 // --- cells -------------------------------------------------------------------

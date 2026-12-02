@@ -7,6 +7,7 @@ import { workflowCanAnswerNotFound } from "../../src/ir/types/loom-ir.js";
 import { notFoundStmtDetail } from "../../src/ir/util/wire-policy.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // `notFound` / `notFound "detail"` — the statement that lets an `else` answer
 // the not-found ProblemDetails.  Each backend raises the SAME error its by-id
@@ -18,7 +19,7 @@ const FIXTURE = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus/not-found-statement.ddd"),
   "utf8",
 );
-const on = (platform: string) => FIXTURE.replace("__PLATFORM__", platform);
+const on = (platform: string) => FIXTURE.replace("__PLATFORM__", platformSource(platform));
 
 function fileWith(files: Map<string, string>, needle: string): string {
   const hit = [...files.entries()].filter(([, c]) => c.includes(needle));

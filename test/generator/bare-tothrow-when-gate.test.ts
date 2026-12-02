@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system D17 {
@@ -41,7 +42,7 @@ system D17 {
   api DeskApi from S
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
-  deployable api { platform: ${platform}  contexts: [Desk]  dataSources: [st]  serves: DeskApi  port: 8080 }
+  deployable api { platform: ${platformSource(platform)}  contexts: [Desk]  dataSources: [st]  serves: DeskApi  port: 8080 }
 }
 `;
 

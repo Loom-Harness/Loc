@@ -21,6 +21,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
 system X {
@@ -40,7 +41,7 @@ system X {
   } }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], port: 3000 }
 }
 `;
 

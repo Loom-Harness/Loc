@@ -52,6 +52,7 @@ system S {
   resource cState { for: C, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [cState]
     serves: Api

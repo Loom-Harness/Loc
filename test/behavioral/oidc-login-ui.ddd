@@ -38,6 +38,7 @@ system OidcLoginUi {
   }
   deployable web {
     platform: __FRONTEND__
+    design: __DESIGN__
     targets: api
     ui: Shop
     port: 3001

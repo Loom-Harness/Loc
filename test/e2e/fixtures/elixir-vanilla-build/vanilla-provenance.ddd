@@ -45,6 +45,7 @@ system Ordering {
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi

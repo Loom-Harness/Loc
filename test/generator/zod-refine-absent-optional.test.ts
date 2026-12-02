@@ -66,6 +66,7 @@ const SOURCE = `
     deployable nodeApi { platform: node contexts: [Tracking] dataSources: [st] serves: TrackingApi port: 8080 }
     deployable webApp {
       platform: web
+      design: mantine
       targets: nodeApi
       ui: Console { Tracking: nodeApi }
       port: 3000

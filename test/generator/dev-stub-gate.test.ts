@@ -17,6 +17,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "dotnet", "java", "python", "elixir"] as const;
 type Backend = (typeof BACKENDS)[number];
@@ -24,7 +25,7 @@ type Backend = (typeof BACKENDS)[number];
 const fixture = (name: string, platform: string): string =>
   readFileSync(join(__dirname, "../fixtures/corpus", `${name}.ddd`), "utf8").replaceAll(
     "__PLATFORM__",
-    platform,
+    platformSource(platform),
   );
 
 const all = (files: Map<string, string>, under = ""): string =>

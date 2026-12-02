@@ -128,11 +128,11 @@ system Todo {
   …
   ui Board { api Work: WorkApi  page Board { … } }
   ui BoardVue { framework: vue  api Work: WorkApi  page Board { … } }
-  deployable reactApp { platform: web
+  deployable reactApp { platform: web design: mantine
     targets: api
     ui: Board { Work: api }
   }
-  deployable vueApp { platform: web
+  deployable vueApp { platform: web design: vuetify
     targets: api
     ui: BoardVue { Work: api }
   }

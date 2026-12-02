@@ -30,6 +30,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const HOST: Record<string, string> = {
   react: "web",
@@ -70,13 +71,13 @@ const hostedSys = (framework: string) =>
   sys(
     framework,
     `deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: ${HOST[framework]} targets: api ui: App port: 3007 }`,
+  deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }`,
   );
 
 const heexSys = () =>
   sys(
     "phoenixLiveView",
-    `deployable api { platform: elixir contexts: [Ops] dataSources: [st] serves: OpsApi ui: App port: 4400 }`,
+    `deployable api { platform: elixir design: coreComponents contexts: [Ops] dataSources: [st] serves: OpsApi ui: App port: 4400 }`,
   );
 
 const HOME_FILE =

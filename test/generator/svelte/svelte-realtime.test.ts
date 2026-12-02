@@ -45,6 +45,7 @@ system RealtimeSvelteShop {
   }
   deployable webApp {
     platform: web
+    design: shadcnSvelte
     targets: backend
     ui: WebApp { Fulfillment: backend }
     port: 3001

@@ -40,6 +40,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { gateSites, type VariantId } from "../ir/authz-emitted-census.js";
 
 /** One aggregate with BOTH an operation `requires` gate and a policy read gate
@@ -71,7 +72,7 @@ system Census {
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [S]
     dataSources: [st]
     serves: A
@@ -391,7 +392,7 @@ system Census {
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [S]
     dataSources: [st]
     serves: A

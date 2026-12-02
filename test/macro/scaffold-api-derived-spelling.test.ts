@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "dotnet", "python", "java", "elixir"] as const;
 
@@ -26,7 +27,7 @@ system Shop {
   ${api}
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 

@@ -14,11 +14,12 @@ import { describe, expect, it } from "vitest";
 import { briefs } from "../../src/api/index.js";
 import { callTool } from "../../src/tools/index.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SOURCE = fs
   .readFileSync(path.join(ROOT, "test/fixtures/corpus/tenancy-gated.ddd"), "utf8")
-  .replaceAll("__PLATFORM__", "node");
+  .replaceAll("__PLATFORM__", platformSource("node"));
 
 type Entry = { seq: number; method: string; path: string; status: number; body: unknown };
 const GOLDEN = (

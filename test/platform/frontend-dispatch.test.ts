@@ -5,6 +5,7 @@ import { descriptorFor } from "../../src/platform/metadata.js";
 import { platformFor } from "../../src/platform/registry.js";
 import { STATIC_BUNDLE_FRAMEWORKS } from "../../src/platform/surface.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The `web` host dispatches on the ui's `framework:`.
@@ -34,7 +35,7 @@ function systemSrc(uiFramework: string): string {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }
-  deployable web { platform: web targets: api1 ui: WebApp port: 3001 }
+  deployable web { platform: web${designClauseFor(uiFramework)} targets: api1 ui: WebApp port: 3001 }
 }
 `;
 }

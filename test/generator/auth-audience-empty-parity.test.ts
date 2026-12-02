@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const DECLARED = ' audience: env("OIDC_AUDIENCE")';
 
@@ -44,7 +45,7 @@ const SRC = (platform: string, audience: string) => `system S {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [st]
     port: 4000

@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SYS = (framework: string, auth: string, heading: string) => `
 system Helpdesk {
@@ -29,7 +30,7 @@ system Helpdesk {
       body: Stack { ${heading} }
     }
   }
-  deployable web { platform: web targets: api ui: WebApp { Support: api } port: 3001 ${auth} }
+  deployable web { platform: web${designClauseFor(framework)} targets: api ui: WebApp { Support: api } port: 3001 ${auth} }
 }`;
 
 const TARGETS = [

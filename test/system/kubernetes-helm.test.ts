@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 async function filesFor(src: string, emitKubernetes: boolean): Promise<Map<string, string>> {
   return generateSystemFiles(src, { emitKubernetes });
@@ -29,7 +30,7 @@ system Shop {
   api ShopApi from Catalog
   ui Storefront with scaffold(subdomains: [Catalog]) { }
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
-  deployable web { platform: web targets: api ui: Storefront port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: Storefront port: 3000 }
 }`;
 
 describe("kubernetes / helm emitter", () => {
@@ -306,7 +307,7 @@ function corpusOnNode(name: string): string {
   return readFileSync(
     new URL(`../fixtures/corpus/${name}.ddd`, import.meta.url),
     "utf8",
-  ).replaceAll("__PLATFORM__", "node");
+  ).replaceAll("__PLATFORM__", platformSource("node"));
 }
 
 describe("kubernetes / helm — deploy-tier wiring", () => {

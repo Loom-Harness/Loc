@@ -70,6 +70,7 @@ system FulfillmentSys {
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi
@@ -197,6 +198,7 @@ describe("vanilla — channel-less project emits no dispatch wiring (byte-shape 
         resource trackerState { for: Tracker, kind: state, use: primary }
         deployable api {
           platform: elixir
+          design: coreComponents
           contexts: [Tracker]
           dataSources: [trackerState]
           serves: TrackerApi

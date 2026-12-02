@@ -20,6 +20,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "python", "java", "dotnet", "elixir"] as const;
 type Backend = (typeof BACKENDS)[number];
@@ -52,7 +53,7 @@ function systemFor(platform: Backend, extraVoMembers = ""): string {
   storage primary { type: postgres }
   resource dockingState { for: Docking, kind: state, use: primary }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Docking]
     dataSources: [dockingState]
     serves: DockingApi

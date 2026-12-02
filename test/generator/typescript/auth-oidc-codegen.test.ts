@@ -282,7 +282,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(hs).toContain('deleteCookie(c, "refresh"');
     // /refresh must be reachable without a valid access token.
     const mw = findFile(files, /auth\/middleware\.ts$/);
-    expect(mw).toContain('"/api/auth/refresh"');
+    expect(mw).toContain('"POST /api/auth/refresh"');
   });
 
   it("adds the jose dependency", async () => {
@@ -322,15 +322,15 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(importers).toEqual(["api/boot.ts"]);
   });
 
-  it("mounts the handshake routes and bypasses /auth in the middleware", async () => {
+  it("mounts the handshake routes and lets the redirect endpoints through the middleware", async () => {
     const files = await generateSystemFiles(OIDC);
     const httpIndex = findFile(files, /http\/index\.ts$/);
     expect(httpIndex).toContain('import { authRoutes } from "../auth/handshake";');
     expect(httpIndex).toContain('app.route("/api/auth", authRoutes());');
     const mw = findFile(files, /auth\/middleware\.ts$/);
     // Only the redirect endpoints bypass auth; /api/auth/me stays protected.
-    expect(mw).toContain('"/api/auth/login"');
-    expect(mw).not.toContain('"/api/auth/me"');
+    expect(mw).toContain('"GET /api/auth/login"');
+    expect(mw).not.toContain('"GET /api/auth/me"');
   });
 
   it("without an auth{} block keeps the dev stub and emits /auth/me but no OIDC", async () => {

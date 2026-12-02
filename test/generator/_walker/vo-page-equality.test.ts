@@ -14,6 +14,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { jsValueEqualsHelper } from "../../../src/generator/_frontend/value-equals.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 /** `target` is a web framework, `feliz`, `flutter`, or `elixir` (LiveView). */
 const source = (target: string, withVoCompare = true) => {
@@ -64,14 +65,14 @@ system VoEq {
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable svc {
-    platform: ${heex ? "elixir" : "node"}
+    platform: ${platformSource(heex ? "elixir" : "node")}
     contexts: [Ops]
     dataSources: [opsState]
     serves: OpsApi
     ${heex ? "ui: Web { ops: svc }" : ""}
     port: 4000
   }
-  ${heex ? "" : `deployable web { platform: ${web ? "web" : target} targets: svc ui: Web { ops: svc } port: 3000 }`}
+  ${heex ? "" : `deployable web { platform: ${web ? "web" : target}${designClauseFor(target)} targets: svc ui: Web { ops: svc } port: 3000 }`}
 }
 `;
 };

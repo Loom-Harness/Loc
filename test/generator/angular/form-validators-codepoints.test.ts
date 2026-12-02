@@ -55,7 +55,7 @@ async function angularFiles(): Promise<Map<string, string>> {
       storage loomDb { type: postgres }
       resource st { for: C, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-      deployable web { platform: web, targets: api, ui: Web { C: api }, port: 3001 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: Web { C: api }, port: 3001 }
     }
   `);
 }

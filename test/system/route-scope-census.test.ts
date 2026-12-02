@@ -42,6 +42,7 @@ import type { BoundedContextIR, EnrichedLoomModel } from "../../src/ir/types/loo
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SCANNED = ["src/generator", "src/platform"];
 
@@ -175,7 +176,9 @@ function sources(): { ddd: string; source: string }[] {
   return trackedDddFiles().map((ddd) => ({
     ddd,
     source: ddd.startsWith("test/fixtures/corpus/")
-      ? fs.readFileSync(path.join(REPO_ROOT, ddd), "utf8").replaceAll("__PLATFORM__", "node")
+      ? fs
+          .readFileSync(path.join(REPO_ROOT, ddd), "utf8")
+          .replaceAll("__PLATFORM__", platformSource("node"))
       : dddSourceOf(ddd),
   }));
 }

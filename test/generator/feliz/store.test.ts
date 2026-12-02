@@ -34,7 +34,7 @@ system P {
     }
   }
   deployable api { platform: node contexts: [C] port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }`;
 
 async function app(): Promise<string> {
@@ -103,7 +103,7 @@ system P {
     }
   }
   deployable api { platform: node contexts: [C] port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }`;
   it("binds the store-action dispatcher and wires the button onClick", async () => {
     const model = await buildLoomModel(DIRECT);
@@ -142,7 +142,7 @@ system P {
     }
   }
   deployable api { platform: node contexts: [C] port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }`;
 
   async function cellsApp(): Promise<string> {
@@ -214,7 +214,7 @@ system P {
     }
   }
   deployable api { platform: node contexts: [C] port: 3000 }
-  deployable web { platform: feliz targets: api ui: WebApp port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }`;
 
   async function optsApp(): Promise<string> {

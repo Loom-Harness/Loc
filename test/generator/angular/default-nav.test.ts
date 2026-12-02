@@ -19,7 +19,7 @@ system Shop {
   api SalesApi from Sales
   deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [st] port: 8080 }
   ui WebApp with scaffold(subdomains: [Sales]) { framework: angular }
-  deployable web { platform: web targets: api ui: WebApp port: 3004 }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp port: 3004 }
 }
 `;
 

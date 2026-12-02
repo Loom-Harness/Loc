@@ -75,6 +75,7 @@ system MoneyCompareUi {
   }
   deployable webApp {
     platform: __FRONTEND__
+    design: __DESIGN__
     targets: api
     ui: WebApp
     port: 3001

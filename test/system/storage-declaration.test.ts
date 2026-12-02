@@ -200,6 +200,7 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
           }
           deployable webApp {
             platform: web
+            design: mantine
             contexts: [Orders]
             targets: api
             ui: WebApp

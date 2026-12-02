@@ -30,6 +30,7 @@ import {
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "python", "java", "dotnet", "elixir"] as const;
 
@@ -54,7 +55,7 @@ system RP {
   resource salesState { for: Sales, kind: state, use: pg }
   resource salesFiles { for: Sales, kind: objectStore, use: files }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [salesState, salesFiles]
     serves: A
@@ -302,8 +303,8 @@ system AC {
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
-  deployable ordersSvc { platform: elixir contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
-  deployable shippingSvc { platform: elixir contexts: [Shipping] dataSources: [shippingState, orders] port: 4001 }
+  deployable ordersSvc { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable shippingSvc { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState, orders] port: 4001 }
 }`;
 
   it("refuses `orders.get(...)` once, naming the bound api", async () => {

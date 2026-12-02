@@ -36,7 +36,7 @@ const SRC = `
     storage loomDb { type: postgres }
     resource cartState { for: Cart, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Cart], dataSources: [cartState], serves: ShopApi, port: 3000 }
-    deployable web { platform: web, targets: api, ui: Web { Cart: api }, port: 3001 }
+    deployable web { platform: web design: vuetify, targets: api, ui: Web { Cart: api }, port: 3001 }
   }
 `;
 
@@ -110,7 +110,7 @@ describe("named layouts — Vue", () => {
         storage loomDb { type: postgres }
         resource cartState { for: Cart, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Cart], dataSources: [cartState], serves: ShopApi, port: 3000 }
-        deployable web { platform: web, targets: api, ui: Web { Cart: api }, port: 3001 }
+        deployable web { platform: web design: vuetify, targets: api, ui: Web { Cart: api }, port: 3001 }
       }`);
     expect(files.has("src/layouts/Marketing.vue")).toBe(false);
     expect(files.has("src/layouts/DefaultLayout.vue")).toBe(false);

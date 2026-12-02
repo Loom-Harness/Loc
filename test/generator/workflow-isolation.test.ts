@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
 system Acme {
@@ -32,7 +33,7 @@ system Acme {
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [S]
     dataSources: [sState]
     serves: SalesApi

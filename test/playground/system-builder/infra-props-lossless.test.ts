@@ -47,6 +47,7 @@ const SRC = `system Shop {
   deployable web {
     // targets the api deployable above
     platform: web
+    design: mantine
     targets: api
   }
 }`;

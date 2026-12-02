@@ -24,6 +24,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const HOST: Record<string, string> = {
   react: "web",
@@ -71,7 +72,7 @@ system ProvBody {
     platform: node, contexts: [Ordering], dataSources: [orderingState], serves: OrdersApi, port: 4100
   }
   deployable web {
-    platform: ${HOST[framework]}, targets: api, ui: Web { Ops: api }, port: 4101
+    platform: ${HOST[framework]}${designClauseFor(framework)}, targets: api, ui: Web { Ops: api }, port: 4101
   }
 }
 `;

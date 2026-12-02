@@ -10,6 +10,7 @@ import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 export const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 
@@ -26,7 +27,10 @@ export function trackedDddFiles(): string[] {
 /** `__PLATFORM__`-tokenized corpus fixtures are templates, not sources — the
  *  runners substitute a backend before parsing, and so does every census. */
 export function dddSourceOf(file: string): string {
-  return readFileSync(resolve(REPO_ROOT, file), "utf8").replaceAll("__PLATFORM__", "node");
+  return readFileSync(resolve(REPO_ROOT, file), "utf8").replaceAll(
+    "__PLATFORM__",
+    platformSource("node"),
+  );
 }
 
 export interface InlineDoc {

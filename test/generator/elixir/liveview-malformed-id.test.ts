@@ -28,7 +28,7 @@ const SRC = `system S {
   api A from M
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: elixir  contexts: [C]  dataSources: [st]  serves: A  ui: W  port: 8080 }
+  deployable api { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  serves: A  ui: W  port: 8080 }
 }`;
 
 async function detailLive(): Promise<string> {

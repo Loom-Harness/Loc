@@ -74,6 +74,7 @@ system Shop {
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [Catalog]
     dataSources: [catalogState]
     serves: CatalogApi
@@ -154,6 +155,7 @@ system Shop {
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable phoenixApp {
     platform: elixir
+    design: mantine
     contexts: [Catalog]
     dataSources: [catalogState]
     serves: CatalogApi

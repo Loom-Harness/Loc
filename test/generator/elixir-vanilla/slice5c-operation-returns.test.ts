@@ -30,6 +30,7 @@ system L {
   resource st { for: Orders, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [st]
     serves: A
@@ -101,7 +102,7 @@ system P {
   api A from Core
   storage pg { type: postgres }
   resource st { for: Tasks, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [Tasks] dataSources: [st] serves: A port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [Tasks] dataSources: [st] serves: A port: 4000 }
 }
 `;
     const f = await generateSystemFiles(plain);
@@ -127,7 +128,7 @@ system P {
   api A from Core
   storage pg { type: postgres }
   resource st { for: Tasks, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [Tasks] dataSources: [st] serves: A port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [Tasks] dataSources: [st] serves: A port: 4000 }
 }
 `;
     const f = await generateSystemFiles(scalar);

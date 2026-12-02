@@ -15,6 +15,7 @@
 import { describe, expect, it } from "vitest";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, cap: string) => `
   system Shop {
@@ -32,7 +33,7 @@ const system = (platform: string, cap: string) => `
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
-      platform: ${platform}
+      platform: ${platformSource(platform)}
       contexts: [Ordering]
       dataSources: [ordState]
       serves: SalesApi

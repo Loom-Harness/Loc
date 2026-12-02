@@ -23,6 +23,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { injectDesign as rewriteDesign } from "../_helpers/design-inject.js";
 import {
   FRONTEND_SCOPES,
   translatingPages,
@@ -47,9 +48,7 @@ const REACT_PAGES = (() => {
  *  cell tests a SPECIFIC pack version, not whatever the bareword resolves to
  *  today. */
 function injectDesign(src: string, qualified: string): string {
-  const existing = /(\bdesign:\s*)(?:"[^"]*"|\w+)/;
-  const retargeted = existing.test(src) ? src.replace(existing, `$1"${qualified}"`) : src;
-  return withoutRefusedThemeTokens(retargeted, qualified.split("@")[0]!);
+  return withoutRefusedThemeTokens(rewriteDesign(src, qualified), qualified.split("@")[0]!);
 }
 
 describe("emitted pages never call `t(` without binding it — the full react matrix", () => {

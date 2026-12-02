@@ -16,6 +16,7 @@ import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = `system S {
   user { id: string  role: string  permissions: string[] }
@@ -96,7 +97,7 @@ describe("mask unless — node response schema", () => {
 describe("mask unless — the response required set agrees on every backend", () => {
   const served = (platform: string): string =>
     SRC.replace("  storage db", "  api A from M\n  storage db")
-      .replace("platform: node", `platform: ${platform}`)
+      .replace("platform: node", `platform: ${platformSource(platform)}`)
       .replace("port: 8080", "serves: A  port: 8080");
   const fileEnding = (files: Map<string, string>, suffix: string): string => {
     const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));

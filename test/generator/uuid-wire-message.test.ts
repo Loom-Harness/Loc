@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { UUID_WIRE_MESSAGE, UUID_WIRE_PATTERN } from "../../src/util/uuid-wire.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system U {
@@ -29,7 +30,7 @@ system U {
   api A from D
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Desk], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: A, port: 4000 }
 }
 `;
 

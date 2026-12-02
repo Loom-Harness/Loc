@@ -23,11 +23,12 @@ import {
 } from "../../../src/ir/plan/index.js";
 import type { WorkflowStmtIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function body(): Promise<WorkflowStmtIR[]> {
   const text = readFileSync("test/fixtures/corpus/workflow-loop-carried.ddd", "utf8").replaceAll(
     "__PLATFORM__",
-    "node",
+    platformSource("node"),
   );
   const loom = await buildLoomModel(text);
   const wf = enrichedContexts(loom)
@@ -80,7 +81,7 @@ describe("binding-flow", () => {
   it("reports an own-state assignment inside a branch", async () => {
     const text = readFileSync("test/fixtures/corpus/workflow-if.ddd", "utf8").replaceAll(
       "__PLATFORM__",
-      "node",
+      platformSource("node"),
     );
     const loom = await buildLoomModel(text);
     const bodies = enrichedContexts(loom)

@@ -19,6 +19,7 @@ import {
   REPO_ROOT,
 } from "../_helpers/generated-bound-names.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { ADMITTED, PROOF_WAIVERS } from "../system/reserved-type-names.data.js";
 import { gradleCmd, stopGradleDaemon } from "./support/gradle.js";
 import { installGeneratedProject } from "./support/npm-install.js";
@@ -170,7 +171,7 @@ ${decls.join("\n")}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
-    platform: ${legPlatform(leg)}
+    platform: ${platformSource(legPlatform(leg))}
     contexts: [C]
     dataSources: [st]
     serves: ProofApi

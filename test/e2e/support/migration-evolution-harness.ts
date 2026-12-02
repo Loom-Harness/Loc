@@ -68,6 +68,7 @@ export function readFixture(
   return fs.readFileSync(path.join(fixtureDir, `${name}.ddd`), "utf8");
 }
 
+import { platformSource } from "../../fixtures/corpus/backends.js";
 // Re-exported so the sibling suites importing it from this harness keep working.
 // See `docker-probe.ts` for why the old inline `docker info` probe reported a
 // busy daemon as a missing one.
@@ -312,7 +313,7 @@ const PLATFORM_CLAUSES: Readonly<Record<string, string>> = {
 };
 
 export function platformClause(platform: string): string {
-  return PLATFORM_CLAUSES[platform] ?? platform;
+  return PLATFORM_CLAUSES[platform] ?? platformSource(platform);
 }
 
 export function generate(
@@ -322,7 +323,10 @@ export function generate(
   opts: { allowDestructive?: boolean } = {},
 ): void {
   const dddPath = path.join(outDir, "app.ddd");
-  fs.writeFileSync(dddPath, source.replaceAll("__PLATFORM__", platformClause(platform)));
+  fs.writeFileSync(
+    dddPath,
+    source.replaceAll("__PLATFORM__", platformSource(platformClause(platform))),
+  );
   // One recorded generation per call, named by its position in the chain (a
   // call that changes nothing records nothing and leaves the name free).
   const recorded = chainEntries(outDir).length;
@@ -1200,7 +1204,10 @@ export async function runReshapeFkGate(): Promise<void> {
     // always leaves pending, which `generate` waits for — both recorded, as an
     // operator does once the data move is done.
     const dddPath = path.join(tree, "app.ddd");
-    fs.writeFileSync(dddPath, v2.replaceAll("__PLATFORM__", platformClause("node")));
+    fs.writeFileSync(
+      dddPath,
+      v2.replaceAll("__PLATFORM__", platformSource(platformClause("node"))),
+    );
     for (const name of ["reshape", "drop-backup"]) {
       execSync(`node ${cli} migrate add ${name} ${dddPath} --allow-destructive`, {
         stdio: "pipe",

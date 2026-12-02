@@ -61,13 +61,14 @@ system Shop {
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Ordering]
     dataSources: [orderingState]
     serves: OrderingApi
     ui: Live { Ordering: api }
     port: 4000
   }
-  deployable web { platform: web, ui: Web { Ordering: api }, targets: api, port: 3000 }
+  deployable web { platform: web design: mantine, ui: Web { Ordering: api }, targets: api, port: 3000 }
 }
 `;
 

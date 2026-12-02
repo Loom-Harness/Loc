@@ -44,6 +44,7 @@ system MultiCtxWf {
   resource shipmentsState { for: Shipments, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders, Shipments]
     dataSources: [ordersState, shipmentsState]
     serves: SalesApi, DeliveryApi

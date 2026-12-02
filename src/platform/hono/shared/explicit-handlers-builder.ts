@@ -21,7 +21,7 @@ import { resolveRoute } from "../../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../../ir/plan/route-success.js";
 import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
-import { errorLadderLines } from "./error-ladder.js";
+import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
 import {
   failureArms,
@@ -1403,14 +1403,17 @@ export function buildExplicitRoutesFile(
   // The ladder every domain router shares (`error-ladder.ts`).  This file
   // serves routes of possibly several contexts, and every context carries the
   // same app-wide status fold, so the first is representative.  An unfilled
-  // extern handler stub throws `NotImplementedError`: the implementation is
-  // absent (501), not a server fault.
+  // extern handler stub, or an extern operation a handler calls, throws
+  // `NotImplementedError`: the implementation is absent (501), not a server
+  // fault.
+  const ladderAggregates = contexts.flatMap((c) => c.aggregates);
   body.push(
     ...errorLadderLines({
-      aggregates: contexts.flatMap((c) => c.aggregates),
+      aggregates: ladderAggregates,
       contexts,
-      externBody: contexts.some((c) =>
-        [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])].some((h) => h.extern),
+      externBody: raisesNotImplemented(
+        ladderAggregates,
+        contexts.flatMap((c) => [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])]),
       ),
     }),
   );

@@ -26,6 +26,7 @@ const SYS = (workflowBody: string) => `
     resource st { for: C, kind: state, use: pg }
     deployable app {
       platform: elixir
+      design: coreComponents
       contexts: [C]
       dataSources: [st]
       ui: U

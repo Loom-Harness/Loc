@@ -34,6 +34,7 @@
 // here rather than at a user's save button.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string, versioned: boolean) => `
 system OccDemo {
@@ -49,7 +50,7 @@ system OccDemo {
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
   api CApi from S
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [r], serves: CApi, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], serves: CApi, port: 3000 }
 }
 `;
 

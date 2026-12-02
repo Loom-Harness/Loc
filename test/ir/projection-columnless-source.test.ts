@@ -42,6 +42,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.projection-columnless-source";
 
@@ -72,7 +73,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   ${extra}
-  deployable d { platform: ${platform}, contexts: [Orders], dataSources: [s${extra ? ", es" : ""}], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s${extra ? ", es" : ""}], serves: A, port: 4000 }
 }`;
 
 const RELATIONAL_AGG = `aggregate Order { code: string  total: int }`;

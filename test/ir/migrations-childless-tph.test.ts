@@ -7,6 +7,7 @@ import type {
 import { MigrationDestructiveError } from "../../src/system/migrations-builder.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // A `sharedTable` base with no shared-table subtype owns an ordinary table with
 // no `kind` discriminator; the first subtype adds the column, and dropping the
@@ -34,7 +35,7 @@ system Plant {
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Shop]
     dataSources: [shopState]
     serves: ShopApi

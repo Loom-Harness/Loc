@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 /** Feliz and Flutter are their own platform; every other frontend is the ui's
  *  `framework:` on a `platform: web` host. */
@@ -37,7 +38,7 @@ system S {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SApi port: 3000 }
-  deployable web { platform: ${hostOf(frontend)} targets: api ui: WebApp { C: api } port: 3005 }
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: WebApp { C: api } port: 3005 }
 }`;
 }
 
@@ -66,7 +67,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(frontend)} targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web { C: api } port: 3001 }
 }`;
 }
 
