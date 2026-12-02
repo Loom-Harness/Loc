@@ -138,7 +138,8 @@ export function validate(doc: OpenApiDoc, schema: unknown, value: unknown, at: s
     }
   }
   if (Array.isArray(value) && s.items) {
-    value.forEach((item, i) => out.push(...validate(doc, s.items, item, `${at}/${i}`)));
+    for (const [i, item] of value.entries())
+      out.push(...validate(doc, s.items, item, `${at}/${i}`));
   }
   if (value && typeof value === "object" && !Array.isArray(value)) {
     const obj = value as Json;
