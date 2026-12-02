@@ -1,0 +1,28 @@
+// The derived `can_<op>` gate probe of a context an api covers through its own
+// routes: the api routes one read, so the derived surface mounts the rest of
+// the context — the `close` operation and its `GET /tickets/{id}/can_close`
+// probe among them.  `api X from S` scaffolds its probes as explicit routes,
+// so this shape is where the entry-surface census reaches the derived
+// `gateProbe` kind on every backend.
+system Probes {
+  subdomain Desk {
+    context Support {
+      aggregate Ticket {
+        title: string
+        active: bool managed = true
+        create(title: string) { }
+        operation close() when active { active := false }
+      }
+      repository Tickets for Ticket
+      queryHandler FetchTicket(id: Ticket id): TicketSummary {
+        let t = Tickets.get(id)
+        return TicketSummary { title: t.title, active: t.active }
+      }
+      response TicketSummary { title: string  active: bool }
+    }
+  }
+  api DeskApi { route GET "/tickets/{id}/summary" -> Support.FetchTicket }
+  storage primary { type: postgres }
+  resource supportState { for: Support, kind: state, use: primary }
+  deployable desk { platform: node contexts: [Support] serves: DeskApi dataSources: [supportState] port: 3000 }
+}

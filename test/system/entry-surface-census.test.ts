@@ -100,6 +100,9 @@ interface Cell {
 const ALL_BACKEND_SOURCES: Readonly<Record<string, string>> = {
   // `timerSource` — the only `timer` entries in the tracked sources.
   "examples/timers.ddd": "platform: node",
+  // `gateProbe` — the derived `can_<op>` probe of a context an api covers
+  // through its own routes (`api X from S` scaffolds its probes as routes).
+  "test/fixtures/derived-gate-probe.ddd": "platform: node",
 };
 
 function cells(): Cell[] {

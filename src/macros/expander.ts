@@ -40,6 +40,7 @@ import {
   isApi,
   isBoundedContext,
   isCapability,
+  isCreate,
   isCriterion,
   isDeployable,
   isImplementsDecl,
@@ -333,13 +334,28 @@ function desugarApiFrom(node: AstNode, inv: Inventory): void {
   if (isApi(node)) {
     const sub = node.source?.$refText;
     if (!sub || callsMacro(node, "scaffoldApi")) return;
+    if (holdsEventLogCreate(inv.Subdomain.get(sub))) return;
     appendSyntheticCall(node, "scaffoldApi", node.source?.$refNode, sub);
   } else if (isBoundedContext(node)) {
     const sub = node.$container;
     if (!isSubdomain(sub) || !inv.apiSources.has(sub.name)) return;
+    if (holdsEventLogCreate(sub)) return;
     if (callsMacro(node, "scaffoldHandlers")) return;
     appendSyntheticCall(node, "scaffoldHandlers", node.$cstNode);
   }
+}
+
+/** A subdomain holding an event-sourced aggregate with a `create` action keeps
+ *  the derived surface: what `X.create(…)` means inside a scaffolded handler on
+ *  such an aggregate (the create action, or the field-set factory) is not
+ *  settled, and the derived route runs the create action. */
+function holdsEventLogCreate(sub: AstNode | undefined): boolean {
+  if (!sub) return false;
+  for (const n of AstUtils.streamAllContents(sub)) {
+    if (!isAggregate(n) || (n as { persistedAs?: string }).persistedAs !== "eventLog") continue;
+    if (n.members.some((m) => isCreate(m))) return true;
+  }
+  return false;
 }
 
 function callsMacro(host: Api | BoundedContext, name: string): boolean {
