@@ -32,6 +32,17 @@
 // cached, and `loom.cache-read-uncached` says so.  Event-sourced aggregates
 // and inheritance hierarchies are not cached either (the same diagnostic).
 //
+// HANDLERS.  A query handler is the same read when its body is exactly the
+// aggregate's by-id load of the request's id and it answers the loaded row
+// (`let o = Repo.get(query.id)  return o` — the scaffolded `Get<Agg>ById`):
+// its answer is then the by-id read's wire answer, so its route reads and
+// fills the same entry the derived `GET /{id}` route does
+// (`cachedHandlerRead`).  A body with any other statement — a gate, a second
+// read, a computed answer — reads the database: a hit would skip the gate or
+// serve an answer that depends on more than the fingerprint covers.  The
+// cache sits at the request door only; an in-process dispatch of the same
+// handler (a `send`) reads the database.
+//
 // EVICTION.  Every write of an aggregate reaches its repository's `save` (a
 // create, an update, an operation, a workflow / handler / reactor write, a
 // soft delete — which is an update) or `delete`.  Both evict the whole entry
@@ -52,11 +63,13 @@ import {
 import type {
   AggregateIR,
   BoundedContextIR,
+  CommandHandlerIR,
   DataSourceIR,
   DeployableIR,
   ExprIR,
   FieldIR,
   PayloadIR,
+  QueryHandlerIR,
   SystemIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
@@ -347,6 +360,75 @@ export function cachedByIdRead(
   deployable?: Pick<DeployableIR, "dataSourceNames">,
 ): CachedByIdRead | undefined {
   return cachePlanFor(sys, ctx, deployable).cached.find((c) => c.aggregate === aggregate);
+}
+
+/** Where a handler's request carries the id it loads: the sole param itself
+ *  (`id: Item id`), or one field of the sole request record (`query.id`). */
+export interface CachedHandlerId {
+  param: string;
+  field?: string;
+}
+
+/** A query handler whose route answers the cached by-id read. */
+export interface CachedHandlerRead {
+  read: CachedByIdRead;
+  id: CachedHandlerId;
+}
+
+/** The id a by-id load reads, when it is the handler's sole request input. */
+function requestId(h: QueryHandlerIR, arg: ExprIR, aggregate: string): CachedHandlerId | undefined {
+  const only = h.params.length === 1 ? h.params[0] : undefined;
+  if (!only) return undefined;
+  if (arg.kind === "ref" && arg.refKind === "param" && arg.name === only.name) {
+    return only.type.kind === "id" && only.type.targetName === aggregate
+      ? { param: only.name }
+      : undefined;
+  }
+  if (
+    arg.kind === "member" &&
+    arg.receiver.kind === "ref" &&
+    arg.receiver.refKind === "param" &&
+    arg.receiver.name === only.name &&
+    arg.memberType.kind === "id" &&
+    arg.memberType.targetName === aggregate
+  ) {
+    return { param: only.name, field: arg.member };
+  }
+  return undefined;
+}
+
+/** The cached by-id read the query handler `h` answers, or undefined when its
+ *  route reads the database.  The one decision every backend's handler route
+ *  reads — no emitter matches a handler body against the cache plan itself. */
+export function cachedHandlerRead(
+  sys: SystemIR,
+  ctx: BoundedContextIR,
+  h: QueryHandlerIR | CommandHandlerIR,
+  deployable?: Pick<DeployableIR, "dataSourceNames">,
+): CachedHandlerRead | undefined {
+  if (!(ctx.queryHandlers ?? []).includes(h as QueryHandlerIR)) return undefined;
+  const q = h as QueryHandlerIR;
+  if (q.extern || q.returnTags.length > 0 || q.statements.length !== 1) return undefined;
+  const load = q.statements[0]!;
+  if (load.kind !== "repo-let" || load.op !== "load" || load.args.length !== 1) return undefined;
+  const answer = q.returnValue;
+  if (answer?.kind !== "ref" || answer.refKind !== "let" || answer.name !== load.name) {
+    return undefined;
+  }
+  const ret = q.returnType;
+  if (
+    ret.kind !== "entity" ||
+    !(
+      ret.name === load.aggName ||
+      (ret.declKind === "response" && ret.name === `${load.aggName}Response`)
+    )
+  ) {
+    return undefined;
+  }
+  const id = requestId(q, load.args[0]!, load.aggName);
+  if (!id) return undefined;
+  const read = cachedByIdRead(sys, ctx, load.aggName, deployable);
+  return read ? { read, id } : undefined;
 }
 
 /** Every storage a deployable's cache resources use, de-duplicated — the

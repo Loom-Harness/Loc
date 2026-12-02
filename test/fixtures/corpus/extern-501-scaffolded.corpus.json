@@ -1,0 +1,12 @@
+{
+  "title": "an unimplemented `extern` operation reached through a scaffolded handler answers 501 `problem.not-implemented`, as the derived route does",
+  "doc": "extern",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "the twin of `error-codes`' `ship` refusal spelled with `scaffoldHandlers` + `scaffoldApi(of:)`"
+}

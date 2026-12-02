@@ -33,7 +33,7 @@ system Shop {
 | Construct | What it is | When |
 | --- | --- | --- |
 | `system`, `subdomain`, `context` (`module`) | Grouping. A subdomain groups contexts and holds the permissions and sensitivity catalogues; the one rule that depends on it is which contexts may join each other's data (section 6). | today |
-| `published event` | Only events carry a visibility word: an event is internal to its context unless marked `published`. Value objects, enums and records are usable by other contexts with no word. Operations, handlers, workflows, repositories, projections and criteria are never reachable from another context. | coming |
+| `published` | A context's event, enum, value object or record is internal to it unless declared `published` (`published event OrderPlaced { … }`, `published enum Priority { … }`); every aggregate's id is published without a word. Another context uses only ids and published declarations, and a published declaration carries only built-ins, ids, root-level types and published types. Operations, handlers, workflows, repositories, projections and criteria are never reachable from another context. | today |
 | `Context.Name` qualification | Inside a context, a declaration of another context is written qualified (`Directory.Customer id`); its own declarations are bare. At system level (tenancy `of X`, ui types, migration steps, `covers`/`entitles`, timers) a name stays bare, and an ambiguous bare name is an error. | coming |
 | Root-level declarations | The ambient shared kernel: bare names everywhere. | today |
 | `api X { route … }` | An api is exactly its lines: `route` lines and `httpStatus <Record> -> <code>` lines. `with scaffoldApi(of: …)` writes them; unfold and delete a line to stop serving it. | coming |
@@ -235,7 +235,7 @@ ui Web { on Sales.OrderAccepted(e) { toast(…) }   on OrderBoard.updated(k) { r
 
 | Construct | Rule | When |
 | --- | --- | --- |
-| `event`, `published event` | Internal by default; a cross-context listener on an internal event is a compile error. No `emits` clause, no context map. | coming |
+| `event`, `published event` | Internal by default; a cross-context listener on an internal event is a compile error. No `emits` clause, no context map. | today |
 | Durable listeners | Projection fold, workflow `on`, event-started `create`, reaction. Retried with backoff (5 attempts, to 30 s), then that listener's row parks. The HTTP reply does not wait. | coming |
 | Ordering | Per listener and per key (`by`); a parked row holds back later rows of that key. Keyless listeners are unordered. Order among listeners is undefined. | coming |
 | One `_outbox` for events and sent commands; `_inbox` for claims | Columns include `order_key`, `tenant`, `correlation_id`, `causation_id`, `origin`, `reply_to_run`. An existing `_outbox` reaches this shape by added nullable or defaulted columns. `_inbox` stays a separate table. | coming |

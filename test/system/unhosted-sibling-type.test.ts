@@ -24,8 +24,8 @@ const src = (platform: string): string => `
 system R {
   subdomain S {
     context A {
-      enum Kind { Fire, Theft }
-      valueobject Addr { street: string city: string }
+      published enum Kind { Fire, Theft }
+      published valueobject Addr { street: string city: string }
       enum Unused { X, Y }
       aggregate Pol with crudish { name: string }
       repository Pols for Pol { }

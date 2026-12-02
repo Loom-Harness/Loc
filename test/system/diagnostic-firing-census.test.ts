@@ -637,6 +637,20 @@ system EnumAmbiguity {
 }`,
   // An event reactor calls an api whose server requires auth: it has no
   // caller credential to forward.
+  "loom.anonymous-route-tenant-data": `
+system S {
+  user { id: string  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain M { context C {
+    aggregate Org with crudish { name: string }
+    aggregate Note with tenantOwned, crudish { text: string }
+    policy { read Note requires true  read Org requires true }
+  } }
+  api A from M
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}`,
   "loom.api-call-principal-unsupported": `
 system S {
   user { id: string  tenantId: string }
@@ -2114,6 +2128,17 @@ system P {
       operation touch() { for n in notes { code := n } }
     }
     repository Orders for Order`),
+  // Another context listening to an event its context keeps internal.
+  "loom.foreign-internal-declaration": `
+system P {
+  context Billing {
+    aggregate Invoice with crudish { amount: int }
+    event Invoiced { invoice: Invoice id }
+  }
+  context Ledger {
+    workflow book { on(e: Billing.Invoiced) { } }
+  }
+}`,
   // Inside a context, another context's declaration named bare (row 510).
   "loom.foreign-name-unqualified": `
 system P {
@@ -3523,6 +3548,18 @@ system S {
   } }
 }`,
 
+  // A published event carrying a type its context keeps internal.
+  "loom.published-carries-internal": `
+system P {
+  context Orders {
+    enum Priority { Low, High }
+    published event OrderPlaced { priority: Priority }
+  }
+}`,
+  // `published` on a root-level declaration, the shared kernel.
+  "loom.published-root-level": `
+published enum Currency { EUR, USD }
+system P { context Orders { aggregate Order with crudish { c: Currency } } }`,
   "loom.reactor-gate-unsatisfiable": `
 system ReactorGate {
   user { id: guid  permissions: string[] }

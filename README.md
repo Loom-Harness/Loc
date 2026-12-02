@@ -96,7 +96,7 @@ system Acme {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-      valueobject Money {
+      published valueobject Money {
         amount: decimal
         currency: string
         invariant amountCannotBeNegative: amount >= 0

@@ -41,7 +41,6 @@ import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../../util/security-headers.js";
-import { TEST_RESET_PATH } from "../../../util/test-reset.js";
 
 // ---------------------------------------------------------------------------
 // Hono-side auth scaffolding emitted per deployable when `auth: required`.
@@ -60,15 +59,17 @@ import { TEST_RESET_PATH } from "../../../util/test-reset.js";
 //
 // Without an `auth { … }` block the user calls `registerUserVerifier(fn)`
 // by hand (index.ts ships a permissive dev stub).  With one, the
-// generated OIDC verifier is registered automatically.  The middleware
-// bypass list mirrors the .NET side: /health, /ready, /metrics,
-// /openapi.json, /swagger (plus /auth for the OIDC handshake).
+// generated OIDC verifier is registered automatically.  The routes the
+// middleware answers without sign-in are the plan's (`anonymousRoutes`).
 // ---------------------------------------------------------------------------
 
 export function emitAuthFiles(
   sys: SystemIR,
   out: Map<string, string>,
   hostedContextNames: readonly string[] = [],
+  /** `METHOD /path` of every route answered without sign-in
+   *  (`anonymousRoutes`, `src/ir/plan/entry-surface.ts`). */
+  anonymous: readonly string[] = [],
 ): void {
   if (!sys.user) return;
   const oidc = sys.auth;
@@ -81,7 +82,7 @@ export function emitAuthFiles(
   const plan = orgContextPlan(sys, hostedContextNames);
   out.set("auth/user-types.ts", renderUserTypes(sys.user, plan));
   out.set("auth/verifier.ts", renderVerifier());
-  out.set("auth/middleware.ts", renderMiddleware(sys.user, !!oidc, tenantClaim, plan));
+  out.set("auth/middleware.ts", renderMiddleware(sys.user, !!oidc, tenantClaim, plan, anonymous));
   out.set("auth/openapi-security.ts", renderOpenApiSecurity(!!oidc, plan.gate));
   // The session routes (always `/auth/me`, plus the OIDC redirect handshake
   // when an `auth { oidc }` block is present) are emitted whenever a
@@ -108,7 +109,7 @@ export function emitAuthFiles(
 
 /** `auth/openapi-security.ts` — what the served OpenAPI document says about
  *  authentication.  The middleware authenticates every request that reaches a
- *  route outside \`BYPASS_PREFIXES\` (a refused one is the 401 below), so the
+ *  route outside \`ANONYMOUS_ROUTES\` (a refused one is the 401 below), so the
  *  document marks exactly those operations: the security requirement, and the
  *  401 problem the middleware answers.  A 403 is declared by the operation's
  *  own route, where a gate can refuse it.  The scheme is a bearer token; under
@@ -133,7 +134,7 @@ function renderOpenApiSecurity(oidc: boolean, orgContext: boolean): string {
 }`;
   const requirement = oidc ? `[{ bearerAuth: [] }, { sessionCookie: [] }]` : `[{ bearerAuth: [] }]`;
   return `// Auto-generated.
-import { BYPASS_PREFIXES } from "./middleware";
+import { ANONYMOUS_ROUTES } from "./middleware";
 
 type Operation = {
   security?: unknown;
@@ -189,10 +190,9 @@ const FORBIDDEN = {
 export function withOpenApiSecurity<D extends object>(document: D): D {
   const doc = document as unknown as Document;
   for (const [path, item] of Object.entries(doc.paths ?? {})) {
-    if (BYPASS_PREFIXES.some((prefix) => path.startsWith(prefix))) continue;
     for (const method of METHODS) {
       const op = item[method] as Operation | undefined;
-      if (!op) continue;
+      if (!op || ANONYMOUS_ROUTES.has(\`\${method.toUpperCase()} \${path}\`)) continue;
       op.security = SECURITY;
       op.responses = { ${orgContext ? `${wireStatus("forbidden")}: FORBIDDEN, ` : ""}...op.responses, ${status}: UNAUTHORIZED };${
         orgContext
@@ -488,6 +488,7 @@ function renderMiddleware(
   oidc: boolean,
   tenantClaim: string | undefined,
   plan: OrgContextPlan,
+  anonymous: readonly string[],
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
@@ -621,22 +622,12 @@ function orgContextForbidden(c: Context, requested: string, homeOrg: string) {
 }
 `
     : "";
-  // Only the handshake's redirect endpoints bypass auth — they must be
-  // reachable without a verified principal.  `/metrics` is on the list for
-  // the same reason `/health` and `/ready` are, and because the compose stack
-  // this generator ALSO emits scrapes it: `monitoring/prometheus.yml` carries
-  // no credentials, so a gated `/metrics` made the two generated halves
-  // disagree — every scrape 401'd (finding F-022).  `/api/auth/me` (the session probe
-  // the frontend guard reads) is deliberately NOT bypassed, so the
-  // middleware populates `currentUser` or rejects with 401.
-  //
-  // The dev-only state reset (`src/util/test-reset.ts`) is bypassed for the
-  // same reason as the probes: it is infra, not domain surface, and an
-  // auth-bearing system's e2e suite would otherwise have to mint a principal
-  // just to empty a table.  Bypassing the middleware is not bypassing
-  // authentication: the route is registered only with an explicit
-  // TEST_RESET=1 AND a TEST_RESET_TOKEN, and refuses (403) any
-  // request whose `x-test-reset-token` header does not match that secret.
+  // The routes answered without sign-in are the plan's (`anonymousRoutes`):
+  // the probes, the sign-in handshake, the dev-only test reset (registered only
+  // with TEST_RESET=1 and a TEST_RESET_TOKEN, and refusing any request without
+  // that secret) and every route whose only gate is `requires true`.
+  // `/api/auth/me` (the session probe the frontend guard reads) is not one, so
+  // the middleware populates `currentUser` or rejects with 401.
   // Ruling D6 (#23): the dev stub refuses a present-but-undecodable
   // `x-dev-claims` header; this is the 400 it answers with.  Not emitted
   // under OIDC — there is no dev stub to throw it.
@@ -660,9 +651,6 @@ function malformedDevClaims(c: Context, detail: string) {
   );
 }
 `;
-  const bypass = oidc
-    ? `["/health", "/ready", "/metrics", "/openapi.json", "/swagger", "${TEST_RESET_PATH}", "${AUTH_BASE_PATH}/login", "${AUTH_BASE_PATH}/callback", "${AUTH_BASE_PATH}/logout", "${AUTH_BASE_PATH}/refresh"]`
-    : `["/health", "/ready", "/metrics", "/openapi.json", "/swagger", "${TEST_RESET_PATH}"]`;
   return `// Auto-generated.
 import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
@@ -673,33 +661,17 @@ import { baseLogger } from "../obs/log";
 ${oidc ? "" : 'import { MalformedDevClaimsError } from "./dev-stub";\n'}import type { User, UserClaims } from "./user-types";
 import { verifyUserOrThrow } from "./verifier";
 
-/** The paths the middleware lets through unauthenticated; the served OpenAPI
- *  document marks every other operation as protected (\`openapi-security.ts\`). */
-export const BYPASS_PREFIXES = ${bypass} as const;
+/** The routes the middleware lets through without sign-in, as \`METHOD /path\`
+ *  in the OpenAPI spelling; the served OpenAPI document marks every other
+ *  operation as protected (\`openapi-security.ts\`). */
+export const ANONYMOUS_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(anonymous)});
+
+/** The \`METHOD /path\` key of a router path (\`/api/orders/:id\`). */
+export function routeKey(method: string, path: string): string {
+  return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
+}
 
 ${orgContextSeam}
-/** Whether a ROUTE (not just middleware) answers this request, read off the
- *  router's own match for it — the exact match the dispatcher runs, so the
- *  gate and the handler can never disagree about which route a spelling of
- *  the path reaches.  Middleware registers under \`ALL\`, which matches every
- *  path; a handler route carries its verb.
- *
- *  The RFC puts ROUTING before authentication.  §15.5.4 names 404 as the code
- *  for an origin server that wishes to hide a resource's existence — 404 is the
- *  sanctioned concealment tool, not 401 — and §15.5.2 defines 401 as missing
- *  credentials FOR THE TARGET RESOURCE, which invites a retry that can never
- *  succeed when there is no such resource.  So a path nothing serves falls
- *  through to the 404 handler rather than being challenged.
- *
- *  Keyed on (METHOD, path), because that is what a router resolves: a wrong
- *  VERB on a path that exists is a ROUTING outcome, answered by the 405
- *  handler ahead of authentication.  Disclosing the served methods to an
- *  anonymous caller is consistent with answering 404 honestly for an unknown
- *  path: concealment has its own sanctioned tool (§15.5.4) and this API does
- *  not use it. */
-function routeMatched(c: Context): boolean {
-  return matchedRoutes(c).some((r) => r.method !== "ALL");
-}
 
 /** Hono middleware that decodes the request's JWT into a User, attaches it
  *  to the ambient RequestContext (the one source of truth, readable by
@@ -738,19 +710,23 @@ export const authMiddleware = createMiddleware<{
   Variables: { currentUser: User };
 }>(async (c, next) => {
   // \`c.req.path\` is the path the router dispatched on (percent-decoded);
-  // the raw pathname is how the client spelled it.  A bypass prefix matches
+  // the raw pathname is how the client spelled it.  An anonymous route admits
   // only its canonical spelling — an encoded spelling of one is gated like
   // any other route.
-  const path = c.req.path;
-  if (path === new URL(c.req.url).pathname) {
-    for (const prefix of BYPASS_PREFIXES) {
-      if (path.startsWith(prefix)) {
-        await next();
-        return;
-      }
-    }
+  // The routes that answer this request, read off the router's own match (the
+  // one the dispatcher runs; middleware registers under \`ALL\`).  Routing comes
+  // before authentication (RFC 9110 §15.5.2, §15.5.4): a path nothing serves
+  // falls through to the 404 handler, and a wrong verb to the 405 one, rather
+  // than being challenged.
+  const routes = matchedRoutes(c).filter((r) => r.method !== "ALL");
+  if (
+    c.req.path === new URL(c.req.url).pathname &&
+    routes.some((r) => ANONYMOUS_ROUTES.has(routeKey(r.method, r.path)))
+  ) {
+    await next();
+    return;
   }
-  if (!routeMatched(c)) {
+  if (routes.length === 0) {
     await next();
     return;
   }

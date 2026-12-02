@@ -25,7 +25,7 @@ const FIXTURE = `
 system Ops {
   subdomain Field {
     context Work {
-      enum Priority { low high }
+      published enum Priority { low high }
       // Carried by the same channel, subscribed by NOBODY.  A broadcast
       // channel delivers everything it carries to every subscriber, so this
       // is the shape the consumer must still be able to decode.
@@ -34,7 +34,7 @@ system Ops {
         at: datetime
         reason: string
       }
-      event WorkOrderCompleted {
+      published event WorkOrderCompleted {
         workOrder: WorkOrder id
         at: datetime
         cost: money
@@ -289,7 +289,7 @@ const MULTI = `
 system Multi {
   subdomain S {
     context Producer {
-      event Done { job: Job id  at: datetime }
+      published event Done { job: Job id  at: datetime }
       aggregate Job with crudish {
         state: string = "open"
         derived display: string = state
