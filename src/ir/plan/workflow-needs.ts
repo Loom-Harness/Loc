@@ -17,6 +17,7 @@ import {
 } from "../types/loom-ir.js";
 import { workflowNeedsCurrentUser } from "../util/op-gates.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { bodyCallGatesUseCurrentUser } from "./gate-ladder.js";
 import { lookupOp } from "./operation-lookup.js";
 
 export { workflowNeedsCurrentUser };
@@ -48,10 +49,11 @@ export function callsAuditedOp(
 }
 
 /** True when a routed `commandHandler` / `queryHandler` must bind the
- *  principal: its body or `return` reads `currentUser`, or it calls an
+ *  principal: its body or `return` reads `currentUser`, it calls an
  *  operation whose hoisted gate or remaining body does (the same reasons a
- *  workflow does — `workflowNeedsCurrentUser`).  An extern handler has no
- *  body. */
+ *  workflow does — `workflowNeedsCurrentUser`), or it creates or removes an
+ *  aggregate whose lifecycle gate does (a handler is the request door,
+ *  `callGates`).  An extern handler has no body. */
 export function handlerNeedsCurrentUser(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: Pick<BoundedContextIR, "aggregates"> & Partial<Pick<BoundedContextIR, "projections">>,
@@ -60,6 +62,7 @@ export function handlerNeedsCurrentUser(
     !h.extern &&
     (handlerUsesCurrentUser(h) ||
       workflowNeedsCurrentUser(h, ctx) ||
+      bodyCallGatesUseCurrentUser(h.statements, ctx, "request") ||
       readsScopedFold(h.statements, ctx.projections ?? []))
   );
 }

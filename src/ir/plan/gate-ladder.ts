@@ -32,7 +32,10 @@ import type {
   ExprIR,
   OperationIR,
   TypeIR,
+  WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { stmtUsesCurrentUser } from "../types/loom-ir.js";
+import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
 import {
   gateReadsParam,
@@ -43,7 +46,8 @@ import {
   type RequiresStmtIR,
   splitLeadingGates,
 } from "../util/op-gates.js";
-import { mapExprChildren, walkExprDeep } from "../util/walk.js";
+import { mapExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
+import { lookupOp } from "./operation-lookup.js";
 
 export { gateReadsParam, gateReadsRow } from "../util/op-gates.js";
 
@@ -377,4 +381,124 @@ export function entryRungs(ladder: readonly LadderCheck[], opts: { authn: boolea
 /** True when `rungs` climb `GATE_ORDER` without stepping back. */
 export function rungsOrdered(rungs: readonly EntryRung[]): boolean {
   return rungs.every((r, i) => i === 0 || gateRank(rungs[i - 1].step) <= gateRank(r.step));
+}
+
+/** Where a call in a body runs from, which decides the gates it owes.
+ *
+ *  - `request` — a command or query handler: the body a route (or a `send`)
+ *    dispatches, so the caller of the handler is the caller the aggregate's
+ *    `requires` gates authorize;
+ *  - `in-process` — a workflow or reactor body: the aggregate is changed by
+ *    the system on the domain's behalf, so its lifecycle gates do not apply.
+ *    An operation's gates still do (a workflow calls the operation the caller
+ *    asked for, and the hoist must not drop the check). */
+export type CallDoor = "request" | "in-process";
+
+/** The aggregate-changing call statements of a body. */
+type GatedCall = Extract<WorkflowStmtIR, { kind: "op-call" | "factory-let" | "repo-delete" }>;
+
+const GATED_CALL_KINDS: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
+  "op-call",
+  "factory-let",
+  "repo-delete",
+]);
+
+function isGatedCall(stmt: WorkflowStmtIR): stmt is GatedCall {
+  return GATED_CALL_KINDS.has(stmt.kind);
+}
+
+/** The aggregate a call statement changes. */
+function callAggregate(
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  stmt: GatedCall,
+): AggregateIR | undefined {
+  return ctx.aggregates.find((a) => a.name === stmt.aggName);
+}
+
+/** The `requires` gates a call statement runs before it changes the
+ *  aggregate, in ladder order — empty for any other statement.
+ *
+ *  - `a.op(…)` → the operation's hoisted gates, at either door;
+ *  - `let o = Agg.create(…)` → the canonical create's gates at the request
+ *    door, as `POST /api/<aggs>` runs them (an event-sourced create's gates
+ *    run in its creation fold, not at the caller);
+ *  - `Repo.remove(o)` → the canonical destroy's gates at the request door, as
+ *    `DELETE /{id}` runs them: the row-independent rung, then the row-reading
+ *    one.
+ *
+ *  Every backend renders the gates of a call from this list; none reads an
+ *  operation's or lifecycle action's gates at a call site itself
+ *  (`test/system/gate-ladder-census.test.ts`). */
+export function callGates(
+  stmt: WorkflowStmtIR,
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  door: CallDoor,
+): RequiresStmtIR[] {
+  if (!isGatedCall(stmt)) return [];
+  switch (stmt.kind) {
+    case "op-call": {
+      const op = lookupOp(ctx, stmt.aggName, stmt.op);
+      return op ? operationGates(op) : [];
+    }
+    case "factory-let": {
+      const agg = callAggregate(ctx, stmt);
+      if (door !== "request" || !agg || agg.persistedAs === "eventLog") return [];
+      return ladderGates(createLadder(canonicalCreate(agg)), "requires");
+    }
+    case "repo-delete": {
+      if (door !== "request") return [];
+      const ladder = destroyLadder(canonicalDestroy(callAggregate(ctx, stmt)), {
+        readsIfMatch: false,
+      });
+      return [...ladderGates(ladder, "requires"), ...ladderGates(ladder, "row-requires")];
+    }
+    default: {
+      const _exhaustive: never = stmt;
+      return _exhaustive;
+    }
+  }
+}
+
+/** True when any gate {@link callGates} gives `stmt` reads `currentUser`, so
+ *  the body must bind the principal before the call. */
+export function callGatesUseCurrentUser(
+  stmt: WorkflowStmtIR,
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  door: CallDoor,
+): boolean {
+  return callGates(stmt, ctx, door).some(stmtUsesCurrentUser);
+}
+
+/** True when any statement of `statements`, at any depth, owes a call gate
+ *  that reads `currentUser`. */
+export function bodyCallGatesUseCurrentUser(
+  statements: readonly WorkflowStmtIR[],
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  door: CallDoor,
+): boolean {
+  let uses = false;
+  for (const top of statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (!uses && callGatesUseCurrentUser(s, ctx, door)) uses = true;
+    });
+  }
+  return uses;
+}
+
+/** Every `requires` a body evaluates, in source order: its own `requires`
+ *  statements and the gates each of its calls owes at `door`
+ *  ({@link callGates}). */
+export function bodyGates(
+  statements: readonly WorkflowStmtIR[],
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  door: CallDoor,
+): ExprIR[] {
+  const out: ExprIR[] = [];
+  for (const top of statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (s.kind === "requires") out.push(s.expr);
+      else for (const g of callGates(s, ctx, door)) out.push(g.expr);
+    });
+  }
+  return out;
 }

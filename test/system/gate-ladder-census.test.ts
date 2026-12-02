@@ -34,6 +34,16 @@ import { expectReach } from "../_helpers/census-reach.js";
 //                   `operationGates(…)` / `lifecycleGates(…)`, or on a local
 //                   bound to one in the same file.
 //                   → take the rung's gates from the ladder (`ladderGates`).
+//   call-gate       a body statement target — a file that renders the
+//                   `op-call` / `factory-let` / `repo-delete` leaves
+//                   (`opCall` / `factoryLet` / `repoDelete`) — that reads
+//                   `operationGates` / `lifecycleGates` itself.  Which gates a
+//                   call owes depends on its door: a handler is the request
+//                   door and owes a create's or destroy's lifecycle gates, a
+//                   workflow or reactor body does not.  A target that picks
+//                   the gate list itself decides the door again, and drops a
+//                   lifecycle gate a handler owes.
+//                   → take the call's gates from `callGates(stmt, ctx, door)`.
 //
 // SCOPE.  Every `.ts` under `src/` except the plan (`src/ir/plan/`), the
 // definition site (`src/ir/util/op-gates.ts`) and the permission-query
@@ -54,6 +64,17 @@ const CLASSIFIERS = new Set([
   "polymorphicReadGates",
 ]);
 const GATE_LISTS = new Set(["operationGates", "lifecycleGates"]);
+/** The workflow statement-target leaves that render an aggregate-changing call. */
+const CALL_LEAVES = new Set(["opCall", "factoryLet", "repoDelete"]);
+
+/** The frozen statement targets that still read an operation's gates at a
+ *  call site: frozen targets take no new rendering, so each keeps rendering
+ *  an op-call's gates and leaves a handler's lifecycle gates unrendered until
+ *  it is unfrozen. */
+const FROZEN_CALL_GATE =
+  "frozen target: renders an op-call's `operationGates` at the call site; a handler's " +
+  "`create` / `destroy` lifecycle gates (`callGates` at the request door) are rendered on " +
+  "the reference pair only";
 
 /** Sites that are not a ladder decision, each with the reason it stays. */
 const WAIVERS: Readonly<Record<string, { standing: string }>> = {
@@ -63,9 +84,12 @@ const WAIVERS: Readonly<Record<string, { standing: string }>> = {
       "always-true `requires true`, which Elixir's compiler rejects as a dead branch, and keeps " +
       "the mask write gates); their order comes from `mergePatchUpdateLadder`",
   },
+  "src/generator/dotnet/workflow-emit.ts::call-gate": { standing: FROZEN_CALL_GATE },
+  "src/generator/java/emit/workflow.ts::call-gate": { standing: FROZEN_CALL_GATE },
+  "src/generator/python/workflows-builder.ts::call-gate": { standing: FROZEN_CALL_GATE },
 };
 /** The waiver count may only fall. */
-const WAIVER_CEILING = 1;
+const WAIVER_CEILING = 4;
 
 function tsFiles(dir: string): string[] {
   const out: string[] = [];
@@ -80,7 +104,7 @@ function tsFiles(dir: string): string[] {
 }
 
 interface Violation {
-  rule: "classifier" | "hand-partition";
+  rule: "classifier" | "hand-partition" | "call-gate";
   file: string;
   where: string;
   text: string;
@@ -111,10 +135,26 @@ function scanSource(file: string, text: string): Violation[] {
     ts.forEachChild(n, collect);
   };
   collect(sf);
+  // A body statement target: it renders one of the call leaves.
+  let callTarget = false;
+  const findLeaves = (n: ts.Node): void => {
+    if (
+      (ts.isPropertyAssignment(n) || ts.isMethodDeclaration(n) || ts.isPropertySignature(n)) &&
+      ts.isIdentifier(n.name) &&
+      CALL_LEAVES.has(n.name.text)
+    ) {
+      callTarget = true;
+    }
+    ts.forEachChild(n, findLeaves);
+  };
+  findLeaves(sf);
   const out: Violation[] = [];
   const visit = (n: ts.Node): void => {
     if (ts.isIdentifier(n) && CLASSIFIERS.has(n.text)) {
       out.push({ rule: "classifier", file: rel, where: at(n), text: n.text });
+    }
+    if (callTarget && ts.isIdentifier(n) && GATE_LISTS.has(n.text)) {
+      out.push({ rule: "call-gate", file: rel, where: at(n), text: n.text });
     }
     if (
       ts.isCallExpression(n) &&
@@ -173,6 +213,27 @@ describe("gate-ladder census: no backend decides a gate's rung itself", () => {
       "const gates = lifecycleGates(d);\nconst pre = gates.filter((g) => isPre(g));",
     );
     expect(viaLocal.map((h) => h.rule)).toEqual(["hand-partition"]);
+  });
+
+  it("the call-gate detector fires on a statement target that reads an operation's gates itself", () => {
+    const hits = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { opCall: (st) => operationGates(lookup(st)).map(render) };",
+    );
+    expect(hits.map((h) => h.rule)).toEqual(["call-gate"]);
+    const lifecycle = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { factoryLet: (st) => lifecycleGates(canonicalCreate(agg(st))).map(render) };",
+    );
+    expect(lifecycle.map((h) => h.rule)).toEqual(["call-gate"]);
+  });
+
+  it("the call-gate detector is silent on a file that renders no call leaf", () => {
+    const hits = scanSource(
+      "src/generator/x/seeded.ts",
+      "const lines = operationGates(op).map(render);",
+    );
+    expect(hits).toEqual([]);
   });
 
   it("no source outside src/ir/plan/ classifies or partitions a gate list (use the ladders + ladderGates)", () => {

@@ -18,7 +18,7 @@ const ROOT = path.resolve(__dirname, "../..");
 const SCANNED = ["src/generator", "src/platform"];
 const TARGET = "honoWorkflowStmtTarget";
 /** The target's load-scope parameter, counted from zero. */
-const LOAD_SCOPE_ARG = 2;
+const LOAD_SCOPE_ARG = 3;
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
