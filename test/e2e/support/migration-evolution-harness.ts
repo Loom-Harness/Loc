@@ -325,9 +325,7 @@ export function generate(
   fs.writeFileSync(dddPath, source.replaceAll("__PLATFORM__", platformClause(platform)));
   // One recorded generation per call, named by its position in the chain (a
   // call that changes nothing records nothing and leaves the name free).
-  const recorded = fs.existsSync(chainDir(outDir))
-    ? fs.readdirSync(chainDir(outDir)).filter((f) => f.endsWith(".json")).length
-    : 0;
+  const recorded = chainEntries(outDir).length;
   try {
     const flag = opts.allowDestructive ? " --allow-destructive" : "";
     execSync(`node ${cli} migrate add gen-${recorded + 1} ${dddPath}${flag}`, {
@@ -356,6 +354,18 @@ export function generate(
 /** The migration chain `generate` records into, beside `app.ddd`. */
 export function chainDir(outDir: string): string {
   return path.join(outDir, "migrations");
+}
+
+/** Every recorded chain entry under `outDir` (context and deployable chains
+ *  alike), as paths, oldest version first. */
+export function chainEntries(outDir: string): string[] {
+  const root = chainDir(outDir);
+  if (!fs.existsSync(root)) return [];
+  const version = (p: string): bigint => BigInt(path.basename(p).split("_")[0]!);
+  return (fs.readdirSync(root, { recursive: true }) as string[])
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => path.join(root, f))
+    .sort((a, b) => (version(a) < version(b) ? -1 : version(a) > version(b) ? 1 : 0));
 }
 
 export async function waitForReady(
@@ -650,9 +660,12 @@ export async function runMoneyBoundsCatchUpGate(): Promise<void> {
     // …and the matching pre-#2575 baseline: strip the bounds from the money
     // column in the recorded chain entry's schema (schema/table/column
     // discovered from the entry itself, not hard-coded).
-    const entryFile = fs.readdirSync(chainDir(tree)).find((f) => f.endsWith(".json"));
-    if (!entryFile) throw new Error(`no recorded migration under ${chainDir(tree)}`);
-    const entryPath = path.join(chainDir(tree), entryFile);
+    const hasMoney = (p: string): boolean =>
+      JSON.parse(fs.readFileSync(p, "utf8")).schema?.tables?.some((t: { columns?: { type?: { kind?: string } }[] }) =>
+        t.columns?.some((c) => c.type?.kind === "decimal"),
+      ) ?? false;
+    const entryPath = chainEntries(tree).find(hasMoney);
+    if (!entryPath) throw new Error(`no recorded migration with a money column under ${chainDir(tree)}`);
     const entry = JSON.parse(fs.readFileSync(entryPath, "utf8"));
     const snap = entry.schema;
     let stripped = 0;
@@ -1589,13 +1602,10 @@ const ACCOUNT_V1 = "aggregate Account with crudish {";
  *  predates the column" half of a catch-up scenario (the other half is
  *  dropping it from the database itself). */
 function dropBaselineColumn(tree: string, table: string, column: string): void {
-  const entries = fs
-    .readdirSync(chainDir(tree))
-    .filter((n) => n.endsWith(".json"))
-    .sort((a, b) => (BigInt(a.split("_")[0]!) < BigInt(b.split("_")[0]!) ? -1 : 1));
+  const entries = chainEntries(tree);
   type Entry = { schema: { tables?: { name: string; columns?: { name: string }[] }[] } };
-  for (const f of [...entries].reverse()) {
-    const p = path.join(chainDir(tree), f);
+  for (const p of [...entries].reverse()) {
+    const f = path.basename(p);
     const entry = JSON.parse(fs.readFileSync(p, "utf8")) as Entry;
     const t = entry.schema.tables?.find((x) => x.name === table);
     if (!t?.columns) continue;

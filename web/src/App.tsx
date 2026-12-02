@@ -2484,7 +2484,7 @@ export default function App(): JSX.Element {
 
   // What recording would write: the live tree against the chain's heads
   // alone.  Without a baseline source the diff's migrations ARE the entries
-  // `recordMigration` writes — each module's Initial when there is no chain.
+  // `recordMigration` writes — each chain's Initial when there is no chain.
   async function previewRecordMigration(): Promise<EvolutionResult | null> {
     const client = buildClientRef.current;
     if (!client) return null;
