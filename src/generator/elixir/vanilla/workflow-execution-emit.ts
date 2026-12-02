@@ -71,7 +71,7 @@
 // ---------------------------------------------------------------------------
 
 import { foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
-import type { SaveEntry } from "../../../ir/plan/index.js";
+import type { ObservedOperation, SaveEntry } from "../../../ir/plan/index.js";
 import {
   bodyIsolation,
   deferredCreates,
@@ -455,6 +455,12 @@ export interface LowerBodyOptions {
   deferCreates?: boolean;
   /** How the body's `send` and `step` render; absent on a body that holds none. */
   steps?: ElixirStepRendering;
+  /** Announces a domain operation the body performs (`observedOperation`):
+   *  the steps the log and metric catalogs ask for, chained where the plan
+   *  places them.  Present on a handler body. */
+  observe?: (op: ObservedOperation) => PipelineStep[];
+  /** The audit rows a statement owes, as links of the chain. */
+  audit?: (st: WorkflowStmtIR) => { before: PipelineStep[]; after: PipelineStep[] } | undefined;
   /** Clauses to chain right after statement `index`, given the name its own
    *  clause bound (absent when it binds none). */
   afterStmt?: (index: number, bound: string | undefined) => BodyLine[] | undefined;
@@ -471,7 +477,11 @@ export function lowerStatements(
   const plan = elixirSavePlan(stmts, saves, ctx, sys);
   const chunks = lowerWorkflowPipeline(
     stmts,
-    elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, steps),
+    {
+      ...elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, steps),
+      ...(opts.observe ? { observe: opts.observe } : {}),
+      ...(opts.audit ? { audit: opts.audit } : {}),
+    },
     ownResult ? { trailing } : { trailing, resultSlot: lastBindingSlot(stmts) },
   );
   const lines = chunks.map((steps, i) => {

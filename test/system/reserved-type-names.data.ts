@@ -141,6 +141,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "PropertyKey",
     "ProvLineage",
     "Provenance",
+    "ProvenanceRecordRow",
     "Proxy",
     "QueryEmissionRefusal",
     "Range",

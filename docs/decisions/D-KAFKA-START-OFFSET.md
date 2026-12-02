@@ -13,8 +13,8 @@ a rejoin after the broker expired the group's offsets. The rabbit twin
 **Decision.** A new group on a work-queue channel starts at the **earliest**
 offset; a `retention: log` (broadcast) channel keeps **latest**. A group with
 committed offsets resumes from them in both cases, so this only decides the
-first join. The predicate is `kafkaStartsAtEarliest`
-(`src/generator/_channels/bindings.ts`); each backend reads it into its binding
+first join. The fact is `brokerStartPosition`
+(`src/ir/plan/delivery.ts`); each backend reads it into its binding
 row and passes it to the kafka driver only (node kafkajs `fromBeginning`, java
 `AUTO_OFFSET_RESET_CONFIG`, .NET `AutoOffsetReset`, python
 `auto_offset_reset`, elixir brod `begin_offset`). The other drivers have no

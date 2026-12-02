@@ -337,6 +337,15 @@ const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channe
  *  `dead_at` columns counts, whichever schema the backend put it in; a database
  *  with none returns at once.  On the bound it returns, and the effects diff
  *  names what never arrived. */
+/** The HTTP reply does not wait for listeners, and the test language's
+ *  `settle` is what waits for them.  Until it parses, a runner settles after
+ *  every request of a case whose model carries a durable channel: it waits
+ *  (bounded) until the outbox holds nothing still owed delivery, so the next
+ *  statement reads what the listeners wrote. */
+export function settlesOutbox(source) {
+  return /\bretention:\s*(work|log)\b/.test(source);
+}
+
 export async function awaitOutboxDrained(pgUrl, { timeoutMs = 15_000 } = {}) {
   const client = new pg.Client({ connectionString: pgUrl });
   await client.connect();

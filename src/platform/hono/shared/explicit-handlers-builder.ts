@@ -1,8 +1,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
-import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
@@ -20,14 +19,10 @@ import {
 } from "../../../ir/plan/route-concurrency.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../../ir/plan/route-success.js";
-import {
-  reasonPhrase,
-  wireCode,
-  wireFixedDetail,
-  wireStatus,
-  wireTitle,
-} from "../../../ir/util/wire-policy.js";
+import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
+import { errorLadderLines } from "./error-ladder.js";
+import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
 import { hatchCtxName, renderHatchContract, renderHatchWrapper } from "./hatch-wrapper.js";
 import { projectionWireName } from "./projection-builder.js";
 
@@ -80,7 +75,6 @@ import { projectionWireName } from "./projection-builder.js";
 // ---------------------------------------------------------------------------
 
 import { claimsDerivedSlot } from "../../../generator/_api/explicit-route-mount.js";
-import { hasDomainFloorAnswer } from "../../../generator/_i18n/domain-floor.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
@@ -90,11 +84,9 @@ import {
   unionMemberObjects,
   unionMoneyArms,
 } from "../../../generator/_payload/union-wire.js";
-import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
 import { camelId, DOMAIN_NAMES, opHandler } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
-import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
 import {
   PAGED_DEFAULT_PAGE,
@@ -114,11 +106,6 @@ import type {
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../../ir/types/wire-types.js";
-import {
-  aggregatesCanTripDanglingReference,
-  aggregatesHaveUniqueKeys,
-  aggregatesNeedConcurrency,
-} from "../../../ir/util/aggregate-flags.js";
 import { type EntryResult, entryErrorTags, entryResult } from "../../../ir/util/entry-result.js";
 import {
   normalizeHandlerReturn,
@@ -161,7 +148,6 @@ import {
   zodForResponseInner,
 } from "./routes-builder.js";
 import {
-  auditAfterSaveLines,
   collectReposForWorkflow,
   entryErrorAnswer,
   entryResultLines,
@@ -813,9 +799,15 @@ function emitRouteHandler(
   // the rows it already changed.  The body renders into `out` at the plain
   // indent and is re-indented into the transaction callback below.
   const writeScope = writeScopeContext(h.statements, ctx);
-  const inTx = bodyIsolation(
-    handlerScope(h, (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command"),
-  ).holdsTransaction;
+  // A body that owes history rows (an audited write, a provenanced save) runs in
+  // one transaction too, so the rows commit with the change.
+  const inTx =
+    bodyIsolation(
+      handlerScope(
+        h,
+        (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
+      ),
+    ).holdsTransaction || handlerWritesHistory(h, ctx);
   const head = out;
   out = [];
   const [handle, dispatcher] = inTx ? ["tx", "__deferred"] : ["db", "events"];
@@ -847,9 +839,11 @@ function emitRouteHandler(
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
   const readPortArgs = readPortResolver(ctx);
+  const historyScope = { handle, repoVarByAgg, usingMikro };
+  const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const chunks = renderWorkflowStmtChunks(
     h.statements,
-    honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined, writeScope),
+    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined, writeScope)),
     "    ",
   );
   chunks.forEach((chunk, i) => {
@@ -866,11 +860,18 @@ function emitRouteHandler(
       );
     }
   });
-  for (const save of h.savesAtExit) {
-    out.push(
-      `    await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
-    );
-  }
+  out.push(
+    ...exitSaveLines(
+      h.savesAtExit,
+      h.statements,
+      "    ",
+      announcer,
+      historyScope,
+      ctx,
+      (save) =>
+        `await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
+    ),
+  );
   if (hasReturn) {
     const retExpr = renderExprWithParams(h.returnValue!, paramExprs, "this", readPortArgs);
     // A domain entity/part return projects to its wire shape via the owning
@@ -1113,9 +1114,11 @@ function entryHandlerBody(
     );
   }
   const readPortArgs = readPortResolver(ctx);
+  const historyScope = { handle: "tx", repoVarByAgg, usingMikro };
+  const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const body = renderWorkflowStmtChunks(
     h.statements,
-    honoWorkflowStmtTarget(ctx, paramExprs, "this", { dbHandle: "tx", repoVarByAgg, usingMikro }),
+    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined)),
     "        ",
   ).flatMap((chunk, i) =>
     cc && i === cc.loadIndex
@@ -1131,14 +1134,19 @@ function entryHandlerBody(
         ]
       : chunk,
   );
-  const audits = auditAfterSaveLines(body, "        ");
-  out.push(...audits.head, ...body);
-  for (const save of h.savesAtExit) {
-    out.push(
-      `        await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
-    );
-  }
-  out.push(...audits.tail);
+  out.push(...body);
+  out.push(
+    ...exitSaveLines(
+      h.savesAtExit,
+      h.statements,
+      "        ",
+      announcer,
+      historyScope,
+      ctx,
+      (save) =>
+        `await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
+    ),
+  );
   const errorTest = entryErrorTags(er)
     .map((t) => `handlerResult.type === ${JSON.stringify(t)}`)
     .join(" || ");
@@ -1381,131 +1389,20 @@ export function buildExplicitRoutesFile(
     body.push(...block.map((l) => `  ${l}`));
     body.push("");
   }
-  // RFC 7807 responder — identical to the workflow router's onError.
-  body.push(`  app.onError((err, c) => {`);
-  body.push(`    const trace_id = c.get("requestId") ?? "";`);
-  // M-T5.20 — the denial ladder resolves through the api's `httpStatus` map,
-  // exactly like the aggregate + workflow routers. This file serves ROUTES from
-  // possibly several contexts; every context carries the SAME app-wide fold, so
-  // the first one is representative. Defaults 422 / 403 ⇒ byte-identical.
-  const structuralMap = contexts[0]?.structuralErrorStatuses;
-  const exDomainStatus = wireStatus("domain-floor", structuralMap);
-  const exForbiddenStatus = wireStatus("forbidden", structuralMap);
-  // ── the CONFLICT rungs (M-T6.28) ──────────────────────────────────────
-  // This router is a WRITE path (`POST /api/place` — an extern `commandHandler`
-  // that loads an aggregate, invokes an operation and `save`s it), and its
-  // ladder could not express 409 at all: the `problem` signature was typed
-  // `400 | 403 | 404 | 422 | 500` and the file imported neither
-  // `DisallowedError` nor `ConcurrencyError`.  So a save that lost an optimistic
-  // -lock race, or tripped a `unique (…)` index, answered `500 / "internal"`
-  // here while the SAME concept on `/api/<agg>/…` answered 409 — one app, one
-  // wire concept, two answers.
-  //
-  // Gated exactly as the aggregate router gates them, over every context this
-  // file serves: `ConcurrencyError` is only emitted into `domain/errors.ts` for
-  // a versioned / event-sourced aggregate, and only a table with a declared
-  // `unique` key can raise SQLSTATE 23505 — so a project with neither stays
-  // byte-identical.
-  const exAggregates = contexts.flatMap((c) => c.aggregates);
-  const exNeedsConcurrency = aggregatesNeedConcurrency(exAggregates);
-  const exHasUniqueKeys = aggregatesHaveUniqueKeys(exAggregates);
-  const exDisallowedStatus = wireStatus("state-gate", structuralMap);
-  const exUniquenessStatus = wireStatus("unique-conflict", structuralMap);
-  const exConcurrencyStatus = wireStatus("version-conflict", structuralMap);
-  // The domain not-found rung — an extern/explicit handler that loads by id
-  // raises the same `AggregateNotFoundError` the aggregate routes do, so it
-  // must answer the same `httpStatus`-resolved status.
-  const exNotFoundStatus = wireStatus("not-found", structuralMap);
-  const exStatuses = new Set<number>([
-    wireStatus("malformed-body"),
-    exForbiddenStatus,
-    exNotFoundStatus,
-    wireStatus("field-invalid"),
-    exDomainStatus,
-    wireStatus("internal"),
-    exDisallowedStatus,
-  ]);
-  if (exHasUniqueKeys) exStatuses.add(exUniquenessStatus);
-  if (exNeedsConcurrency) exStatuses.add(exConcurrencyStatus);
-  // An unfilled extern handler stub throws `NotImplementedError`: the
-  // implementation is absent (501), not a server fault.
-  const exHasExternHandler = contexts.some((c) =>
-    [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])].some((h) => h.extern),
-  );
-  if (exHasExternHandler) exStatuses.add(wireStatus("not-implemented"));
-  const exProblemUnion = [...exStatuses].sort((a, b) => a - b).join(" | ");
+  // The ladder every domain router shares (`error-ladder.ts`).  This file
+  // serves routes of possibly several contexts, and every context carries the
+  // same app-wide status fold, so the first is representative.  An unfilled
+  // extern handler stub throws `NotImplementedError`: the implementation is
+  // absent (501), not a server fault.
   body.push(
-    `    const problem = (status: ${exProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    ...errorLadderLines({
+      aggregates: contexts.flatMap((c) => c.aggregates),
+      contexts,
+      externBody: contexts.some((c) =>
+        [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])].some((h) => h.extern),
+      ),
+    }),
   );
-  body.push(
-    // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
-    // the body carries `err.detail` (the constant `Forbidden`, never the gate source).
-    `    if (err instanceof ${T.ForbiddenError}) { ${renderHonoLogCall("forbidden", `message: err.message, status: ${exForbiddenStatus}`)} return problem(${exForbiddenStatus}, ${JSON.stringify(wireTitle("forbidden", structuralMap))}, err.detail, ${JSON.stringify(wireCode("forbidden"))}); }`,
-  );
-  body.push(
-    // The state-gate rung.  Ordered before `DomainError` exactly as in the
-    // aggregate router.  Reachability: the `when` gate is emitted at the
-    // DOMAIN-METHOD entry (`typescript/emit/aggregate.ts`) as well as at the
-    // route, so an operation invoked from a handler here DOES evaluate it and
-    // this arm answers that refusal — plus any `DisallowedError` a user-authored
-    // extern impl raises.  (Before M-T6.38 the gate was route-only, so a write
-    // driven from here landed unrefused.)
-    `    if (err instanceof ${T.DisallowedError}) return problem(${exDisallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, ${JSON.stringify(wireCode("state-gate"))});`,
-  );
-  body.push(
-    `    if (err instanceof ${T.DomainError}) return ${domainFloorAnswer(contexts.some(hasDomainFloorAnswer), exDomainStatus, wireTitle("domain-floor", structuralMap), `problem(${exDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", structuralMap))}, err.message, err.problemCode)`)};`,
-  );
-  body.push(
-    `    if (err instanceof ${T.AggregateNotFoundError}) return problem(${exNotFoundStatus}, ${JSON.stringify(wireTitle("not-found", structuralMap))}, err.message, ${JSON.stringify(wireCode("not-found"))});`,
-  );
-  // PG foreign_key_violation — a write named a reference that does not resolve
-  // (a missing row, or one outside the row's tenant: ref-admission).  Answered
-  // as the aggregate router answers it: the domain floor, dangling-reference.
-  if (aggregatesCanTripDanglingReference(exAggregates)) {
-    body.push(
-      `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)})) return problem(${exDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", structuralMap))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
-    );
-  }
-  if (exHasUniqueKeys) {
-    body.push(
-      // PG unique_violation — drizzle wraps the driver error, so the SQLSTATE
-      // rides `err.cause` under v5 and `err` under older drizzle; read both, as
-      // the aggregate router does.
-      `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505")) return problem(${exUniquenessStatus}, ${JSON.stringify(wireTitle("unique-conflict"))}, ${JSON.stringify(wireFixedDetail("unique-conflict"))}, ${JSON.stringify(wireCode("unique-conflict"))});`,
-    );
-  }
-  if (exNeedsConcurrency) {
-    body.push(
-      `    if (err instanceof ${T.ConcurrencyError}) return problem(${exConcurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
-    );
-  }
-  body.push(...savePreconditionArmLines(contexts));
-  if (exHasExternHandler) {
-    body.push(
-      // The stub's message names the file to fill in: log only; the wire gets the
-      // constant 501 detail.
-      `    if (err instanceof NotImplementedError) { ${renderHonoLogCall("internalError", `error: err.message, status: ${wireStatus("not-implemented")}`)} return problem(${wireStatus("not-implemented")}, ${JSON.stringify(wireTitle("not-implemented"))}, ${JSON.stringify(wireFixedDetail("not-implemented"))}, ${JSON.stringify(wireCode("not-implemented"))}); }`,
-    );
-  }
-  body.push(
-    // RS-28: the extern arm sanitizes like every other 500.  `err.message`
-    // interpolates the INNER exception the user handler threw — driver text,
-    // URLs, connection strings — into a public body.  op + aggregate already
-    // reach the operator via the `extern_handler_threw` catalog event.
-    `    if (err instanceof ${T.ExternHandlerError}) { console.error(err); return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id }); }`,
-  );
-  body.push(
-    // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
-    // faults it detects itself (a malformed JSON body is the common one, at
-    // 400).  Without this arm it falls past every domain check into the
-    // generic 500 below, reporting a CLIENT fault as a server fault.
-    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": trace_id }); }`,
-  );
-  body.push(`    console.error(err);`);
-  body.push(
-    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
-  );
-  body.push(`  });`);
   body.push("");
   body.push(`  return app;`);
   body.push(`}`);

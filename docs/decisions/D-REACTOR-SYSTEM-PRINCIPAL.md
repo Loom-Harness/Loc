@@ -54,7 +54,7 @@ snapshots the raising frame's **event origin** — `{tenant, orgPath, causedBy}`
 — where the event leaves it:
 
 - **Outbox row:** under the reserved payload key `__origin`
-  (`LOOM_OUTBOX_ORIGIN_KEY`, `src/util/channels.ts`) — inside the existing JSON
+  (`DELIVERY_ENVELOPE.originKey`, `src/ir/plan/delivery.ts`) — inside the existing JSON
   `payload`, so the `_outbox` schema does not change; every relay strips
   it before decoding the event.
 - **Envelope:** the CloudEvents extension attributes `tenantid` (already in

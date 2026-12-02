@@ -140,6 +140,11 @@ import {
 import { JAVA_INSTANCE_READS_FIELD, javaInstanceReadsClass } from "./emit/workflow-instances.js";
 import { type SentRecordResolver, workflowBodies } from "./emit/workflow-steps.js";
 import {
+  AUDIT_RECORDS_FIELD,
+  HTTP_METRICS_FIELD,
+  javaHandlerAnnouncer,
+} from "./handler-history.js";
+import {
   externDomainImports,
   javaHatchCtxName,
   javaHatchReposName,
@@ -436,6 +441,9 @@ function renderHandlerClass(
    *  transaction its caller holds: an expected-failure answer then rolls back
    *  to a savepoint taken on entry instead of the whole transaction. */
   joined = false,
+  /** The principal's declared `user` fields on an authed deployable, which an
+   *  audit row names as its actor; absent otherwise. */
+  actorFields?: readonly string[],
 ): string {
   const handlerName = `${h.name}Handler`;
   // A history read (`let h = Orders.history(id)`) calls the aggregate
@@ -524,16 +532,24 @@ function renderHandlerClass(
   // with the loaded row's version right after the load.
   const cc = handlerConcurrency(ctx, h);
   const checksVersion = !!cc?.readsIfMatch;
+  const announcer = javaHandlerAnnouncer(ctx, h.savesAtExit, {
+    actor: actorFields ? "auditActor()" : "null",
+    local: (name) => boundLocal(renderCtx, name),
+    repoField,
+    snapshot: (agg, expr) => `${agg}Response.from(${expr})`,
+  });
   const bodyLines = renderWorkflowStmtChunks(
     h.statements,
-    javaWorkflowStmtTarget(
-      ctx,
-      renderCtx,
-      hasEmit ? "__events" : undefined,
-      collectUnionFindLets(h.statements),
-      undefined,
-      publishes ? EVENT_PUBLISHER : undefined,
-      writeScopeContext(h.statements, ctx),
+    announcer.wrap(
+      javaWorkflowStmtTarget(
+        ctx,
+        renderCtx,
+        hasEmit ? "__events" : undefined,
+        collectUnionFindLets(h.statements),
+        undefined,
+        publishes ? EVENT_PUBLISHER : undefined,
+        writeScopeContext(h.statements, ctx),
+      ),
     ),
     "        ",
   ).flatMap((chunk, i) =>
@@ -559,9 +575,10 @@ function renderHandlerClass(
     : [];
   const answersFailure = savepoint;
   const saveLines = [
-    ...h.savesAtExit.map(
-      (s) => `        ${repoField(s.aggName)}.save(${boundLocal(renderCtx, s.name)});`,
-    ),
+    ...h.savesAtExit.flatMap((s) => [
+      `        ${repoField(s.aggName)}.save(${boundLocal(renderCtx, s.name)});`,
+      ...announcer.afterSave(s.name, "        "),
+    ]),
     ...(answersFailure ? [] : drainLines),
     ...(hasEmit
       ? [
@@ -629,10 +646,20 @@ function renderHandlerClass(
     ...(patches ? ["java.util.Set<String> patched"] : []),
   ].join(", ");
 
+  // The operation counter, injected only when the body raises it.
+  const announced = [...bodyLines, ...saveLines];
+  const usesMetrics = announced.some((l) => l.includes(`${HTTP_METRICS_FIELD}.`));
+  // An audited write inserts its row through the audit repository, and on an
+  // authed deployable names the principal as the row's actor.
+  const audits = announced.some((l) => l.includes(`${AUDIT_RECORDS_FIELD}.save(`));
+  const injectsAccessor = usesUser || (audits && !!actorFields);
+
   const fields = [
     ...repoAggs.map((a) => `    private final ${a}Repository ${repoField(a)};`),
     ...calledServices.reading.map((s) => `    private final ${s} ${DOMAIN_NAMES.java.stem(s)};`),
-    ...(usesUser ? ["    private final CurrentUserAccessor currentUserAccessor;"] : []),
+    ...(injectsAccessor ? ["    private final CurrentUserAccessor currentUserAccessor;"] : []),
+    ...(audits ? [`    private final AuditRecordRepository ${AUDIT_RECORDS_FIELD};`] : []),
+    ...(usesMetrics ? [`    private final HttpMetrics ${HTTP_METRICS_FIELD};`] : []),
     ...(hasEmit || publishes
       ? [`    private final ${APP_EVENT_PUBLISHER} ${EVENT_PUBLISHER};`]
       : []),
@@ -646,7 +673,9 @@ function renderHandlerClass(
   const ctorParams = [
     ...repoAggs.map((a) => `${a}Repository ${repoField(a)}`),
     ...calledServices.reading.map((s) => `${s} ${DOMAIN_NAMES.java.stem(s)}`),
-    ...(usesUser ? ["CurrentUserAccessor currentUserAccessor"] : []),
+    ...(injectsAccessor ? ["CurrentUserAccessor currentUserAccessor"] : []),
+    ...(audits ? [`AuditRecordRepository ${AUDIT_RECORDS_FIELD}`] : []),
+    ...(usesMetrics ? [`HttpMetrics ${HTTP_METRICS_FIELD}`] : []),
     ...(hasEmit || publishes ? [`${APP_EVENT_PUBLISHER} ${EVENT_PUBLISHER}`] : []),
     ...(savepoint ? [`${ENTITY_MANAGER} entityManager`] : []),
     ...[...historyAggs].map((a) => `${a}Service ${javaHistoryServiceField(a)}`),
@@ -660,7 +689,9 @@ function renderHandlerClass(
     ...calledServices.reading.map(
       (s) => `        this.${DOMAIN_NAMES.java.stem(s)} = ${DOMAIN_NAMES.java.stem(s)};`,
     ),
-    ...(usesUser ? ["        this.currentUserAccessor = currentUserAccessor;"] : []),
+    ...(injectsAccessor ? ["        this.currentUserAccessor = currentUserAccessor;"] : []),
+    ...(audits ? [`        this.${AUDIT_RECORDS_FIELD} = ${AUDIT_RECORDS_FIELD};`] : []),
+    ...(usesMetrics ? [`        this.${HTTP_METRICS_FIELD} = ${HTTP_METRICS_FIELD};`] : []),
     ...(hasEmit || publishes ? [`        this.${EVENT_PUBLISHER} = ${EVENT_PUBLISHER};`] : []),
     ...(savepoint ? [`        this.entityManager = entityManager;`] : []),
     ...[...historyAggs].map(
@@ -737,7 +768,20 @@ function renderHandlerClass(
       .filter((a) => servicePkgOf && servicePkgOf(a) !== appPkg)
       .sort()
       .map((a) => `import ${servicePkgOf!(a)}.${a}Service;`),
-    usesUser ? `import ${basePkg}.auth.CurrentUserAccessor;` : null,
+    injectsAccessor ? `import ${basePkg}.auth.CurrentUserAccessor;` : null,
+    ...(audits
+      ? [
+          `import ${basePkg}.config.RequestContext;`,
+          `import ${basePkg}.infrastructure.persistence.AuditRecord;`,
+          `import ${basePkg}.infrastructure.persistence.AuditRecordRepository;`,
+          `import java.time.OffsetDateTime;`,
+          `import java.util.UUID;`,
+          `import tools.jackson.databind.node.NullNode;`,
+          ...ctx.aggregates
+            .filter((a) => announced.some((l) => l.includes(`${a.name}Response.from(`)))
+            .map((a) => `import ${(servicePkgOf ?? entityPkgOf)(a.name)}.${a.name}Response;`),
+        ]
+      : []),
     savepoint ? `import ${basePkg}.config.TxSavepoint;` : null,
     `import ${basePkg}.domain.common.*;`,
     `import ${basePkg}.domain.enums.*;`,
@@ -745,6 +789,7 @@ function renderHandlerClass(
     `import ${basePkg}.domain.ids.*;`,
     `import ${basePkg}.domain.valueobjects.*;`,
     usesCatalog ? `import ${basePkg}.config.CatalogLog;` : null,
+    usesMetrics ? `import ${basePkg}.config.HttpMetrics;` : null,
     ``,
     `@Service`,
     tx,
@@ -768,6 +813,24 @@ function renderHandlerClass(
     ...saveLines,
     ...returnLines,
     `    }`,
+    // The audit row's `actor` (RS-45): the principal in its declared `user`
+    // shape, or null.
+    ...(audits && actorFields
+      ? [
+          ``,
+          `    private java.util.Map<String, Object> auditActor() {`,
+          `        var user = currentUserAccessor.user();`,
+          `        if (user == null) {`,
+          `            return null;`,
+          `        }`,
+          `        var actor = new java.util.LinkedHashMap<String, Object>();`,
+          ...actorFields.map(
+            (f) => `        actor.put(${JSON.stringify(f)}, user.${DOMAIN_NAMES.java.prop(f)}());`,
+          ),
+          `        return actor;`,
+          `    }`,
+        ]
+      : []),
     `}`,
     ``,
   );
@@ -794,6 +857,8 @@ export function emitExplicitHandlers(
   hatchHost?: HatchHost,
   /** The handlers a workflow `send` reaches (`sentHandlerNames`). */
   sentHandlers: ReadonlySet<string> = new Set(),
+  /** See `renderHandlerClass`. */
+  actorFields?: readonly string[],
 ): { name: string; content: string }[] {
   const files: { name: string; content: string }[] = [];
   const pushHandler = (h: Handler, kind: "command" | "query"): void => {
@@ -874,6 +939,7 @@ export function emitExplicitHandlers(
         domainServicePkg,
         servicePkgOf,
         sentHandlers.has(`${ctx.name}.${h.name}`),
+        actorFields,
       ),
     });
   };

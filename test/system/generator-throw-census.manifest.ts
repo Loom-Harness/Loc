@@ -435,7 +435,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_workflow/stmt-target.ts#liveLeaf": {
     guardedBy: ["loom.target-frozen-unsupported"],
   },
-  "src/generator/_workflow/stmt-target.ts#lowerPipelineStmt": {
+  "src/generator/_workflow/stmt-target.ts#lowerPipelineStmtOwn": {
     guardedBy: ["loom.target-frozen-unsupported"],
   },
   "src/generator/_workflow/stmt-target.ts#unrendered": {

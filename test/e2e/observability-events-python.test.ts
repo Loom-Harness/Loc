@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { requireDocker } from "./support/docker-probe.js";
+import { driveHandlerRoutes, expectHandlerObservability } from "./support/handler-obs.js";
 
 // ---------------------------------------------------------------------------
 // Observability events on the Python backend — end-to-end regression
@@ -90,6 +91,115 @@ function parseLines(raw: string): LogLine[] {
 describe.skipIf(!ENABLED)(
   "generated Python backend emits the observability catalog on stdout (LOOM_OBS_E2E_PYTHON=1)",
   () => {
+    it("a route served by an explicit handler logs and counts its operations like a derived route", async () => {
+      if (!PG_URL_OVERRIDE) requireDocker("LOOM_OBS_E2E_PYTHON=1", "LOOM_OBS_PG_URL");
+      if (!hasUv()) throw new Error("LOOM_OBS_E2E_PYTHON=1 set but `uv` is not on PATH.");
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-obs-py-handlers-"));
+      const appPort = await freePort();
+      const pgContainer = `loom-obs-pg-handlers-${Date.now()}`;
+      let child: ReturnType<typeof spawn> | null = null;
+      let startedContainer = false;
+      try {
+        let pgUrl = PG_URL_OVERRIDE;
+        if (!pgUrl) {
+          const pgPort = await freePort();
+          execSync(
+            `docker run -d --rm --name ${pgContainer} ` +
+              `-e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app ` +
+              `-p ${pgPort}:5432 postgres:18-alpine`,
+            { stdio: "pipe", timeout: 60_000 },
+          );
+          startedContainer = true;
+          const pgDeadline = Date.now() + 60_000;
+          while (Date.now() < pgDeadline) {
+            try {
+              execSync(`docker exec ${pgContainer} pg_isready -U postgres`, {
+                stdio: "pipe",
+                timeout: 5_000,
+              });
+              break;
+            } catch {
+              await new Promise((r) => setTimeout(r, 500));
+            }
+          }
+          pgUrl = `postgresql+asyncpg://postgres:postgres@127.0.0.1:${pgPort}/app`;
+        }
+        // The explicit-handler fixture, re-targeted at the Python backend.
+        const source = path.join(outDir, "shop.ddd");
+        fs.writeFileSync(
+          source,
+          fs
+            .readFileSync(path.join(repoRoot, "test/e2e/fixtures/obs-handlers/shop.ddd"), "utf8")
+            .replace("platform: node", "platform: python"),
+        );
+        execSync(
+          `node ${cli} scaffold ${source} -o ${outDir} && node ${cli} generate system ${source} -o ${outDir}`,
+          {
+            stdio: "pipe",
+            cwd: repoRoot,
+          },
+        );
+        const proj = path.join(outDir, "shop");
+        execSync("uv sync", { cwd: proj, stdio: "pipe", timeout: 300_000 });
+        child = spawn(
+          path.join(proj, ".venv", "bin", "python"),
+          ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", String(appPort)],
+          {
+            cwd: proj,
+            env: { ...process.env, DATABASE_URL: pgUrl, PORT: String(appPort) },
+            stdio: ["ignore", "pipe", "pipe"],
+            detached: true,
+          },
+        );
+        let stdout = "";
+        child.stdout!.on("data", (c: Buffer) => {
+          stdout += c.toString("utf8");
+        });
+        child.stderr!.on("data", (c: Buffer) => {
+          stdout += c.toString("utf8");
+        });
+        await new Promise<void>((resolve, reject) => {
+          const deadline = Date.now() + 120_000;
+          const tick = setInterval(() => {
+            if (parseLines(stdout).some((l) => l.event === "server_listening")) {
+              clearInterval(tick);
+              resolve();
+            } else if (Date.now() > deadline) {
+              clearInterval(tick);
+              reject(
+                new Error(
+                  `server didn't reach server_listening; stdout:\n${stdout.slice(0, 8192)}`,
+                ),
+              );
+            }
+          }, 200);
+        });
+        const base = `http://127.0.0.1:${appPort}`;
+        const id = await driveHandlerRoutes(base);
+        await new Promise<void>((resolve) => setTimeout(resolve, 300));
+        const metrics = await (await fetch(`${base}/metrics`)).text();
+        expectHandlerObservability(parseLines(stdout), metrics, id);
+      } finally {
+        try {
+          if (child?.pid) process.kill(-child.pid, "SIGKILL");
+        } catch {
+          /* ignore */
+        }
+        if (startedContainer) {
+          try {
+            execSync(`docker rm -f ${pgContainer}`, { stdio: "pipe", timeout: 30_000 });
+          } catch {
+            /* ignore */
+          }
+        }
+        try {
+          fs.rmSync(outDir, { recursive: true, force: true });
+        } catch {
+          /* ignore */
+        }
+      }
+    }, 600_000);
+
     it("boot + /health round-trip emits the catalog lifecycle + request bracket", async () => {
       // Loud prerequisite failures (not silent skips) so CI drift surfaces.
       if (!PG_URL_OVERRIDE) requireDocker("LOOM_OBS_E2E_PYTHON=1", "LOOM_OBS_PG_URL");
