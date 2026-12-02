@@ -44,7 +44,7 @@ system S {
         operation confirm() extern { precondition status == "draft" }
       }
       repository Orders for Order { }
-      extern queryHandler GetQuote(sku: string): string;
+      queryHandler GetQuote(sku: string): string extern;
     }
   }
   api CApi from M {
@@ -72,7 +72,7 @@ describe("a hatch path is never a generated path", () => {
     const without = await generateSystemResult(
       system(platform)
         .replace(/\s*operation confirm\(\) extern \{[^}]*\}/, "")
-        .replace(/\s*extern queryHandler GetQuote\([^)]*\): string;/, "")
+        .replace(/\s*queryHandler GetQuote\([^)]*\): string extern;/, "")
         .replace(/\s*route GET "\/quotes\/\{sku\}" -> C\.GetQuote/, ""),
     );
     expect(without.hatches.size).toBe(0);

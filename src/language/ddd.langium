@@ -1052,22 +1052,22 @@ ContextMember:
 // handler).  Layering contracts (queryHandler must not save; a
 // commandHandler may touch only one aggregate) are enforced by the IR
 // validator, not the grammar.
-// An `extern` handler is BODYLESS (`;`): it declares the signature (params +
-// return contract) but hands the implementation to a scaffold-once, user-owned
-// impl file the generated dispatch calls (one external-service call around one
-// aggregate).  `'{' … '}' | ';'` is the discriminator (distinct tokens — the
+// An `extern` handler (`commandHandler H(c: C): R extern;`) declares the
+// signature (params + return contract) but hands the implementation to a
+// scaffold-once, user-owned impl file the generated dispatch calls (one
+// external-service call around one aggregate).  `'{' … '}' | ';'` is the discriminator (distinct tokens — the
 // AST stays non-recursive, mirroring FunctionDecl's `'=' | '{'`); the
 // extern-vs-body pairing is enforced by the AST validator
 // (`loom.extern-handler-has-body` / `loom.handler-missing-body`), not the
 // grammar.
 CommandHandler:
-    CallableLeadModifiers (extern?='extern')? 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-        CallableSigModifiers (':' returnType=TypeRef)? CallableGates
+    CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+        (':' returnType=TypeRef)? CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
 QueryHandler:
-    CallableLeadModifiers (extern?='extern')? 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-        CallableSigModifiers ':' returnType=TypeRef CallableGates
+    CallableLeadModifiers 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+        ':' returnType=TypeRef CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
 EnumDecl:
@@ -1659,7 +1659,7 @@ WorkflowMember:
 WorkflowCreateDecl:
     CallableLeadModifiers 'create' (name=ID)?
         '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-        CallableSigModifiers (':' returnType=TypeRef)?
+        (':' returnType=TypeRef)? CallableSigModifiers
         ('by' correlation=CorrelationExpr)?
         CallableGates
     ('{'
@@ -1932,7 +1932,7 @@ DomainService:
 // aggregate-operation-only.
 DomainServiceOperation:
     CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists') '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-    CallableSigModifiers (':' returnType=TypeRef)? CallableGates '{'
+    (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         stmts+=Statement*
     '}';
 
@@ -2101,12 +2101,11 @@ Unique:
 // unchanged (byte-identical across all eleven targets).
 //
 // Position follows the aggregate `Operation` spelling, which is the one every
-// other site is a fork of: `private` leads, `extern`/`audited` sit after the
-// parameter list, `requires`/`when` after the return type and before the body.
-// Phase 3 of the design collapses the three LEGACY `extern` positions (handler
-// prefix, `component`/ui-`function` suffix) onto the single infix spelling;
-// until then both spellings parse, which is why `CommandHandler` /
-// `QueryHandler` carry an `extern` assignment in two places.
+// other site is a fork of: `private` leads; the modifiers `extern` / `audited`
+// sit after the whole signature (parameter list, then return type); the gates
+// `requires` / `when` follow, before the body.  `extern` is written in that one
+// place at every callable, as it sits before `from` on a ui `function` /
+// `component`.
 
 fragment CallableLeadModifiers:
     (private?='private')?;
@@ -2126,7 +2125,7 @@ fragment CallableGates:
 //                           (distinct tokens — the AST stays non-recursive).
 FunctionDecl:
     CallableLeadModifiers 'function' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-        CallableSigModifiers ':' returnType=TypeRef CallableGates
+        ':' returnType=TypeRef CallableSigModifiers CallableGates
         ( '=' body=Expression
         | '{' block+=Statement* '}'
         );
@@ -2138,7 +2137,7 @@ FunctionDecl:
 // (argument validation inside the body, 400).
 Operation:
     CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (params+=Parameter (',' params+=Parameter)*)? ')'
-        CallableSigModifiers (':' returnType=TypeRef)? CallableGates '{'
+        (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*
     '}';
 

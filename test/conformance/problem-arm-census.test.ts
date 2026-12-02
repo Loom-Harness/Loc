@@ -216,7 +216,7 @@ system LadderCensus {
         attempts: int
         create(e: ItemBumped) by e.item { attempts := 1 }
       }
-      extern commandHandler PlaceItem(name: string): Item id;
+      commandHandler PlaceItem(name: string): Item id extern;
     }
   }
   api A from S {
