@@ -3,6 +3,8 @@
 // generation path the CLI has.  No toolchain imports: the e2e build gates use
 // these to write the fixture they hand to `bin/cli.js generate system`.
 
+import { platformSource } from "../fixtures/corpus/backends.js";
+
 export type BackendPlatform = "node" | "dotnet";
 
 /** The deployable a wrapped fixture emits into — `<out>/<deployable>/`. */
@@ -145,11 +147,15 @@ export function onBackend(
   deployable: string,
   platform: AnyBackendPlatform,
 ): string {
-  const head = new RegExp(`(\\bdeployable\\s+${deployable}\\s*\\{[^}]*?\\bplatform:\\s*)(\\w+)`);
+  // A Phoenix deployable renders pages, so it names its design pack; the
+  // clause goes with the platform and leaves with it.
+  const head = new RegExp(
+    `(\\bdeployable\\s+${deployable}\\s*\\{[^}]*?\\bplatform:\\s*)(\\w+)(\\s+design:\\s*\\w+)?`,
+  );
   if (!head.test(source)) {
     throw new Error(`onBackend: no \`deployable ${deployable} { platform: … }\` in the source`);
   }
-  return source.replace(head, `$1${platform}`);
+  return source.replace(head, `$1${platformSource(platform)}`);
 }
 
 /** Rename deployable `from` to `to` in every position that names a deployable:

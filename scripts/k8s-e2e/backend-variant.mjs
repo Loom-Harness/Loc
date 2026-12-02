@@ -16,7 +16,7 @@ const PLATFORMS = {
   dotnet: "dotnet",
   python: "python",
   java: "java",
-  phoenix: "elixir",
+  phoenix: "elixir design: coreComponents",
 };
 
 const [input, workload, output] = process.argv.slice(2);
