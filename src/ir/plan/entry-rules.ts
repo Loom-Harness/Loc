@@ -1,0 +1,299 @@
+// The model's rules on one entry: what the entry checks besides its gate
+// ladder, stated as data for the readers that describe an entry to someone
+// who implements it in another stack (the reference OpenAPI document's
+// `x-rules`, the briefs, the conformance probes).
+//
+// Every fact here is decided elsewhere in the plan or in the enriched IR and
+// is only gathered per entry:
+//
+//   - the save rules — each aggregate the entry writes checks its invariants
+//     on every save, an operation's `precondition`s before its body, the
+//     aggregate's save-time preconditions atomically with the write, and
+//     admits each persisted reference in the scope `ref-scope.ts` decides;
+//   - the update semantics — a canonical `update` is a merge patch
+//     (`ir/util/merge-patch.ts`): a field the body leaves out keeps its value;
+//   - the concurrency rung — `version-rung.ts`: which writes read `If-Match`
+//     and which reads send an `ETag`;
+//   - the tenancy floor — the predicate the aggregate's read scope starts
+//     from, with the registry's self-scope and how its claim binds;
+//   - the operating-scope switch — `version-rung.ts`'s sibling
+//     `orgContextDeclared`: the `x-org-context` header is part of the
+//     contract only where the model reads `organizationContext`.
+//
+// A reader takes these from `entryRules` and renders them; it never reads the
+// underlying IR fields itself (`test/system/entry-rules-census.test.ts`).
+
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ExprIR,
+  OperationIR,
+  SavePreconditionIR,
+  SystemIR,
+} from "../types/loom-ir.js";
+import { canonicalCreate } from "../util/canonical-lifecycle.js";
+import { bodyEffects, type EffectBodyIR } from "../util/effects.js";
+import { isMergePatchUpdate } from "../util/merge-patch.js";
+import { tenancySlot } from "../util/row-scope.js";
+import {
+  classifyTenantStance,
+  TENANCY_SELF_SCOPE_ORIGIN,
+  type TenancyClaimBinding,
+  type TenantStance,
+  tenancyClaimBinding,
+} from "../util/tenant-stance.js";
+import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
+import type { Entry } from "./entry-surface.js";
+import { declaringContext } from "./gathered-read.js";
+import { type ScopedReference, scopedReferences } from "./ref-scope.js";
+import { savePreconditionsOf } from "./save-preconditions.js";
+import { type EntryConcurrency, entryConcurrency, orgContextDeclared } from "./version-rung.js";
+
+export { orgContextDeclared } from "./version-rung.js";
+
+/** One rule a save checks, with the wire `code` a refusal carries when the
+ *  rule is named. */
+export interface SaveRule {
+  /** The rule's identity key `<Ctx>.<Owner>.rule.<name>` (the 422's
+   *  `errors[].code`), for a named rule. */
+  readonly key?: string;
+  readonly expr: ExprIR;
+  readonly guard?: ExprIR;
+  /** Also checked at the wire, before the handler runs; a `server-only` rule
+   *  is checked in the domain alone.  Either way it answers 422. */
+  readonly wire: boolean;
+}
+
+/** What a write to one aggregate checks before the row is stored. */
+export interface AggregateSave {
+  readonly context: string;
+  readonly aggregate: string;
+  /** Checked on every save of the row, whatever wrote it: 422
+   *  `field-invalid`. */
+  readonly invariants: readonly SaveRule[];
+  /** The running operation's own `precondition`s, before its body: 422. */
+  readonly preconditions: readonly SaveRule[];
+  /** Checked atomically with the UPDATE / DELETE against the stored row. */
+  readonly saveGuards: readonly SavePreconditionIR[];
+  /** Every persisted reference and where it must resolve.  A `row-tenant`
+   *  reference outside the caller's scope is refused exactly like a missing
+   *  one: 422 `dangling-reference`. */
+  readonly references: readonly ScopedReference[];
+}
+
+/** The tenancy floor an entry's aggregate starts its read scope from. */
+export interface EntryFloor {
+  readonly stance: TenantStance;
+  /** The floor predicate (`this.tenantId == …`, or the registry's
+   *  self-scope `this.id == currentUser.<claim>`). */
+  readonly predicate?: ExprIR;
+  /** The registry self-scope's claim binding: a `string` claim is parsed to
+   *  the id type and a claim that does not parse reads no row (never 500). */
+  readonly selfScope?: TenancyClaimBinding;
+}
+
+/** A `requires` gate on the entry's ladder, with the predicate as written. */
+export interface RuleGate {
+  /** `requires` runs before the load, `row-requires` after it. */
+  readonly step: "requires" | "row-requires";
+  readonly expr: ExprIR;
+  /** The predicate's source text, where the model spells one. */
+  readonly source?: string;
+}
+
+export interface EntryRules {
+  /** The entry's `requires` gates, in ladder order.  Refused with 403. */
+  readonly gates: readonly RuleGate[];
+  /** The aggregates the entry writes, each with its save rules, in the order
+   *  the entry's row scopes name them. */
+  readonly saves: readonly AggregateSave[];
+  /** `merge-patch` on a canonical `update`: a field the body leaves out keeps
+   *  its stored value; a field sent as `null` clears an optional field. */
+  readonly update?: "merge-patch";
+  readonly concurrency: EntryConcurrency;
+  /** The floor of the entry's own aggregate (aggregate routes only). */
+  readonly floor?: EntryFloor;
+  /** The request may carry the `x-org-context` operating-scope switch. */
+  readonly orgContext: boolean;
+}
+
+/** What {@link entryRules} reads: the system and the contexts the entry's
+ *  deployable hosts. */
+export interface EntryRulesArgs {
+  readonly sys: SystemIR;
+  readonly contexts: readonly BoundedContextIR[];
+}
+
+/** The model's rules on `entry`. */
+export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
+  const { sys, contexts } = args;
+  const ctx = entry.owner.context
+    ? contexts.find((c) => c.name === entry.owner.context)
+    : undefined;
+  const agg = entry.owner.aggregate
+    ? ctx?.aggregates.find((a) => a.name === entry.owner.aggregate)
+    : undefined;
+  const op = agg && entry.owner.operation ? operationNamed(agg, entry.owner.operation) : undefined;
+  const writes = entry.kind === "gateProbe" ? [] : writtenAggregates(entry, contexts);
+  const saves = writes.map(({ ctx: c, agg: a }) =>
+    aggregateSave(
+      c,
+      a,
+      (entry.kind === "create" ? canonicalCreate(a) : a === agg ? op : undefined) ?? undefined,
+    ),
+  );
+  const update =
+    op && entry.kind === "operation" && isMergePatchUpdate(op) ? "merge-patch" : undefined;
+  const sources = gateSources(agg, entryBodies(entry, contexts));
+  const gates: RuleGate[] = entry.ladder.flatMap((r) =>
+    (r.step === "requires" || r.step === "row-requires") && r.gate
+      ? [{ step: r.step, expr: r.gate, ...sourceOf(sources, r.gate) }]
+      : [],
+  );
+  return {
+    gates,
+    saves,
+    ...(update ? { update } : {}),
+    concurrency: entryConcurrency(entry, agg, op),
+    ...(agg && sys.tenancy ? { floor: entryFloor(agg, sys) } : {}),
+    orgContext: entry.principal === "caller" && orgContextDeclared(sys),
+  };
+}
+
+function operationNamed(agg: AggregateIR, name: string): OperationIR | undefined {
+  return [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])].find(
+    (o) => o.name === name,
+  );
+}
+
+/** The aggregates an entry writes, once each: a derived route's `write` row
+ *  scopes, and the aggregates a handler or workflow body creates, mutates,
+ *  saves or deletes (`bodyEffects`). */
+function writtenAggregates(
+  entry: Entry,
+  contexts: readonly BoundedContextIR[],
+): { ctx: BoundedContextIR; agg: AggregateIR }[] {
+  const out: { ctx: BoundedContextIR; agg: AggregateIR }[] = [];
+  const seen = new Set<string>();
+  const host = contexts.find((c) => c.name === entry.owner.context);
+  const add = (ctxName: string | undefined, aggName: string): void => {
+    const named = contexts.find((c) => c.name === ctxName);
+    const ctx = named ? declaringContext(aggName, named, contexts) : undefined;
+    const agg = ctx?.aggregates.find((a) => a.name === aggName);
+    if (!ctx || !agg || seen.has(`${ctx.name}.${agg.name}`)) return;
+    seen.add(`${ctx.name}.${agg.name}`);
+    out.push({ ctx, agg });
+  };
+  for (const t of entry.rowScopes) {
+    if (t.kind === "aggregate" && t.access === "write") add(t.context, t.aggregate);
+  }
+  for (const body of entryBodies(entry, contexts)) {
+    for (const e of bodyEffects(body, undefined)) {
+      if (e.kind === "create" || e.kind === "persist" || e.kind === "delete") {
+        add(host?.name, e.aggName);
+      } else if (e.kind === "mutate" && e.target.kind === "aggregate") {
+        add(host?.name, e.target.aggName);
+      }
+    }
+  }
+  return out;
+}
+
+/** The `requires` statements the entry's aggregate and bodies hold, by
+ *  predicate. */
+function gateSources(
+  agg: AggregateIR | undefined,
+  bodies: readonly EffectBodyIR[],
+): Map<ExprIR, string> {
+  const out = new Map<ExprIR, string>();
+  const ops = agg ? [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])] : [];
+  for (const op of ops) {
+    for (const st of op.statements) {
+      walkStmtsDeep(st, (s) => {
+        if (s.kind === "requires") out.set(s.expr, s.source);
+      });
+    }
+  }
+  for (const body of bodies) {
+    for (const st of body.statements) {
+      walkWorkflowStmtsDeep(st, (s) => {
+        if (s.kind === "requires") out.set(s.expr, s.source);
+      });
+    }
+  }
+  return out;
+}
+
+function sourceOf(sources: ReadonlyMap<ExprIR, string>, expr: ExprIR): { source?: string } {
+  const direct = sources.get(expr);
+  if (direct !== undefined) return { source: direct };
+  const shape = JSON.stringify(expr);
+  for (const [e, source] of sources) if (JSON.stringify(e) === shape) return { source };
+  return {};
+}
+
+/** The handler or workflow bodies an entry runs. */
+function entryBodies(entry: Entry, contexts: readonly BoundedContextIR[]): EffectBodyIR[] {
+  const ctx = contexts.find((c) => c.name === entry.owner.context);
+  if (!ctx) return [];
+  const wf = entry.owner.workflow
+    ? ctx.workflows.find((w) => w.name === entry.owner.workflow)
+    : undefined;
+  switch (entry.kind) {
+    case "workflowStart":
+      return (wf?.creates ?? []).filter((c) => c.triggerKind === "command");
+    case "workflowEventStart":
+      return (wf?.creates ?? []).filter((c) => c.triggerKind === "event");
+    case "reactor":
+      return wf?.subscriptions ?? [];
+    case "explicitRoute": {
+      const name = entry.owner.handler;
+      const h =
+        ctx.commandHandlers.find((x) => x.name === name) ??
+        ctx.queryHandlers.find((x) => x.name === name);
+      return h ? [h] : [];
+    }
+    default:
+      return [];
+  }
+}
+
+function aggregateSave(
+  ctx: BoundedContextIR,
+  agg: AggregateIR,
+  op: OperationIR | undefined,
+): AggregateSave {
+  return {
+    context: ctx.name,
+    aggregate: agg.name,
+    invariants: agg.invariants.map((inv) => ({
+      ...(inv.message ? { key: inv.message.key } : {}),
+      expr: inv.expr,
+      ...(inv.guard ? { guard: inv.guard } : {}),
+      wire: inv.scope !== "server-only",
+    })),
+    preconditions: (op?.statements ?? []).flatMap((s) =>
+      s.kind === "precondition"
+        ? [{ ...(s.message ? { key: s.message.key } : {}), expr: s.expr, wire: true }]
+        : [],
+    ),
+    saveGuards: [...savePreconditionsOf(agg, "update"), ...savePreconditionsOf(agg, "delete")],
+    references: scopedReferences(agg, ctx.aggregates),
+  };
+}
+
+/** The floor `agg`'s read scope starts from under `sys`'s tenancy. */
+function entryFloor(agg: AggregateIR, sys: SystemIR): EntryFloor {
+  const stance = classifyTenantStance(agg, sys);
+  const slot = tenancySlot(agg);
+  const predicate = slot === undefined ? undefined : (agg.tenancyFloor ?? agg.contextFilters[slot]);
+  const self =
+    slot !== undefined && agg.contextFilterOrigins[slot] === TENANCY_SELF_SCOPE_ORIGIN
+      ? tenancyClaimBinding(sys.user?.fields.find((f) => f.name === sys.tenancy?.claimField)?.type)
+      : undefined;
+  return {
+    stance,
+    ...(predicate ? { predicate } : {}),
+    ...(self ? { selfScope: self } : {}),
+  };
+}
