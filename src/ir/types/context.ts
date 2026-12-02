@@ -405,10 +405,10 @@ export interface BoundedContextIR extends Sourced {
    *  this context — composed by enrichment into the aggregate's
    *  `writeScopeFilter`.  Empty when the context declares none. */
   policyWriteLevels: PolicyWriteLevelIR[];
-  /** `policy { allow [write] on X as x where … }` row rules declared in this
-   *  context (D-SHARING).  Consumed by enrichment (`applyPolicyScopes`), which
-   *  ORs each onto the aggregate's level default.  Empty when the
-   *  context declares none. */
+  /** `policy { allow [crossTenant] [write] on X as x where … }` row rules
+   *  declared in this context (D-SHARING).  Consumed by the row-scope plan:
+   *  a share opens rows outside the caller's reach, a `crossTenant` rule rows
+   *  outside the floor through it.  Empty when the context declares none. */
   policyRowRules: PolicyRowRuleIR[];
   /** Per-aggregate DENY carve-outs declared by `policy { deny [write] on X }`
    *  blocks in this context.  Each entry names an aggregate
@@ -480,11 +480,12 @@ export interface PolicyReadGateIR extends Sourced {
  *  floor AND `createdBy == currentUser.id`). */
 export type PolicyLevel = "local" | "own";
 
-/** One `allow <level> on <Aggregate> [when <expr>]` rule lowered from a
- *  `policy {}` block — a tenant-owned aggregate's read level (tenancy.md,
- *  D-SHARING).  Without any level rule the default is `local`; a level rule
- *  REPLACES that default for the callers its `when` admits (every caller when
- *  it has none), and the callers no `when` admits keep `local`. */
+/** One `allow <level> on <Aggregate> [as x] [when <expr>] [where <expr>]` rule
+ *  lowered from a `policy {}` block — a tenant-owned aggregate's read level
+ *  (tenancy.md, D-SHARING).  Without any level rule the reach is `local`; once
+ *  level rules exist, a caller reaches the union of the levels whose `when`
+ *  admits it (every caller when it has none), each narrowed by its `where`,
+ *  and a caller no `when` admits reaches nothing. */
 export interface PolicyReadLevelIR extends CallerConditioned {
   /** The tenant-owned aggregate this level applies to (by name, in this
    *  context).  Resolution + tenant-owned-ness is validated in phase ⑦. */
@@ -512,11 +513,14 @@ export interface PolicyWriteLevelIR extends CallerConditioned {
   source: string;
 }
 
-/** One `allow [write] on <Aggregate> as <row> where <predicate>` row rule
- *  lowered from a `policy {}` block (D-SHARING).  It ADDS the rows its
- *  predicate admits to the level default — the rules of one aggregate and
- *  access OR together, and `deny` still wins.  The predicate is compiled into
- *  the query, so it must be queryable (`loom.policy-row-not-queryable`). */
+/** One `allow [crossTenant] [write] on <Aggregate> as <row> where <predicate>`
+ *  row rule lowered from a `policy {}` block (D-SHARING).  A share (no
+ *  `crossTenant`) adds the rows its predicate admits whatever the caller's
+ *  reach, and must go through a share record (`src/ir/plan/share-record.ts`);
+ *  a `crossTenant` rule adds rows outside the floor through the reach.  The
+ *  rules of one aggregate and access OR together, and `deny` still wins.  The
+ *  predicate is compiled into the query, so it must be queryable
+ *  (`loom.policy-row-not-queryable`). */
 export interface PolicyRowRuleIR {
   /** The tenant-owned aggregate the rule widens (by name, in this context). */
   aggregate: string;

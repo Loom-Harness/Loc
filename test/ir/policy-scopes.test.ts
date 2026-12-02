@@ -2,8 +2,8 @@
 // Phase ⑥ composition of `policy` level rules and row rules (D-SHARING): the
 // IR shape the five backends render.  What the composed scope DOES at runtime
 // is the `policy-row-rules` corpus fixture's job; this pins the composition's
-// structure — which slot it takes, what stays byte-neutral, and the negated
-// fallback arm — none of which a booted tier can name.
+// structure — which slot it takes, what stays byte-neutral, and the arms a
+// `when` leaves — none of which a booted tier can name.
 import { describe, expect, it } from "vitest";
 import type { AggregateIR, ExprIR } from "../../src/ir/types/loom-ir.js";
 import { walkExprDeep } from "../../src/ir/util/walk.js";
@@ -46,7 +46,7 @@ describe("policy scope composition", () => {
   it("ORs a row rule into the tenantOwned slot and gives the aggregate a write scope", async () => {
     const plain = await doc("");
     const ruled = await doc(
-      "allow on Doc as d where exists Tag as t where t.doc == d.id && t.grantee == currentUser.tenantId",
+      "allow on Doc as d where exists Tag as t where t.doc == d.id && t.tenantId == d.tenantId && t.grantee == currentUser.tenantId",
     );
     const slot = ruled.contextFilterOrigins.indexOf("tenantOwned");
     expect(slot).toBe(plain.contextFilterOrigins.indexOf("tenantOwned"));
@@ -58,18 +58,19 @@ describe("policy scope composition", () => {
     expect(ruled.writeScopeFilter).toEqual(plain.contextFilters[slot]);
   });
 
-  it("guards `when` arms and keeps `local` for the callers no `when` admits", async () => {
+  it("gives a caller no `when` admits no reach: there is no fallback arm", async () => {
     const d = await doc(`allow own on Doc when currentUser.role == "clerk"`);
     const composed = d.contextFilters[d.contextFilterOrigins.indexOf("tenantOwned")]!;
     const ops = kinds(composed);
     expect(ops).toContain("==");
-    // The negated fallback is pushed down to `!=`, never a `!` over a claim.
-    expect(ops).toContain("!=");
-    expect(ops).not.toContain("unary");
+    expect(ops).not.toContain("!=");
+    expect(ops).not.toContain("||");
   });
 
-  it("composes a registry row rule onto its self-scope", async () => {
-    const m = await buildLoomModel(system(`allow on Org as o where o.name == currentUser.role`));
+  it("composes a registry crossTenant rule onto its self-scope", async () => {
+    const m = await buildLoomModel(
+      system(`allow crossTenant on Org as o where o.name == currentUser.tenantId`),
+    );
     const org = m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Org")!;
     const slot = org.contextFilterOrigins.indexOf("tenancy");
     expect(slot).toBeGreaterThanOrEqual(0);

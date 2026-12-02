@@ -894,20 +894,53 @@ Composition falls out of the ordinary boolean operators
 
 ### Row rules, `when` and `own`
 
-Beside `local` and `deny`, the `policy {}` block takes row rules
-(`allow [read|write] on X as x where …`), per-caller level rules
-(`allow <level> on X when …`) and the `own` level. They compose onto the tenant
-default — `(default ∨ row rules) ∧ ¬deny` — and a named policy function called
-inside a `where` (on the row, or on an `X id` it dereferences with `exists`) is
-inlined into the query predicate:
+Beside `local` and `deny`, the `policy {}` block takes three kinds of rule, and
+per aggregate and per access they compose by one law (D-SHARING):
+
+```text
+read  = Base ∧ ((Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ CrossTenantRules)) ∧ ¬Deny
+write = the same, over the write rules
+```
+
+- **Level rules** set the caller's **Reach**:
+  `allow [write] <level> on X [as x] [when <caller>] [where <row>]`. A caller
+  reaches the union of the levels whose `when` admits it. `own` narrows `local`
+  to the rows the caller created; `where` narrows a level to the rows its
+  predicate admits. With no level rule the reach is `local`. Once level rules
+  exist, a caller that no `when` admits reaches nothing.
+- **Shares** — `allow [write] on X as x where …` — show a row whatever the
+  caller's reach. Each share goes through a **share record**: an
+  `exists S as s where …` that is tied to the shared row's own org
+  (`s.tenantId == x.tenantId`), names the caller (a column of `s` compared with
+  `currentUser` or `organizationContext`), and whose `S` only its own org may
+  write (`tenantOwned`, no rule widening who writes it). A rule on `S` itself,
+  addressed to the caller, lets a grantee read its grants. Anything else is
+  `loom.policy-cross-tenant-unanchored`. When a share grants **write**, every
+  `create` of its record must require write access to the shared row
+  (`requires exists X for write as x where x.id == …`), or it is
+  `loom.share-create-ungated`. Otherwise a read grantee could write itself a
+  write share.
+- **Cross-tenant rules** — `allow crossTenant [read|write] on X as x where …` —
+  reach rows outside the floor, still through the caller's reach. Every
+  alternative ties the row to the caller's tenancy data: a column compared with
+  the tenancy claim or `organizationContext.org`, a column tested with
+  `organizationContext.ancestors.contains(…)`, or a share record. A role or a
+  user id alone never decides cross-tenant reach
+  (`loom.policy-cross-tenant-unanchored`).
+
+A named policy function called inside a `where` (on the row, or on an `X id` it
+dereferences with `exists`) is inlined into the query predicate:
 
 ```ddd
-policy SharedWithMe(c: Category id): bool =
-  exists CategoryShare as s where s.category == c && s.grantee == currentUser.tenantId
+policy SharedWithMe(p: Product): bool =
+  exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId
+    && s.grantee == currentUser.tenantId
 
 policy {
-  allow on Product as p where SharedWithMe(p.category)
+  allow on Product as p where SharedWithMe(p)
+  allow local on Note when currentUser.role == "manager"
   allow own on Note when currentUser.role == "clerk"
+  allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
 }
 ```
 
@@ -915,8 +948,13 @@ policy {
 -- Product read: the predicate the read query carries
 WHERE p.tenant_id = $tenant
    OR EXISTS (SELECT 1 FROM category_shares s
-              WHERE s.category_id = p.category_id AND s.grantee = $tenant
+              WHERE s.category_id = p.category_id AND s.tenant_id = p.tenant_id
+                AND s.grantee = $tenant
                 AND <CategoryShare's own read scope>)
+-- Note read: one arm per level; a caller in none of the roles reads nothing
+WHERE ($role = 'manager' AND n.tenant_id = $tenant)
+   OR ($role = 'clerk' AND n.tenant_id = $tenant AND n.created_by = $user)
+   OR ($role = 'reviewer' AND n.tenant_id = $tenant AND n.body <> 'draft')
 ```
 
 The composition rules, the generated output and the diagnostics are in

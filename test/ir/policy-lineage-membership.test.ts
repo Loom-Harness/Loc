@@ -39,8 +39,8 @@ describe("organizationContext.ancestors.contains(<column>) in a row rule", () =>
   it("admits a row column, directly and through a policy function", async () => {
     expect(
       await codes(`policy {
-        allow on Memo as m where organizationContext.ancestors.contains(m.reader)
-        allow on Grant as g where InLineage(g.org)
+        allow crossTenant on Memo as m where organizationContext.ancestors.contains(m.reader)
+        allow crossTenant on Grant as g where InLineage(g.org)
       }`),
     ).toEqual([]);
   });
@@ -48,7 +48,7 @@ describe("organizationContext.ancestors.contains(<column>) in a row rule", () =>
   it("admits an `exists` row's column", async () => {
     expect(
       await codes(`policy {
-        allow on Memo as m where exists Grant as g where g.memo == m.id && InLineage(g.org)
+        allow on Memo as m where exists Grant as g where g.memo == m.id && g.tenantId == m.tenantId && InLineage(g.org)
       }`),
     ).toEqual([]);
   });

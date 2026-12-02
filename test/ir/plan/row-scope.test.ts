@@ -66,12 +66,15 @@ system R {
       aggregate Org with crudish { name: string }
       aggregate Note with tenantOwned, auditable, softDeletable, crudish { body: string }
       aggregate Doc with tenantOwned, crudish { title: string }
+      aggregate DocShare with tenantOwned, crudish { doc: Doc id  grantee: string }
       aggregate Memo with tenantOwned, crudish { text: string }
+      aggregate Task with tenantOwned, crudish { done: bool }
       policy {
         allow local on Note when currentUser.role == "manager"
         allow own on Note when currentUser.role == "clerk"
-        allow on Doc as d where d.title == currentUser.tenantId
-        allow write on Doc as d where d.title == currentUser.id
+        allow on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
+        allow crossTenant write on Doc as d where d.title == currentUser.tenantId
+        allow local on Task as t when currentUser.role == "lead" where t.done
         deny write on Memo
       }
     }
@@ -92,10 +95,10 @@ describe("rowScope — the parts of the law", () => {
     const s = rowScope(note, "read", policyOf(ctx), principalIdType(loom.systems[0]));
     expect(s.floor && show(s.floor)).toBe("this.tenantId == currentUser.operatingOrg");
     expect(s.base.length).toBe(1); // softDeletable
+    // A caller no `when` admits reaches nothing: there is no fallback arm.
     expect(s.reachArms.map((a) => [a.level, a.fallback, a.when.map(show)])).toEqual([
       ["local", false, ['(currentUser.role == "manager")']],
       ["own", false, ['(currentUser.role == "clerk")']],
-      ["local", true, ['currentUser.role != "manager"', 'currentUser.role != "clerk"']],
     ]);
     expect(s.ownCreator && show(s.ownCreator)).toBe("this.createdBy == currentUser.id");
     expect(s.shares).toEqual([]);
@@ -103,17 +106,34 @@ describe("rowScope — the parts of the law", () => {
     expect(isPolicyShaped(s)).toBe(true);
   });
 
-  it("puts a row rule among the shares, outside the reach, per access", async () => {
+  it("puts a share among the shares and a crossTenant rule among the cross-tenant rules", async () => {
     const { loom, ctx } = await fixture();
     const doc = ctx.aggregates.find((a) => a.name === "Doc")!;
     const id = principalIdType(loom.systems[0]);
     const read = rowScope(doc, "read", policyOf(ctx), id);
     const write = rowScope(doc, "write", policyOf(ctx), id);
-    expect(read.shares.map(show)).toEqual(["this.title == currentUser.tenantId"]);
-    expect(write.shares.map(show)).toEqual(["this.title == currentUser.id"]);
+    expect(read.shares.map(show)).toEqual(["<exists>"]);
+    expect(read.crossTenantRules).toEqual([]);
+    expect(write.shares).toEqual([]);
+    expect(write.crossTenantRules.map(show)).toEqual(["this.title == currentUser.tenantId"]);
     expect(read.reachArms).toEqual([{ level: "local", when: [], fallback: true }]);
     expect(show(composeRowScope(read)!)).toBe(
+      "(this.tenantId == currentUser.operatingOrg) || (<exists>)",
+    );
+    // The reach admits every caller, so the cross-tenant rule stands alone.
+    expect(show(composeRowScope(write)!)).toBe(
       "(this.tenantId == currentUser.operatingOrg) || (this.title == currentUser.tenantId)",
+    );
+  });
+
+  it("narrows a level rule's arm by its `where`", async () => {
+    const { loom, ctx } = await fixture();
+    const task = ctx.aggregates.find((a) => a.name === "Task")!;
+    const s = rowScope(task, "read", policyOf(ctx), principalIdType(loom.systems[0]));
+    expect(s.reachArms.map((a) => a.rows && show(a.rows))).toEqual(["(this.done)"]);
+    expect(isPolicyShaped(s)).toBe(true);
+    expect(show(composeRowScope(s)!)).toBe(
+      '(currentUser.role == "lead") && ((this.tenantId == currentUser.operatingOrg) && (this.done))',
     );
   });
 
