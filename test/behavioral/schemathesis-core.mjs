@@ -15,7 +15,7 @@
 //
 // Per-leg boot contract:
 //
-//   boot(c) -> { base, workDir, stop(), drainErrors() }
+//   boot(c) -> { base, workDir, stop(), drainErrors(), scrapeToken? }
 //     base         the origin the backend is listening on (http://127.0.0.1:N)
 //     workDir      per-case scratch dir; the spec, the ndjson report and the
 //                  logs are written here and uploaded as CI artefacts
@@ -423,8 +423,11 @@ export async function fuzzLeg({ backend, cases, work, boot, argv = process.argv.
     try {
       booted = await boot(c);
       // The spec under test is the one the SERVER publishes — fetched over the
-      // wire, not read off disk, so a spec/route disagreement is in scope.
-      const res = await fetch(`${booted.base}/openapi.json`);
+      // wire, not read off disk, so a spec/route disagreement is in scope.  A
+      // backend that gates it behind the scrape token says so (`scrapeToken`).
+      const res = await fetch(`${booted.base}/openapi.json`, {
+        headers: booted.scrapeToken ? { authorization: `Bearer ${booted.scrapeToken}` } : {},
+      });
       if (!res.ok) {
         throw new Error(
           `the ${backend} deployable does not publish /openapi.json (HTTP ${res.status}) — ` +

@@ -49,7 +49,15 @@ export const RUNTIME_ENV = {
   testDatabaseUrl: "TEST_DATABASE_URL",
   /** Days a dispatched outbox row is kept before the purge deletes it. */
   outboxRetentionDays: "OUTBOX_RETENTION_DAYS",
+  /** The bearer token `/metrics` and `/openapi.json` answer to; unset, they
+   *  answer every request with 401. */
+  scrapeToken: "SCRAPE_TOKEN",
 } as const;
+
+/** The scrape token the generated compose stack sets on each live backend and
+ *  the Prometheus config it mounts sends: a development value, like the
+ *  stack's database password.  A real deployment replaces it in both places. */
+export const DEV_SCRAPE_TOKEN = "dev-scrape-token";
 
 /** The environment variable carrying one channel's broker URL:
  *  `CHANNEL_<NAME>_URL`, the name upper-snaked.  The `_URL` suffix keeps a

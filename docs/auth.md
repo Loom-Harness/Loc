@@ -2315,7 +2315,9 @@ On `platform: node` the auth middleware lets a request through without a token
 exactly when it reaches one of the routes the entry surface marks anonymous
 (`anonymousRoutes`, `src/ir/plan/entry-surface.ts`):
 
-- `/health` and `/ready`, `/metrics` and `/openapi.json`;
+- `/health` and `/ready`;
+- `/metrics` and `/openapi.json`, which check the scrape token instead
+  (`SCRAPE_TOKEN`, [observability](observability.md));
 - the dev-only test reset, and the OIDC sign-in handshake under `auth { oidc }`;
 - every route whose only gate is `requires true` (an anonymous caller has no
   tenant, so such a route reaches no tenant-owned rows:

@@ -1,3 +1,4 @@
+import { SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import { hasDurableEvents, routedPolymorphicRead } from "../../../ir/plan/index.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
@@ -21,6 +22,7 @@ import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
+import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
@@ -624,11 +626,27 @@ export function renderHttpIndex(
       '      return c.json({ status: "not_ready", error: message }, 503);',
       "    }",
       "  });",
+      // The operations surfaces answer only the scrape token: a Prometheus
+      // scrape or an operator, never an anonymous caller.  Middleware rather
+      // than a check per handler, so the spec route `app.doc31` registers takes
+      // it too.  Matched exactly; an unset token refuses every request.
+      `  const scrapeToken = process.env.${RUNTIME_ENV.scrapeToken} ?? "";`,
+      "  const scrapeGate = async (c: Context, next: () => Promise<void>) => {",
+      '    const given = Buffer.from(c.req.header("authorization") ?? "");',
+      "    const expected = Buffer.from(`Bearer ${scrapeToken}`);",
+      '    if (scrapeToken === "" || given.length !== expected.length || !timingSafeEqual(given, expected)) {',
+      `      return frameworkProblem(c, ${wireStatus("unauthenticated")}, ${tsSentence("unauthenticated", "${c.req.method} ${c.req.path}")}, {`,
+      '        "www-authenticate": \'Bearer realm="scrape"\',',
+      "      });",
+      "    }",
+      "    await next();",
+      "  };",
+      ...SCRAPE_PATHS.map((p) => `  app.use(${JSON.stringify(p)}, scrapeGate);`),
       "  // Prometheus scrape target — the text exposition of the registry in",
       "  // obs/metrics.ts (default process/runtime metrics + the HTTP",
       "  // counter/histogram recorded by the request-id middleware).  Sits",
-      "  // beside the probes with the same access exposure; a Prometheus",
-      "  // server or the OTel collector scrapes it on the deployable's port.",
+      "  // behind the scrape token; a Prometheus server or the OTel collector",
+      "  // scrapes it on the deployable's port.",
       '  app.get("/metrics", async (c) => {',
       "    const body = await registry.metrics();",
       '    return c.text(body, 200, { "Content-Type": registry.contentType });',

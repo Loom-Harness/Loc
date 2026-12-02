@@ -66,7 +66,7 @@ import {
   s3SidecarEndpoint,
 } from "../util/resource-env.js";
 import { RETURN_ORIGINS_ENV } from "../util/return-to.js";
-import { RUNTIME_ENV } from "../util/runtime-wire-names.js";
+import { DEV_SCRAPE_TOKEN, RUNTIME_ENV } from "../util/runtime-wire-names.js";
 import { SECURE_TRANSPORT_ENV } from "../util/security-headers.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { SOURCE_MAP_PATH } from "../util/source-map-path.js";
@@ -815,8 +815,10 @@ export const POSTGRES_IMAGE = "postgres:18-alpine";
  *  `GET /metrics` (M-T7.1); pure static frontends do not.  Each target is
  *  the deployable's compose service name + the port it listens on inside
  *  the compose network. */
-function metricsScrapeTargets(sys: SystemIR): Array<{ slug: string; port: number }> {
-  const targets: Array<{ slug: string; port: number }> = [];
+function metricsScrapeTargets(
+  sys: SystemIR,
+): Array<{ slug: string; port: number; token: boolean }> {
+  const targets: Array<{ slug: string; port: number; token: boolean }> = [];
   for (const d of sys.deployables) {
     const platform = platformFor(d.platform);
     // A frontend, a gateway or a contract-class backend exports no metrics.
@@ -828,9 +830,21 @@ function metricsScrapeTargets(sys: SystemIR): Array<{ slug: string; port: number
       continue;
     const slug = serviceSlug(d.name);
     const port = platform.composeService({ deployable: d, sys, slug }).internalPort;
-    targets.push({ slug, port });
+    targets.push({ slug, port, token: answersScrapeToken(d) });
   }
   return targets;
+}
+
+/** Whether `d` serves its operations surfaces behind the scrape token: a live
+ *  backend does (`SCRAPE_PATHS`); a frozen one leaves them open. */
+function answersScrapeToken(d: DeployableIR): boolean {
+  const platform = platformFor(d.platform);
+  return (
+    !platform.isFrontend &&
+    !platform.facts.gathersWebDeployables &&
+    !platform.facts.servesContractOnly &&
+    !platform.facts.frozen
+  );
 }
 
 /** `monitoring/prometheus.yml` — the collector's scrape config, one job per
@@ -840,21 +854,26 @@ function renderPrometheusConfig(sys: SystemIR): string {
   const lines: string[] = [
     "# Auto-generated.",
     "#",
-    "# No credentials: `GET /metrics` is on every backend's auth-bypass list,",
-    "# beside /health and /ready (finding F-022 — this config and that",
-    "# middleware are emitted by the same tool from the same model, so they",
-    "# must agree; a gated /metrics answered every scrape below with 401).",
-    "# The endpoint is an operations surface, not an API one: do not publish",
-    "# the backend port straight to the internet, or put an authenticating",
-    "# proxy in front of it.",
+    "# A job with `authorization` scrapes a backend whose `GET /metrics` answers",
+    `# only the scrape token (${RUNTIME_ENV.scrapeToken}, set on that service in`,
+    "# docker-compose.yml); this config and that service are emitted from the",
+    "# same model, so they agree.  The token here is a development value, like",
+    "# the stack's database password: a real deployment replaces it in both",
+    "# places.  A job without one scrapes a backend that leaves /metrics open:",
+    "# do not publish that port straight to the internet.",
     "global:",
     "  scrape_interval: 15s",
     "",
   ];
   lines.push("scrape_configs:");
-  for (const { slug, port } of metricsScrapeTargets(sys)) {
+  for (const { slug, port, token } of metricsScrapeTargets(sys)) {
     lines.push(`  - job_name: ${slug}`);
     lines.push("    metrics_path: /metrics");
+    if (token) {
+      lines.push("    authorization:");
+      lines.push("      type: Bearer");
+      lines.push(`      credentials: ${JSON.stringify(DEV_SCRAPE_TOKEN)}`);
+    }
     lines.push("    static_configs:");
     lines.push(`      - targets: [${JSON.stringify(`${slug}:${port}`)}]`);
   }
@@ -1841,6 +1860,11 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
     if (origins.length > 0) {
       lines.push(`    CORS_ORIGIN: ${JSON.stringify(origins.join(","))}`);
     }
+  }
+  // The operations surfaces' token: the same development value the mounted
+  // Prometheus config sends (`renderPrometheusConfig`).
+  if (answersScrapeToken(d)) {
+    lines.push(`    ${RUNTIME_ENV.scrapeToken}: ${JSON.stringify(DEV_SCRAPE_TOKEN)}`);
   }
   // NOTE: the OpenTelemetry export env (`OTEL_EXPORTER_OTLP_ENDPOINT` /
   // `OTEL_SERVICE_NAME`) is NOT set here — it lives in the observability

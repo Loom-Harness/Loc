@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DEV_SCRAPE_TOKEN } from "../../src/util/runtime-wire-names.js";
 import { withoutNodeAuthDeclarations } from "../_helpers/openapi-auth-waiver.js";
 import {
   collectOps,
@@ -318,7 +319,8 @@ describe.skipIf(!RUN)("e2e: docker compose smoke", () => {
     try {
       specs = {
         // Every backend now serves the spec at the aligned root path /openapi.json.
-        node: await fetchSpec("http://localhost:3000/openapi.json"),
+        // node serves it behind the scrape token the compose stack sets.
+        node: await fetchSpec("http://localhost:3000/openapi.json", DEV_SCRAPE_TOKEN),
         dotnet: await fetchSpec("http://localhost:8080/openapi.json"),
         python: await fetchSpec("http://localhost:8000/openapi.json"),
         java: await fetchSpec("http://localhost:8081/openapi.json"),
@@ -649,7 +651,7 @@ function dumpComposeDiagnostics(
   }
 }
 
-async function fetchSpec(url: string): Promise<OpenApiSpec> {
+async function fetchSpec(url: string, scrapeToken?: string): Promise<OpenApiSpec> {
   // Retry on transient socket errors.  The smoke test polls `/health` on
   // these origins early in this same process, so undici pools a keep-alive
   // connection per backend; by the time the parity check runs (after the
@@ -662,7 +664,12 @@ async function fetchSpec(url: string): Promise<OpenApiSpec> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const r = await fetch(url, { headers: { connection: "close" } });
+      const r = await fetch(url, {
+        headers: {
+          connection: "close",
+          ...(scrapeToken ? { authorization: `Bearer ${scrapeToken}` } : {}),
+        },
+      });
       if (!r.ok) throw new Error(`GET ${url} → ${r.status}`);
       return (await r.json()) as OpenApiSpec;
     } catch (err) {

@@ -1,23 +1,22 @@
-// F-022 — the generated Prometheus config must be able to scrape the
-// generated app.
+// The generated Prometheus config must be able to scrape the generated app.
 //
-// Both halves come out of THIS tool, from ONE model: the scrape job in
-// `monitoring/prometheus.yml` (no `bearer_token`, no `basic_auth`) and the
-// backend's own auth middleware.  On an `auth: required` deployable the
-// middleware used to answer `GET /metrics` with 401, so every scrape the
-// generator had just configured failed — a monitoring stack that cannot
-// monitor.
+// Both halves come out of this tool, from one model: the scrape job in
+// `monitoring/prometheus.yml` and the backend's own auth middleware.  On an
+// `auth: required` deployable `/metrics` must get past sign-in, so it is on
+// every backend's sign-in-free list beside `/health`.  On a live backend (node)
+// it answers only the scrape token instead (`SCRAPE_TOKEN`): the compose
+// service sets it and the scrape job sends the same value.  A frozen backend
+// leaves it open and its job sends no credentials (docs/observability.md).
 //
-// The resolution taken: `/metrics` joins `/health` and `/ready` on the
-// auth-bypass list of every backend, and the scrape config says why in its
-// header.  The alternative (mint a shared bearer token into both halves) puts
-// a long-lived secret in the repository and protects nothing once the port is
-// published — see `docs/observability.md`.
+// Wiring nothing boots in the fast suite (a config file and a list), so these
+// are string assertions; the node obs leg (test/e2e/observability-events)
+// drives the token on a booted app.
 //
-// Non-vacuity is the second `it`: the bypass must NOT have swallowed the API
-// surface or the session probe along with it.
+// Non-vacuity is the last `it`: the sign-in-free list must NOT have swallowed
+// the API surface or the session probe along with it.
 
 import { describe, expect, it } from "vitest";
+import { DEV_SCRAPE_TOKEN } from "../../src/util/runtime-wire-names.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 /** One `auth: required` backend on `platform`, with a system `user {}` block
@@ -45,7 +44,7 @@ async function filesFor(platform: string): Promise<Map<string, string>> {
   return generateSystemFiles(system(platform));
 }
 
-describe("F-022 — a generated Prometheus job can actually scrape the generated app", () => {
+describe("a generated Prometheus job can actually scrape the generated app", () => {
   // Each backend's bypass list, located by the FILE that declares it and
   // sliced to the declaration itself — not grepped for `/metrics` across the
   // project, which the routes file alone would satisfy.
@@ -71,7 +70,7 @@ describe("F-022 — a generated Prometheus job can actually scrape the generated
       // The list is the one that already bypasses the probes…
       expect(list, `${site.file}: sliced the bypass list`).toContain("/health");
       // …and it must let the scrape through.
-      expect(list, `${site.file}: /metrics must bypass auth (F-022)`).toContain("/metrics");
+      expect(list, `${site.file}: /metrics must get past sign-in`).toContain("/metrics");
     });
   }
 
@@ -83,13 +82,24 @@ describe("F-022 — a generated Prometheus job can actually scrape the generated
     expect(scope.slice(0, scope.indexOf("end"))).not.toContain("pipe_through");
   });
 
-  it("the scrape config stays credential-free and says why", async () => {
+  it("the node job sends the scrape token the compose service sets", async () => {
     const files = await filesFor("node");
     const cfg = files.get("monitoring/prometheus.yml")!;
     expect(cfg).toContain("metrics_path: /metrics");
-    expect(cfg).not.toContain("bearer_token");
-    expect(cfg).not.toContain("basic_auth");
-    expect(cfg).toContain("auth-bypass");
+    expect(cfg).toContain(
+      `    authorization:\n      type: Bearer\n      credentials: ${JSON.stringify(DEV_SCRAPE_TOKEN)}`,
+    );
+    expect(files.get("docker-compose.yml")).toContain(
+      `      SCRAPE_TOKEN: ${JSON.stringify(DEV_SCRAPE_TOKEN)}`,
+    );
+  });
+
+  it("a frozen backend's job sends no credentials, and its service sets no token", async () => {
+    const files = await filesFor("dotnet");
+    const cfg = files.get("monitoring/prometheus.yml")!;
+    expect(cfg).toContain("metrics_path: /metrics");
+    expect(cfg).not.toContain("authorization:");
+    expect(files.get("docker-compose.yml")).not.toContain("SCRAPE_TOKEN");
   });
 
   // --- non-vacuity: the bypass did not open the app ------------------------
