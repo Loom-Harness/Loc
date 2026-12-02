@@ -217,6 +217,7 @@ import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitAuthFiles } from "./auth-emit.js";
+import { raisesNotImplemented } from "./error-ladder.js";
 import {
   buildContextBusFile,
   buildContextDispatchFile,
@@ -1077,9 +1078,10 @@ export function generateTypeScriptForContexts(
   // The 501 arm + its error class ride on the presence of an `extern` operation or
   // handler — the only seams whose generated stub throws it.  A project with none stays
   // byte-identical.
-  const emitNotImplemented =
-    merged.aggregates.some((a) => a.operations.some((o) => o.extern)) ||
-    [...(merged.commandHandlers ?? []), ...(merged.queryHandlers ?? [])].some((h) => h.extern);
+  const emitNotImplemented = raisesNotImplemented(merged.aggregates, [
+    ...(merged.commandHandlers ?? []),
+    ...(merged.queryHandlers ?? []),
+  ]);
   // `ValueObjectInvariantError` + its `domainFloorProblem` answer ride on a
   // hosted value object declaring an invariant (M-T5.1) — nothing else raises
   // it, so a project without one stays byte-identical.  The domain-floor code
