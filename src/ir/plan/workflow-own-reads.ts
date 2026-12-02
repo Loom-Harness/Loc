@@ -23,7 +23,7 @@
 // decides which repositories need them (`test/system/workflow-plan-census.test.ts`,
 // rule `own-reads`).
 
-import type { BoundedContextIR, SystemIR, WorkflowIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, SystemIR, WorkflowIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { workflowWritePoint } from "./workflow-write-point.js";
 
@@ -39,8 +39,21 @@ export function ownCopyAggregates(
   const out = new Set<string>();
   for (const st of wf.statements)
     walkWorkflowStmtsDeep(st, (n) => {
-      if (n.kind === "op-call" || n.kind === "factory-let" || n.kind === "repo-delete")
-        out.add(n.aggName);
+      const agg = changedAggregate(n);
+      if (agg !== undefined) out.add(agg);
     });
   return out;
+}
+
+/** The statements that change an aggregate: an operation call on a loaded
+ *  row, `Agg.create`, a delete. */
+const CHANGES: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
+  "op-call",
+  "factory-let",
+  "repo-delete",
+]);
+
+/** The aggregate a statement changes, if it changes one. */
+function changedAggregate(n: WorkflowStmtIR): string | undefined {
+  return CHANGES.has(n.kind) && "aggName" in n ? n.aggName : undefined;
 }

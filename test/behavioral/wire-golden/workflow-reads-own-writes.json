@@ -147,20 +147,93 @@
     },
     {
       "seq": 13,
+      "method": "POST",
+      "path": "/api/orders/{id}/touch",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/orders/{id}/boom",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/orders/{id}/boom",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "code": "a",
+        "id": "<volatile:key>",
+        "qty": 9,
+        "rowVersion": 7
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/notes/{id}/touch",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 7,
+            "rowVersion": 5
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 14,
+      "seq": 21,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 22,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -174,7 +247,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 23,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -188,7 +261,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 24,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -198,6 +271,71 @@
         "instance": "/api/orders",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/orders/{id}/touch",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/touch",
+        "params": {
+          "type": "Shop.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/orders/{id}/touch",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/touch",
+        "params": {
+          "type": "Shop.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/orders/{id}/touch",
+      "status": 415,
+      "body": {
+        "code": "problem.unsupported-media-type",
+        "detail": "Content-Type must be application/json",
+        "instance": "/api/orders/{id}/touch",
+        "status": 415,
+        "title": "Unsupported Media Type",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}/update",
+        "params": {
+          "type": "Shop.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }
