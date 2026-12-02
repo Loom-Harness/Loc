@@ -685,6 +685,61 @@ write keeps it.  A `transactional` workflow keeps nothing on every backend.
 
 <!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd` -->
 
+### Runs
+
+A workflow's command `create` whose steps commit one by one keeps a **run**.
+That is any body without `transactional` holding a `step` block or a lone
+command `send`.  The run is one `_workflow_run` row, in the deployable's
+database.  The first step that commits writes it, inside that step's own
+transaction.  Every later step, and every undo, moves it by compare-and-set
+in its own transaction.  The row therefore says exactly which steps committed,
+and the values each one's undo reads from before it.  The run ends `done`
+with the body's own end write, or `failed` once its undos ran.
+
+When a process dies mid-run, its lease expires and a sweep on any instance
+claims the run.  A crashed `create` is undone: its undos run newest first,
+each in one transaction with its step's removal.  A second crash therefore
+resumes at the next undo, and none runs twice.  A request whose run the sweep
+took over commits no further step.  An undo that keeps failing is retried on
+the outbox relay's policy, then parks the run as `failed-to-undo`, and the
+older undos wait.  Inside the request, an undo that fails stops the rest and
+hands the run to the sweep.
+
+```ddd
+workflow Pay {
+  create(acct: Account id, other: Account id) {
+    step first { send Credit { acct: acct, n: 1 } } undo { send Debit { acct: acct, n: 1 } }
+    step second { send Credit { acct: acct, n: 10 } } undo { send Debit { acct: acct, n: 10 } }
+    step third { send Credit { acct: other, n: 100 } } final
+  }
+}
+```
+
+```ts
+// node — http/workflows.ts (`workflowRun`): each step records itself on the run
+const __stepRun1 = await db.transaction(async (__stepTx1) => {
+  await dispatchCredit(__stepTx1, __stepEvents1, { acct: acct, n: 1 });
+  return await advanceRun(__stepTx1, __run, { step: "first", undo: { acct } });
+});
+settleRun(__run, __stepRun1);
+// …
+// the undo is a module function the request and the sweep both run
+async function undoPayFirst(db, events, run, inputs: { acct: Ids.AccountId }) { … retreatRun(tx, run, "first") … }
+// boot.ts
+const stopRunSweep = startRunSweep(db, events);
+```
+
+A run records what its steps committed, so the body's state and the
+aggregates it changes itself change before its first step or inside a step.
+A change between steps is refused (`loom.workflow-change-between-steps`).
+
+<!-- gate: `test/behavioral/workflow-runs.mjs`, `test/ir/plan/workflow-run.test.ts` -->
+
+**Frozen backends and `persistence: mikroorm`: a known difference.**  The run
+renders on node with drizzle.  The frozen backends and node's mikroorm
+adapter undo in the request only, so on them a process that dies after a
+committed step keeps that step's writes.
+
 ### Command handlers
 
 A `commandHandler` runs in **one transaction** on every backend, whatever its

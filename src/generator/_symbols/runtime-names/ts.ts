@@ -6,6 +6,9 @@ export const TS_RUNTIME = {
    *  const carries an uppercase letter from its `_`, and the rest end in
    *  `Events` / `Values` / `Schema`. */
   outboxTable: "outbox",
+  /** The drizzle `pgTable` const of the workflow-run table, read as
+   *  `schema.workflowRun`: singular, so no user table const can take it. */
+  workflowRunTable: "workflowRun",
   /** The base of the channels module's decoded-event type alias
    *  (`<Base><E> = E & { eventId }`); the module takes a fresh spelling against
    *  the event and value-object names it imports. */

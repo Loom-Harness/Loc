@@ -49,6 +49,7 @@ const TS_SYM = {
   createInProcessDispatcher: tsNamed("~/http/workflows", "createInProcessDispatcher"),
   createOutboxDispatcher: tsNamed("~/http/workflows", "createOutboxDispatcher"),
   startOutboxRelay: tsNamed("~/http/workflows", "startOutboxRelay"),
+  startRunSweep: tsNamed("~/http/workflows", "startRunSweep"),
   realtimeTee: tsNamed("~/http/realtime", "realtimeTee"),
   startTimerScheduler: tsNamed("~/scheduler", "startTimerScheduler"),
   channelPublishTee: tsNamed("~/http/channels", "channelPublishTee"),

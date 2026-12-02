@@ -1115,6 +1115,8 @@ A workflow changes aggregates by **sending** a `command` record to the one handl
 
 A step that commits on its own, and that anything able to fail follows (a later statement, or the workflow's own state write), says what undoes it: `undo { send … }`, or `final` when it is never undone (`loom.workflow-step-undo-required`). There is no one-line form: every undoable step has a name, which the logs and a failure answer show. Two `step` blocks of one workflow never share a name (`loom.workflow-step-duplicate`).
 
+A body whose steps commit one by one keeps a **run**, and every step that commits is recorded on it. A process that dies between steps leaves only what those steps committed. The body's state and the aggregates it changes itself therefore change before its first step or inside a step, never between steps (`loom.workflow-change-between-steps`); [`../workflow.md`](../workflow.md#runs) describes the run.
+
 ```ddd
 workflow PlaceOrder {
   order: Order id

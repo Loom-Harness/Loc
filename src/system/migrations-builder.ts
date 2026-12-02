@@ -21,6 +21,7 @@ import {
   inboxDedupes,
 } from "../ir/plan/index.js";
 import { migrationChains } from "../ir/plan/migration-chains.js";
+import { contextKeepsRuns, RUN_COLUMNS, RUN_LEASE_INDEX } from "../ir/plan/workflow-run.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -185,6 +186,11 @@ export function schemaFromModule(
    *  table.  Timers are system-scope, so `buildMigrations` resolves this from
    *  the system; defaults to false for schema-only callers. */
   ownsIntervalTimer = false,
+  /** Whether a workflow of the context keeps a run (`contextKeepsRuns`):
+   *  `buildMigrations` resolves sent records over every context of the
+   *  system; defaults to the module's own contexts. */
+  keepsRuns: (ctx: EnrichedBoundedContextIR) => boolean = (ctx) =>
+    contextKeepsRuns(ctx, module.contexts),
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const aggPairs = collectAggregatePairs(module);
@@ -390,6 +396,12 @@ export function schemaFromModule(
   if (module.contexts.some((c) => inboxDedupes(c, receivesDurable(c)))) {
     tables.push(inboxTableShape(module.name));
   }
+  // Workflow runs (`src/ir/plan/workflow-run.ts`): one row per run of a body
+  // that commits more than once.  Machinery, like the outbox: no context
+  // schema.
+  if (module.contexts.some((c) => keepsRuns(c))) {
+    tables.push(workflowRunTableShape(module.name));
+  }
   // Command audit (audit-and-logging.md): one shared append-only table when any
   // hosted context declares an `audited` command action.  Like the outbox it is
   // machinery, not domain — cross-context (rows carry `target_type`), so it
@@ -551,6 +563,31 @@ function outboxTableShape(ownerModule: string): TableShape {
         columns: [...DELIVERY_KEY_INDEX.columns],
         unique: false,
         predicate: DELIVERY_KEY_INDEX.predicate,
+      },
+    ],
+  };
+}
+
+/** The workflow-run table: one row per run (`RUN_COLUMNS`). */
+function workflowRunTableShape(ownerModule: string): TableShape {
+  return {
+    name: RUNTIME_TABLES.workflowRun,
+    ownerModule,
+    columns: RUN_COLUMNS.map((c) => ({
+      name: c.name,
+      type: { kind: c.type } as ColumnType,
+      nullable: c.nullable,
+      ...(c.default === undefined ? {} : { default: c.default }),
+    })),
+    primaryKey: ["id"],
+    foreignKeys: [],
+    indexes: [
+      {
+        name: RUN_LEASE_INDEX.name,
+        table: RUNTIME_TABLES.workflowRun,
+        columns: [...RUN_LEASE_INDEX.columns],
+        unique: false,
+        predicate: RUN_LEASE_INDEX.predicate,
       },
     ],
   };
@@ -2782,6 +2819,7 @@ export function buildMigrations(
   const receivesDurable = (ctx: EnrichedBoundedContextIR): boolean =>
     contextReceivesDurable(ctx, sys);
   const owning = chains.map((c) => c.module);
+  const allSystemContexts = sys.subdomains.flatMap((md) => md.contexts);
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
   for (const md of owning) {
@@ -2799,6 +2837,7 @@ export function buildMigrations(
         contextSchemaOf,
         receivesDurable,
         ownsIntervalTimer,
+        (ctx) => contextKeepsRuns(ctx, allSystemContexts),
       ),
     );
   }
