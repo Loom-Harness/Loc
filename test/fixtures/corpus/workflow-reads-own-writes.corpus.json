@@ -1,0 +1,9 @@
+{
+  "//": "Gate for row 756 (#6908): a workflow body's reads return the rows it has already changed (ownCopyAggregates).",
+  "title": "a workflow body reads the rows it has already changed: a re-read is the same copy, a created row is found, a deleted row is absent",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends read the database as committed, so a re-read returns a fresh copy (a listed known difference, #6978)."
+}
