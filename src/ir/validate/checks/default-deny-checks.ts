@@ -401,9 +401,8 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
         method: route.method,
         path: route.path,
       };
-      // An `extern` handler has NO body — there is nowhere to put a gate — so
-      // "add a `requires`" would be an unsatisfiable instruction.  Say what is
-      // actually actionable instead (drop `extern`, or drop the route).  The
+      // An `extern` handler carries its gate in a gates-only body in place of
+      // the bodyless `;`, so its message names that form.  The
       // two arms are separate `diags.push` calls, not a ternary on `message:`,
       // because the catalog scanner (`diagnostic-catalog.test.ts`) reads the key
       // off a DIRECT `diagMessage("literal", …)` call expression — a ternary or

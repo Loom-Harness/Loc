@@ -4,7 +4,7 @@ The escape hatches from the model to hand-written code, each with a typed bounda
 
 > **Grammar:** `Operation`, `CommandHandler` / `QueryHandler` (`extern?` after the whole signature — parameters, then return type — before the gates and the body or `;`), `Component` (`extern?='extern' 'from' externPath`), `UiFunction` (`'extern' 'from' externPath`) · **Validators:** `loom.extern-body-not-precondition`, `loom.extern-on-private-operation`, `loom.extern-handler-has-body`, `loom.handler-missing-body`, `loom.extern-component-has-body`, `loom.component-missing-body`, `loom.extern-function-shadows-stdlib`, `loom.user-component-deferred-target` · **Docs:** [`../extern.md`](../extern.md)
 
-An extern operation's body is **preconditions only** — no assignment, no `emit`, no collection mutation (`loom.extern-body-not-precondition` names the offending statement kind; `extern` on a `private` operation is `loom.extern-on-private-operation`). The aggregate owns the surrounding lifecycle and your hook owns the mutation:
+An extern operation's body is **gates only** — `requires` and `precondition` statements, no assignment, no `emit`, no collection mutation (`loom.extern-body-not-precondition` names the offending statement kind; `extern` on a `private` operation is `loom.extern-on-private-operation`). The aggregate owns the surrounding lifecycle and your hook owns the mutation:
 
 ```
 load aggregate → run preconditions → call your hook → run invariants → save → drain events
@@ -188,7 +188,7 @@ workflow confirmOrder {
 
 ## `extern` commandHandler / queryHandler
 
-The application-layer twin: a **bodyless** `commandHandler … extern;` / `queryHandler … extern;` declares the signature (params + return contract) and hands the implementation to a user-owned impl file the generated route dispatch calls. Use it when the *whole* handler is an outbound call (a payment gateway, a quote service) rather than a DSL-expressible load → mutate → save. A non-extern handler must carry a `{ … }` body and an extern one must not — `loom.handler-missing-body` / `loom.extern-handler-has-body` pin the pairing.
+The application-layer twin: a `commandHandler … extern` / `queryHandler … extern` declares the signature (params + return contract) and hands the implementation to a user-owned impl file the generated route dispatch calls. Use it when the *whole* handler is an outbound call (a payment gateway, a quote service) rather than a DSL-expressible load → mutate → save. A non-extern handler must carry a `{ … }` body; an extern one is bodyless (`;`) or carries a gates-only body of `requires` statements, checked before the impl runs (403 when one refuses) — `loom.handler-missing-body` / `loom.extern-handler-has-body` pin the pairing. A gate on hand-written code renders on node and is refused on a frozen backend (`loom.target-frozen-unsupported`).
 
 ```ddd
 context Orders {
