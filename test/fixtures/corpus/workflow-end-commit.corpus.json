@@ -10,8 +10,7 @@
       "api.bumpAll.run (no such aggregate)",
       "api.bumpAllThenFail.run (no such aggregate)",
       "api.bumpThenFail.run (no such aggregate)",
-      "api.bumpThenFailAtomically.run (no such aggregate)",
-      "api.dropThenFail.run (no such aggregate)"
+      "api.bumpThenFailAtomically.run (no such aggregate)"
     ]
   },
   "behavioural": {

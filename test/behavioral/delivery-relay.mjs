@@ -183,6 +183,12 @@ export async function run() {
       crash.status >= 400 && (await outboxFor(d)) === 0 && (await tags("s1")) === 1 &&
         (await instance(d)) === 404 && (await entries(d)).length === 0 && trailD === null,
       { status: crash.status, outbox: await outboxFor(d), tags: await tags("s1"), instance: await instance(d), entries: await entries(d), trail: trailD });
+    // A delete is a write like any other: a failure after it keeps the row.
+    const tagId = (await call("GET", "/api/tags?pageSize=100")).items.find((t) => t.name === "s1").id;
+    const untag = await app.fetch(new Request("http://x/api/workflows/untag", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tag: tagId, ghost: "00000000-0000-4000-8000-000000000000" }),
+    }));
+    check("end-commit: a failure after a delete keeps the row", untag.status === 404 && (await tags("s1")) === 1, { status: untag.status, tags: await tags("s1") });
     stopRelays();
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));

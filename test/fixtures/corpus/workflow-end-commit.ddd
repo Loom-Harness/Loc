@@ -1,6 +1,6 @@
 // A workflow body writes once, at its end, in one transaction.  A failure
 // anywhere before that commit keeps nothing of the body's own: not a branch's
-// change, not a loop iteration's, not a delete.  Its `transactional` twin
+// change, not a loop iteration's.  Its `transactional` twin
 // holds the transaction from the first read and keeps nothing either.
 system WorkflowEndCommit {
   subdomain Shop {
@@ -37,16 +37,6 @@ system WorkflowEndCommit {
       workflow BumpAllThenFail {
         create(o: Order id) {
           for c in Counters.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
-          let x = Orders.get(o)
-          x.boom()
-        }
-      }
-
-      // Deletes the counter, then fails.
-      workflow DropThenFail {
-        create(o: Order id, c: Counter id) {
-          let k = Counters.get(c)
-          Counters.remove(k)
           let x = Orders.get(o)
           x.boom()
         }
@@ -94,11 +84,6 @@ system WorkflowEndCommit {
     expect(api.bumpAllThenFail.run({ o: o.id })).toThrow(422)
     let afterLoop = api.counters.getById(c)
     expect(afterLoop.n).toBe(0)
-
-    // And the delete.
-    expect(api.dropThenFail.run({ o: o.id, c: c })).toThrow(422)
-    let afterDrop = api.counters.getById(c)
-    expect(afterDrop.n).toBe(0)
 
     // The `transactional` twin keeps nothing either.
     expect(api.bumpThenFailAtomically.run({ o: o.id })).toThrow(422)
