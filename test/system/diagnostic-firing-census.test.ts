@@ -3153,19 +3153,6 @@ system S {
     }
   }
 }`,
-  // `write X requires` parses before the backends apply it.
-  "loom.policy-form-pending": `
-system S {
-  user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain M {
-    context C {
-      aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, crudish { title: string }
-      policy { write Doc requires currentUser.role == "admin" }
-    }
-  }
-}`,
   // Eval item 39 / ruling D9: a policy called from a context that does not declare it.
   "loom.policy-out-of-scope": `
 system S {
