@@ -76,7 +76,7 @@ export const MODULE_LOCAL_ALLOWANCE: Readonly<Record<string, number>> = {
   "src/generator/java/emit/workflow.ts": 1,
   "src/generator/python/emit/domain-service.ts": 1,
   "src/generator/python/emit/http-models.ts": 8,
-  "src/generator/python/emit/provenance.ts": 2,
+  "src/generator/python/emit/provenance.ts": 1,
   "src/generator/python/index.ts": 1,
   "src/generator/python/read-scope-builder.ts": 1,
   "src/generator/python/repository-builder.ts": 1,

@@ -6,15 +6,15 @@ namespace Api.Migrations
 {
     // The [DbContext] attribute is REQUIRED for runtime discovery:
     // EF's MigrationsAssembly only surfaces Migration subclasses whose
-    // DbContextAttribute matches the context passed to Migrate().
-    // Without it, Database.Migrate() finds zero migrations, creates
-    // only __EFMigrationsHistory, and every table is silently missing
-    // (42P01 at first INSERT/SELECT).  global:: qualifies from the root
-    // namespace: this file's namespace ends in .Migrations and some
-    // layouts (byFeature, TPH) nest a same-named child namespace, so a
-    // relative reference resolves against the wrong scope (CS0234);
-    // global:: sidesteps the ambiguity for every namespace.
-    [DbContext(typeof(global::Api.Infrastructure.Persistence.AppDbContext))]
+    // DbContextAttribute matches the context passed to Migrate() — the
+    // chain's migrations DbContext.  Without it, Database.Migrate() finds
+    // zero migrations, creates only __EFMigrationsHistory, and every table
+    // is silently missing (42P01 at first INSERT/SELECT).  global::
+    // qualifies from the root namespace: this file's namespace ends in
+    // .Migrations and some layouts (byFeature, TPH) nest a same-named child
+    // namespace, so a relative reference resolves against the wrong scope
+    // (CS0234); global:: sidesteps the ambiguity for every namespace.
+    [DbContext(typeof(global::Api.Migrations.CustomersContextMigrations))]
     [Migration("20260103000000_Customers_Initial")]
     public partial class M20260103000000_Customers_Initial : Migration
     {

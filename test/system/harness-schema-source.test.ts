@@ -38,7 +38,6 @@ const SYNTH_DDL_ALLOWED: Record<string, string> = {
   "test/generator/hono/provenance-schema-ddl-agreement.test.ts":
     "asserts synthDDL AGREES with the emitted migration (keeps the playground honest)",
   "src/generator/typescript/emit/schema.ts": "comment cross-reference only",
-  "src/system/migrations-builder.ts": "comment cross-reference only",
   "test/behavioral/emitted-schema.mjs": "documents why it replaced synthDDL",
   "test/system/harness-schema-source.test.ts": "this ratchet",
 };
