@@ -39,6 +39,7 @@ import {
   type ApiOperationIR,
   apiStatusContext,
   deriveAggregateOperations,
+  derivedRouteTag,
   relativeOpPath,
 } from "../../../ir/util/api-surface.js";
 import { AUDIT_ENTRY_TYPE, auditEntryWireShape } from "../../../ir/util/audit-history.js";
@@ -72,7 +73,6 @@ import {
 import { workflowParamPayloads } from "../../_payload/workflow-param-payloads.js";
 import {
   camelId,
-  opCreate,
   opDestroy,
   opFind,
   opGetById,
@@ -741,7 +741,7 @@ function apiOperations(
 
   for (const { ctx, agg } of allAggregates) {
     const aggSlug = routeSegmentFor(agg.name);
-    const tags = [aggSlug];
+    const tags = [derivedRouteTag(agg)];
     // THE UNIFICATION SEAM (api-surface.ts): the documented operations and
     // every declared error set below come from the same derived list the
     // router mounts (api-emit.ts, via `servedOperationEntries`).  An abstract
@@ -793,7 +793,7 @@ function apiOperations(
           method: "post",
           path: `/${aggSlug}`,
           summary: `Create ${agg.name}`,
-          operationId: camelId(opCreate(agg.name)),
+          operationId: createEntry.id,
           tags,
           parameters: [],
           requestBody: jsonRequestBody(
@@ -890,10 +890,14 @@ function apiOperations(
         operationId: camelId(opOperation(agg.name, op.name)),
         tags,
         parameters: [pathIdParam()],
-        requestBody: jsonRequestBody(
-          `${schemasModule}.${reqNameFor({ kind: "operation", aggregate: agg.name, operation: op.name })}`,
-          !commandBodyOptional(op.params),
-        ),
+        // An operation that takes no parameter reads no body.
+        requestBody:
+          op.params.length > 0
+            ? jsonRequestBody(
+                `${schemasModule}.${reqNameFor({ kind: "operation", aggregate: agg.name, operation: op.name })}`,
+                !commandBodyOptional(op.params),
+              )
+            : undefined,
         responses: [
           success,
           ...statusResponses(
@@ -917,7 +921,7 @@ function apiOperations(
           method: "get",
           path: opPath(probe),
           summary: `can_${op.name} on ${agg.name}`,
-          operationId: camelId(opOperation(agg.name, `can_${op.name}`)),
+          operationId: probe.id,
           tags,
           parameters: [pathIdParam()],
           responses: [

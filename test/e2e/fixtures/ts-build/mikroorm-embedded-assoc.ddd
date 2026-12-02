@@ -20,5 +20,8 @@ system Roster {
   }
   storage pg { type: postgres }
   resource s { for: Teams, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }, contexts: [Teams], dataSources: [s], port: 4000 }
+  api CoreApi from Core
+  deployable api { platform: node { persistence: mikroorm }, contexts: [Teams], dataSources: [s], port: 4000 
+    serves: CoreApi
+}
 }

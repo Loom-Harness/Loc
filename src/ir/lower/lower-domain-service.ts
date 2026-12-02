@@ -1,3 +1,4 @@
+import { contextMembers } from "../../language/builtin-libraries.js";
 // Domain-service lowering — `.ddd` AST → DomainServiceIR
 // (domain-services.md, v1 Shape A, the pure-calculator floor).
 //
@@ -28,7 +29,7 @@ export function lowerDomainService(decl: DomainService, env: Env): DomainService
   // when the context declares none; a write call then has nothing to resolve
   // against and the validator's repo-write gate handles it off the AST shape.
   const serviceRepos = new Map<string, Repository>();
-  for (const m of env.ctx?.members ?? []) {
+  for (const m of env.ctx ? contextMembers(env.ctx) : []) {
     if (isRepository(m)) serviceRepos.set(m.name, m);
   }
   const svcEnv: Env = { ...env, serviceRepos };

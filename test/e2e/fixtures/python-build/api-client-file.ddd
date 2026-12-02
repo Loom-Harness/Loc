@@ -8,7 +8,7 @@
 // name-defined both catch it, and no python-build fixture reached the typed
 // api client before this one.
 system ApiClientFile {
-  subdomain Core {
+  subdomain Orders {
     context Orders {
       aggregate Order with crudish {
         code: string
@@ -17,6 +17,8 @@ system ApiClientFile {
       }
       repository Orders for Order { }
     }
+  }
+  subdomain Shipping {
     context Shipping {
       aggregate Shipment with crudish {
         orderCode: string
@@ -32,7 +34,8 @@ system ApiClientFile {
     }
   }
 
-  api OrdersApi from Core
+  api OrdersApi from Orders
+  api ShippingApi from Shipping
 
   storage primary { type: postgres }
   storage blobs   { type: localDisk }
@@ -58,5 +61,6 @@ system ApiClientFile {
     contexts: [Shipping]
     dataSources: [shippingState, orders]
     port: 8000
+    serves: ShippingApi
   }
 }

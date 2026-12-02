@@ -17,6 +17,7 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
   "loom.scaffold-aggregate-unserved": "22-macros.md#scaffold-family--application--transport",
+  "loom.scaffold-name-taken": "22-macros.md#scaffold-family--application--transport",
   "loom.macro-synthesised": "22-macros.md#errors-inside-synthesised-code",
   "loom.duplicate-entity-part": "03-domain-modeling.md#entity-parts--contains",
   "loom.duplicate-derived": "07-invariants-derived-functions.md#reserved-display-and-inspect",

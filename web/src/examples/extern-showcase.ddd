@@ -88,9 +88,11 @@ system ExternShowcase {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
+  api SalesApi from Sales
   deployable api {
     platform: node, contexts: [Sales],
     dataSources: [salesState], port: 3000
+    serves: SalesApi
   }
   deployable webApp { platform: web, targets: api, ui: Console, port: 3001 }
 }

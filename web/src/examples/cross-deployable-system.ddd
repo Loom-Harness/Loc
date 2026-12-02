@@ -8,7 +8,7 @@
 // POST the `fulfil` workflow on `shippingSvc` with that order's id.
 
 system CrossDeployable {
-  subdomain D {
+  subdomain Orders {
     context Orders {
       aggregate Order with crudish {
         code: string check orderCodeIsRequired: code.trim().length > 0
@@ -16,6 +16,8 @@ system CrossDeployable {
       }
       repository Orders for Order
     }
+  }
+  subdomain Shipping {
     context Shipping {
       aggregate Shipment with crudish {
         orderCode: string
@@ -60,7 +62,8 @@ system CrossDeployable {
       }
     }
   }
-  api OrdersApi from D
+  api OrdersApi from Orders
+  api ShippingApi from Shipping
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
@@ -78,5 +81,6 @@ system CrossDeployable {
     contexts: [Shipping]
     dataSources: [shippingState, orders]
     port: 4001
+    serves: ShippingApi
   }
 }

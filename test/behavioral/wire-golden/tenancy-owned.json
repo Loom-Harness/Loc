@@ -462,13 +462,16 @@
       "seq": 37,
       "method": "POST",
       "path": "/api/invoices/{id}/owed",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
         "instance": "/api/invoices/{id}/owed",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

@@ -119,7 +119,8 @@ export function validateAggregateConstructible(
   );
 
   for (const agg of ctx.aggregates) {
-    if (agg.isAbstract || isBase.has(agg.name)) continue;
+    // A built-in's rows are the runtime's: nothing in Loom creates one.
+    if (agg.isAbstract || agg.builtin || isBase.has(agg.name)) continue;
     if ((agg.appliers ?? []).length > 0) continue;
     if (canonicalCreate(agg) || (agg.creates ?? []).length > 0) continue;
     if (built.has(agg.name)) continue;

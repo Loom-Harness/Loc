@@ -90,9 +90,11 @@ describe("api-surface — resolved error statuses", () => {
     // stale-tag `ConcurrencyConflict`, which this override leaves at 409.
     expect(destroy?.errorStatuses).toEqual([404, 409, 422, 423]);
     const cancel = opByKey(ops, "post", "/api/orders/{id}/cancel");
-    // Base operation set [400, 404, 422] plus the remapped Disallowed — and no
-    // stray default 409, which is what the pre-fix hardcoding produced.
-    expect(cancel?.errorStatuses).toEqual([400, 404, 415, 422, 428]);
+    // `cancel` takes no parameter, so it reads no body (no 400 / 415).  Its set
+    // is the load (404), the parsed `{id}` and the domain floor (422), the
+    // remapped Disallowed (428), and the stale `If-Match` tag of a `versioned`
+    // row (the default 409, which no override here moves).
+    expect(cancel?.errorStatuses).toEqual([404, 409, 422, 428]);
   });
 
   it("declares a union RETURN's error-arm statuses (the returning-operation set)", async () => {
@@ -117,7 +119,7 @@ describe("api-surface — resolved error statuses", () => {
       ),
     );
     const op = opByKey(deriveContextOperations(orders(model)), "post", "/api/orders/{id}/reserve");
-    expect(op?.errorStatuses).toEqual([400, 404, 409, 415, 422]);
+    expect(op?.errorStatuses).toEqual([404, 409, 422]);
   });
 
   it("keeps the defaults when no httpStatus overrides exist", async () => {
@@ -133,9 +135,8 @@ describe("api-surface — resolved error statuses", () => {
     );
     const ops = deriveContextOperations(orders(model));
     expect(opByKey(ops, "delete", "/api/orders/{id}")?.errorStatuses).toEqual([404, 409, 422]);
-    expect(opByKey(ops, "post", "/api/orders/{id}/cancel")?.errorStatuses).toEqual([
-      400, 404, 409, 415, 422,
-    ]);
+    // No parameter, so no body: no 400 / 415.
+    expect(opByKey(ops, "post", "/api/orders/{id}/cancel")?.errorStatuses).toEqual([404, 409, 422]);
   });
 });
 

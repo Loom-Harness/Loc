@@ -23,6 +23,7 @@
 // instead (`routedParamSource`).
 // ---------------------------------------------------------------------------
 
+import { resolveErrorStatus } from "../../util/error-defaults.js";
 import { lowerFirst, snake } from "../../util/naming.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
 import { resolveRoute } from "../plan/route-handler.js";
@@ -37,8 +38,14 @@ import type {
   RouteIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { operationIsGuarded, workflowCanAnswerNotFound } from "../types/queries.js";
+import { deriveContextOperations, explicitRouteSlot, routeSlot } from "./api-surface.js";
+import { canonicalCreate, canonicalDestroy } from "./canonical-lifecycle.js";
 import { requestRecordFor } from "./handler-contracts.js";
+import { lifecycleGates } from "./op-gates.js";
 import { routePathTokens } from "./route-path.js";
+import { savePreconditionsOf } from "./save-preconditions.js";
+import { walkWorkflowStmtsDeep } from "./walk.js";
 import { wireStatus } from "./wire-policy.js";
 
 /** Where one handler param's value rides on the wire. */
@@ -223,18 +230,124 @@ export function routedPagedRun(h: CommandHandlerIR | QueryHandlerIR): boolean {
   return !h.extern && !!h.returnType && pagedReturn(h.returnType) !== null;
 }
 
+/** Whether `route` takes over the derived create slot of one of `ctx`'s
+ *  aggregates.  A derived create reads an optional JSON body and refuses a
+ *  foreign content type, and a route that stands in for it answers alike even
+ *  when its handler takes no parameter; every other parameterless route reads
+ *  no body and accepts any request. */
+export function claimsDerivedCreate(route: RouteIR, ctx: BoundedContextIR): boolean {
+  if (route.method.toUpperCase() !== "POST") return false;
+  const slot = explicitRouteSlot(route);
+  return deriveContextOperations(ctx).some(
+    (op) => op.kind === "create" && routeSlot(op.method, op.path) === slot,
+  );
+}
+
+/** Whether `route` reads a JSON request body: a handler param (or a record
+ *  field) rides it, or the route stands in for the derived create.  A route that
+ *  reads none answers any request, whatever its content type, and declares
+ *  neither the malformed-body 400 nor the media-type 415. */
+export function routeReadsBody(
+  route: RouteIR,
+  h: CommandHandlerIR | QueryHandlerIR,
+  ctx: BoundedContextIR,
+): boolean {
+  if (routedPagedRun(h)) return false;
+  return (
+    routedRequestSlots(route, h, ctx).some((s) => s.source === "body") ||
+    (!h.extern && claimsDerivedCreate(route, ctx))
+  );
+}
+
+/** What a handler body can answer beyond the request's shape: each fact is a
+ *  producer found in the body, so the declared statuses are the ones the route
+ *  can raise and no others.  An extern handler's body is the author's, so only
+ *  the not-found rung — which its load raises — is assumed. */
+interface BodyAnswers {
+  /** A must-exist read or a `notFound` statement raises the not-found rung. */
+  readonly notFound: boolean;
+  /** A `requires` gate (the body's own, a called operation's, a lifecycle
+   *  action's) refuses with the forbidden rung. */
+  readonly forbidden: boolean;
+  /** An operation with a `when` gate refuses in the wrong state. */
+  readonly stateGate: boolean;
+  /** A repository delete raises the referenced-in-use conflict. */
+  readonly referencedInUse: boolean;
+  /** The statuses of the `else` errors of the save-time preconditions guarding
+   *  the writes the body makes. */
+  readonly saveErrors: readonly number[];
+}
+
+function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR): BodyAnswers {
+  if (h.extern) {
+    return {
+      notFound: true,
+      forbidden: false,
+      stateGate: false,
+      referencedInUse: false,
+      saveErrors: [],
+    };
+  }
+  let forbidden = false;
+  let stateGate = false;
+  let referencedInUse = false;
+  const saveErrors: number[] = [];
+  const aggregate = (name: string) => ctx.aggregates.find((a) => a.name === name);
+  const guardedWrite = (aggName: string, write: "update" | "delete"): void => {
+    const agg = aggregate(aggName);
+    for (const p of agg ? savePreconditionsOf(agg, write) : []) {
+      saveErrors.push(resolveErrorStatus(p.error, ctx.errorStatusOverrides));
+    }
+  };
+  for (const top of h.statements) {
+    // One independent test per producer: each visits every reachable statement
+    // and reacts to the kinds it knows.
+    walkWorkflowStmtsDeep(top, (st) => {
+      if (st.kind === "requires") forbidden = true;
+      if (st.kind === "op-call") {
+        const op = aggregate(st.aggName)?.operations.find((o) => o.name === st.op);
+        if (op && operationIsGuarded(op)) forbidden = true;
+        if (op?.when) stateGate = true;
+        guardedWrite(st.aggName, "update");
+      }
+      if (st.kind === "factory-let") {
+        const agg = aggregate(st.aggName);
+        const create = agg?.persistedAs === "eventLog" ? agg.creates?.[0] : canonicalCreate(agg);
+        if (lifecycleGates(create).length > 0) forbidden = true;
+      }
+      if (st.kind === "repo-delete") {
+        referencedInUse = true;
+        guardedWrite(st.aggName, "delete");
+        if (lifecycleGates(canonicalDestroy(aggregate(st.aggName))).length > 0) forbidden = true;
+      }
+    });
+  }
+  return {
+    notFound: workflowCanAnswerNotFound({ statements: h.statements }, ctx),
+    forbidden,
+    stateGate,
+    referencedInUse,
+    saveErrors,
+  };
+}
+
 /** The error statuses a routed handler's route declares, ascending — the one
- *  set every backend publishes for it, because every backend's routed route
- *  answers each of them:
- *   - 400, a body the framework cannot parse;
- *   - the context's not-found status (`httpStatus NotFound` resolved), which a
- *     handler body that loads an absent row raises;
- *   - 415 where a JSON body is read (the media-type guard runs only then);
- *   - 409 where the route reads `If-Match` (`routeConcurrency`);
+ *  set every backend publishes for it, derived from what the route parses and
+ *  what its handler can raise (a derived route of the same shape declares the
+ *  same set):
+ *   - 400 and 415 where a JSON body is read (the media-type guard and the body
+ *     parse run only then);
+ *   - the context's not-found status (`httpStatus NotFound` resolved), where
+ *     the body loads a row that may be absent;
+ *   - 403 where a `requires` gate guards the body, a called operation or a
+ *     lifecycle action;
+ *   - 409 where the route reads `If-Match` (`routeConcurrency`), where an
+ *     operation's `when` refuses, and where a delete meets a reference;
  *   - 422 where any request part is parsed — a typed path / query param, a
  *     body field, or a paged run's `page` / `pageSize` — since a value that
- *     fails its type answers the shared wire-validation 422.  A param-less,
- *     un-paged route parses nothing and declares none. */
+ *     fails its type answers the shared wire-validation 422, and for every
+ *     command, whose body can refuse on the domain floor.  A param-less,
+ *     un-paged query parses nothing and declares none. */
 export function routedErrorStatuses(
   route: RouteIR,
   h: CommandHandlerIR | QueryHandlerIR,
@@ -242,13 +355,20 @@ export function routedErrorStatuses(
 ): number[] {
   const paged = routedPagedRun(h);
   const slots = routedRequestSlots(route, h, ctx);
-  const hasBody = !paged && slots.some((s) => s.source === "body");
+  const hasBody = routeReadsBody(route, h, ctx);
   const validates = paged || slots.length > 0;
+  const isQuery = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR);
+  const answers = bodyAnswers(h, ctx);
+  const overrides = ctx.structuralErrorStatuses;
   const statuses = [
-    wireStatus("malformed-body"),
-    wireStatus("not-found", ctx.structuralErrorStatuses),
-    ...(hasBody ? [wireStatus("unsupported-media-type")] : []),
+    ...(hasBody ? [wireStatus("malformed-body"), wireStatus("unsupported-media-type")] : []),
+    ...(answers.notFound ? [wireStatus("not-found", overrides)] : []),
+    ...(answers.forbidden ? [wireStatus("forbidden", overrides)] : []),
+    ...(answers.stateGate ? [wireStatus("state-gate", overrides)] : []),
+    ...(answers.referencedInUse ? [wireStatus("referenced-in-use", overrides)] : []),
+    ...answers.saveErrors,
     ...(validates ? [wireStatus("field-invalid")] : []),
+    ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),
     ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
   ];
   return [...new Set(statuses)].sort((a, b) => a - b);

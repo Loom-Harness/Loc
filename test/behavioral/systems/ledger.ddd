@@ -61,11 +61,13 @@ system Ledger {
   storage primary { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: primary }
 
+  api CoreApi from Core
   deployable api {
     platform: __PLATFORM__
     contexts: [Accounts]
     dataSources: [accountsLog]
     port: 8000
+    serves: CoreApi
   }
 
   // RS-1 (`owner` round-trip) + RS-8/RS-4-flavored fold: create opens the

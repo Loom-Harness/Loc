@@ -124,10 +124,12 @@ system PersistenceShapes {
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
 
+  api LedgerApi from Ledger
   deployable api {
     platform: dotnet
     contexts: [Ledger]
     dataSources: [ledgerState]
     port: 8080
+    serves: LedgerApi
   }
 }

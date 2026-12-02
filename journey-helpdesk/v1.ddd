@@ -123,11 +123,13 @@ system Helpdesk {
   storage primary { type: postgres }
   resource deskState { for: Ticketing, kind: state, use: primary }
 
+  api SupportApi from Support
   deployable api {
     platform: node,
     contexts: [Ticketing],
     dataSources: [deskState],
     port: 3000
+    serves: SupportApi
   }
 
   deployable web {

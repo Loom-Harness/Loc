@@ -13,6 +13,7 @@
 // The body returns the error variant;
 // the success path is part of the type + controller (compiled, not executed
 // here) — matching the Hono producer fixture.
+subdomain Orders {
 context Orders {
   error NotFound { resource: string }
   aggregate Order {
@@ -22,10 +23,12 @@ context Orders {
     }
   }
 }
+}
 
 // The deployment: one dotnet backend hosting the context, persisted to postgres.
 system Orders {
   storage db { type: postgres }
   resource ordersState { for: Orders, kind: state, use: db }
-  deployable orders { platform: dotnet, contexts: [Orders], dataSources: [ordersState] }
+  api OrdersApi from Orders
+  deployable orders { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi }
 }

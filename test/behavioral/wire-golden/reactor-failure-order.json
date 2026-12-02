@@ -412,13 +412,16 @@
       "seq": 31,
       "method": "POST",
       "path": "/api/tickets/{id}/resolve",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Ticket {id} not found",
         "instance": "/api/tickets/{id}/resolve",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Desk.Ticket"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

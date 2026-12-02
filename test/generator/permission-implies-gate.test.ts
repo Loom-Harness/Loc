@@ -21,7 +21,8 @@ system P {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  api MApi from M
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required serves: MApi }
 }`;
 
 async function allText(gatePerm: string): Promise<string> {

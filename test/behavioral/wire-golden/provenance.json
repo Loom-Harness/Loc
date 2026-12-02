@@ -432,13 +432,16 @@
       "seq": 22,
       "method": "POST",
       "path": "/api/orders/{id}/clear",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
         "instance": "/api/orders/{id}/clear",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Ordering.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

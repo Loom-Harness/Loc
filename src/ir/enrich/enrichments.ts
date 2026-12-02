@@ -82,6 +82,7 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { liveHostedContexts, withBuiltinsWhereLive } from "./builtin-hosting.js";
 import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.js";
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
@@ -151,7 +152,13 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
     systems: loom.systems.map((s) => enrichSystem(s, enrichedRootVOs, rootEnums, rootPayloads)),
     contexts: attachSiblingValueObjects(
       loom.contexts.map((c) =>
-        enrichContext(c, enrichedRootVOs, rootEnums, "literal", rootPayloads),
+        enrichContext(
+          withBuiltinsWhereLive(c, false),
+          enrichedRootVOs,
+          rootEnums,
+          "literal",
+          rootPayloads,
+        ),
       ),
     ),
     rootValueObjects: enrichedRootVOs,
@@ -253,11 +260,12 @@ function enrichSystem(
   }
   // First enrich each subdomain's contexts (auto-findAll, wire-shape,
   // routeSlug).
+  const live = liveHostedContexts(sys);
   const subdomains: EnrichedSubdomainIR[] = sys.subdomains.map((m) => ({
     ...m,
     contexts: m.contexts.map((c) => ({
       ...enrichContext(
-        c,
+        withBuiltinsWhereLive(c, live.has(c.name)),
         rootValueObjects,
         rootEnums,
         urlStyleBySubdomain.get(m.name) ?? "literal",

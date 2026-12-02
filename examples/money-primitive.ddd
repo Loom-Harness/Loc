@@ -31,6 +31,7 @@
 // tagged amounts.  This fixture covers the *primitive* form, where
 // nothing surrounds the value and money is the whole field.
 
+subdomain Billing {
 context Billing {
 
   aggregate Invoice with crudish {
@@ -80,10 +81,12 @@ context Billing {
 
   repository Invoices for Invoice { }
 }
+}
 
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Billing {
   storage db { type: postgres }
   resource billingState { for: Billing, kind: state, use: db }
-  deployable billing { platform: node, contexts: [Billing], dataSources: [billingState] }
+  api BillingApi from Billing
+  deployable billing { platform: node, contexts: [Billing], dataSources: [billingState], serves: BillingApi }
 }

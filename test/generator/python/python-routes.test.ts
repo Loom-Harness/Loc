@@ -135,7 +135,7 @@ describe("python routes", () => {
     const files = await build("domain.ddd");
     const routes = files.get("api/app/http/order_routes.py")!;
     expect(routes).toContain(
-      '@router.post("/{id}/add_line", status_code=204, operation_id="addLineOrder", responses={400: {"model": ProblemDetails, "description": "Bad Request", "content": PROBLEM_JSON}, 404: {"model": ProblemDetails, "description": "Not Found", "content": PROBLEM_JSON}, 415: {"model": ProblemDetails, "description": "Unsupported Media Type", "content": PROBLEM_JSON}, 422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
+      '@router.post("/{id}/add_line", status_code=204, operation_id="addLineOrder", responses={400: {"model": ProblemDetails, "description": "Bad Request", "content": PROBLEM_JSON}, 404: {"model": ProblemDetails, "description": "Not Found", "content": PROBLEM_JSON}, 409: {"model": ProblemDetails, "description": "Conflict", "content": PROBLEM_JSON}, 415: {"model": ProblemDetails, "description": "Unsupported Media Type", "content": PROBLEM_JSON}, 422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
     );
     expect(routes).toContain("found = await repo.get_by_id(OrderId(id))");
     expect(routes).toContain(
@@ -167,7 +167,8 @@ describe("python routes", () => {
   it("routers mount at the plural slug and main.py wires them + error handlers", async () => {
     const files = await build("domain.ddd");
     const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain('router = APIRouter(prefix="/orders", tags=["orders"])');
+    // The router's routes are tagged with the api whose surface they belong to.
+    expect(routes).toMatch(/router = APIRouter\(prefix="\/orders", tags=\["\w+Api"\]\)/);
     const main = files.get("api/app/main.py")!;
     expect(main).toContain("from app.http.order_routes import router as order_router");
     expect(main).toContain('app.include_router(order_router, prefix="/api")');
