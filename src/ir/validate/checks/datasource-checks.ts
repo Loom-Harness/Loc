@@ -14,6 +14,7 @@ import type {
   AggregateIR,
   BoundedContextIR,
   DataSourceIR,
+  DeployableIR,
   EnrichedAggregateIR,
   ExprIR,
   FunctionIR,
@@ -175,50 +176,34 @@ export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnosti
 }
 
 // ---------------------------------------------------------------------------
-// One context, one storage.  A context's tables have one home: its migration
-// chain, its history and its runtime rows are written to one database.  Two
-// deployables that host the same context against two storages would split
-// those rows — each storage holds half the context's audit, workflow and
-// aggregate rows, and neither is the context.  Refused per (context, kind):
-// every deployable hosting the context binds its state, snapshot or eventLog
-// resource of that context to the same storage.
+// A context belongs to exactly one deployable.  Its tables, its migration
+// chain and its runtime rows live in that deployable's database (a database
+// per deployable, a schema per context), so a second backend hosting it would
+// hold a second, diverging copy of the context.  Another deployable reads the
+// context through its api or receives its events.
 // ---------------------------------------------------------------------------
 
-export function validateContextSingleStorage(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const dsByName = new Map<string, DataSourceIR>();
-  for (const d of sys.dataSources) dsByName.set(d.name, d);
-  /** `<ctx>:<kind>` → storage → the deployables binding it, in order. */
-  const homes = new Map<string, Map<string, string[]>>();
+export function validateContextSingleHost(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const hosts = new Map<string, DeployableIR[]>();
   for (const dep of sys.deployables) {
     if (!platformOwnsBackend(dep.platform)) continue;
-    for (const dsName of dep.dataSourceNames ?? []) {
-      const ds = dsByName.get(dsName);
-      if (!ds || !DATABASE_RESOURCE_KINDS.has(ds.kind)) continue;
-      if (!dep.contextNames.includes(ds.contextName)) continue;
-      const key = `${ds.contextName}:${ds.kind}`;
-      const byStorage = homes.get(key) ?? homes.set(key, new Map()).get(key)!;
-      const deps =
-        byStorage.get(ds.storageName) ?? byStorage.set(ds.storageName, []).get(ds.storageName)!;
-      if (!deps.includes(dep.name)) deps.push(dep.name);
+    for (const ctx of dep.contextNames) {
+      const list = hosts.get(ctx) ?? hosts.set(ctx, []).get(ctx)!;
+      if (!list.includes(dep)) list.push(dep);
     }
   }
-  for (const [key, byStorage] of homes) {
-    if (byStorage.size < 2) continue;
-    const [ctxName, kind] = key.split(":") as [string, string];
-    const where = [...byStorage].map(
-      ([storage, deps]) => `${deps.map((d) => `'${d}'`).join(", ")} on '${storage}'`,
-    );
-    const firstDep = sys.deployables.find((d) => d.name === [...byStorage.values()][1]![0]);
+  for (const [ctxName, deps] of hosts) {
+    if (deps.length < 2) continue;
+    const second = deps[1]!;
     diags.push({
       severity: "error",
-      code: "loom.datasource-context-split",
-      message: diagMessage("loom.datasource-context-split", {
+      code: "loom.deployable-shares-context",
+      message: diagMessage("loom.deployable-shares-context", {
         ctxName,
-        kind,
-        where: where.join("; "),
+        deployables: deps.map((d) => `'${d.name}'`).join(", "),
       }),
-      source: `${sys.name}/${firstDep?.name ?? ctxName}`,
-      origin: firstDep?.origin,
+      source: `${sys.name}/${second.name}`,
+      origin: second.origin,
     });
   }
 }
