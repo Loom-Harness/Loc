@@ -51,9 +51,9 @@ function savedInput(i: RunStep["undoInputs"][number]): string {
 }
 
 /** The database handle an undo function and the run helpers take. */
-export const RUN_DB_TYPE = "NodePgDatabase<typeof schema>";
+const RUN_DB_TYPE = "NodePgDatabase<typeof schema>";
 /** The principal an undo function's sends are checked against. */
-export const RUN_USER_TYPE = `import("../auth/user-types").User`;
+const RUN_USER_TYPE = `import("../auth/user-types").User`;
 
 /** The record a send dispatches to: its declared fields and whether its
  *  `dispatch<Record>` takes the caller's user. */
@@ -465,7 +465,7 @@ export function runHelperLines(opts: {
     `/** The lease owner of every run this process drives. */`,
     `const RUN_OWNER = randomUUID();`,
     `/** How long a run's lease lasts past its last recorded step. */`,
-    `const runLeaseMs = (): number => Number(process.env.LOOM_RUN_LEASE_MS ?? ${WORKFLOW_RUN_SWEEP.leaseMs});`,
+    `const runLeaseMs = (): number => Number(process.env.WORKFLOW_RUN_LEASE_MS ?? ${WORKFLOW_RUN_SWEEP.leaseMs});`,
     ``,
     `function newRun(workflow: string): WorkflowRun {`,
     `  return { id: randomUUID(), workflow, seq: 0, steps: [], origin: ${opts.carriesOrigin ? "currentEventOrigin()" : "null"}, owner: RUN_OWNER };`,

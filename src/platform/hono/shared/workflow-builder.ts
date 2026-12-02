@@ -109,11 +109,7 @@ import {
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
-import {
-  RUN_STATUS,
-  runClaimSql,
-  workflowRun,
-} from "../../../ir/plan/workflow-run.js";
+import { RUN_STATUS, runClaimSql, workflowRun } from "../../../ir/plan/workflow-run.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -268,7 +264,8 @@ function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedContextIR[]
   switch (t.kind) {
     case "primitive":
       if (t.name === "datetime") return `new Date(${json} as string)`;
-      if (t.name === "money") return `new ${TT.Decimal}(${json} as string)`;
+      if (t.name === "money")
+        return numericEncode(TS_NUMERIC, "money", "repo-read", `(${json} as string)`);
       return `${json} as ${renderTsType(t)}`;
     case "optional":
       return `(${json} == null ? null : ${reviveTs(t.inner, json, contexts)})`;
@@ -302,13 +299,13 @@ function sendResultTypes(
   stmts: readonly WorkflowStmtIR[],
   records: ReadonlyMap<string, SentRecord>,
 ): Map<string, string> {
-  const out = new Map<string, string>();
+  const types = new Map<string, string>();
   for (const send of sendsIn(stmts)) {
     if (!send.result) continue;
     const ts = records.get(`${send.context}.${send.record}`)?.resultTs;
-    if (ts) out.set(send.result.name, ts);
+    if (ts) types.set(send.result.name, ts);
   }
-  return out;
+  return types;
 }
 
 /** The principal a sent command's gate is checked against: the caller's user

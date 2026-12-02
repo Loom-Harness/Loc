@@ -1,4 +1,5 @@
-// Workflow runs on node, checked on the generated code against PGlite.
+// Workflow runs on node (D-WORKFLOW-STEPS), checked on the generated code
+// against PGlite.
 //
 // `workflow-runs.ddd`'s `Pay` commits three steps one by one: `first` and
 // `second` credit `acct` and carry undos, `third` credits `other` and is
@@ -52,7 +53,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const LEASE_MS = 300;
 
 export async function run() {
-  process.env.LOOM_RUN_LEASE_MS = String(LEASE_MS);
+  process.env.WORKFLOW_RUN_LEASE_MS = String(LEASE_MS);
   const pglite = new PGlite();
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
