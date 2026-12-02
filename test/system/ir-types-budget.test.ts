@@ -28,9 +28,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // different rows merge without touching each other's lines.
 
   // Kept: a save-time precondition's `capabilityOrigin` is absent on a
-  // hand-written one (only a capability splice has an origin), and an
-  // aggregate's `derivedSurface` is absent outside a deployable's view of it.
-  "aggregate.ts": 14,
+  // hand-written one (only a capability splice has an origin), the `builtin`
+  // mark, absent on every aggregate a model declares, and an aggregate's
+  // `derivedSurface`, absent outside a deployable's view of it.
+  "aggregate.ts": 15,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history

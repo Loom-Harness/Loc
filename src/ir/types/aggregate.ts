@@ -163,6 +163,11 @@ export interface AggregateIR extends Sourced {
    * checks from this flag + capabilities + `SystemIR.tenancy` — never
    * stamped here (derive-don't-stamp). */
   crossTenant: boolean;
+  /** Set on a built-in aggregate (`src/util/builtin-aggregates.ts`): the
+   *  runtime's own rows, read through the ordinary aggregate surface.  It has
+   *  no table of its own, no Loom source, and its operations' effects are the
+   *  runtime's.  Present only in a context a live backend hosts. */
+  builtin?: true;
   /** Name of the `abstract` base this aggregate `extends`, if any.  Always
    * resolves to an abstract aggregate (enforced by the validator).  Field
    * inheritance into the concrete's `wireShape` is an I2 concern; in I1 this

@@ -283,7 +283,12 @@ function censusOf(model: LoomModel): Census {
     for (const sd of sys.subdomains) {
       for (const ctx of sd.contexts) {
         if (!served.has(ctx.name)) continue;
+        // A built-in aggregate's routes (`DeadLetter`) are driven by its
+        // runtime check, `test/behavioral/dead-letters.mjs`: a `test e2e`
+        // block cannot park a delivery, so no system's own suite can call them.
+        const builtins = new Set(ctx.aggregates.filter((a) => a.builtin).map((a) => a.name));
         for (const op of contextOperations(ctx)) {
+          if (builtins.has(op.aggregate)) continue;
           if (op.kind === "create") createIds.set(op.aggregate, op.id);
           // A slot an explicit route claims is served by that route, which the
           // routed-handler pass below lists.

@@ -33,6 +33,7 @@ import {
   opOperation,
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
+import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
@@ -1103,7 +1104,10 @@ export function renderSystemOpenApi(sys: EnrichedSystemIR): Map<string, string> 
   for (const d of sys.deployables) {
     if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
     const want = new Set(d.contextNames);
-    const hosted = sys.subdomains.flatMap((m) => m.contexts).filter((c) => want.has(c.name));
+    const hosted = sys.subdomains
+      .flatMap((m) => m.contexts)
+      .filter((c) => want.has(c.name))
+      .map((c) => contextForDeployable(c, d));
     if (hosted.length === 0) continue;
     // Only the derived surface a served api mounts is on the wire.
     bySlug.set(serviceSlug(d.name), renderOpenApi(sys, d, mountedSurfaceView(d, sys, hosted)));

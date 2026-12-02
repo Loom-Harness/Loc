@@ -809,6 +809,19 @@ system S {
 }`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
   // V8 — a `Button { icon: }` name the builtin registry lacks.
+  "loom.builtin-position": repoOnly(`    aggregate Order with crudish { code: string }
+    repository Orders for Order
+    event Placed { order: Order id }
+    channel L { carries: Placed  delivery: queue  retention: work }
+    event Bad { letter: DeadLetter id }`),
+  "loom.builtin-readonly": repoOnly(`    aggregate Order with crudish { code: string }
+    repository Orders for Order
+    event Placed { order: Order id }
+    channel L { carries: Placed  delivery: queue  retention: work }
+    command Make { code: string }
+    commandHandler Make(cmd: Make) {
+      let d = DeadLetter.create()
+    }`),
   "loom.button-icon-unknown": uiPage(`Button { "Delete", icon: "trash" }`),
   // Two processes, two maps: a write in one evicts nothing in the other.
   "loom.cache-in-memory-shared": `
