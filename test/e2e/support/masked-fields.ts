@@ -37,7 +37,8 @@ system Ledgers {
   storage db { type: postgres }
   resource ledgerState { for: Accounts, kind: state, use: db }
   ui Web with scaffold(subdomains: [Books]) { ${frameworkLine} }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [ledgerState], port: 3000, auth: required }
+  api BooksApi from Books
+  deployable api { platform: node, contexts: [Accounts], dataSources: [ledgerState], serves: BooksApi, port: 3000, auth: required }
   deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
 }
 `;
