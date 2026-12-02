@@ -1,20 +1,22 @@
 // Where a backend's generated code lives: one folder per bounded context.
 //
-// Every backend lays its generated project out the same way, spelled in its
-// own idiom: shared units (`host`, `platform`, `kernel`) beside one folder per
-// hosted context, and inside a context one part per concern (`published`,
-// `domain`, `db`, `http`, `handlers`).  Which unit and which part a piece of
-// code belongs to is a decision, not a style: two backends answering it
-// differently would put one declaration in different contexts, and the import
-// census over generated code reads the same answer.  So it is made here, once,
-// and each backend only spells the answer (folder case, namespace, package,
-// module name).
+// Every backend lays its generated project out as shared units (`host`,
+// `platform`, `kernel`) beside one folder per hosted context, named after the
+// context alone (no subdomain folder).  Which context a piece of code belongs
+// to, and whether it is published — every aggregate's id type and the
+// context's events, the only code another context may import — are
+// decisions: two backends answering them differently would put one
+// declaration in different contexts, and the import census over generated
+// code reads the same answer.  So they are made here, once.  How a context
+// folder is organised inside is each target's own idiom, spelled by that
+// target's layout module.
 //
 //   - `codeLayout(input).contexts` — the hosted contexts, in the deployable's
 //     order, with the path segments a backend spells for each;
 //   - `homeOf(kind, name)` — the context that declares a type, or the kernel
 //     for a root-level declaration;
-//   - `placeOf(role, home)` — the unit and part for one role of that home;
+//   - `placeOf(role, home)` — the context (or kernel) and the published flag
+//     for one role of that home;
 //   - `sharedPlace(role)` — the unit for code no context owns.
 //
 // `test/system/code-layout-census.test.ts` keeps emitters from spelling a
@@ -26,14 +28,18 @@ import { declaringContext } from "./gathered-read.js";
 /** The units no single context owns. */
 export type SharedUnit = "host" | "platform" | "kernel";
 
-/** The parts of one context's folder.  `published` is what other contexts
- *  may import beside the names their model spells; `domain` imports nothing
- *  from `db`, `http` or `handlers`. */
-export type ContextPart = "published" | "domain" | "db" | "http" | "handlers";
-
+/** Where a piece of code lives: a shared unit, or one hosted context.  Inside
+ *  a context the folder a role lands in is the target's own idiom; what every
+ *  target agrees on is the context and whether the code is PUBLISHED — the
+ *  only code another context may import. */
 export type Placement =
   | { readonly unit: SharedUnit }
-  | { readonly unit: "context"; readonly context: string; readonly part: ContextPart };
+  | {
+      readonly unit: "context";
+      readonly context: string;
+      readonly role: CodeRole;
+      readonly published: boolean;
+    };
 
 /** Where a declaration is declared: a hosted context, or the kernel for a
  *  root-level `valueobject` / `enum` / `payload`. */
@@ -43,7 +49,7 @@ export type Home =
 
 /** One role a piece of context-owned code plays.  A declaration usually has
  *  several (an aggregate has its class, its id, its repository port, its
- *  repository, its routes, …); each role picks one part. */
+ *  repository, its routes, …); each target files each role in its own idiom. */
 export type CodeRole =
   | "aggregate"
   | "entity-part"
@@ -70,33 +76,9 @@ export type CodeRole =
   | "routes"
   | "wire-model";
 
-/** The one role → part table every backend reads. */
-const PART_OF_ROLE: Readonly<Record<CodeRole, ContextPart>> = {
-  aggregate: "domain",
-  "entity-part": "domain",
-  "aggregate-id": "published",
-  event: "published",
-  enum: "domain",
-  "value-object": "domain",
-  criterion: "domain",
-  "domain-service": "domain",
-  "repository-port": "domain",
-  "domain-test": "domain",
-  record: "handlers",
-  "command-handler": "handlers",
-  "query-handler": "handlers",
-  workflow: "handlers",
-  projection: "handlers",
-  "event-handler": "handlers",
-  "channel-consumer": "handlers",
-  timer: "handlers",
-  repository: "db",
-  "table-mapping": "db",
-  seed: "db",
-  migration: "db",
-  routes: "http",
-  "wire-model": "http",
-};
+/** What another context may import from a context: every aggregate's id type
+ *  and the context's events.  Everything else is internal to its context. */
+const PUBLISHED_ROLES: ReadonlySet<CodeRole> = new Set<CodeRole>(["aggregate-id", "event"]);
 
 /** Code no context owns, by what it does. */
 export type SharedRole =
@@ -148,9 +130,9 @@ export interface CodeLayoutInput {
   readonly rootPayloads?: readonly PayloadIR[];
 }
 
-/** The part a role lives in inside its context. */
-export function partOf(role: CodeRole): ContextPart {
-  return PART_OF_ROLE[role];
+/** Whether code of `role` is part of its context's published surface. */
+export function isPublished(role: CodeRole): boolean {
+  return PUBLISHED_ROLES.has(role);
 }
 
 /** The unit holding code no context owns. */
@@ -222,7 +204,7 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
     placeOf(role, home) {
       return home.unit === "kernel"
         ? { unit: "kernel" }
-        : { unit: "context", context: home.context, part: PART_OF_ROLE[role] };
+        : { unit: "context", context: home.context, role, published: PUBLISHED_ROLES.has(role) };
     },
   };
 }

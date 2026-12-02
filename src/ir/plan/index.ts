@@ -51,12 +51,11 @@ export {
 export {
   type CodeLayout,
   type CodeRole,
-  type ContextPart,
   codeLayout,
   type Home,
   type HostedContext,
+  isPublished,
   type Placement,
-  partOf,
   type SharedRole,
   type SharedUnit,
   sharedPlace,

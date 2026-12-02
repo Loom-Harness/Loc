@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import { codeLayout, partOf, sharedPlace } from "../../../src/ir/plan/code-layout.js";
+import { codeLayout, isPublished, sharedPlace } from "../../../src/ir/plan/code-layout.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
@@ -80,34 +80,54 @@ describe("codeLayout", () => {
     expect(l.homeOf("aggregate", "Nope")).toBeUndefined();
   });
 
-  it("places each role of a context's code in one part; the kernel has none", async () => {
+  it("places each role of a context's code in that context; the kernel keeps root declarations", async () => {
     const l = await layout();
     const orders = l.homeOf("aggregate", "Order")!;
     expect(l.placeOf("aggregate", orders)).toEqual({
       unit: "context",
       context: "Orders",
-      part: "domain",
+      role: "aggregate",
+      published: false,
     });
-    expect(l.placeOf("aggregate-id", orders)).toMatchObject({ part: "published" });
-    expect(l.placeOf("repository", orders)).toMatchObject({ part: "db" });
-    expect(l.placeOf("routes", orders)).toMatchObject({ part: "http" });
-    expect(l.placeOf("workflow", orders)).toMatchObject({ part: "handlers" });
     expect(l.placeOf("value-object", l.homeOf("value-object", "Money")!)).toEqual({
       unit: "kernel",
     });
   });
 
-  it("keeps domain code out of the parts domain may not import", () => {
-    for (const role of [
-      "aggregate",
-      "entity-part",
-      "enum",
-      "value-object",
-      "criterion",
-      "domain-service",
-      "repository-port",
-    ] as const)
-      expect(partOf(role)).toBe("domain");
+  it("publishes exactly the aggregate ids and the events", async () => {
+    const l = await layout();
+    const orders = l.homeOf("aggregate", "Order")!;
+    expect(l.placeOf("aggregate-id", orders)).toMatchObject({ published: true });
+    expect(l.placeOf("event", orders)).toMatchObject({ published: true });
+    const published = (
+      [
+        "aggregate",
+        "entity-part",
+        "aggregate-id",
+        "event",
+        "enum",
+        "value-object",
+        "criterion",
+        "domain-service",
+        "repository-port",
+        "domain-test",
+        "record",
+        "command-handler",
+        "query-handler",
+        "workflow",
+        "projection",
+        "event-handler",
+        "channel-consumer",
+        "timer",
+        "repository",
+        "table-mapping",
+        "seed",
+        "migration",
+        "routes",
+        "wire-model",
+      ] as const
+    ).filter(isPublished);
+    expect(published).toEqual(["aggregate-id", "event"]);
   });
 
   it("puts code no context owns in host, platform or kernel", () => {
