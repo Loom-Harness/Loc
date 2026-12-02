@@ -9,7 +9,8 @@
 //   - a describing reader (the reference OpenAPI document's rules, the
 //     briefs) reading the rule facts underneath the plan — invariants, the
 //     reference scopes, merge-patch, the version check, the tenancy floor —
-//     itself, and choosing its own subset.
+//     itself, and choosing its own subset.  A reader imports the rules and the
+//     entries, nothing else from the compiler.
 //
 // String census over source (what it guards is an import and spelling
 // discipline no booted tier can observe).  The waivers are frozen backends
@@ -48,15 +49,13 @@ const GRAMMAR_WAIVERS: Record<string, string> = {
 /** The readers that describe an entry's rules to an implementer. */
 const RULE_READERS = ["src/system/openapi-rules.ts", "src/system/briefs.ts"];
 
-/** What a rule reader takes from `entryRules` instead. */
-const UNDERLYING = [
-  /\.invariants\b/,
-  /\bscopedReferences\b|\badmittedReferences\b|\brefScopeOf\b/,
-  /\bisMergePatchUpdate\b/,
-  /\breadsIfMatch\b|\boperationVersionCheck\b|\bdestroyVersionCheck\b/,
-  /\btenancyFloor\b|\bcontextFilterOrigins\b|\btenancySlot\b/,
-  /\bsystemReadsOrgContext\b|\borgContextPlan\b/,
-];
+/** What a rule reader may import: the rules, the entries they are about,
+ *  and the IR's types.  Any other import is a fact read underneath the plan. */
+const READER_IMPORTS = new Set([
+  "../ir/plan/entry-rules.js",
+  "../ir/plan/entry-surface.js",
+  "../ir/types/loom-ir.js",
+]);
 
 describe("entry-rules census", () => {
   it("states the If-Match grammar once, in the plan", () => {
@@ -84,7 +83,10 @@ describe("entry-rules census", () => {
       const p = join(ROOT, f);
       if (!existsSync(p)) continue;
       const text = readFileSync(p, "utf8");
-      for (const re of UNDERLYING) if (re.test(text)) offenders.push(`${f}: ${re}`);
+      for (const m of text.matchAll(/from\s+"([^"]+)"/g)) {
+        const spec = m[1]!;
+        if (spec.startsWith("../") && !READER_IMPORTS.has(spec)) offenders.push(`${f}: ${spec}`);
+      }
     }
     expect(offenders).toEqual([]);
   });

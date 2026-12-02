@@ -14,12 +14,11 @@ import {
 import { parseValid } from "../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
-// The default refusal for a construct added after the target freeze.  No
-// construct has been added yet, so the shipped list is empty and the check
-// fires for nothing; a stand-in row (one use per aggregate, one per page)
-// drives it here, proving the verdict is read from the frozen facts: refused
-// on every frozen platform, ui framework and design pack, silent on the
-// reference pair.
+// The default refusal for a construct added after the target freeze.  A
+// stand-in row (one use per aggregate, one per page) drives it here, proving
+// the verdict is read from the frozen facts: refused on every frozen
+// platform, ui framework and design pack, silent on the reference pair.  Each
+// shipped construct's own detector is tested beside its feature.
 // ---------------------------------------------------------------------------
 
 const STAND_IN: PostFreezeRow = {
@@ -73,8 +72,7 @@ async function frozenDiags(src: string): Promise<LoomDiagnostic[]> {
 }
 
 describe("loom.target-frozen-unsupported", () => {
-  it("lists each post-freeze construct with its detector", () => {
-    expect(POST_FREEZE_CONSTRUCTS).toEqual(["stmt:asTenant@workflow"]);
+  it("lists every post-freeze construct with its detector", () => {
     expect(Object.keys(POST_FREEZE_ROWS)).toEqual([...POST_FREEZE_CONSTRUCTS]);
     expect(POST_FREEZE_PRIMITIVES).toEqual([]);
   });
