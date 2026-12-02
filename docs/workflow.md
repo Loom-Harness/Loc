@@ -39,7 +39,8 @@ context Sales {
 
   event OrderPlaced { order: Order id, at: datetime }
 
-  // Non-transactional: each save commits independently.
+  // Writes once, at its end: the order, its state and the event's outbox row
+  // commit together in one short transaction.
   workflow placeOrder {
     create(customerId: Customer id, placedAt: datetime) {
       let customer = Customers.get(customerId)
@@ -52,7 +53,7 @@ context Sales {
     }
   }
 
-  // Transactional: all-or-nothing within one DB transaction.
+  // Transactional: one transaction held from the first read.
   workflow transferCredit transactional {
     create(src: Customer id, dst: Customer id, amount: decimal) {
       precondition amount > 0
@@ -71,18 +72,18 @@ context Sales {
 | --- | --- |
 | `precondition Expr` | Workflow-level guard.  Failure → 422 (`DomainException` / `DomainError`) — RS-15. |
 | `requires Expr` | Authorization guard.  Same syntactic shape as `precondition`, but failure → 403 (`ForbiddenException` / `ForbiddenError`).  Use this for `currentUser`-based permission checks; use `precondition` for business-rule checks. |
-| `let x = Agg.create(field: expr, ...)` | Factory call (named or positional arguments).  Saved at workflow exit. |
+| `let x = Agg.create(field: expr, ...)` | Factory call (named or positional arguments).  Written at the workflow's one write point. |
 | `let x = Repo.get(idExpr)` | Load by id; throws `AggregateNotFound` (→ 404) if missing.  Result is non-nullable. |
 | `let x = Repo.<find>(args)` | Call any repo-declared find whose return is a single non-nullable aggregate.  A plain `let` can't bind an array result. |
 | `let x = Repo.find(<Criterion>)` / `Repo.find(id)` / `Repo.findBy(<col>: v)` / a `T?` find | An **optional** read: `x` is `T?` — the first match, or none.  Read it through a null test (`precondition x != null`, `x ?? y`) or narrow it with `if let`; a member read or an op-call on it before that is `loom.nullable-receiver`. |
 | `let xs = Repo.all(<Retrieval>(args), page?)` / `let xs = Repo.all(<Criterion>, page?)` | Bind an aggregate **array**; consumable only by a `for` loop. |
-| `for x in xs { ... }` | Iterate an aggregate array, binding each element to `x`; per-iteration mutations save inside the loop. |
+| `for x in xs { ... }` | Iterate an aggregate array, binding each element to `x`; each iteration's changes are written at the workflow's one write point, in iteration order. |
 | `if let x = Repo.find(<Criterion>) { ... } else { ... }` / `if let x = Repo.findBy(<col>: v, ...) { ... }` / `if let x = Repo.find(id) { ... }` / `if let x = y { ... }` | Look up a **single** aggregate by criterion (the shared `findAllBy<Criterion>` retrieval, capped at one row), by a declared `unique (…)` key (`findBy`), by id (`findById`), or through a declared optional `find` (`T?`) — or narrow an optional binding `y` already in scope (no second read).  `x` is bound (non-null) only in the then-branch; `else` runs on no match.  `else` is optional. |
-| `if cond { ... } else if cond { ... } else { ... }` | Branch on a boolean.  Each branch is its own scope and saves, at its own end, every binding it dirties (its own and the ones declared before the `if`); a row the taken branch leaves alone is not written.  `else` is optional. |
+| `if cond { ... } else if cond { ... } else { ... }` | Branch on a boolean.  Each branch is its own scope; the rows the taken branch changes (its own bindings and the ones declared before the `if`) are written at the workflow's one write point, and a row it leaves alone is not written.  `else` is optional. |
 | `notFound` / `notFound "detail"` | End the body with the standard ProblemDetails 404 — the same response a `get` miss produces.  Workflow / handler bodies only (`loom.not-found-placement`), last in its block (`loom.not-found-unreachable`).  The canonical home is the `else` of an `if let`; see below. |
 | `name.opName(args)` | Invoke a public operation on a let-bound aggregate.  The op's own preconditions / invariants run inside that call. |
 | `let x = expr` | Plain expression binding. |
-| `emit EventName { field: expr, ... }` | Workflow-level event.  Event must be declared in the same context.  Drains through `IDomainEventDispatcher` after all saves (after commit when `transactional`). |
+| `emit EventName { field: expr, ... }` | Workflow-level event.  Event must be declared in the same context.  A durable one writes its outbox rows in the workflow's commit; the rest drain through `IDomainEventDispatcher` after it. |
 
 Every `Repo.…` form above names a repository of the workflow's **own
 context** — see below.
@@ -502,13 +503,14 @@ inside a payload.
 
 ## Save + event drain semantics
 
-- **Fresh aggregates** (`Agg.create`) are always saved at workflow
-  exit, in declaration order — except one a later loop or branch writes
-  rows against.  A created aggregate is saved just before the first loop,
-  `if`, `if let` or `match` that reads it and saves rows of its own
+- **Fresh aggregates** (`Agg.create`) are written at the workflow's
+  one write point, in declaration order — except one a later loop or
+  branch writes rows against.  Inside that one commit, a created
+  aggregate is written just before the rows of the first loop, `if`,
+  `if let` or `match` that reads it and writes rows of its own
   (`D-PARENT-FIRST`), so a child row carrying its id finds the parent
-  already stored; it is not saved again at the exit unless an operation
-  changes it afterwards.
+  already stored; it is not written again at the end unless an
+  operation changes it afterwards.
 
   ```ddd
   let b = Batch.create(name: name)
@@ -610,11 +612,8 @@ inside a payload.
   parameters, positional and named arguments mixed, a name that is not
   an input, or a name given twice is `loom.create-args`.
 - **Aggregate-level events** (raised inside an operation via `emit`)
-  drain through the aggregate's repository save.  In a
-  non-transactional workflow each save commits on its own, so its
-  events dispatch right after it — same path as before workflows.
-  In a `transactional` workflow the save only writes into the
-  workflow's open transaction, so the repository *buffers* its events
+  drain through the aggregate's repository save.  The save writes into
+  the workflow's transaction, so the repository *buffers* its events
   instead (node: a `deferredDispatcher(events)` handed to every
   repository built on `tx`; .NET: an ambient `DomainEventDeferral`
   scope the handler opens before `BeginTransactionAsync`) and the
@@ -624,11 +623,11 @@ inside a payload.
   event's outbox row is still recorded *inside* the transaction and
   commits or rolls back with it.
 - **Workflow-level events** (raised via `emit` directly inside the
-  workflow body) accumulate in a local list and dispatch through
-  `IDomainEventDispatcher` *after* all saves complete.  When
-  `transactional`, the dispatch happens *after* commit (after the
-  buffered aggregate events); on rollback / mid-workflow exception,
-  workflow events are discarded.
+  workflow body) accumulate in a local list.  A durable one (a
+  `retention: log | work` channel carries it) writes its outbox rows
+  inside the workflow's transaction; the rest dispatch *after* commit
+  (after the buffered aggregate events).  On rollback / mid-workflow
+  exception, workflow events are discarded.
 
 > **Backend status (banking-eval B-04).** The post-commit guarantee
 > above holds on **node** and **.NET**.  **python** and **elixir**
@@ -643,47 +642,48 @@ inside a payload.
 
 ## Transactional vs non-transactional
 
-By default, workflows are non-transactional: each aggregate save
-commits independently, matching the DDD principle that the aggregate
-is the consistency boundary.  Mid-workflow failure leaves earlier
-saves committed.
+A workflow body writes **once**, at its end.  Its state row, every aggregate
+change it makes and the outbox rows of its durable `emit`s commit together, in
+one transaction; nothing is written before that point.  A failure anywhere in
+the body keeps nothing of the body's own, and a client may simply retry.
 
-The workflow's own instance row is written with the body's last write, after
-every repository save, so a run that fails part-way leaves no instance behind
-even though the saves before the failure stay.
-<!-- gate: `test/fixtures/corpus/workflow-partial-state-row.ddd` -->
+<!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd`, `test/fixtures/corpus/workflow-end-commit-state-row.ddd` -->
 
-A client that retries a failed non-transactional workflow therefore runs it
-again against the saves the failed run kept, so write such a workflow to be
-safe to run twice (each step checks the state it moves from), or declare it
-`transactional`.
+What the body sends is not its own write: a lone `send` and a `step` block
+commit on their own when the body reaches them, and stay committed when the
+body later fails (their `undo` runs, newest first).
 
-Saves are derived: a straight-line body saves at its exit, after every guard
-has run, so a failing guard leaves nothing.  Two shapes commit earlier — a loop
-that writes (each iteration saves at its end) and a branch that writes followed
-by more work (the branch saves at its end).  The compiler names each such
-workflow with the advisory **`loom.workflow-partial-commit`** (under
-`Suggestions:`; it never fails a build), so every place a run can stop halfway
-is visible.
+The two forms differ in how the body reaches its one write:
 
-`transactional` is the only way a workflow gets a transaction, so the
-boundary is always visible in the source.  It makes the command body one
-transaction; each `on(...)` handler is always its own transaction, so a
-`transactional` workflow may have `on` handlers.  Two shapes need one: a `create`
-that answers an expected failure (`T or E`: an error answer rolls the whole
-command back), and a body that re-checks a held row's write scope.  Either
-without the keyword is refused with `loom.workflow-implicit-transaction`,
-which asks for `transactional`.
+| Form | Transaction | Reads see |
+| --- | --- | --- |
+| plain `workflow W { … }` | none while the body runs; at its end one short transaction writes, in the order the body reached them, every row it changed — a parent created ahead of a loop still precedes its children — then the state row and the outbox rows, and commits | the database as committed: a row the body changed earlier is read back unchanged |
+| `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send and step joins it | the body's own writes |
 
-Adding the `transactional` keyword wraps the body, all saves, and
-their event drainage in one DB transaction (one EF
-`BeginTransactionAsync` / one Drizzle `db.transaction`; on
-`persistence: dapper` every repository enlists in the unit of work's
-one Npgsql connection + transaction, so a later failure rolls the
-earlier saves back there too).  Use it
-when the workflow's aggregates share a database AND you want
-all-or-nothing semantics — at the cost of locking and the
-distribution barrier the keyword represents.
+Either way the operations' events are buffered while the transaction is open
+and dispatched once it has committed, and the workflow's own non-durable `emit`s
+go last; a rollback discards them.
+
+A plain body holds no transaction while it reads, calls ports or sends, so a
+resource call there never runs inside one.  Use `transactional` when the body's
+reads must hold until its writes commit (check-then-act across rows), or when
+the body must read back what it already changed.
+
+`transactional` is the only way a workflow holds a transaction from its first
+read, so that boundary is always visible in the source.  Each `on(...)` handler
+is always its own transaction, so a `transactional` workflow may have `on`
+handlers.  Two shapes need one: a `create` that answers an expected failure
+(`T or E`: an error answer rolls the whole command back), and a body that
+re-checks a held row's write scope.  Either without the keyword is refused with
+`loom.workflow-implicit-transaction`, which asks for `transactional`.
+
+**Frozen backends — a known difference.**  The one end commit renders on node.
+The frozen backends (.NET, Java, Python, Elixir) save at the end of each loop
+iteration and branch that changes rows, a created parent ahead of its children's
+loop, and a delete where the body reaches it, so on them a failure after such a
+write keeps it.  A `transactional` workflow keeps nothing on every backend.
+
+<!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd` -->
 
 ### Command handlers
 
@@ -849,10 +849,13 @@ http/workflows.ts             — POST /workflows/<snake_workflow> per workflow
 http/index.ts                 — mounts the workflows router under /workflows
 ```
 
-The handler constructs each `XRepository` from the request's `db`
-handle (or from `tx` inside `db.transaction(async (tx) => {...})`
-when `transactional`), runs the body, awaits each `repo.save(...)`
-in declaration order, then dispatches workflow-level events.
+A plain workflow's handler reads through repositories on the request's `db`
+handle, stages each write the body reaches on a `__writes` list, and at its end
+runs `db.transaction(async (tx) => {...})`: the staged writes in order, the end
+saves, the state row and the durable outbox rows, through repositories on `tx`
+with a `deferredDispatcher`; it flushes the buffered events after the commit.  A
+`transactional` workflow builds its repositories on `tx` inside one
+`db.transaction` around the whole body.
 
 ### Phoenix LiveView (Elixir / Ecto)
 

@@ -347,12 +347,12 @@ describe("audited — workflow capture", () => {
     // The row is queued and written after the exit save, so its `after`
     // snapshot is the SAVED aggregate (the save advances its version), as the
     // per-operation route records it.
-    expect(wf).toContain("const __auditAfterSave: (() => Promise<void>)[] = [];");
-    const save = wf.indexOf("await carts.save(cart);");
-    const drain = wf.indexOf("for (const __audit of __auditAfterSave) await __audit();");
+    expect(wf).toContain("const __auditAfterSave: ((tx: typeof db) => Promise<void>)[] = [];");
+    const save = wf.indexOf("await new CartRepository(tx, __deferred).save(cart);");
+    const drain = wf.indexOf("for (const __audit of __auditAfterSave) await __audit(tx);");
     expect(save, "exit save").toBeGreaterThan(-1);
     expect(drain, "audit drain after the exit save").toBeGreaterThan(save);
-    expect(wf).toContain("await db.insert(schema.auditRecords).values({");
+    expect(wf).toContain("await tx.insert(schema.auditRecords).values({");
     expect(wf).toContain('action: "cancel",');
     expect(wf).toContain('targetType: "Cart",');
     expect(wf).toContain("targetId: (__auditAfter0 as { id: string }).id,");

@@ -82,8 +82,8 @@ describe("explicit api handlers — lowering", () => {
   });
 
   it("lowers an extern handler bodyless: extern flag set, statements/saves empty, returnType kept", async () => {
-    const cmd = `extern commandHandler PlaceOrder(code: string): Order id;`;
-    const qry = `extern queryHandler GetQuote(orderId: Order id): string;`;
+    const cmd = `commandHandler PlaceOrder(code: string): Order id extern;`;
+    const qry = `queryHandler GetQuote(orderId: Order id): string extern;`;
     const { model } = await parseString(SYS(`${cmd}\n${qry}`, ""), { validate: false });
     const ctx = allContexts(lowerModel(model)).find((c) => c.name === "Ordering")!;
     const ch = ctx.commandHandlers!.find((h) => h.name === "PlaceOrder")!;
@@ -104,8 +104,8 @@ describe("explicit api handlers — lowering", () => {
     // read-only gate nor the single-aggregate gate may fire on it.
     const found = await codesFor(
       `
-        extern queryHandler GetQuote(orderId: Order id): string;
-        extern commandHandler PlaceOrder(code: string): Order id;
+        queryHandler GetQuote(orderId: Order id): string extern;
+        commandHandler PlaceOrder(code: string): Order id extern;
       `,
       "",
     );

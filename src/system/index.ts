@@ -25,6 +25,7 @@ import { enrichLoomModel } from "../ir/enrich/enrichments.js";
 import { lowerModel } from "../ir/lower/lower.js";
 import { cacheStoragesOf } from "../ir/plan/cache.js";
 import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
+import { migrationChains } from "../ir/plan/migration-chains.js";
 import type {
   DeployableIR,
   EnrichedBoundedContextIR,
@@ -756,7 +757,7 @@ function systemMigrations(
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
   }
-  const owned = new Set(sys.subdomains.filter((m) => m.migrationsOwner).map((m) => m.name));
+  const owned = new Set(migrationChains(sys).map((c) => c.name));
   return chainMigrations(chain).filter((m) => owned.has(m.module));
 }
 

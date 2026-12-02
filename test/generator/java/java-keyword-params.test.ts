@@ -72,7 +72,7 @@ system Probe {
         o.bump(final + k)
         return o.id
       }
-      extern commandHandler Charge(case: int, do: string): int;
+      commandHandler Charge(case: int, do: string): int extern;
 
       workflow LetW {
         create(do: Order id, final: int) {
