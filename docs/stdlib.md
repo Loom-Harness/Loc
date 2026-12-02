@@ -206,6 +206,45 @@ language: an authored declaration with one of them is refused with
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
   context that parses text) and `ShareGranteeKind` (`enum { Org, Subtree, User }`,
   a share's grantee kind, seen by a context holding an aggregate `with shareable`).
+- Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse` (each aggregate, its
+  repository and its response record; see below).
+
+## Built-in aggregates
+
+The runtime's own rows, read and acted on through the ordinary aggregate surface.
+A built-in aggregate has no `.ddd` source: it is ambient in the contexts that use
+its feature, it cannot be declared, extended or unfolded, and Loom code never
+writes one (`loom.builtin-readonly`) — its operations are its only writes, and
+their effects are the runtime's.  Its id stands only in a request: a command,
+query or response record, or a handler, workflow-create, page or component
+parameter (`loom.builtin-position`).
+
+It is gated like any aggregate: `policy { read X requires … }` gates its list and
+by-id reads, `policy { write X requires … }` its operations, and an ungated one
+falls under `enforcement: denyByDefault`.  Under a `tenancy by` system it is
+tenant-owned: a caller sees the rows of the org it operates in.  It is served
+when its context is, read in a handler through its repository, and rendered on
+`platform: node`; a frozen backend refuses a model that names it
+(`loom.target-frozen-unsupported`).
+
+### `DeadLetter`
+
+Seen by a context that declares a durable channel (`retention: log` or `work`); read through `DeadLetters`, answered as `DeadLetterResponse`.
+
+| Field | Type | |
+|---|---|---|
+| `type` | `string` | the event type the row delivers |
+| `destination` | `string?` | the listener or broker channel it was owed to; absent on a row written before rows had one |
+| `payload` | `json` | the event's wire JSON |
+| `attempts` | `int` | delivery attempts spent |
+| `error` | `string?` | the last attempt's error |
+| `occurredAt` | `datetime` | when the event was raised |
+| `deadAt` | `datetime` | when the relay parked it |
+
+| Operation | Effect |
+|---|---|
+| `retry()` | makes the row deliverable again with a fresh attempt budget; the relay then delivers it as its original origin |
+| `discard()` | drops the row; later rows it held back for its destination and key are delivered |
 
 ## Layer 1 — the ambient prelude
 

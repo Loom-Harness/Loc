@@ -33,6 +33,7 @@ import {
   opOperation,
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
+import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { orgContextDeclared } from "../ir/plan/entry-rules.js";
@@ -1099,7 +1100,10 @@ export function renderSystemOpenApi(sys: EnrichedSystemIR): Map<string, string> 
   for (const d of sys.deployables) {
     if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
     const want = new Set(d.contextNames);
-    const contexts = sys.subdomains.flatMap((m) => m.contexts).filter((c) => want.has(c.name));
+    const contexts = sys.subdomains
+      .flatMap((m) => m.contexts)
+      .filter((c) => want.has(c.name))
+      .map((c) => contextForDeployable(c, d));
     if (contexts.length === 0) continue;
     bySlug.set(serviceSlug(d.name), renderOpenApi(sys, d, contexts));
   }
