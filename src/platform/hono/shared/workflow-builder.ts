@@ -73,8 +73,9 @@ import {
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
 import {
-  type CallDoor,
-  callGates,
+  type BodyGatePlan,
+  bodyGatePlan,
+  type HoistedGate,
   instanceLadder,
   ladderPredicates,
 } from "../../../ir/plan/gate-ladder.js";
@@ -1434,7 +1435,7 @@ function emitWorkflowRoute(
     wf.statements,
     honoWorkflowStmtTarget(
       ctx,
-      "in-process",
+      bodyGatePlan(wf.statements, ctx, "in-process"),
       paramExprs,
       wfThis,
       { dbHandle: handle, repoVarByAgg, usingMikro },
@@ -2824,7 +2825,7 @@ function emitHandlerFn(
     statements,
     honoWorkflowStmtTarget(
       ctx,
-      "in-process",
+      bodyGatePlan(statements, ctx, "in-process"),
       noParams,
       thisName,
       { dbHandle: "db", repoVarByAgg, usingMikro },
@@ -3004,7 +3005,7 @@ function emitEventSourcedHandlerFn(
     statements,
     honoWorkflowStmtTarget(
       ctx,
-      "in-process",
+      bodyGatePlan(statements, ctx, "in-process"),
       noParams,
       "state",
       { dbHandle: "db", repoVarByAgg, usingMikro },
@@ -3224,10 +3225,11 @@ function auditAfterSaveLines(
 
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
-  /** Where the body runs from: a handler is the `request` door, a workflow or
-   *  reactor body `in-process` — which decides the gates each call owes
-   *  (`callGates`). */
-  door: CallDoor,
+  /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
+   *  next to the by-id load of the row the call changes.  Its door — a
+   *  handler is the `request` door, a workflow or reactor body `in-process` —
+   *  decides the gates each call owes (`callGates`). */
+  gates: BodyGatePlan,
   paramExprs: Map<string, string>,
   thisName = "this",
   /** Present only on the command-route path: enables staging an audit_records
@@ -3254,24 +3256,48 @@ export function honoWorkflowStmtTarget(
   const readPortArgs = readPortResolver(ctx);
   const renderArg = (e: ExprIR): string =>
     renderExprWithParams(e, paramExprs, thisName, readPortArgs);
-  // The gates a call owes at this door (`callGates`), each refusing with 403
-  // before the call: `this` is the aggregate the call changes, and a
-  // parameter is the argument this very call passes for it.
+  // A gate refuses with 403: `this` is the aggregate the call changes, and a
+  // parameter is the argument the call passes for it.
+  const gateLine = (
+    g: { expr: ExprIR; source: string },
+    indent: string,
+    receiver: string,
+    paramExpr?: (name: string) => string | undefined,
+  ): string =>
+    `${indent}if (!(${renderTsExpr(g.expr, {
+      thisName: receiver,
+      ...(paramExpr ? { paramExpr } : {}),
+    })})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
+  // The gates that still run at the call (`gates.atCall`), before it.
   const callGateLines = (
     st: WorkflowStmtIR,
     indent: string,
     receiver: string,
     paramExpr?: (name: string) => string | undefined,
-  ): string[] =>
-    callGates(st, ctx, door).map((g) => {
-      const pred = renderTsExpr(g.expr, {
-        thisName: receiver,
-        ...(paramExpr ? { paramExpr } : {}),
-      });
-      return `${indent}if (!(${pred})) throw new ${T.ForbiddenError}(${JSON.stringify(
-        `Forbidden: ${g.source}`,
-      )});`;
+  ): string[] => gates.atCall(st).map((g) => gateLine(g, indent, receiver, paramExpr));
+  // An op-call's arguments as the call passes them.  A merge patch (RS-47)
+  // passes the stored value for a field the request leaves out (`undefined`).
+  const opCallArgs = (st: Extract<WorkflowStmtIR, { kind: "op-call" }>): string[] => {
+    const patch = mergePatchArgs(ctx, st);
+    return st.args.map((a, i) => {
+      const rendered = renderArg(a);
+      const field = patch?.[i]?.field;
+      return field === undefined
+        ? rendered
+        : `(${rendered} === undefined ? ${st.target}.${DOMAIN_NAMES.ts.field(field)} : ${rendered})`;
     });
+  };
+  // A gate the plan runs next to a by-id load, bound as its call binds it.
+  const hoistedGateLine = (h: HoistedGate, indent: string): string => {
+    const call = h.call;
+    if (call.kind === "repo-delete") return gateLine(h.gate, indent, renderArg(call.entity));
+    const op = lookupOp(ctx, call.aggName, call.op);
+    const args = opCallArgs(call);
+    return gateLine(h.gate, indent, call.target, (name) => {
+      const i = op ? op.params.findIndex((q) => q.name === name) : -1;
+      return i >= 0 ? args[i] : undefined;
+    });
+  };
   // Unique suffix per in-body audit capture so multiple audited op-calls in one
   // workflow don't collide on the before/after temp-var names.
   let auditSeq = 0;
@@ -3338,21 +3364,17 @@ export function honoWorkflowStmtTarget(
         ];
       }
       const args = st.args.map(renderArg).join(", ");
+      // A by-id load runs the row-independent gates of the calls on its row
+      // before it and their row-reading gates right after it (`gates`), as the
+      // derived route's ladder does.
       return [
+        ...gates.beforeLoad(st).map((h) => hoistedGateLine(h, indent)),
         `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = await ${DOMAIN_NAMES.ts.stem(st.repoName)}.${st.method}(${args});`,
+        ...gates.afterLoad(st).map((h) => hoistedGateLine(h, indent)),
       ];
     },
     opCall: (st, indent) => {
-      // A merge patch (RS-47) passes the stored value for a field the request
-      // leaves out (`undefined`).
-      const patch = mergePatchArgs(ctx, st);
-      const renderedArgs = st.args.map((a, i) => {
-        const rendered = renderArg(a);
-        const field = patch?.[i]?.field;
-        return field === undefined
-          ? rendered
-          : `(${rendered} === undefined ? ${st.target}.${DOMAIN_NAMES.ts.field(field)} : ${rendered})`;
-      });
+      const renderedArgs = opCallArgs(st);
       const args = renderedArgs.join(", ");
       const op = lookupOp(ctx, st.aggName, st.op);
       // Extern operations (extern (b)) re-home to an aggregate-owned

@@ -14,6 +14,7 @@ import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
+import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import type { HandlerHatch } from "../../../ir/plan/handler-hatch.js";
 import type {
   BoundedContextIR,
@@ -56,7 +57,11 @@ export function renderHatchWrapper(
     switch (step.kind) {
       case "gates": {
         if (step.gates.length === 0) break;
-        const target = honoWorkflowStmtTarget(ctx, "request", new Map(env.paramExprs));
+        const target = honoWorkflowStmtTarget(
+          ctx,
+          bodyGatePlan(step.gates, ctx, "request"),
+          new Map(env.paramExprs),
+        );
         out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());
         break;
       }

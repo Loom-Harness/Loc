@@ -9,7 +9,8 @@
     "//": [
       "The denial half of the fixture's `test e2e`: each guarded lifecycle action, reached through its scaffolded handler (`POST /shipments` runs `let o = Shipment.create(…)`, `DELETE /…/{id}` runs `Repo.remove(o)`).  Neither handler body carries a `requires` of its own, so a handler that owes no lifecycle gate answers 201/204 to the unauthorized caller.",
       "`unauthorized` carries `permissions: [\"ops.none\"]`: a claim that is PRESENT and grants nothing, so the 403 comes from the predicate rather than from an absent claim.",
-      "The INVALID-body arm: the wire rung precedes the gate, so both principals answer 422."
+      "The INVALID-body arm: the wire rung precedes the gate, so both principals answer 422.",
+      "The `gate order` arms: a handler refuses in the derived route's order — a principal-only gate before the load, a row-reading one right after it, both ahead of the `If-Match` check — so the unauthorized caller gets 403 where the authorized one gets the 404 / 409 the gate hides."
     ],
     "seed": {
       "path": "/api/crates",
@@ -63,6 +64,94 @@
           "anonymous": null,
           "unauthorized": 403,
           "authorized": 204
+        }
+      },
+      {
+        "label": "gate order — destroy handler on a missing id answers the caller's 403, not 404 (principal-only gate)",
+        "method": "DELETE",
+        "path": "/api/crates/00000000-0000-4000-8000-0000000000c1",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (principal-only gate)",
+        "seed": {
+          "path": "/api/crates",
+          "body": {
+            "label": "ladder stale"
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/crates/{id}",
+        "headers": {
+          "if-match": "\"999\""
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 409
+        }
+      },
+      {
+        "label": "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (row-reading gate)",
+        "seed": {
+          "path": "/api/shipments",
+          "body": {
+            "reference": "ladder stale"
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/shipments/{id}",
+        "headers": {
+          "if-match": "\"999\""
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 409
+        }
+      },
+      {
+        "label": "gate order — operation handler on a missing id answers the caller's 403, not 404",
+        "method": "POST",
+        "path": "/api/shipments/00000000-0000-4000-8000-0000000000c2/hold",
+        "body": {},
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "gate order — operation handler with a stale If-Match answers the caller's 403, not 409",
+        "seed": [
+          {
+            "path": "/api/shipments",
+            "body": {
+              "reference": "ladder hold"
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/api/shipments/{id}/restock",
+            "body": {
+              "by": 1
+            }
+          }
+        ],
+        "method": "POST",
+        "path": "/api/shipments/{id}/hold",
+        "body": {},
+        "headers": {
+          "if-match": "\"999\""
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 409
         }
       }
     ],
