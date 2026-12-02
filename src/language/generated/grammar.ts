@@ -8542,6 +8542,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             {
               "$type": "Keyword",
               "value": "final"
+            },
+            {
+              "$type": "Keyword",
+              "value": "published"
             }
           ]
         }

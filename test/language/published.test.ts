@@ -123,6 +123,20 @@ ${use}
   });
 });
 
+describe("`published` as a name", () => {
+  it("stays a legal enum value and field name", async () => {
+    expect(
+      await codes(`
+system S {
+  context Blog {
+    enum Status { draft, published }
+    aggregate Post with crudish { status: Status  published: bool }
+  }
+}`),
+    ).toEqual([]);
+  });
+});
+
 describe("printing `published`", () => {
   it("writes the word back on each kind", async () => {
     const { model, errors } = await parseString(`

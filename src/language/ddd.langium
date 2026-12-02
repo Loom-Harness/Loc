@@ -1077,9 +1077,10 @@ EnumDecl:
 
 // `step` / `undo` / `final` are soft keywords (the workflow step syntax), and
 // a target's reserved words are legal enum values here (`final` is one on Java
-// and Dart), so they stay admissible as value names.
+// and Dart), so they stay admissible as value names; so is `published`, the
+// declaration prefix, which is a common status value.
 EnumValue:
-    name=(ID | 'step' | 'undo' | 'final');
+    name=(ID | 'step' | 'undo' | 'final' | 'published');
 
 ValueObject:
     (published?='published')? 'valueobject' name=ID '{'

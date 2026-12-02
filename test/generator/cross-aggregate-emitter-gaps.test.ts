@@ -2,7 +2,7 @@
 // is the only shape to reach — the tail of freight audit D3 (#2881 fixed the
 // import half and left these).
 //
-// What makes them one family: a `published valueobject Berth { ship: Ship id }` forces a
+// What makes them one family: a `valueobject Berth { ship: Ship id }` forces a
 // SECOND aggregate into places that had only ever seen one, and three emitters
 // had each quietly assumed one.
 //

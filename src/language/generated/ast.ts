@@ -1420,7 +1420,7 @@ export function isEnumDecl(item: unknown): item is EnumDecl {
 export interface EnumValue extends langium.AstNode {
     readonly $container: EnumDecl;
     readonly $type: 'EnumValue';
-    name: 'final' | 'step' | 'undo' | string;
+    name: 'final' | 'published' | 'step' | 'undo' | string;
 }
 
 export const EnumValue = {

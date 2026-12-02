@@ -81,8 +81,8 @@ export function checkPublished(model: Model, accept: ValidationAcceptor): void {
       );
       continue;
     }
-    for (const root of carriedTypeRoots(node)) {
-      for (const t of AstUtils.streamAllContents(root)) {
+    for (const carrier of carriedTypeRoots(node)) {
+      for (const t of AstUtils.streamAllContents(carrier)) {
         if (!isNamedType(t)) continue;
         const target = t.target.ref;
         if (!target || builtinDocumentOf(target)) continue;
