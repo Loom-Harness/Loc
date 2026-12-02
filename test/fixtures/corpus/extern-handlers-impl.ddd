@@ -14,6 +14,11 @@ system ExternHandlerImplSys {
       aggregate Order {
         customerId: string
         status: string
+        // An extern operation's gate runs before its hook: the hook is the
+        // scaffold stub (501), so a 403 shows the gate refused first.
+        operation ship(carrier: string) extern {
+          requires carrier != "none"
+        }
       }
       repository Orders for Order { }
       // The impl saves an order for any caller, so a 403 that leaves the table
@@ -37,9 +42,13 @@ system ExternHandlerImplSys {
   }
 
   test e2e "an extern handler's gates run before its hand-written body" against d {
+    let before = api.orders.all().items.length
     expect(api.sales.getQuote("SKU-FORBIDDEN")).toThrow(403)
     expect(api.sales.placeOrder("blocked")).toThrow(403)
-    expect(api.orders.all().items.length).toBe(0)
+    expect(api.orders.all().items.length).toBe(before)
+    let placed = api.sales.placeOrder("c-gate")
+    expect(api.orders.ship(placed, { carrier: "none" })).toThrow(403)
+    expect(api.orders.ship(placed, { carrier: "ups" })).toThrow(501)
   }
 
   test e2e "a hand-written extern handler commits its writes and rolls back on a throw" against d {
@@ -47,10 +56,10 @@ system ExternHandlerImplSys {
     let placed = api.sales.placeOrder("c-1")
     expect(api.orders.getById(placed).customerId).toBe("c-1")
     expect(api.orders.getById(placed).status).toBe("placed")
-    expect(api.orders.all().items.length).toBe(1)
+    let committed = api.orders.all().items.length
     // The body saves an order for "boom" and then throws: the answer is the
     // sanitized 500, and the saved row rolled back with the unit of work.
     expect(api.sales.placeOrder("boom")).toThrow(500)
-    expect(api.orders.all().items.length).toBe(1)
+    expect(api.orders.all().items.length).toBe(committed)
   }
 }

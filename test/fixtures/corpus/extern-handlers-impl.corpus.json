@@ -4,6 +4,13 @@
   "backends": [
     "node"
   ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`gate:requires@extern`)",
+  "authzGate": {
+    "//": "Each gate reads the call's own argument; the e2e drives the refused 403 and the admitted call.",
+    "explicitHandler GET /api/quotes/{sku}": "requestDataGate",
+    "explicitHandler POST /api/orders": "requestDataGate",
+    "operation POST /api/orders/{id}/ship": "requestDataGate"
+  },
   "behavioural": {
     "xfail": {
       "dotnet": {
@@ -42,6 +49,5 @@
         "reason": "frozen target: an extern handler's gates render on node only"
       }
     }
-  },
-  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`gate:requires@extern`)"
+  }
 }

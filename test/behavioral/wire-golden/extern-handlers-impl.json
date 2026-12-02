@@ -5,6 +5,19 @@
     {
       "seq": 0,
       "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
       "path": "/api/quotes/SKU-FORBIDDEN",
       "status": 403,
       "body": {
@@ -17,7 +30,7 @@
       }
     },
     {
-      "seq": 1,
+      "seq": 2,
       "method": "POST",
       "path": "/api/orders",
       "status": 403,
@@ -31,7 +44,7 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 3,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -44,13 +57,6 @@
       }
     },
     {
-      "seq": 3,
-      "method": "GET",
-      "path": "/api/quotes/SKU-1",
-      "status": 200,
-      "body": "quote:SKU-1"
-    },
-    {
       "seq": 4,
       "method": "POST",
       "path": "/api/orders",
@@ -61,18 +67,50 @@
     },
     {
       "seq": 5,
-      "method": "GET",
-      "path": "/api/orders/{id}",
-      "status": 200,
+      "method": "POST",
+      "path": "/api/orders/{id}/ship",
+      "status": 403,
       "body": {
-        "customerId": "<volatile:key>",
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "status": "placed"
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/ship",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
       }
     },
     {
       "seq": 6,
+      "method": "POST",
+      "path": "/api/orders/{id}/ship",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/orders/{id}/ship",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/quotes/SKU-1",
+      "status": 200,
+      "body": "quote:SKU-1"
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -84,7 +122,19 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "customerId": "<volatile:key>",
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "status": "placed"
+      }
+    },
+    {
+      "seq": 11,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -95,16 +145,22 @@
             "id": "<volatile:key>",
             "rowVersion": 1,
             "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
     {
-      "seq": 8,
+      "seq": 12,
       "method": "POST",
       "path": "/api/orders",
       "status": 500,
@@ -121,7 +177,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 13,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -132,16 +188,22 @@
             "id": "<volatile:key>",
             "rowVersion": 1,
             "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
     {
-      "seq": 10,
+      "seq": 14,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -155,7 +217,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 15,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -169,7 +231,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 16,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
