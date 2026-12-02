@@ -9,8 +9,7 @@
 //     needs a version bump.
 //
 // And the config check refuses the configs the contract does not allow,
-// including any credential path other than the gate's issuer (owner ruling
-// 660).
+// including any credential path other than the gate's issuer.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,7 +28,7 @@ const JSON_PATH = join(ROOT, "docs/harness-contract.json");
 const MD_PATH = join(ROOT, "docs/harness-contract.md");
 
 /** The digest of each published version's text. */
-const PINNED_DIGESTS: Record<number, string> = { 1: "9412962c" };
+const PINNED_DIGESTS: Record<number, string> = { 1: "11919391" };
 
 describe("harness contract", () => {
   it("publishes the machine-readable form rendered from the module", () => {

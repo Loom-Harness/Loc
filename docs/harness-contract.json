@@ -16,7 +16,7 @@
       "title": "Trust the gate's issuer",
       "level": "required",
       "statement": "The server accepts a bearer access token (`Authorization: Bearer <jwt>`) signed with RS256 by the issuer its issuer setting names: it reads the issuer's discovery document (`<issuer>/.well-known/openid-configuration`), takes the keys from its `jwks_uri`, and checks the signature, `iss`, `exp`, and `aud` when it is configured with an audience. Any other token, and a request without one, is refused with 401. The server must reach the issuer URL, and must not reuse keys fetched in an earlier run: the gate's issuer makes a new key each run, so a server that caches keys is started after the gate's issuer (the gate starts it when the config names `server.command`).",
-      "why": "The probes present callers of several tenants and roles, and a caller with a forged, expired or foreign-issuer token. An ordinary OIDC verifier is the only way to present them without a bypass the server would have to ship (owner ruling 660: the gate runs its own issuer; no test-auth header).",
+      "why": "The probes present callers of several tenants and roles, and a caller with a forged, expired or foreign-issuer token. An ordinary OIDC verifier is the only way to present them without a bypass the server would have to ship: the gate runs its own issuer, and there is no test-auth header.",
       "config": [
         "issuer.port",
         "issuer.host",
