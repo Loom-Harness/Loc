@@ -19,12 +19,12 @@ import {
   PACK_FAMILY_FACTS,
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
-import { BUILTIN_AGGREGATES } from "../../../util/builtin-aggregates.js";
 import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
 import {
   POST_FREEZE_CONSTRUCTS,
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
+import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -106,8 +106,10 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "aggregate:builtin@context": {
     label: "the built-in aggregates (`DeadLetter`)",
+    // The built-in's own declarations are not a use: a context a live backend
+    // also serves keeps them.
     backend: (ctx) => {
-      const names = builtinNamesIn(ctx);
+      const names = builtinNamesIn(withBuiltinsWhereLive(ctx, false));
       return names.length === 0
         ? []
         : [
@@ -134,30 +136,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
 };
 
 const quoted = (names: readonly string[]): string => names.map((n) => `'${n}'`).join(", ");
-
-/** The built-in declaration names (an aggregate, its repository, its response
- *  record) a lowered context or ui names, in a stable order.  A built-in's own
- *  declaration is not in a frozen-hosted context (enrichment keeps it only
- *  where a live backend serves it), so any name left is a use.  A string
- *  literal is text, not a use. */
-function builtinNamesIn(root: unknown): string[] {
-  const names = new Set(BUILTIN_AGGREGATES.flatMap((b) => [b.name, b.repository, b.response]));
-  const hit = new Set<string>();
-  const seen = new Set<unknown>();
-  const visit = (v: unknown): void => {
-    if (v === null || typeof v !== "object" || seen.has(v)) return;
-    seen.add(v);
-    if ((v as { kind?: unknown }).kind === "literal") return;
-    for (const [key, child] of Object.entries(v)) {
-      if (key === "origin") continue;
-      if (typeof child === "string") {
-        if (names.has(child)) hit.add(child);
-      } else visit(child);
-    }
-  };
-  visit(root);
-  return [...hit].sort();
-}
 
 /** The live ui frameworks, each with its live design packs, for the message. */
 function liveUiTargets(): string {

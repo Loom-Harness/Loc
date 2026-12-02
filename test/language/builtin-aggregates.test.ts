@@ -85,6 +85,19 @@ describe("built-in aggregates", () => {
     ]);
   });
 
+  it("a frozen deployable sharing a context with node neither renders nor refuses it", async () => {
+    const src = system({ platform: "elixir" }).replace(
+      "  deployable d {",
+      "  deployable owner { platform: node contexts: [C] dataSources: [st] serves: A port: 4999 }\n  deployable d {",
+    );
+    const files = await generateSystemFiles(src);
+    const elixir = [...files].filter(([p, text]) => p.startsWith("d/") && /DeadLetter|dead_letter/.test(text));
+    expect(elixir.map(([p]) => p)).toEqual([]);
+    expect(files.get("contracts/d.openapi.json") ?? "").not.toMatch(/dead_letters/);
+    expect(files.get("contracts/owner.openapi.json") ?? "").toMatch(/dead_letters/);
+    expect(files.get("owner/db/schema.ts") ?? "").toMatch(/deadLetters = pgTable\("_outbox"/);
+  });
+
   it("refuses a write from Loom code (loom.builtin-readonly)", async () => {
     const found = await codes(
       system({

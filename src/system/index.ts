@@ -21,6 +21,7 @@ import {
 import { SourceMapRecorder } from "../generator/_trace/sourcemap.js";
 import { E2E_FIXTURES_TS } from "../generator/react/emit-templates.js";
 import { buildFrontendContract, type FrontendContract } from "../ir/contract/frontend-contract.js";
+import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { enrichLoomModel } from "../ir/enrich/enrichments.js";
 import { lowerModel } from "../ir/lower/lower.js";
 import { cacheStoragesOf } from "../ir/plan/cache.js";
@@ -653,8 +654,9 @@ function collectContextsFor(
   for (const mod of modulesByName.values()) {
     for (const c of mod.contexts) {
       if (!want.has(c.name)) continue;
-      const kept = c.aggregates.filter((a) => !dropped(a));
-      out.push(kept.length === c.aggregates.length ? c : { ...c, aggregates: kept });
+      const view = contextForDeployable(c, d);
+      const kept = view.aggregates.filter((a) => !dropped(a));
+      out.push(kept.length === view.aggregates.length ? view : { ...view, aggregates: kept });
     }
   }
   return out;
