@@ -372,7 +372,8 @@ interface Violation {
     | "hatch-wrapper"
     | "step-mode"
     | "write-point"
-    | "write-point-reader";
+    | "write-point-reader"
+    | "own-reads";
   where: string;
   text: string;
 }
