@@ -47,7 +47,7 @@
     "xfail": {
       "dotnet": {
         "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries, so the patch that leaves `secret` out answers 403.",
-        "issue": "#6937-FROZEN",
+        "issue": "#6976",
         "expect": "fail",
         "tests": {
           "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
@@ -56,7 +56,7 @@
       },
       "dapper": {
         "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries, so the patch that leaves `secret` out answers 403.",
-        "issue": "#6937-FROZEN",
+        "issue": "#6976",
         "expect": "fail",
         "tests": {
           "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
@@ -65,7 +65,7 @@
       },
       "java": {
         "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries (403), and judges the parameter gate on the request field rather than the merged value, so a patch that omits `amount` answers 500.",
-        "issue": "#6937-FROZEN",
+        "issue": "#6976",
         "expect": "fail",
         "tests": {
           "a scaffolded merge-patch update's parameter gate reads the merged value": "500",
@@ -75,7 +75,7 @@
       },
       "python": {
         "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries, so the patch that leaves `secret` out answers 403.",
-        "issue": "#6937-FROZEN",
+        "issue": "#6976",
         "expect": "fail",
         "tests": {
           "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
