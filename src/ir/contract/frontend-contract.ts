@@ -399,6 +399,7 @@ const payloadRule = record<PayloadIR>("PayloadIR", {
   fields: list(fieldIR),
   variants: list(typeRule),
   synthesized: drop,
+  declaredPublished: drop,
   generic: record<NonNullable<PayloadIR["generic"]>>("PayloadGeneric", {
     ctor: keep,
     arg: typeRule,
@@ -410,6 +411,7 @@ const eventRule = record<EventIR>("EventIR", {
   fields: list(fieldIR),
   origin: drop,
   crossTenant: drop,
+  declaredPublished: drop,
 });
 
 function createRequestOf(

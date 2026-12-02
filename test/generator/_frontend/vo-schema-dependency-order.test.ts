@@ -93,7 +93,7 @@ describe("a value object nested in another is declared before its user", () => {
     const files = await generateSystemFiles(`
 system FeEnum {
   subdomain S1 { context Owner {
-    enum Grade { A, B }
+    published enum Grade { A, B }
     aggregate Home with crudish { g: Grade }
     repository RH for Home { }
   } }

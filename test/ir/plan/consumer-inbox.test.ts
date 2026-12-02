@@ -28,8 +28,8 @@ system Acme {
     context Orders {
       aggregate Order with crudish { status: string }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id }
-      event OrderCancelled { order: Order id }
+      published event OrderPlaced { order: Order id }
+      published event OrderCancelled { order: Order id }
       channel Lifecycle { carries: OrderPlaced, OrderCancelled delivery: queue retention: work }
       projection Book keyed by order {
         order: Order id
@@ -66,7 +66,7 @@ system SagaRedelivery {
         operation record() { emit ProductLogged { product: id } }
       }
       repository Products for Product { }
-      event ProductLogged { product: Product id }
+      published event ProductLogged { product: Product id }
       channel History { carries: ProductLogged delivery: queue retention: work }
     }
   }

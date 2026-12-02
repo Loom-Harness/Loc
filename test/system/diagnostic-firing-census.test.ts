@@ -2123,6 +2123,17 @@ system P {
       operation touch() { for n in notes { code := n } }
     }
     repository Orders for Order`),
+  // Another context listening to an event its context keeps internal.
+  "loom.foreign-internal-declaration": `
+system P {
+  context Billing {
+    aggregate Invoice with crudish { amount: int }
+    event Invoiced { invoice: Invoice id }
+  }
+  context Ledger {
+    workflow book { on(e: Billing.Invoiced) { } }
+  }
+}`,
   // Inside a context, another context's declaration named bare (row 510).
   "loom.foreign-name-unqualified": `
 system P {
@@ -3530,6 +3541,18 @@ system S {
   } }
 }`,
 
+  // A published event carrying a type its context keeps internal.
+  "loom.published-carries-internal": `
+system P {
+  context Orders {
+    enum Priority { Low, High }
+    published event OrderPlaced { priority: Priority }
+  }
+}`,
+  // `published` on a root-level declaration, the shared kernel.
+  "loom.published-root-level": `
+published enum Currency { EUR, USD }
+system P { context Orders { aggregate Order with crudish { c: Currency } } }`,
   "loom.reactor-gate-unsatisfiable": `
 system ReactorGate {
   user { id: guid  permissions: string[] }

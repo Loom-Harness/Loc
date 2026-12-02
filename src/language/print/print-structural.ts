@@ -785,12 +785,21 @@ function printContextMember(node: ContextMember): string {
   return printStructural(node);
 }
 
+/** The `published ` prefix a context declaration carries, or nothing. */
+function publishedPrefix(node: { readonly published: boolean }): string {
+  return node.published ? "published " : "";
+}
+
 function printEnumDecl(node: EnumDecl): string {
-  return commaBlock(`enum ${node.name}`, () => node.values.map((v) => v.name));
+  return commaBlock(`${publishedPrefix(node)}enum ${node.name}`, () =>
+    node.values.map((v) => v.name),
+  );
 }
 
 function printValueObject(node: ValueObject): string {
-  return declBlock(`valueobject ${node.name}`, () => node.members.map(printStructural));
+  return declBlock(`${publishedPrefix(node)}valueobject ${node.name}`, () =>
+    node.members.map(printStructural),
+  );
 }
 
 function printAggregate(node: Aggregate): string {
@@ -860,7 +869,9 @@ function printEntityPart(node: EntityPart): string {
 
 function printEventDecl(node: EventDecl): string {
   const across = node.crossTenant ? " crossTenant" : "";
-  return commaBlock(`event ${node.name}${across}`, () => node.fields.map(printProperty));
+  return commaBlock(`${publishedPrefix(node)}event ${node.name}${across}`, () =>
+    node.fields.map(printProperty),
+  );
 }
 
 /** Payload family (`command`/`query`/`response`/`error` <Name> { … }) —
@@ -869,9 +880,11 @@ function printPayloadDecl(node: import("../generated/ast.js").PayloadDecl): stri
   // Named union (P4): `payload Foo = A | B | C`.  Variant atoms only — the
   // record form falls through to the brace block below.
   if (node.variants.length > 0) {
-    return `${node.kind} ${node.name} = ${node.variants.map(printTypeAtom).join(" | ")}`;
+    return `${publishedPrefix(node)}${node.kind} ${node.name} = ${node.variants.map(printTypeAtom).join(" | ")}`;
   }
-  return commaBlock(`${node.kind} ${node.name}`, () => node.fields.map(printProperty));
+  return commaBlock(`${publishedPrefix(node)}${node.kind} ${node.name}`, () =>
+    node.fields.map(printProperty),
+  );
 }
 
 /** `channel <Name> { carries: … delivery: … retention: … key: … }`
