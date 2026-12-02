@@ -72,7 +72,12 @@ import {
   tsNotFoundThrow,
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
-import { instanceLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
+import {
+  type CallDoor,
+  callGates,
+  instanceLadder,
+  ladderPredicates,
+} from "../../../ir/plan/gate-ladder.js";
 import {
   type ByIdLoadScope,
   bodyIsolation,
@@ -135,7 +140,7 @@ import {
   type EntryResultLeaf,
   entryErrorTags,
 } from "../../../ir/util/entry-result.js";
-import { operationBodyUsesCurrentUser, operationGates } from "../../../ir/util/op-gates.js";
+import { operationBodyUsesCurrentUser, type RequiresStmtIR } from "../../../ir/util/op-gates.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   collectReachableTypes,
@@ -1454,6 +1459,7 @@ function emitWorkflowRoute(
     wf.statements,
     honoWorkflowStmtTarget(
       ctx,
+      "in-process",
       paramExprs,
       byIdLoadScope("workflow"),
       wfThis,
@@ -2854,6 +2860,7 @@ function emitHandlerFn(
     statements,
     honoWorkflowStmtTarget(
       ctx,
+      "in-process",
       noParams,
       byIdLoadScope("reaction"),
       thisName,
@@ -3034,6 +3041,7 @@ function emitEventSourcedHandlerFn(
     statements,
     honoWorkflowStmtTarget(
       ctx,
+      "in-process",
       noParams,
       byIdLoadScope("reaction"),
       "state",
@@ -3259,6 +3267,10 @@ function auditAfterSaveLines(
 
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
+  /** Where the body runs from: a handler is the `request` door, a workflow or
+   *  reactor body `in-process` — which decides the gates each call owes
+   *  (`callGates`). */
+  door: CallDoor,
   paramExprs: Map<string, string>,
   /** The row scope the body's by-id loads read through (`byIdLoadScope`). */
   loadScope: ByIdLoadScope,
@@ -3293,6 +3305,31 @@ export function honoWorkflowStmtTarget(
   const readPortArgs = readPortResolver(ctx);
   const renderArg = (e: ExprIR): string =>
     renderExprWithParams(e, paramExprs, thisName, readPortArgs);
+  // The gates a call owes at this door (`callGates`), each refusing with 403
+  // before the call: `this` is the aggregate the call changes, and a
+  // parameter is the argument this very call passes for it.
+  //
+  // On a merge patch, a mask write gate runs only when the request carries the
+  // masked key: `present` names the raw request field that decides it (not
+  // the merged argument, which is never absent).
+  const callGateLines = (
+    st: WorkflowStmtIR,
+    indent: string,
+    receiver: string,
+    paramExpr?: (name: string) => string | undefined,
+    present?: (g: RequiresStmtIR) => string | undefined,
+  ): string[] =>
+    callGates(st, ctx, door).map((g) => {
+      const pred = renderTsExpr(g.expr, {
+        thisName: receiver,
+        ...(paramExpr ? { paramExpr } : {}),
+      });
+      const key = present?.(g);
+      const cond = key === undefined ? `!(${pred})` : `${key} !== undefined && !(${pred})`;
+      return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(
+        `Forbidden: ${g.source}`,
+      )});`;
+    });
   // Unique suffix per in-body audit capture so multiple audited op-calls in one
   // workflow don't collide on the before/after temp-var names.
   let auditSeq = 0;
@@ -3371,8 +3408,13 @@ export function honoWorkflowStmtTarget(
       return [`${indent}workflowEvents.push({ ${fieldList} });`];
     },
     factoryLet: (st, indent) => {
-      const fields = st.fields.map((f) => `${f.name}: ${renderArg(f.value)}`).join(", ");
+      const rendered = new Map(st.fields.map((f) => [f.name, renderArg(f.value)] as const));
+      const fields = st.fields.map((f) => `${f.name}: ${rendered.get(f.name)}`).join(", ");
+      // At the request door the create runs the canonical create's gates
+      // before the factory, as `POST /api/<aggs>` does: a gate parameter is the
+      // create-input field of the same name this call passes.
       return [
+        ...callGateLines(st, indent, "this", (name) => rendered.get(name)),
         `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${st.aggName}.create({ ${fields} });`,
       ];
     },
@@ -3426,26 +3468,19 @@ export function honoWorkflowStmtTarget(
       // enforcement-neutral instead of silently dropping the check on the
       // non-HTTP path.  `this` binds to the loaded aggregate var, and a param
       // ref resolves to the argument expression this very call passes.
-      const gateLines = (op ? operationGates(op) : []).map((g) => {
-        const pred = renderTsExpr(g.expr, {
-          thisName: st.target,
-          paramExpr: (name) => {
-            const i = op!.params.findIndex((q) => q.name === name);
-            return i >= 0 ? renderedArgs[i] : undefined;
-          },
-        });
-        // On a merge patch, a mask write gate runs only when the request
-        // carries the masked key — the raw request field, not the merged
-        // argument, which is never absent.
-        const present = patchGatePresenceArg(ctx, st, g);
-        const cond =
-          present === undefined
-            ? `!(${pred})`
-            : `${requestArgs[present]} !== undefined && !(${pred})`;
-        return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(
-          `Forbidden: ${g.source}`,
-        )});`;
-      });
+      const gateLines = callGateLines(
+        st,
+        indent,
+        st.target,
+        (name) => {
+          const i = op ? op.params.findIndex((q) => q.name === name) : -1;
+          return i >= 0 ? renderedArgs[i] : undefined;
+        },
+        (g) => {
+          const i = patchGatePresenceArg(ctx, st, g);
+          return i === undefined ? undefined : requestArgs[i];
+        },
+      );
       // `let r = a.op(…)` binds the call's value; the bare statement discards it.
       const bind = st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : "";
       const callLine = `${indent}${bind}${st.target}.${DOMAIN_NAMES.ts.op(st.op)}(${callArgs});`;
@@ -3500,15 +3535,21 @@ export function honoWorkflowStmtTarget(
       // repository's `delete(id)` takes the aggregate's ID token (not the whole
       // aggregate), so append `.id` to the entity ref.  Repo var mirrors the
       // repo-let arm (the repository stem).
+      // At the request door the removal runs the canonical destroy's gates
+      // first, as `DELETE /{id}` does, against the loaded row being removed;
+      // a staged removal checks them before it is queued.
+      const entity = renderArg(st.entity);
       if (staging) {
         return [
+          ...callGateLines(st, indent, entity),
           `${indent}${STAGED_WRITES}.push(async (tx) => {`,
-          `${indent}  await new ${st.aggName}Repository(tx, __deferred).delete(${renderArg(st.entity)}.id);`,
+          `${indent}  await new ${st.aggName}Repository(tx, __deferred).delete(${entity}.id);`,
           `${indent}});`,
         ];
       }
       return [
-        `${indent}await ${DOMAIN_NAMES.ts.stem(st.repoName)}.delete(${renderArg(st.entity)}.id);`,
+        ...callGateLines(st, indent, entity),
+        `${indent}await ${DOMAIN_NAMES.ts.stem(st.repoName)}.delete(${entity}.id);`,
       ];
     },
     exprLet: (st, indent) => [

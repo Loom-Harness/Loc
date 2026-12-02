@@ -69,6 +69,7 @@ export function renderHatchWrapper(
         if (step.gates.length === 0) break;
         const target = honoWorkflowStmtTarget(
           ctx,
+          "request",
           new Map(env.paramExprs),
           byIdLoadScope(hatch.role === "query" ? "query-handler" : "command-handler"),
         );
