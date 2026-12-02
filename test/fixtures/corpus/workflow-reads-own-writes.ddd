@@ -107,6 +107,14 @@ system WorkflowReadsOwnWrites {
     api.createThenRead.run({ code: "c" })
     expect(api.orders.all().total).toBe(2)
 
+    // The remaining derived routes.
+    api.orders.touch(o, {})
+    expect(api.orders.boom(o, {})).toThrow(422)
+    api.orders.update(o, { code: "a", qty: 9 })
+    expect(api.orders.getById(o).qty).toBe(9)
+    api.notes.touch(n, {})
+    api.notes.update(n, { n: 7 })
+    expect(api.notes.all().total).toBe(1)
     api.orders.destroy(o)
     api.notes.destroy(n)
   }
