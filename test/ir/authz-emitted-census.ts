@@ -1754,8 +1754,14 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
     // audit writer's `before:`/`after:` snapshots are the others.
     snapshot:
       /\bwire\s*=\s*serialize_unmasked\(record\)|\b(?:before|after):\s*serialize_unmasked\(/,
+    // A history entry is a change row naming its field (`%{"field" =>
+    // "salary", …}`) or the key list the unmasked entries fold over
+    // (`Enum.flat_map(["name", "grade"], …)`); a handler's request key list
+    // (`Map.take(params, ["label", "secret"])`) is neither.
     historyKey: (f) =>
-      new RegExp(`snapshot_value\\([^,]+,\\s*"${esc(f)}"\\)|\\[[^\\]]*"${esc(f)}"[^\\]]*\\]`),
+      new RegExp(
+        `snapshot_value\\([^,]+,\\s*"${esc(f)}"\\)|\\[[^\\]]*"field"\\s*=>\\s*"${esc(f)}"[^\\]]*\\]|Enum\\.flat_map\\(\\[[^\\]]*"${esc(f)}"[^\\]]*\\]`,
+      ),
   },
 };
 

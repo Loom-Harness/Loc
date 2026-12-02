@@ -107,7 +107,7 @@ import {
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
-import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
 import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
@@ -3386,8 +3386,8 @@ export function honoWorkflowStmtTarget(
       // A merge patch (RS-47) passes the stored value for a field the request
       // leaves out (`undefined`).
       const patch = mergePatchArgs(ctx, st);
-      const renderedArgs = st.args.map((a, i) => {
-        const rendered = renderArg(a);
+      const requestArgs = st.args.map(renderArg);
+      const renderedArgs = requestArgs.map((rendered, i) => {
         const field = patch?.[i]?.field;
         return field === undefined
           ? rendered
@@ -3418,7 +3418,15 @@ export function honoWorkflowStmtTarget(
             return i >= 0 ? renderedArgs[i] : undefined;
           },
         });
-        return `${indent}if (!(${pred})) throw new ${T.ForbiddenError}(${JSON.stringify(
+        // On a merge patch, a mask write gate runs only when the request
+        // carries the masked key — the raw request field, not the merged
+        // argument, which is never absent.
+        const present = patchGatePresenceArg(ctx, st, g);
+        const cond =
+          present === undefined
+            ? `!(${pred})`
+            : `${requestArgs[present]} !== undefined && !(${pred})`;
+        return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(
           `Forbidden: ${g.source}`,
         )});`;
       });
