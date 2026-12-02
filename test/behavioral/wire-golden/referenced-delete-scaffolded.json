@@ -115,13 +115,38 @@
     },
     {
       "seq": 8,
+      "method": "POST",
+      "path": "/api/workflows/clearing",
+      "status": 409,
+      "body": {
+        "code": "problem.referenced-in-use",
+        "detail": "Rack is still referenced and cannot be deleted.",
+        "instance": "/api/workflows/clearing",
+        "status": 409,
+        "title": "Conflict",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "held",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 10,
       "method": "DELETE",
       "path": "/api/racks/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 9,
+      "seq": 11,
       "method": "GET",
       "path": "/api/racks/{id}",
       "status": 404,
@@ -138,21 +163,21 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 12,
       "method": "DELETE",
       "path": "/api/books/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
+      "seq": 13,
       "method": "DELETE",
       "path": "/api/racks/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 12,
+      "seq": 14,
       "method": "GET",
       "path": "/api/racks/{id}",
       "status": 404,
@@ -169,7 +194,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 15,
       "method": "PATCH",
       "path": "/api/racks",
       "status": 405,
@@ -183,7 +208,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -197,7 +222,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "POST",
       "path": "/api/racks",
       "status": 400,

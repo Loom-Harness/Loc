@@ -24,7 +24,7 @@
 // ---------------------------------------------------------------------------
 
 import { lowerFirst, snake } from "../../util/naming.js";
-import { handlerDeletes, referencedDeleteAnswer } from "../plan/referenced-delete.js";
+import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
 import { resolveRoute } from "../plan/route-handler.js";
 import { pagedReturn } from "../stdlib/generics.js";
@@ -232,8 +232,8 @@ export function routedPagedRun(h: CommandHandlerIR | QueryHandlerIR): boolean {
  *     handler body that loads an absent row raises;
  *   - 415 where a JSON body is read (the media-type guard runs only then);
  *   - 409 where the route reads `If-Match` (`routeConcurrency`);
- *   - the context's `ReferencedInUse` status where the body deletes a row
- *     another row can still name (`referenced-delete.ts`);
+ *   - the context's `ReferencedInUse` status where the body reaches a delete
+ *     of a row another row can still name (`referenced-delete.ts`);
  *   - 422 where any request part is parsed — a typed path / query param, a
  *     body field, or a paged run's `page` / `pageSize` — since a value that
  *     fails its type answers the shared wire-validation 422.  A param-less,
@@ -253,7 +253,7 @@ export function routedErrorStatuses(
     ...(hasBody ? [wireStatus("unsupported-media-type")] : []),
     ...(validates ? [wireStatus("field-invalid")] : []),
     ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
-    ...(!h.extern && handlerDeletes(h.statements).length > 0
+    ...(!h.extern && bodyReachesDelete(h.statements, [ctx])
       ? [referencedDeleteAnswer(ctx).status]
       : []),
   ];

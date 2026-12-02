@@ -12,12 +12,18 @@
 //     doors render through;
 //   - every handler body the node emitter renders goes through
 //     `answersReferencedDelete`, so a handler's delete cannot skip the arm;
-//   - the routed route's declared statuses read the plan's `handlerDeletes`.
+//   - `ReferencedInUseError` is answered by one `onError` arm
+//     (`referencedDeleteArmLines`), which both router ladders splice in;
+//   - in the generated node app of the `referenced-delete-scaffolded` fixture,
+//     every router whose routes call a dispatch that raises the refusal (the
+//     api's explicit routes, a workflow sending to the handler) answers it;
+//   - the routed and workflow routes' declared statuses read the plan.
 
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
 
 const repo = path.resolve(__dirname, "../..");
 const NODE_DIRS = ["src/platform/hono", "src/generator/typescript"];
@@ -70,9 +76,53 @@ describe("referenced-delete census", () => {
     expect(bare.map((m) => m[1].trim())).toEqual([]);
   });
 
-  it("the routed route declares the refusal from the plan's handlerDeletes", () => {
+  it("the routed and workflow routes declare the refusal from the plan", () => {
     const routed = code("src/ir/util/routed-handler.ts");
-    expect(routed).toMatch(/\bhandlerDeletes\(/);
+    expect(routed).toMatch(/\bbodyReachesDelete\(/);
     expect(routed).toMatch(/\breferencedDeleteAnswer\(/);
+    const workflow = code("src/ir/plan/workflow-route-status.ts");
+    expect(workflow).toMatch(/\bworkflowReachesDelete\(/);
+    expect(workflow).toMatch(/\breferencedDeleteAnswer\(/);
+  });
+
+  it("one onError arm answers ReferencedInUseError, spliced into both router ladders", () => {
+    const answering = nodeFiles.filter((f) =>
+      /instanceof \$\{T\.ReferencedInUseError\}|instanceof ReferencedInUseError/.test(code(f)),
+    );
+    expect(answering).toEqual([SQLSTATE_HOME]);
+    expect(code("src/platform/hono/shared/error-ladder.ts")).toMatch(
+      /\breferencedDeleteArmLines\(/,
+    );
+    const workflow = code("src/platform/hono/shared/workflow-builder.ts");
+    expect(workflow).toMatch(/\breferencedDeleteArmLines\(/);
+    expect(workflow).toMatch(/\bworkflowsReachDelete\(/);
+  });
+
+  it("every generated router that can reach a deleting dispatch answers the refusal", async () => {
+    const source = fs
+      .readFileSync(
+        path.join(repo, "test/fixtures/corpus/referenced-delete-scaffolded.ddd"),
+        "utf8",
+      )
+      .replace(/__PLATFORM__/g, "node");
+    const files = await generateSystemFiles(source);
+    const ts = [...files].filter(([p]) => p.endsWith(".ts"));
+    // The dispatch functions whose body raises the refusal.
+    const raising = ts.flatMap(([, text]) =>
+      [...text.matchAll(/export async function (dispatch\w+)\([\s\S]*?\n\}/g)]
+        .filter((m) => /throw new ReferencedInUseError\(/.test(m[0]))
+        .map((m) => m[1]),
+    );
+    expectReach("raising dispatches", raising.length, 1);
+    const routers = ts.filter(
+      ([, text]) =>
+        /app\.onError\(/.test(text) && raising.some((fn) => new RegExp(`\\b${fn}\\(`).test(text)),
+    );
+    // The api's explicit routes and the workflow's send.
+    expectReach("routers reaching a deleting dispatch", routers.length, 2);
+    const bare = routers
+      .filter(([, text]) => !/instanceof ReferencedInUseError\b/.test(text))
+      .map(([p]) => p);
+    expect(bare).toEqual([]);
   });
 });

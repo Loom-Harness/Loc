@@ -4,7 +4,9 @@
 // body is guarded, the not-found rung only when the body can answer it, each
 // rung resolved through the context's `httpStatus` map — plus, for an
 // expected-failure result (`T or E`), the status each `error` arm answers at
-// (its `httpStatus` override, else its stdlib default).  The runtime answers
+// (its `httpStatus` override, else its stdlib default), and the
+// still-referenced refusal when the body sends to a handler that deletes a
+// row (`referenced-delete.ts`).  The runtime answers
 // those same statuses, so a backend that resolved the set any other way would
 // publish an OpenAPI document its own server contradicts.
 
@@ -13,6 +15,7 @@ import { workflowCanAnswerNotFound, workflowIsGuarded } from "../types/queries.j
 import { errorStatuses } from "../util/openapi-errors.js";
 import { errorVariantResponse, wireStatusResolver } from "../util/wire-policy.js";
 import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-command-route.js";
+import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-delete.js";
 
 /** The rung resolver every route of `ctx` threads into `errorStatuses`. */
 export function routeStatusResolver(
@@ -46,5 +49,10 @@ export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
   const base = errorStatuses("workflow", workflowIsGuarded(wf), routeStatusResolver(ctx), {
     readsAggregate: workflowCanAnswerNotFound(wf, ctx),
   });
-  return [...new Set([...base, ...workflowEntryErrorStatuses(wf, ctx)])].sort((a, b) => a - b);
+  // A body that sends to a deleting handler answers its still-referenced
+  // refusal (`referenced-delete.ts`).
+  const referenced = workflowReachesDelete(wf, [ctx]) ? [referencedDeleteAnswer(ctx).status] : [];
+  return [...new Set([...base, ...referenced, ...workflowEntryErrorStatuses(wf, ctx)])].sort(
+    (a, b) => a - b,
+  );
 }

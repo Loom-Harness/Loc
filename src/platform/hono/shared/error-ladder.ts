@@ -23,6 +23,7 @@ import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
 import type { AggregateIR, BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
+import { referencedDeleteArmLines } from "./referenced-delete.js";
 
 type StructuralStatuses = BoundedContextIR["structuralErrorStatuses"];
 
@@ -38,8 +39,8 @@ export interface ErrorLadderScope {
   readonly aggregate?: string;
   /** The router raises the not-implemented stub's 501 (an extern body). */
   readonly externBody: boolean;
-  /** The router serves a command handler that deletes a row, so it answers
-   *  the still-referenced refusal (`ReferencedInUseError`). */
+  /** The router serves a command handler that reaches a delete, so it
+   *  answers the still-referenced refusal (`ReferencedInUseError`). */
   readonly referencedDelete?: boolean;
 }
 
@@ -128,17 +129,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   lines.push(`    }`);
   // A handler's delete hit a row another row still names: the request door's
   // still-referenced refusal, answered as the derived destroy route answers it.
-  if (scope.referencedDelete) {
-    lines.push(`    if (err instanceof ${T.ReferencedInUseError}) {`);
-    lines.push(
-      `      ${renderHonoLogCall("disallowed", `${named}message: err.message, status: ${referenced.status}`)}`,
-    );
-    lines.push(`      ${T.recordDomainFault}("disallowed");`);
-    lines.push(
-      `      return problem(${referenced.status}, ${JSON.stringify(referenced.title)}, err.message, ${JSON.stringify(referenced.code)});`,
-    );
-    lines.push(`    }`);
-  }
+  if (scope.referencedDelete) lines.push(...referencedDeleteArmLines(referenced, named));
   // A foreign_key_violation reaching the shared handler is a DANGLING
   // reference: a well-formed id for a row that is not there, refused on
   // semantic grounds as the domain floor.  The still-referenced DELETE trips

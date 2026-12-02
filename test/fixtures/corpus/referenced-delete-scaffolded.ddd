@@ -26,6 +26,14 @@ system ReferencedDeleteScaffolded {
       }
 
       repository Books for Book { }
+
+      // A workflow that sends the scaffolded destroy record: its route answers
+      // the handler's still-referenced refusal as the handler's own route does.
+      workflow Clearing {
+        create(rack: Rack id) {
+          send DestroyRackCommand { id: rack }
+        }
+      }
     }
   }
 
@@ -40,6 +48,10 @@ system ReferencedDeleteScaffolded {
 
     // Still referenced → 409, and the rack stays.
     expect(api.racks.destroy(held)).toThrow(409)
+    expect(api.racks.getById(held).label).toBe("held")
+
+    // The same refusal through a workflow's send to the destroy handler.
+    expect(api.clearing.run({ rack: held.id })).toThrow(409)
     expect(api.racks.getById(held).label).toBe("held")
 
     // Nothing names it → 204.

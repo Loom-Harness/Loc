@@ -6,11 +6,17 @@
     "java"
   ],
   "note": "the twin of the derived destroy route's foreign-key arm, spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; java's integrity advice already answers it, the other frozen backends do not",
+  "apiCaller": {
+    "//": "The workflow run is a route class the census does not lift yet.",
+    "unattributed": [
+      "api.clearing.run (no such aggregate)"
+    ]
+  },
   "behavioural": {
     "xfail": {
       "dotnet": {
         "//": "A frozen backend's destroy handler has no still-referenced arm: the restrict violation reaches its generic handler and answers 500.",
-        "issue": "#6891-FROZEN",
+        "issue": "#6891",
         "expect": "fail",
         "tests": {
           "a rack a book still names refuses its delete": "→ 500\\b"
@@ -19,7 +25,7 @@
       },
       "dapper": {
         "//": "A frozen backend's destroy handler has no still-referenced arm: the restrict violation reaches its generic handler and answers 500.",
-        "issue": "#6891-FROZEN",
+        "issue": "#6891",
         "expect": "fail",
         "tests": {
           "a rack a book still names refuses its delete": "→ 500\\b"
@@ -28,7 +34,7 @@
       },
       "python": {
         "//": "A frozen backend's destroy handler has no still-referenced arm: the restrict violation reaches its generic handler and answers 500.",
-        "issue": "#6891-FROZEN",
+        "issue": "#6891",
         "expect": "fail",
         "tests": {
           "a rack a book still names refuses its delete": "→ 500\\b"
@@ -37,7 +43,7 @@
       },
       "elixir": {
         "//": "A frozen backend's destroy handler has no still-referenced arm: the restrict violation reaches its generic handler and answers 500.",
-        "issue": "#6891-FROZEN",
+        "issue": "#6891",
         "expect": "fail",
         "tests": {
           "a rack a book still names refuses its delete": "→ 500\\b"
