@@ -43,8 +43,9 @@ export interface HatchWrapperEnv {
   readonly success: { readonly status: number; readonly idObject: boolean };
   /** Who answers a declared error: the route itself (problem+json at the
    *  error's status), or — when the wrapper is a `dispatch<Record>` entry — the
-   *  route that called it, so the entry returns the tagged error value. */
-  readonly errorAnswer: "route" | "dispatch";
+   *  route that called it, so the entry returns the tagged error value.
+   *  Defaults to the route. */
+  readonly errorAnswer?: "route" | "dispatch";
   /** A `T or E` result's 200 answer for its success variants (the money /
    *  datetime re-encoding the bodied handler's answer runs). */
   readonly successAnswer?: (v: string) => string[];
