@@ -14,6 +14,7 @@ import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
+import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import type { HandlerHatch } from "../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../ir/plan/load-scope.js";
 import type {
@@ -69,7 +70,7 @@ export function renderHatchWrapper(
         if (step.gates.length === 0) break;
         const target = honoWorkflowStmtTarget(
           ctx,
-          "request",
+          bodyGatePlan(step.gates, ctx, "request"),
           new Map(env.paramExprs),
           byIdLoadScope(hatch.role === "query" ? "query-handler" : "command-handler"),
         );

@@ -102,7 +102,9 @@ export {
 } from "./entry-surface.js";
 export { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 export {
+  type BodyGatePlan,
   bodyCallGatesUseCurrentUser,
+  bodyGatePlan,
   bodyGates,
   type CallDoor,
   type CanCheck,
@@ -116,6 +118,7 @@ export {
   gateRank,
   gateReadsParam,
   gateReadsRow,
+  type HoistedGate,
   ladderGates,
   mergePatchUpdateLadder,
   misplacedGates,
