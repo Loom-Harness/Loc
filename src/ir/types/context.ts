@@ -34,6 +34,9 @@ export interface ValueObjectIR extends Sourced {
 export interface EventIR extends Sourced {
   name: string;
   fields: FieldIR[];
+  /** `event X crossTenant { … }` — the event carries no tenant; a reaction to
+   *  it is a tenant-less body.  Absent on a tenant event. */
+  crossTenant?: true;
 }
 
 /** A channel — the publisher-side contract for how a context's events are

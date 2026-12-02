@@ -108,6 +108,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -3485,6 +3486,19 @@ export function honoWorkflowStmtTarget(
         out.push(`${indent}}`);
       }
       return out;
+    },
+    asTenant: (st, indent, bodyLines) => {
+      // `as tenant o { … }` → the body, and the saves it owes, run in a fresh
+      // frame whose principal is the system principal of `o`'s tenant.
+      const scope = scopeTenant(ctx.aggregates.find((a) => a.name === st.rowAggregate));
+      const row = renderArg(st.row);
+      const tenant = scope?.kind === "column" ? `${row}.${scope.field}` : `${row}.id`;
+      return [
+        `${indent}await runAsEventOrigin({ tenant: String(${tenant}), causedBy: currentEventOrigin()?.causedBy ?? null }, async () => {`,
+        ...bodyLines,
+        ...blockSaves(`${indent}  `, st.savesInScope),
+        `${indent}});`,
+      ];
     },
     if: (st, indent, thenLines, elseLines) => {
       // `if c { … } else { … }` → a JS `if`; each branch's dirty bindings save

@@ -1,0 +1,80 @@
+// `as tenant o { … }` — the tenant scope block of a tenant-less body
+// (docs/tenancy.md → "Tenant-less bodies").
+//
+// `PlanRepriced` is a `crossTenant` event: it carries no tenant, so the
+// workflow reacting to it runs as the system principal with no tenant.  It
+// reads every tenant's owing invoices under `ignoring tenantOwned`, and for
+// each one opens a tenant scope over the invoice: the reminder created inside
+// is stamped with — and saved in — the invoice's tenant, so each org sees only
+// the reminders for its own invoices.
+//
+// The deployable platform is substituted per leg.
+system TenantScope {
+  user { id: string  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    context Billing {
+      aggregate Org with crudish {
+        name: string
+      }
+      aggregate Invoice with tenantOwned, crudish {
+        number: string
+        amountDue: int
+      }
+      aggregate Reminder with tenantOwned, crudish {
+        invoice: string
+        note: string
+      }
+      aggregate Plan crossTenant with crudish {
+        code: string
+        operation reprice() {
+          emit PlanRepriced { plan: this.id }
+        }
+      }
+      event PlanRepriced crossTenant { plan: Plan id }
+
+      repository Invoices for Invoice { }
+      criterion Owing of Invoice = this.amountDue > 0
+
+      workflow remind {
+        plan: Plan id
+        create(e: PlanRepriced) by e.plan {
+          let owing = Invoices.all(Owing) ignoring tenantOwned
+          for o in owing {
+            as tenant o {
+              let reminder = Reminder.create(invoice: o.number, note: "repriced")
+            }
+          }
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Billing]
+    dataSources: [billingState]
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a tenant scope creates each reminder in its invoice's tenant" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let a1 = api.invoices.create({ number: "A-1", amountDue: 5 })
+    let a2 = api.invoices.create({ number: "A-2", amountDue: 0 })
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    let g1 = api.invoices.create({ number: "G-1", amountDue: 7 })
+
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let basic = api.plans.create({ code: "basic" })
+    api.plans.reprice(basic)
+
+    // Each org sees the one reminder for its own owing invoice.
+    expect(api.reminders.all().total).toBe(1)
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(api.reminders.all().total).toBe(1)
+  }
+}

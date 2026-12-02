@@ -1666,7 +1666,7 @@ function validateWorkflowStatements(
      *  key behind a local is invisible to it — the catalog then reports the
      *  site as inline wording and both keys as orphans (CLAUDE.md,
      *  "Diagnostic wording lives in one catalog"). */
-    nesting: "for" | "if-let" | "if" | "match",
+    nesting: "for" | "if-let" | "if" | "match" | "as-tenant",
   ): void => {
     const bodyLocal: string[] = [];
     /** Check a body nested one level further, with `v` bound for it only (a
@@ -1676,7 +1676,7 @@ function validateWorkflowStatements(
       v: string | undefined,
       agg: string,
       innerVar: string,
-      innerNesting: "for" | "if-let" | "if" | "match",
+      innerNesting: "for" | "if-let" | "if" | "match" | "as-tenant",
     ): void => {
       const shadowed = v === undefined ? undefined : bindingAgg.get(v);
       if (v !== undefined) bindingAgg.set(v, agg);
@@ -1703,6 +1703,19 @@ function validateWorkflowStatements(
                 code: "loom.workflow-foreach-unknown-binding",
                 message: diagMessage(
                   "loom.workflow-foreach-unknown-binding#workflow-in-if-references",
+                  { name: wf.name, target: inner.target, op: inner.op },
+                ),
+                source: `${ctx.name}/${wf.name}`,
+                origin: wf.origin,
+              });
+              break;
+            }
+            if (nesting === "as-tenant") {
+              diags.push({
+                severity: "error",
+                code: "loom.workflow-foreach-unknown-binding",
+                message: diagMessage(
+                  "loom.workflow-foreach-unknown-binding#workflow-in-as-tenant-references",
                   { name: wf.name, target: inner.target, op: inner.op },
                 ),
                 source: `${ctx.name}/${wf.name}`,
@@ -1758,6 +1771,9 @@ function validateWorkflowStatements(
         case "if":
           nestedWith(inner.thenBody, undefined, "", "", "if");
           nestedWith(inner.elseBody ?? [], undefined, "", "", "if");
+          break;
+        case "as-tenant":
+          nestedWith(inner.body, undefined, "", "", "as-tenant");
           break;
         case "variant-match":
           checkMatchArmOpCalls(inner, nestedWith);
@@ -2150,6 +2166,11 @@ function validateWorkflowStatements(
         // checked the way an `if let` branch's are.
         checkNestedBodyOpCalls(st.thenBody, "", "if");
         checkNestedBodyOpCalls(st.elseBody ?? [], "", "if");
+        break;
+      case "as-tenant":
+        // The block binds nothing: its body's op-calls are checked the way an
+        // `if` branch's are.
+        checkNestedBodyOpCalls(st.body, "", "as-tenant");
         break;
       case "variant-match":
         // Each arm's binding is bound for its own body only; the arm bodies'

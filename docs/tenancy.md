@@ -850,6 +850,46 @@ column (`loom.policy-own-no-creator`); read scopes that reach each other
 through `exists` are refused (`loom.policy-row-cycle`); and a policy function
 that calls itself is `loom.policy-fn-cycle`.
 
+## Tenant-less bodies
+
+An event is a **tenant event**: it carries the tenant of the row it is raised
+on, else the raiser's. `event X crossTenant { … }` declares one that carries no
+tenant, raised only by its timer, an operation of a `crossTenant` aggregate, or
+a reaction to another `crossTenant` event (`loom.cross-tenant-event-raised`);
+no ui listens to one (`loom.cross-tenant-event-ui`).
+
+A reaction to a timer tick or a `crossTenant` event is **tenant-less**: it runs
+as the system principal with no tenant. It reads every tenant's rows under
+`ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
+raises a tenant event, sends — only inside a tenant scope block
+(`loom.tenantless-tenant-work`):
+
+```ddd
+event PlanRepriced crossTenant { plan: Plan id }
+workflow remind {
+  plan: Plan id
+  create(e: PlanRepriced) by e.plan {
+    let owing = Invoices.all(Owing) ignoring tenantOwned
+    for o in owing {
+      as tenant o { let reminder = Reminder.create(invoice: o.id, note: "repriced") }
+    }
+  }
+}
+```
+
+Inside `as tenant o { … }` the body runs as the system principal of `o`'s
+tenant — a registry row is its own tenant, a tenant-owned row carries its
+`tenantId` (`loom.tenant-scope-row` otherwise) — and what it creates or changes
+is saved at the block's end, in that tenant. A body that has a tenant takes no
+scope block (`loom.tenant-scope-outside-tenantless`). On node:
+
+```ts
+await runAsEventOrigin({ tenant: String(o.tenantId), causedBy: currentEventOrigin()?.causedBy ?? null }, async () => {
+  const reminder = Reminder.create(…);
+  await reminders.save(reminder);
+});
+```
+
 ## `organizationContext` — the operating scope and its switch gate
 
 `currentUser` is the **principal**: who is calling, their permissions, and —

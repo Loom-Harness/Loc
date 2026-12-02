@@ -146,6 +146,14 @@ function collectStmtEffects(st: WorkflowStmtIR, scope: readonly EffectScopeIR[],
       if (st.compensation.kind === "undo")
         for (const s of st.compensation.body) collectStmtEffects(s, scope, cx);
       return;
+    // An `as tenant` block runs its body exactly once, unconditionally, so its
+    // effects and its end-of-block saves share the enclosing scope (the row
+    // expression's effects were collected with the statement's own
+    // expressions above).
+    case "as-tenant":
+      for (const s of st.body) collectStmtEffects(s, scope, cx);
+      pushSaves(st.savesInScope, scope, cx);
+      return;
     case "history-let":
       out.push({ kind: "load", op: "history", repoName: st.repoName, aggName: st.aggName, scope });
       return;
