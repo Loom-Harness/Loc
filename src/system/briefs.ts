@@ -245,9 +245,14 @@ function whoMayCall(sys: SystemIR, e: Entry, r: EntryRules): string[] {
 function gateLine(g: RuleGate): string {
   const pred = code(g.source ?? "(derived gate)");
   const f = refusal("forbidden");
-  return g.step === "requires"
-    ? `requires ${pred}, checked before the row is loaded: a caller who fails it is refused ${f.status} (\`${f.code}\`) whether or not the id exists.`
-    : `requires ${pred}, checked on the loaded row: a caller who fails it is refused ${f.status} (\`${f.code}\`).`;
+  switch (g.step) {
+    case "requires":
+      return `requires ${pred}, checked before the row is loaded: a caller who fails it is refused ${f.status} (\`${f.code}\`) whether or not the id exists.`;
+    case "row-requires":
+      return `requires ${pred}, checked on the loaded row: a caller who fails it is refused ${f.status} (\`${f.code}\`).`;
+    case "domain":
+      return `requires ${pred}, checked as the body runs: a caller who fails it is refused ${f.status} (\`${f.code}\`).`;
+  }
 }
 
 function ladder(e: Entry, r: EntryRules): string[] {
@@ -290,9 +295,13 @@ function ladder(e: Entry, r: EntryRules): string[] {
           `The operation's \`when\` state gate holds — ${refusal("state-gate").status} \`${refusal("state-gate").code}\`.`,
         );
         break;
-      case "domain":
-        add("The body runs (see below).");
+      case "domain": {
+        const g = rung.gate ? gates.get(rung.gate) : undefined;
+        add(
+          `requires ${code(g?.source ?? "(derived gate)")}, as the body runs — ${refusal("forbidden").status}.`,
+        );
         break;
+      }
     }
   }
   if (r.saves.length > 0) {

@@ -11,7 +11,8 @@
 //     tenancy        the entry's tenant frame (`tenantOwned`, `crossTenant`,
 //                    `registry`, `callerTenant`, …), present under `tenancy by`
 //     selfScope      on the registry: how the claim binds to the row id
-//     requires       each gate as written, `beforeLoad` or `afterLoad`; 403
+//     requires       each gate as written, `beforeLoad`, `afterLoad` or
+//                    `inBody`; 403
 //     allowedWhen    on a `can_<op>` probe, the gates that fold into its
 //                    `{ allowed }` answer
 //     invariants     each rule a save of a written aggregate checks, with the
@@ -49,6 +50,10 @@ export function operationRules(
   return out;
 }
 
+/** Where a gate runs: before the row is loaded, on the loaded row, or as
+ *  the handler or workflow body runs. */
+const RUNG = { requires: "beforeLoad", "row-requires": "afterLoad", domain: "inBody" } as const;
+
 /** One entry's rules as the `x-rules` object; empty sections are left out. */
 function renderRules(entry: Entry, rules: EntryRules, tenancy: boolean): Json {
   const out: Json = {};
@@ -58,7 +63,7 @@ function renderRules(entry: Entry, rules: EntryRules, tenancy: boolean): Json {
   if (refusing.length > 0) {
     out.requires = refusing.map((g) => ({
       rule: g.source ?? "(derived)",
-      rung: g.step === "requires" ? "beforeLoad" : "afterLoad",
+      rung: RUNG[g.step],
     }));
   }
   const folding = rules.gates.filter((g) => g.folds);
