@@ -117,11 +117,24 @@ export function createApp(
       return c.json({ status: "not_ready", error: message }, 503);
     }
   });
+  const scrapeToken = process.env.SCRAPE_TOKEN ?? "";
+  const scrapeGate = async (c: Context, next: () => Promise<void>) => {
+    const given = Buffer.from(c.req.header("authorization") ?? "");
+    const expected = Buffer.from(`Bearer ${scrapeToken}`);
+    if (scrapeToken === "" || given.length !== expected.length || !timingSafeEqual(given, expected)) {
+      return frameworkProblem(c, 401, `no valid credentials for ${c.req.method} ${c.req.path}`, {
+        "www-authenticate": 'Bearer realm="scrape"',
+      });
+    }
+    await next();
+  };
+  app.use("/metrics", scrapeGate);
+  app.use("/openapi.json", scrapeGate);
   // Prometheus scrape target — the text exposition of the registry in
   // obs/metrics.ts (default process/runtime metrics + the HTTP
   // counter/histogram recorded by the request-id middleware).  Sits
-  // beside the probes with the same access exposure; a Prometheus
-  // server or the OTel collector scrapes it on the deployable's port.
+  // behind the scrape token; a Prometheus server or the OTel collector
+  // scrapes it on the deployable's port.
   app.get("/metrics", async (c) => {
     const body = await registry.metrics();
     return c.text(body, 200, { "Content-Type": registry.contentType });
