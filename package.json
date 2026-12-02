@@ -32,6 +32,7 @@
     "test:e2e": "LOOM_E2E=1 vitest run test/e2e/e2e.test.ts",
     "test:tsc": "LOOM_TS_BUILD=1 vitest run test/e2e/generated-build.test.ts",
     "test:hono-openapi": "LOOM_HONO_OPENAPI=1 vitest run test/e2e/hono-openapi-document.test.ts",
+    "test:conformance-gate": "LOOM_CONFORMANCE_GATE=1 vitest run test/conformance/exit-proof.test.ts",
     "test:mock-runtime": "LOOM_MOCK_RUNTIME=1 vitest run test/platform/mock-runtime.test.ts",
     "test:tsc-corpus": "LOOM_TS_BUILD=1 vitest run test/e2e/corpus-tsc-build.test.ts",
     "test:java-corpus": "LOOM_JAVA_BUILD=1 vitest run test/e2e/corpus-java-build.test.ts",

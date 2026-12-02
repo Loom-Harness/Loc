@@ -1819,7 +1819,7 @@ describe("Loom IR validation (post-lowering)", async () => {
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /'extern' bodies may only contain 'precondition' statements \(found 'assign'\)/.test(
+          /'extern' bodies may only contain 'requires' and 'precondition' statements \(found 'assign'\)/.test(
             d.message,
           ),
       ),

@@ -67,6 +67,9 @@ export interface ApiRoute {
   controller: string;
   /** Action atom, e.g. ":place_order". */
   action: string;
+  /** A body-carrying method whose action reads no request body: the endpoint's
+   *  body parser lets any request through to it, whatever its content type. */
+  bodyless?: true;
   /**
    * Splice this route at the FRONT of `scope "/api"`, ahead of the
    * auto-derived aggregate routes, instead of appending it.

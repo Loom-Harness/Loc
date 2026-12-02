@@ -170,11 +170,13 @@ system SalesSystem {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
+  api SalesApi from Sales
   deployable api {
     platform: node
     contexts: [Sales]
     dataSources: [salesState]
     port: 3000
+    serves: SalesApi
   }
 
   // React frontend — runs in an iframe, calls back into the

@@ -469,7 +469,13 @@ export function emitVanillaShellFiles(
     );
   }
   out.set(`lib/${appName}_web/security_headers.ex`, renderVanillaSecurityHeaders(appModule));
-  out.set(`lib/${appName}_web/body_parser.ex`, renderVanillaBodyParser(appModule));
+  out.set(
+    `lib/${appName}_web/body_parser.ex`,
+    renderVanillaBodyParser(
+      appModule,
+      apiRoutes.filter((r) => r.bodyless && !r.path.startsWith("!root:")),
+    ),
+  );
   out.set(
     `lib/${appName}_web/fault_handler.ex`,
     renderVanillaFaultHandler(appModule, savePreconditionDocs.length > 0),
@@ -1162,7 +1168,24 @@ end
 `;
 }
 
-function renderVanillaBodyParser(appModule: string): string {
+/** The request paths of the routes that read no body, as the `path_info`
+ *  patterns the body parser matches: a route parameter is a wildcard. */
+function bodylessPathPatterns(routes: readonly ApiRoute[]): string[] {
+  return [
+    ...new Set(
+      routes.map((r) => {
+        const segments = r.path
+          .split("/")
+          .filter((s) => s !== "")
+          .map((s) => (s.startsWith(":") ? ":_" : JSON.stringify(s)));
+        return `{${JSON.stringify(r.method.toUpperCase())}, [${['"api"', ...segments].join(", ")}]}`;
+      }),
+    ),
+  ];
+}
+
+function renderVanillaBodyParser(appModule: string, bodyless: readonly ApiRoute[]): string {
+  const patterns = bodylessPathPatterns(bodyless);
   // `Plug.Parsers` runs in the ENDPOINT, before the router, so a body it cannot
   // read never reaches a generated controller.  It propagates to
   // `Phoenix.Endpoint.RenderErrors`, which owns TWO things we then cannot
@@ -1200,17 +1223,34 @@ defmodule ${appModule}Web.BodyParser do
   #     unparsed, where a parameterless command never looks at it.  An empty
   #     body does not excuse a foreign media type: the caller declared it.
   #
+  # A route whose action reads no body (a parameterless operation) answers any
+  # request, whatever its content type or body: it skips the contract above.
+  #
   # Multipart is the file-upload transport and passes through untouched.
   @body_methods ["POST", "PUT", "PATCH"]
+  @bodyless [${patterns.join(", ")}]
   @json_media_type ~r/^application\\/([a-z\\-.]+\\+)?json(;\\s*[a-zA-Z0-9\\-]+=([^;]+))*$/i
 
   @impl true
   def call(%Plug.Conn{method: method, request_path: "/api/" <> _} = conn, opts)
       when method in @body_methods do
-    if acceptable_media_type?(conn), do: parse(conn, opts), else: unsupported_media_type(conn)
+    cond do
+      bodyless?(conn) -> Plug.Conn.fetch_query_params(conn)
+      acceptable_media_type?(conn) -> parse(conn, opts)
+      true -> unsupported_media_type(conn)
+    end
   end
 
   def call(conn, opts), do: parse(conn, opts)
+
+  defp bodyless?(%Plug.Conn{method: method, path_info: path_info}) do
+    Enum.any?(@bodyless, fn {m, pattern} -> m == method and path_match?(pattern, path_info) end)
+  end
+
+  defp path_match?([], []), do: true
+  defp path_match?([:_ | pattern], [_ | path]), do: path_match?(pattern, path)
+  defp path_match?([segment | pattern], [segment | path]), do: path_match?(pattern, path)
+  defp path_match?(_, _), do: false
 
   defp acceptable_media_type?(conn) do
     case Plug.Conn.get_req_header(conn, "content-type") do

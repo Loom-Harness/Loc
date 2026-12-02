@@ -17,14 +17,7 @@
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { Model, TypeAtom, TypeRef } from "../generated/ast.js";
-import {
-  isCommandHandler,
-  isNamedType,
-  isPayloadDecl,
-  isQueryHandler,
-  isSlotType,
-  isTypeRef,
-} from "../generated/ast.js";
+import { isNamedType, isPayloadDecl, isSlotType, isTypeRef } from "../generated/ast.js";
 import { admittedPositionsText, positionRule, typeRefPosition } from "../type-positions.js";
 import { modelContents } from "./model-contents.js";
 
@@ -43,7 +36,7 @@ export function checkUnions(model: Model, accept: ValidationAcceptor): void {
 /** An inline `A or B` union is a transport shape: it stands only where the
  *  type-position table admits it (`type-positions.ts`) — an operation return,
  *  and, with at least one `error` variant, the result of a routed command entry
- *  point (a workflow `create`, a non-`extern` `commandHandler` / `queryHandler`),
+ *  point (a workflow `create`, a `commandHandler` / `queryHandler`),
  *  where the error answers its mapped status.  This keeps the `union` TypeIR
  *  out of the storage-side emitters (drizzle columns, migrations) that don't
  *  render it.  A payload field is refused with its own message: the tagged wire
@@ -52,11 +45,7 @@ export function checkUnions(model: Model, accept: ValidationAcceptor): void {
 function checkUnionPosition(t: TypeRef, accept: ValidationAcceptor): void {
   const rule = positionRule("inline-union", typeRefPosition(t));
   if (rule.verdict === "allowed" || rule.verdict === "unwritable") return;
-  if (rule.verdict === "with-error-variant") {
-    const container = t.$container;
-    const extern = (isCommandHandler(container) || isQueryHandler(container)) && container.extern;
-    if (!extern && [t, ...t.alternatives].some(isErrorAtom)) return;
-  }
+  if (rule.verdict === "with-error-variant" && [t, ...t.alternatives].some(isErrorAtom)) return;
   const slug = rule.verdict === "refused" ? rule.slug : undefined;
   if (slug === "payload-field") {
     accept("error", diagMessage("loom.union-position#payload-field"), {

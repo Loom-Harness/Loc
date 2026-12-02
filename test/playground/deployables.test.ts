@@ -51,6 +51,7 @@ describe("analyzeDeployables", () => {
       "        contexts: [Products]",
       "        dataSources: [productsState]",
       "        port: 3000",
+      "      serves: CatalogApi",
     ].join("\n");
     expect(ACME).toContain(catalogWeb);
     const source = ACME.replaceAll("platform: dotnet", "platform: node")
@@ -59,8 +60,8 @@ describe("analyzeDeployables", () => {
         [
           "        contexts: [Products, Orders]",
           "        dataSources: [productsState, ordersState]",
-          "        serves: CatalogApi, SalesApi",
           "        port: 3000",
+          "      serves: CatalogApi, SalesApi",
         ].join("\n"),
       )
       .replace("targets: api", "targets: catalogWeb");

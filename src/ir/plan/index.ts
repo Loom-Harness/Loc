@@ -49,6 +49,18 @@ export {
   eventRoute,
 } from "./channel-plan.js";
 export {
+  type CodeLayout,
+  type CodeRole,
+  codeLayout,
+  type Home,
+  type HostedContext,
+  isPublished,
+  type Placement,
+  type SharedRole,
+  type SharedUnit,
+  sharedPlace,
+} from "./code-layout.js";
+export {
   busEntries,
   type CommandBusContext,
   type HandlerBinding,
@@ -71,6 +83,7 @@ export {
   workflowsDedupe,
 } from "./consumer-inbox.js";
 export { hasDurableEvents } from "./context-events.js";
+export { type DerivedSurface, derivedSurfaceOf, mountedSurfaceView } from "./derived-surface.js";
 export {
   ENTRY_KINDS,
   type Entry,

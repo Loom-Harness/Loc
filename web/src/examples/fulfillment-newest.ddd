@@ -131,9 +131,11 @@ system FulfillmentSystem {
   resource ordersState { for: Orders, kind: state, use: primary }
   channelSource orderBus { for: OrderEvents, use: bus }
 
+  api FulfillmentApi from Fulfillment
   deployable api {
     platform: node, contexts: [Orders],
     dataSources: [ordersState], port: 3000
+    serves: FulfillmentApi
   }
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 }

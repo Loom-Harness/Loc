@@ -401,11 +401,13 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
+  api PartiesApi from Parties
   deployable api {
     platform: node
     contexts: [Parties]
     dataSources: [partiesState]
     port: 3000
+    serves: PartiesApi
   }
 }
 `;
@@ -517,7 +519,8 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)} contexts: [Parties] dataSources: [partiesState] port: ${port} }
+  api PartiesApi from Parties
+  deployable api { platform: ${platformSource(platform)} contexts: [Parties] dataSources: [partiesState] port: ${port} serves: PartiesApi }
 }`;
 
   it("emits a .NET polymorphic reader: abstract Party base + delegating PartyRepository", async () => {
@@ -594,7 +597,8 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
-  deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 }
+  api PartiesApi from Parties
+  deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
 
   it("does not gate a TPH hierarchy hosted by a Hono backend", async () => {
@@ -616,10 +620,10 @@ system Sys {
     // Phoenix ships TPH via Ash shared-table multi-resource + base_filter on
     // `kind` (aggregate-inheritance.md I2).  All three DB backends now support
     // TPH, so the gate has no triggering host left.
-    const ON_PHOENIX = TPH.replace(
-      "platform: node",
-      "platform: elixir design: coreComponents",
-    ).replace("port: 3000", "port: 5000");
+    const ON_PHOENIX = TPH.replace("platform: node", "platform: elixir").replace(
+      "port: 3000",
+      "port: 5000",
+    );
     const diags = validateLoomModel(enrichLoomModel(lowerModel(await parseValid(ON_PHOENIX))));
     expect(diags.filter((d) => d.severity === "error" && /TPH/.test(d.message))).toEqual([]);
   });
@@ -774,7 +778,8 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
-  deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 }
+  api PartiesApi from Parties
+  deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
     const files = await generateSystemFiles(SRC);
     const schema = files.get("api/db/schema.ts") ?? "";

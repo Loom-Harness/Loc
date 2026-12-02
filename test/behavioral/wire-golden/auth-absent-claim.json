@@ -281,13 +281,16 @@
       "seq": 23,
       "method": "POST",
       "path": "/api/quotes/{id}/approve",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Quote {id} not found",
         "instance": "/api/quotes/{id}/approve",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Quoting.Quote"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

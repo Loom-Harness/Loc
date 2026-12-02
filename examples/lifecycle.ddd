@@ -7,6 +7,7 @@
 // compile coverage in the node + dotnet build gates.
 // Every other example leaves lifecycle implicit, so they never exercise the
 // canonical-destroy emission.
+subdomain Lifecycle {
 context Lifecycle {
 
   aggregate Article with crudish {
@@ -37,10 +38,12 @@ context Lifecycle {
   repository Tags for Tag { }
   repository Counters for Counter { }
 }
+}
 
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Lifecycle {
   storage db { type: postgres }
   resource lifecycleState { for: Lifecycle, kind: state, use: db }
-  deployable lifecycle { platform: node, contexts: [Lifecycle], dataSources: [lifecycleState] }
+  api LifecycleApi from Lifecycle
+  deployable lifecycle { platform: node, contexts: [Lifecycle], dataSources: [lifecycleState], serves: LifecycleApi }
 }

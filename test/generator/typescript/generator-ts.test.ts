@@ -1230,11 +1230,13 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
           auth: required
+          serves: SalesApi
         }
       }
     `;
@@ -1248,10 +1250,12 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
+          serves: SalesApi
         }
       }
     `;
@@ -1357,11 +1361,13 @@ describe("typescript generator", () => {
     }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
           auth: required
+          serves: SalesApi
         }
       }
     `;
@@ -1417,7 +1423,8 @@ describe("typescript generator", () => {
               repository Orders for Order { }
             }
           }
-          deployable api { platform: node, contexts: [Orders], port: 3000, auth: required }
+          api SalesApi from Sales
+          deployable api { platform: node, contexts: [Orders], port: 3000, auth: required, serves: SalesApi }
         }
       `;
       const files = await emitForAuthSystem(src);
@@ -1452,11 +1459,13 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
           auth: required
+          serves: SalesApi
         }
       }
     `;
@@ -1515,11 +1524,13 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
           auth: required
+          serves: SalesApi
         }
       }
     `;
@@ -1570,11 +1581,13 @@ describe("typescript generator", () => {
             }
           }
         }
+        api SalesApi from Sales
         deployable api {
           platform: node
           contexts: [Orders]
           port: 3000
           auth: required
+          serves: SalesApi
         }
       }
     `;

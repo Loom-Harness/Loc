@@ -112,6 +112,12 @@ describe("x-rules on the exit fixture", () => {
 /** Operations whose 403 the entry surface does not see yet.  They ratchet: an
  *  entry that stops disagreeing fails until its line is removed. */
 const GATE_WAIVERS: Record<string, string> = {
+  // An explicit route's handler answers 403 from a gate it runs (a gated
+  // operation it calls, or a masked-field filter); the entry surface records
+  // no gate for an explicit route.
+  "audit-history-guarded: POST /api/employees/{employee}/promote-now": "#6905",
+  "can-scaffold: POST /api/tickets/{id}/reassign": "#6905",
+  "field-mask: GET /api/employees/by_national_id": "#6905",
   "inheritance-read-gates: GET /api/crews": "#6864",
   "inheritance-read-gates: GET /api/vehicles": "#6864",
   "inheritance-read-gates: GET /api/vehicles/{id}": "#6864",

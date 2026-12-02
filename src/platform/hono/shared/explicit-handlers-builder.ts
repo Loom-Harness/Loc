@@ -23,7 +23,13 @@ import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-polic
 import { hatchStub } from "../../../util/hatch.js";
 import { errorLadderLines } from "./error-ladder.js";
 import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
-import { hatchCtxName, renderHatchContract, renderHatchWrapper } from "./hatch-wrapper.js";
+import {
+  failureArms,
+  hatchCtxName,
+  hatchDeclaredErrors,
+  renderHatchContract,
+  renderHatchWrapper,
+} from "./hatch-wrapper.js";
 import { projectionWireName } from "./projection-builder.js";
 
 // ---------------------------------------------------------------------------
@@ -86,6 +92,7 @@ import {
 } from "../../../generator/_payload/union-wire.js";
 import { camelId, DOMAIN_NAMES, opHandler } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
+import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
 import {
@@ -127,6 +134,7 @@ import {
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
 import {
+  claimsDerivedCreate,
   type RoutedParamSource,
   routedErrorStatuses,
   routedParamBindings,
@@ -561,14 +569,11 @@ function emitRouteHandler(
     const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} })`;
     reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
   }
-  // A parameterless command that takes over a slot of the derived surface
-  // answers its media-type contract: an optional JSON body, and a foreign
-  // Content-Type refused with the declared 415.
-  const bodylessCommand =
-    !h.extern &&
-    bodySlots.length === 0 &&
-    route.method.toUpperCase() === "POST" &&
-    claimsDerivedSlot(route, [ctx]);
+  // A parameterless command that takes over the derived create slot answers
+  // that route's media-type contract: an optional JSON body, and a foreign
+  // Content-Type refused with the declared 415.  Any other parameterless command
+  // reads no body and accepts any request.
+  const bodylessCommand = !h.extern && bodySlots.length === 0 && claimsDerivedCreate(route, ctx);
   if (bodylessCommand) {
     reqParts.push(
       `body: { content: { "application/json": { schema: z.object({}) } }, required: false }`,
@@ -579,7 +584,7 @@ function emitRouteHandler(
   }
   // An expected-failure result (`T or E`): 200 declares the success arms and
   // each error arm's status its problem body, as on an operation route.
-  const er = h.extern ? undefined : entryResult(h);
+  const er = entryResult(h);
   const split =
     er && h.returnType?.kind === "union" ? opUnionResponses(h.returnType.variants, ctx) : null;
   const responsesAt = out.length;
@@ -606,32 +611,23 @@ function emitRouteHandler(
       `      ${success.status}: { description: "${success.status === 201 ? "Created" : "No content"}" },`,
     );
   }
-  const problems = routedProblemResponseLines(route, h, ctx);
-  const unsupported = wireStatus("unsupported-media-type");
-  if (bodylessCommand && !problems.some((l) => l.trim().startsWith(`${unsupported}:`))) {
-    const at = problems.findIndex((l) => Number(l.trim().split(":")[0]) > unsupported);
-    problems.splice(
-      at < 0 ? problems.length : at,
-      0,
-      `      ${unsupported}: { description: ${JSON.stringify(reasonPhrase(unsupported))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
-    );
-  }
-  out.push(...problems);
+  out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
   if (split) {
     // A status an error arm answers is declared once, with the arm's problem body.
     const armStatuses = new Set(split.errorStatuses.map((st) => `${st.status}:`));
     const seen = new Set<string>();
     const resp = out.splice(responsesAt);
-    out.push(
-      ...resp.filter((l) => {
-        const key = l.trim().split(" ")[0]!;
-        if (!armStatuses.has(key)) return true;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      }),
-    );
+    const declared = resp.slice(1, -1).filter((l) => {
+      const key = l.trim().split(" ")[0]!;
+      if (!armStatuses.has(key)) return true;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    // Ascending by status, as every other route declares them.
+    declared.sort((a, b) => Number(a.trim().split(":")[0]) - Number(b.trim().split(":")[0]));
+    out.push(resp[0]!, ...declared, resp[resp.length - 1]!);
   }
   out.push(`  }),`);
   out.push(`  async (httpCtx) => {`);
@@ -689,23 +685,36 @@ function emitRouteHandler(
   // record is that record's `dispatch<Record>` entry, and the route calls it.
   if (h.extern) {
     const hatch = handlerHatch(h, ctx, hatchHost)!;
+    const only = materialised.length === 1 ? materialised[0] : undefined;
+    const record = only?.kind === "record" ? h.params[0]!.type : undefined;
+    const dispatched =
+      hatch.record !== undefined && only?.kind === "record" && record?.kind === "entity";
+    const declaredErrors = hatchDeclaredErrors(hatch);
     const wrapper = renderHatchWrapper(hatch, ctx, {
       implFn: externImplRef(h.name),
       paramExprs,
       hasReturn,
       usingMikro,
       success: { status: success.status, idObject: success.body === "id-object" },
+      errorAnswer: dispatched ? "dispatch" : "route",
+      successAnswer: (v) => entrySuccessAnswer(h, ctx, v),
     });
-    const only = materialised.length === 1 ? materialised[0] : undefined;
-    const record = only?.kind === "record" ? h.params[0]!.type : undefined;
-    if (hatch.record && only?.kind === "record" && record?.kind === "entity") {
+    if (dispatched && only?.kind === "record" && record?.kind === "entity") {
       dispatchSink.push(dispatchFunction(ctx.name, record.name, only, wrapper, usingMikro));
       const usesUser = wrapper.some((l) => /\bcurrentUser\b/.test(l));
       const userArg = usesUser
         ? `, (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser")`
         : "";
       const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg})`;
-      if (hasReturn) {
+      if (declaredErrors.length > 0) {
+        // The entry rolled a declared error back and returned it; the route
+        // answers it, as it answers a success.
+        out.push(
+          `    const __result = (await ${call}) as { type: string } & Record<string, unknown>;`,
+        );
+        out.push(...entryErrorAnswer(failureArms(declaredErrors), ctx, "    ", "__result"));
+        out.push(...entrySuccessAnswer(h, ctx, "__result"));
+      } else if (hasReturn) {
         out.push(`    const __result = await ${call};`);
         out.push(
           success.body === "id-object"
@@ -1184,7 +1193,11 @@ function entryHandlerBody(
 /** The 200 answer of an expected-failure handler, from `handlerResult`: a
  *  success arm holding a `money` or `datetime` position is re-encoded to its
  *  wire spelling first, as an operation route's union answer does. */
-function entrySuccessAnswer(h: Handler, ctx: EnrichedBoundedContextIR): string[] {
+function entrySuccessAnswer(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  v = "handlerResult",
+): string[] {
   const t = h.returnType;
   if (t?.kind !== "union") return [];
   const successName = opUnionResponses(t.variants, ctx).successName;
@@ -1192,15 +1205,13 @@ function entrySuccessAnswer(h: Handler, ctx: EnrichedBoundedContextIR): string[]
   for (const arm of unionMoneyArms(t.variants, ctx)) {
     const keys = arm.keys.filter(tsNeedsEncode);
     if (keys.length === 0) continue;
-    out.push(`    if (handlerResult.type === ${JSON.stringify(arm.tag)}) {`);
+    out.push(`    if (${v}.type === ${JSON.stringify(arm.tag)}) {`);
     out.push(
-      `      return httpCtx.json({ ...handlerResult, ${keys.map((k) => tsMoneyEntry(k, "handlerResult")).join(", ")} } as unknown as z.infer<typeof ${successName}>, 200);`,
+      `      return httpCtx.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, v)).join(", ")} } as unknown as z.infer<typeof ${successName}>, 200);`,
     );
     out.push(`    }`);
   }
-  out.push(
-    `    return httpCtx.json(handlerResult as unknown as z.infer<typeof ${successName}>, 200);`,
-  );
+  out.push(`    return httpCtx.json(${v} as unknown as z.infer<typeof ${successName}>, 200);`);
   return out;
 }
 
@@ -1293,7 +1304,7 @@ export function buildExplicitRoutesFile(
     }
     // An expected-failure result's OpenAPI split: the 200 success arms and each
     // error arm's problem body, declared once per file.
-    if (!h.extern && h.returnType?.kind === "union" && entryResult(h)) {
+    if (h.returnType?.kind === "union" && entryResult(h)) {
       const split = opUnionResponses(h.returnType.variants, ctx);
       const fieldZod = (f: UnionMemberField): string =>
         f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
@@ -1782,7 +1793,9 @@ function renderExternHandlerImpl(
   const fn = externImplFn(h.name);
   const hatch = handlerHatch(h, ctx, hatchHost)!;
   const contract = renderHatchContract(h, hatch, ctx);
-  const ret = h.returnType ? renderTsType(h.returnType) : "void";
+  // A `T or E` result is the tagged union an operation returns: each variant's
+  // fields inline beside its `type`.
+  const ret = h.returnType ? renderOperationReturnType(h.returnType, ctx) : "void";
   const sig = `export async function ${fn}(request: ${contract.requestType}, ctx: ${hatchCtxName(h)}): Promise<${ret}>`;
   const kind = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR)
     ? "queryHandler"

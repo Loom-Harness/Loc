@@ -44,6 +44,7 @@ per-PR and queue paths. `docs/ci-gating.md` has the tiers in full.
 | **Per-backend build** | Generated backend **compiles** clean. TS (`tsc --noEmit` + tsup), .NET (`build /warnaserror`, and the emitted xUnit project built and run), Java (`gradle bootJar` with javac at `-Xlint:all -Werror`), Python (`uv` + ruff + mypy + pytest), Elixir (plain Ecto/Phoenix `mix compile --warnings-as-errors`). | `npm run test:tsc` / `:dotnet` / `:java` / `:python` / `:phoenix` | `hono-build` / `dotnet-build` / `java-build` / `python-build` / `elixir-vanilla-build` | ✅ |
 | **Node OpenAPI document** | The document a generated `platform: node` backend serves, read in-process (`createApp({})`, no database, no env): valid OpenAPI 3.1, and the app is constructible without a registered verifier. | `npm run test:hono-openapi` | — (local, on demand) | ❌ |
 | **Mock backend runtime** | The `platform: mock` app **runs**: installed and booted in-process through `createApp`, it publishes the node backend's OpenAPI document byte for byte, starts with the same rows every start, pages with real totals, stores a create, answers a stale `If-Match` with 409, a deleted row with 404 and an invalid create with the 422 problem body. | `npm run test:mock-runtime` | — (local, on demand) | ❌ |
+| **Conformance gate (exit check)** | The conformance gate passes the generated node backend of the exit model (`tenancy-gated` plus a masked field, a gated delete and an OIDC block) on every binding tier, and fails each planted leak — a dropped tenant filter, a missing `requires`, a skipped invariant, a missing gate on delete, a dropped mask — naming the rule it breaks. Needs a Postgres at `LOOM_CONFORMANCE_DATABASE_URL`. | `npm run test:conformance-gate` | — (local, on demand) | ❌ |
 | **Generated frontend build** | Generated frontend typechecks + `vite build`s, per `{example × pack}`. React (`tsc`), Svelte (`svelte-check` + build), Vue (`vue-tsc` + build). | `npm run test:tsc-react` / `:svelte-build` / `:vue-build` | `generated-react-build` / `generated-svelte-build` / `generated-vue-build` | ✅ |
 | **Generated frontend runtime** | The built React/Vue/Svelte/Angular bundle actually **runs** — `vite build` (`ng build` for Angular) + preview + the emitted Playwright smoke spec (every param-less route loads). Pure client-side, no backend. | `npm run test:react-e2e` / `:vue-e2e` / `:svelte-e2e` / `:angular-e2e` | `generated-{react,vue,svelte,angular}-e2e` | ✅ path-scoped (each fires on its own framework's emitters, the shared frontend/walker/pack seams and its example + stack — see the file's `pull_request.paths`; it carries a `!src/generator/{java,dotnet,python,elixir}/**` negation tail so a backend-only PR doesn't wake it) |
 | **Observability e2e** | The generated backend emits the catalog envelope on stdout (per backend); on node and python, a route served by an explicit handler (`test/e2e/fixtures/obs-handlers/shop.ddd`) also logs and counts its create and operation, and a not-found fault, like a derived route. | `npm run test:obs` (+ `:obs-dotnet/-phoenix/-java/-python`) | `*-obs-e2e.yml` | ✅ path-scoped (`src/ir/**` + that backend's emitters + `src/generator/_obs/**` + its own test file; plus a nightly run on `main`) |
@@ -371,6 +372,29 @@ node scripts/capture-frontend-snapshot.mjs --diff /tmp/fe-before.json /tmp/fe-af
 Each `.ddd` is built on its own, so a file that generates only together with
 its imports records `validation-error` on both sides, and Vue, Svelte and
 Angular examples run under the pack they declare.
+
+### Proving a layout change is a move — `scripts/layout-move-diff.mjs`
+
+A change to where generated code lives cannot be byte-identical: paths,
+namespaces, packages, module names and imports all move. The move diff
+generates every corpus fixture on each backend (`dapper` and `mikroorm` as
+their own columns) from two built checkouts and explains each difference as
+**moved** (the same file, modulo paths, namespaces and imports, at a new path),
+**regrouped** (the same top-level declarations cut into different files, e.g. a
+barrel split per context) or **path-bearing** (a build or config file such as a
+Dockerfile, `.csproj` or `mix.exs`, whose line diff it prints for review).
+Anything else is reported as `CHANGED` and fails the run:
+
+```bash
+git worktree add ../loc-base origin/main && (cd ../loc-base && ln -s ../Loc/node_modules . && npx tsc -b)
+npx tsc -b
+node scripts/layout-move-diff.mjs --before ../loc-base --backend dotnet,dapper [--show]
+```
+
+Qualified names are reduced by what either tree declares (C# namespaces, Java
+packages, Python modules, Elixir modules), so a swap between two declarations
+of one simple name is invisible to it; the backend's compile leg catches that.
+`--ddd <file>` adds a model generated as written.
 
 ### A written claim names what holds it
 

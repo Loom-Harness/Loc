@@ -6,9 +6,10 @@
 // prefix, so the validator enforces the pairing (mirror of the `extern`
 // component gate in `ui.ts`, `loom.extern-component-has-body`):
 //
-//   loom.extern-handler-has-body — an `extern` handler is bodyless by
-//       definition (its impl is a scaffold-once user file the generated
-//       dispatch calls), so a `{ body }` is a contradiction — write `;`.
+//   loom.extern-handler-has-body — an `extern` handler's implementation is a
+//       scaffold-once user file the generated wrapper calls, so its body holds
+//       only the `requires` gates the wrapper checks first; any other
+//       statement is refused.
 //   loom.handler-missing-body — a non-extern handler runs a DSL body, so a
 //       bodyless `;` has nothing to emit — write `{ … }`, or mark it `extern`.
 //   loom.handler-starts-workflow — a handler body, or a workflow's `create` /
@@ -36,6 +37,7 @@ import {
   isPostfixChain,
   isProperty,
   isQueryHandler,
+  isRequiresStmt,
   isVariantArm,
   isVariantStmtArm,
   isWorkflow,
@@ -67,12 +69,14 @@ export function checkHandlerBodies(model: Model, accept: ValidationAcceptor): vo
     if (!isCommandHandler(node) && !isQueryHandler(node)) continue;
     const kind = isCommandHandler(node) ? "commandHandler" : "queryHandler";
     const braced = hasBracedBody(node);
-    if (node.extern && braced) {
-      accept("error", diagMessage("loom.extern-handler-has-body", { kind, name: node.name }), {
-        node,
-        property: "name",
-        code: "loom.extern-handler-has-body",
-      });
+    if (node.extern) {
+      for (const stmt of node.body) {
+        if (isRequiresStmt(stmt)) continue;
+        accept("error", diagMessage("loom.extern-handler-has-body", { kind, name: node.name }), {
+          node: stmt,
+          code: "loom.extern-handler-has-body",
+        });
+      }
     } else if (!node.extern && !braced) {
       accept("error", diagMessage("loom.handler-missing-body", { kind, name: node.name }), {
         node,

@@ -69,11 +69,13 @@ system FileUpload {
   resource docsState { for: Documents, kind: state, use: primary }
   resource docsFiles { for: Documents, kind: objectStore, use: uploads }
 
+  api DocsApi from Docs
   deployable api {
     platform: node
     contexts: [Documents]
     dataSources: [docsState, docsFiles]
     port: 3000
+    serves: DocsApi
   }
 
   deployable webApp {

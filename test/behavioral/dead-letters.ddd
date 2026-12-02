@@ -1,0 +1,76 @@
+// The built-in `DeadLetter` aggregate's runtime checks (dead-letters.mjs): a
+// durable event whose listener fails while its gate is shut parks after the
+// retry policy, shows as a dead letter of its tenant only, behind the read
+// gate, and a caller the write gate admits retries it (delivered once the gate
+// is open) or discards it.  The event's masked `note` reaches only a caller
+// its predicate admits.
+system DeadLetterSys {
+  user { id: string  tenantId: string  permissions: string[] }
+  tenancy by user.tenantId of Organization
+  subdomain Ops {
+    permissions { shop, opsRead, opsRetry }
+    context Orders {
+      aggregate Gate with tenantOwned, crudish {
+        open: bool
+        passed: int immutable
+        operation pass() {
+          precondition open
+          passed := passed + 1
+        }
+      }
+      repository Gates for Gate { }
+      aggregate Order with tenantOwned, crudish {
+        gate: Gate id
+        operation place() {
+          emit OrderPlaced { order: id, gate: gate, note: "confidential" }
+        }
+      }
+      repository Orders for Order { }
+      event OrderPlaced {
+        order: Order id
+        gate: Gate id
+        note: string mask unless currentUser.permissions.contains(permissions.opsRetry)
+      }
+      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
+      workflow Fulfil {
+        orderId: Order id
+        create(e: OrderPlaced) by e.order {
+          let g = Gates.get(e.gate)
+          g.pass()
+        }
+      }
+      policy {
+        read Gate requires currentUser.permissions.contains(permissions.shop)
+        read Order requires currentUser.permissions.contains(permissions.shop)
+        write Order requires currentUser.permissions.contains(permissions.shop)
+        read DeadLetter requires currentUser.permissions.contains(permissions.opsRead)
+        write DeadLetter requires currentUser.permissions.contains(permissions.opsRetry)
+      }
+      queryHandler StuckDeliveries(): DeadLetter paged {
+        let r = DeadLetters.all()
+        return r
+      }
+    }
+    context Accounts {
+      aggregate Organization with crudish { name: string }
+      policy {
+        read Organization requires currentUser.permissions.contains(permissions.shop)
+        write Organization requires currentUser.permissions.contains(permissions.shop)
+      }
+    }
+  }
+  api OpsApi from Ops {
+    route GET "/ops/stuck" -> Orders.StuckDeliveries
+  }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource accountsState { for: Accounts, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Orders, Accounts]
+    dataSources: [ordersState, accountsState]
+    serves: OpsApi
+    port: 4000
+    auth: required
+  }
+}

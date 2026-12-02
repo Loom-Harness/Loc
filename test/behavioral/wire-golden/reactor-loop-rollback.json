@@ -520,13 +520,16 @@
       "seq": 45,
       "method": "POST",
       "path": "/api/bins/{id}/clear",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Bin {id} not found",
         "instance": "/api/bins/{id}/clear",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Stock.Bin"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

@@ -349,6 +349,8 @@ system Acme {
     }
   }
   api OrdersApi with scaffoldGetApi(of: ByCode) from Core
+  // The caller serves its own api: a deployable mounts only what it serves.
+  api ShippingApi from Core
   storage primary { type: postgres }
   // Two services, two databases: each deployable binds a storage of its own.
   storage shipping { type: postgres }
@@ -359,7 +361,7 @@ system Acme {
     platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 3000 auth: required
   }
   deployable shippingSvc {
-    platform: ${platformSource(CALLER)} contexts: [Shipping] dataSources: [shippingState, orders] port: 3001 auth: required
+    platform: ${platformSource(CALLER)} contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 3001 auth: required
   }
 }
 `;

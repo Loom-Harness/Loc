@@ -285,6 +285,9 @@ export function buildOutline(model: Model): Outline {
       });
     } else if (isBoundedContext(member)) {
       contexts.push(outlineContext(member));
+    } else if (isSubdomain(member)) {
+      // A root subdomain holds the contexts an api is derived over.
+      contexts.push(...member.contexts.map(outlineContext));
     }
   }
 

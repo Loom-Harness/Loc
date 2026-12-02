@@ -13,9 +13,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // has to run its own `ELIXIR_CASES` fixture set
 // (`https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/schemathesis-findings-2026-08.md`, F15).
 //
-// The document's CONTENT is derived from the hosted contexts, never from the
-// `api` declaration, so the fallback must change the NAME and nothing else.
-// The last case here pins exactly that, by differencing the two emissions.
+// The document describes the routes the deployable mounts.  A deployable that
+// serves no api mounts none of its hosted contexts' derived surface, so its
+// document has no paths; one that serves an api over them publishes each.
 // ---------------------------------------------------------------------------
 
 /** The F15 fixture, with and without the `api` declaration + `serves:` clause. */
@@ -80,10 +80,18 @@ describe("vanilla OpenAPI spec — a deployable without `serves:` (F15)", () => 
     expect(openapiIdx).toBeLessThan(apiScopeIdx);
   });
 
-  it("publishes every route the router actually mounts under /api", async () => {
+  it("publishes no path for a deployable that serves no api, and mounts none", async () => {
     const files = await generateSystemFiles(f15Source({ serves: false }));
     const router = file(files, "/router.ex");
-    const spec = files.get("api/lib/api_web/api/api_spec.ex")!;
+    const apiScope = router.slice(router.indexOf('scope "/api"'), router.lastIndexOf('scope "/"'));
+    expect(apiScope).not.toMatch(/^\s+(get|post|put|patch|delete) "/m);
+    expect([...elixirDocumentedOperations(files).keys()]).toEqual([]);
+  });
+
+  it("publishes every route the router actually mounts under /api", async () => {
+    const files = await generateSystemFiles(f15Source({ serves: true }));
+    const router = file(files, "/router.ex");
+    const spec = files.get("api/lib/api_web/api/orders_api_spec.ex")!;
     // The paths come from the router itself, so each key path-embeds the
     // `/api` scope like node/dotnet/java/python — no `servers` base a client
     // given an explicit `--url` would replace (M-T6.70).
@@ -110,29 +118,10 @@ describe("vanilla OpenAPI spec — a deployable without `serves:` (F15)", () => 
     ]);
   });
 
-  it("changes NOTHING but the spec module's name when `serves:` IS declared", async () => {
+  it("names the spec module after the api when `serves:` IS declared", async () => {
     const served = await generateSystemFiles(f15Source({ serves: true }));
-    const unserved = await generateSystemFiles(f15Source({ serves: false }));
-
-    // `serves:` still names the spec — the pre-F15 behaviour, unchanged.
-    expect(served.has("api/lib/api_web/api/orders_api_spec.ex")).toBe(true);
     expect(served.get("api/lib/api_web/api/orders_api_spec.ex")!).toContain(
       "defmodule ApiWeb.Api.OrdersApiSpec do",
     );
-
-    // Difference the two emissions over the elixir project.  Only the spec
-    // module's PATH and its module alias may differ — every other emitted byte,
-    // the OpenapiController and the router included, must be identical.
-    const rename = (s: string) => s.replaceAll("OrdersApiSpec", "ApiSpec");
-    const norm = (m: Map<string, string>) =>
-      new Map(
-        [...m]
-          .filter(([k]) => k.startsWith("api/"))
-          .map(([k, v]) => [k.replace("/api/orders_api_spec.ex", "/api/api_spec.ex"), rename(v)]),
-      );
-    const withServes = norm(served);
-    const withoutServes = norm(unserved);
-    expect([...withoutServes.keys()].sort()).toEqual([...withServes.keys()].sort());
-    for (const [k, v] of withServes) expect(withoutServes.get(k), `${k} differs`).toBe(v);
   });
 });

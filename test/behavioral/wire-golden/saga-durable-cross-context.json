@@ -202,13 +202,16 @@
       "seq": 17,
       "method": "POST",
       "path": "/api/products/{id}/record",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Product {id} not found",
         "instance": "/api/products/{id}/record",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Catalog.Product"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

@@ -48,7 +48,7 @@ export function productRoutes(repo: ProductRepository): OpenAPIHono {
     createRoute({
       method: "post",
       path: "/",
-      tags: ["products"],
+      tags: ["CatalogApi"],
       operationId: "createProduct",
       request: {
         body: { content: { "application/json": { schema: CreateProductRequest } } },
@@ -78,7 +78,7 @@ export function productRoutes(repo: ProductRepository): OpenAPIHono {
     createRoute({
       method: "get",
       path: "/{id}",
-      tags: ["products"],
+      tags: ["CatalogApi"],
       operationId: "getProductById",
       request: { params: z.object({ id: UuidString }) },
       responses: {
@@ -100,7 +100,7 @@ export function productRoutes(repo: ProductRepository): OpenAPIHono {
     createRoute({
       method: "delete",
       path: "/{id}",
-      tags: ["products"],
+      tags: ["CatalogApi"],
       operationId: "destroyProduct",
       request: { params: z.object({ id: UuidString }) },
       responses: {
@@ -132,7 +132,7 @@ export function productRoutes(repo: ProductRepository): OpenAPIHono {
     createRoute({
       method: "post",
       path: "/{id}/update",
-      tags: ["products"],
+      tags: ["CatalogApi"],
       operationId: "updateProduct",
       request: {
         params: z.object({ id: UuidString }),
@@ -166,7 +166,7 @@ export function productRoutes(repo: ProductRepository): OpenAPIHono {
     createRoute({
       method: "get",
       path: "/",
-      tags: ["products"],
+      tags: ["CatalogApi"],
       operationId: "allProduct",
       request: { query: AllQuery },
       responses: {

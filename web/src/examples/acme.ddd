@@ -119,6 +119,7 @@ system Acme {
         contexts: [Products]
         dataSources: [productsState]
         port: 3000
+      serves: CatalogApi
     }
 
     // Same Catalog surface on .NET — exists so the OpenAPI cross-check
@@ -129,6 +130,7 @@ system Acme {
         contexts: [Products]
         dataSources: [productsState]
         port: 8081
+      serves: CatalogApi
     }
 
     ui WebApp with scaffold(subdomains: [Catalog, Sales]) {

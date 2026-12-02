@@ -28,13 +28,15 @@ system Desk {
       clientId: env("OIDC_CLIENT_ID")
     }
   }
-  subdomain Ops {
+  subdomain Agents {
     context Agents {
       aggregate Agent with crudish {
         name: string
       }
       repository AgentRepo for Agent { }
     }
+  }
+  subdomain Billing {
     context Billing {
       aggregate Payment with crudish {
         amount: money
@@ -42,6 +44,8 @@ system Desk {
       repository Payments for Payment { }
     }
   }
+  api AgentsApi from Agents
+  api BillingApi from Billing
   storage primary { type: postgres }
   resource agentState { for: Agents, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
@@ -49,6 +53,7 @@ system Desk {
     platform: __PLATFORM__
     contexts: [Agents]
     dataSources: [agentState]
+    serves: AgentsApi
     port: 4000
     auth: required
   }
@@ -56,6 +61,7 @@ system Desk {
     platform: __PLATFORM__
     contexts: [Billing]
     dataSources: [billingState]
+    serves: BillingApi
     port: 4001
     auth: required
   }
