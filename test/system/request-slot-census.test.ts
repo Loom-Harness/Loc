@@ -37,6 +37,12 @@ const OP_CALL_RENDERERS = [
   "src/generator/elixir/vanilla/workflow-execution-emit.ts",
 ];
 
+/** Operation-call renderers that judge a merge-patch call's gates from the
+ *  plan (`patchGatePresenceArg`): a mask write gate runs only when the request
+ *  carries the masked key.  The frozen backends' renderers do not render it;
+ *  the `merge-patch-gate-scaffolded` corpus fixture runs on node only. */
+const PATCH_GATE_READERS = ["src/platform/hono/shared/workflow-builder.ts"];
+
 describe("request-slot census", () => {
   it("reaches every explicit-route emitter and operation-call renderer", () => {
     const files = [...Object.keys(READERS), ...OP_CALL_RENDERERS];
@@ -55,6 +61,20 @@ describe("request-slot census", () => {
     it(`${file} renders a merge-patch operation call from the plan`, () => {
       const src = fs.readFileSync(path.join(ROOT, file), "utf8");
       expect(src).toContain("mergePatchArgs");
+    });
+  }
+
+  for (const file of PATCH_GATE_READERS) {
+    it(`${file} conditions a merge-patch call's mask write gate from the plan`, () => {
+      const src = fs.readFileSync(path.join(ROOT, file), "utf8");
+      expect(src).toContain("patchGatePresenceArg");
+    });
+  }
+
+  for (const file of OP_CALL_RENDERERS) {
+    it(`${file} does not re-derive which gate a merge patch conditions`, () => {
+      const src = fs.readFileSync(path.join(ROOT, file), "utf8");
+      expect(src).not.toContain("maskWritePresenceParam");
     });
   }
 });

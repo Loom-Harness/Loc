@@ -1,0 +1,84 @@
+// A merge-patch `update` (RS-47) served through a scaffolded handler judges
+// its gates exactly as the derived route does — the twin of the `Budget` and
+// `Vault` cells of `auth-simple.ddd`, spelled with `context … with
+// scaffoldHandlers` + `api … with scaffoldApi(of: …)` instead of the derived
+// routes of `api … from …`.
+//
+// The scaffolded `POST /<aggs>/{id}/update` handler loads the row and passes
+// each request field to `update`, the stored value standing in for a field the
+// body leaves out:
+//
+//   * `Budget.update`'s parameter gate (`requires amount < 100`) reads the
+//     MERGED value: a body that omits `amount` is judged on the stored one, so
+//     it passes for a low budget and refuses a high one.
+//   * `Vault.secret`'s `mask unless` write gate runs only when the body
+//     carries `secret`: a caller who cannot read the field may still patch
+//     the others, and is refused only when it sends the masked key.  No
+//     harness principal is an auditor.
+system MergePatchGateScaffolded {
+  user { id: guid  role: string }
+  subdomain Books {
+    context Ledger with scaffoldHandlers {
+      aggregate Budget {
+        label: string
+        amount: int
+        operation update(label: string, amount: int) {
+          requires amount < 100
+          label := label
+          amount := amount
+        }
+        create(label: string, amount: int) { label := label  amount := amount }
+      }
+      repository Budgets for Budget { }
+
+      aggregate Vault with crudish {
+        label: string
+        secret: string mask unless currentUser.role == "auditor"
+      }
+      repository Vaults for Vault { }
+    }
+  }
+  storage primary { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: primary }
+  api LedgerApi with scaffoldApi(of: Books)
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ledger]
+    serves: LedgerApi
+    dataSources: [ledgerState]
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a scaffolded merge-patch update's parameter gate reads the merged value" against d {
+    let low = api.budgets.create({ label: "low", amount: 50 })
+    // `amount` omitted: the gate reads the stored 50, which passes.
+    api.budgets.update(low, { label: "low renamed" })
+    expect(api.budgets.getById(low).label).toBe("low renamed")
+    expect(api.budgets.getById(low).amount).toBe(50)
+    let high = api.budgets.create({ label: "high", amount: 500 })
+    // `amount` omitted: the gate reads the stored 500, which refuses.
+    expect(api.budgets.update(high, { label: "high renamed" })).toThrow(403)
+    expect(api.budgets.getById(high).label).toBe("high")
+    // A body that carries `amount` is judged on the value it sets.
+    api.budgets.update(high, { amount: 10 })
+    expect(api.budgets.getById(high).amount).toBe(10)
+    expect(api.budgets.update(high, { amount: 200 })).toThrow(403)
+    expect(api.budgets.getById(high).amount).toBe(10)
+    expect(api.budgets.all().items.length).toBe(2)
+  }
+
+  test e2e "a scaffolded merge-patch update runs a mask write gate only for a key the body carries" against d {
+    let v = api.vaults.create({ label: "box", secret: "s1" })
+    // The masked key is refused, and the row keeps its label.
+    expect(api.vaults.update(v, { label: "box 2", secret: "s2" })).toThrow(403)
+    expect(api.vaults.getById(v).label).toBe("box")
+    // The rest of the patch is not.
+    api.vaults.update(v, { label: "box 3" })
+    expect(api.vaults.getById(v).label).toBe("box 3")
+    expect(api.vaults.getById(v).secret).toBeNull()
+    expect(api.vaults.all().items.length).toBe(1)
+    api.vaults.destroy(v)
+    expect(api.vaults.getById(v)).toThrow(404)
+  }
+}
