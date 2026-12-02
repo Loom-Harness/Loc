@@ -56,6 +56,7 @@ import { walkWorkflowStmtsDeep } from "../util/walk.js";
 
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
+import { mountedSurfaceView } from "./derived-surface.js";
 import {
   bodyLadder,
   canOpLadder,
@@ -316,7 +317,9 @@ export function requiresSignIn(d: DeployableIR, sys: Pick<SystemIR, "user">): bo
 
 /** Every entry `args.deployable` mounts or starts. */
 export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
-  const { deployable: d, contexts, sys } = args;
+  const { deployable: d, sys } = args;
+  // The derived surface a deployable mounts is the one its served apis cover.
+  const contexts = mountedSurfaceView(d, sys, args.contexts);
   if (d.gathers !== undefined) return gatewaySurface(d);
   const signIn = requiresSignIn(d, sys);
   const caller: EntryPrincipal = signIn ? "caller" : "anonymous";

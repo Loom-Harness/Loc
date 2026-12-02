@@ -40,6 +40,7 @@ import { principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
+import { builtinDescriptor } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
 import { plural } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
@@ -814,9 +815,11 @@ export function drizzleScopeCall(
   use: DrizzleScopeUse = {},
 ): string | null {
   const scope = drizzleReadScope(agg, ctx, use.write ? undefined : use.ignoring);
-  const applies = use.write
-    ? readDiscriminator(scope) !== undefined
-    : scope.restrictions.length > 0 || scope.subtypeRestrictions.length > 0;
+  const applies =
+    !!agg.builtin ||
+    (use.write
+      ? readDiscriminator(scope) !== undefined
+      : scope.restrictions.length > 0 || scope.subtypeRestrictions.length > 0);
   if (!applies) return null;
   const fn = drizzleScopeFnName(agg);
   if (use.write) return `${fn}({ write: true })`;
@@ -842,6 +845,7 @@ export function scopeImportLine(
 
 /** True when `agg` has a scope helper: some restriction applies to a plain read of it. */
 export function aggregateHasReadScope(agg: EnrichedAggregateIR, ctx: BoundedContextIR): boolean {
+  if (agg.builtin) return true;
   const scope = drizzleReadScope(agg, ctx);
   return scope.restrictions.length > 0 || scope.subtypeRestrictions.length > 0;
 }
@@ -881,7 +885,11 @@ export function drizzleScopeConjuncts(
   const cap = (capability: string | undefined): { capability?: string } =>
     capability !== undefined ? { capability } : {};
   return {
-    kind: kind ? drizzleDiscriminatorEq(tableName, kind) : null,
+    kind: agg.builtin
+      ? builtinRowsScope(agg, ctx, tableName)
+      : kind
+        ? drizzleDiscriminatorEq(tableName, kind)
+        : null,
     filters: readFilterRestrictions(scope).map((r) => ({
       expr: lower(r.predicate, agg.name),
       ...cap(r.capability),
@@ -891,6 +899,19 @@ export function drizzleScopeConjuncts(
       ...cap(g.restriction.capability),
     })),
   };
+}
+
+/** A built-in's rows within the runtime table it reads: the rows its
+ *  descriptor marks present, of an event `ctx` declares — the scope every read
+ *  and every write of it takes, as a TPH concrete's `kind` scope is. */
+function builtinRowsScope(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  tableName: string,
+): string {
+  const b = builtinDescriptor(agg.name);
+  const events = JSON.stringify(ctx.events.map((e) => e.name));
+  return `and(isNotNull(schema.${tableName}.${b.presentWhen}), inArray(schema.${tableName}.${b.eventField}, ${events}))`;
 }
 
 // ---------------------------------------------------------------------------

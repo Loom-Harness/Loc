@@ -809,6 +809,19 @@ system S {
 }`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
   // V8 — a `Button { icon: }` name the builtin registry lacks.
+  "loom.builtin-position": repoOnly(`    aggregate Order with crudish { code: string }
+    repository Orders for Order
+    event Placed { order: Order id }
+    channel L { carries: Placed  delivery: queue  retention: work }
+    event Bad { letter: DeadLetter id }`),
+  "loom.builtin-readonly": repoOnly(`    aggregate Order with crudish { code: string }
+    repository Orders for Order
+    event Placed { order: Order id }
+    channel L { carries: Placed  delivery: queue  retention: work }
+    command Make { code: string }
+    commandHandler Make(cmd: Make) {
+      let d = DeadLetter.create()
+    }`),
   "loom.button-icon-unknown": uiPage(`Button { "Delete", icon: "trash" }`),
   // Two processes, two maps: a write in one evicts nothing in the other.
   "loom.cache-in-memory-shared": `
@@ -3906,6 +3919,17 @@ system S {
 system S {
   subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
+  } }
+}`,
+  // A hand-written `command` holding the name the scaffold would give the
+  // `ship` operation's handler.
+  "loom.scaffold-name-taken": `
+system S {
+  subdomain Sub { context C with scaffoldHandlers {
+    aggregate Order with crudish { name: string
+      operation ship() { name := "x" } }
+    repository Orders for Order { }
+    command ShipOrder { id: Order id }
   } }
 }`,
   "loom.seed-abstract-aggregate": repoOnly(`    abstract aggregate Base { name: string }

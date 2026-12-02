@@ -363,13 +363,16 @@
       "seq": 28,
       "method": "POST",
       "path": "/api/shipments/{id}/dispatch",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Shipment {id} not found",
         "instance": "/api/shipments/{id}/dispatch",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Ordering.Shipment"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

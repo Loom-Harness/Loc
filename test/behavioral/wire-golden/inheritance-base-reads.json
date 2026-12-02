@@ -877,13 +877,16 @@
       "seq": 69,
       "method": "POST",
       "path": "/api/trucks/{id}/archive",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Truck {id} not found",
         "instance": "/api/trucks/{id}/archive",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Fleet.Truck"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

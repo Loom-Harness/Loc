@@ -115,12 +115,14 @@ system Todo {
   resource appState { for: Work, kind: state, use: primary,
                       index: [Task.status, Task.project, Project.archived] }
 
+  api CoreApi from Core
   deployable api {
     platform: node,
     contexts: [Work],
     dataSources: [appState],
     port: 3000,
     auth: required
+    serves: CoreApi
   }
 
   deployable webApp {

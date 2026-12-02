@@ -21,9 +21,10 @@ import type {
   CommandHandlerIR,
   QueryHandlerIR,
 } from "../../../ir/types/loom-ir.js";
+import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { txWrapperCall } from "./routes-builder.js";
-import { honoWorkflowStmtTarget } from "./workflow-builder.js";
+import { entryErrorAnswer, honoWorkflowStmtTarget } from "./workflow-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -41,6 +42,14 @@ export interface HatchWrapperEnv {
   /** The route's success answer (`routeSuccess`): its status, and whether an
    *  `X id` result is answered as `{ id }`. */
   readonly success: { readonly status: number; readonly idObject: boolean };
+  /** Who answers a declared error: the route itself (problem+json at the
+   *  error's status), or — when the wrapper is a `dispatch<Record>` entry — the
+   *  route that called it, so the entry returns the tagged error value.
+   *  Defaults to the route. */
+  readonly errorAnswer?: "route" | "dispatch";
+  /** A `T or E` result's 200 answer for its success variants (the money /
+   *  datetime re-encoding the bodied handler's answer runs). */
+  readonly successAnswer?: (v: string) => string[];
 }
 
 /** The wrapper's statements at route-body indent (4), ending with the answer.
@@ -53,6 +62,7 @@ export function renderHatchWrapper(
 ): string[] {
   const out: string[] = [];
   let inTx = false;
+  let declaredErrors: readonly string[] = [];
   for (const step of hatch.steps) {
     switch (step.kind) {
       case "gates": {
@@ -72,13 +82,36 @@ export function renderHatchWrapper(
         break;
       }
       case "call": {
-        if (env.hasReturn) out.push(`    let __result: unknown;`);
-        if (inTx) {
+        declaredErrors = step.declaredErrors;
+        const failing = declaredErrors.length > 0;
+        if (failing) out.push(`    let __result!: { type: string } & Record<string, unknown>;`);
+        else if (env.hasReturn) out.push(`    let __result: unknown;`);
+        if (inTx && failing) {
+          // A declared error keeps nothing: the transaction is abandoned with
+          // a sentinel the wrapper catches, so the body's writes roll back.
+          out.push(`    const __rollback = new Error("expected failure");`);
+          out.push(`    try {`);
+          out.push(`      await ${txWrapperCall(env.usingMikro)}`);
+          out.push(...callLines(hatch, env, "        ", "tx", "__deferred"));
+          out.push(`        if (${errorTest(declaredErrors)}) throw __rollback;`);
+          out.push(`      });`);
+          out.push(`    } catch (err) {`);
+          out.push(`      if (err !== __rollback) throw err;`);
+          out.push(`    }`);
+        } else if (inTx) {
           out.push(`    await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "      ", "tx", "__deferred"));
           out.push(`    });`);
         } else {
           out.push(...callLines(hatch, env, "    ", "db", "events"));
+        }
+        // Nothing was committed or announced for a declared error; answer it.
+        if (failing) {
+          if (env.errorAnswer === "dispatch") {
+            out.push(`    if (${errorTest(declaredErrors)}) return __result;`);
+          } else {
+            out.push(...entryErrorAnswer(failureArms(declaredErrors), ctx, "    ", "__result"));
+          }
         }
         break;
       }
@@ -98,11 +131,32 @@ export function renderHatchWrapper(
       }
     }
   }
-  if (!env.hasReturn) out.push(`    return httpCtx.body(null, ${env.success.status});`);
+  if (declaredErrors.length > 0) {
+    // A dispatch entry hands the success back to the route, which answers it.
+    if (env.errorAnswer === "dispatch" || !env.successAnswer) {
+      out.push(`    return httpCtx.json(__result as unknown, 200);`);
+    } else out.push(...env.successAnswer("__result"));
+  } else if (!env.hasReturn) out.push(`    return httpCtx.body(null, ${env.success.status});`);
   else if (env.success.idObject)
     out.push(`    return httpCtx.json({ id: __result as string }, ${env.success.status});`);
   else out.push(`    return httpCtx.json(__result as unknown, ${env.success.status});`);
   return out;
+}
+
+/** The test that the tagged result is one of the declared errors. */
+function errorTest(tags: readonly string[]): string {
+  return tags.map((t) => `__result.type === ${JSON.stringify(t)}`).join(" || ");
+}
+
+/** The declared errors of the hatch's `T or E` result (its call step's). */
+export function hatchDeclaredErrors(hatch: HandlerHatch): readonly string[] {
+  for (const step of hatch.steps) if (step.kind === "call") return step.declaredErrors;
+  return [];
+}
+
+/** The declared errors as the entry-result arms `entryErrorAnswer` answers. */
+export function failureArms(tags: readonly string[]): EntryResult {
+  return { arms: tags.map((tag) => ({ kind: "error", tag, name: tag })), leaves: [] };
 }
 
 /** The hand-written body's first argument: the request record local, or the

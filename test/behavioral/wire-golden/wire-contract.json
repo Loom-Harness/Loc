@@ -288,13 +288,16 @@
       "seq": 20,
       "method": "POST",
       "path": "/api/listings/{id}/discontinue",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Listing {id} not found",
         "instance": "/api/listings/{id}/discontinue",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Catalog.Listing"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

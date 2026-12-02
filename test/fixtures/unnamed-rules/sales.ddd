@@ -4,6 +4,7 @@
 // state) read it; the shipped example names its rules.
 
 // Sales bounded context — exercises every grammar construct.
+subdomain Sales {
 context Sales {
 
   enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
@@ -144,10 +145,12 @@ context Sales {
     }
   }
 }
+}
 
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Sales {
   storage db { type: postgres }
   resource salesState { for: Sales, kind: state, use: db, index: [Customer.name, Order.status] }
-  deployable sales { platform: node, contexts: [Sales], dataSources: [salesState] }
+  api SalesApi from Sales
+  deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi }
 }

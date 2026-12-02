@@ -26,7 +26,8 @@ system Billing {
   }
   storage pg { type: postgres }
   resource invoicingState { for: Invoicing, kind: state, use: pg }
-  deployable api { platform: python, contexts: [Invoicing], dataSources: [invoicingState], port: 4000 }
+  api CoreApi from Core
+  deployable api { platform: python, contexts: [Invoicing], dataSources: [invoicingState], port: 4000, serves: CoreApi }
 }
 `;
 

@@ -47,10 +47,12 @@ system PolymorphicRead {
   storage primary { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: primary }
 
+  api FleetApi from Fleet
   deployable api {
     platform: node
     contexts: [Fleet]
     dataSources: [fleetState]
     port: 3000
+    serves: FleetApi
   }
 }

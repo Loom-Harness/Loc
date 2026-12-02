@@ -1177,24 +1177,28 @@ function printOperation(node: Operation): string {
 
 // `commandHandler name(params)[: T] [extern] { … } | ;` application-layer
 // context member (unfoldable-api-derivation.md, Layer 3).  Return type is
-// optional.  An `extern` handler is BODYLESS (`;`) — the impl is a scaffold-once
-// user file the generated dispatch calls.
+// optional.  An `extern` handler is bodyless (`;`) or carries a gates-only body
+// — the impl is a scaffold-once user file the generated dispatch calls.
 function printCommandHandler(node: import("../generated/ast.js").CommandHandler): string {
   const params = node.params.map(printParameter).join(", ");
   const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
   const sig = callableSig(node);
   const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${sig}${callableGates(node)}`;
-  return node.extern ? `${head};` : block(head, () => node.body.map(printStmt));
+  return node.extern && node.body.length === 0
+    ? `${head};`
+    : block(head, () => node.body.map(printStmt));
 }
 
 // `queryHandler name(params): T [extern] { … } | ;` application-layer context
 // member (unfoldable-api-derivation.md, Layer 3).  Return type is required.  An
-// `extern` handler is BODYLESS (`;`).
+// `extern` handler is bodyless (`;`) or carries a gates-only body.
 function printQueryHandler(node: import("../generated/ast.js").QueryHandler): string {
   const params = node.params.map(printParameter).join(", ");
   const sig = callableSig(node);
   const head = `${callableLead(node)}queryHandler ${node.name}(${params}): ${printTypeRef(node.returnType)}${sig}${callableGates(node)}`;
-  return node.extern ? `${head};` : block(head, () => node.body.map(printStmt));
+  return node.extern && node.body.length === 0
+    ? `${head};`
+    : block(head, () => node.body.map(printStmt));
 }
 
 function printCreate(node: import("../generated/ast.js").Create): string {

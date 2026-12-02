@@ -26,11 +26,13 @@ system SharedStorage {
   resource catalogState { for: Catalog, kind: state, use: primary }
 
   // The write side: the back-office frontend's backend.
+  api CatalogApi from Catalog
   deployable admin {
     platform: node
     contexts: [Catalog]
     dataSources: [catalogState]
     port: 3000
+    serves: CatalogApi
   }
 
   // A second backend on the same storage — it sees every row `admin` writes.
@@ -39,6 +41,7 @@ system SharedStorage {
     contexts: [Catalog]
     dataSources: [catalogState]
     port: 3002
+    serves: CatalogApi
   }
 
   deployable backoffice {
