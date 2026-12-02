@@ -1,4 +1,4 @@
-// The workflow-run checks (workflow-runs.mjs): a command `create` whose steps
+// D-WORKFLOW-STEPS — the workflow-run checks (workflow-runs.mjs): a command `create` whose steps
 // commit one by one keeps a run, and a run whose process died is undone by the
 // sweep.  `Pay` credits `acct` in two undoable steps, then `other` in a final
 // one; each undo records its step on `last`, so `last` shows the order the

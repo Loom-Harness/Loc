@@ -733,7 +733,11 @@ A run records what its steps committed, so the body's state and the
 aggregates it changes itself change before its first step or inside a step.
 A change between steps is refused (`loom.workflow-change-between-steps`).
 
-<!-- gate: `test/behavioral/workflow-runs.mjs`, `test/ir/plan/workflow-run.test.ts` -->
+The node behavioural leg proves each of these on the generated code, with a
+request that dies mid-run and a sweep that takes it over
+(`test/behavioral/workflow-runs.mjs`).
+
+<!-- gate: `test/ir/plan/workflow-run.test.ts` -->
 
 **Frozen backends and `persistence: mikroorm`: a known difference.**  The run
 renders on node with drizzle.  The frozen backends and node's mikroorm

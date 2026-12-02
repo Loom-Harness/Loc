@@ -34,4 +34,7 @@ A body whose steps commit one by one keeps a run (`workflowRun`,
 undone by the run sweep (row 406). A change between steps is refused
 (`loom.workflow-change-between-steps`, row 668).
 
-**Enforced by:** `test/ir/workflow-send.test.ts`, `test/ir/plan/workflow-run.test.ts`, `test/behavioral/workflow-runs.mjs`
+The node behavioural leg runs `test/behavioral/workflow-runs.mjs`: a crash
+after committed steps, a second crash mid-undo, fencing and parking.
+
+**Enforced by:** `test/ir/workflow-send.test.ts`, `test/ir/plan/workflow-run.test.ts`

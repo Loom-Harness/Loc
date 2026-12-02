@@ -112,7 +112,7 @@ export function workflowRun(
 
 /** True when `send` sends a `query`: it reads, commits nothing, and is no step
  *  of a run. */
-export function isQuerySend(send: SendIR, contexts: readonly BoundedContextIR[]): boolean {
+function isQuerySend(send: SendIR, contexts: readonly BoundedContextIR[]): boolean {
   const target = contexts.find((c) => c.name === send.context);
   return target?.payloads.some((p) => p.name === send.record && p.kind === "query") ?? false;
 }
