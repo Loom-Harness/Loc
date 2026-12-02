@@ -115,11 +115,13 @@ const GATE_WAIVERS: Record<string, string> = {
   "audit-history-guarded: POST /api/employees/{employee}/promote-now": "#6905",
   "can-scaffold: POST /api/tickets/{id}/reassign": "#6905",
   "field-mask: GET /api/employees/by_national_id": "#6905",
-  // A scaffolded handler's create / destroy call owes the lifecycle action's
-  // gate (`callGates`): the route answers 403, and its x-rules state no gate.
+  // A scaffolded handler's create / destroy / operation call owes that
+  // action's gate (`callGates`): the route answers 403, and its x-rules state
+  // no gate.
   "lifecycle-guard-scaffolded: DELETE /api/crates/{id}": "#6926",
   "lifecycle-guard-scaffolded: DELETE /api/shipments/{id}": "#6926",
   "lifecycle-guard-scaffolded: POST /api/shipments": "#6926",
+  "lifecycle-guard-scaffolded: POST /api/shipments/{id}/hold": "#6926",
   "inheritance-read-gates: GET /api/crews": "#6864",
   "inheritance-read-gates: GET /api/vehicles": "#6864",
   "inheritance-read-gates: GET /api/vehicles/{id}": "#6864",
