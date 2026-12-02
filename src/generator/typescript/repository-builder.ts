@@ -18,7 +18,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { synthProjectionFinds } from "./projection-finds.js";
-import { admittedTargets, refAdmissionHelper } from "./ref-admission.js";
+import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import {
   contextFilterPredicate,
   findByIdMethod,
@@ -64,6 +64,8 @@ export function buildRepositoryFile(
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
   emitTrace = false,
+  /** The references into other contexts the save checks. */
+  foreign: readonly ForeignProbe[] = [],
 ): string {
   // The `drizzle-orm` import is derived from the RENDERED BODY at the bottom of
   // this function (`drizzleImportLine`), not from a candidate walk up here.
@@ -154,7 +156,7 @@ export function buildRepositoryFile(
   // expressions.  Same hydration path as the array-return finds; filter is a
   // single `inArray`.
   const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred);
-  const saveM = saveMethod(agg, ctx, emitTrace);
+  const saveM = saveMethod(agg, ctx, emitTrace, foreign);
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
   // (declared or via `crudish`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;
@@ -214,7 +216,7 @@ export function buildRepositoryFile(
   // Everything this module emits, as one string.  The criterion fns sit
   // outside the class but render the same Drizzle operators, so they are part
   // of "what this file spells".
-  const admissionHelper = refAdmissionHelper(agg, ctx);
+  const admissionHelper = refAdmissionHelper(agg, ctx, foreign);
   const renderedBody = `${criterionFns.join("\n")}\n${admissionHelper.join("\n")}\n${bodyStr}`;
   // Strip string contents so symbols mentioned only inside error messages or
   // labels don't register as references for the import narrowing below.
@@ -252,7 +254,7 @@ export function buildRepositoryFile(
     drizzleImportLine(renderedBody),
     `import * as schema from "../schema";`,
     // Its own scope helper, plus each target's a reference-admission probe reads.
-    scopeImportLine([agg, ...admittedTargets(agg, ctx)], bodyScan),
+    scopeImportLine([agg, ...admittedTargets(agg, ctx, foreign)], bodyScan),
     repoUsesUser && tsImportSlot("~/auth/user-types"),
     // …or a reified criterion fn (a tenancy `criterion` used by a
     // find/retrieval) binds the principal through the same accessor — detected

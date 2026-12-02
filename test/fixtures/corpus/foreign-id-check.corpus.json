@@ -1,0 +1,80 @@
+{
+  "title": "a foreign id is checked on save through the producer's by-id read as the caller: its gate, then its row scope (another tenant's row, a gated row and a missing row are refused alike)",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends do not render the foreign check; they keep `loom.tenancy-ref-unresolvable` for it",
+  "apiCaller": {
+    "//": "The registry's reads are unreachable for the harness principal.",
+    "uncalled": {
+      "getOrgById": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "//": "The isolation rungs are cross-tenant / cross-role statements in the e2e body (another tenant's customer, a clerk refused the gated vault), not refusal arms.",
+    "create POST /api/customers": "sharedTenancyIdentity",
+    "create POST /api/orders": "sharedTenancyIdentity",
+    "create POST /api/vaults": "sharedTenancyIdentity",
+    "destroy DELETE /api/orders/{id}": "sharedTenancyIdentity",
+    "find GET /api/customers": "sharedTenancyIdentity",
+    "find GET /api/orders": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/vaults": "sharedTenancyIdentity",
+    "getById GET /api/customers/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orders/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/vaults/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/update": "sharedTenancyIdentity"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend keeps the context-local reach: a foreign id is stored unchecked, so the first refused save answers 201.",
+        "issue": "#6860",
+        "expect": "fail",
+        "tests": {
+          "a foreign id is saved only when the caller may read the row it names": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: the foreign-id check is rendered on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend keeps the context-local reach: a foreign id is stored unchecked, so the first refused save answers 201.",
+        "issue": "#6860",
+        "expect": "fail",
+        "tests": {
+          "a foreign id is saved only when the caller may read the row it names": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: the foreign-id check is rendered on node only"
+      },
+      "java": {
+        "//": "A frozen backend keeps the context-local reach: a foreign id is stored unchecked, so the first refused save answers 201.",
+        "issue": "#6860",
+        "expect": "fail",
+        "tests": {
+          "a foreign id is saved only when the caller may read the row it names": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: the foreign-id check is rendered on node only"
+      },
+      "python": {
+        "//": "A frozen backend keeps the context-local reach: a foreign id is stored unchecked, so the first refused save answers 201.",
+        "issue": "#6860",
+        "expect": "fail",
+        "tests": {
+          "a foreign id is saved only when the caller may read the row it names": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: the foreign-id check is rendered on node only"
+      },
+      "elixir": {
+        "//": "A frozen backend keeps the context-local reach: a foreign id is stored unchecked, so the first refused save answers 201.",
+        "issue": "#6860",
+        "expect": "fail",
+        "tests": {
+          "a foreign id is saved only when the caller may read the row it names": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: the foreign-id check is rendered on node only"
+      }
+    }
+  }
+}
