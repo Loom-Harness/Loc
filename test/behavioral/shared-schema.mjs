@@ -31,18 +31,23 @@ export function onNode(source) {
   return source.replace(head, "$1node");
 }
 
-/** Apply the node project's migration chain (the shared schema, rendered by
- *  `sql-pg.ts`) to `pgUrl`, in journal order. */
+/** Apply the node project's migration chains (the shared schema, rendered by
+ *  `sql-pg.ts`) to `pgUrl`, chain by chain in manifest order, each in journal
+ *  order. */
 export async function applySharedSchema(nodeProjectDir, pgUrl) {
-  const dir = join(nodeProjectDir, "db", "migrations");
-  const journal = JSON.parse(readFileSync(join(dir, "meta", "_journal.json"), "utf8"));
+  const root = join(nodeProjectDir, "db", "migrations");
+  const { chains } = JSON.parse(readFileSync(join(root, "chains.json"), "utf8"));
   const client = new pg.Client({ connectionString: pgUrl });
   await client.connect();
   try {
-    for (const entry of journal.entries) {
-      const sql = readFileSync(join(dir, `${entry.tag}.sql`), "utf8");
-      for (const stmt of sql.split("--> statement-breakpoint")) {
-        if (stmt.trim()) await client.query(stmt);
+    for (const chain of chains) {
+      const dir = join(root, chain.folder);
+      const journal = JSON.parse(readFileSync(join(dir, "meta", "_journal.json"), "utf8"));
+      for (const entry of journal.entries) {
+        const sql = readFileSync(join(dir, `${entry.tag}.sql`), "utf8");
+        for (const stmt of sql.split("--> statement-breakpoint")) {
+          if (stmt.trim()) await client.query(stmt);
+        }
       }
     }
   } finally {
@@ -65,12 +70,13 @@ export async function ensureDatabase(pgUrl, name) {
 }
 
 /** Every user table's columns, constraints and indexes, as sorted lines — the
- *  schema a backend maps.  Each migrator's own bookkeeping (Ecto's
- *  `schema_migrations`, Drizzle's `drizzle` schema) is not part of it. */
+ *  schema a backend maps.  Ecto's own bookkeeping (`schema_migrations`, one
+ *  per chain schema) is not part of it; the node chain is applied without a
+ *  ledger. */
 export async function schemaFingerprint(pgUrl) {
   const client = new pg.Client({ connectionString: pgUrl });
   await client.connect();
-  const notOurs = `NOT IN ('pg_catalog', 'information_schema', 'pg_toast', 'drizzle')`;
+  const notOurs = `NOT IN ('pg_catalog', 'information_schema', 'pg_toast')`;
   try {
     const columns = await client.query(`
       SELECT format('column %s.%s.%s %s%s %s default=%s', table_schema, table_name, column_name,

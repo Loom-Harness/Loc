@@ -58,8 +58,8 @@ describe("entity history — node route surface", () => {
     // tell the two apart — this is its only witness.  Oldest first: a timeline
     // reads forwards, and a dropped ORDER BY usually still returns insertion
     // order, so the wire would not catch that either.
-    expect(routes).toContain('eq(schema.auditRecords.targetType, "Employee")');
-    expect(routes).toContain("orderBy(schema.auditRecords.at)");
+    expect(routes).toContain('eq(schema.auditRecordsOf.C.Employee.targetType, "Employee")');
+    expect(routes).toContain("orderBy(schema.auditRecordsOf.C.Employee.at)");
   });
 
   it("emits the shared shape module once, with no aggregate knowledge in it", async () => {

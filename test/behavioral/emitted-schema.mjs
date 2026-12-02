@@ -1,9 +1,10 @@
 // The ONE way a PGlite-backed harness gives a generated Hono deployable its
-// database: apply the deployable's EMITTED migrations (`db/migrations/*.sql`
-// + `meta/_journal.json`) through drizzle's runtime migrator — exactly what
-// the generated `index.ts` does at boot (`migrate(db, { migrationsFolder:
+// database: apply the deployable's EMITTED migrations (each chain folder
+// `db/migrations/chains.json` lists, in its order, with its `*.sql` +
+// `meta/_journal.json`) through drizzle's journal reader — exactly what the
+// generated `index.ts` does at boot (`migrate(db, { migrationsFolder:
 // "./db/migrations" })`, node-postgres flavour there, pglite flavour here;
-// both read the same journal + SQL).
+// both read the same manifest, journals + SQL).
 //
 // It replaces `synthDDL(schema)` (web/src/runtime/ddl.ts), which derived DDL
 // from the drizzle SCHEMA OBJECT — a second description of the database that
@@ -15,7 +16,7 @@
 // `synthDDL` stays the playground's (browser-worker) DDL source; harnesses
 // must not use it — test/behavioral/harness-schema-source.test.ts pins that.
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** The deployable's emitted migrations folder; throws when there is none
@@ -23,12 +24,20 @@ import { join } from "node:path";
  *  a generator defect, never a reason to fall back to a synthesised schema). */
 export function migrationsFolderOf(deplDir) {
   const dir = join(deplDir, "db", "migrations");
-  if (!existsSync(join(dir, "meta", "_journal.json"))) {
+  if (!existsSync(join(dir, "chains.json"))) {
     throw new Error(
-      `no emitted migrations at ${dir} (meta/_journal.json missing) — the harness applies the shipped migrations and has no fallback`,
+      `no emitted migrations at ${dir} (chains.json missing) — the harness applies the shipped migrations and has no fallback`,
     );
   }
   return dir;
+}
+
+/** The deployable's chain folders, in the order the shipped runner applies
+ *  them (`db/migrations/chains.json`). */
+export function chainFoldersOf(deplDir) {
+  const dir = migrationsFolderOf(deplDir);
+  const { chains } = JSON.parse(readFileSync(join(dir, "chains.json"), "utf8"));
+  return chains.map((c) => join(dir, c.folder));
 }
 
 /** Import line for a generated entry module (string-templated harness entry).
@@ -44,8 +53,8 @@ export const MIGRATOR_IMPORT = 'import { readMigrationFiles as __readEmittedMigr
  *  (drizzle's pglite `migrate()` uses the extended protocol, which rejects a
  *  multi-statement chunk — a harness-only failure the shipped app never has.) */
 export function applyMigrationsStmt(deplDir, pgliteVar = "pglite") {
-  const folder = JSON.stringify(migrationsFolderOf(deplDir));
-  return `for (const __m of __readEmittedMigrations({ migrationsFolder: ${folder} })) for (const __q of __m.sql) if (__q.trim()) await ${pgliteVar}.exec(__q);`;
+  const folders = JSON.stringify(chainFoldersOf(deplDir));
+  return `for (const __f of ${folders}) for (const __m of __readEmittedMigrations({ migrationsFolder: __f })) for (const __q of __m.sql) if (__q.trim()) await ${pgliteVar}.exec(__q);`;
 }
 
 /** Import line for `schemaAgreementStmt` (string-templated harness entry). */

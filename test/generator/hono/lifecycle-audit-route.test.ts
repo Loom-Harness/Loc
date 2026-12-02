@@ -58,7 +58,7 @@ describe("hono routes — audited lifecycle actions", () => {
     // (see audited-route-dispatch.test.ts).
     expect(r).toContain("const repoTx = new InvoiceRepository(tx, __deferred);");
     expect(r).toContain("await repoTx.save(created);");
-    expect(r).toContain("await tx.insert(schema.auditRecords).values({");
+    expect(r).toContain("await tx.insert(schema.auditRecordsOf.Invoicing.Invoice).values({");
     expect(r).toContain('action: "create",');
     expect(r).toContain("targetId: created.id as string,");
     expect(r).toContain("before: null,");
@@ -97,7 +97,7 @@ describe("hono routes — audited lifecycle actions", () => {
   it("emits the audit_records table when ONLY lifecycle actions are audited", async () => {
     const files = await generateSystemFiles(SRC);
     const schema = files.get("api/db/schema.ts")!;
-    expect(schema).toContain('pgTable("audit_records"');
+    expect(schema).toContain('invoicingSchema.table("audit_records"');
   });
 
   it("announces audit_recorded (debug) after each audit insert", async () => {

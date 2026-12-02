@@ -51,6 +51,11 @@ import {
   historyReaderName,
 } from "../../../generator/typescript/emit/audit-history.js";
 import {
+  HISTORY_ROWS_OF,
+  historyRowOf,
+  historyTableOf,
+} from "../../../generator/typescript/emit/history-tables.js";
+import {
   eventRowClassOf,
   MIKRO_OUTBOX_ROW_CLASS,
   mikroWorkflowRowClass,
@@ -550,6 +555,7 @@ export function buildWorkflowsFile(
         usingMikro,
         resolveIsolation,
         sentRecords,
+        (agg) => resolveStreamContext?.(agg) ?? ctx.name,
       ).map((l) => `  ${l}`),
     );
     body.push("");
@@ -879,10 +885,13 @@ export function buildWorkflowsFile(
   const outboxRowReferenced = new RegExp(`\\b${MIKRO_OUTBOX_ROW_CLASS}\\b`).test(bodyStr)
     ? [MIKRO_OUTBOX_ROW_CLASS]
     : [];
-  // An inline audited op-call's row under MikroORM (`AuditRecordRow`).
-  const auditRowReferenced = /\bAuditRecordRow\b/.test(bodyStr) ? ["AuditRecordRow"] : [];
-  const provenanceRowReferenced = /\bProvenanceRecordRow\b/.test(bodyStr)
-    ? ["ProvenanceRecordRow"]
+  // An inline audited op-call's row entity lookup under MikroORM
+  // (`auditRecordRowOf`), and the provenance flush's.
+  const auditRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF.audit}\\b`).test(bodyStr)
+    ? [HISTORY_ROWS_OF.audit]
+    : [];
+  const provenanceRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF.provenance}\\b`).test(bodyStr)
+    ? [HISTORY_ROWS_OF.provenance]
     : [];
   const entityImports = [
     ...workflowRowsReferenced,
@@ -1040,12 +1049,18 @@ function hasNestedProvSave(ctx: BoundedContextIR, stmts: readonly WorkflowStmtIR
  *  The caller wraps this in a child frame (`runInChildContext`) so each row
  *  records its call-structure scope.  Empty when no saved aggregate has a
  *  provenance write-site (gated identically to the aggregate's `drainProv`). */
+/** The context whose history table an aggregate's rows go to.  This file
+ *  pools every hosted context's workflows, so the owning context is resolved
+ *  by aggregate name (`buildWorkflowsFile`'s `resolveStreamContext`). */
+type HistoryContextOf = (aggregate: string) => string;
+
 function renderProvFlush(
-  provSaves: readonly { name: string }[],
+  provSaves: readonly { name: string; aggName: string }[],
   indent: string,
   dbHandle: string,
   /** `persistence: mikroorm`: the EntityManager inserts the Row entity. */
   usingMikro: boolean,
+  historyContextOf: HistoryContextOf,
 ): string[] {
   if (provSaves.length === 0) return [];
   const ls: string[] = [`${indent}const reqCtx = requestContext();`];
@@ -1053,8 +1068,8 @@ function renderProvFlush(
     ls.push(`${indent}for (const t of ${save.name}.drainProv()) {`);
     ls.push(
       usingMikro
-        ? `${indent}  await ${dbHandle}.insert(ProvenanceRecordRow, {`
-        : `${indent}  await ${dbHandle}.insert(schema.provenanceRecords).values({`,
+        ? `${indent}  await ${dbHandle}.insert(${historyRowOf("provenance", historyContextOf(save.aggName), save.aggName)}, {`
+        : `${indent}  await ${dbHandle}.insert(${historyTableOf("provenance", historyContextOf(save.aggName), save.aggName, "schema")}).values({`,
     );
     ls.push(`${indent}    traceId: randomUUID(),`);
     ls.push(`${indent}    snapshotId: t.snapshotId,`);
@@ -1115,6 +1130,7 @@ function emitWorkflowRoute(
   resolveIsolation: (wf: WorkflowIR) => IsolationLevel | undefined = (wf) =>
     bodyIsolation({ kind: "workflow", wf }).level,
   records: ReadonlyMap<string, SentRecord> = new Map(),
+  historyContextOf: HistoryContextOf = () => ctx.name,
 ): string[] {
   const out: string[] = [];
   out.push(`app.openapi(`);
@@ -1381,7 +1397,7 @@ function emitWorkflowRoute(
       ),
     auditFlush: () => [`${ind}for (const __audit of ${AUDIT_AFTER_SAVE}) await __audit();`],
     stateRowSave: () => stateSave(handle, ind),
-    provenanceFlush: (st) => renderProvFlush(st.saves, ind, handle, usingMikro),
+    provenanceFlush: (st) => renderProvFlush(st.saves, ind, handle, usingMikro, historyContextOf),
     // A durable workflow emit is owed with the workflow's writes: its outbox
     // row commits with `tx`, and only the remaining events dispatch after.
     durableCapture: () => [
@@ -1435,6 +1451,7 @@ function emitWorkflowRoute(
       writeScope,
       handle,
       stepsOfBody?.cx,
+      historyContextOf,
     ),
     ind,
     wf.savesAtExit,
@@ -1891,6 +1908,7 @@ function emitSubscriptionHandlers(
               : undefined,
             records,
             isolation,
+            (agg) => resolveStreamContext?.(agg) ?? ctx.name,
           )
         : emitHandlerFn(
             fn,
@@ -1909,6 +1927,7 @@ function emitSubscriptionHandlers(
             usingMikro,
             records,
             isolation,
+            (agg) => resolveStreamContext?.(agg) ?? ctx.name,
           )),
     );
     out.push("");
@@ -2719,6 +2738,7 @@ function emitHandlerFn(
   records: ReadonlyMap<string, SentRecord> = new Map(),
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
+  historyContextOf: HistoryContextOf = () => ctx.name,
 ): string[] {
   const out: string[] = [];
   // A durably delivered event is claimed in the consumer inbox in the same
@@ -2824,6 +2844,7 @@ function emitHandlerFn(
       undefined,
       "db",
       stepsOfBody?.cx,
+      historyContextOf,
     ),
     bi,
   );
@@ -2844,7 +2865,7 @@ function emitHandlerFn(
       `${bi}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
     );
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro));
+  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await save${DOMAIN_NAMES.ts.type(wf.name)}(db, state);`);
   if (hasEmit) out.push(`  for (const ev of workflowEvents) await events.dispatch(ev);`);
@@ -2902,6 +2923,7 @@ function emitEventSourcedHandlerFn(
   records: ReadonlyMap<string, SentRecord> = new Map(),
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
+  historyContextOf: HistoryContextOf = () => ctx.name,
 ): string[] {
   const out: string[] = [];
   const helpers = esHelperNames(wf);
@@ -3003,6 +3025,7 @@ function emitEventSourcedHandlerFn(
       undefined,
       "db",
       stepsOfBody?.cx,
+      historyContextOf,
     ),
     bi,
   );
@@ -3023,7 +3046,7 @@ function emitEventSourcedHandlerFn(
       `${bi}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
     );
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro));
+  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
   if (wrapsFrame) out.push(`  });`);
   // Append the workflow's OWN events (the ones it folds) to its stream,
   // gap-free; every emitted event (own + choreography) is then re-published.
@@ -3232,6 +3255,9 @@ export function honoWorkflowStmtTarget(
   provDbHandle?: string,
   /** Present on a body that sends or steps: how its steps are rendered. */
   steps?: StepRendering,
+  /** The context whose history table an aggregate's audit / provenance rows
+   *  go to; `ctx` itself unless the body sits in a file pooling several. */
+  historyContextOf: HistoryContextOf = () => ctx.name,
 ): LiveWorkflowStmtTarget {
   // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
@@ -3259,10 +3285,11 @@ export function honoWorkflowStmtTarget(
       ? renderProvFlush(
           saves
             .filter((sv) => aggHasProvSite(ctx, sv.aggName))
-            .map((sv) => ({ name: DOMAIN_NAMES.ts.binding(sv.name) })),
+            .map((sv) => ({ name: DOMAIN_NAMES.ts.binding(sv.name), aggName: sv.aggName })),
           pad,
           provDbHandle,
           audit?.usingMikro ?? false,
+          historyContextOf,
         )
       : []),
   ];
@@ -3375,8 +3402,8 @@ export function honoWorkflowStmtTarget(
           // drizzle inserts through the table, MikroORM through the row entity
           // (the routes' `historyInsertCall` spelling).
           audit.usingMikro
-            ? `${indent}  await ${audit.dbHandle}.insert(${T.AuditRecordRow}, {`
-            : `${indent}  await ${audit.dbHandle}.insert(${T.schema}.auditRecords).values({`,
+            ? `${indent}  await ${audit.dbHandle}.insert(${T.auditRecordRowOf}.${historyContextOf(st.aggName)}.${st.aggName}, {`
+            : `${indent}  await ${audit.dbHandle}.insert(${historyTableOf("audit", historyContextOf(st.aggName), st.aggName, `${T.schema}`)}).values({`,
           `${indent}    auditId: ${T.randomUUID}(),`,
           `${indent}    operationId: "${camelId(opOperation(st.aggName, st.op))}",`,
           `${indent}    action: "${st.op}",`,

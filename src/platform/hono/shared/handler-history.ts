@@ -18,6 +18,7 @@ import {
 } from "../../../generator/_symbols/plan.js";
 import { afterSavePlacement } from "../../../generator/_workflow/after-save.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
+import { historyTableOf } from "../../../generator/typescript/emit/history-tables.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import {
   type AuditedWrite,
@@ -47,21 +48,17 @@ export interface HandlerAnnouncer {
 
 /** The announcer of a handler body whose exit saves are `saves`. */
 export function handlerAnnouncer(
-  ctx: Pick<BoundedContextIR, "aggregates">,
+  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
   saves: readonly SaveEntry[],
   scope: HistoryScope,
 ): HandlerAnnouncer {
   const { place, afterSave } = afterSavePlacement(saves);
   let seq = 0;
 
-  const insert = (
-    table: "auditRecords" | "provenanceRecords",
-    indent: string,
-    values: string[],
-  ): string[] => [
+  const insert = (aggregate: string, indent: string, values: string[]): string[] => [
     scope.usingMikro
-      ? `${indent}await ${scope.handle}.insert(${table === "auditRecords" ? T.AuditRecordRow : T.ProvenanceRecordRow}, {`
-      : `${indent}await ${scope.handle}.insert(${T.schema}.${table}).values({`,
+      ? `${indent}await ${scope.handle}.insert(${T.auditRecordRowOf}.${ctx.name}.${aggregate}, {`
+      : `${indent}await ${scope.handle}.insert(${historyTableOf("audit", ctx.name, aggregate, `${T.schema}`)}).values({`,
     ...values.map((v) => `${indent}  ${v}`),
     `${indent}});`,
   ];
@@ -106,7 +103,7 @@ export function handlerAnnouncer(
         const row = (i: string, beforeExpr: string, afterExpr: string): string[] => [
           `${i}const __auditActor${n} = ${T.auditActor}();`,
           `${i}const __auditCtx${n} = ${T.requestContext}();`,
-          ...insert("auditRecords", i, [
+          ...insert(w.aggregate, i, [
             `auditId: ${T.randomUUID}(),`,
             `operationId: ${JSON.stringify(operationId(w))},`,
             `action: ${JSON.stringify(w.action)},`,
@@ -159,15 +156,20 @@ export function handlerAnnouncer(
 
 /** The lineage a provenanced exit save drains into `provenance_records`, at
  *  `indent`, right after its save. */
-function provenanceFlushLines(save: SaveEntry, indent: string, scope: HistoryScope): string[] {
+function provenanceFlushLines(
+  save: SaveEntry,
+  indent: string,
+  scope: HistoryScope,
+  context: string,
+): string[] {
   const v = DOMAIN_NAMES.ts.binding(save.name);
   return [
     `${indent}const __prov_${v} = ${v}.drainProv();`,
     `${indent}const __provCtx_${v} = ${T.requestContext}();`,
     `${indent}for (const t of __prov_${v}) {`,
     scope.usingMikro
-      ? `${indent}  await ${scope.handle}.insert(${T.ProvenanceRecordRow}, {`
-      : `${indent}  await ${scope.handle}.insert(${T.schema}.provenanceRecords).values({`,
+      ? `${indent}  await ${scope.handle}.insert(${T.provenanceRecordRowOf}.${context}.${save.aggName}, {`
+      : `${indent}  await ${scope.handle}.insert(${historyTableOf("provenance", context, save.aggName, `${T.schema}`)}).values({`,
     `${indent}    traceId: ${T.randomUUID}(),`,
     `${indent}    snapshotId: t.snapshotId,`,
     `${indent}    targetType: t.target.type,`,
@@ -195,13 +197,13 @@ export function exitSaveLines(
   indent: string,
   announcer: HandlerAnnouncer,
   scope: HistoryScope,
-  ctx: Pick<BoundedContextIR, "aggregates">,
+  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
   save: (s: SaveEntry) => string,
 ): string[] {
   const flushed = new Set(provenancedSaves(saves, stmts, ctx).map((s) => s.name));
   return saves.flatMap((s) => [
     `${indent}${save(s)}`,
     ...announcer.afterSave(s.name, indent),
-    ...(flushed.has(s.name) ? provenanceFlushLines(s, indent, scope) : []),
+    ...(flushed.has(s.name) ? provenanceFlushLines(s, indent, scope, ctx.name) : []),
   ]);
 }

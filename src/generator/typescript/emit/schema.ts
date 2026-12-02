@@ -39,6 +39,13 @@ import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { TS_RUNTIME } from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
+import {
+  HISTORY_TABLES_OF,
+  type HistoryTarget,
+  historySchemas,
+  historyTableConst,
+  renderHistoryLookup,
+} from "./history-tables.js";
 /** Per-aggregate dataSource lookup the orchestrator passes in.  Lets
  *  the schema emitter ask "what schema / tablePrefix does THIS
  *  aggregate's storage binding say?" without coupling to the
@@ -80,8 +87,12 @@ function schemaConstName(schemaName: string): string {
 export function renderSchema(
   ctx: EnrichedBoundedContextIR,
   opts: {
-    audit?: boolean;
-    provenance?: boolean;
+    /** The aggregates whose audit rows this deployable writes, each against
+     *  its context's schema (`historyTargets`): one `audit_records` table per
+     *  schema, plus the `auditRecordsOf` lookup the writers go through. */
+    audit?: readonly HistoryTarget[];
+    /** The same for `provenance_records` and `provenanceRecordsOf`. */
+    provenance?: readonly HistoryTarget[];
     /** Per-aggregate dataSource lookup — when present, the schema
      *  emitter routes each table through `pgSchema(...)` (when
      *  `schema` is set) and prepends `tablePrefix` to the table
@@ -281,8 +292,21 @@ export function renderSchema(
   for (const [owner, info] of eventLogs) {
     tables.push(emitEventLogTable(owner, info));
   }
-  if (opts.audit) tables.push(AUDIT_TABLE);
-  if (opts.provenance) tables.push(PROVENANCE_TABLE);
+  // The audit and provenance history: one table per context schema, and the
+  // per-aggregate lookup every writer and reader goes through.
+  for (const [kind, targets, render] of [
+    ["audit", opts.audit, auditTable],
+    ["provenance", opts.provenance, provenanceTable],
+  ] as const) {
+    if (!targets || targets.length === 0) continue;
+    for (const schemaName of historySchemas(targets)) {
+      const factory = registerSchema(schemaName)
+        ? `${schemaConstName(schemaName!)}.table`
+        : "pgTable";
+      tables.push(render(historyTableConst(kind, schemaName), factory));
+    }
+    tables.push(renderHistoryLookup(kind, targets, historyTableConst, HISTORY_TABLES_OF[kind]));
+  }
   // Transactional outbox (docs/channels.md): emitted when any
   // channel asks for durability (`retention: log | work`).  The dispatcher
   // records durable events here; the relay drains undispatched rows in
@@ -510,7 +534,10 @@ function drizzleDeliveryColumn(c: DeliveryColumn): string {
   return c.nullable ? base : `${base}.notNull()`;
 }
 
-const AUDIT_TABLE = `export const auditRecords = pgTable("audit_records", {
+/** One schema's audit table — `tableFactory` is `pgTable` or the schema's
+ *  `<schema>Schema.table`. */
+function auditTable(name: string, tableFactory: string): string {
+  return `export const ${name} = ${tableFactory}("audit_records", {
   auditId: text("audit_id").primaryKey(),
   operationId: text("operation_id").notNull(),
   action: text("action").notNull(),
@@ -533,6 +560,7 @@ const AUDIT_TABLE = `export const auditRecords = pgTable("audit_records", {
   index("audit_records_target_idx").on(t.targetType, t.targetId),
   index("audit_records_correlation_idx").on(t.correlationId),
 ]);`;
+}
 
 // Provenance history table.  Emitted only when the model declares at least
 // one written `provenanced` field.  One append-only row per provenanced
@@ -540,7 +568,8 @@ const AUDIT_TABLE = `export const auditRecords = pgTable("audit_records", {
 // save (atomic).  The current lineage is *also* stored co-located on the
 // aggregate row's `<field>_provenance` jsonb column; this table is the
 // full per-write history.
-const PROVENANCE_TABLE = `export const provenanceRecords = pgTable("provenance_records", {
+function provenanceTable(name: string, tableFactory: string): string {
+  return `export const ${name} = ${tableFactory}("provenance_records", {
   traceId: text("trace_id").primaryKey(),
   snapshotId: text("snapshot_id").notNull(),
   targetType: text("target_type").notNull(),
@@ -556,6 +585,7 @@ const PROVENANCE_TABLE = `export const provenanceRecords = pgTable("provenance_r
   index("provenance_records_target_idx").on(t.targetType, t.field),
   index("provenance_records_correlation_idx").on(t.correlationId),
 ]);`;
+}
 
 /** Root columns that carry a plain index — exactly the FK covering indexes the
  *  shared migration creates for `X id` columns (`fkIndexedFields`).  Find

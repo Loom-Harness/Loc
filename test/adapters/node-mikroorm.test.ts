@@ -689,17 +689,20 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
-  it("emits the AuditRecordRow + ProvenanceRecordRow history entities", async () => {
+  it("emits context O's audit + provenance history row entities, in its schema", async () => {
     const { files, errors } = await emit(AP_SRC);
     expect(errors).toEqual([]);
     const entities = files.get("api/db/entities.ts")!;
-    expect(entities).toContain("export class AuditRecordRow {");
-    expect(entities).toContain('tableName: "audit_records"');
+    expect(entities).toContain("export class OAuditRecordRow {");
+    expect(entities).toContain('  schema: "o",\n  tableName: "audit_records"');
     expect(entities).toContain('auditId: { type: "string", primary: true }');
-    expect(entities).toContain("export class ProvenanceRecordRow {");
-    expect(entities).toContain('tableName: "provenance_records"');
+    expect(entities).toContain("export class OProvenanceRecordRow {");
+    expect(entities).toContain('  schema: "o",\n  tableName: "provenance_records"');
     expect(entities).toContain(
-      "export const entities = [OrderRowSchema, AuditRecordRowSchema, ProvenanceRecordRowSchema];",
+      "export const auditRecordRowOf = {\n  O: {\n    Order: OAuditRecordRow,",
+    );
+    expect(entities).toContain(
+      "export const entities = [OrderRowSchema, OAuditRecordRowSchema, OProvenanceRecordRowSchema];",
     );
   });
 
@@ -721,13 +724,13 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
     const { files } = await emit(AP_SRC);
     const routes = files.get("api/http/order.routes.ts")!;
     expect(routes).toContain(
-      'import { AuditRecordRow, ProvenanceRecordRow } from "../db/entities";',
+      'import { auditRecordRowOf, provenanceRecordRowOf } from "../db/entities";',
     );
     expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(routes).toContain("db: EntityManager");
     expect(routes).toContain("await db.transactional(async (tx) => {");
-    expect(routes).toContain("await tx.insert(AuditRecordRow, {");
-    expect(routes).toContain("await tx.insert(ProvenanceRecordRow, {");
+    expect(routes).toContain("await tx.insert(auditRecordRowOf.O.Order, {");
+    expect(routes).toContain("await tx.insert(provenanceRecordRowOf.O.Order, {");
     // The drizzle transaction seam is gone on the mikro emission.
     expect(routes).not.toContain("db.transaction(");
     expect(routes).not.toContain("schema.auditRecords");

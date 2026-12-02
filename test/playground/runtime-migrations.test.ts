@@ -164,12 +164,15 @@ describe("migrationPlan — what a boot may do to the database", () => {
         })),
       ),
     });
+    // The playground applies one stream; the backend lays the same files out
+    // in its one context chain's folder.
+    const dir = "api/db/migrations/contexts/Sales";
     const emitted = [...files.keys()]
-      .filter((k) => /^api\/db\/migrations\/[^/]+\.sql$/.test(k))
+      .filter((k) => /^api\/db\/migrations\/.*\.sql$/.test(k))
       .sort();
-    expect(p.units.map((u) => `api/db/migrations/${u.id}.sql`)).toEqual(emitted);
+    expect(p.units.map((u) => `${dir}/${u.id}.sql`)).toEqual(emitted);
     for (const u of p.units) {
-      const sql = files.get(`api/db/migrations/${u.id}.sql`)!;
+      const sql = files.get(`${dir}/${u.id}.sql`)!;
       expect(u.transactional).toBe(!sql.startsWith(NO_TRANSACTION_MARKER));
       const body = u.transactional ? sql : sql.slice(NO_TRANSACTION_MARKER.length);
       expect(u.statements).toEqual(

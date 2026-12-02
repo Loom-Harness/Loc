@@ -49,6 +49,12 @@ import {
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { domainServiceNamesInExprs } from "../../../generator/typescript/emit/domain-service.js";
+import {
+  HISTORY_ROWS_OF,
+  type HistoryKind,
+  historyRowOf,
+  historyTableOf,
+} from "../../../generator/typescript/emit/history-tables.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -277,18 +283,18 @@ export function txWrapperCall(usingMikro: boolean): string {
  *  capability predicate (`tenantOwned`'s floor included) and the read's
  *  `ignoring` stance.  The read gate is the caller's, ahead of this call. */
 function emitHistoryReader(
-  payloads: readonly PayloadIR[],
+  ctx: Pick<BoundedContextIR, "name" | "payloads">,
   agg: EnrichedAggregateIR,
   usingMikro: boolean,
   dbType: string,
 ): string[] {
-  const masked = historyNeedsPrincipal(payloads, agg);
+  const masked = historyNeedsPrincipal(ctx.payloads, agg);
   const principal = masked ? `, currentUser: import("../auth/user-types").User | null` : "";
   return [
     `export async function ${historyReaderName(agg)}(db: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
     `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
     `  if (!__target) return null;`,
-    ...historySelectStatement(agg, usingMikro).map((l) => `  ${l}`),
+    ...historySelectStatement(ctx.name, agg, usingMikro).map((l) => `  ${l}`),
     `  return __rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}));`,
     `}`,
   ];
@@ -381,17 +387,21 @@ function wireResp(agg: AggregateIR, repoVar: string, varExpr: string): string {
     : `${repoVar}.toWire(${varExpr})`;
 }
 
-/** History-row insert opener.  drizzle: `tx.insert(schema.<table>).values({`;
- *  mikroorm: `tx.insert(<Row>, {` (the EntityManager insert takes the entity
- *  class + a plain data object).  The row-value entries + `});` close are
- *  identical between backends. */
+/** History-row insert opener, into the table of `context`'s aggregate.
+ *  drizzle: `tx.insert(schema.auditRecordsOf.<Ctx>.<Agg>).values({`; mikroorm:
+ *  `tx.insert(auditRecordRowOf.<Ctx>.<Agg>, {` (the EntityManager insert takes
+ *  the entity class + a plain data object).  The row-value entries + `});`
+ *  close are identical between backends. */
 function historyInsertCall(
   usingMikro: boolean,
-  table: "auditRecords" | "provenanceRecords",
+  kind: HistoryKind,
+  context: string,
+  aggregate: string,
 ): string {
-  if (!usingMikro) return `tx.insert(schema.${table}).values({`;
-  const row = table === "auditRecords" ? "AuditRecordRow" : "ProvenanceRecordRow";
-  return `tx.insert(${row}, {`;
+  if (!usingMikro) {
+    return `tx.insert(${historyTableOf(kind, context, aggregate, "schema")}).values({`;
+  }
+  return `tx.insert(${historyRowOf(kind, context, aggregate)}, {`;
 }
 
 /** A derived operation's router-relative path in Hono's spelling — the
@@ -658,8 +668,8 @@ export function buildRoutesFile(
       // its Row entities (`em.insert(<Row>, …)`), so pull the entity classes +
       // the EntityManager type in place of the drizzle schema module.
       const histRows = [
-        ...(fileHasAudit ? ["AuditRecordRow"] : []),
-        ...(fileHasProv || fileHasProvField ? ["ProvenanceRecordRow"] : []),
+        ...(fileHasAudit ? [HISTORY_ROWS_OF.audit] : []),
+        ...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF.provenance] : []),
       ];
       lines.push(`import { ${histRows.join(", ")} } from "../db/entities";`);
       lines.push(`import { requestContext } from "../obs/als";`);
@@ -1057,7 +1067,7 @@ export function buildRoutesFile(
     ? `${TT.DomainEventDispatcher}`
     : refType(tsNamed("~/domain/events", "DomainEventDispatcher"));
   if (historyFind) {
-    lines.push(...emitHistoryReader(ctx.payloads, agg, usingMikro, dbType), "");
+    lines.push(...emitHistoryReader(ctx, agg, usingMikro, dbType), "");
   }
   const routerParams =
     needsTx || existsReads.length > 0
@@ -1160,7 +1170,7 @@ export function buildRoutesFile(
       lines.push(`      await ${txWrapperCall(usingMikro)}`);
       lines.push(`        const repoTx = new ${agg.name}Repository(tx, __deferred);`);
       lines.push(`        await repoTx.save(created);`);
-      lines.push(`        await ${historyInsertCall(usingMikro, "auditRecords")}`);
+      lines.push(`        await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
       lines.push(`          auditId: randomUUID(),`);
       lines.push(`          operationId: "${camelId(opCreate(agg.name))}",`);
       lines.push(`          action: "create",`);
@@ -1414,7 +1424,7 @@ export function buildRoutesFile(
       if (destroyIfMatch && destroyGates.length === 0)
         lines.push(...destroyIfMatchLines(agg, "loaded", "          "));
       lines.push(`          const before = repoTx.toWire(loaded);`);
-      lines.push(`          await ${historyInsertCall(usingMikro, "auditRecords")}`);
+      lines.push(`          await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
       lines.push(`            auditId: randomUUID(),`);
       lines.push(`            operationId: "${camelId(opDestroy(agg.name))}",`);
       lines.push(`            action: "destroy",`);
@@ -1893,7 +1903,7 @@ function auditProvTxLines(args: {
   out.push(checkedSaveLine(check, "repoTx", "      "));
   if (audit) {
     out.push(`      const after = repoTx.toWire(aggregate);`);
-    out.push(`      await ${historyInsertCall(usingMikro, "auditRecords")}`);
+    out.push(`      await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
     out.push(`        auditId: randomUUID(),`);
     out.push(`        operationId: "${camelId(opOperation(agg.name, op.name))}",`);
     out.push(`        action: "${op.name}",`);
@@ -1917,7 +1927,7 @@ function auditProvTxLines(args: {
     // traceId + at are stamped here so the domain layer stays pure.
     out.push(`      const __prov = aggregate.drainProv();`);
     out.push(`      for (const t of __prov) {`);
-    out.push(`        await ${historyInsertCall(usingMikro, "provenanceRecords")}`);
+    out.push(`        await ${historyInsertCall(usingMikro, "provenance", ctx.name, agg.name)}`);
     out.push(`          traceId: randomUUID(),`);
     out.push(`          snapshotId: t.snapshotId,`);
     out.push(`          targetType: t.target.type,`);
