@@ -1,5 +1,5 @@
 import { type AstNode, AstUtils } from "langium";
-import { factoryRecordFields } from "../../language/factory-call.js";
+import { createActionAt, factoryRecordFields } from "../../language/factory-call.js";
 import type {
   Aggregate,
   BoundedContext,
@@ -1261,8 +1261,15 @@ function lowerWorkflowStatementInner(
       const targetAgg = aggsByName.get(factory.aggName);
       const fieldTypeOf = new Map<string, TypeIR>();
       if (targetAgg) {
-        for (const m of targetAgg.members) {
-          if (isProperty(m)) fieldTypeOf.set(m.name, lowerType(m.type, env));
+        // An event-sourced create takes the create action's parameters; every
+        // other factory takes the aggregate's fields.
+        const action = createActionAt(targetAgg, expr);
+        if (action) {
+          for (const p of action.params) fieldTypeOf.set(p.name, lowerType(p.type, env));
+        } else {
+          for (const m of targetAgg.members) {
+            if (isProperty(m)) fieldTypeOf.set(m.name, lowerType(m.type, env));
+          }
         }
       }
       const fields = factory.fields.map((f) => {
@@ -1879,7 +1886,7 @@ function matchFactoryCall(
   // list that maps onto no record are refused at phase ④
   // (`loom.create-record-form` / `loom.create-args`); they fall through to
   // the generic `let` here.
-  const fields = factoryRecordFields(agg, s.args);
+  const fields = factoryRecordFields(agg, s.args, expr);
   return fields ? { aggName: recv.name, fields } : undefined;
 }
 

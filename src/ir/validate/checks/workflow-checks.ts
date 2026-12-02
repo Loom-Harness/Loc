@@ -13,11 +13,12 @@ import {
 } from "../../../util/repository-contract.js";
 import {
   constructionBlockingInvariants,
-  createInputFields,
   isConstructible,
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
 import {
+  createActionParams,
+  factoryInputNames,
   hasStateRow,
   isWorkflowSelfType,
   refsRead,
@@ -1512,7 +1513,7 @@ function validateWorkflowStatements(
     // type 'typeof Order'. Did you mean '_create'?`).  Checked before the
     // field contract: when there is no factory, arguing about its arguments
     // is noise.
-    if (!isConstructible(agg)) {
+    if (!createActionParams(agg) && !isConstructible(agg)) {
       const blocking = constructionBlockingInvariants(agg);
       diags.push({
         severity: "error",
@@ -1531,8 +1532,8 @@ function validateWorkflowStatements(
       });
       return true;
     }
-    const omittable = omittableCreateInputs(agg);
-    const inputFields = createInputFields(agg).map((f) => f.name);
+    const omittable = createActionParams(agg) ? new Set<string>() : omittableCreateInputs(agg);
+    const inputFields = factoryInputNames(agg);
     const required = inputFields.filter((n) => !omittable.has(n));
     const provided = new Set(st.fields.map((f) => f.name));
     for (const r of required) {

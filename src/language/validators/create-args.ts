@@ -29,10 +29,10 @@
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
-  declaredCreateParams,
   factoryArgs,
   factoryCallOf,
   factoryInputFieldNames,
+  factoryInputParams,
   isRecordFormCreate,
 } from "../factory-call.js";
 import { isTestBlock, type Model } from "../generated/ast.js";
@@ -53,7 +53,7 @@ export function checkCreateArgs(model: Model, accept: ValidationAcceptor): void 
       });
       continue;
     }
-    const mapped = factoryArgs(agg, call.args);
+    const mapped = factoryArgs(agg, call.args, node);
     const inputs =
       mapped.kind === "arity" ||
       mapped.kind === "unknown-name" ||
@@ -102,7 +102,7 @@ export function checkCreateArgs(model: Model, accept: ValidationAcceptor): void 
         // A writable field the declared `create(…)` leaves out takes its
         // default.  A name that is no writable field at all is the field
         // gate's (`loom.create-unknown-field` / `loom.create-server-field`).
-        if (!declaredCreateParams(agg) || !factoryInputFieldNames(agg).includes(mapped.name)) {
+        if (!factoryInputParams(agg, node) || !factoryInputFieldNames(agg).includes(mapped.name)) {
           continue;
         }
         accept(

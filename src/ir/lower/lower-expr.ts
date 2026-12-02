@@ -2496,7 +2496,7 @@ function factoryInputRecord(
 ): ExprIR | undefined {
   const agg = findEntityByName(env, aggName);
   if (!agg || !isAggregate(agg)) return undefined;
-  const fields = factoryRecordFields(agg, ms.args);
+  const fields = factoryRecordFields(agg, ms.args, ms);
   if (!fields) return undefined;
   const lowered = new Map(ms.args.map((a, i) => [a.value, args[i]!] as const));
   return {

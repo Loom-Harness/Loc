@@ -1,5 +1,6 @@
 import { foldTenancyFor } from "../../ir/enrich/fold-tenancy.js";
-import { createInputFields, createOmissionValue } from "../../ir/enrich/wire-projection.js";
+import { createOmissionValue } from "../../ir/enrich/wire-projection.js";
+import { factoryOmittableFields } from "../../ir/plan/factory-inputs.js";
 import { instanceLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   auditedOpCallAggregates,
@@ -2122,7 +2123,7 @@ export function csWorkflowStmtTarget(
       // with CS7036. Named args keep this order-free.
       const named = new Set(st.fields.map((f) => f.name));
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
-      const omitted = (agg ? createInputFields(agg) : [])
+      const omitted = (agg ? factoryOmittableFields(agg) : [])
         .filter((f) => !named.has(f.name))
         .map(
           (f) =>

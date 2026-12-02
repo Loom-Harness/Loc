@@ -7,11 +7,11 @@ import { nearestName } from "../../util/edit-distance.js";
 import { isInferredContainment } from "../containment.js";
 import type { DddServices } from "../ddd-module.js";
 import {
-  declaredCreateParams,
   factoryArgs,
   factoryCallOf,
   factoryInputFieldNames,
   factoryInputNames,
+  factoryInputParams,
   isRecordFormCreate,
 } from "../factory-call.js";
 import type {
@@ -454,7 +454,7 @@ export function checkFactoryCreateFields(model: Model, accept: ValidationAccepto
     const agg = fc.agg;
     // The names a call may pass: the factory input, plus the writable fields a
     // declared `create(…)` leaves out (`loom.create-args` names those).
-    const createInput = new Set<string>(factoryInputNames(agg));
+    const createInput = new Set<string>(factoryInputNames(agg, node));
     const writable = new Set<string>(factoryInputFieldNames(agg));
     const serverOwned = new Map<string, string>();
     for (const m of agg.members) {
@@ -570,7 +570,7 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
   for (const node of modelContents(model)) {
     const fc = factoryCallOf(node);
     if (!fc || isRecordFormCreate(fc.call.args)) continue;
-    const mapped = factoryArgs(fc.agg, fc.call.args);
+    const mapped = factoryArgs(fc.agg, fc.call.args, node);
     if (mapped.kind !== "fields") continue; // `loom.create-args` reports it
     const agg = fc.agg;
 
@@ -579,7 +579,7 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
     // whose access is NOT server-owned (`managed`/`token`/`internal`), the
     // same set `checkFactoryCreateFields` admits by name.
     const createInput = new Map<string, Ty>();
-    const params = declaredCreateParams(agg);
+    const params = factoryInputParams(agg, node);
     if (params) {
       for (const p of params) createInput.set(p.name, resolveTypeRef(p.type));
     } else {

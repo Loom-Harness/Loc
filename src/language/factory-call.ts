@@ -30,9 +30,12 @@ import { type AstNode, AstUtils } from "langium";
 import {
   type Aggregate,
   type CallArg,
+  type CommandHandler,
+  type Create,
   type Expression,
   isAggregate,
   isBoundedContext,
+  isCommandHandler,
   isCreate,
   isMemberSuffix,
   isModel,
@@ -40,9 +43,11 @@ import {
   isObjectLit,
   isPostfixChain,
   isProperty,
+  isWorkflow,
   type MemberSuffix,
   type Parameter,
   type PostfixChain,
+  type Workflow,
 } from "./generated/ast.js";
 import { originOf } from "./macro-origin.js";
 
@@ -61,9 +66,39 @@ export function declaredCreateParams(agg: Aggregate): readonly Parameter[] | und
   return originOf(declared) ? undefined : declared.params;
 }
 
+/** The create action a factory call at `at` runs, or `undefined` when the call
+ *  builds the pure field-set instance instead.
+ *
+ *  An event-sourced aggregate is born by its `create` action: the action's
+ *  parameters are the creation command, and the event it emits folds into the
+ *  state.  A command body — a handler or a workflow — that calls
+ *  `Ledger.create(…)` issues that command, so its arguments are the action's
+ *  parameters and the call appends the creation event.  Anywhere else (a unit
+ *  test) the call builds the aggregate from its field set directly, with no
+ *  event.  A state-based aggregate has one factory over its create input in
+ *  both positions. */
+export function createActionAt(agg: Aggregate, at: AstNode | undefined): Create | undefined {
+  if (agg.persistedAs !== "eventLog" || !at) return undefined;
+  const inCommandBody = AstUtils.getContainerOfType(
+    at,
+    (n): n is CommandHandler | Workflow => isCommandHandler(n) || isWorkflow(n),
+  );
+  if (!inCommandBody) return undefined;
+  return agg.members.find(isCreate);
+}
+
+/** The declared parameters a factory call at `at` binds its arguments to: the
+ *  create action's (event-sourced command position), else the narrowing
+ *  `create(…)` signature, else `undefined` when the input is the field set. */
+export function factoryInputParams(agg: Aggregate, at?: AstNode): readonly Parameter[] | undefined {
+  return createActionAt(agg, at)?.params ?? declaredCreateParams(agg);
+}
+
 /** The input field names a factory call's positional / named arguments bind
  *  to, in order. */
-export function factoryInputNames(agg: Aggregate): string[] {
+export function factoryInputNames(agg: Aggregate, at?: AstNode): string[] {
+  const action = createActionAt(agg, at);
+  if (action) return action.params.map((p) => p.name);
   const declared = declaredCreateParams(agg);
   return declared ? declared.map((p) => p.name) : factoryInputFieldNames(agg);
 }
@@ -123,8 +158,8 @@ export function factoryCallOf(
 }
 
 /** Map a factory call's positional / named arguments onto field names. */
-export function factoryArgs(agg: Aggregate, args: readonly CallArg[]): FactoryArgs {
-  const inputs = factoryInputNames(agg);
+export function factoryArgs(agg: Aggregate, args: readonly CallArg[], at?: AstNode): FactoryArgs {
+  const inputs = factoryInputNames(agg, at);
   const named = args.filter((a) => a.name);
   if (named.length > 0 && named.length < args.length) return { kind: "mixed" };
   if (named.length === 0) {
@@ -160,9 +195,10 @@ export function factoryArgs(agg: Aggregate, args: readonly CallArg[]): FactoryAr
 export function factoryRecordFields(
   agg: Aggregate,
   args: readonly CallArg[],
+  at?: AstNode,
 ): { name: string; value: Expression }[] | undefined {
   if (isRecordFormCreate(args)) return undefined;
-  const mapped = factoryArgs(agg, args);
+  const mapped = factoryArgs(agg, args, at);
   if (mapped.kind === "fields") return mapped.fields;
   if (mapped.kind !== "unknown-name") return undefined;
   return args.map((a) => ({ name: String(a.name), value: a.value }));

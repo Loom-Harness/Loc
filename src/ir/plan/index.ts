@@ -90,6 +90,11 @@ export {
 } from "./entry-surface.js";
 export { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 export {
+  createActionParams,
+  factoryInputNames,
+  factoryOmittableFields,
+} from "./factory-inputs.js";
+export {
   type CanCheck,
   canOpLadder,
   destroyLadder,

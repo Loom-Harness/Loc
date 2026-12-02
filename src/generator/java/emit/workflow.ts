@@ -1,4 +1,4 @@
-import { createInputFields } from "../../../ir/enrich/wire-projection.js";
+import { factoryInputNames } from "../../../ir/plan/factory-inputs.js";
 import {
   bodyIsolation,
   isWorkflowSelfType,
@@ -414,14 +414,15 @@ export function javaWorkflowStmtTarget(
       ];
     },
     factoryLet: (s, indent) => {
-      // Positional create over the target aggregate's create-input list;
+      // Positional create over the target aggregate's factory inputs (its create
+      // action's parameters when event-sourced);
       // fields the workflow doesn't supply are filled with null (the
       // .NET handler passes named nulls the same way).
       const agg = ctx.aggregates.find((a) => a.name === s.aggName);
       if (!agg) throw new Error(`workflow factory-let: unknown aggregate '${s.aggName}'`);
       const byName = new Map(s.fields.map((f) => [f.name, f.value]));
-      const args = createInputFields(agg).map((f) => {
-        const v = byName.get(f.name);
+      const args = factoryInputNames(agg).map((name) => {
+        const v = byName.get(name);
         if (!v) return "null";
         return renderJavaExpr(v, renderCtx);
       });

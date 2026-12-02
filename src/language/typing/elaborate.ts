@@ -44,7 +44,7 @@ import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
-import { factoryArgs } from "../factory-call.js";
+import { createActionAt, factoryArgs } from "../factory-call.js";
 import type {
   Aggregate,
   Api,
@@ -1766,8 +1766,12 @@ export class Elaborator {
       if (agg) {
         // Each argument fills the factory input it names (or sits at): a
         // declared create's param, else the aggregate's field.
-        const params = agg.members.find((m): m is Create => isCreate(m) && !m.name)?.params ?? [];
-        const mapped = factoryArgs(agg, ms.args);
+        const action = createActionAt(agg, ms);
+        const params =
+          action?.params ??
+          agg.members.find((m): m is Create => isCreate(m) && !m.name)?.params ??
+          [];
+        const mapped = factoryArgs(agg, ms.args, ms);
         for (const f of mapped.kind === "fields" ? mapped.fields : []) {
           const p = params.find((x) => x.name === f.name);
           const want = p ? this.resolveType(p.type, scope) : this.ownerMember(agg, f.name, scope);
