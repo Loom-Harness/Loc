@@ -105,7 +105,9 @@ context C {
     const block = model.members.find(isMigration);
     expect(
       block?.steps.map((m) =>
-        m.$type === "TableRename" ? `${m.fromContext}.${m.fromTable} -> ${m.toContext}.${m.to}` : m.$type,
+        m.$type === "TableRename"
+          ? `${m.fromContext}.${m.fromTable} -> ${m.toContext}.${m.to}`
+          : m.$type,
       ),
     ).toEqual(["api.Orders -> page.Orders", "page.Orders -> api.Orders"]);
   });
