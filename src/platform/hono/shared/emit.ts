@@ -129,6 +129,7 @@ import {
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { handlerFor } from "../../../ir/plan/command-bus.js";
+import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import {
   type BoundedContextIR,
   contextUsesMoney,
@@ -1679,7 +1680,12 @@ export function generateTypeScriptForContexts(
   }
 
   if (authRequired) {
-    emitAuthFiles(system.sys, out, system.deployable.contextNames);
+    emitAuthFiles(
+      system.sys,
+      out,
+      system.deployable.contextNames,
+      anonymousRoutes(entrySurface({ deployable: system.deployable, contexts, sys: system.sys })),
+    );
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).

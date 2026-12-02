@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.anonymous-route-tenant-data": "17-auth.md#anonymous-routes--requires-true",
   "loom.api-call-principal-unsupported": "../auth.md#calling-an-api-that-requires-auth",
   "loom.cache-read-uncached": "../resources.md#the-by-id-read-cache--kind-cache",
   "loom.cache-writer-not-evicting": "../resources.md#the-by-id-read-cache--kind-cache",

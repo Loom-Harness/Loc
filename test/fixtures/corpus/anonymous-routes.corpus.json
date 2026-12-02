@@ -1,0 +1,127 @@
+{
+  "title": "`requires true` opens a route to an anonymous caller on an `auth: required` deployable; every other route still signs in",
+  "doc": "auth",
+  "backends": "ALL",
+  "note": "Only node answers a `requires true` route without sign-in.  A frozen backend still signs the caller in there (a known difference that fails closed), so its ladder's two anonymous read arms answer 401; each frozen leg records that as an expected failure.",
+  "authzLadder": {
+    "//": "The anonymous half no `test e2e` can pose.  Notice's reads are `requires true`: all three rungs read them (200).  Its create is gated on the agent role: no token → 401 (sign-in still guards it), the visitor token → 403, the agent → 201.",
+    "seed": {
+      "path": "/api/notices",
+      "body": {
+        "text": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "anonymous read by id",
+        "method": "GET",
+        "path": "/api/notices/{id}",
+        "arms": {
+          "anonymous": 200,
+          "unauthorized": 200,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "anonymous list",
+        "method": "GET",
+        "path": "/api/notices",
+        "arms": {
+          "anonymous": 200,
+          "unauthorized": 200,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "gated create still signs in",
+        "method": "POST",
+        "path": "/api/notices",
+        "body": {
+          "text": "probe"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "gated update still signs in",
+        "method": "POST",
+        "path": "/api/notices/{id}/update",
+        "body": {
+          "text": "edited"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "gated destroy still signs in",
+        "method": "DELETE",
+        "path": "/api/notices/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ]
+  },
+  "authzGate": {
+    "//": "Notice's reads are `requires true`: they admit every caller, so no caller can be refused; the ladder's anonymous arm drives their 200.",
+    "getById GET /api/notices/{id}": "admitsEveryCaller",
+    "find GET /api/notices": "admitsEveryCaller"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#6377",
+        "expect": "fail",
+        "tests": {
+          "anonymous read by id — unauthenticated → 200": "expected 200, got 401",
+          "anonymous list — unauthenticated → 200": "expected 200, got 401"
+        },
+        "reason": "a frozen backend signs the caller in on a `requires true` route (a known difference that fails closed)"
+      },
+      "dapper": {
+        "issue": "#6377",
+        "expect": "fail",
+        "tests": {
+          "anonymous read by id — unauthenticated → 200": "expected 200, got 401",
+          "anonymous list — unauthenticated → 200": "expected 200, got 401"
+        },
+        "reason": "a frozen backend signs the caller in on a `requires true` route (a known difference that fails closed)"
+      },
+      "java": {
+        "issue": "#6377",
+        "expect": "fail",
+        "tests": {
+          "anonymous read by id — unauthenticated → 200": "expected 200, got 401",
+          "anonymous list — unauthenticated → 200": "expected 200, got 401"
+        },
+        "reason": "a frozen backend signs the caller in on a `requires true` route (a known difference that fails closed)"
+      },
+      "python": {
+        "issue": "#6377",
+        "expect": "fail",
+        "tests": {
+          "anonymous read by id — unauthenticated → 200": "expected 200, got 401",
+          "anonymous list — unauthenticated → 200": "expected 200, got 401"
+        },
+        "reason": "a frozen backend signs the caller in on a `requires true` route (a known difference that fails closed)"
+      },
+      "elixir": {
+        "issue": "#6377",
+        "expect": "fail",
+        "tests": {
+          "anonymous read by id — unauthenticated → 200": "expected 200, got 401",
+          "anonymous list — unauthenticated → 200": "expected 200, got 401"
+        },
+        "reason": "a frozen backend signs the caller in on a `requires true` route (a known difference that fails closed)"
+      }
+    }
+  }
+}
