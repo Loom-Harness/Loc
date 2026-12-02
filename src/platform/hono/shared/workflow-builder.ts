@@ -183,7 +183,11 @@ import {
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
 import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
-import { repoOpVerb, repoVerbMethod } from "../../../util/repository-contract.js";
+import {
+  REPOSITORY_CONTRACT,
+  repoOpVerb,
+  repoVerbMethod,
+} from "../../../util/repository-contract.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
@@ -3447,12 +3451,18 @@ const AUDIT_AFTER_SAVE = "__auditAfterSave";
  *  adds a row the body created and staged, `forget` marks a row it deleted,
  *  which then reads as absent. */
 function ownCopiesHelperLines(): string[] {
+  // The by-id reads answer from the copies first; the optional one answers
+  // a deleted row as absent, the required one falls through to its not-found.
+  const byId = REPOSITORY_CONTRACT.filter(
+    (c) => c.args === "id" && (c.op === "load" || c.op === "load-optional"),
+  );
+  const optional = byId.find((c) => c.op === "load-optional")!.method;
   return [
     `/** A repository read through the copies a workflow body already holds: the first read of a`,
     ` *  row keeps that copy, every later read of the same id returns it with the changes made to it,`,
     ` *  a row the body created is found by its id and a row it deleted reads as absent. */`,
-    `function ownCopies<R extends object, A extends { id: unknown }>(repo: R, isRow: (v: unknown) => v is A): R & { keep(row: A): void; forget(id: unknown): void } {`,
-    `  const rows = new Map<string, A | null>();`,
+    `function ownCopies<T extends object>(repo: T, isRow: (v: unknown) => v is { id: unknown }): T & { keep(row: { id: unknown }): void; forget(id: unknown): void } {`,
+    `  const rows = new Map<string, { id: unknown } | null>();`,
     `  const own = (v: unknown): unknown => {`,
     `    if (Array.isArray(v)) return v.map(own).filter((r) => r !== null);`,
     `    if (isRow(v)) {`,
@@ -3465,23 +3475,23 @@ function ownCopiesHelperLines(): string[] {
     `      return { ...v, items: own((v as { items: unknown[] }).items) };`,
     `    return v;`,
     `  };`,
-    `  const byId = new Set(["findById", "getById"]);`,
-    `  const view: R & { keep(row: A): void; forget(id: unknown): void } = new Proxy(repo, {`,
+    `  const byId = new Set(${JSON.stringify(byId.map((c) => c.method))});`,
+    `  const view: T & { keep(row: { id: unknown }): void; forget(id: unknown): void } = new Proxy(repo, {`,
     `    get(target, prop, receiver) {`,
-    `      if (prop === "keep") return (row: A) => void rows.set(String(row.id), row);`,
+    `      if (prop === "keep") return (row: { id: unknown }) => void rows.set(String(row.id), row);`,
     `      if (prop === "forget") return (id: unknown) => void rows.set(String(id), null);`,
     `      const member = Reflect.get(target, prop, receiver);`,
     `      if (typeof member !== "function") return member;`,
     `      return (...args: unknown[]) => {`,
     `        if (typeof prop === "string" && byId.has(prop) && rows.has(String(args[0]))) {`,
     `          const row = rows.get(String(args[0])) ?? null;`,
-    `          if (row !== null || prop === "findById") return Promise.resolve(row);`,
+    `          if (row !== null || prop === ${JSON.stringify(optional)}) return Promise.resolve(row);`,
     `        }`,
     `        const result: unknown = member.apply(view, args);`,
     `        return result instanceof Promise ? result.then(own) : own(result);`,
     `      };`,
     `    },`,
-    `  }) as R & { keep(row: A): void; forget(id: unknown): void };`,
+    `  }) as T & { keep(row: { id: unknown }): void; forget(id: unknown): void };`,
     `  return view;`,
     `}`,
   ];
