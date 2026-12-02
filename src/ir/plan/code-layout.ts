@@ -38,6 +38,7 @@ import type {
 } from "../types/loom-ir.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { declaringContext } from "./gathered-read.js";
+import { isPublishedDecl, type PublishableDeclIR } from "./published-part.js";
 
 /** The units no single context owns. */
 export type SharedUnit = "host" | "platform" | "kernel";
@@ -290,22 +291,17 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
   for (const c of ordered) {
     const own = new Set<string>(c.aggregates.map((a) => a.name));
     const out = new Set<string>();
-    const decls: PublishableDecl[] = [
-      ...c.events.map((d) => ({ kind: "event" as const, name: d.name, fields: d.fields })),
-      ...c.enums
-        .filter((d) => !d.systemLevel)
-        .map((d) => ({ kind: "enum" as const, name: d.name, fields: [] })),
-      ...c.valueObjects
-        .filter((d) => !d.systemLevel)
-        .map((d) => ({ kind: "value-object" as const, name: d.name, fields: d.fields })),
-      ...c.payloads
-        .filter((d) => !rootPayloads.has(d))
-        .map((d) => ({ kind: "record" as const, name: d.name, fields: d.fields })),
+    // Root-level declarations folded into the context are the kernel's.
+    const decls: PublishableDeclIR[] = [
+      ...c.events,
+      ...c.enums.filter((d) => !d.systemLevel),
+      ...c.valueObjects.filter((d) => !d.systemLevel),
+      ...c.payloads.filter((d) => !rootPayloads.has(d)),
     ];
-    for (const d of decls) {
-      if (!isPublishedDecl(d)) continue;
+    for (const d of decls.filter(isPublishedDecl)) {
       own.add(d.name);
-      for (const f of d.fields)
+      const fields: readonly { type: TypeIR }[] = "fields" in d ? d.fields : [];
+      for (const f of fields)
         for (const n of namedTypes(f.type)) {
           const owner = ownerOf(n);
           if (owner !== undefined && owner !== c.name) out.add(owner);
@@ -340,22 +336,6 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
           };
     },
   };
-}
-
-/** A context's own declaration that can be published: an event, or a type an
- *  event can carry. */
-export interface PublishableDecl {
-  readonly kind: "event" | "enum" | "value-object" | "record";
-  readonly name: string;
-  readonly fields: readonly { readonly type: TypeIR }[];
-}
-
-/** The one place that says whether a declaration is in its context's
- *  published part.  Every event is published; an enum, value object or
- *  record is not.  Everything else in this module — the published types, the
- *  published groups, the import census — reads this answer. */
-export function isPublishedDecl(decl: PublishableDecl): boolean {
-  return decl.kind === "event";
 }
 
 /** The named types `t` mentions: `X id` names X; a value object, enum or

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import { codeLayout, isPublishedDecl, sharedPlace } from "../../../src/ir/plan/code-layout.js";
+import { codeLayout, sharedPlace } from "../../../src/ir/plan/code-layout.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
@@ -23,7 +23,7 @@ system S {
   }
   subdomain Sales {
     context Orders {
-      event OrderPlaced { order: Order id }
+      published event OrderPlaced { order: Order id }
       aggregate Order with crudish {
         product: Products.Product id
         region: Region
@@ -127,35 +127,37 @@ const GROUPS = `
 system S {
   subdomain Sales {
     context Orders {
-      enum Priority { Low, High }
-      valueobject Stamp { by: string  tier: Tier }
-      enum Tier { A, B }
-      event OrderPlaced { order: Order id, customer: Customers.Customer id, priority: Priority, stamp: Stamp }
+      published enum Priority { Low, High }
+      published valueobject Stamp { by: string  tier: Tier }
+      published enum Tier { A, B }
+      enum Internal { X, Y }
+      published event OrderPlaced { order: Order id, customer: Customers.Customer id, priority: Priority, stamp: Stamp }
+      event OrderNoted { order: Order id, customer: Customers.Customer id }
       aggregate Order with crudish { note: string }
       repository Orders for Order
     }
     context Customers {
-      event CustomerFlagged { customer: Customer id, lastOrder: Orders.Order id }
+      published event CustomerFlagged { customer: Customer id, lastOrder: Orders.Order id }
       aggregate Customer with crudish { name: string }
       repository Customers for Customer
     }
     context Billing {
-      event Billed { invoice: Invoice id, ledger: Ledger.Entry id }
+      published event Billed { invoice: Invoice id, ledger: Ledger.Entry id }
       aggregate Invoice with crudish { total: int }
       repository Invoices for Invoice
     }
     context Ledger {
-      event Posted { entry: Entry id, shipment: Shipping.Shipment id }
+      published event Posted { entry: Entry id, shipment: Shipping.Shipment id }
       aggregate Entry with crudish { amount: int }
       repository Entries for Entry
     }
     context Shipping {
-      event Shipped { shipment: Shipment id, invoice: Billing.Invoice id }
+      published event Shipped { shipment: Shipment id, invoice: Billing.Invoice id }
       aggregate Shipment with crudish { ref: string }
       repository Shipments for Shipment
     }
     context Catalog {
-      event Listed { order: Orders.Order id }
+      published event Listed { order: Orders.Order id }
       aggregate Item with crudish { sku: string }
       repository Items for Item
     }
@@ -183,12 +185,15 @@ async function groupsLayout() {
 }
 
 describe("codeLayout: published parts", () => {
-  it("publishes each aggregate's id and the declarations isPublishedDecl admits", async () => {
+  it("publishes each aggregate's id and the declarations marked published, nothing else", async () => {
     const l = await groupsLayout();
-    expect([...l.publishedTypes("Orders")].sort()).toEqual(["Order", "OrderPlaced"]);
-    expect(isPublishedDecl({ kind: "event", name: "E", fields: [] })).toBe(true);
-    for (const kind of ["enum", "value-object", "record"] as const)
-      expect(isPublishedDecl({ kind, name: "T", fields: [] })).toBe(false);
+    expect([...l.publishedTypes("Orders")].sort()).toEqual([
+      "Order",
+      "OrderPlaced",
+      "Priority",
+      "Stamp",
+      "Tier",
+    ]);
   });
 
   it("groups contexts whose published types name each other; names a group alphabetically", async () => {
