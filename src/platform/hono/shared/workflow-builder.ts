@@ -143,7 +143,7 @@ import {
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
 import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
-import { walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
+import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
 import {
   errorVariantResponse,
   notFoundStmtDetail,
@@ -160,7 +160,6 @@ import {
 } from "../../../ir/util/workflow-command-route.js";
 import { type WriteScopeContext, writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import {
-  OUTBOX_ORIGIN_KEY,
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
@@ -183,7 +182,15 @@ const wfDbType = (usingMikro: boolean): string =>
   usingMikro ? "EntityManager" : `${TT.NodePgDatabase}<typeof schema>`;
 
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
-import { EVENT_ID_KEY } from "../../../util/channels.js";
+import {
+  DELIVERY_ENVELOPE,
+  type DeliveryRow,
+  deliveryPickSql,
+  frameDestination,
+  type ListenerOrderKey,
+  parkUndestinedSql,
+  workflowOrderKey,
+} from "../../../ir/plan/delivery.js";
 import {
   emitWorkflowFoldHelpers,
   emitWorkflowStreamSerializers,
@@ -325,8 +332,11 @@ export function buildWorkflowsFile(
   /** The records a workflow `send` can dispatch (`<context>.<record>`), each
    *  with its dispatch entry. */
   sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
+  /** The delivery rows each durable event writes (`deliveryRows`), by event. */
+  delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
 ): string {
-  if (ctx.workflows.length === 0) return buildProducerOutboxFile(ctx, usingMikro, carriesOrigin);
+  if (ctx.workflows.length === 0)
+    return buildProducerOutboxFile(ctx, usingMikro, carriesOrigin, delivery);
   // Build the body first; imports are derived from what the body actually
   // references (keeps the generated import line free of dead names per the
   // generated-code Biome gate). Aggregate / repository / VO / enum imports
@@ -720,6 +730,7 @@ export function buildWorkflowsFile(
         receivesDurable,
         sys,
         sentRecords,
+        delivery,
       ),
     );
   } else if (hasDurableEvents(ctx)) {
@@ -742,7 +753,7 @@ export function buildWorkflowsFile(
     body.push("");
     body.push(...emitDispatcherFactory(new Map(), usingMikro));
     body.push("");
-    body.push(...emitOutboxMachinery(durableEventTypes(ctx), usingMikro, carriesOrigin));
+    body.push(...emitOutboxMachinery(durableEventTypes(ctx), usingMikro, carriesOrigin, delivery));
   }
   // Now derive imports from what the body actually references.
   const rawBodyStr = body.join("\n");
@@ -886,8 +897,8 @@ export function buildWorkflowsFile(
   const drizzleOps = ["and", "asc", "eq", "isNull", "lt"].filter((op) =>
     new RegExp(`(?<!\\.)\\b${op}\\(`).test(bodyStr),
   );
-  // The consumer-inbox purge is a raw `sql` template.
-  if (/(?<!\.)\bsql`/.test(bodyStr)) drizzleOps.push("sql");
+  // The inbox claim is a raw `sql` template; the delivery relay's pick is `sql.raw`.
+  if (/(?<!\.)\bsql(`|\.raw\()/.test(bodyStr)) drizzleOps.push("sql");
   if (drizzleOps.length > 0)
     imports.push(`import { ${drizzleOps.join(", ")} } from "drizzle-orm";`);
   // The outbox relay logs event_dead_lettered on the module-scope logger.
@@ -1820,6 +1831,7 @@ function emitSubscriptionHandlers(
   receivesDurable: boolean = contextReceivesDurable(ctx),
   sys?: SystemIR,
   records: ReadonlyMap<string, SentRecord> = new Map(),
+  delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -1849,6 +1861,8 @@ function emitSubscriptionHandlers(
   }
   // Group handler names by event type for the dispatcher switch.
   const byEvent = new Map<string, string[]>();
+  // The delivery row each handler is the listener of, by handler name.
+  const destinations = new Map<string, string>();
   for (const sub of subs) {
     const wf = ctx.workflows.find((w) => w.name === sub.workflow);
     if (!wf) continue;
@@ -1901,12 +1915,23 @@ function emitSubscriptionHandlers(
     const list = byEvent.get(sub.event) ?? [];
     list.push(fn);
     byEvent.set(sub.event, list);
+    const row = (delivery.get(sub.event) ?? []).find(
+      (r) =>
+        r.subscription !== undefined &&
+        r.subscription.projection === undefined &&
+        r.subscription.workflow === sub.workflow &&
+        r.subscription.trigger === sub.trigger &&
+        r.subscription.param === sub.param,
+    );
+    if (row) destinations.set(fn, row.destination);
   }
-  out.push(...emitDispatcherFactory(byEvent, usingMikro));
+  out.push(
+    ...emitDispatcherFactory(byEvent, usingMikro, delivery.size > 0 ? destinations : undefined),
+  );
   const durable = durableEventTypes(ctx);
   if (durable.size > 0) {
     out.push("");
-    out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin));
+    out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery));
   }
   return out;
 }
@@ -2019,26 +2044,27 @@ function emitOutboxMachinery(
   durable: ReadonlySet<string>,
   usingMikro = false,
   carriesOrigin = false,
+  delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
 ): string[] {
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).
   const captured = carriesOrigin
-    ? `{ ...event, ${OUTBOX_ORIGIN_KEY}: currentEventOrigin() }`
+    ? `{ ...event, ${DELIVERY_ENVELOPE.originKey}: currentEventOrigin() }`
     : "event";
   // The relay's delivery of one drained row: the origin is split back off the
   // payload and the dispatch runs inside its system principal's frame.
   const redeliver = (indent: string): string[] =>
     carriesOrigin
       ? [
-          `${indent}const { ${OUTBOX_ORIGIN_KEY}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
-          `${indent}  ${OUTBOX_ORIGIN_KEY}?: EventOrigin | null;`,
+          `${indent}const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
+          `${indent}  ${DELIVERY_ENVELOPE.originKey}?: EventOrigin | null;`,
           `${indent}};`,
           `${indent}await runAsEventOrigin(origin, () =>`,
-          `${indent}  inner.dispatch({ ...payload, ${EVENT_ID_KEY}: row.id } as unknown as Events.DomainEvent),`,
+          `${indent}  inner.dispatch({ ...payload, ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent),`,
           `${indent});`,
         ]
       : [
-          `${indent}await inner.dispatch({ ...(row.payload as Events.DomainEvent), ${EVENT_ID_KEY}: row.id } as unknown as Events.DomainEvent);`,
+          `${indent}await inner.dispatch({ ...(row.payload as Events.DomainEvent), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent);`,
         ];
   const types = [...durable].sort().map((t) => JSON.stringify(t));
   const out: string[] = [];
@@ -2052,6 +2078,8 @@ function emitOutboxMachinery(
     out.push(...emitMikroOutboxMachinery(captured, redeliver));
     return out;
   }
+  out.push(...emitDeliveryTable(delivery, carriesOrigin));
+  out.push(``);
   out.push(`export function createOutboxDispatcher(`);
   out.push(`  db: ${TT.NodePgDatabase}<typeof schema>,`);
   out.push(`  inner: ${TT.DomainEventDispatcher},`);
@@ -2059,43 +2087,155 @@ function emitOutboxMachinery(
   out.push(`  return {`);
   out.push(`    async dispatch(event: Events.DomainEvent): Promise<void> {`);
   out.push(`      if (DURABLE_EVENT_TYPES.has(event.type)) {`);
-  out.push(
-    `        await db.insert(schema.${OUTBOX}).values({ type: event.type, payload: ${captured} });`,
-  );
+  out.push(`        const rows = deliveryRowsOf(event);`);
+  out.push(`        if (rows.length > 0) await db.insert(schema.${OUTBOX}).values(rows);`);
   out.push(`        return; // the relay delivers`);
   out.push(`      }`);
   out.push(`      await inner.dispatch(event);`);
   out.push(`    },`);
-  // The TRANSACTIONAL capture seam (design §1): the repository calls this from
-  // inside its save transaction and hands over that transaction's handle, so
-  // the outbox row is written by the same tx that writes the aggregate rows —
-  // commit records "this event is owed", rollback erases both.  The `dispatch`
-  // arm above stays as the non-transactional fallback (relay re-entry, timer /
-  // workflow emits that have no enclosing write tx).
+  // The TRANSACTIONAL capture seam: the repository calls this from inside its
+  // save transaction with that transaction's handle, so the delivery rows
+  // commit with the aggregate rows and roll back with them.  The `dispatch`
+  // arm above is the non-transactional fallback.
   out.push(
     `    async recordDurable(events: readonly Events.DomainEvent[], tx: unknown): Promise<Events.DomainEvent[]> {`,
   );
-  out.push(`      const durable = events.filter((e) => DURABLE_EVENT_TYPES.has(e.type));`);
-  out.push(`      if (durable.length > 0) {`);
-  out.push(`        const txDb = tx as ${TT.NodePgDatabase}<typeof schema>;`);
   out.push(
-    `        await txDb.insert(schema.${OUTBOX}).values(durable.map((event) => ({ type: event.type, payload: ${captured} })));`,
+    `      const rows = events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((e) => deliveryRowsOf(e));`,
   );
+  out.push(`      if (rows.length > 0) {`);
+  out.push(`        const txDb = tx as ${TT.NodePgDatabase}<typeof schema>;`);
+  out.push(`        await txDb.insert(schema.${OUTBOX}).values(rows);`);
   out.push(`      }`);
   out.push(`      return events.filter((e) => !DURABLE_EVENT_TYPES.has(e.type));`);
   out.push(`    },`);
   out.push(`  };`);
   out.push(`}`);
   out.push(``);
+  out.push(...emitDeliveryRelay(carriesOrigin));
+  return out;
+}
+
+/** The capture half of the delivery plan: per durable event type, the rows
+ *  `deliveryRows` (`src/ir/plan/delivery.ts`) says its commit writes — one
+ *  per listener or channel, with the listener's order key read off the event
+ *  — and the destination whose row also streams the browser frame.  Every row
+ *  of one raise shares one message id: the inbox claim key. */
+function emitDeliveryTable(
+  delivery: ReadonlyMap<string, readonly DeliveryRow[]>,
+  carriesOrigin: boolean,
+): string[] {
+  const out: string[] = [];
+  out.push(`type DeliveryTarget = {`);
+  out.push(`  kind: "listener" | "channel";`);
+  out.push(`  destination: string;`);
+  out.push(`  key?: (event: Events.DomainEvent) => unknown;`);
+  out.push(`};`);
+  out.push(``);
+  out.push(`/** The rows each durable event writes, one per listener or channel. */`);
+  out.push(`const DELIVERY_TARGETS: Readonly<Record<string, readonly DeliveryTarget[]>> = {`);
+  for (const [event, rows] of [...delivery].sort(([a], [b]) => a.localeCompare(b))) {
+    if (rows.length === 0) continue;
+    out.push(`  ${event}: [`);
+    for (const r of rows) {
+      const key = r.orderKey ? `, key: ${renderDeliveryKey(r.orderKey, event)}` : "";
+      out.push(
+        `    { kind: ${JSON.stringify(r.kind)}, destination: ${JSON.stringify(r.destination)}${key} },`,
+      );
+    }
+    out.push(`  ],`);
+  }
+  out.push(`};`);
+  out.push(``);
+  out.push(`/** The destination whose row also streams the browser frame. */`);
+  out.push(`const FRAME_DESTINATION: Readonly<Record<string, string>> = {`);
+  for (const [event, rows] of [...delivery].sort(([a], [b]) => a.localeCompare(b))) {
+    const frame = frameDestination(rows);
+    if (frame !== undefined) out.push(`  ${event}: ${JSON.stringify(frame)},`);
+  }
+  out.push(`};`);
+  out.push(``);
+  out.push(`function deliveryRowsOf(event: Events.DomainEvent) {`);
+  out.push(`  const messageId = randomUUID();`);
+  if (carriesOrigin) {
+    out.push(`  const origin = currentEventOrigin();`);
+    out.push(`  const payload = { ...event, ${DELIVERY_ENVELOPE.originKey}: origin };`);
+  } else {
+    out.push(`  const payload = event;`);
+  }
+  out.push(`  return (DELIVERY_TARGETS[event.type] ?? []).map((t) => {`);
+  out.push(`    const key = t.key?.(event);`);
+  out.push(`    return {`);
+  out.push(`      type: event.type,`);
+  out.push(`      payload,`);
+  out.push(`      messageId,`);
+  out.push(`      kind: t.kind,`);
+  out.push(`      destination: t.destination,`);
+  out.push(`      orderKey: key === undefined || key === null ? null : String(key),`);
+  if (carriesOrigin) {
+    out.push(`      tenant: origin?.tenant ?? null,`);
+    out.push(`      origin,`);
+  }
+  out.push(`    };`);
+  out.push(`  });`);
+  out.push(`}`);
+  return out;
+}
+
+/** A listener's order key as a function of the raised event. */
+function renderDeliveryKey(key: ListenerOrderKey, event: string): string {
+  const param = key.kind === "field" ? key.param : "e";
+  const body =
+    key.kind === "field" ? `${param}.${key.field}` : renderExprWithParams(key.expr, new Map());
+  const bound = key.kind === "expr" ? exprParamNames(key.expr) : [param];
+  return `(__e) => { ${bound.map((b) => `const ${b} = __e as Events.${event};`).join(" ")} return ${body}; }`;
+}
+
+/** The parameter names an order-key expression reads (the listener's event
+ *  binding), each bound to the raised event. */
+function exprParamNames(e: ExprIR): string[] {
+  const names = new Set<string>();
+  walkExprDeep(e, (x) => {
+    if (x.kind === "ref" && x.refKind === "param") names.add(x.name);
+  });
+  return [...names];
+}
+
+/** The relay: one row per transaction, claimed with the plan's per-key pick
+ *  (`deliveryPickSql`), delivered inside a savepoint to the one listener or
+ *  channel the row names, and marked done in the same transaction — so a
+ *  listener's effects, its inbox claim and the done mark commit together.  A
+ *  failure rolls the savepoint back, spends an attempt and backs the row off;
+ *  at `maxAttempts` the row parks (`dead_at`), holding back later rows of its
+ *  key for that destination only.  A row with no destination (written before
+ *  the delivery columns) parks at once.  `chain` builds the in-process
+ *  dispatcher over the transaction handle the row is delivered in. */
+function emitDeliveryRelay(carriesOrigin: boolean): string[] {
+  const out: string[] = [];
+  out.push(`type OutboxClaim = {`);
+  out.push(`  id: string;`);
+  out.push(`  type: string;`);
+  out.push(`  payload: Record<string, unknown>;`);
+  out.push(`  message_id: string;`);
+  out.push(`  destination: string;`);
+  out.push(`  attempts: number;`);
+  out.push(`};`);
+  out.push(``);
+  out.push(`const PICK_DELIVERY = ${JSON.stringify(deliveryPickSql("1"))};`);
+  out.push(`const PARK_UNDESTINED = ${JSON.stringify(parkUndestinedSql())};`);
+  out.push(``);
   out.push(`export function startOutboxRelay(`);
   out.push(`  db: ${TT.NodePgDatabase}<typeof schema>,`);
-  out.push(`  inner: ${TT.DomainEventDispatcher},`);
+  out.push(
+    `  chain: ${TT.DomainEventDispatcher} | ((handle: ${TT.NodePgDatabase}<typeof schema>) => ${TT.DomainEventDispatcher}),`,
+  );
   out.push(`  opts: { intervalMs?: number; maxAttempts?: number; batchSize?: number } = {},`);
   out.push(`): () => void {`);
   out.push(...relayOptionLines());
   out.push(`  const retentionMs = outboxRetentionDays() * 86_400_000;`);
   out.push(`  let lastPurge = Date.now();`);
   out.push(`  let draining = false;`);
+  out.push(`  const chainOver = typeof chain === "function" ? chain : () => chain;`);
   out.push(`  const drain = async (): Promise<boolean> => {`);
   out.push(`    if (draining) return true;`);
   out.push(`    draining = true;`);
@@ -2105,43 +2245,68 @@ function emitOutboxMachinery(
       `db.delete(schema.${OUTBOX}).where(lt(schema.${OUTBOX}.dispatchedAt, cutoff))`,
     ),
   );
-  // The pass claims its batch: one transaction locks the rows it takes and
-  // skips the ones another relay holds, so competing replicas never publish
-  // the same row.
-  out.push(`      let halted: unknown;`);
-  out.push(`      await db.transaction(async (tx) => {`);
-  out.push(`        const rows = await tx`);
-  out.push(`          .select()`);
-  out.push(`          .from(schema.${OUTBOX})`);
-  out.push(
-    `          .where(and(isNull(schema.${OUTBOX}.dispatchedAt), isNull(schema.${OUTBOX}.deadAt)))`,
-  );
-  out.push(`          .orderBy(asc(schema.${OUTBOX}.occurredAt))`);
-  out.push(`          .limit(batchSize)`);
-  out.push(`          .for("update", { skipLocked: true });`);
-  out.push(`        for (const row of rows) {`);
+  out.push(`      await db.execute(sql.raw(PARK_UNDESTINED));`);
+  out.push(`      for (let taken = 0; taken < batchSize; taken++) {`);
+  out.push(`        let halted: unknown;`);
+  out.push(`        let more = true;`);
+  out.push(`        await db.transaction(async (tx) => {`);
+  out.push(`          const picked = await tx.execute(sql.raw(PICK_DELIVERY));`);
+  out.push(`          const row = picked.rows[0] as OutboxClaim | undefined;`);
+  out.push(`          if (row === undefined) {`);
+  out.push(`            more = false;`);
+  out.push(`            return;`);
+  out.push(`          }`);
   out.push(`          try {`);
-  // The outbox row id rides on the dispatched event as its event id, so
-  // every consumer's claim in the consumer inbox no-ops on redelivery
-  // (D-CONSUMER-INBOX).  Inline (ephemeral) dispatch carries no id.
-  out.push(...redeliver("            "));
+  out.push(`            await tx.transaction(async (sp) => {`);
+  const fields = [
+    `${DELIVERY_ENVELOPE.eventIdKey}: row.message_id`,
+    `${DELIVERY_ENVELOPE.destinationKey}: row.destination`,
+    `${DELIVERY_ENVELOPE.frameKey}: FRAME_DESTINATION[row.type] === row.destination`,
+  ].join(", ");
+  if (carriesOrigin) {
+    out.push(
+      `              const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
+    );
+    out.push(`                ${DELIVERY_ENVELOPE.originKey}?: EventOrigin | null;`);
+    out.push(`              };`);
+    out.push(`              await runAsEventOrigin(origin, () =>`);
+    out.push(
+      `                chainOver(sp as unknown as ${TT.NodePgDatabase}<typeof schema>).dispatch({ ...payload, ${fields} } as unknown as Events.DomainEvent),`,
+    );
+    out.push(`              );`);
+  } else {
+    out.push(
+      `              await chainOver(sp as unknown as ${TT.NodePgDatabase}<typeof schema>).dispatch({ ...row.payload, ${fields} } as unknown as Events.DomainEvent);`,
+    );
+  }
+  out.push(`            });`);
   out.push(
     `            await tx.update(schema.${OUTBOX}).set({ dispatchedAt: new Date() }).where(eq(schema.${OUTBOX}.id, row.id));`,
   );
   out.push(`          } catch (err) {`);
-  out.push(RELAY_HALT_ON_BROKER_DOWN);
+  out.push(`            if (err instanceof Error && err.name === "BrokerUnavailableError") {`);
+  out.push(`              halted = err;`);
+  out.push(`              return;`);
+  out.push(`            }`);
   out.push(`            const attempts = row.attempts + 1;`);
   out.push(`            const dead = attempts >= maxAttempts;`);
   out.push(
-    `            await tx.update(schema.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null }).where(eq(schema.${OUTBOX}.id, row.id));`,
+    `            const backoffMs = Math.min(intervalMs * 2 ** Math.min(attempts, ${OUTBOX_RELAY.maxBackoffDoublings}), ${OUTBOX_RELAY.maxBackoffMs});`,
+  );
+  out.push(`            const error = err instanceof Error ? err.message : String(err);`);
+  out.push(
+    `            await tx.update(schema.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + backoffMs), lastError: error }).where(eq(schema.${OUTBOX}.id, row.id));`,
   );
   out.push(`            if (dead) {`);
-  out.push(`              ${TS_DEAD_LETTERED_LOG}`);
+  out.push(
+    `              baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, destination: row.destination, attempts, error });`,
+  );
   out.push(`            }`);
   out.push(`          }`);
-  out.push(`        }`);
-  out.push(`      });`);
-  out.push(`      if (halted) throw halted;`);
+  out.push(`        });`);
+  out.push(`        if (halted) throw halted;`);
+  out.push(`        if (!more) break;`);
+  out.push(`      }`);
   out.push(...relayPassTail());
   out.push(`}`);
   return out;
@@ -2476,7 +2641,9 @@ function emitReactionWrapper(
     `): Promise<void> {`,
   ];
   if (consumerKey !== undefined) {
-    out.push(`  const __eventId = (${paramName} as { ${EVENT_ID_KEY}?: string }).${EVENT_ID_KEY};`);
+    out.push(
+      `  const __eventId = (${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey};`,
+    );
   }
   out.push(`  const __deferred = deferredDispatcher(events);`);
   const key = consumerKey !== undefined ? JSON.stringify(consumerKey) : "";
@@ -2598,13 +2765,9 @@ function emitHandlerFn(
   let thisName = "this";
   if (persisted) {
     const T = DOMAIN_NAMES.ts.type(wf.name);
-    const corr = wf.correlationField as string;
-    // Correlation key: the `by <expr>` routing value, else the event field
-    // that name-matches the correlation field (the omitted-`by` rule).
-    const keyExpr = correlation
-      ? renderExprWithParams(correlation, noParams)
-      : `${paramName}.${corr}`;
-    out.push(`  const __key = ${keyExpr};`);
+    out.push(
+      `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
+    );
     if (trigger === "create") {
       // Load-or-allocate: a starter creates the instance if its key is new.
       out.push(`  const state = (await load${T}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
@@ -2741,7 +2904,6 @@ function emitEventSourcedHandlerFn(
   isolation?: IsolationLevel,
 ): string[] {
   const out: string[] = [];
-  const corr = wf.correlationField as string;
   const helpers = esHelperNames(wf);
   // A body that sends or steps runs its own-commit units on the handles the
   // wrapper was given: its own `db` / `events` are the reaction's transaction.
@@ -2778,12 +2940,9 @@ function emitEventSourcedHandlerFn(
   out.push(...bindSystemPrincipal(statements, ctx, records));
   out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
   const noParams = new Map<string, string>();
-  // Correlation key: the `by <expr>` routing value, else the event field that
-  // name-matches the correlation field (the omitted-`by` rule).
-  const keyExpr = correlation
-    ? renderExprWithParams(correlation, noParams)
-    : `${paramName}.${corr}`;
-  out.push(`  const __key = ${keyExpr};`);
+  out.push(
+    `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
+  );
   out.push(`  const __stream = await ${helpers.load}(db, __key as string);`);
   if (trigger === "on") {
     // A continuation needs a started saga — an empty stream means none exists.
@@ -2899,6 +3058,7 @@ function buildProducerOutboxFile(
   ctx: EnrichedBoundedContextIR,
   usingMikro = false,
   carriesOrigin = false,
+  delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
 ): string {
   const durable = durableEventTypes(ctx);
   if (durable.size === 0) return "";
@@ -2915,7 +3075,8 @@ function buildProducerOutboxFile(
         ]
       : [
           `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-          `import { and, asc, eq, isNull, lt } from "drizzle-orm";`,
+          `import { eq, lt, sql } from "drizzle-orm";`,
+          `import { randomUUID } from "node:crypto";`,
           `import * as schema from "../db/schema";`,
         ]),
     ...(carriesOrigin
@@ -2928,11 +3089,18 @@ function buildProducerOutboxFile(
   ];
   out.push(...emitDispatcherFactory(new Map(), usingMikro));
   out.push("");
-  out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin));
+  out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery));
   return `${out.join("\n")}\n`;
 }
 
-function emitDispatcherFactory(byEvent: Map<string, string[]>, usingMikro = false): string[] {
+function emitDispatcherFactory(
+  byEvent: Map<string, string[]>,
+  usingMikro = false,
+  /** With an outbox: each handler's delivery-row destination.  A relayed
+   *  event names its row's destination and runs only that handler; an inline
+   *  dispatch names none and runs every handler. */
+  destinations?: ReadonlyMap<string, string>,
+): string[] {
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
   // request path dispatches AFTER the command committed, so a reactor throw
@@ -2963,7 +3131,7 @@ function emitDispatcherFactory(byEvent: Map<string, string[]>, usingMikro = fals
     out.push(`    await run();`);
     out.push(`  } catch (err) {`);
     out.push(
-      `    const event_id = (event as { ${EVENT_ID_KEY}?: string }).${EVENT_ID_KEY} ?? randomUUID();`,
+      `    const event_id = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID();`,
     );
     out.push(
       `    ${renderHonoStoreLogCall("reactorFailed", "handler, event_type: event.type, event_id, error: err instanceof Error ? err.message : String(err)")}`,
@@ -2981,10 +3149,23 @@ function emitDispatcherFactory(byEvent: Map<string, string[]>, usingMikro = fals
   out.push(`      switch (event.type) {`);
   for (const [event, fns] of byEvent) {
     out.push(`        case "${event}": {`);
-    for (const fn of fns)
+    if (destinations)
       out.push(
-        `          await runReactor(opts, "${fn}", event, () => ${fn}(db, dispatcher, event));`,
+        `          const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
       );
+    for (const fn of fns) {
+      const run = `await runReactor(opts, "${fn}", event, () => ${fn}(db, dispatcher, event));`;
+      if (!destinations) {
+        out.push(`          ${run}`);
+        continue;
+      }
+      const dest = destinations.get(fn);
+      out.push(
+        dest === undefined
+          ? `          if (__destination === undefined) ${run}`
+          : `          if (__destination === undefined || __destination === ${JSON.stringify(dest)}) ${run}`,
+      );
+    }
     out.push(`          break;`);
     out.push(`        }`);
   }
@@ -3022,7 +3203,7 @@ const AUDIT_AFTER_SAVE = "__auditAfterSave";
 /** The queue declaration (`head`) and drain (`tail`) for a rendered command
  *  body, both empty unless `body` queued an audit row.  `tail` goes after the
  *  body's exit saves, inside the same transaction. */
-export function auditAfterSaveLines(
+function auditAfterSaveLines(
   body: readonly string[],
   indent: string,
 ): { head: string[]; tail: string[] } {
@@ -3490,6 +3671,14 @@ export function honoWorkflowStmtTarget(
  *  read behind `Repo.find(<Criterion>)` in a `let` and an `if let`. */
 function firstRowOf(repoName: string, retrievalName: string, args: readonly string[]): string {
   return `(await ${DOMAIN_NAMES.ts.stem(repoName)}.run${DOMAIN_NAMES.ts.type(retrievalName)}(${[...args, "{ limit: 1 }"].join(", ")}))[0] ?? null`;
+}
+
+/** A keyed listener's routing key as TypeScript: the `by <expr>` value, or
+ *  the event field that name-matches the correlation field. */
+function renderOrderKey(key: ListenerOrderKey, paramExprs: Map<string, string>): string {
+  return key.kind === "expr"
+    ? renderExprWithParams(key.expr, paramExprs)
+    : `${key.param}.${key.field}`;
 }
 
 export function renderExprWithParams(

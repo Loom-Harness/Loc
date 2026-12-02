@@ -121,6 +121,8 @@ describe("statement match — node", () => {
     expectBlock(src, [
       "if (o != null) {",
       "const x = o;",
+      'requestLog().info({ event: "operation_invoked", aggregate: "Order", op: "touch", id: x.id as string });',
+      'recordDomainOperation("Order", "touch");',
       "x.touch();",
       "await orders.save(x);",
       "} else {",
@@ -185,6 +187,8 @@ describe("statement match — dotnet / java / python handler and workflow bodies
       "if (o is not null)",
       "{",
       "var x = o;",
+      '_log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "touch", x.Id.Value);',
+      'global::D.Observability.HttpMetrics.RecordDomainOperation("Order", "touch");',
       "x.Touch();",
       "await _orders.SaveAsync(x, cancellationToken);",
     ]);
@@ -200,7 +204,15 @@ describe("statement match — dotnet / java / python handler and workflow bodies
 
   it("python: the handler binds and saves the row only on the present side", async () => {
     const src = await fileOf("python", "d/app/application/close.py");
-    expectBlock(src, ["if o is not None:", "x = o", "x.touch()", "await orders.save(x)", "else:"]);
+    expectBlock(src, [
+      "if o is not None:",
+      "x = o",
+      'log("info", "operation_invoked", aggregate="Order", op="touch", id=x.id)',
+      'record_domain_operation("Order", "touch")',
+      "x.touch()",
+      "await orders.save(x)",
+      "else:",
+    ]);
   });
 });
 
@@ -366,7 +378,8 @@ describe("statement match — elixir", () => {
     expectBlock(src, [
       "if o != nil do",
       "x = o",
-      "with {:ok, x} <- Context.__apply_touch_order(x, %{}),",
+      'with _ <- (Logger.info("operation_invoked", event: "operation_invoked", aggregate: "Order", op: "touch", id: x.id); :telemetry.execute([:d, :domain, :operation], %{count: 1}, %{aggregate: "Order", op: "touch"})),',
+      "{:ok, x} <- Context.__apply_touch_order(x, %{}),",
       "{:ok, _} <- Context.__save_order(x) do",
       "{:ok, nil}",
       "else",

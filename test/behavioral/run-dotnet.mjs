@@ -27,7 +27,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, parseTrx, resetDatabase, awaitOutboxDrained, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
+import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, parseTrx, resetDatabase, awaitOutboxDrained, settlesOutbox, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { writeCaseSource } from "./case-source.mjs";
 import { stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
@@ -136,7 +136,9 @@ export async function run() {
     });
     const headers = {};
     r.headers.forEach((v, k) => { headers[k] = v; });
-    return { ok: true, response: { status: r.status, statusText: r.statusText, headers, body: await r.text() } };
+    const body = await r.text();
+    await globalThis.__loomSettle?.();
+    return { ok: true, response: { status: r.status, statusText: r.statusText, headers, body } };
   });
   const cases = await loadApiTests({ source: readFileSync(E2E_FILE, "utf8"), compile, dispatch, env: BEARER_ENV });
   const results = await runTests(cases);
@@ -284,6 +286,7 @@ async function runCase(c) {
       ),
     );
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
+    globalThis.__loomSettle = !EXTERNAL_BASE && settlesOutbox(c.source) ? () => awaitOutboxDrained(dotnetPgUrl(CONNECTION_STRING)) : undefined;
     const { run } = await import(pathToFileURL(bundle).href);
     const api = await run();
     // The OIDC authorization-code handshake against the fake issuer (off the recorder).

@@ -55,7 +55,9 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     const boot = files.get("boot.ts") ?? "";
     expect(boot).toContain('import { realtimeTee } from "./http/realtime";');
     expect(boot).toContain("const inProcessEvents = realtimeTee(createInProcessDispatcher(db));");
-    expect(boot).toContain("const stopOutboxRelay = startOutboxRelay(db, inProcessEvents);");
+    expect(boot).toContain(
+      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
+    );
   });
 
   it("a project with no broadcast channel keeps the wire-free output", async () => {

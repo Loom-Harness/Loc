@@ -1,0 +1,41 @@
+// The delivery relay's runtime checks (delivery-relay.mjs): one durable event,
+// two listeners — a keyed fold that records arrival order and a keyed
+// workflow whose effect is rolled back when the event is poison.
+system DeliverySys {
+  subdomain Ledger {
+    context Ledger {
+      aggregate Account with crudish {
+        name: string
+        operation post(label: string, poison: bool, ghost: Account id) {
+          emit Posted { account: id, label: label, poison: poison, ghost: ghost }
+        }
+      }
+      repository Accounts for Account { }
+      aggregate Entry with crudish {
+        account: Account id
+        label: string
+      }
+      repository Entries for Entry { }
+      event Posted { account: Account id, label: string, poison: bool, ghost: Account id }
+      channel Feed { carries: Posted  delivery: queue  retention: work }
+      projection Trail keyed by account {
+        account: Account id
+        seen: string
+        on(e: Posted) { seen := seen + "," + e.label }
+      }
+      workflow Audit {
+        accountId: Account id
+        create(e: Posted) by e.account {
+          let entry = Entry.create(account: e.account, label: e.label)
+          if e.poison {
+            let ghost = Accounts.get(e.ghost)
+          }
+        }
+      }
+    }
+  }
+  api LedgerApi from Ledger
+  storage pg { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: pg }
+  deployable d { platform: node contexts: [Ledger] dataSources: [ledgerState] serves: LedgerApi port: 4000 }
+}

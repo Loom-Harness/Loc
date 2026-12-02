@@ -44,7 +44,9 @@ describe("node boot folds projections on every dispatch path", () => {
   it("wraps the relay's and the request path's dispatchers in projectionTee", async () => {
     const files = await generateSystemFiles(SOURCE);
     const boot = files.get("d/boot.ts")!;
-    expect(boot).toContain("startOutboxRelay(db, inProcessEvents)");
+    expect(boot).toContain(
+      "startOutboxRelay(db, (handle) => projectionTee(handle, createInProcessDispatcher(handle)))",
+    );
     expect(boot).toMatch(
       /const inProcessEvents = projectionTee\(db, createInProcessDispatcher\(db\)\);/,
     );

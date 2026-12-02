@@ -93,7 +93,7 @@ interface RelayShape {
 
 const SHAPES: Record<string, RelayShape> = {
   node: {
-    poll: "and(isNull(schema.outbox.dispatchedAt), isNull(schema.outbox.deadAt))",
+    poll: "where d.dispatched_at is null and d.dead_at is null",
     stalePoll: "lt(schema.outbox.attempts",
     purge: "db.delete(schema.outbox).where(lt(schema.outbox.dispatchedAt, cutoff))",
     dead: "deadAt: dead ? new Date() : null",
