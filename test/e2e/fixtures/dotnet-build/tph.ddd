@@ -35,10 +35,12 @@ system PartyDirectory {
 
   resource partiesState { for: Parties, kind: state, use: pg }
 
+  api RegistryApi from Registry
   deployable api {
     platform: dotnet
     contexts: [Parties]
     dataSources: [partiesState]
     port: 8080
+    serves: RegistryApi
   }
 }

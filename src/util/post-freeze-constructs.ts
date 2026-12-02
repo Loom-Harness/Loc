@@ -34,12 +34,17 @@ export type PostFreezeConstruct =
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
-  | "read:producerPolicy@projection";
+  | "read:producerPolicy@projection"
+  /** A built-in aggregate (`DeadLetter`; `src/util/builtin-aggregates.ts`)
+   *  named anywhere in a context or a page: its reader and its operations'
+   *  runtime effects render on the live targets only. */
+  | "aggregate:builtin@context";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:asTenant@workflow",
   "read:producerPolicy@projection",
+  "aggregate:builtin@context",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

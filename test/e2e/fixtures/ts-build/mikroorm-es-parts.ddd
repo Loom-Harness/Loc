@@ -25,5 +25,8 @@ system Warehouse {
   }
   storage pg { type: postgres }
   resource orderLog { for: Orders, kind: eventLog, use: pg }
-  deployable api { platform: node { persistence: mikroorm }, contexts: [Orders], dataSources: [orderLog], port: 4000 }
+  api CoreApi from Core
+  deployable api { platform: node { persistence: mikroorm }, contexts: [Orders], dataSources: [orderLog], port: 4000 
+    serves: CoreApi
+}
 }

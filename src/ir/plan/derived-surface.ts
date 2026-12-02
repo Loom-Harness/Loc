@@ -1,0 +1,82 @@
+// Whether a deployable mounts the derived REST surface of a context it hosts.
+//
+// A deployable mounts an api's routes only when it serves that api.  Hosting a
+// context gives it the context's domain code and persistence, and nothing on
+// the wire: its derived create / read / operation / destroy / history routes
+// are mounted for a context only when a served api covers the context's
+// subdomain (`api X from S`, or an api whose routes dispatch into S).  A
+// context no served api covers mounts no derived route at all.
+//
+// The slots an explicit `route` occupies yield the derived route on them, so a
+// deployable that serves an api also yields the slots of the routes IT mounts —
+// the routes of an api another deployable serves are not its own.
+
+import type { AggregateIR, ApiIR, DeployableIR } from "../types/loom-ir.js";
+import { apiSubdomains } from "../util/api-scope.js";
+import { explicitRouteSlot } from "../util/api-surface.js";
+import { apisServedBy } from "../util/routed-handler.js";
+
+interface SubdomainWithContexts {
+  readonly name: string;
+  readonly contexts: readonly { readonly name: string }[];
+}
+
+/** What `d` mounts of the derived surface of the context named `context`. */
+export type DerivedSurface =
+  /** No served api covers the context's subdomain: no derived route. */
+  | { readonly mounted: false }
+  /** The derived surface is mounted, yielding `slots` to the explicit routes
+   *  of the apis `d` serves into the context. */
+  | { readonly mounted: true; readonly api: string; readonly slots: readonly string[] };
+
+export function derivedSurfaceOf(
+  d: Pick<DeployableIR, "serves">,
+  sys: { readonly apis: readonly ApiIR[]; readonly subdomains: readonly SubdomainWithContexts[] },
+  context: string,
+): DerivedSurface {
+  const subdomain = sys.subdomains.find((s) => s.contexts.some((c) => c.name === context));
+  if (!subdomain) return { mounted: false };
+  const covering = apisServedBy(d as DeployableIR, sys.apis).filter((a) =>
+    apiSubdomains(a, sys.subdomains).includes(subdomain.name),
+  );
+  if (covering.length === 0) return { mounted: false };
+  const slots: string[] = [];
+  for (const api of covering) {
+    for (const route of api.routes) {
+      const slot = explicitRouteSlot(route);
+      if (!slots.includes(slot)) slots.push(slot);
+    }
+  }
+  return { mounted: true, api: covering[0]!.name, slots };
+}
+
+/** The contexts `d` hosts, as it mounts them: an aggregate of a context no
+ *  served api covers is marked `derivedSurface: "unmounted"`, and a covered
+ *  context yields the slots of the explicit routes `d` mounts — not those of
+ *  an api another deployable serves.  The view is idempotent. */
+export function mountedSurfaceView<
+  C extends {
+    readonly name: string;
+    readonly aggregates: readonly AggregateIR[];
+    readonly explicitRouteSlots?: string[];
+  },
+>(
+  d: Pick<DeployableIR, "serves">,
+  sys: { readonly apis: readonly ApiIR[]; readonly subdomains: readonly SubdomainWithContexts[] },
+  contexts: readonly C[],
+): C[] {
+  return contexts.map((ctx) => {
+    const surface = derivedSurfaceOf(d, sys, ctx.name);
+    if (surface.mounted) {
+      return {
+        ...ctx,
+        explicitRouteSlots: [...surface.slots],
+        aggregates: ctx.aggregates.map((a) => ({ ...a, derivedSurface: { api: surface.api } })),
+      };
+    }
+    return {
+      ...ctx,
+      aggregates: ctx.aggregates.map((a) => ({ ...a, derivedSurface: "unmounted" as const })),
+    };
+  });
+}

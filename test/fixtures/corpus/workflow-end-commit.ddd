@@ -1,7 +1,8 @@
-// A workflow without `transactional` commits each save on its own: when it
-// fails after a save, the saved row stays (so a retry must be idempotent).
-// Its `transactional` twin is all-or-nothing: the same failure leaves nothing.
-system WorkflowPartialCommit {
+// A workflow body writes once, at its end, in one transaction.  A failure
+// anywhere before that commit keeps nothing of the body's own: not a branch's
+// change, not a loop iteration's.  Its `transactional` twin
+// holds the transaction from the first read and keeps nothing either.
+system WorkflowEndCommit {
   subdomain Shop {
     context Shop {
       aggregate Order with crudish {
@@ -23,12 +24,29 @@ system WorkflowPartialCommit {
 
       criterion ForOrder(o: Order id) of Counter = order == o
 
-      // Bumps the order's counter (saved at the end of the branch), then fails.
+      // Bumps the order's counter in a branch, then fails.
       workflow BumpThenFail {
         create(o: Order id) {
           if let c = Counters.find(ForOrder(o)) { c.bump() }
           let x = Orders.get(o)
           x.boom()
+        }
+      }
+
+      // Bumps every counter of the order in a loop, then fails.
+      workflow BumpAllThenFail {
+        create(o: Order id) {
+          for c in Counters.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
+          let x = Orders.get(o)
+          x.boom()
+        }
+      }
+
+      // Bumps every counter of the order in a loop and succeeds.
+      workflow BumpAll {
+        create(o: Order id) {
+          for c in Counters.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
+          let x = Orders.get(o)
         }
       }
 
@@ -53,19 +71,29 @@ system WorkflowPartialCommit {
     port: 4000
   }
 
-  test e2e "a failing workflow keeps its earlier saves unless it is transactional" against d {
+  test e2e "a failing workflow keeps none of its writes, transactional or not" against d {
     let o = api.orders.create({ note: "x" })
     let c = api.counters.create({ order: o.id, n: 0 })
 
-    // Non-transactional: the counter's save committed before the failure.
+    // The branch's bump is staged, and the failure leaves it unwritten.
     expect(api.bumpThenFail.run({ o: o.id })).toThrow(422)
-    let afterPartial = api.counters.getById(c)
-    expect(afterPartial.n).toBe(1)
+    let afterBranch = api.counters.getById(c)
+    expect(afterBranch.n).toBe(0)
 
-    // Transactional: the failure rolls the counter's save back.
+    // So is each loop iteration's.
+    expect(api.bumpAllThenFail.run({ o: o.id })).toThrow(422)
+    let afterLoop = api.counters.getById(c)
+    expect(afterLoop.n).toBe(0)
+
+    // The `transactional` twin keeps nothing either.
     expect(api.bumpThenFailAtomically.run({ o: o.id })).toThrow(422)
     let afterAtomic = api.counters.getById(c)
-    expect(afterAtomic.n).toBe(1)
+    expect(afterAtomic.n).toBe(0)
+
+    // A run that succeeds writes every iteration at its end.
+    api.bumpAll.run({ o: o.id })
+    let afterOk = api.counters.getById(c)
+    expect(afterOk.n).toBe(1)
 
     // The remaining CRUD routes.
     expect(api.orders.boom(o)).toThrow(422)

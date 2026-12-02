@@ -280,7 +280,7 @@ system Helpdesk {
 // history, and never touched `ctx.commandHandlers` / `ctx.queryHandlers`.
 function handlerSys(opts: { gate: string; extern: boolean }): string {
   const handler = opts.extern
-    ? `      extern commandHandler CancelOrder(orderId: Order id): Order id;`
+    ? `      commandHandler CancelOrder(orderId: Order id): Order id extern;`
     : `      commandHandler CancelOrder(orderId: Order id): Order id {
         ${opts.gate}
         let o = Orders.get(orderId)

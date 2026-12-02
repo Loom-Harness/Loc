@@ -1,4 +1,5 @@
-// A behavioural case's `.ddd` and the translator tree beside it.
+// A behavioural case's `.ddd`, the translator tree beside it, and the
+// hand-written extern implementations a corpus fixture ships.
 //
 // A rule is NAMED and its English sentence lives in `locales/en/<Ctx>.json`
 // next to the `.ddd` (`ddd generate` reads that tree).  The runners hold a case
@@ -31,4 +32,23 @@ export function copyLocales(locales, destDir) {
 export function writeCaseSource(srcPath, source, locales) {
   writeFileSync(srcPath, source);
   copyLocales(locales, dirname(srcPath));
+}
+
+/** The hand-written extern implementation tree a corpus fixture ships for one
+ *  backend (`hatches/<id>/<backend>/` beside the corpus), or `undefined`.  Its
+ *  files sit at the paths `ddd scaffold` writes them to under the output dir,
+ *  so copying the tree in before `scaffold` makes `scaffold` keep them and
+ *  `generate` wire them, exactly as it treats a user's filled-in file.  A tree
+ *  whose paths drift from the generated layout fails loudly: `scaffold` then
+ *  writes the stub, which answers 501. */
+export function hatchesBeside(dddPath, id, backend) {
+  const dir = join(dirname(dddPath), "hatches", id, backend);
+  return existsSync(dir) ? dir : undefined;
+}
+
+/** Copy a case's hatch tree into the generation output dir — what a runner
+ *  does before `ddd scaffold`.  No-op for a case without one. */
+export function copyHatches(hatches, genDir) {
+  if (!hatches) return;
+  cpSync(hatches, genDir, { recursive: true });
 }

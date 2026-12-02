@@ -154,7 +154,7 @@ system Ext {
         state: string
       }
       repository Invoices for Invoice { }
-      extern commandHandler Settle(invoiceId: string): Invoice id;
+      commandHandler Settle(invoiceId: string): Invoice id extern;
     }
   }
   api OpsApi from Ops {

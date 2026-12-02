@@ -275,13 +275,16 @@
       "seq": 21,
       "method": "POST",
       "path": "/api/crates/{id}/release",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Crate {id} not found",
         "instance": "/api/crates/{id}/release",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Warehouse.Crate"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

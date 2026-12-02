@@ -1,4 +1,4 @@
-# D-PARENT-FIRST — a created aggregate is saved before the rows that reference it
+# D-PARENT-FIRST — a created aggregate is written before the rows that reference it
 
 **Status:** decided by the owner, 2026-11-16.
 
@@ -9,7 +9,10 @@ on its foreign key (a 422) while Elixir, which saves where it creates, worked.
 Where is a created aggregate saved?
 
 **Decision.** Just before the first loop, `if`, `if let` or `match` that reads
-it and saves rows of its own, on every backend.  The plan's `parentFirstSaves`
+it and saves rows of its own, on every backend.  This is the write order inside
+one commit: a workflow body that writes at its end (`workflowWritePoint`)
+stages the parent at that point and writes the staged rows in order, so the
+parent still precedes its children.  The plan's `parentFirstSaves`
 (`src/ir/plan/workflow-parent-saves.ts`) states where; the shared statement
 spine renders the save through each backend's `saveBefore` leaf, and the
 post-body `exit-saves` step drops it from the exit.  A created aggregate an

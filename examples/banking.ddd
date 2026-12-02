@@ -1,5 +1,6 @@
 // Banking bounded context — exercises optional fields, multiple
 // aggregates with cross-references, and a richer `where` filter.
+subdomain Banking {
 context Banking {
 
   enum AccountStatus { Open, Frozen, Closed }
@@ -103,10 +104,12 @@ context Banking {
   criterion AccountsByHolder(holder: Customer id) of Account = this.holder == holder
   criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder && this.status == Open
 }
+}
 
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Banking {
   storage db { type: postgres }
   resource bankingState { for: Banking, kind: state, use: db, index: [Customer.email, Account.status] }
-  deployable banking { platform: node, contexts: [Banking], dataSources: [bankingState] }
+  api BankingApi from Banking
+  deployable banking { platform: node, contexts: [Banking], dataSources: [bankingState], serves: BankingApi }
 }

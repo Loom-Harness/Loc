@@ -17,7 +17,8 @@
 //                       needs write access to the shared category, so a
 //                       grantee cannot write itself a share.
 //   * `Product`       — products follow their category: a row rule calling a
-//                       policy function on the product.
+//                       policy function on the product; an intern may not
+//                       write one at all (`write Product requires …`).
 //   * `Note`          — the role split: managers and support agents read and
 //                       write the org's notes (`local`), clerks only the ones they created
 //                       (`own`), reviewers the org's notes but drafts (a level
@@ -58,6 +59,11 @@ system PolicyRowRules {
       aggregate Note with tenantOwned, auditable, crudish {
         body: string
       }
+      repository OrgRepo for Org { }
+      repository CategoryRepo for Category { }
+      repository CategoryShareRepo for CategoryShare { }
+      repository ProductRepo for Product { }
+      repository NoteRepo for Note { }
 
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy SharedWithMe(p: Product): bool =
@@ -75,15 +81,18 @@ system PolicyRowRules {
         allow own on Note when currentUser.role == "clerk"
         allow write own on Note when currentUser.role == "clerk"
         allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
+        write Product requires currentUser.role != "intern"
       }
     }
   }
+  api CatalogApi from Core
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
     contexts: [Catalog]
     dataSources: [catalogState]
+    serves: CatalogApi
     port: 4000
     auth: required
   }
@@ -183,6 +192,23 @@ system PolicyRowRules {
 
     as { id: "alice", tenantId: "acme", role: "manager" }
     expect(api.categories.getById(tools).name).toBe("Tools")
+  }
+
+  test e2e "an intern may not write products at all" against d {
+    as { id: "alice", tenantId: "acme", role: "manager" }
+    let tools = api.categories.create({ name: "Tools" })
+    let saw = api.products.create({ name: "Saw", category: tools.id })
+
+    // `write Product requires …` gates every write of Product: create,
+    // update and delete answer 403 to an intern, who still reads them.
+    as { id: "ivan", tenantId: "acme", role: "intern" }
+    expect(api.products.getById(saw).name).toBe("Saw")
+    expect(api.products.create({ name: "Drill", category: tools.id })).toThrow(403)
+    expect(api.products.update(saw, { name: "Jigsaw", category: tools.id })).toThrow(403)
+    expect(api.products.destroy(saw)).toThrow(403)
+
+    as { id: "alice", tenantId: "acme", role: "manager" }
+    expect(api.products.getById(saw).name).toBe("Saw")
   }
 
   test e2e "the tenant registry keeps its own self-scope" against d {

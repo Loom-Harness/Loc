@@ -809,6 +809,19 @@ system S {
 }`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
   // V8 — a `Button { icon: }` name the builtin registry lacks.
+  "loom.builtin-position": repoOnly(`    aggregate Order with crudish { code: string }
+    repository Orders for Order
+    event Placed { order: Order id }
+    channel L { carries: Placed  delivery: queue  retention: work }
+    event Bad { letter: DeadLetter id }`),
+  "loom.builtin-readonly": repoOnly(`    aggregate Order with crudish { code: string }
+    repository Orders for Order
+    event Placed { order: Order id }
+    channel L { carries: Placed  delivery: queue  retention: work }
+    command Make { code: string }
+    commandHandler Make(cmd: Make) {
+      let d = DeadLetter.create()
+    }`),
   "loom.button-icon-unknown": uiPage(`Button { "Delete", icon: "trash" }`),
   // Two processes, two maps: a write in one evicts nothing in the other.
   "loom.cache-in-memory-shared": `
@@ -890,7 +903,7 @@ system S {
 system P {
   subdomain S { context C {
     domainService Pricing {
-      operation quote(base: int) audited : int { return base }
+      operation quote(base: int): int audited { return base }
     }
     aggregate Thing { name: string }
     repository Things for Thing
@@ -3153,19 +3166,6 @@ system S {
     }
   }
 }`,
-  // `write X requires` parses before the backends apply it.
-  "loom.policy-form-pending": `
-system S {
-  user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain M {
-    context C {
-      aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, crudish { title: string }
-      policy { write Doc requires currentUser.role == "admin" }
-    }
-  }
-}`,
   // Eval item 39 / ruling D9: a policy called from a context that does not declare it.
   "loom.policy-out-of-scope": `
 system S {
@@ -3919,6 +3919,17 @@ system S {
 system S {
   subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
+  } }
+}`,
+  // A hand-written `command` holding the name the scaffold would give the
+  // `ship` operation's handler.
+  "loom.scaffold-name-taken": `
+system S {
+  subdomain Sub { context C with scaffoldHandlers {
+    aggregate Order with crudish { name: string
+      operation ship() { name := "x" } }
+    repository Orders for Order { }
+    command ShipOrder { id: Order id }
   } }
 }`,
   "loom.seed-abstract-aggregate": repoOnly(`    abstract aggregate Base { name: string }
@@ -5495,22 +5506,6 @@ system S {
     }`),
   // An `eventSourced` workflow's create may only `emit` — no state for a
   // result to read, and the event-sourced route has no result path.
-  // A non-transactional workflow whose loop saves each row as it goes.
-  "loom.workflow-partial-commit": `
-system S {
-  subdomain M { context C {
-    aggregate Item with crudish {
-      qty: int
-      operation take() { precondition qty > 0  qty := qty - 1 }
-    }
-    criterion Any of Item = qty >= 0
-    repository Items for Item { }
-    workflow drain { create() { for x in Items.all(Any, page: { offset: 0, limit: 50 }) { x.take() } } }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
-}`,
   "loom.workflow-return-event-sourced": workflowResult(
     `
       apply(e: Opened) { }

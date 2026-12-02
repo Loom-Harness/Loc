@@ -14,7 +14,7 @@
 // other one.  Two deployables is the point of the fixture; the platform axis
 // applies to both.
 system ProjectionSplitSys {
-  subdomain Ops {
+  subdomain Analytics {
     context Analytics {
       aggregate Visit {
         page: string
@@ -29,6 +29,8 @@ system ProjectionSplitSys {
         select total = count
       }
     }
+  }
+  subdomain Billing {
     context Billing {
       valueobject Money {
         amount: decimal
@@ -41,6 +43,8 @@ system ProjectionSplitSys {
       repository Invoices for Invoice { }
     }
   }
+  api AnalyticsApi from Analytics
+  api BillingApi from Billing
   storage pg { type: postgres }
   resource analyticsState { for: Analytics, kind: state, use: pg }
   resource billingState { for: Billing, kind: state, use: pg }
@@ -48,12 +52,14 @@ system ProjectionSplitSys {
     platform: __PLATFORM__
     contexts: [Analytics]
     dataSources: [analyticsState]
+    serves: AnalyticsApi
     port: 4000
   }
   deployable billing {
     platform: __PLATFORM__
     contexts: [Billing]
     dataSources: [billingState]
+    serves: BillingApi
     port: 4001
   }
 }

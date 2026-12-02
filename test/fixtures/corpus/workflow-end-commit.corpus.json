@@ -1,0 +1,72 @@
+{
+  "//": "Gate for D-WORKFLOW-TX-BOUNDARY (docs/decisions): a workflow body writes once, at its end (workflowWritePoint).",
+  "title": "a workflow body writes once, at its end: a failure before it keeps no branch, loop or delete write; its `transactional` twin keeps none either",
+  "doc": "workflow",
+  "backends": "ALL",
+  "note": "Node writes the body once, at its end.  The frozen backends save at the end of each loop iteration and branch (a listed known difference), so on them the failure keeps the earlier writes: tracked below as expected failures.",
+  "apiCaller": {
+    "//": "The workflows the write-point fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.bumpAll.run (no such aggregate)",
+      "api.bumpAllThenFail.run (no such aggregate)",
+      "api.bumpThenFail.run (no such aggregate)",
+      "api.bumpThenFailAtomically.run (no such aggregate)"
+    ]
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
+        "issue": "#6914",
+        "expect": "fail",
+        "tests": {
+          "a failing workflow keeps none of its writes, transactional or not": "expected 1 to be"
+        },
+        "reason": "frozen target: a workflow body's one end commit renders on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
+        "issue": "#6914",
+        "expect": "fail",
+        "tests": {
+          "a failing workflow keeps none of its writes, transactional or not": "expected 1 to be"
+        },
+        "reason": "frozen target: a workflow body's one end commit renders on node only"
+      },
+      "java": {
+        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
+        "issue": "#6914",
+        "expect": "fail",
+        "tests": {
+          "a failing workflow keeps none of its writes, transactional or not": "expected 1 to be"
+        },
+        "reason": "frozen target: a workflow body's one end commit renders on node only"
+      },
+      "python": {
+        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
+        "issue": "#6914",
+        "expect": "fail",
+        "tests": {
+          "a failing workflow keeps none of its writes, transactional or not": "expected 1 to be"
+        },
+        "reason": "frozen target: a workflow body's one end commit renders on node only"
+      },
+      "elixir": {
+        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
+        "issue": "#6914",
+        "expect": "fail",
+        "tests": {
+          "a failing workflow keeps none of its writes, transactional or not": "expected 1 to be"
+        },
+        "reason": "frozen target: a workflow body's one end commit renders on node only"
+      }
+    }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the `page: { offset, limit }` object literal of a paged repository read: the pass has no rule for it",
+      "issue": "#5931"
+    }
+  }
+}

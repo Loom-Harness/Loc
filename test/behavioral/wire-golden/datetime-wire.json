@@ -494,13 +494,16 @@
       "seq": 35,
       "method": "POST",
       "path": "/api/venues/{id}/soft_delete",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Venue {id} not found",
         "instance": "/api/venues/{id}/soft_delete",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Booking.Venue"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

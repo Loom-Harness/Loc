@@ -1,5 +1,6 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import { forwardsCallerCredential } from "../../ir/enrich/hosting-facts.js";
+import { type BodylessRoute, bodylessRoutes } from "../../ir/plan/bodyless-routes.js";
 import { cachePlanFor } from "../../ir/plan/cache.js";
 import {
   channelPlan,
@@ -818,6 +819,10 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       savePreconditionProblems(args.contexts),
       // A failure inside a named workflow step answers with the step's name.
       contextsHoldSteps(args.contexts, true),
+      bodylessRoutes(
+        args.contexts,
+        args.deployable.serves.flatMap((n) => args.sys.apis.filter((a) => a.name === n)),
+      ),
     ),
   );
   out.set("app/http/wire_models.py", renderPyWireModels(merged));
@@ -2070,6 +2075,9 @@ function renderProblemPy(
   /** True when a workflow body holds a `step` block: a refusal answered after a
    *  named step failed then carries the step's name. */
   hasSteps = false,
+  /** The routes that read no body (`bodylessRoutes`): the media-type contract
+   *  lets a request to one through whatever its content type. */
+  bodyless: readonly BodylessRoute[] = [],
 ): string {
   // The 403 body is the constant `Forbidden` under every verifier: the failed
   // gate is DSL source, which stays in the `forbidden` log line only.
@@ -2440,6 +2448,21 @@ UNSUPPORTED_MEDIA_TYPE = ${JSON.stringify(wireFixedDetail("unsupported-media-typ
 MISSING_FIELD_SUFFIX = ${JSON.stringify(fieldSentenceSuffix("missing"))}
 
 
+_BODYLESS_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (${bodyless
+    .map(
+      (r) =>
+        `\n    (${JSON.stringify(r.method)}, re.compile(${JSON.stringify(`^${r.path.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{[^}]+\}/g, "[^/]+")}/?$`)})),`,
+    )
+    .join("")}${bodyless.length > 0 ? "\n" : ""})
+
+
+def _reads_no_body(scope: Scope) -> bool:
+    """A route that declares no request body answers any request, whatever its
+    content type: the media-type contract below covers the routes that read one."""
+    path = str(scope["path"])
+    return any(scope["method"] == method and pattern.match(path) for method, pattern in _BODYLESS_ROUTES)
+
+
 class JsonBodyMiddleware:
     """The request-body media-type contract every backend shares (RS-39).
 
@@ -2447,6 +2470,8 @@ class JsonBodyMiddleware:
       so a parameterless command (\`operation confirm()\`) answers a body-less
       POST exactly as it answers \`{}\`, and a command WITH required fields
       earns the same 422 \`errors[]\` a \`{}\` would.
+    - A route that declares no request body (a parameterless operation) answers
+      any request, whatever its content type or body.
     - A body under a foreign \`Content-Type\` — or content with none — is
       refused with the declared 415, not handed to pydantic as a 422.  An
       empty body does not excuse a foreign media type: the caller declared it.
@@ -2466,7 +2491,7 @@ class JsonBodyMiddleware:
             await self.app(scope, receive, send)
             return
         content_type = Headers(scope=scope).get("content-type")
-        if content_type is not None and content_type.lower().startswith("multipart/"):
+        if (content_type is not None and content_type.lower().startswith("multipart/")) or _reads_no_body(scope):
             await self.app(scope, receive, send)
             return
         chunks: list[bytes] = []

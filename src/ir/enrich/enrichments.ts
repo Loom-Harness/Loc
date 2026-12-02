@@ -82,6 +82,7 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { liveHostedContexts, withBuiltinsWhereLive } from "./builtin-hosting.js";
 import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.js";
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
@@ -103,6 +104,7 @@ import {
   applyPolicyReadGates,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
+import { applyPolicyWriteGates } from "./policy-write-gates.js";
 import { applyShareGates } from "./share-gates.js";
 
 // ---------------------------------------------------------------------------
@@ -150,7 +152,13 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
     systems: loom.systems.map((s) => enrichSystem(s, enrichedRootVOs, rootEnums, rootPayloads)),
     contexts: attachSiblingValueObjects(
       loom.contexts.map((c) =>
-        enrichContext(c, enrichedRootVOs, rootEnums, "literal", rootPayloads),
+        enrichContext(
+          withBuiltinsWhereLive(c, false),
+          enrichedRootVOs,
+          rootEnums,
+          "literal",
+          rootPayloads,
+        ),
       ),
     ),
     rootValueObjects: enrichedRootVOs,
@@ -252,11 +260,12 @@ function enrichSystem(
   }
   // First enrich each subdomain's contexts (auto-findAll, wire-shape,
   // routeSlug).
+  const live = liveHostedContexts(sys);
   const subdomains: EnrichedSubdomainIR[] = sys.subdomains.map((m) => ({
     ...m,
     contexts: m.contexts.map((c) => ({
       ...enrichContext(
-        c,
+        withBuiltinsWhereLive(c, live.has(c.name)),
         rootValueObjects,
         rootEnums,
         urlStyleBySubdomain.get(m.name) ?? "literal",
@@ -784,9 +793,13 @@ export function enrichContext(
   // A `mask unless` field's write sinks inherit its predicate as a hoisted
   // gate (`mask-taint.ts`).
   // `allow share on X` gates the lifecycle of X's share (`share-gates.ts`).
-  const aggregates = applyShareGates(
-    withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects, urlStyle))),
-    ctx.policyShareGates,
+  // `write X requires` gates every write of X (`policy-write-gates.ts`).
+  const aggregates = applyPolicyWriteGates(
+    applyShareGates(
+      withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects, urlStyle))),
+      ctx.policyShareGates,
+    ),
+    ctx.policyWriteGates,
   );
   // paged-run (paged-queryHandler): a paged `queryHandler` over
   // `Repo.all(<Criterion>)` needs the #1904 paged FIND repo-method synthesized

@@ -1,0 +1,39 @@
+// The node second line behind `loom.tenantless-tenant-work`: a tenant-owned
+// insert with no principal in scope and no tenant of its own is refused at run
+// time instead of persisting an empty tenant.  Wiring nothing boots: phase ⑦
+// refuses every body that would reach the guard, so no corpus fixture can.
+import { describe, expect, it } from "vitest";
+import { generateSystemFiles } from "../../_helpers/generate.js";
+
+const SRC = `
+system S {
+  user { id: string  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Doc with tenantOwned, crudish { title: string }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  port: 4000  auth: required }
+}`;
+
+describe("tenant-less insert guard (node)", () => {
+  it("refuses a tenant-owned insert with neither a principal nor a tenant", async () => {
+    const files = await generateSystemFiles(SRC);
+    const stamp = [...files].find(([p]) => p.endsWith("db/audit-stamp.ts"))?.[1] ?? "";
+    const insert = stamp.slice(stamp.indexOf("export function stampInsertDoc"));
+    expect(insert).toContain(
+      '  if (!ctx?.currentUser && (row.tenantId == null || row.tenantId === "")) {',
+    );
+    // Before the unstamped return, or it never runs.
+    expect(insert.indexOf("row.tenantId == null")).toBeLessThan(
+      insert.indexOf("if (!ctx) return row;"),
+    );
+    // The registry carries no tenant column, so it takes no guard.
+    const org = stamp.slice(stamp.indexOf("export function stampInsertOrg"));
+    expect(org.slice(0, org.indexOf("\n}\n"))).not.toContain("row.tenantId");
+  });
+});

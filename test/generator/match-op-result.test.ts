@@ -106,14 +106,16 @@ function expectBlock(src: string, lines: string[]): void {
 }
 
 describe("matched op result — node", () => {
-  it("the workflow binds the result, saves in the success arm, nothing in the error arm", async () => {
+  it("the workflow binds the result, stages the save in the success arm, nothing in the error arm", async () => {
     const src = await fileOf("node", "d/http/workflows.ts");
     expectBlock(src, [
       "const r = a.withdraw(amt);",
       "switch (r.type) {",
       'case "int": {',
       "const left = r.value;",
-      "await accounts.save(a);",
+      "__writes.push(async (tx) => {",
+      "await new AccountRepository(tx, __deferred).save(a);",
+      "});",
       "break;",
       "}",
       'case "Insufficient": {',

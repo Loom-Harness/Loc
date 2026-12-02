@@ -23,5 +23,8 @@ system Roster {
   storage pg { type: postgres }
   resource squadLog { for: Squads, kind: eventLog, use: pg }
   resource playerState { for: Squads, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }, contexts: [Squads], dataSources: [squadLog, playerState], port: 4000 }
+  api CoreApi from Core
+  deployable api { platform: node { persistence: mikroorm }, contexts: [Squads], dataSources: [squadLog, playerState], port: 4000 
+    serves: CoreApi
+}
 }
