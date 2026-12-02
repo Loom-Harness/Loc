@@ -106,7 +106,8 @@ function scaffoldSystem(profile: FrameworkProfile): string {
       ui WebApp with scaffold(subdomains: [Sales]) { ${frameworkClause} }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
+      api SalesApi from Sales
+      deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: ${profile.platform}, targets: api, ui: WebApp, port: 3009 }
     }
   `;
