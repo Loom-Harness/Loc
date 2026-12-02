@@ -3480,10 +3480,11 @@ export function honoWorkflowStmtTarget(
               `${indent}if (!${name}) ${tsNotFoundThrow(st.aggName, args)}`,
             ]
           : [`${indent}const ${name} = await ${repo}.${st.method}(${args});`];
-      // A by-id load runs the row-independent gates of the calls on its row
-      // before it and their row-reading gates right after it (`gates`), as the
-      // derived route's ladder does.
+      // A by-id load runs its read gates and the row-independent gates of the
+      // calls on its row before it, and their row-reading gates right after it
+      // (`gates`), as the derived route's ladder does.
       return [
+        ...gates.beforeRead(st).map((g) => gateLine(g, indent, "this")),
         ...gates.beforeLoad(st).map((h) => hoistedGateLine(h, indent)),
         ...load,
         ...gates.afterLoad(st).map((h) => hoistedGateLine(h, indent)),
@@ -3641,10 +3642,13 @@ export function honoWorkflowStmtTarget(
               : firstRowOf(st.repoName, st.retrievalName, args);
       const thenSaves = blockSaves(inner, st.savesInThen);
       const elseSaves = blockSaves(inner, st.savesInElse);
+      // A by-id source runs its read gates before the read (`gates`).
+      const readGateLines = gates.beforeRead(st).map((g) => gateLine(g, indent, "this"));
       // A guard — nothing on a hit, the 404 on a miss — reads as one negated
       // branch; the binding stays narrowed to non-null after it.
       if (thenLines.length === 0 && thenSaves.length === 0 && elseLines.length > 0) {
         return [
+          ...readGateLines,
           `${indent}const ${DOMAIN_NAMES.ts.binding(st.var)} = ${lookup};`,
           `${indent}if (${DOMAIN_NAMES.ts.binding(st.var)} === null) {`,
           ...elseLines,
@@ -3653,6 +3657,7 @@ export function honoWorkflowStmtTarget(
         ];
       }
       const out = [
+        ...readGateLines,
         `${indent}const ${DOMAIN_NAMES.ts.binding(st.var)} = ${lookup};`,
         `${indent}if (${DOMAIN_NAMES.ts.binding(st.var)} !== null) {`,
         ...thenLines,

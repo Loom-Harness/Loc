@@ -1,0 +1,112 @@
+// `enforcement: denyByDefault` refuses an UNGATED by-id read through a query
+// handler exactly as it refuses the derived `GET /<aggs>/{id}`.
+//
+// Under `denyByDefault` an aggregate with no `policy { read X requires … }`
+// fails closed: its derived list and by-id reads answer 403 for every caller.
+// A `queryHandler` that loads the same row by id (`let o = Secrets.get(id)`,
+// the body `scaffoldHandlers` writes for `Get<Agg>ById`) is that read served
+// through another route, so it refuses alike — the deny runs before the load
+// (`byIdReadGates`), so a refused caller learns nothing about which ids exist.
+//
+//   * `FetchSecret`  — the ungated by-id read.  → 403, like the derived route.
+//   * `FetchNote`    — the READ control: `Note` declares a read policy the
+//     caller holds, so its by-id read serves.  → 200.
+//   * `ReviseSecret` — the WRITE control: a command handler's by-id load is
+//     the write route's load, authorized by the action's own gate, so the
+//     read deny does not reach it (the derived `POST /{id}/reword` serves too).
+//
+// Each handler carries its own `requires`: under `denyByDefault` a routed
+// handler must state its exposure.  That gate opens the ROUTE; the read of the
+// row is still the aggregate's to grant.
+system ByIdDenyHandlers {
+  user { id: string  role: string }
+  auth {
+    enforcement: denyByDefault
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+    }
+    claims: { role: "realm_access.roles" }
+  }
+
+  subdomain Ops {
+    context Store {
+      aggregate Secret {
+        body: string
+        create(body: string) { requires currentUser.role == "agent" }
+        operation reword(body: string) {
+          requires currentUser.role == "agent"
+          this.body := body
+        }
+      }
+      repository Secrets for Secret { }
+
+      aggregate Note {
+        text: string
+        create(text: string) { requires currentUser.role == "agent" }
+      }
+      repository Notes for Note { }
+
+      policy { read Note requires currentUser.role == "agent" }
+
+      queryHandler FetchSecret(id: Secret id): Secret {
+        requires currentUser.role == "agent"
+        let o = Secrets.get(id)
+        return o
+      }
+
+      queryHandler FetchNote(id: Note id): Note {
+        requires currentUser.role == "agent"
+        let o = Notes.get(id)
+        return o
+      }
+
+      commandHandler ReviseSecret(id: Secret id, wording: string) {
+        requires currentUser.role == "agent"
+        let o = Secrets.get(id)
+        o.reword(wording)
+      }
+    }
+  }
+
+  test e2e "an ungated by-id read is refused through a query handler as through the derived route" against d {
+    let s = api.secrets.create({ body: "S-1" })
+    // The derived by-id read fails closed …
+    expect(api.secrets.getById(s)).toThrow(403)
+    // … and so does the query handler that loads the same row.
+    expect(api.store.fetchSecret(s)).toThrow(403)
+    // A missing id is refused alike: the deny runs before the load.
+    expect(api.store.fetchSecret("00000000-0000-4000-8000-0000000000d1")).toThrow(403)
+
+    // The derived list read fails closed too.
+    expect(api.secrets.all()).toThrow(403)
+
+    // The WRITE controls: a write route's load is not a read, through the
+    // derived operation and through the command handler alike.
+    api.secrets.reword(s, { body: "S-2" })
+    api.store.reviseSecret(s, "S-3")
+
+    // The READ control: a read policy the caller holds opens the by-id read.
+    let n = api.notes.create({ text: "N-1" })
+    expect(api.store.fetchNote(n).text).toBe("N-1")
+    expect(api.notes.getById(n).text).toBe("N-1")
+    expect(api.notes.all().total).toBe(1)
+  }
+
+  api StoreApi from Ops {
+    route GET "/store/secrets/{id}" -> Store.FetchSecret
+    route GET "/store/notes/{id}" -> Store.FetchNote
+    route POST "/store/secrets/{id}/reword" -> Store.ReviseSecret
+  }
+  storage primary { type: postgres }
+  resource storeState { for: Store, kind: state, use: primary }
+
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Store]
+    dataSources: [storeState]
+    serves: StoreApi
+    port: 4000
+    auth: required
+  }
+}
