@@ -19,6 +19,7 @@ import {
   PACK_FAMILY_FACTS,
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
+import { BUILTIN_AGGREGATES } from "../../../util/builtin-aggregates.js";
 import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
 import {
   POST_FREEZE_CONSTRUCTS,
@@ -103,7 +104,60 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "aggregate:builtin@context": {
+    label: "the built-in aggregates (`DeadLetter`)",
+    backend: (ctx) => {
+      const names = builtinNamesIn(ctx);
+      return names.length === 0
+        ? []
+        : [
+            {
+              what: `context '${ctx.name}' (naming ${quoted(names)})`,
+              source: ctx.name,
+              origin: ctx.origin,
+            },
+          ];
+    },
+    ui: (ui) => {
+      const names = builtinNamesIn(ui);
+      return names.length === 0
+        ? []
+        : [
+            {
+              what: `ui '${ui.name}' (naming ${quoted(names)})`,
+              source: ui.name,
+              origin: undefined,
+            },
+          ];
+    },
+  },
 };
+
+const quoted = (names: readonly string[]): string => names.map((n) => `'${n}'`).join(", ");
+
+/** The built-in declaration names (an aggregate, its repository, its response
+ *  record) a lowered context or ui names, in a stable order.  A built-in's own
+ *  declaration is not in a frozen-hosted context (enrichment keeps it only
+ *  where a live backend serves it), so any name left is a use.  A string
+ *  literal is text, not a use. */
+function builtinNamesIn(root: unknown): string[] {
+  const names = new Set(BUILTIN_AGGREGATES.flatMap((b) => [b.name, b.repository, b.response]));
+  const hit = new Set<string>();
+  const seen = new Set<unknown>();
+  const visit = (v: unknown): void => {
+    if (v === null || typeof v !== "object" || seen.has(v)) return;
+    seen.add(v);
+    if ((v as { kind?: unknown }).kind === "literal") return;
+    for (const [key, child] of Object.entries(v)) {
+      if (key === "origin") continue;
+      if (typeof child === "string") {
+        if (names.has(child)) hit.add(child);
+      } else visit(child);
+    }
+  };
+  visit(root);
+  return [...hit].sort();
+}
 
 /** The live ui frameworks, each with its live design packs, for the message. */
 function liveUiTargets(): string {

@@ -1,4 +1,5 @@
 import { type AstNode, AstUtils } from "langium";
+import { contextMembers } from "../../language/builtin-libraries.js";
 import { factoryRecordFields } from "../../language/factory-call.js";
 import type {
   Aggregate,
@@ -135,7 +136,7 @@ export function lowerWorkflow(
   const aggsByName = new Map<string, Aggregate>();
   const reposByName = new Map<string, Repository>();
   const repoForAgg = new Map<string, string>(); // aggName -> repoName
-  for (const m of ctx.members) {
+  for (const m of contextMembers(ctx)) {
     if (isAggregate(m)) aggsByName.set(m.name, m);
     else if (isRepository(m)) {
       reposByName.set(m.name, m);
@@ -307,7 +308,7 @@ function ctxAggRepoMaps(ctx: BoundedContext): {
   const aggsByName = new Map<string, Aggregate>();
   const reposByName = new Map<string, Repository>();
   const repoForAgg = new Map<string, string>();
-  for (const m of ctx.members) {
+  for (const m of contextMembers(ctx)) {
     if (isAggregate(m)) aggsByName.set(m.name, m);
     else if (isRepository(m)) {
       reposByName.set(m.name, m);

@@ -25,16 +25,22 @@ import {
   type ValueCollectionIR,
   valueCollectionsFor,
 } from "../../ir/util/value-collections.js";
+import { builtinDescriptor } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { camelizeSnake } from "./emit/schema.js";
 import { type ForeignProbe, refAdmissionLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
-import { drizzleKindPredicate } from "./repository-find-predicate.js";
+import {
+  drizzleKindPredicate,
+  drizzleScopeCall,
+  repoTableName,
+} from "./repository-find-predicate.js";
 import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
 import { inRowTenant } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
@@ -316,6 +322,7 @@ export function saveMethod(
   emitTrace = false,
   foreign: readonly ForeignProbe[] = [],
 ): string {
+  if (agg.builtin) return builtinSaveMethod(agg, ctx);
   // Inner body of the save transaction at 6-space indent.  Built into a
   // local array so the trace-on variant can wrap it with try/catch +
   // tx_* logs without duplicating the body.
@@ -574,4 +581,36 @@ export function projectionObject(
   entries: { fieldName: string; expr: string }[],
 ): string {
   return `{ ${entries.map((e) => `${e.fieldName}: ${e.expr}`).join(", ")} }`;
+}
+
+/** A built-in's `save`: it writes no fields.  It applies the runtime effect the
+ *  operation asked for (`BuiltinOperation.effect`) to the one row it loaded,
+ *  inside the built-in's write scope — so a row that stopped being this
+ *  aggregate's (a dead letter another caller already retried) is left alone. */
+function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
+  const b = builtinDescriptor(agg.name);
+  const own = `schema.${repoTableName(agg, ctx)}`;
+  const runtime = `schema.${TS_RUNTIME.outboxTable}`;
+  const scope = drizzleScopeCall(agg, ctx, { write: true });
+  const where = `and(eq(${own}.id, aggregate.id as string)${scope ? `, ${scope}` : ""})`;
+  const camel = (col: string): string =>
+    col.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase());
+  const arms = b.operations.map((op, i) => {
+    const head = `${i === 0 ? "    if" : " else if"} (effect === ${JSON.stringify(op.name)}) {`;
+    const stmt =
+      op.effect.kind === "delete"
+        ? `      await this.db.delete(${runtime}).where(where);`
+        : `      await this.db.update(${runtime}).set({ ${Object.entries(op.effect.set)
+            .map(([col, v]) => `${camelizeSnake(col)}: ${v === null ? "null" : String(v)}`)
+            .join(", ")} }).where(where);`;
+    return [head, stmt, "    }"].join("\n");
+  });
+  return lines(
+    `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    `    const effect = aggregate.pullRuntimeEffect();`,
+    `    const where = ${where};`,
+    arms.join(""),
+    `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
+    `  }`,
+  );
 }

@@ -46,10 +46,26 @@ export const SHARE_GRANTEE_KINDS = ["Org", "Subtree", "User"] as const;
 /** The sharing library's declarations. */
 export const SHARING_DECLARATION_NAMES = [SHARE_GRANTEE_KIND] as const;
 
+/** The dead-letter built-in aggregate, its ambient repository and its read
+ *  record — seen by a context that publishes on a durable channel
+ *  (`src/util/builtin-aggregates.ts`). */
+export const DEAD_LETTER = "DeadLetter";
+export const DEAD_LETTERS = "DeadLetters";
+export const DEAD_LETTER_RESPONSE = "DeadLetterResponse";
+
+/** The built-in aggregates' declarations: each aggregate, its repository and
+ *  its response record. */
+export const BUILTIN_AGGREGATE_DECLARATION_NAMES = [
+  DEAD_LETTER,
+  DEAD_LETTERS,
+  DEAD_LETTER_RESPONSE,
+] as const;
+
 /** Built-in declarations that are not types in position. */
 const BUILTIN_DECLARATION_NAMES = [
   ...PARSE_DECLARATION_NAMES,
   ...SHARING_DECLARATION_NAMES,
+  ...BUILTIN_AGGREGATE_DECLARATION_NAMES,
 ] as const;
 
 /** Every name only the toolchain may declare. */
