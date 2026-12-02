@@ -120,9 +120,9 @@ function sh(cmd: string, cwd: string, timeout = 120_000): string {
   return execSync(cmd, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout });
 }
 
-/** The fixture's database: compose creates one per storage, named after it
- *  (`storage pg`). */
-const DB_NAME = "pg";
+/** The fixture's database: compose creates one per backend deployable, named
+ *  after it (`deployable d`). */
+const DB_NAME = "d";
 
 function psql(cwd: string, project: string, query: string): string {
   return sh(

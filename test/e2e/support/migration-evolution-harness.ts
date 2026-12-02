@@ -661,11 +661,13 @@ export async function runMoneyBoundsCatchUpGate(): Promise<void> {
     // column in the recorded chain entry's schema (schema/table/column
     // discovered from the entry itself, not hard-coded).
     const hasMoney = (p: string): boolean =>
-      JSON.parse(fs.readFileSync(p, "utf8")).schema?.tables?.some((t: { columns?: { type?: { kind?: string } }[] }) =>
-        t.columns?.some((c) => c.type?.kind === "decimal"),
+      JSON.parse(fs.readFileSync(p, "utf8")).schema?.tables?.some(
+        (t: { columns?: { type?: { kind?: string } }[] }) =>
+          t.columns?.some((c) => c.type?.kind === "decimal"),
       ) ?? false;
     const entryPath = chainEntries(tree).find(hasMoney);
-    if (!entryPath) throw new Error(`no recorded migration with a money column under ${chainDir(tree)}`);
+    if (!entryPath)
+      throw new Error(`no recorded migration with a money column under ${chainDir(tree)}`);
     const entry = JSON.parse(fs.readFileSync(entryPath, "utf8"));
     const snap = entry.schema;
     let stripped = 0;
