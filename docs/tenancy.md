@@ -384,7 +384,34 @@ off the referenced aggregate (D-REF-ADMISSION):
 | `tenantOwned`, table beside the row | `row-tenant` | probed under the target's read scope |
 | `crossTenant`, or no `tenancy by` | `global` | the foreign key alone |
 | the registry | `global` | the foreign key alone — a row may name another org (a share's grantee) |
-| `tenantOwned` in another context | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
+| `tenantOwned` in another context the deployable cannot reach | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
+
+A reference into **another context** is checked on save wherever the
+deployable reaches the producer's rows — it hosts the producer's context on
+the writer's storage (`foreignReferences`).  The check is the producer's
+ordinary by-id read as the caller: its read gate (`policy { read X requires
+… }`, or the deny literal under `denyByDefault`), then a lookup under its read
+scope.  A row the caller could not read — another tenant's, one the gate
+refuses, one that does not exist — is refused alike, with the same 422.  This
+holds for any target, `crossTenant` and untenanted ones included (there is no
+foreign key across contexts, so existence is checked too).
+
+```ddd
+context Orders {
+  aggregate Order with tenantOwned, crudish {
+    customer: Customers.Customer id   // probed: Customer's gate, then its scope
+  }
+}
+```
+
+A target the deployable cannot reach — another storage, another deployable —
+cannot be checked.  Under `enforcement: denyByDefault` the model does not
+compile (`loom.tenancy-ref-unresolvable`, naming the fixes: host the producer
+beside the writer on its storage, move the reference into the producer's
+context, or carry a value instead of the id); under `opt` a tenant-scoped
+target is reported as a warning.  The reference backend renders the foreign
+check; a frozen backend keeps the context-local reach above.
+<!-- gate: `test/fixtures/corpus/foreign-id-check.ddd` -->
 
 The probe is decided once in `src/ir/plan/ref-scope.ts` (`admittedReferences`)
 and rendered in each backend's repository **save**, before the row is written
@@ -822,6 +849,46 @@ caller only (`loom.policy-when-not-caller-only`); `own` needs a `createdBy`
 column (`loom.policy-own-no-creator`); read scopes that reach each other
 through `exists` are refused (`loom.policy-row-cycle`); and a policy function
 that calls itself is `loom.policy-fn-cycle`.
+
+## Tenant-less bodies
+
+An event is a **tenant event**: it carries the tenant of the row it is raised
+on, else the raiser's. `event X crossTenant { … }` declares one that carries no
+tenant, raised only by its timer, an operation of a `crossTenant` aggregate, or
+a reaction to another `crossTenant` event (`loom.cross-tenant-event-raised`);
+no ui listens to one (`loom.cross-tenant-event-ui`).
+
+A reaction to a timer tick or a `crossTenant` event is **tenant-less**: it runs
+as the system principal with no tenant. It reads every tenant's rows under
+`ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
+raises a tenant event, sends — only inside a tenant scope block
+(`loom.tenantless-tenant-work`):
+
+```ddd
+event PlanRepriced crossTenant { plan: Plan id }
+workflow remind {
+  plan: Plan id
+  create(e: PlanRepriced) by e.plan {
+    let owing = Invoices.all(Owing) ignoring tenantOwned
+    for o in owing {
+      as tenant o { let reminder = Reminder.create(invoice: o.id, note: "repriced") }
+    }
+  }
+}
+```
+
+Inside `as tenant o { … }` the body runs as the system principal of `o`'s
+tenant — a registry row is its own tenant, a tenant-owned row carries its
+`tenantId` (`loom.tenant-scope-row` otherwise) — and what it creates or changes
+is saved at the block's end, in that tenant. A body that has a tenant takes no
+scope block (`loom.tenant-scope-outside-tenantless`). On node:
+
+```ts
+await runAsEventOrigin({ tenant: String(o.tenantId), causedBy: currentEventOrigin()?.causedBy ?? null }, async () => {
+  const reminder = Reminder.create(…);
+  await reminders.save(reminder);
+});
+```
 
 ## `organizationContext` — the operating scope and its switch gate
 

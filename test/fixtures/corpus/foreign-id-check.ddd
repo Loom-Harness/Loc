@@ -1,0 +1,113 @@
+// A reference into ANOTHER context is checked on save when the deployable
+// reaches the producer's rows — its context is hosted beside the writer, on
+// the same storage (docs/tenancy.md → "Reference admission").  The check is
+// the producer's ordinary by-id read as the caller: its read gate, then its
+// row scope.  A row the caller could not read is refused exactly like a
+// missing one (422, the dangling-reference answer), so the refusal tells the
+// caller nothing about rows outside its reach.
+//
+// `Orders.Order` references three aggregates of its sibling `Customers`:
+//   - `Customer`: `tenantOwned` — another tenant's row is outside the scope;
+//   - `Vault`: `tenantOwned` and read-gated to managers;
+//   - `Region`: `crossTenant` (shared by every tenant) — only existence is
+//     checked.
+system ForeignIdCheck {
+  user { id: string  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Sales {
+    context Accounts {
+      aggregate Org { name: string }
+    }
+
+    context Customers {
+      aggregate Customer with tenantOwned {
+        name: string
+        create(name: string) { name := name }
+      }
+      aggregate Vault with tenantOwned {
+        code: string
+        create(code: string) { code := code }
+      }
+      aggregate Region crossTenant {
+        name: string
+        create(name: string) { name := name }
+      }
+      repository Customers for Customer { }
+      repository Vaults for Vault { }
+      repository Regions for Region { }
+      policy {
+        read Vault requires currentUser.role == "manager"
+      }
+    }
+
+    context Orders {
+      aggregate Order with tenantOwned, crudish {
+        item: string
+        customer: Customers.Customer id
+        vault: Customers.Vault id?
+        regions: Customers.Region id[]
+      }
+      repository Orders for Order { }
+    }
+  }
+
+  api SalesApi from Sales
+
+  storage pg { type: postgres }
+  resource accountsState { for: Accounts, kind: state, use: pg }
+  resource customersState { for: Customers, kind: state, use: pg }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Accounts, Customers, Orders]
+    dataSources: [accountsState, customersState, ordersState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a foreign id is saved only when the caller may read the row it names" against d {
+    as { id: "gina", tenantId: "globex", role: "manager" }
+    let gamma = api.customers.create({ name: "Gamma" })
+
+    as { id: "mona", tenantId: "acme", role: "manager" }
+    let ada = api.customers.create({ name: "Ada" })
+    let safe = api.vaults.create({ code: "V-1" })
+    let north = api.regions.create({ name: "North" })
+
+    // Every reference names a row the manager may read.
+    let lamp = api.orders.create({ item: "lamp", customer: ada.id, vault: safe.id, regions: [north.id] })
+    expect(api.orders.getById(lamp).customer).toBe(ada.id)
+
+    // Another tenant's customer is outside the producer's tenant floor: the
+    // save is refused like a missing row.
+    expect(api.orders.create({ item: "desk", customer: gamma.id, regions: [] })).toThrow(422)
+    expect(api.orders.create({ item: "desk", customer: "00000000-0000-4000-8000-000000000001", regions: [] })).toThrow(422)
+    // A global target is checked for existence, element by element.
+    expect(api.orders.create({ item: "desk", customer: ada.id, regions: [north.id, "00000000-0000-4000-8000-000000000002"] })).toThrow(422)
+    // An update re-checks what it writes.
+    expect(api.orders.update(lamp, { customer: gamma.id })).toThrow(422)
+
+    // A clerk of the same tenant: the vault's read gate refuses the clerk, so
+    // naming the vault is refused like a missing one; the ungated references
+    // still save.
+    as { id: "cleo", tenantId: "acme", role: "clerk" }
+    expect(api.orders.create({ item: "chair", customer: ada.id, vault: safe.id, regions: [] })).toThrow(422)
+    let chair = api.orders.create({ item: "chair", customer: ada.id, regions: [north.id] })
+    expect(api.orders.getById(chair).item).toBe("chair")
+    expect(api.vaults.getById(safe)).toThrow(403)
+
+    // The producer's own reads agree with what the saves admitted.
+    as { id: "mona", tenantId: "acme", role: "manager" }
+    expect(api.customers.getById(ada).name).toBe("Ada")
+    expect(api.customers.all({ sort: "name", dir: "asc" }).total).toBe(1)
+    expect(api.vaults.all().total).toBe(1)
+    expect(api.regions.getById(north).name).toBe("North")
+    expect(api.regions.all({ sort: "name", dir: "asc" }).total).toBe(1)
+    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(2)
+    api.orders.destroy(chair)
+    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
+  }
+}

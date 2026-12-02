@@ -108,6 +108,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -122,7 +123,6 @@ import {
 } from "../../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../../ir/types/wire-types.js";
 import {
-  aggregatesCanTripDanglingReference,
   aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
@@ -164,6 +164,7 @@ import {
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
 import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
+import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import {
   emitWireSchema,
@@ -661,7 +662,7 @@ export function buildWorkflowsFile(
   // PG foreign_key_violation — a write named a reference that does not resolve
   // (a missing row, or one outside the row's tenant: ref-admission).  Answered
   // as the aggregate router answers it: the domain floor, dangling-reference.
-  if (aggregatesCanTripDanglingReference(ctx.aggregates)) {
+  if (writesCanTripDanglingReference(ctx.aggregates)) {
     body.push(
       `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)})) return problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
     );
@@ -3485,6 +3486,19 @@ export function honoWorkflowStmtTarget(
         out.push(`${indent}}`);
       }
       return out;
+    },
+    asTenant: (st, indent, bodyLines) => {
+      // `as tenant o { … }` → the body, and the saves it owes, run in a fresh
+      // frame whose principal is the system principal of `o`'s tenant.
+      const scope = scopeTenant(ctx.aggregates.find((a) => a.name === st.rowAggregate));
+      const row = renderArg(st.row);
+      const tenant = scope?.kind === "column" ? `${row}.${scope.field}` : `${row}.id`;
+      return [
+        `${indent}await runAsEventOrigin({ tenant: String(${tenant}), causedBy: currentEventOrigin()?.causedBy ?? null }, async () => {`,
+        ...bodyLines,
+        ...blockSaves(`${indent}  `, st.savesInScope),
+        `${indent}});`,
+      ];
     },
     if: (st, indent, thenLines, elseLines) => {
       // `if c { … } else { … }` → a JS `if`; each branch's dirty bindings save

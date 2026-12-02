@@ -921,6 +921,35 @@ Every persisted aggregate under a `tenancy by` system must take a stance (`loom.
 
 Declaration syntax also appears in [Systems & deployables](02-systems-and-topology.md#tenancy-by-userclaim-of-registry); the full design — registry bootstrap, per-backend filters, the registry tree — is [`../tenancy.md`](../tenancy.md).
 
+### Tenant-less bodies
+
+An event is a tenant event: it carries the tenant of the row it is raised on, else the raiser's. `event X crossTenant { … }` declares one that carries no tenant. A reaction to a timer tick or to a `crossTenant` event is a **tenant-less body**: it runs as the system principal with no tenant, so it does tenant work — create a tenant-owned row, raise a tenant event, send — only inside a tenant scope block. Inside `as tenant o { … }` the body runs as the system principal of row `o`'s tenant: a registry row is its own tenant, a tenant-owned row (read under `ignoring tenantOwned`) carries its `tenantId`. What the block creates or changes is saved at its end, inside that tenant.
+
+```ddd
+event NightTick crossTenant { run: NightRun id  at: datetime }
+workflow nightly {
+  run: NightRun id
+  create(t: NightTick) by t.run {
+    let owing = Invoices.all(Owing) ignoring tenantOwned
+    for o in owing {
+      as tenant o { let reminder = Reminder.create(invoice: o.id) }
+    }
+  }
+}
+```
+
+A `crossTenant` event is raised only by its timer, an operation of a `crossTenant` aggregate, or a reaction to another `crossTenant` event; no ui listens to one.
+
+| Situation | Diagnostic |
+| --- | --- |
+| A tenant-less body creates a tenant-owned row, raises a tenant event or sends outside `as tenant` (`#create` / `#emit` / `#send`), or — reacting to a `crossTenant` event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
+| `as tenant` in a body that has a tenant | `loom.tenant-scope-outside-tenantless` |
+| `as tenant o` where `o` is neither a registry row nor a tenant-owned row | `loom.tenant-scope-row` |
+| `as tenant` with no `tenancy by` | `loom.tenant-scope-without-tenancy` |
+| A `crossTenant` event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
+| A ui listening to a `crossTenant` event | `loom.cross-tenant-event-ui` |
+| `as tenant` on a frozen backend | `loom.target-frozen-unsupported` |
+
 ## `sensitive(...)` — field tagging
 
 A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The load-bearing effect today is **redaction in the auto-generated `inspect` form**: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. The value still rides the wire normally — `sensitive` is a logging tag, not a wire-exclusion or read-mask (that is `mask unless`).

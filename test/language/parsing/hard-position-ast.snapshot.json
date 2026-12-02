@@ -139,7 +139,8 @@
                 },
                 "provenanced": false
               }
-            ]
+            ],
+            "crossTenant": false
           },
           {
             "$type": "PolicyDecl",
@@ -1552,7 +1553,8 @@
                 },
                 "provenanced": false
               }
-            ]
+            ],
+            "crossTenant": false
           },
           {
             "$type": "Channel",
@@ -1919,7 +1921,8 @@
                 },
                 "provenanced": false
               }
-            ]
+            ],
+            "crossTenant": false
           },
           {
             "$type": "Channel",
@@ -2286,7 +2289,8 @@
                 },
                 "provenanced": false
               }
-            ]
+            ],
+            "crossTenant": false
           },
           {
             "$type": "Channel",
@@ -2653,7 +2657,8 @@
                 },
                 "provenanced": false
               }
-            ]
+            ],
+            "crossTenant": false
           },
           {
             "$type": "Channel",
@@ -3020,7 +3025,8 @@
                 },
                 "provenanced": false
               }
-            ]
+            ],
+            "crossTenant": false
           },
           {
             "$type": "Channel",
@@ -3387,7 +3393,8 @@
                 },
                 "provenanced": false
               }
-            ]
+            ],
+            "crossTenant": false
           },
           {
             "$type": "Channel",
@@ -3754,7 +3761,8 @@
                 },
                 "provenanced": false
               }
-            ]
+            ],
+            "crossTenant": false
           },
           {
             "$type": "Channel",
@@ -4121,7 +4129,8 @@
                 },
                 "provenanced": false
               }
-            ]
+            ],
+            "crossTenant": false
           },
           {
             "$type": "Channel",

@@ -48,6 +48,9 @@ export function reposNeeded(
             s.savesInThen.forEach(add);
             s.savesInElse.forEach(add);
             break;
+          case "as-tenant":
+            s.savesInScope.forEach(add);
+            break;
           case "variant-match":
             for (const arm of s.arms) {
               arm.savesInArm.forEach(add);

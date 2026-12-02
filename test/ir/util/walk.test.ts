@@ -527,6 +527,15 @@ function wfCases(): Record<WorkflowStmtIR["kind"], () => WfCase> {
         wfChildren: [b, u],
       };
     },
+    "as-tenant": () => {
+      const row = sent();
+      const b = sentWf();
+      return {
+        node: { kind: "as-tenant", row, rowAggregate: "Invoice", body: [b], savesInScope: [] },
+        exprChildren: [row],
+        wfChildren: [b],
+      };
+    },
     if: () => {
       const c0 = sent();
       const t0 = sentWf();

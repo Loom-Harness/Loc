@@ -107,6 +107,8 @@ export function withParentFirstSaves(st: WorkflowStmtIR): WorkflowStmtIR {
         arms: st.arms.map((a) => ({ ...a, savesInArm: left(a.body, a.savesInArm) })),
         savesInElse: left(st.elseBody ?? [], st.savesInElse),
       };
+    case "as-tenant":
+      return { ...st, savesInScope: left(st.body, st.savesInScope) };
     case "precondition":
     case "requires":
     case "emit":

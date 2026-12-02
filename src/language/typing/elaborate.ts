@@ -84,6 +84,7 @@ import {
   isApi,
   isApply,
   isAssignOrCallStmt,
+  isAsTenantStmt,
   isAwaitExpr,
   isBinaryChain,
   isBoolLit,
@@ -390,6 +391,11 @@ export class Elaborator {
       const body = inner.child();
       body.bind(node.var, elementOf(it) ?? Ty.unknown("no-rule"), node, "let");
       this.visitBlock(node.body, body);
+      return;
+    }
+    if (isAsTenantStmt(node)) {
+      this.synth(node.row, inner);
+      this.visitBlock(node.body, inner.child());
       return;
     }
     if (isMatchStmt(node)) {

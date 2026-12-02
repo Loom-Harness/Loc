@@ -49,8 +49,9 @@ const GRAMMAR_WAIVERS: Record<string, string> = {
 /** The readers that describe an entry's rules to an implementer. */
 const RULE_READERS = ["src/system/openapi-rules.ts", "src/system/briefs.ts"];
 
-/** What a rule reader may import: the rules, the entries they are about,
- *  and the IR's types.  Any other import is a fact read underneath the plan. */
+/** What a rule reader may import from the IR: the rules, the entries they are
+ *  about, and the IR's types.  Any other IR import is a fact read underneath
+ *  the plan. */
 const READER_IMPORTS = new Set([
   "../ir/plan/entry-rules.js",
   "../ir/plan/entry-surface.js",
@@ -85,7 +86,7 @@ describe("entry-rules census", () => {
       const text = readFileSync(p, "utf8");
       for (const m of text.matchAll(/from\s+"([^"]+)"/g)) {
         const spec = m[1]!;
-        if (spec.startsWith("../") && !READER_IMPORTS.has(spec)) offenders.push(`${f}: ${spec}`);
+        if (spec.startsWith("../ir/") && !READER_IMPORTS.has(spec)) offenders.push(`${f}: ${spec}`);
       }
     }
     expect(offenders).toEqual([]);

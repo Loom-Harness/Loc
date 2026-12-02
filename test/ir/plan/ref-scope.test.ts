@@ -3,7 +3,11 @@
 // behaviour is the isolation e2e's `assertReferenceAdmission`.
 
 import { describe, expect, it } from "vitest";
-import { admittedReferences, scopedReferences } from "../../../src/ir/plan/ref-scope.js";
+import {
+  admittedReferences,
+  foreignReferences,
+  scopedReferences,
+} from "../../../src/ir/plan/ref-scope.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 
 const SRC = `
@@ -85,5 +89,33 @@ describe("ref-scope plan", () => {
       ),
     ).toEqual(["unresolvable"]);
     expect(admittedReferences(claim, other.aggregates)).toEqual([]);
+  });
+
+  it("checks a foreign reference the deployable reaches on the writer's storage", async () => {
+    const loom = await buildLoomModel(SRC);
+    const sys = loom.systems[0]!;
+    const ctxs = enrichedContexts(loom);
+    const other = ctxs.find((c) => c.name === "Other")!;
+    const claim = other.aggregates.find((a) => a.name === "Claim")!;
+    const dep = sys.deployables.find((d) => d.name === "d")!;
+    const reached = foreignReferences(claim, other, ctxs, { sys, dep });
+    expect(reached.map((r) => [r.field, r.target, r.context, r.reach])).toEqual([
+      ["invoice", "Invoice", "Main", "checked"],
+    ]);
+    // Another storage: nothing to probe.
+    const split = {
+      ...sys,
+      dataSources: sys.dataSources.map((d) =>
+        d.contextName === "Main" ? { ...d, storageName: "elsewhere" } : d,
+      ),
+    };
+    expect(foreignReferences(claim, other, ctxs, { sys: split, dep }).map((r) => r.reach)).toEqual([
+      "unreachable",
+    ]);
+    // A deployable not hosting the producer: nothing to probe.
+    const alone = { ...dep, contextNames: ["Other"] };
+    expect(foreignReferences(claim, other, ctxs, { sys, dep: alone }).map((r) => r.reach)).toEqual([
+      "unreachable",
+    ]);
   });
 });

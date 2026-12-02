@@ -405,7 +405,12 @@ const payloadRule = record<PayloadIR>("PayloadIR", {
   }),
 });
 
-const eventRule = record<EventIR>("EventIR", { name: keep, fields: list(fieldIR), origin: drop });
+const eventRule = record<EventIR>("EventIR", {
+  name: keep,
+  fields: list(fieldIR),
+  origin: drop,
+  crossTenant: drop,
+});
 
 function createRequestOf(
   ctx: EnrichedBoundedContextIR,

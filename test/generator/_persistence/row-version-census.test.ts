@@ -87,7 +87,7 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
  *  lockfiles, container/compose plumbing, the `.loom/` artefact bundle (which
  *  carries its own schema versions), and API-description documents. */
 const NOT_DOMAIN_FILE =
-  /(^|\/)(package\.json|package-lock\.json|pubspec\.yaml|mix\.exs|pyproject\.toml|build\.gradle\.kts|settings\.gradle\.kts|global\.json|dotnet-tools\.json|Dockerfile|docker-compose\.yml|nginx\.conf|tsconfig[^/]*\.json|angular\.json|README\.md)$|\.(csproj|fsproj|sln|xml|lock)$|(^|\/)\.loom\/|openapi|asyncapi/;
+  /(^|\/)(package\.json|package-lock\.json|pubspec\.yaml|mix\.exs|pyproject\.toml|build\.gradle\.kts|settings\.gradle\.kts|global\.json|dotnet-tools\.json|Dockerfile|docker-compose\.yml|nginx\.conf|tsconfig[^/]*\.json|angular\.json|README\.md)$|\.(csproj|fsproj|sln|xml|lock)$|(^|\/)\.loom\/|^docs\/briefs\/|openapi|asyncapi/;
 
 /** A comment line, in any emitted language. */
 const COMMENT_LINE = /^\s*(\/\/|\/\*|\*|#|--|<!--|@moduledoc|@doc)/;
