@@ -38,9 +38,11 @@ describe("typescript generator — workflow for-loop + Repo.run", () => {
 
   it("renders the loop as for…of with a per-iteration save inside the body", async () => {
     const wf = (await generateBackendFiles(SRC, "node")).get("http/workflows.ts")!;
-    // for (const c of matched) { c.deactivate(); await <repo>.save(c); }
+    // for (const c of matched) { c.deactivate(); __writes.push(… .save(c)); }
     expect(wf).toMatch(/for \(const c of matched\) \{/);
     expect(wf).toMatch(/c\.deactivate\(\);/);
-    expect(wf).toMatch(/await \w+\.save\(c\);/);
+    expect(wf).toMatch(
+      /__writes\.push\(async \(tx\) => \{\s*await new \w+Repository\(tx, __deferred\)\.save\(c\);/,
+    );
   });
 });

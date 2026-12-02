@@ -281,8 +281,8 @@ system Helpdesk {
 function handlerSys(opts: { gate: string; extern: boolean }): string {
   const handler = opts.extern
     ? opts.gate
-      ? `      extern commandHandler CancelOrder(orderId: Order id): Order id { ${opts.gate} }`
-      : `      extern commandHandler CancelOrder(orderId: Order id): Order id;`
+      ? `      commandHandler CancelOrder(orderId: Order id): Order id extern { ${opts.gate} }`
+      : `      commandHandler CancelOrder(orderId: Order id): Order id extern;`
     : `      commandHandler CancelOrder(orderId: Order id): Order id {
         ${opts.gate}
         let o = Orders.get(orderId)

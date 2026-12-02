@@ -13,8 +13,16 @@
 //   - a `crossTenant` target, or any target outside `tenancy by`, is global
 //     too;
 //   - a target with no table beside the row (another context's aggregate)
-//     cannot be resolved at write time, which `loom.ref-scope-unresolvable`
+//     cannot be resolved by the context alone, which `loom.ref-scope-unresolvable`
 //     reports when that target is tenant-scoped.
+//
+// A reference into ANOTHER context is checked on save wherever the deployable
+// reaches the producer's rows — the producer's context is hosted beside the
+// writer, on the same storage (`foreignReferences`).  The check is the
+// producer's ordinary by-id read as the caller: its read gate, then its row
+// scope.  A row the caller could not read is refused exactly like a missing
+// one.  A target the deployable cannot reach (another storage, another
+// deployable) cannot be checked: a strict model refuses it.
 //
 // Every backend renders the same step from this fact: before the row is
 // written, each `row-tenant` reference is probed against
@@ -30,8 +38,18 @@
 // (D-TENANCY-FLAT §7) made checkable, and it holds for a system-principal
 // write (a reactor, a timer) as much as for a request.
 
-import type { AggregateIR, ContainmentIR, TypeIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ContainmentIR,
+  DeployableIR,
+  ExprIR,
+  SystemIR,
+  TypeIR,
+} from "../types/loom-ir.js";
+import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
+import { declaringContext, sharesStorage } from "./gathered-read.js";
 
 /** Where a persisted reference must resolve. */
 export type RefScope =
@@ -160,4 +178,53 @@ function referenceShape(
     }
   }
   return cur.kind === "id" ? { target: cur.targetName, collection, optional } : undefined;
+}
+
+/** A persisted reference into another context, and how the deployable reaches
+ *  the producer's rows. */
+export interface ForeignReference extends Omit<ScopedReference, "scope"> {
+  /** The context declaring the target. */
+  context: string;
+  /** `checked`: the producer's context is hosted beside the writer on the same
+   *  storage, so the save probes the row with the producer's by-id read.
+   *  `unreachable`: another storage or another deployable — nothing to probe. */
+  reach: "checked" | "unreachable";
+  /** The producer's by-id read gate, evaluated as the caller; undefined when
+   *  ungated. */
+  gate?: ExprIR;
+}
+
+/** Every persisted reference of `agg` (declared in `ctx`) whose target is an
+ *  aggregate of another context, with the reach of the deployable `dep`
+ *  writing it. */
+export function foreignReferences(
+  agg: AggregateIR,
+  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
+  contexts: readonly BoundedContextIR[],
+  deployment: {
+    sys: Pick<SystemIR, "dataSources">;
+    dep: Pick<DeployableIR, "contextNames" | "dataSourceNames">;
+  },
+): ForeignReference[] {
+  const own = new Set(ctx.aggregates.map((a) => a.name));
+  const out: ForeignReference[] = [];
+  for (const ref of scopedReferences(agg, ctx.aggregates)) {
+    if (own.has(ref.target)) continue;
+    const producer = declaringContext(ref.target, ctx as BoundedContextIR, contexts);
+    if (!producer || producer.name === ctx.name) continue;
+    const { dep, sys } = deployment;
+    const reached =
+      dep.contextNames.includes(producer.name) &&
+      sharesStorage(dep, sys, ctx.name, producer.name) === true;
+    const repo = producer.repositories.find((r) => r.aggregateName === ref.target);
+    const gate = byIdRouteFind(repo)?.requires;
+    const { scope: _local, ...shape } = ref;
+    out.push({
+      ...shape,
+      context: producer.name,
+      reach: reached ? "checked" : "unreachable",
+      ...(gate ? { gate } : {}),
+    });
+  }
+  return out;
 }

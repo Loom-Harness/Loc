@@ -24,15 +24,15 @@ system ExternHandlerImplSys {
       repository Orders for Order { }
       // The impl saves an order for any caller, so a 403 that leaves the table
       // unchanged shows the gate ran before it.
-      extern commandHandler PlaceOrder(customerId: string): Order id { requires customerId != "blocked" }
-      extern queryHandler   GetQuote(sku: string): string { requires sku != "SKU-FORBIDDEN" }
+      commandHandler PlaceOrder(customerId: string): Order id extern { requires customerId != "blocked" }
+      queryHandler   GetQuote(sku: string): string extern { requires sku != "SKU-FORBIDDEN" }
       // An expected failure: the impl saves an order, then answers the
       // declared error for `sku: "none"`; the error keeps nothing.
       error OutOfStock { sku: string }
-      extern commandHandler Reserve(sku: string): Order id or OutOfStock;
+      commandHandler Reserve(sku: string): Order id or OutOfStock extern;
       // The same, as the one catcher of a record: dispatched through the bus.
       command HoldOrder { sku: string }
-      extern commandHandler Hold(cmd: HoldOrder): Order id or OutOfStock;
+      commandHandler Hold(cmd: HoldOrder): Order id or OutOfStock extern;
     }
   }
   api SalesApi from Sales {

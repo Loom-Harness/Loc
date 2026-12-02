@@ -12,8 +12,6 @@
 //                                         `#no-row` when it never reads the row
 //   loom.policy-when-not-caller-only      a `when` reads anything but the caller
 //   loom.policy-own-no-creator            `own` on an aggregate with no `createdBy`
-//   loom.policy-form-pending              a form the backends do not apply yet:
-//                                         `write X requires`
 //   loom.policy-cross-tenant-unanchored   a `crossTenant` rule not tied to the
 //                                         caller's tenancy data; `#share` — a
 //                                         bare row rule not proven a share
@@ -53,7 +51,6 @@ import { firstNonQueryablePredicate, firstUnknownColumnRef } from "./shared.js";
 export function validatePolicyScopes(sys: SystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
-      checkPendingForms(ctx, diags);
       checkRowRules(ctx, diags, sys.tenancy?.claimField);
       checkLevels(ctx, diags);
       checkScopeCycles(ctx, diags);
@@ -110,20 +107,6 @@ function push(
     source: `${ctx.name}/policy`,
     origin: ctx.origin,
   });
-}
-
-/** A form that parses and lowers but that the backends do not apply yet is
- *  refused, so it never silently gates nothing. */
-function checkPendingForms(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const pending = ctx.policyWriteGates ?? [];
-  for (const rule of pending) {
-    push(
-      diags,
-      ctx,
-      "loom.policy-form-pending",
-      diagMessage("loom.policy-form-pending", { source: rule.source }),
-    );
-  }
 }
 
 function inHierarchy(agg: AggregateIR): boolean {

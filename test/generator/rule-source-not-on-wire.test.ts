@@ -10,8 +10,9 @@
 // text as written in the `.ddd` INSIDE A STRING LITERAL — the only place a
 // message can carry it (the predicate itself is rendered as code, and a
 // params-only one reads exactly like its source).  The build-time artefacts
-// are not responses and are excluded: `.loom/`, and `contracts/`, whose
-// reference OpenAPI document states each rule as written in its `x-rules`.
+// are not responses and are excluded: `.loom/`, `contracts/` (the reference
+// OpenAPI document states each rule as written in its `x-rules`) and
+// `docs/briefs/` (each brief states the rules its unit checks).
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
@@ -74,7 +75,7 @@ describe("no backend response carries a rule's source expression", () => {
       const files = await generateSystemFiles(system(platform));
       const leaks: string[] = [];
       for (const [file, content] of files) {
-        if (file.startsWith(".loom/") || file.startsWith("contracts/")) continue;
+        if (/^(\.loom|contracts|docs\/briefs)\//.test(file)) continue;
         content.split("\n").forEach((line, i) => {
           for (const lit of line.match(STRING_LITERAL) ?? []) {
             for (const src of SOURCES)

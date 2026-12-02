@@ -33,8 +33,8 @@ describe("validator: extern handler ↔ body pairing", () => {
   it("accepts a bodyless extern commandHandler / queryHandler", async () => {
     const { errors } = await parseString(
       wrap(`
-        extern commandHandler PlaceOrder(code: string): Order id;
-        extern queryHandler   GetQuote(orderId: Order id): string;
+        commandHandler PlaceOrder(code: string): Order id extern;
+        queryHandler   GetQuote(orderId: Order id): string extern;
       `),
     );
     expect(errors, errors.join("\n")).toEqual([]);
@@ -53,8 +53,8 @@ describe("validator: extern handler ↔ body pairing", () => {
   it("accepts an extern handler whose body holds only `requires` gates", async () => {
     const { errors } = await parseString(
       wrap(`
-        extern commandHandler PlaceOrder(code: string): Order id { requires code != "" }
-        extern queryHandler   GetQuote(orderId: Order id): string { requires true  requires true }
+        commandHandler PlaceOrder(code: string): Order id extern { requires code != "" }
+        queryHandler   GetQuote(orderId: Order id): string extern { requires true  requires true }
       `),
     );
     expect(errors, errors.join("\n")).toEqual([]);
@@ -64,8 +64,8 @@ describe("validator: extern handler ↔ body pairing", () => {
     const { errors } = await parseString(
       wrap(`
         error OutOfStock { code: string }
-        extern commandHandler Reserve(code: string): Order id or OutOfStock;
-        extern queryHandler   Peek(code: string): string or OutOfStock { requires true }
+        commandHandler Reserve(code: string): Order id or OutOfStock extern;
+        queryHandler   Peek(code: string): string or OutOfStock extern { requires true }
       `),
     );
     expect(errors, errors.join("\n")).toEqual([]);
@@ -74,7 +74,7 @@ describe("validator: extern handler ↔ body pairing", () => {
   it("rejects any other statement in an extern handler's body (loom.extern-handler-has-body)", async () => {
     const found = await codes(
       wrap(
-        `extern commandHandler PlaceOrder(code: string): Order id { requires true  let o = Orders.get(code) }`,
+        `commandHandler PlaceOrder(code: string): Order id extern { requires true  let o = Orders.get(code) }`,
       ),
     );
     expect(found.filter((c) => c === "loom.extern-handler-has-body")).toHaveLength(1);

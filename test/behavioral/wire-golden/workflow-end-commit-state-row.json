@@ -1,5 +1,5 @@
 {
-  "case": "workflow-partial-state-row",
+  "case": "workflow-end-commit-state-row",
   "oracle": "node",
   "entries": [
     {
@@ -98,8 +98,8 @@
       "body": {
         "bin": "<uuid>",
         "id": "<volatile:key>",
-        "rowVersion": 2,
-        "status": "archived"
+        "rowVersion": 1,
+        "status": "a-open"
       }
     },
     {
@@ -167,8 +167,8 @@
           {
             "bin": "<uuid>",
             "id": "<volatile:key>",
-            "rowVersion": 2,
-            "status": "archived"
+            "rowVersion": 1,
+            "status": "a-open"
           },
           {
             "bin": "<uuid>",

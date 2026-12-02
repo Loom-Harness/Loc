@@ -68,8 +68,11 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       // The kinds that name no aggregate: the two guards, a pure `let`, an
       // own-state write, an event, a resource call, a domain-service call
       // (whose aggregates are reached through its argument expressions, not a
-      // statement field) and an `if` (whose branches are visited on their own).  Named rather than left to a fall-through so a new
-      // `WorkflowStmtIR` kind that DOES carry one is a `tsc` error here.
+      // statement field), an `if` (whose branches are visited on their own)
+      // and an `as tenant` block (whose row is a binding the body already
+      // loaded, and whose body is visited on its own).  Named rather than left
+      // to a fall-through so a new `WorkflowStmtIR` kind that DOES carry one is
+      // a `tsc` error here.
       case "precondition":
       case "requires":
       case "expr-let":
@@ -83,6 +86,7 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       case "if":
       case "send":
       case "step":
+      case "as-tenant":
         break;
       default: {
         const _exhaustive: never = s;

@@ -20,13 +20,13 @@ system S {
     command Poke { code: string }
     aggregate Order with crudish { code: string }
     repository Orders for Order
-    extern commandHandler PlaceOrder(cmd: Place): Order id;
-    extern queryHandler GetQuote(q: Quote): string;
-    extern commandHandler Bump(n: int, note: string);
-    extern commandHandler Gated(code: string) { requires code != ""  requires true }
+    commandHandler PlaceOrder(cmd: Place): Order id extern;
+    queryHandler GetQuote(q: Quote): string extern;
+    commandHandler Bump(n: int, note: string) extern;
+    commandHandler Gated(code: string) extern { requires code != ""  requires true }
     error OutOfStock { code: string }
     error Closed { code: string }
-    extern commandHandler Reserve(code: string): Order id or OutOfStock or Closed;
+    commandHandler Reserve(code: string): Order id or OutOfStock or Closed extern;
     commandHandler Touch(cmd: Poke) { }
   } }
   storage pg { type: postgres }
@@ -144,9 +144,9 @@ system S {
     }
     repository Orders for Order
     error OutOfStock { code: string }
-    extern commandHandler PlaceOrder(code: string): Order id { requires true }
-    extern commandHandler Plain(code: string): Order id;
-    extern commandHandler Reserve(code: string): Order id or OutOfStock;
+    commandHandler PlaceOrder(code: string): Order id extern { requires true }
+    commandHandler Plain(code: string): Order id extern;
+    commandHandler Reserve(code: string): Order id or OutOfStock extern;
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

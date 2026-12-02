@@ -17,9 +17,9 @@ const SRC = `system S {
     context C {
       aggregate Order { code: string }
       repository Orders for Order { }
-      extern commandHandler Place(code: string): Order id { requires code != "" }
-      extern queryHandler Quote(code: string): string { requires true }
-      extern commandHandler Plain(code: string): Order id;
+      commandHandler Place(code: string): Order id extern { requires code != "" }
+      queryHandler Quote(code: string): string extern { requires true }
+      commandHandler Plain(code: string): Order id extern;
     }
   }
   storage pg { type: postgres }
@@ -42,14 +42,14 @@ describe("printing an extern handler", () => {
     const printed = handlers(model).map((h) => printStructural(h));
     expect(printed[0]).toContain('requires code != ""');
     expect(printed[1]).toContain("requires true");
-    expect(printed[2]).toBe("extern commandHandler Plain(code: string): Order id;");
+    expect(printed[2]).toBe("commandHandler Plain(code: string): Order id extern;");
   });
 
   it("re-parses to the same gates", async () => {
     const { model } = await parseString(SRC);
     const original = handlers(model);
     const reprinted = SRC.replace(
-      /extern commandHandler Place[^\n]*/,
+      /commandHandler Place[^\n]*/,
       printStructural(original[0]!).replace(/\n\s*/g, " "),
     );
     const { model: again, errors } = await parseString(reprinted);

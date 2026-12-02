@@ -890,7 +890,7 @@ system S {
 system P {
   subdomain S { context C {
     domainService Pricing {
-      operation quote(base: int) audited : int { return base }
+      operation quote(base: int): int audited { return base }
     }
     aggregate Thing { name: string }
     repository Things for Thing
@@ -1150,6 +1150,60 @@ system WFN {
       }
     }
   } }
+}`,
+  // A tenant aggregate raises a `crossTenant` event.
+  "loom.cross-tenant-event-raised": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Invoice with tenantOwned, crudish { amountDue: int }
+      aggregate Note with tenantOwned, crudish { text: string }
+      aggregate Plan crossTenant with crudish {
+        code: string
+        operation reprice() { emit Repriced { plan: this.id } }
+      }
+      event Repriced crossTenant { plan: Plan id }
+      event Noted { at: string }
+      repository Invoices for Invoice { }
+      criterion Owing of Invoice = this.amountDue > 0
+      aggregate Desk with tenantOwned, crudish {
+        name: string
+        operation ping(p: Plan id) { emit Repriced { plan: p } }
+      }
+    }
+  }
+}`,
+  // A ui listens to a `crossTenant` event.
+  "loom.cross-tenant-event-ui": `
+system RtShop {
+  user { email: string }
+  subdomain Shipping {
+    context Fulfillment {
+      aggregate Order with crudish { customerId: string }
+      repository Orders for Order { }
+      event OrderPlaced crossTenant { order: Order id }
+      channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Fulfillment, kind: state, use: primary }
+  api FulfillmentApi from Shipping
+  ui WebApp with scaffold(subdomains: [Shipping]) {
+    api Fulfillment: FulfillmentApi
+    channel Live: Fulfillment.Lifecycle
+    on Live.OrderPlaced(e) { toast("placed") }
+  }
+  deployable backend {
+    platform: node
+    contexts: [Fulfillment]
+    serves: FulfillmentApi
+    dataSources: [st]
+    port: 3000
+  }
+  deployable webApp { platform: web  targets: backend  ui: WebApp { Fulfillment: backend }  port: 3001 }
 }`,
   "loom.crudish-hard-delete": `
 system HardDelete {
@@ -3099,19 +3153,6 @@ system S {
     }
   }
 }`,
-  // `write X requires` parses before the backends apply it.
-  "loom.policy-form-pending": `
-system S {
-  user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain M {
-    context C {
-      aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, crudish { title: string }
-      policy { write Doc requires currentUser.role == "admin" }
-    }
-  }
-}`,
   // Eval item 39 / ruling D9: a policy called from a context that does not declare it.
   "loom.policy-out-of-scope": `
 system S {
@@ -4347,6 +4388,111 @@ system Billder {
   resource b { for: Accounts, kind: state, use: primary }
   deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, port: 3000 }
 }`,
+  // `as tenant` in a reaction to a tenant event.
+  "loom.tenant-scope-outside-tenantless": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Invoice with tenantOwned, crudish { amountDue: int }
+      aggregate Note with tenantOwned, crudish { text: string }
+      aggregate Plan crossTenant with crudish {
+        code: string
+        operation reprice() { emit Repriced { plan: this.id } }
+      }
+      event Repriced crossTenant { plan: Plan id }
+      event Noted { at: string }
+      repository Invoices for Invoice { }
+      criterion Owing of Invoice = this.amountDue > 0
+      workflow w {
+        at: string
+        create(e: Noted) by e.at {
+          let owing = Invoices.all(Owing) ignoring tenantOwned
+          for o in owing { as tenant o { let n = Note.create(text: "x") } }
+        }
+      }
+    }
+  }
+}`,
+  // `as tenant` over a `crossTenant` row, which names no tenant.
+  "loom.tenant-scope-row": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Invoice with tenantOwned, crudish { amountDue: int }
+      aggregate Note with tenantOwned, crudish { text: string }
+      aggregate Plan crossTenant with crudish {
+        code: string
+        operation reprice() { emit Repriced { plan: this.id } }
+      }
+      event Repriced crossTenant { plan: Plan id }
+      event Noted { at: string }
+      repository Invoices for Invoice { }
+      criterion Owing of Invoice = this.amountDue > 0
+      repository Plans for Plan { }
+      criterion AllPlans of Plan = true
+      workflow w {
+        plan: Plan id
+        create(e: Repriced) by e.plan {
+          let ps = Plans.all(AllPlans)
+          for p in ps { as tenant p { let n = Note.create(text: "x") } }
+        }
+      }
+    }
+  }
+}`,
+  // `as tenant` in a system with no `tenancy by`.
+  "loom.tenant-scope-without-tenancy": `
+system S {
+  subdomain M {
+    context C {
+      aggregate Plan with crudish {
+        code: string
+        operation reprice() { emit Repriced { plan: this.id } }
+      }
+      event Repriced crossTenant { plan: Plan id }
+      repository Plans for Plan { }
+      criterion AllPlans of Plan = true
+      workflow w {
+        plan: Plan id
+        create(e: Repriced) by e.plan {
+          let ps = Plans.all(AllPlans)
+          for p in ps { as tenant p { } }
+        }
+      }
+    }
+  }
+}`,
+  // A reaction to a `crossTenant` event creates a tenant-owned row outside a tenant scope.
+  "loom.tenantless-tenant-work": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Invoice with tenantOwned, crudish { amountDue: int }
+      aggregate Note with tenantOwned, crudish { text: string }
+      aggregate Plan crossTenant with crudish {
+        code: string
+        operation reprice() { emit Repriced { plan: this.id } }
+      }
+      event Repriced crossTenant { plan: Plan id }
+      event Noted { at: string }
+      repository Invoices for Invoice { }
+      criterion Owing of Invoice = this.amountDue > 0
+      workflow w {
+        plan: Plan id
+        create(e: Repriced) by e.plan { let n = Note.create(text: "x") }
+      }
+    }
+  }
+}`,
   "loom.test-principal-claim-type": principalSys({
     ctxTest: `    test "t" as { level: "3" } { let n = Note.create(text: "a") }`,
   }),
@@ -5336,22 +5482,6 @@ system S {
     }`),
   // An `eventSourced` workflow's create may only `emit` — no state for a
   // result to read, and the event-sourced route has no result path.
-  // A non-transactional workflow whose loop saves each row as it goes.
-  "loom.workflow-partial-commit": `
-system S {
-  subdomain M { context C {
-    aggregate Item with crudish {
-      qty: int
-      operation take() { precondition qty > 0  qty := qty - 1 }
-    }
-    criterion Any of Item = qty >= 0
-    repository Items for Item { }
-    workflow drain { create() { for x in Items.all(Any, page: { offset: 0, limit: 50 }) { x.take() } } }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
-}`,
   "loom.workflow-return-event-sourced": workflowResult(
     `
       apply(e: Opened) { }

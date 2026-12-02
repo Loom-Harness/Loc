@@ -519,7 +519,7 @@ system Shop {
       error TooMany { }
       aggregate Cart shape: document with crudish {
         total: int
-        operation bump() audited: Cart or TooMany {
+        operation bump(): Cart or TooMany audited {
           precondition total < 10
           total := total + 1
         }
