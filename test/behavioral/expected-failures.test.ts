@@ -256,6 +256,9 @@ describe("every behavioural corpus fixture runs on all five backends (#3595)", (
   const boots = (leg: string, f: (typeof CORPUS)[number]) => {
     const backend = (LEG_BACKEND as Record<string, string>)[leg];
     const declared = (f.backends as readonly string[]).includes(backend);
+    // A fixture the freeze refuses on a frozen backend is that backend's
+    // unfreeze debt (`test/system/unfreeze-debt.test.ts`), not a missing cell.
+    if ((f.frozenRefused as readonly string[] | undefined)?.includes(backend)) return true;
     const clause = LEG_CLAUSE[leg];
     return (
       ((declared || f.id in (ADAPTER_ONLY[clause] ?? {})) && !(f.id in (SKIP[clause] ?? {}))) ||
