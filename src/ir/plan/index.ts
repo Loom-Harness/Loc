@@ -49,6 +49,19 @@ export {
   eventRoute,
 } from "./channel-plan.js";
 export {
+  type CodeLayout,
+  type CodeRole,
+  type ContextPart,
+  codeLayout,
+  type Home,
+  type HostedContext,
+  type Placement,
+  partOf,
+  type SharedRole,
+  type SharedUnit,
+  sharedPlace,
+} from "./code-layout.js";
+export {
   busEntries,
   type CommandBusContext,
   type HandlerBinding,
