@@ -19,9 +19,9 @@ of `test/system/workflow-plan-census.test.ts`).
 
 **Rationale.** A failed reaction is reported (`reactor_failed`) and, on a
 durable channel, retried; a retry against rows a failed attempt half-wrote
-re-applies some of the work.  Workflow commands keep their own rule
-(`D-WORKFLOW-TX-BOUNDARY`): a command answers its caller, a reaction answers no
-one.
+re-applies some of the work.  A workflow command is one unit as well
+(`D-WORKFLOW-TX-BOUNDARY`: it writes once, at its end); a reaction differs in
+holding its one transaction from its first read, with its inbox claim inside it.
 
 **Proof.** `test/fixtures/corpus/reactor-loop-rollback.ddd`: the loop archives
 and saves the open item, then the locked item refuses; on all five backends

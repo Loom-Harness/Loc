@@ -224,7 +224,6 @@ export {
   parentFirstSaves,
   withParentFirstSaves,
 } from "./workflow-parent-saves.js";
-export { type PartialCommit, workflowPartialCommits } from "./workflow-partial-commit.js";
 export {
   POST_BODY_ORDER,
   type PostBodyStep,

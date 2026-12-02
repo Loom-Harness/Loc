@@ -473,7 +473,7 @@ The workflow body draws from a narrowed statement set — distinct from an aggre
 | `name.op(args)` | Invoke a public operation on a let-bound aggregate (its own preconditions / invariants run inside the call). `private` ops are rejected (`loom.workflow-private-operation`). |
 | `let r = name.op(args)` / `let r = Svc.op(args)` | The same call, its result bound to `r`. Saved exactly like the statement — except a result with an `error` variant, which must be matched (see [below](#matching-a-mutating-calls-result)). |
 | `precondition Expr` / `requires Expr` | Guard → 400 (`DomainError`) / 403 (`ForbiddenError`). |
-| `emit Event { … }` | Workflow-level event; drains after all saves (after commit when `transactional`). |
+| `emit Event { … }` | Workflow-level event; a durable one writes its outbox rows in the workflow's commit, the rest drain after it. |
 
 A `commandHandler` / `queryHandler` body draws from the same set, minus own-state assignment: a handler has no state of its own, so `x := …` there is `loom.handler-unrecognised-statement` — change an aggregate through one of its operations (`let o = Orders.get(id)` then `o.close()`).
 
@@ -1140,7 +1140,7 @@ A backend that does not render steps refuses them with `loom.target-unsupported`
 
 ## `transactional` & isolation
 
-`transactional` is the only way a workflow gets a transaction. A workflow whose `create` answers an expected failure (`T or E`) or that re-checks a held row's write scope needs one, and without the keyword is refused with `loom.workflow-implicit-transaction`. A bare `transactional` keyword wraps the body, all saves, and the workflow-event drain in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that mutates nothing is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
+A workflow body writes once, at its end: its state row, every aggregate change and its durable emits' outbox rows commit together in one short transaction, and a failure anywhere before it keeps nothing of the body's own. `transactional` holds that transaction from the body's first read instead. A workflow whose `create` answers an expected failure (`T or E`) or that re-checks a held row's write scope needs that, and without the keyword is refused with `loom.workflow-implicit-transaction`. A bare `transactional` keyword wraps the body, all saves, and the workflow-event drain in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that mutates nothing is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
 
 ```ddd
 workflow transferCredit transactional(serializable) {
