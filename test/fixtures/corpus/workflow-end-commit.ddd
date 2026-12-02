@@ -1,0 +1,124 @@
+// A workflow body writes once, at its end, in one transaction.  A failure
+// anywhere before that commit keeps nothing of the body's own: not a branch's
+// change, not a loop iteration's, not a delete.  Its `transactional` twin
+// holds the transaction from the first read and keeps nothing either.
+system WorkflowEndCommit {
+  subdomain Shop {
+    context Shop {
+      aggregate Order with crudish {
+        note: string
+        operation boom() {
+          precondition note == "never"
+        }
+      }
+      repository Orders for Order { }
+
+      aggregate Counter with crudish {
+        order: Order id
+        n: int
+        operation bump() {
+          n := n + 1
+        }
+      }
+      repository Counters for Counter { }
+
+      criterion ForOrder(o: Order id) of Counter = order == o
+
+      // Bumps the order's counter in a branch, then fails.
+      workflow BumpThenFail {
+        create(o: Order id) {
+          if let c = Counters.find(ForOrder(o)) { c.bump() }
+          let x = Orders.get(o)
+          x.boom()
+        }
+      }
+
+      // Bumps every counter of the order in a loop, then fails.
+      workflow BumpAllThenFail {
+        create(o: Order id) {
+          for c in Counters.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
+          let x = Orders.get(o)
+          x.boom()
+        }
+      }
+
+      // Deletes the counter, then fails.
+      workflow DropThenFail {
+        create(o: Order id, c: Counter id) {
+          let k = Counters.get(c)
+          Counters.remove(k)
+          let x = Orders.get(o)
+          x.boom()
+        }
+      }
+
+      // Bumps every counter of the order in a loop and succeeds.
+      workflow BumpAll {
+        create(o: Order id) {
+          for c in Counters.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
+          let x = Orders.get(o)
+        }
+      }
+
+      workflow BumpThenFailAtomically transactional {
+        create(o: Order id) {
+          if let c = Counters.find(ForOrder(o)) { c.bump() }
+          let x = Orders.get(o)
+          x.boom()
+        }
+      }
+    }
+  }
+
+  api ShopApi from Shop
+  storage pg { type: postgres }
+  resource shopState { for: Shop, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a failing workflow keeps none of its writes, transactional or not" against d {
+    let o = api.orders.create({ note: "x" })
+    let c = api.counters.create({ order: o.id, n: 0 })
+
+    // The branch's bump is staged, and the failure leaves it unwritten.
+    expect(api.bumpThenFail.run({ o: o.id })).toThrow(422)
+    let afterBranch = api.counters.getById(c)
+    expect(afterBranch.n).toBe(0)
+
+    // So is each loop iteration's.
+    expect(api.bumpAllThenFail.run({ o: o.id })).toThrow(422)
+    let afterLoop = api.counters.getById(c)
+    expect(afterLoop.n).toBe(0)
+
+    // And the delete.
+    expect(api.dropThenFail.run({ o: o.id, c: c })).toThrow(422)
+    let afterDrop = api.counters.getById(c)
+    expect(afterDrop.n).toBe(0)
+
+    // The `transactional` twin keeps nothing either.
+    expect(api.bumpThenFailAtomically.run({ o: o.id })).toThrow(422)
+    let afterAtomic = api.counters.getById(c)
+    expect(afterAtomic.n).toBe(0)
+
+    // A run that succeeds writes every iteration at its end.
+    api.bumpAll.run({ o: o.id })
+    let afterOk = api.counters.getById(c)
+    expect(afterOk.n).toBe(1)
+
+    // The remaining CRUD routes.
+    expect(api.orders.boom(o)).toThrow(422)
+    api.counters.bump(c)
+    api.orders.update(o, { note: "y" })
+    api.counters.update(c, { order: o.id, n: 5 })
+    expect(api.orders.all().total).toBe(1)
+    expect(api.counters.all().total).toBe(1)
+    api.counters.destroy(c)
+    api.orders.destroy(o)
+    expect(api.orders.getById(o)).toThrow(404)
+  }
+}

@@ -3,10 +3,11 @@
 // database transaction — a command handler, a `transactional` workflow's
 // command create, a reaction), `loom.effect-in-query` (the same call in a
 // query handler), both from the read/effect flag on each resource verb and the
-// method of a remote api call; and `loom.workflow-partial-commit` (a
-// non-transactional workflow that can commit part of its work, from the plan's
-// `workflowPartialCommits`).  All ride the `Suggestions:` channel, so none
-// fails a build.
+// method of a remote api call.  Both ride the `Suggestions:` channel, so
+// neither fails a build.  A workflow body writes once, at its end, so a
+// writing loop or branch earns no hint on a live backend; a frozen backend,
+// which would save where the body reaches each write, refuses it
+// (`loom.target-frozen-unsupported`, `write:endCommit@workflow`).
 
 import { describe, expect, it } from "vitest";
 import { isAdvisoryCode } from "../../src/diagnostics/advisory.js";
@@ -222,18 +223,23 @@ async function points(wf: string) {
   return workflowPartialCommits(w);
 }
 
-describe("workflowPartialCommits / loom.workflow-partial-commit", () => {
-  it("a writing loop commits as it goes", async () => {
+describe("workflowPartialCommits (where a frozen backend would save before the end)", () => {
+  it("a writing loop saves as it goes", async () => {
     expect(await points(`workflow drain { create() { ${LOOP} } }`)).toEqual([
       { kind: "loop", aggregates: ["Item"] },
     ]);
-    const hits = await hints(
-      wfSys(`workflow drain { create() { ${LOOP} } }`),
-      "loom.workflow-partial-commit",
+  });
+
+  it("earns no hint on a live backend, and is refused on a frozen one", async () => {
+    const src = wfSys(`workflow drain { create() { ${LOOP} } }`);
+    expect(await hints(src, "loom.target-frozen-unsupported")).toEqual([]);
+    const frozen = await hints(
+      src.replace("platform: node", "platform: dotnet"),
+      "loom.target-frozen-unsupported",
     );
-    expect(hits).toHaveLength(1);
-    expect(hits[0]!.message).toContain("a loop saving Item");
-    expect(isAdvisoryCode(hits[0]!.code)).toBe(true);
+    expect(frozen).toHaveLength(1);
+    expect(frozen[0]!.severity).toBe("error");
+    expect(frozen[0]!.message).toContain("workflow 'C.drain'");
   });
 
   it("a writing branch followed by more work commits before that work", async () => {

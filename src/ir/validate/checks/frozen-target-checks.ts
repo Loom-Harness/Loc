@@ -25,6 +25,7 @@ import {
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
+import { workflowPartialCommits } from "../../plan/workflow-partial-commit.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -64,6 +65,20 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "write:endCommit@workflow": {
+    label: "a workflow body that writes once, at its end, after a writing loop or branch",
+    // The frozen backends save at the end of each loop iteration and branch
+    // (`workflowPartialCommits` names where), so a failure after one would
+    // keep its rows.
+    backend: (ctx) =>
+      ctx.workflows
+        .filter((wf) => workflowPartialCommits(wf).length > 0)
+        .map((wf) => ({
+          what: `workflow '${ctx.name}.${wf.name}'`,
+          source: `${ctx.name}/${wf.name}`,
+          origin: wf.origin,
+        })),
   },
 };
 

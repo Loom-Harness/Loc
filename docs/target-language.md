@@ -185,7 +185,7 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 | Unit | Transaction | A failure leaves |
 | --- | --- | --- |
 | Command handler | One; joins an open one | Nothing |
-| Workflow body, plain | Its own state and outbox rows, written once at the end | Nothing of its own; committed steps and lone sends stay |
+| Workflow body, plain | Its own state, aggregate changes and outbox rows, written once at the end | Nothing of its own; committed steps and lone sends stay |
 | `send Cmd`, target in the same database | Joins the open transaction, else its own commit; returns the handler's result now | Nothing of its own |
 | `send Cmd`, other database or deployable | An outbox row; runs exactly once later; in a workflow that has a run, the run waits for `Done / Rejected e / Exhausted x`. Inside `create` such a send is queued with a warning and its result cannot be bound | The outcome must be matched |
 | `step name { … }` | One transaction; every send joins | Nothing of the block |
@@ -213,7 +213,7 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 | Stateful workflow: fields, an instance row per key, `by` on every event entry. | today, changing |
 | Test statements: `settle`, `expect(settle).toPark(W.step)`, `crash after step s`, `fail step s with E {…}`, `fail send X`. | coming |
 
-Durable compensation, the delivery core and the unit of work run on node before `version 1`.
+Durable compensation and the delivery core run on node before `version 1`.
 
 ## 5. Events, channels and time
 
@@ -294,7 +294,7 @@ There is no lock construct and no automatic retry inside a request. An aggregate
 | Row version | Opt-in through `with optimisticallyConcurrent`: a write checks the version it read, a client `If-Match` is honoured, and a mismatch answers `ConcurrencyConflict` (409). An aggregate without it is last-write-wins, with no diagnostic. | today, changing |
 | Lost race with no `If-Match` | Answers 409; the client decides. | today |
 | Save-time preconditions | `precondition onUpdate persisted.status == Draft else AlreadySubmitted` makes a transition hold under concurrent edits. | today |
-| Unit of work | A command handler is one transaction and reads inside it. A non-`transactional` workflow writes its own state row and outbox rows once, at its end. | coming |
+| Unit of work | A command handler is one transaction and reads inside it. A non-`transactional` workflow writes its own state row, its aggregate changes and its outbox rows once, at its end, in one short transaction. | today |
 | `transactional[(level)]` on a body | Holds the transaction from the first read. `transactional(serializable)` is the documented answer for check-then-act across rows. A refused serializable commit is not retried (503). | coming |
 | Multi-aggregate atomic change | A `transactional` workflow whose sends all target the same database commits them together. | coming |
 | `unique (…)` | The only declarative cross-row guarantee. | today |

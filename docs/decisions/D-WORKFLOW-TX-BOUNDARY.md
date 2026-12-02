@@ -1,40 +1,46 @@
-# D-WORKFLOW-TX-BOUNDARY — a workflow command commits each save on its own unless it is `transactional`
+# D-WORKFLOW-TX-BOUNDARY — a workflow command writes once, at its end
 
-**Status:** decided by the owner, 2026-11-13.
+**Status:** decided by the owner; the first answer (each save commits on its own
+unless the workflow is `transactional`) is replaced by the unit-of-work ruling.
 
 **Question.** When a workflow command without `transactional` fails part-way, do
-the saves it already made stay, or does the whole command roll back?
+the writes it already reached stay, or does the whole command keep nothing?
 
-**Options.** (a) every save commits on its own, as `docs/workflow.md` says;
-(b) every workflow command is atomic, and `transactional` only pins an isolation
-level.
+**Options.** (a) every save commits on its own where the body reaches it;
+(b) the body works in memory and writes once, at its end, in one short
+transaction; `transactional` holds that transaction from the first read.
 
-**Decision.** (a). **The rule, stated once:** a workflow command runs in one
-transaction exactly when it is declared `transactional` (the plan's
-`workflowRunsInTransaction`); the keyword is the only way a workflow gets one.
-A workflow whose `create` answers an expected failure (`T or E`), or that
-re-checks a held row's write scope, must roll back as a whole, so without the
-keyword it is refused (`loom.workflow-implicit-transaction`, from the plan's
-`workflowRequiresTransaction`).  `transactional` covers the command body; each
-`on(...)` handler is always its own transaction, so the keyword and `on`
-handlers combine.  Any other workflow command commits each repository save on
-its own, so a failure keeps the rows saved before it.  Every
-backend reads that fact; none chooses its own boundary (the `tx-boundary` rule of
-`test/system/workflow-plan-census.test.ts`).  Reactors and event-triggered
-starters are unaffected: a failed reaction leaves no effects of its own
-(workflow.md § Reactor failures).
+**Decision.** (b). **The rule, stated once:** a workflow's command body writes at
+ONE write point (the plan's `workflowWritePoint`,
+`src/ir/plan/workflow-write-point.ts`).  Its state row, every aggregate change
+and the outbox rows of its durable `emit`s commit there together; nothing is
+written before it, so a failure anywhere keeps nothing of the body's own.  A
+workflow without `transactional` (`end`) stages every write it reaches — a loop
+iteration's or a branch's change, a parent created ahead of its children, a
+delete — and writes them in that order inside one transaction opened at its end.
+A `transactional` workflow (`held`) holds the transaction from its first read,
+at its level.  What the body sends is a child scope with its own commit: a lone
+`send` and a `step` block that commit on their own stay committed when the body
+later fails, and their `undo` runs.  A workflow whose `create` answers an
+expected failure (`T or E`), or that re-checks a held row's write scope, must
+hold its transaction, so without the keyword it is refused
+(`loom.workflow-implicit-transaction`).  Each `on(...)` handler is always its
+own transaction.  A live backend renders the write point and no fact of the
+saves-where-reached route (the `write-point` rule of
+`test/system/workflow-plan-census.test.ts`); a frozen backend, which saves where
+the body reaches each write, refuses a workflow whose loop or branch writes
+(`loom.target-frozen-unsupported`, `write:endCommit@workflow`).
 
-**Rationale.** The aggregate is the consistency boundary; a workflow that wants
-all-or-nothing across aggregates says so with `transactional`, at the cost of the
-locks and the distribution barrier the keyword names.  The consequence is the
-caveat the docs carry: a client that retries a failed non-transactional workflow
-re-runs it against the saves the failed run kept, so such a workflow must be
-written to be safe to retry.
+**Rationale.** A retry is safe only when a failed run kept nothing.  Writing once
+at the end keeps the transaction short — no lock is held across the body's reads,
+ports or sends — and still makes the body all-or-nothing; `transactional` is the
+visible choice when the reads must hold until the commit.
 
-**Proof.** `test/fixtures/corpus/workflow-partial-commit.ddd`: a workflow saves a
-counter, then fails; the counter keeps its bump on all five backends, and the
-`transactional` twin keeps nothing.  `test/fixtures/corpus/workflow-tx-continuation.ddd`:
-a `transactional` workflow answering `T or E` rolls its failed command back as a
-whole, and its `on` handler commits on its own.
+**Proof.** `test/fixtures/corpus/workflow-end-commit.ddd`: a branch, a loop and a
+delete each reach a write and then fail; nothing is kept, and the
+`transactional` twin keeps nothing either.  `test/fixtures/corpus/workflow-end-commit-state-row.ddd`:
+a failed stateful run keeps no row and no instance.  `test/behavioral/delivery-relay.mjs`
+(end-commit): the commit itself fails after the staged writes and the outbox rows
+ran, and nothing persists or is delivered.
 
-**Enforced by:** `test/fixtures/corpus/workflow-partial-commit.ddd`, `test/fixtures/corpus/workflow-tx-continuation.ddd`, `test/system/workflow-plan-census.test.ts`
+**Enforced by:** `test/fixtures/corpus/workflow-end-commit.ddd`, `test/fixtures/corpus/workflow-end-commit-state-row.ddd`, `test/fixtures/corpus/workflow-tx-continuation.ddd`, `test/system/workflow-plan-census.test.ts`

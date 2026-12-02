@@ -1,7 +1,9 @@
-// Where a non-transactional workflow can commit part of its work and then
-// fail.  Saves are derived (`workflow-saves.ts`): a straight-line body saves at
-// its exit, after every guard has run, so a failing guard leaves nothing.  Two
-// shapes commit earlier:
+// Where a body that saves where it reaches each write would commit part of
+// its work before a later failure.  A live backend writes a workflow body once,
+// at its end (`workflowWritePoint`), so it has no such point; the frozen
+// backends still save at the end of each loop iteration and branch, and refuse
+// a workflow that has one (`loom.target-frozen-unsupported`,
+// `write:endCommit@workflow`).  Two shapes commit early there:
 //
 //   - a loop that writes saves at the end of each iteration, so a later
 //     iteration's failure keeps the rows the earlier ones saved;
@@ -10,10 +12,10 @@
 //     the branch saved.
 //
 // A writing branch that is the body's last step, with no exit save after it,
-// commits last: nothing runs after it that could fail, so it is not a partial
-// commit.  A `transactional` workflow rolls back as a whole and has none, and
-// so does a workflow with no command entry point: an event-triggered starter
-// or a reactor always runs in one transaction.
+// commits last: nothing runs after it that could fail.  A `transactional`
+// workflow rolls back as a whole and has none, and so does a workflow with no
+// command entry point: an event-triggered starter or a reactor always runs in
+// one transaction.
 
 import type { WorkflowIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { emitsCommandRoute } from "../util/workflow-command-route.js";

@@ -1,0 +1,19 @@
+{
+  "//": "Gate for the workflow write point (workflowWritePoint, src/ir/plan/workflow-write-point.ts).",
+  "title": "a workflow body writes once, at its end: a failure before it keeps no branch, loop or delete write; its `transactional` twin keeps none either",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends save at the end of each loop iteration and branch, so they refuse these workflows with `loom.target-frozen-unsupported` (`write:endCommit@workflow`)",
+  "apiCaller": {
+    "//": "The workflows the write-point fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.bumpAll.run (no such aggregate)",
+      "api.bumpAllThenFail.run (no such aggregate)",
+      "api.bumpThenFail.run (no such aggregate)",
+      "api.bumpThenFailAtomically.run (no such aggregate)",
+      "api.dropThenFail.run (no such aggregate)"
+    ]
+  }
+}

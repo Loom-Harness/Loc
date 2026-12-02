@@ -1,6 +1,7 @@
 // The delivery relay's runtime checks (delivery-relay.mjs): one durable event,
 // two listeners — a keyed fold that records arrival order and a keyed
-// workflow whose effect is rolled back when the event is poison.
+// workflow whose effect is rolled back when the event is poison — and a
+// workflow command whose one end commit fails after its earlier writes ran.
 system DeliverySys {
   subdomain Ledger {
     context Ledger {
@@ -16,6 +17,25 @@ system DeliverySys {
         label: string
       }
       repository Entries for Entry { }
+      aggregate Tag with crudish {
+        name: string
+        unique (name)
+      }
+      repository Tags for Tag { }
+      // Writes at its end, in one transaction: the account's post (a branch
+      // write, staged), the tag (whose unique name can refuse the commit), the
+      // state row and the outbox rows of both `Posted` events.
+      workflow Stamp {
+        account: Account id
+        create(account: Account id, label: string) {
+          let a = Accounts.get(account)
+          if label != "" {
+            a.post(label, false, account)
+          }
+          let t = Tag.create(name: label)
+          emit Posted { account: account, label: label, poison: false, ghost: account }
+        }
+      }
       event Posted { account: Account id, label: string, poison: bool, ghost: Account id }
       channel Feed { carries: Posted  delivery: queue  retention: work }
       projection Trail keyed by account {

@@ -81,7 +81,7 @@ system OptionalLet {
         }
       }
 
-      workflow PlaceFlow {
+      workflow PlaceFlow transactional {
         create(c: Place) {
           let cust = Customers.find(ByEmail(c.e))
           precondition cust != null
