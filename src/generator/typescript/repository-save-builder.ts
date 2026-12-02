@@ -32,8 +32,8 @@ import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
-import { joinColumnName, joinTableConstName } from "./emit.js";
 import { camelizeSnake } from "./emit/schema.js";
+import { joinColumnName, joinTableConstName } from "./emit.js";
 import { type ForeignProbe, refAdmissionLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
@@ -593,8 +593,6 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
   const runtime = `schema.${TS_RUNTIME.outboxTable}`;
   const scope = drizzleScopeCall(agg, ctx, { write: true });
   const where = `and(eq(${own}.id, aggregate.id as string)${scope ? `, ${scope}` : ""})`;
-  const camel = (col: string): string =>
-    col.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase());
   const arms = b.operations.map((op, i) => {
     const head = `${i === 0 ? "    if" : " else if"} (effect === ${JSON.stringify(op.name)}) {`;
     const stmt =
