@@ -3083,7 +3083,23 @@ system S {
     'deployable api2 { platform: "node@v999" contexts: [Orders] dataSources: [st] port: 3002 }',
   ),
 
-  // A level rule narrowed by `where` parses before the row scope applies it.
+  // A share rule whose `exists` row is not tied to the shared row's org.
+  "loom.policy-cross-tenant-unanchored": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Doc with tenantOwned, crudish { title: string }
+      aggregate DocShare with tenantOwned, crudish { doc: Doc id  grantee: string }
+      policy {
+        allow on Doc as d where exists DocShare as s where s.doc == d.id && s.grantee == currentUser.tenantId
+      }
+    }
+  }
+}`,
+  // `write X requires` parses before the backends apply it.
   "loom.policy-form-pending": `
 system S {
   user { id: string  tenantId: string  role: string }
@@ -3091,8 +3107,8 @@ system S {
   subdomain M {
     context C {
       aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, crudish { title: string  open: bool }
-      policy { allow local on Doc as d where d.open }
+      aggregate Doc with tenantOwned, crudish { title: string }
+      policy { write Doc requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3947,6 +3963,22 @@ system S {
       apply(e: Opened) { owner := e.owner }
     }
     repository Accounts for Account`),
+  // A write share whose record anyone in its org may create.
+  "loom.share-create-ungated": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Doc with tenantOwned, crudish { title: string }
+      aggregate DocShare with tenantOwned, crudish { doc: Doc id  grantee: string }
+      policy {
+        allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
+      }
+    }
+  }
+}`,
   // A projection on another deployable reading a shareable aggregate's table.
   "loom.share-host-bypass": `
 system S {

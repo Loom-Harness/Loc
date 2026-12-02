@@ -154,7 +154,7 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
     expect(record).toContain("await txDb.insert(schema.outbox).values(");
     // The inline `dispatch` arm (relay re-entry, timer emits — no enclosing
     // write tx) stays on the pool handle; that is the fallback, not the save path.
-    expect(wf).toContain("await db.insert(schema.outbox).values({ type: event.type");
+    expect(wf).toContain("if (rows.length > 0) await db.insert(schema.outbox).values(rows);");
   });
 
   it("a transactional workflow records its durable emits inside its own transaction", async () => {

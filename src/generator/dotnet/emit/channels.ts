@@ -1,10 +1,10 @@
+import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
 import type { EventIR, FieldIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
-import { ENVELOPE_ATTR } from "../../../util/channels.js";
 import { upperFirst } from "../../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
   type BrokerBinding,
-  kafkaStartsAtEarliest,
+  brokerStartPosition,
   topologyOf,
   uniqueBindings,
 } from "../../_channels/bindings.js";
@@ -243,7 +243,7 @@ export function renderDotnetChannels(
   const bindingLines = unique
     .map(
       (b) =>
-        `        new(${JSON.stringify(b.csName)}, ${JSON.stringify(b.address)}, ${JSON.stringify(b.envVar)}, ${JSON.stringify(b.contextName)}, ${JSON.stringify(b.transport)}, ${JSON.stringify(b.group)}, ${b.delivery === "queue"}${hasKafka ? `, ${b.key === undefined ? "null" : JSON.stringify(b.key)}, ${kafkaStartsAtEarliest(b)}` : ""}),`,
+        `        new(${JSON.stringify(b.csName)}, ${JSON.stringify(b.address)}, ${JSON.stringify(b.envVar)}, ${JSON.stringify(b.contextName)}, ${JSON.stringify(b.transport)}, ${JSON.stringify(b.group)}, ${b.delivery === "queue"}${hasKafka ? `, ${b.key === undefined ? "null" : JSON.stringify(b.key)}, ${brokerStartPosition(b) === "earliest"}` : ""}),`,
     )
     .join("\n");
   const routingLines = [...ephemeralRouting.entries()]
@@ -538,7 +538,7 @@ public sealed class BrokerUnavailableException : Exception
 /// <summary>Kafka driver — Confluent.Kafka over the log (design §4
 /// topology): one topic per channel address (idempotently admin-created
 /// before the group join); per-partition ordering with partition key =
-/// ${ENVELOPE_ATTR.partitionKey} ?? envelope id; consumption always rides the deployable's
+/// ${DELIVERY_ENVELOPE.attr.partitionKey} ?? envelope id; consumption always rides the deployable's
 /// consumer GROUP (broadcast across deployables, competing within).
 /// Offsets commit after the handler resolves.  Dead-letter v1: a failed or
 /// malformed record parks onto &lt;address&gt;.dlq and the offset advances —
@@ -906,10 +906,10 @@ public sealed record LoomEventEnvelope(
     [property: JsonPropertyName("source")] string Source,
     [property: JsonPropertyName("time")] string Time,
     [property: JsonPropertyName("datacontenttype")] string DataContentType,
-    [property: JsonPropertyName("${ENVELOPE_ATTR.channel}")] string ${DOTNET_RUNTIME.envelopeChannel},${
+    [property: JsonPropertyName("${DELIVERY_ENVELOPE.attr.channel}")] string ${DOTNET_RUNTIME.envelopeChannel},${
       hasKafka
         ? `
-    [property: JsonPropertyName("${ENVELOPE_ATTR.partitionKey}"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ${DOTNET_RUNTIME.envelopePartitionKey},`
+    [property: JsonPropertyName("${DELIVERY_ENVELOPE.attr.partitionKey}"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ${DOTNET_RUNTIME.envelopePartitionKey},`
         : ""
     }
     [property: JsonPropertyName("data")] JsonElement Data)${
@@ -922,7 +922,7 @@ public sealed record LoomEventEnvelope(
     public string? TenantId { get; init; }
 
     /// <summary>The originating user id — audit and logs only.</summary>
-    [JsonPropertyName("${ENVELOPE_ATTR.causedBy}"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("${DELIVERY_ENVELOPE.attr.causedBy}"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LoomCausedBy { get; init; }
 
     /// <summary>The event origin this envelope names, or null (a producer
@@ -1044,7 +1044,7 @@ public static class ChannelEnvelopes
         }${
           hasKafka
             ? `
-        // The channel's key: field value rides as ${ENVELOPE_ATTR.partitionKey} — kafka's
+        // The channel's key: field value rides as ${DELIVERY_ENVELOPE.attr.partitionKey} — kafka's
         // partition key (design §4), so one aggregate's events keep order.
         string? ${DOTNET_RUNTIME.partitionKeyLocal} = null;
         if (bound.Key is not null && raw.TryGetValue(bound.Key, out var keyValue) && keyValue is not null)

@@ -3,15 +3,14 @@
 //
 // Per aggregate and per access, visibility composes as
 //
-//     scope   = default ∨ rule₁ ∨ rule₂ ∨ …          (then `deny` ANDs on top)
-//     default = ⋁ᵢ (whenᵢ ∧ levelᵢ) ∨ (¬(when₁ ∨ … ∨ whenₙ) ∧ local)
+//     scope = reach ∨ share₁ ∨ … ∨ (reach' ∧ crossTenant₁) ∨ …   (then `deny`)
+//     reach = ⋁ᵢ (whenᵢ ∧ levelᵢ ∧ whereᵢ)
 //
-// with no level rule the default is `local`, and a level rule without `when`
-// admits every caller, so its `¬…` arm vanishes.  `local` is the tenant floor
-// the `tenantOwned` capability contributes; `own` is that floor AND
-// `this.createdBy == currentUser.id`.  A level rule REPLACES the default for
-// the callers its `when` admits (an OR of `local` and `own` would just be
-// `local`), and callers no `when` admits keep `local`.
+// with no level rule the reach is `local`.  `local` is the tenant floor the
+// `tenantOwned` capability contributes; `own` is that floor AND
+// `this.createdBy == currentUser.id`; a level rule's `where` narrows its arm
+// further.  A caller no `when` admits reaches nothing — only a share shows
+// them a row.
 //
 // READ: the composite replaces the `tenantOwned` entry of `contextFilters` (on
 // the registry, its self-scope entry) in place, keeping its origin, so an
@@ -31,7 +30,7 @@
 // aggregate in an inheritance hierarchy is left untouched — its scope is
 // hosted on the root, and phase ⑦ refuses the rule
 // (`loom.policy-scope-inheritance-unsupported`).  Byte-neutral for every
-// aggregate whose rules are only unconditional `allow [write] local`.
+// aggregate whose rules are only unconditional, unnarrowed `allow [write] local`.
 
 import type {
   EnrichedBoundedContextIR,
@@ -54,7 +53,7 @@ export function applyPolicyScopes(m: EnrichedSubdomainIR, sys: SystemIR): Enrich
     (c) =>
       (c.policyRowRules ?? []).length > 0 ||
       [...(c.policyReadLevels ?? []), ...(c.policyWriteLevels ?? [])].some(
-        (l) => l.level !== "local" || l.when !== undefined,
+        (l) => l.level !== "local" || l.when !== undefined || l.where !== undefined,
       ),
   );
   if (!any) return m;

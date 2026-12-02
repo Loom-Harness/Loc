@@ -1,0 +1,348 @@
+// The delivery plan: what an event's commit owes, and how a relay pays it.
+//
+// A durably delivered event is not one message to "whoever listens": it is one
+// delivery row per destination, written in the raising transaction.  A
+// destination is a listener (a projection fold, a workflow `on`, an
+// event-started `create`) or a listed broker channel.  Each row is then
+// delivered on its own: in its own transaction with the listener's inbox
+// claim, retried with backoff, parked after the retry policy is spent, and —
+// when the listener is keyed — only after every older undelivered row of the
+// same destination and key.  Two backends answering any of these differently
+// is a delivery bug (an effect applied twice, a parked row that does not hold
+// its key back, a fold that sees events out of order), so the answers are
+// decided once here and each backend only renders them:
+//
+//   deliveryRows        the rows one raised event writes, per destination
+//   listenerOrderKey    the per-key ordering of a listener (`by` / `keyed by`)
+//   listenerDestination the destination (consumer key) of a listener row
+//   deliveryPickSql     the claim: the next deliverable row, per-key ordered
+//   DELIVERY_COLUMNS    the delivery columns of `_outbox`, all additive
+//   DELIVERY_ENVELOPE   the CloudEvents envelope a broker row is published in
+//   brokerStartPosition where a new broker consumer group starts reading
+//
+// The retry numbers are `src/generator/_channels/delivery-policy.ts`; the
+// inbox claim and its purge are `consumer-inbox.ts`; which events are durable
+// and which a broker carries is `channel-plan.ts`.
+// `test/system/delivery-plan-census.test.ts` refuses a re-derived copy.
+
+import { RUNTIME_TABLES } from "../../util/runtime-tables.js";
+import type {
+  BoundedContextIR,
+  EventSubscriptionIR,
+  ExprIR,
+  ProjectionIR,
+  SystemIR,
+  WorkflowIR,
+} from "../types/loom-ir.js";
+import type { BrokerBinding } from "./channel-bindings.js";
+import { type ChannelPlan, deliversLocally } from "./channel-plan.js";
+import { foldConsumerKey, workflowConsumerKey } from "./consumer-inbox.js";
+import { subscriptionHandler } from "./workflow-subscriptions.js";
+
+// ---------------------------------------------------------------------------
+// Order key
+// ---------------------------------------------------------------------------
+
+/** How a keyed listener's per-key order is read off the delivered event:
+ *  the `by <expr>` routing expression (lowered in the event-binding scope),
+ *  or — with `by` omitted — the event field that name-matches the listener's
+ *  correlation field.  A keyless listener (a stateless workflow, a singleton
+ *  projection) has no key and is delivered unordered. */
+export type ListenerOrderKey =
+  | { kind: "expr"; expr: ExprIR }
+  | { kind: "field"; param: string; field: string };
+
+/** The order key of one workflow handler: its `correlation` (the handler's
+ *  `by`), else the workflow's correlation field read off `param`.  A workflow
+ *  with no correlation field keeps no instance and is keyless. */
+export function workflowOrderKey(
+  wf: Pick<WorkflowIR, "correlationField">,
+  correlation: ExprIR | undefined,
+  param: string,
+): ListenerOrderKey | undefined {
+  if (correlation) return { kind: "expr", expr: correlation };
+  if (wf.correlationField === undefined) return undefined;
+  return { kind: "field", param, field: wf.correlationField };
+}
+
+/** The order key of one projection fold handler: its `by`, else the
+ *  projection's `keyed by` field read off the handler's param.  A singleton
+ *  projection (no `keyed by`) is keyless. */
+export function projectionOrderKey(
+  p: Pick<ProjectionIR, "correlationField">,
+  h: { correlation?: ExprIR; param: string },
+): ListenerOrderKey | undefined {
+  if (h.correlation) return { kind: "expr", expr: h.correlation };
+  if (p.correlationField === undefined) return undefined;
+  return { kind: "field", param: h.param, field: p.correlationField };
+}
+
+/** The order key of the listener `sub` subscribes, looked up in `contexts`
+ *  (the deployable's hosted contexts).  Undefined for a keyless listener and
+ *  for a subscription whose owner is not hosted. */
+export function listenerOrderKey(
+  sub: EventSubscriptionIR,
+  contexts: readonly BoundedContextIR[],
+): ListenerOrderKey | undefined {
+  if (sub.projection !== undefined) {
+    const p = contexts.flatMap((c) => c.projections).find((x) => x.name === sub.projection);
+    const h = p?.handlers.find((x) => x.event === sub.event && x.param === sub.param);
+    return p && h ? projectionOrderKey(p, h) : undefined;
+  }
+  const wf = contexts.flatMap((c) => c.workflows).find((w) => w.name === sub.workflow);
+  if (!wf) return undefined;
+  const handler = subscriptionHandler(wf, sub);
+  return handler ? workflowOrderKey(wf, handler.correlation, sub.param) : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Destinations and rows
+// ---------------------------------------------------------------------------
+
+/** What a delivery row delivers to: an in-process listener of the raising
+ *  deployable, or a broker channel the deployable lists.  A sent command's
+ *  handler is the third kind and joins with the command
+ *  outbox. */
+export type DeliveryKind = "listener" | "channel";
+
+/** Where an event's tenant comes from on its delivery rows.  `origin` is the
+ *  raising principal's tenant, snapshotted at capture (`DELIVERY_ENVELOPE.
+ *  originKey`).  The channel `tenant:` arm adds the channel's
+ *  own source here; every row reads its tenant through this one fact. */
+export type EventTenantSource = { from: "origin" };
+
+/** One row a raised event writes: one message to one destination. */
+export interface DeliveryRow {
+  kind: DeliveryKind;
+  /** The listener's consumer key (`listenerDestination`) or the channel's
+   *  broker address. */
+  destination: string;
+  /** The raised event type. */
+  event: string;
+  /** The per-key order of a listener row; undefined for a keyless listener
+   *  and for every channel row (a broker orders by its own partition key). */
+  orderKey?: ListenerOrderKey;
+  /** Where the row's tenant column comes from. */
+  tenant: EventTenantSource;
+  /** The listener subscription a `listener` row delivers to. */
+  subscription?: EventSubscriptionIR;
+  /** The broker binding a `channel` row is published on. */
+  binding?: BrokerBinding;
+}
+
+/** The hosted context that declares the listener `sub`, or the first hosted
+ *  context when none does (a single-context emit). */
+function declaringContext(
+  sub: EventSubscriptionIR,
+  contexts: readonly BoundedContextIR[],
+): BoundedContextIR {
+  const declares = (c: BoundedContextIR): boolean =>
+    sub.projection !== undefined
+      ? c.projections.some((p) => p.name === sub.projection)
+      : c.workflows.some((w) => w.name === sub.workflow);
+  return contexts.find(declares) ?? (contexts[0] as BoundedContextIR);
+}
+
+/** The destination of a listener row: the listener's consumer key, the same
+ *  key its inbox claim uses (`consumer-inbox.ts`), so a row and its claim
+ *  name one consumer.  `subs` is the subscription list `sub` came from. */
+export function listenerDestination(
+  sys: SystemIR | undefined,
+  contexts: readonly BoundedContextIR[],
+  sub: EventSubscriptionIR,
+  subs: readonly EventSubscriptionIR[],
+): string {
+  const ctx = declaringContext(sub, contexts);
+  return sub.projection !== undefined
+    ? foldConsumerKey(sys, ctx, sub.projection, sub.event)
+    : workflowConsumerKey(sys, ctx, sub, subs);
+}
+
+/** The delivery rows `event`, raised by a hosted context, writes in its
+ *  commit: none unless the event is durable here (`plan.outboxEvents`);
+ *  otherwise one per local listener — unless a broker carries the event, in
+ *  which case the local listeners hear it from the broker — plus one per
+ *  durable broker binding that carries it.  Listener rows come in
+ *  subscription order, then channel rows in binding order. */
+export function deliveryRows(
+  plan: Pick<ChannelPlan, "outboxEvents" | "brokerEvents" | "subscriptions" | "bindings">,
+  contexts: readonly BoundedContextIR[],
+  sys: SystemIR | undefined,
+  event: string,
+): DeliveryRow[] {
+  if (!plan.outboxEvents.has(event)) return [];
+  const rows: DeliveryRow[] = [];
+  if (deliversLocally(plan, event)) {
+    for (const sub of plan.subscriptions) {
+      if (sub.event !== event) continue;
+      const orderKey = listenerOrderKey(sub, contexts);
+      rows.push({
+        kind: "listener",
+        destination: listenerDestination(sys, contexts, sub, plan.subscriptions),
+        event,
+        ...(orderKey ? { orderKey } : {}),
+        tenant: { from: "origin" },
+        subscription: sub,
+      });
+    }
+  }
+  for (const b of plan.bindings) {
+    if (b.retention !== "log" && b.retention !== "work") continue;
+    if (!b.events.includes(event)) continue;
+    rows.push({
+      kind: "channel",
+      destination: b.address,
+      event,
+      tenant: { from: "origin" },
+      binding: b,
+    });
+  }
+  return rows;
+}
+
+// ---------------------------------------------------------------------------
+// The table and the claim
+// ---------------------------------------------------------------------------
+
+/** A delivery column of `_outbox`.  Every one is nullable or defaulted, so an
+ *  existing `_outbox` reaches this shape by added columns alone and
+ *  `migrate add` stays additive.  A row written before these
+ *  columns existed has no destination: it parks and shows as a dead letter. */
+export interface DeliveryColumn {
+  name: string;
+  type: "bigserial" | "uuid" | "text" | "json" | "datetime";
+  /** True for a nullable column; a non-null one carries a default. */
+  nullable: boolean;
+}
+
+/** The delivery columns `_outbox` carries beside its original
+ *  `id, occurred_at, type, payload, dispatched_at, attempts, dead_at` (the
+ *  done mark stays `dispatched_at`). */
+export const DELIVERY_COLUMNS: readonly DeliveryColumn[] = [
+  /** Insertion order: the per-key pick orders by it. */
+  { name: "position", type: "bigserial", nullable: false },
+  /** The message every row of one raise shares; the inbox claim key. */
+  { name: "message_id", type: "uuid", nullable: true },
+  /** `listener` | `channel` (`DeliveryKind`). */
+  { name: "kind", type: "text", nullable: true },
+  { name: "destination", type: "text", nullable: true },
+  { name: "order_key", type: "text", nullable: true },
+  { name: "tenant", type: "text", nullable: true },
+  /** The short principal copy of the raiser. */
+  { name: "origin", type: "json", nullable: true },
+  { name: "correlation_id", type: "text", nullable: true },
+  { name: "causation_id", type: "text", nullable: true },
+  /** The waiting run a command row answers. */
+  { name: "reply_to_run", type: "uuid", nullable: true },
+  /** Null = deliverable now; set by a failed attempt's backoff. */
+  { name: "next_attempt_at", type: "datetime", nullable: true },
+  { name: "last_error", type: "text", nullable: true },
+];
+
+/** The index the per-key pick's "older undelivered row of this key" probe
+ *  reads: `(destination, order_key, position)` over the undelivered rows. */
+export const DELIVERY_KEY_INDEX = {
+  name: `${RUNTIME_TABLES.outbox}_key_idx`,
+  columns: ["destination", "order_key", "position"],
+  predicate: "dispatched_at IS NULL",
+} as const;
+
+/** The claim a relay runs inside the transaction that then delivers the row:
+ *  the oldest deliverable row (undelivered, not parked, due), skipping a row
+ *  another relay holds, and skipping a keyed row while an older undelivered
+ *  row of the same destination and key exists — a parked row included, so a
+ *  parked row holds back later rows of its key for that destination only.
+ *  `limit` is the backend's placeholder or literal. */
+export function deliveryPickSql(limit: string): string {
+  const t = RUNTIME_TABLES.outbox;
+  return [
+    `select * from ${t} d`,
+    `where d.dispatched_at is null and d.dead_at is null and d.destination is not null`,
+    `and (d.next_attempt_at is null or d.next_attempt_at <= now())`,
+    `and (d.order_key is null or not exists (`,
+    `select 1 from ${t} p where p.destination = d.destination and p.order_key = d.order_key`,
+    `and p.dispatched_at is null and p.position < d.position))`,
+    `order by d.position limit ${limit} for update of d skip locked`,
+  ].join(" ");
+}
+
+/** The rows written before the delivery columns existed: no destination, so
+ *  no relay can deliver them.  A relay parks them so
+ *  they surface as dead letters instead of waiting forever. */
+export function parkUndestinedSql(): string {
+  return `update ${RUNTIME_TABLES.outbox} set dead_at = now(), last_error = 'no destination' where destination is null and dispatched_at is null and dead_at is null`;
+}
+
+// ---------------------------------------------------------------------------
+// The envelope and the broker start
+// ---------------------------------------------------------------------------
+
+/** The CloudEvents 1.0 envelope a broker row is published in, and the keys a
+ *  delivered event carries on its way to a handler.  Every backend's
+ *  envelope builder and parser spells the attributes through this one fact,
+ *  so a node producer's envelope parses in any consumer byte for byte. */
+export const DELIVERY_ENVELOPE = {
+  /** Attributes every envelope carries.  `id` is the row's message id and
+   *  doubles as the consumer's inbox key; `data` is the event's wire JSON. */
+  required: [
+    "specversion", // literal "1.0"
+    "id",
+    "type", // `<Context>.<EventName>`
+    "source", // `/<namespace>/<context>`
+    "time",
+    "datacontenttype", // literal "application/json"
+    "channel", // `<Context>.<Channel>`
+    "data",
+  ],
+  /** Attributes an envelope carries when it has them. */
+  optional: [
+    "partitionkey", // value of the channel's `key:` field, if declared
+    "correlationid",
+    "scopeid",
+    "tenantid", // the event's tenant: the consumer runs as the system principal of it
+    "causedby", // the originating user id — audit and logs only
+  ],
+  /** The extension attributes beyond the core set, by role. */
+  attr: {
+    channel: "channel",
+    partitionKey: "partitionkey",
+    causedBy: "causedby",
+    tenant: "tenantid",
+  },
+  /** The key a delivered event carries its message id under on its way to a
+   *  handler, so the inbox claim and the delivery row share one id. */
+  eventIdKey: "__eventId",
+  /** The reserved key a delivery row's payload carries its origin under:
+   *  `{ tenant, causedBy }`, snapshotted from the raising principal at
+   *  capture, so the relay opens the listener's frame as the system principal
+   *  of that tenant.  Every backend strips it before decoding. */
+  originKey: "__origin",
+  /** The key a relayed event carries its row's destination under, so each
+   *  layer of the in-process chain runs only that row's listener (or publishes
+   *  only to that row's channel).  An event with no destination is an inline
+   *  dispatch and reaches every listener. */
+  destinationKey: "__destination",
+  /** True on the one row of a message that also tells the browser, so a
+   *  message fans out to many listener rows but streams one frame. */
+  frameKey: "__frame",
+} as const;
+
+/** The destination of the row of `event` that also streams the browser
+ *  frame: the first of its rows. */
+export function frameDestination(rows: readonly DeliveryRow[]): string | undefined {
+  return rows[0]?.destination;
+}
+
+/** Where a NEW broker consumer group starts reading.  Kafka: a work-queue
+ *  channel (`delivery: queue` / `retention: work`) starts at the earliest
+ *  offset, so an event published before the group first joins is still
+ *  delivered (the inbox makes a replay safe); a `retention: log` broadcast
+ *  keeps the latest.  The other brokers have no start position to choose.  A
+ *  group with committed offsets resumes from them either way. */
+export function brokerStartPosition(
+  b: Pick<BrokerBinding, "transport" | "delivery" | "retention">,
+): "earliest" | "latest" {
+  return b.transport === "kafka" && (b.retention === "work" || b.delivery === "queue")
+    ? "earliest"
+    : "latest";
+}

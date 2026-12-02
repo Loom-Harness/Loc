@@ -40,6 +40,7 @@ system CacheByIdRedis {
         }
       }
       policy {
+        allow local on Note when currentUser.role == "manager"
         allow own on Note when currentUser.role == "clerk"
       }
     }

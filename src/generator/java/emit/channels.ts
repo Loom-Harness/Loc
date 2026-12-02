@@ -1,7 +1,7 @@
+import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
 import { inboxPurgeSql } from "../../../ir/plan/index.js";
 import type { EventIR, FieldIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
 import {
-  ENVELOPE_ATTR,
   OUTBOX_PENDING_PREDICATE,
   OUTBOX_PURGE_BATCH,
   OUTBOX_PURGE_INTERVAL_SECONDS,
@@ -15,7 +15,7 @@ import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
   type BrokerBinding,
-  kafkaStartsAtEarliest,
+  brokerStartPosition,
   topologyOf,
   uniqueBindings,
 } from "../../_channels/bindings.js";
@@ -365,7 +365,7 @@ export function renderJavaChannelFiles(
             // Line comments, not javadoc: a doc comment on a record
             // component is dangling to javac (-Werror fails the build).
             `        // The channel's key: field value — kafka's partition key`,
-            `        // (${ENVELOPE_ATTR.partitionKey} ?? id); null off the kafka path.`,
+            `        // (${DELIVERY_ENVELOPE.attr.partitionKey} ?? id); null off the kafka path.`,
             `        String ${JAVA_RUNTIME.envelopePartitionKey},`,
           ]
         : []),
@@ -402,11 +402,11 @@ export function renderJavaChannelFiles(
       `        m.put("source", source);`,
       `        m.put("time", time);`,
       `        m.put("datacontenttype", dataContentType);`,
-      `        m.put("${ENVELOPE_ATTR.channel}", ${JAVA_RUNTIME.envelopeChannel});`,
+      `        m.put("${DELIVERY_ENVELOPE.attr.channel}", ${JAVA_RUNTIME.envelopeChannel});`,
       ...(hasKafka
         ? [
             `        if (${JAVA_RUNTIME.envelopePartitionKey} != null) {`,
-            `            m.put("${ENVELOPE_ATTR.partitionKey}", ${JAVA_RUNTIME.envelopePartitionKey});`,
+            `            m.put("${DELIVERY_ENVELOPE.attr.partitionKey}", ${JAVA_RUNTIME.envelopePartitionKey});`,
             `        }`,
           ]
         : []),
@@ -416,7 +416,7 @@ export function renderJavaChannelFiles(
             `            m.put("tenantid", tenantId);`,
             `        }`,
             `        if (loomCausedBy != null) {`,
-            `            m.put("${ENVELOPE_ATTR.causedBy}", loomCausedBy);`,
+            `            m.put("${DELIVERY_ENVELOPE.attr.causedBy}", loomCausedBy);`,
             `        }`,
           ]
         : []),
@@ -434,12 +434,14 @@ export function renderJavaChannelFiles(
       `                (String) m.get("source"),`,
       `                (String) m.get("time"),`,
       `                (String) m.get("datacontenttype"),`,
-      `                (String) m.get("${ENVELOPE_ATTR.channel}"),`,
-      ...(hasKafka ? [`                (String) m.get("${ENVELOPE_ATTR.partitionKey}"),`] : []),
+      `                (String) m.get("${DELIVERY_ENVELOPE.attr.channel}"),`,
+      ...(hasKafka
+        ? [`                (String) m.get("${DELIVERY_ENVELOPE.attr.partitionKey}"),`]
+        : []),
       ...(carriesOrigin
         ? [
             `                (String) m.get("tenantid"),`,
-            `                (String) m.get("${ENVELOPE_ATTR.causedBy}"),`,
+            `                (String) m.get("${DELIVERY_ENVELOPE.attr.causedBy}"),`,
           ]
         : []),
       `                (Map<String, Object>) m.get("data"));`,
@@ -889,7 +891,7 @@ export function renderJavaChannelFiles(
         ``,
         `/** Kafka driver — kafka-clients over the log (design §4 topology): one`,
         ` *  topic per channel address (idempotently admin-created before the`,
-        ` *  group join); per-partition ordering with partition key = ${ENVELOPE_ATTR.partitionKey} ??`,
+        ` *  group join); per-partition ordering with partition key = ${DELIVERY_ENVELOPE.attr.partitionKey} ??`,
         ` *  envelope id; consumption always rides the deployable's consumer`,
         ` *  GROUP (broadcast across deployables, competing within).  Offsets`,
         ` *  commit after the batch's handlers resolve.  Dead-letter v1: a`,
@@ -1132,7 +1134,7 @@ export function renderJavaChannelFiles(
       unique
         .map(
           (b) =>
-            `            new Binding(${JSON.stringify(b.csName)}, ${JSON.stringify(b.address)}, ${JSON.stringify(b.envVar)}, ${JSON.stringify(b.contextName)}, ${JSON.stringify(b.transport)}, ${JSON.stringify(b.group)}, ${b.delivery === "queue"}${hasKafka ? `, ${b.key === undefined ? "null" : JSON.stringify(b.key)}, ${kafkaStartsAtEarliest(b)}` : ""})`,
+            `            new Binding(${JSON.stringify(b.csName)}, ${JSON.stringify(b.address)}, ${JSON.stringify(b.envVar)}, ${JSON.stringify(b.contextName)}, ${JSON.stringify(b.transport)}, ${JSON.stringify(b.group)}, ${b.delivery === "queue"}${hasKafka ? `, ${b.key === undefined ? "null" : JSON.stringify(b.key)}, ${brokerStartPosition(b) === "earliest"}` : ""})`,
         )
         .join(",\n") + ");",
       ``,
@@ -1315,7 +1317,7 @@ export function renderJavaChannelFiles(
         : []),
       ...(hasKafka
         ? [
-            `        // The channel's key: field value rides as ${ENVELOPE_ATTR.partitionKey} — kafka's`,
+            `        // The channel's key: field value rides as ${DELIVERY_ENVELOPE.attr.partitionKey} — kafka's`,
             `        // partition key (design §4), so one aggregate's events keep order.`,
             `        String ${JAVA_RUNTIME.envelopePartitionKey} = null;`,
             `        if (bound.key() != null && data.get(bound.key()) != null) {`,

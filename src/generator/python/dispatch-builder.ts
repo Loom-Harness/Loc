@@ -1,5 +1,6 @@
 import { deriveEventSubscriptions } from "../../ir/enrich/enrichments.js";
 import { foldTenancyFor, foldTenantColumns } from "../../ir/enrich/fold-tenancy.js";
+import { DELIVERY_ENVELOPE } from "../../ir/plan/delivery.js";
 import {
   bodyIsolation,
   esStarterSharesEvent,
@@ -41,7 +42,6 @@ import { durableEventTypes } from "../../ir/util/channels.js";
 import { reactorNeedsPrincipal } from "../../ir/util/system-principal.js";
 import { walkWorkflowStmtsDeep, workflowEmits } from "../../ir/util/walk.js";
 import {
-  OUTBOX_ORIGIN_KEY,
   OUTBOX_PURGE_BATCH,
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
@@ -1252,7 +1252,7 @@ function outboxPurgeFns(): readonly string[] {
  *  EVENT ORIGIN under the reserved key when the deployable carries auth. */
 function capturedPayload(carriesOrigin: boolean): string {
   return carriesOrigin
-    ? `{**_event_to_payload(event), "${OUTBOX_ORIGIN_KEY}": ${PY.current_event_origin}()}`
+    ? `{**_event_to_payload(event), "${DELIVERY_ENVELOPE.originKey}": ${PY.current_event_origin}()}`
     : "_event_to_payload(event)";
 }
 
@@ -1261,7 +1261,7 @@ function capturedPayload(carriesOrigin: boolean): string {
 function inOriginFrame(carriesOrigin: boolean, indent: string, body: string[]): string[] {
   if (!carriesOrigin) return body;
   return [
-    `${indent}with ${PY.event_origin_frame}(payload.get("${OUTBOX_ORIGIN_KEY}")):`,
+    `${indent}with ${PY.event_origin_frame}(payload.get("${DELIVERY_ENVELOPE.originKey}")):`,
     ...body.map((l) => `    ${l}`),
   ];
 }

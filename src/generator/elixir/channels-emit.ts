@@ -1,9 +1,8 @@
+import { DELIVERY_ENVELOPE } from "../../ir/plan/delivery.js";
 import { inboxPurgeSql } from "../../ir/plan/index.js";
 import type { EventIR, StmtIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { branchesContain } from "../../ir/util/if-normal-form.js";
 import {
-  ENVELOPE_ATTR,
-  OUTBOX_ORIGIN_KEY,
   OUTBOX_PURGE_BATCH,
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
@@ -15,7 +14,7 @@ import { RUNTIME_TABLES } from "../../util/runtime-tables.js";
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import {
   type BrokerBinding,
-  kafkaStartsAtEarliest,
+  brokerStartPosition,
   topologyOf,
   uniqueBindings,
 } from "../_channels/bindings.js";
@@ -264,12 +263,12 @@ function originHelpers(webModule: string, outbox: boolean, envelope: boolean): s
   defp with_origin(data) do
     case ${webModule}.Auth.current_event_origin() do
       nil -> data
-      origin -> Map.put(data, "${OUTBOX_ORIGIN_KEY}", origin)
+      origin -> Map.put(data, "${DELIVERY_ENVELOPE.originKey}", origin)
     end
   end
 
   # Split a drained row's payload into its origin and the event's own data.
-  defp pop_origin(data) when is_map(data), do: Map.pop(data, "${OUTBOX_ORIGIN_KEY}")
+  defp pop_origin(data) when is_map(data), do: Map.pop(data, "${DELIVERY_ENVELOPE.originKey}")
 `
       : ""
   }${
@@ -285,7 +284,7 @@ function originHelpers(webModule: string, outbox: boolean, envelope: boolean): s
       origin ->
         envelope
         |> put_present("tenantid", origin["tenant"])
-        |> put_present("${ENVELOPE_ATTR.causedBy}", origin["causedBy"])
+        |> put_present("${DELIVERY_ENVELOPE.attr.causedBy}", origin["causedBy"])
     end
   end
 
@@ -299,7 +298,7 @@ function originHelpers(webModule: string, outbox: boolean, envelope: boolean): s
   def as_envelope_origin(envelope, fun) do
     origin = %{
       "tenant" => envelope["tenantid"],
-      "causedBy" => envelope["${ENVELOPE_ATTR.causedBy}"]
+      "causedBy" => envelope["${DELIVERY_ENVELOPE.attr.causedBy}"]
     }
 
     origin = if Enum.all?(Map.values(origin), &is_nil/1), do: nil, else: origin
@@ -756,7 +755,7 @@ export function emitElixirChannelFiles(
   // kafka-less project keeps the 4-arity output byte-identical.
   const transmitCall = (idVar: string): string =>
     hasKafka
-      ? `transmit(transport, conn, address, Map.get(envelope, "${ENVELOPE_ATTR.partitionKey}", ${idVar}), Jason.encode!(envelope))`
+      ? `transmit(transport, conn, address, Map.get(envelope, "${DELIVERY_ENVELOPE.attr.partitionKey}", ${idVar}), Jason.encode!(envelope))`
       : "transmit(transport, conn, address, Jason.encode!(envelope))";
 
   const files = emissionSink("generator/elixir/channels-emit");
@@ -791,7 +790,7 @@ ${
   hasKafka
     ? `
   # The channel's \`key:\` field per address — its value rides the envelope
-  # as \`${ENVELOPE_ATTR.partitionKey}\`, kafka's partition key (design §4).
+  # as \`${DELIVERY_ENVELOPE.attr.partitionKey}\`, kafka's partition key (design §4).
   @channel_keys ${channelKeysMap}
 `
     : ""
@@ -899,7 +898,7 @@ ${originHelpers(webModule, carriesOrigin && opts.durableBroker, carriesOrigin)}
       "source" => "${topo.sourcePrefix}/" <> context,
       "time" => ${exEnvelopeInstant("DateTime.utc_now()")},
       "datacontenttype" => "application/json",
-      "${ENVELOPE_ATTR.channel}" => address,
+      "${DELIVERY_ENVELOPE.attr.channel}" => address,
       "data" => data
     }${
       hasKafka
@@ -909,7 +908,7 @@ ${originHelpers(webModule, carriesOrigin && opts.durableBroker, carriesOrigin)}
     key_value = if key_field, do: data[key_field]
 
     if key_value != nil do
-      Map.put(envelope, "${ENVELOPE_ATTR.partitionKey}", to_string(key_value))
+      Map.put(envelope, "${DELIVERY_ENVELOPE.attr.partitionKey}", to_string(key_value))
     else
       envelope
     end`
@@ -1004,7 +1003,7 @@ end
 # :brod client per broker URL, idempotently
 # creates each topic before the first publish (3 partitions / rf 1, the
 # compose sidecar's defaults; an existing topic keeps its own shape), and
-# publishes with the partition key (\`${ENVELOPE_ATTR.partitionKey}\` ?? envelope id) through
+# publishes with the partition key (\`${DELIVERY_ENVELOPE.attr.partitionKey}\` ?? envelope id) through
 # brod's :hash partitioner so one aggregate's events keep order.  brod
 # (Apache 2.0) is Klarna's plain Erlang kafka client — the Redix/amqp
 # plain-driver choice.
@@ -1302,7 +1301,11 @@ ${elixirOutboxRelayModule(
       if (b.transport !== "kafka") continue;
       const list = kafkaEnvBindings.get(b.envVar) ?? [];
       if (!list.some((x) => x.group === b.group))
-        list.push({ address: b.address, group: b.group, earliest: kafkaStartsAtEarliest(b) });
+        list.push({
+          address: b.address,
+          group: b.group,
+          earliest: brokerStartPosition(b) === "earliest",
+        });
       kafkaEnvBindings.set(b.envVar, list);
     }
     let kafkaSub = 0;
@@ -1613,7 +1616,7 @@ ${
         { name: "address", valueExpr: "address" },
         { name: "type", valueExpr: `envelope["type"]` },
         { name: "id", valueExpr: `envelope["id"]` },
-        { name: "key", valueExpr: `Map.get(envelope, "${ENVELOPE_ATTR.partitionKey}")` },
+        { name: "key", valueExpr: `Map.get(envelope, "${DELIVERY_ENVELOPE.attr.partitionKey}")` },
       ]);
       const kafkaParkedLog = renderPhoenixLogCall("channelDeadLettered", [
         { name: "address", valueExpr: "address" },

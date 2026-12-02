@@ -91,6 +91,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
+import { getByIdSendsETag } from "../../../ir/plan/version-rung.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -1279,7 +1280,7 @@ export function buildRoutesFile(
     // conformance spec-diff, so declaring it on node alone would read as a
     // contract divergence.  Declaring it belongs with emitting it on the other
     // four backends, in one change.
-    const sendsETag = readsIfMatch(operationVersionCheck(agg));
+    const sendsETag = getByIdSendsETag(agg);
     if (sendsETag) {
       lines.push(
         `      c.header("etag", versionETag(found.${N.prop(versionCheckField(operationVersionCheck(agg)))}));`,

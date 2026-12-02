@@ -48,7 +48,9 @@ describe("reactor failure isolation — node", () => {
       "const requestEvents = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }));",
     );
     expect(boot).toContain("createApp(db, createOutboxDispatcher(db, requestEvents))");
-    expect(boot).toContain("startOutboxRelay(db, inProcessEvents)");
+    expect(boot).toContain(
+      "startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)))",
+    );
   });
 });
 

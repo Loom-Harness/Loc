@@ -264,6 +264,8 @@ export type EntryTenancy = TenantStance | "callerTenant" | "eventTenant" | "none
 export interface EntryOwner {
   readonly context?: string;
   readonly aggregate?: string;
+  /** The aggregate operation an `operation` or `gateProbe` entry runs. */
+  readonly operation?: string;
   readonly workflow?: string;
   readonly projection?: string;
   readonly api?: string;
@@ -399,7 +401,11 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       http(op.kind, op.method, op.path, {
         tenancy: agg && tenancyOn ? classifyTenantStance(agg, sys) : "none",
         gates: operationEntryGates(op, agg),
-        owner: { context, aggregate: op.aggregate },
+        owner: {
+          context,
+          aggregate: op.aggregate,
+          ...(op.operation ? { operation: op.operation.name } : {}),
+        },
         rowScopes: aggregateRouteTargets(context, op.aggregate, routeShape(op.kind)),
         checks: agg ? operationEntryLadder(op, agg) : [],
         // A create answers `201 { id }`, whatever type it declares.

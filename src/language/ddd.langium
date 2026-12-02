@@ -1333,11 +1333,11 @@ PolicyDecl:
 // `allow crossTenant [read|write] on <Aggregate> as <row> where …` — a
 // cross-tenant row rule: it reaches rows outside the tenant floor, still
 // through the caller's level.
-// `allow [read|write] on <Aggregate> as <row> where <row predicate>` — a ROW
+// `allow [read|write] on <Aggregate> as <row> where <row predicate>` — a SHARE
 // RULE (`read`, the default, is an identifier the validator pins, as on the
-// gate rule below):
-// it ADDS the rows its predicate admits to the level default (D-SHARING); the
-// predicate is compiled into the query, so it must be queryable.
+// gate rule below): it shows the rows its predicate admits whatever the
+// caller's level, so the predicate must go through a share record
+// (D-SHARING); it is compiled into the query, so it must be queryable.
 //
 // The optional `write` verb selects
 // the ladder: bare = reads; `write` = INSTANCE mutations (update-style ops,
