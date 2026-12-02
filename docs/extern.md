@@ -415,11 +415,11 @@ straight to the aggregate method (`order.deduct(amount)`).
 
 The `extern` operations above are the aggregate-*member* escape hatch (business
 logic inside one aggregate's lifecycle). The **application-layer** twin is a
-`commandHandler … extern;` / `queryHandler … extern;` — the "case-2" home:
+`commandHandler … extern` / `queryHandler … extern` — the "case-2" home:
 **one external-service call around one aggregate**, at the application layer,
-routed straight from an `api`. Like an extern operation it has no DSL body; Loom
-scaffolds a **user-owned impl file once** and the generated dispatch calls it,
-preserving your implementation across regenerations.
+routed straight from an `api`. Like an extern operation its DSL body holds only
+gates; Loom scaffolds a **user-owned impl file once** and the generated
+dispatch calls it, preserving your implementation across regenerations.
 
 ```ddd
 subdomain Sales {
@@ -427,8 +427,9 @@ subdomain Sales {
     aggregate Order { code: string }
     repository Orders for Order { }
 
-    // Bodyless (`;`) — the signature is the contract; the impl is yours.
-    commandHandler PlaceOrder(code: string): Order id extern;
+    // The signature is the contract; the impl is yours.  The body, when
+    // there is one, holds only the `requires` gates checked before it runs.
+    commandHandler PlaceOrder(code: string): Order id extern { requires code != "" }
     queryHandler   GetQuote(sku: string): string extern;   // external read-projection
   }
 }
@@ -439,10 +440,15 @@ api SalesApi from Sales {
 }
 ```
 
-A non-extern handler still requires a `{ … }` body; an `extern` one must be
-bodyless. The validator pins the pairing: `loom.extern-handler-has-body`
-(an `extern` handler with a body) and `loom.handler-missing-body` (a non-extern
-handler written `;`).
+A non-extern handler still requires a `{ … }` body. An `extern` one is either
+bodyless (`;`) or carries a **gates-only** body: `requires` statements, checked
+in order against the caller before the hand-written impl runs, and answered 403
+when one refuses — the same gate a bodied handler leads with. Under
+`enforcement: denyByDefault` a routed `extern` handler declares its gate this
+way. Any other statement belongs in the impl file
+(`loom.extern-handler-has-body`); a non-extern handler written `;` is
+`loom.handler-missing-body`. The gate renders on node; a frozen backend refuses
+it (`loom.target-frozen-unsupported`).
 
 Each backend expresses the same intent idiomatically — the generated dispatch
 wires the route + DTO exactly as a normal handler but calls a hatch file —

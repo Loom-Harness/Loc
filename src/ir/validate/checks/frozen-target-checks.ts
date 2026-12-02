@@ -133,6 +133,32 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           ];
     },
   },
+  "gate:requires@extern": {
+    label: "a `requires` gate on hand-written (`extern`) code",
+    backend: (ctx) => {
+      const gated = (statements: readonly { kind: string }[]) =>
+        statements.some((s) => s.kind === "requires");
+      const uses: ConstructUse[] = [];
+      for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
+        if (!h.extern || !gated(h.statements)) continue;
+        uses.push({
+          what: `extern handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        });
+      }
+      for (const a of ctx.aggregates) {
+        for (const op of a.operations) {
+          if (!op.extern || !gated(op.statements)) continue;
+          uses.push({
+            what: `extern operation '${a.name}.${op.name}'`,
+            source: `${ctx.name}/${a.name}.${op.name}`,
+            origin: op.origin,
+          });
+        }
+      }
+      return uses;
+    },
+  },
 };
 
 const quoted = (names: readonly string[]): string => names.map((n) => `'${n}'`).join(", ");

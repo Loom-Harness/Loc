@@ -3,8 +3,10 @@
 // body answers, on every backend); this fixture ships a filled-in node body
 // under `hatches/extern-handlers-impl/node/` (the behavioural harness copies it
 // into the output dir before `ddd scaffold`, exactly where a user's file sits),
-// so the generated wrapper's runtime half is asserted: the body's writes commit
-// in the handler's unit of work, and a throw after a write keeps nothing.
+// so the generated wrapper's runtime half is asserted: the gates of the
+// handler's gates-only body run before the hand-written code (a refused call
+// answers 403 and writes nothing), the body's writes commit in the handler's
+// unit of work, and a throw after a write keeps nothing.
 system ExternHandlerImplSys {
   subdomain Sales {
     context Sales {
@@ -12,10 +14,17 @@ system ExternHandlerImplSys {
       aggregate Order {
         customerId: string
         status: string
+        // An extern operation's gate runs before its hook: the hook is the
+        // scaffold stub (501), so a 403 shows the gate refused first.
+        operation ship(carrier: string) extern {
+          requires carrier != "none"
+        }
       }
       repository Orders for Order { }
-      commandHandler PlaceOrder(customerId: string): Order id extern;
-      queryHandler   GetQuote(sku: string): string extern;
+      // The impl saves an order for any caller, so a 403 that leaves the table
+      // unchanged shows the gate ran before it.
+      commandHandler PlaceOrder(customerId: string): Order id extern { requires customerId != "blocked" }
+      queryHandler   GetQuote(sku: string): string extern { requires sku != "SKU-FORBIDDEN" }
     }
   }
   api SalesApi from Sales {
@@ -32,15 +41,25 @@ system ExternHandlerImplSys {
     port: 4000
   }
 
+  test e2e "an extern handler's gates run before its hand-written body" against d {
+    let before = api.orders.all().items.length
+    expect(api.sales.getQuote("SKU-FORBIDDEN")).toThrow(403)
+    expect(api.sales.placeOrder("blocked")).toThrow(403)
+    expect(api.orders.all().items.length).toBe(before)
+    let placed = api.sales.placeOrder("c-gate")
+    expect(api.orders.ship(placed, { carrier: "none" })).toThrow(403)
+    expect(api.orders.ship(placed, { carrier: "ups" })).toThrow(501)
+  }
+
   test e2e "a hand-written extern handler commits its writes and rolls back on a throw" against d {
     expect(api.sales.getQuote("SKU-1")).toBe("quote:SKU-1")
     let placed = api.sales.placeOrder("c-1")
     expect(api.orders.getById(placed).customerId).toBe("c-1")
     expect(api.orders.getById(placed).status).toBe("placed")
-    expect(api.orders.all().items.length).toBe(1)
+    let committed = api.orders.all().items.length
     // The body saves an order for "boom" and then throws: the answer is the
     // sanitized 500, and the saved row rolled back with the unit of work.
     expect(api.sales.placeOrder("boom")).toThrow(500)
-    expect(api.orders.all().items.length).toBe(1)
+    expect(api.orders.all().items.length).toBe(committed)
   }
 }

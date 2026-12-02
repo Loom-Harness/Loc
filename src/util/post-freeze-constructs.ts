@@ -38,13 +38,18 @@ export type PostFreezeConstruct =
   /** A built-in aggregate (`DeadLetter`; `src/util/builtin-aggregates.ts`)
    *  named anywhere in a context or a page: its reader and its operations'
    *  runtime effects render on the live targets only. */
-  | "aggregate:builtin@context";
+  | "aggregate:builtin@context"
+  /** A `requires` gate on a hand-written (`extern`) command or query handler
+   *  (its gates-only body) or `extern` operation: the wrapper checks it before
+   *  the hand-written code runs (`handlerHatch(…).steps`, `src/ir/plan/handler-hatch.ts`). */
+  | "gate:requires@extern";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:asTenant@workflow",
   "read:producerPolicy@projection",
   "aggregate:builtin@context",
+  "gate:requires@extern",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
