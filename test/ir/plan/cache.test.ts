@@ -3,8 +3,14 @@
 // Pure IR facts, so pinned here; hits, eviction and isolation at run time are
 // the `cache-by-id` corpus fixture's.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cachePlanFor, DEFAULT_CACHE_TTL_SECONDS } from "../../../src/ir/plan/cache.js";
+import {
+  cachedHandlerRead,
+  cachePlanFor,
+  DEFAULT_CACHE_TTL_SECONDS,
+} from "../../../src/ir/plan/cache.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
 const SRC = `
@@ -85,5 +91,56 @@ describe("cache plan", () => {
     expect(note.ttlSeconds).toBe(DEFAULT_CACHE_TTL_SECONDS);
     expect(note.entryPrefix).toMatch(/^c:main:note:[0-9a-f]{8}:$/);
     expect(note.storageType).toBe("inMemory");
+  });
+});
+
+describe("cached handler reads", () => {
+  // The scaffolded twin of `cache-by-id`, plus hand-written query handlers that
+  // load the same row but answer something the by-id read does not.
+  const HANDLERS = `
+      repository Notes for Note
+      queryHandler NoteOf(id: Note id): Note {
+        let o = Notes.get(id)
+        return o
+      }
+      queryHandler GatedNote(id: Note id): Note {
+        requires currentUser.role == "manager"
+        let o = Notes.get(id)
+        return o
+      }
+      queryHandler NoteBody(id: Note id): string {
+        let o = Notes.get(id)
+        return o.body
+      }`;
+
+  async function handlerReads() {
+    const src = readFileSync(
+      join(__dirname, "../../fixtures/corpus/cache-by-id-scaffolded.ddd"),
+      "utf8",
+    )
+      .replace("__PLATFORM__", "node")
+      .replace("      repository Items for Item", `      repository Items for Item${HANDLERS}`);
+    const loom = await buildLoomModel(src);
+    const sys = loom.systems[0]!;
+    const ctx = sys.subdomains[0]!.contexts[0]!;
+    return new Map(
+      ctx.queryHandlers.map((h) => [h.name, cachedHandlerRead(sys, ctx, h, sys.deployables[0])]),
+    );
+  }
+
+  it("caches a query handler that answers the by-id load of its request id", async () => {
+    const reads = await handlerReads();
+    expect(reads.get("GetItemById")).toMatchObject({
+      read: { aggregate: "Item" },
+      id: { param: "query", field: "id" },
+    });
+    expect(reads.get("NoteOf")).toMatchObject({ read: { aggregate: "Note" }, id: { param: "id" } });
+  });
+
+  it("reads the database for a gated body, a computed answer and a list", async () => {
+    const reads = await handlerReads();
+    expect(reads.get("GatedNote")).toBeUndefined();
+    expect(reads.get("NoteBody")).toBeUndefined();
+    expect(reads.get("ListItems")).toBeUndefined();
   });
 });
