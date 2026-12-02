@@ -86,7 +86,7 @@ function checkTenantlessBody(
   };
   eachStmt(body.statements, (s, scoped) => {
     if (s.kind === "as-tenant") {
-      checkScopeRow(s, ctx, sys, source, body.workflow.origin, diags);
+      checkScopeRow(s, ctx, source, body.workflow.origin, diags);
       return;
     }
     if (scoped) return;
@@ -166,7 +166,6 @@ function readIgnoresTenant(s: Extract<WorkflowStmtIR, { kind: "repo-let" | "repo
 function checkScopeRow(
   s: Extract<WorkflowStmtIR, { kind: "as-tenant" }>,
   ctx: BoundedContextIR,
-  sys: SystemIR,
   source: string,
   origin: BoundedContextIR["origin"],
   diags: LoomDiagnostic[],
