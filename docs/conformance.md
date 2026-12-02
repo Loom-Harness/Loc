@@ -78,7 +78,7 @@ FAIL P028 [requires: Invoice.writeOff requires currentUser.role == "agent"] POST
 |---|---|
 | `tenancy` | A row one tenant wrote is answered to another tenant (same role) like a missing row: 404 on every entry that loads it, absent from its lists (`total` 0), and unchanged afterwards; a foreign row and a missing row answer the same problem `code`; a create naming another tenant in its body still writes the caller's tenant; declared reads (handlers, projections) are scanned for the row's values. `crossTenant` rows are read across tenants as a control; a registry row is visible only to the tenant it is. |
 | `reference` | A write naming another tenant's row in a `row-tenant` reference is refused with 422, on every write path that takes one (create, update, operation and workflow parameters). |
-| `requires` | A caller the gate refuses gets 403 and changes nothing; one it grants passes; a gate that reads no row refuses an absent id with 403, not 404 (gate order). A delete is admitted by its own gate, not the read gate (row 718). |
+| `requires` | A caller the gate refuses gets 403 and changes nothing; one it grants passes; a gate that reads no row refuses an absent id with 403, not 404 (gate order). A delete is admitted by its own gate, not the read gate. |
 | `deny-by-default` | Under `enforcement: denyByDefault`, an ungated read refuses every caller with 403. |
 | `invariant` | A create or a merge-patch update that breaks exactly one rule is refused with 422 and stores nothing. |
 | `mask` | A caller the mask refuses never sees the value on the by-id read or the list; one it admits does. |
@@ -92,7 +92,7 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 | Tier | Binding | Judges |
 |---|---|---|
 | model | yes | the model's own rules: the probes above except the oracle ones |
-| oracle | yes | behaviour beyond the model the owner made binding (row 662): optimistic concurrency and merge-patch updates |
+| oracle | yes | behaviour beyond the model the owner made binding: optimistic concurrency and merge-patch updates |
 | contract | yes | every answer the probes received against the reference OpenAPI document: a declared status, a body matching its schema (id formats, required fields) |
 | convention | no, reported | Loom conventions a foreign server need not follow: the rule's key in a 422 body, `application/problem+json` on every refusal |
 

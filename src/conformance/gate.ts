@@ -4,7 +4,7 @@
 //   model       the model's own rules — tenancy, references, `requires`
 //               gates, deny-by-default, invariants, masks, authentication.
 //               Binding.
-//   oracle      behaviour beyond the model the owner made binding (row 662):
+//   oracle      behaviour beyond the model the owner made binding:
 //               optimistic concurrency (`If-Match` / `ETag`) and merge-patch
 //               updates.  Binding.
 //   contract    every answer against the reference OpenAPI document: a
@@ -29,7 +29,7 @@ export interface ExpectedFailure {
   readonly rule: string;
   /** The entry it runs against (`POST /api/x`); every entry when absent. */
   readonly entry?: string;
-  /** The issue that tracks the hole, e.g. `#6280`. */
+  /** The issue that tracks the hole, e.g. `#123`. */
   readonly issue: string;
 }
 
