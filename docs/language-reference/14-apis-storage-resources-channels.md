@@ -74,7 +74,7 @@ api OrdersApi from Sales {
 }
 ```
 
-Routes emit only on a deployable that **`serves:` that api** (the derived `/api/<plural>` CRUD mounts either way). A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`scaffoldGet`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. An explicit route is matched ahead of the derived `/api/<plural>/{id}` route on every backend.
+Routes emit only on a deployable that **`serves:` that api**; the derived `/api/<plural>` CRUD of a hosted context mounts only when a served api covers the context's subdomain, so a deployable that hosts a context and serves no api over it mounts none of it. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`scaffoldGet`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. An explicit route is matched ahead of the derived `/api/<plural>/{id}` route on every backend.
 
 ::: tabs backend
 == node
@@ -196,6 +196,8 @@ On node the entry exists for a routed handler. A handler whose result is an expe
 ### `serves:` and the OpenAPI document
 
 `serves: OrdersApi` on a backend deployable mounts that api's explicit routes and pins its contract identity. It does **not** gate the spec document: every backend publishes its own OpenAPI 3.1 spec at `GET /openapi.json` whether or not a `serves:` clause exists (Hono `app.doc`, Swashbuckle with the document name pinned to `/openapi.json`, FastAPI, springdoc's `api-docs.path`, and a Phoenix `OpenapiController`). Python and Java additionally serve a Swagger UI (`/docs`, `springdoc.swagger-ui`), both gated by `OPENAPI_UI`.
+
+A deployable mounts an api's routes only if it `serves:` that api — hosting a context never mounts its routes on its own. Every route of an api carries the api's name as its OpenAPI tag, and declares exactly the error statuses its handler can answer: `400` and `415` where it reads a JSON body, `404` where its body loads a row, `403` where a `requires` gate guards it, `409` where it reads `If-Match`, refuses an operation in the wrong state or deletes a referenced row, `422` where it parses a request part or runs a command. A route that takes no parameter (`operation confirm()`) reads no body and accepts any request, whatever its content type.
 
 A deployable must host what it serves. Serving an api whose `from` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
 

@@ -291,13 +291,16 @@
       "seq": 24,
       "method": "POST",
       "path": "/api/claims/{id}/file",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Claim {id} not found",
         "instance": "/api/claims/{id}/file",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Review.Claim"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

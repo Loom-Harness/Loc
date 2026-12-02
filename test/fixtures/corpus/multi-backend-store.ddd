@@ -30,6 +30,7 @@ system MultiBackendStore {
           lines += Line { sku: sku, qty: qty }
         }
       }
+      repository OrderRepo for Order { }
     }
   }
   api OrdersApi from Shop

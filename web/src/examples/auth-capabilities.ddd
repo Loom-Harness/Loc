@@ -97,11 +97,13 @@ system Helpdesk {
   storage primary { type: postgres }
   resource ticketsState { for: Support, kind: state, use: primary }
 
+  api SupportApi from Support
   deployable api {
     platform: dotnet
     contexts: [Support]
     dataSources: [ticketsState]
     port: 8080
     auth: required
+    serves: SupportApi
   }
 }

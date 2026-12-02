@@ -99,11 +99,13 @@ system Shapes {
   storage primary { type: postgres }
   resource shoppingState { for: Shopping, kind: state, use: primary }
 
+  api ShoppingApi from Shopping
   deployable api {
     platform: __PLATFORM__
     contexts: [Shopping]
     dataSources: [shoppingState]
     port: 8000
+    serves: ShoppingApi
   }
 
   // RS-7 (Money VO subfields survive the document jsonb blob) + RS-8

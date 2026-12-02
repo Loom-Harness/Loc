@@ -176,11 +176,13 @@ system SalesSystem {
   storage blobs { type: localDisk }
   resource salesFiles { for: Sales, kind: objectStore, use: blobs }
 
+  api SalesApi from Sales
   deployable api {
     platform: node
     contexts: [Sales]
     dataSources: [salesState, salesFiles]
     port: 3000
+    serves: SalesApi
   }
 
   // Flutter frontend — the only structural difference from the react twin.

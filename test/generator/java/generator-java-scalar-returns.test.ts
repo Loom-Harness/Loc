@@ -118,7 +118,7 @@ describe("java generator — scalar (non-union) operation returns (BUG-003)", ()
       expect(
         [...block.matchAll(/responseCode = "(\d{3})"/g)].map((m) => m[1]),
         op,
-      ).toEqual(["200", "400", "404", "415", "422"]);
+      ).toEqual(["200", "404", "409", "422"]);
     }
   });
 });

@@ -126,7 +126,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [Ordering], dataSources: [ordersState], port: 4000 }
+  api CoreApi from Core
+  deployable api { platform: ${platform}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
 }`;
 
 const eventSourcingDdd = (platform: string): string => `
@@ -145,7 +146,8 @@ system Ledger {
   }
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
-  deployable d { platform: ${platform}, contexts: [Accounts], dataSources: [accountsLog], port: 4000 }
+  api CoreApi from Core
+  deployable d { platform: ${platform}, contexts: [Accounts], dataSources: [accountsLog], port: 4000, serves: CoreApi }
 }`;
 
 const tphDdd = (platform: string): string => `
@@ -360,7 +362,8 @@ system ShopLc {
   }
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [Ordering], dataSources: [ordersState], port: 4000 }
+  api CoreApi from Core
+  deployable api { platform: ${platform}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
 }`;
 
 // Event-sourced WORKFLOW (`workflow X eventSourced`) — the saga analogue of a

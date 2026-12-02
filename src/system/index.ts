@@ -25,6 +25,7 @@ import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { enrichLoomModel } from "../ir/enrich/enrichments.js";
 import { lowerModel } from "../ir/lower/lower.js";
 import { cacheStoragesOf } from "../ir/plan/cache.js";
+import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
 import { migrationChains } from "../ir/plan/migration-chains.js";
 import type {
   DeployableIR,
@@ -51,7 +52,7 @@ import {
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { assertLoomModelVerifies } from "../ir/verify/verify-ir.js";
 import type { Model } from "../language/generated/ast.js";
-import { factsFor } from "../platform/metadata.js";
+import { descriptorFor, factsFor } from "../platform/metadata.js";
 import { platformFor } from "../platform/registry.js";
 import { hasAdapters, resolveStyle } from "../platform/resolve-adapters.js";
 import { AUTH_BASE_PATH } from "../util/api-base.js";
@@ -386,7 +387,9 @@ function emitSystem(
   // One brief per unit of work, beside the generated-system docs (`briefs.ts`).
   for (const [path, text] of renderSystemBriefs(sys, documents)) out.set(path, text);
   for (const d of sys.deployables) {
-    const contexts = collectContextsFor(d, modulesByName);
+    const contexts = descriptorFor(d.platform).isFrontend
+      ? collectContextsFor(d, modulesByName)
+      : mountedSurfaceView(d, sys, collectContextsFor(d, modulesByName));
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);
     emitDeployable(sys, d, contexts, out, {
       emitTrace: options.emitTrace,

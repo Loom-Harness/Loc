@@ -47,6 +47,7 @@ system P {
     dataSources: [st]
     port: 3000
     auth: required
+    serves: SalesApi
   }
 }
 `;
@@ -167,7 +168,8 @@ system P {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: java contexts: [Orders] dataSources: [st] port: 3000 }
+  api DApi from D
+  deployable d { platform: java contexts: [Orders] dataSources: [st] port: 3000 serves: DApi }
 }
 `;
     // Deliberately invalid: a named-only destroy is refused outright by

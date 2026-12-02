@@ -273,6 +273,10 @@ export function emitVanillaApiControllers(
       path: `/${aggsPath}${plugRelativePath(o)}`,
       controller: controllerName,
       action,
+      // An operation that takes no parameter reads no body.
+      ...(o.kind === "operation" && !o.params.some((p) => p.location === "body")
+        ? { bodyless: true as const }
+        : {}),
     });
     const controllerPath = `lib/${appName}_web/controllers/${aggSnake}_controller.ex`;
     const controllerContent = es

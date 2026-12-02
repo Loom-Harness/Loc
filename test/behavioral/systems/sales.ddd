@@ -121,11 +121,13 @@ system Sales {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
+  api SalesApi from Sales
   deployable api {
     platform: __PLATFORM__
     contexts: [Sales]
     dataSources: [salesState]
     port: 8000
+    serves: SalesApi
   }
 
   // RS-7 (value-object survives round-trip) + RS-3 (no leaked columns).

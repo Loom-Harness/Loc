@@ -40,6 +40,7 @@ system DaisyuiPack {
     }
   }
   api SalesApi from Sales
+  api ShoppingApi from Shopping
   ui SalesAdmin with scaffold(subdomains: [Sales]) { }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
@@ -49,7 +50,7 @@ system DaisyuiPack {
     design: daisyui
     contexts: [Sales, Shopping]
     dataSources: [salesState, shoppingState]
-    serves: SalesApi
+    serves: SalesApi, ShoppingApi
     ui: SalesAdmin
     port: 4000
   }
