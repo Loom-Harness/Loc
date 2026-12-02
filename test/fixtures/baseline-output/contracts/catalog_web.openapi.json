@@ -8,7 +8,7 @@
     "/api/customers": {
       "post": {
         "tags": [
-          "customers"
+          "CustomerMgmtApi"
         ],
         "operationId": "createCustomer",
         "requestBody": {
@@ -66,7 +66,7 @@
       },
       "get": {
         "tags": [
-          "customers"
+          "CustomerMgmtApi"
         ],
         "operationId": "allCustomer",
         "parameters": [
@@ -145,7 +145,7 @@
     "/api/customers/{id}": {
       "get": {
         "tags": [
-          "customers"
+          "CustomerMgmtApi"
         ],
         "operationId": "getCustomerById",
         "parameters": [
@@ -195,7 +195,7 @@
       },
       "delete": {
         "tags": [
-          "customers"
+          "CustomerMgmtApi"
         ],
         "operationId": "destroyCustomer",
         "parameters": [
@@ -250,7 +250,7 @@
     "/api/customers/{id}/update": {
       "post": {
         "tags": [
-          "customers"
+          "CustomerMgmtApi"
         ],
         "operationId": "updateCustomer",
         "parameters": [
@@ -335,7 +335,7 @@
     "/api/products": {
       "post": {
         "tags": [
-          "products"
+          "CatalogApi"
         ],
         "operationId": "createProduct",
         "requestBody": {
@@ -393,7 +393,7 @@
       },
       "get": {
         "tags": [
-          "products"
+          "CatalogApi"
         ],
         "operationId": "allProduct",
         "parameters": [
@@ -470,7 +470,7 @@
     "/api/products/{id}": {
       "get": {
         "tags": [
-          "products"
+          "CatalogApi"
         ],
         "operationId": "getProductById",
         "parameters": [
@@ -520,7 +520,7 @@
       },
       "delete": {
         "tags": [
-          "products"
+          "CatalogApi"
         ],
         "operationId": "destroyProduct",
         "parameters": [
@@ -575,7 +575,7 @@
     "/api/products/{id}/update": {
       "post": {
         "tags": [
-          "products"
+          "CatalogApi"
         ],
         "operationId": "updateProduct",
         "parameters": [

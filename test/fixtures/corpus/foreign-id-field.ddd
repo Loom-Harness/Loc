@@ -18,13 +18,15 @@
 // module, so `Claims.GuardError` resolves to `Claims.Claims.GuardError` — a
 // separate, pre-existing defect this fixture does not gate.
 system Cover {
-  subdomain Ops {
+  subdomain Policies {
     context Policies {
       aggregate Pol with crudish {
         name: string
       }
       repository Pols for Pol { }
     }
+  }
+  subdomain Claims {
     context Claims {
       event Linked {
         pol: Pol id
@@ -46,6 +48,8 @@ system Cover {
       }
     }
   }
+  api PoliciesApi from Policies
+  api ClaimsApi from Claims
   storage primary { type: postgres }
   resource polState { for: Policies, kind: state, use: primary }
   resource clmState { for: Claims, kind: state, use: primary }
@@ -53,12 +57,14 @@ system Cover {
     platform: __PLATFORM__
     contexts: [Policies]
     dataSources: [polState]
+    serves: PoliciesApi
     port: 4000
   }
   deployable desk {
     platform: __PLATFORM__
     contexts: [Claims]
     dataSources: [clmState]
+    serves: ClaimsApi
     port: 4001
   }
 }

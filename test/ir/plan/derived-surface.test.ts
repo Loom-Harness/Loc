@@ -1,0 +1,81 @@
+// A deployable mounts the derived REST surface of a hosted context only when an
+// api it serves covers the context's subdomain; the aggregates of any other
+// hosted context stay in its project and mount nothing.  A covered context's
+// aggregates carry the covering api, which is their OpenAPI tag.
+
+import { describe, expect, it } from "vitest";
+import { derivedSurfaceOf, mountedSurfaceView } from "../../../src/ir/plan/derived-surface.js";
+import { contextOperations } from "../../../src/ir/plan/repo-polymorphic.js";
+import type { SystemIR } from "../../../src/ir/types/loom-ir.js";
+import { derivedRouteTag, servedOperations } from "../../../src/ir/util/api-surface.js";
+import { buildLoomModel } from "../../_helpers/ir.js";
+
+const SRC = `
+system Shop {
+  subdomain Sales {
+    context Ordering {
+      aggregate Order with crudish { code: string }
+      repository Orders for Order { }
+    }
+  }
+  subdomain Fulfilment {
+    context Shipping {
+      aggregate Shipment with crudish { carrier: string }
+      repository Shipments for Shipment { }
+    }
+  }
+  api SalesApi from Sales
+  api ShippingApi from Fulfilment
+  storage pg { type: postgres }
+  resource orderState { for: Ordering, kind: state, use: pg }
+  resource shipState { for: Shipping, kind: state, use: pg }
+  deployable both { platform: node, contexts: [Ordering, Shipping], dataSources: [orderState, shipState], serves: SalesApi }
+  deployable neither { platform: node, contexts: [Ordering], dataSources: [orderState] }
+}
+`;
+
+async function system(): Promise<SystemIR> {
+  return (await buildLoomModel(SRC)).systems[0]! as unknown as SystemIR;
+}
+
+describe("derived surface of a hosted context", () => {
+  it("is mounted only where a served api covers the context's subdomain", async () => {
+    const sys = await system();
+    const both = sys.deployables.find((d) => d.name === "both")!;
+    const neither = sys.deployables.find((d) => d.name === "neither")!;
+    expect(derivedSurfaceOf(both, sys, "Ordering")).toMatchObject({
+      mounted: true,
+      api: "SalesApi",
+    });
+    // `both` serves no api over Shipping, so it hosts the context and mounts none of it.
+    expect(derivedSurfaceOf(both, sys, "Shipping")).toEqual({ mounted: false });
+    expect(derivedSurfaceOf(neither, sys, "Ordering")).toEqual({ mounted: false });
+  });
+
+  it("marks the aggregates of an uncovered context unmounted and yields no served operation", async () => {
+    const sys = await system();
+    const both = sys.deployables.find((d) => d.name === "both")!;
+    const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+    const view = mountedSurfaceView(both, sys, contexts);
+    const ordering = view.find((c) => c.name === "Ordering")!;
+    const shipping = view.find((c) => c.name === "Shipping")!;
+    expect(servedOperations(contextOperations(ordering)).length).toBeGreaterThan(0);
+    expect(servedOperations(contextOperations(shipping))).toEqual([]);
+    expect(shipping.aggregates.every((a) => a.derivedSurface === "unmounted")).toBe(true);
+  });
+
+  it("tags a covered aggregate's routes with the covering api", async () => {
+    const sys = await system();
+    const both = sys.deployables.find((d) => d.name === "both")!;
+    const view = mountedSurfaceView(
+      both,
+      sys,
+      sys.subdomains.flatMap((sd) => sd.contexts),
+    );
+    const order = view.find((c) => c.name === "Ordering")!.aggregates[0]!;
+    expect(derivedRouteTag(order)).toBe("SalesApi");
+    // Outside a deployable's view the collection segment names the tag.
+    const bare = sys.subdomains[0]!.contexts[0]!.aggregates[0]!;
+    expect(derivedRouteTag(bare)).toBe("orders");
+  });
+});

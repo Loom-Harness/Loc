@@ -19,8 +19,6 @@ public sealed class SalesApiRoutesController : ControllerBase
 
     [HttpGet("/api/orders/by_customer/{customerId}")]
     [ProducesResponseType(200)]
-    [ProducesResponseType(typeof(ProblemResponse), 400, "application/problem+json")]
-    [ProducesResponseType(typeof(ProblemResponse), 404, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
     public async Task<IActionResult> ListOrdersByCustomer(string customerId)
     {

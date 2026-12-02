@@ -1,11 +1,13 @@
 import type { Api, ApiStatus, Route, Subdomain } from "../../../language/generated/ast.js";
 import { defineMacro, httpStatus, sendRoute } from "../../api/index.js";
 import {
+  canHandlerName,
   canRecordName,
   canRoutePath,
   handlerTargets,
   permissionQueryTargets,
   routeSlotOf,
+  scaffoldNameConflicts,
   targetMethod,
   targetPath,
   targetRecordName,
@@ -58,6 +60,9 @@ export default defineMacro({
       ((target as Api).routes ?? []).map((r) => routeSlotOf(r.method, r.path)),
     );
     for (const ctx of sub.contexts ?? []) {
+      // A name an authored declaration holds is refused by `scaffoldHandlers`,
+      // which emits nothing under it; the route to it is not emitted either.
+      const taken = new Set(scaffoldNameConflicts(ctx).map((c) => c.name));
       for (const t of handlerTargets(ctx)) {
         if (authored.has(routeSlotOf(targetMethod(t), targetPath(t)))) continue;
         out.push(sendRoute(targetMethod(t), targetPath(t), ctx.name, targetRecordName(t)));
@@ -68,6 +73,8 @@ export default defineMacro({
       // The permission queries: `GET /<coll>/{id}/can_<op>`, the slot the
       // derived probe would otherwise serve (an explicit route claims it).
       for (const { agg, op } of permissionQueryTargets(ctx)) {
+        if (taken.has(canHandlerName(op.name, agg.name))) continue;
+        if (taken.has(canRecordName(op.name, agg.name))) continue;
         if (authored.has(routeSlotOf("GET", canRoutePath(agg.name, op.name)))) continue;
         out.push(
           sendRoute(

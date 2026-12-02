@@ -41,6 +41,7 @@ system ChannelsBrokerProjectionSys {
     }
   }
   api OrdersApi from Sales
+  api ShippingApi from Fulfilment
   storage sales { type: postgres }
   storage shipping { type: postgres }
   storage bus { type: rabbitmq }
@@ -60,6 +61,7 @@ system ChannelsBrokerProjectionSys {
     contexts: [Shipping]
     dataSources: [shippingState]
     channels: [lifecycleBus]
+    serves: ShippingApi
     port: 4001
   }
 }

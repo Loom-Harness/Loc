@@ -44,12 +44,14 @@ system P {
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
+  api DApi from D
   deployable d {
     platform: python
     contexts: [Orders]
     dataSources: [st]
     port: 3000
     auth: required
+    serves: DApi
   }
 }
 `;

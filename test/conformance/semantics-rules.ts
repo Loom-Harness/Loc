@@ -1610,7 +1610,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
   {
     id: "RS-39",
     title:
-      "An empty request body is `{}` — a parameterless command accepts a body-less call; a foreign media type is 415",
+      "An empty request body is `{}` — a parameterless operation reads no body and accepts any request; a foreign media type is 415 where a body is read",
     trigger:
       "`operation confirm() when status == Requested { … }` → `POST /api/<aggs>/{id}/confirm`, and a workflow started with no input (`create() { … }` → `POST /api/workflows/<wf>`), each called with NO body and no Content-Type, with `Content-Type: application/json` and zero bytes, with `{}`, with malformed JSON, and with `{}` under `text/plain`",
     observable:

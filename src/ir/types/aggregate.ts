@@ -148,6 +148,13 @@ export interface AggregateIR extends Sourced {
    * `abstract aggregate` base — never instantiated, no repository, emits no
    * table of its own.  `false` for ordinary/concrete aggregates. */
   isAbstract: boolean;
+  /** Set on a deployable's view of an aggregate (`ir/plan/derived-surface.ts`):
+   *  `"unmounted"` when no api the deployable serves covers its context, so
+   *  the deployable carries the aggregate's domain code and persistence and
+   *  mounts none of its derived REST surface; `{ api }` naming the api whose
+   *  surface the derived routes belong to, which is their OpenAPI tag.  Absent
+   *  outside a deployable's view. */
+  derivedSurface?: "unmounted" | { readonly api: string };
   /** Tenancy header flag (tenancy.md).  `true` for an
    * `crossTenant aggregate X { … }` — shared reference data that opts out
    * of the tenant filter under a `tenancy by` system.  `false`

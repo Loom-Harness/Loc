@@ -53,12 +53,14 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
+  api CoreApi from Core
   deployable api {
     platform: ${opts.platform ?? "node"},
     contexts: [Projects],
     dataSources: [appState],
     auth: required,
     port: 3000
+    serves: CoreApi
   }
 }
 `;
@@ -217,9 +219,11 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
+  api CoreApi from Core
   deployable api {
     platform: node, contexts: [Projects], dataSources: [appState],
     auth: required, port: 3000
+    serves: CoreApi
   }
 }
 `;
@@ -264,9 +268,11 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
+  api CoreApi from Core
   deployable api {
     platform: node, contexts: [Projects], dataSources: [appState],
     auth: required, port: 3000
+    serves: CoreApi
   }
 }
 `);

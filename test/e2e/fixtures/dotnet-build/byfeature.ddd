@@ -75,10 +75,12 @@ system ByFeatureNet {
   resource partiesState { for: Parties, kind: state, use: pg }
   resource ledgerLog { for: Parties, kind: eventLog, use: pg }
 
+  api RegistryApi from Registry
   deployable api {
     platform: dotnet { directoryLayout: byFeature }
     contexts: [Parties]
     dataSources: [partiesState, ledgerLog]
     port: 8080
+    serves: RegistryApi
   }
 }

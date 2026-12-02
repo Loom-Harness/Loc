@@ -24,6 +24,7 @@ import { buildFrontendContract, type FrontendContract } from "../ir/contract/fro
 import { enrichLoomModel } from "../ir/enrich/enrichments.js";
 import { lowerModel } from "../ir/lower/lower.js";
 import { cacheStoragesOf } from "../ir/plan/cache.js";
+import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
 import type {
   DeployableIR,
   EnrichedBoundedContextIR,
@@ -379,7 +380,9 @@ function emitSystem(
   const frontendContract = sys.uis.length > 0 ? buildFrontendContract(loom, sys) : undefined;
 
   for (const d of sys.deployables) {
-    const contexts = collectContextsFor(d, modulesByName);
+    const contexts = descriptorFor(d.platform).isFrontend
+      ? collectContextsFor(d, modulesByName)
+      : mountedSurfaceView(d, sys, collectContextsFor(d, modulesByName));
     // The reference wire contract of every backend deployable that hosts
     // contexts (a frontend inherits its backend's modules but serves no api).
     if (contexts.length > 0 && d.gathers === undefined && descriptorFor(d.platform).needsDb) {

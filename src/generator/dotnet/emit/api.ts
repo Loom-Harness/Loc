@@ -30,7 +30,6 @@ import {
 import {
   camelId,
   type OpIdTokens,
-  opCreate,
   opDestroy,
   opFind,
   opGetById,
@@ -485,7 +484,7 @@ export function renderController(
             `    [HttpPost${routeTemplate(shape.createApiOp!)}]`,
             `    [ProducesResponseType(typeof(Create${agg.name}Response), 201)]`,
             ...derivedProblemDecls(shape.createApiOp!),
-            `    public async Task<ActionResult<Create${agg.name}Response>> ${actionName(opCreate(agg.name))}([FromBody] Create${agg.name}Request request)`,
+            `    public async Task<ActionResult<Create${agg.name}Response>> ${actionName(shape.createApiOp!.idTokens)}([FromBody] Create${agg.name}Request request)`,
             "    {",
             // VO-invariant → 422: validate the wire request (safe DTO) BEFORE
             // constructing the throwing domain VOs below, so a malformed VO
@@ -753,7 +752,7 @@ export function renderOperationActionBlock(
           `    [HttpGet${routeTemplate(op.probeOp!)}]`,
           `    [ProducesResponseType(typeof(CanResponse), 200)]`,
           ...derivedProblemDecls(op.probeOp!),
-          `    public async Task<ActionResult<CanResponse>> ${actionName(opOperation(agg.name, `can_${op.name}`))}([FromRoute] ${shape.idClrType} id)`,
+          `    public async Task<ActionResult<CanResponse>> ${actionName(op.probeOp!.idTokens)}([FromRoute] ${shape.idClrType} id)`,
           "    {",
           `        var result = await _mediator.Send(new Can${upperFirst(op.name)}Query(new ${idClass}(id)));`,
           "        return Ok(result);",
@@ -769,11 +768,13 @@ export function renderOperationActionBlock(
     // [ProducesResponseType] is present, Swashbuckle stops inferring the
     // 2xx body from the action signature, so it must be spelled out.
     ...responseDecls,
-    `    public async Task<IActionResult> ${actionName(opOperation(agg.name, op.name))}([FromRoute] ${shape.idClrType} id, [FromBody] ${upperFirst(op.name)}${agg.name}Request request)`,
+    // An operation that takes a parameter reads a JSON body; one that takes none
+    // reads no body and answers any request, whatever its content type.
+    `    public async Task<IActionResult> ${actionName(opOperation(agg.name, op.name))}([FromRoute] ${shape.idClrType} id${op.paramNames.length > 0 ? `, [FromBody] ${upperFirst(op.name)}${agg.name}Request request` : ""})`,
     "    {",
     // VO-invariant → 422: validate the wire request before constructing the
     // throwing domain VOs, so a malformed VO field is a 422 not a 400.
-    ...(op.requestValidator
+    ...(op.requestValidator && op.paramNames.length > 0
       ? [`        new ${op.requestValidator}()${FLUENT}.ValidateAndThrow(request);`]
       : []),
     ...wireInLine,

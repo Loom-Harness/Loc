@@ -58,7 +58,8 @@ ${extra}
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: ${platform}, ${targets || "contexts: [C], dataSources: [cState],"} port: 3000 }
+  api MApi from M
+  deployable api { platform: ${platform}, ${targets || "contexts: [C], dataSources: [cState],"} port: 3000, serves: MApi }
 }
 `;
 
@@ -142,7 +143,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
 
@@ -202,7 +204,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
     const { warnings } = await parseModel(src);
@@ -326,7 +329,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
 
@@ -401,7 +405,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
 

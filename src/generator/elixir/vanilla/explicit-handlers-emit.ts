@@ -72,6 +72,7 @@ import {
   isPagedRun,
   routedParamBindings,
   routedParamSource,
+  routeReadsBody,
 } from "../../../ir/util/routed-handler.js";
 import {
   walkExprDeep,
@@ -149,6 +150,7 @@ import {
 import {
   type BodyLine,
   bodyReadsActor,
+  factoryStampsActor,
   lookupServiceTier,
   lowerStatements,
   tagsNotFoundMiss,
@@ -694,7 +696,17 @@ function writeScopeGuardsOf(h: Handler, ctx: EnrichedBoundedContextIR) {
  *  or a `currentUser` criterion)?  Then the read forwards `current_user` as its
  *  opt; without it the retrieval fails closed to no rows. */
 function handlerThreadsActor(h: Handler, ctx: EnrichedBoundedContextIR): boolean {
-  return !h.extern && bodyReadsActor([h.statements], ctx);
+  if (h.extern) return false;
+  if (bodyReadsActor([h.statements], ctx)) return true;
+  // A create of an aggregate whose lifecycle stamps read the principal hands it
+  // to the create seam.
+  let stamps = false;
+  for (const top of h.statements) {
+    walkWorkflowStmtsDeep(top, (st) => {
+      if (st.kind === "factory-let" && factoryStampsActor(ctx, st.aggName)) stamps = true;
+    });
+  }
+  return stamps;
 }
 
 /** Emit the `run/1` handler modules for every explicit `commandHandler` /
@@ -1038,12 +1050,23 @@ export function emitExplicitRoutesController(
   // would have: after the derived static finds, because Phoenix matches in
   // registration order and `GET /orders/:order_id` registered first would
   // swallow `GET /orders/by_status`.
-  const routeEntry = (r: RouteIR, action: string): ApiRoute => ({
+  const routeEntry = (
+    r: RouteIR,
+    action: string,
+    handler?: CommandHandlerIR | QueryHandlerIR,
+    handlerCtx?: EnrichedBoundedContextIR,
+  ): ApiRoute => ({
     method: r.method.toLowerCase() as ApiRoute["method"],
     path: phoenixPath(r.path),
     controller,
     action: `:${action}`,
     ...(claimsDerivedSlot(r, contexts) ? {} : { first: true }),
+    ...(handler &&
+    handlerCtx &&
+    ["POST", "PUT", "PATCH"].includes(r.method.toUpperCase()) &&
+    !routeReadsBody(r, handler, handlerCtx)
+      ? { bodyless: true as const }
+      : {}),
   });
   const apiRoutes: ApiRoute[] = [];
   const actions: string[] = [];
@@ -1243,7 +1266,7 @@ ${pagingElseArm("ProblemDetails", "    ")}
     actions.push(`  def ${action}(conn, params) do
 ${checkRouteParams(queryParams, ctx, call)}
   end`);
-    apiRoutes.push(routeEntry(r, action));
+    apiRoutes.push(routeEntry(r, action, handler, ctx));
   }
   if (actions.length === 0) return [];
 

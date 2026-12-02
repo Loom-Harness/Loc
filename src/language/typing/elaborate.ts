@@ -260,6 +260,12 @@ function restCreate(agg: Aggregate): Create | undefined {
   return creates.find((c) => !c.name) ?? (agg.persistedAs === "eventLog" ? creates[0] : undefined);
 }
 
+/** The name the REST create is known by in the operationId (`create`, or an
+ *  event-sourced aggregate's named factory). */
+function restCreateOpName(agg: Aggregate): string {
+  return restCreate(agg)?.name ?? "create";
+}
+
 /** The public operation `name` of `agg` or an ancestor: the verb the e2e
  *  clients call on a record. */
 function publicOperation(agg: Aggregate, name: string): Operation | undefined {
@@ -1482,7 +1488,10 @@ export class Elaborator {
       for (const agg of ctx.members) {
         if (!isAggregate(agg) || agg.isAbstract) continue;
         const row = Ty.record({ of: "aggregate", ref: agg });
-        if (opId === camelId(opCreate(agg.name)) || opId === camelId(opGetById(agg.name)))
+        if (
+          opId === camelId(opCreate(agg.name, restCreateOpName(agg))) ||
+          opId === camelId(opGetById(agg.name))
+        )
           return row;
         if (opId === camelId(opDestroy(agg.name))) return Ty.never;
         if (opId === camelId(opList(agg.name))) {
@@ -1536,10 +1545,8 @@ export class Elaborator {
     for (const ctx of this.apiContexts(api)) {
       for (const agg of ctx.members) {
         if (!isAggregate(agg) || agg.isAbstract) continue;
-        if (opId === camelId(opCreate(agg.name)))
-          return index === 0
-            ? agg.members.find((m): m is Create => isCreate(m) && !m.name)
-            : undefined;
+        if (opId === camelId(opCreate(agg.name, restCreateOpName(agg))))
+          return index === 0 ? restCreate(agg) : undefined;
         for (const o of ownerChain(agg)) {
           for (const m of o.members as AstNode[]) {
             if (isOperation(m) && opId === camelId(opOperation(agg.name, m.name)))

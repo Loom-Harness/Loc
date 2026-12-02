@@ -84,11 +84,13 @@ system Todo {
   storage primary { type: postgres }
   resource appState { for: Tasks, kind: state, use: primary, index: [Task.status] }
 
+  api CoreApi from Core
   deployable api {
     platform: node,
     contexts: [Tasks],
     dataSources: [appState],
     port: 3000
+    serves: CoreApi
   }
 
   deployable webApp {

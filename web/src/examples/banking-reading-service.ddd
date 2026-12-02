@@ -54,11 +54,13 @@ system Banking {
 
   storage primary { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: primary }
+  api AccountsApi from Accounts
   deployable api {
     platform: node
     contexts: [Accounts]
     dataSources: [accountsState]
     port: 3000
+    serves: AccountsApi
   }
 
   // api e2e (Hono → vitest + fetch).  Seeds an account, then reads it back by

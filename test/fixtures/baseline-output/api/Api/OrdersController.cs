@@ -79,6 +79,7 @@ public sealed class OrdersController : ControllerBase
     [ProducesResponseType(204)]
     [ProducesResponseType(typeof(ProblemResponse), 400, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemResponse), 404, "application/problem+json")]
+    [ProducesResponseType(typeof(ProblemResponse), 409, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemResponse), 415, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
     public async Task<IActionResult> AddLineOrder([FromRoute] Guid id, [FromBody] AddLineOrderRequest request)
@@ -96,11 +97,10 @@ public sealed class OrdersController : ControllerBase
 
     [HttpPost("{id}/confirm")]
     [ProducesResponseType(204)]
-    [ProducesResponseType(typeof(ProblemResponse), 400, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemResponse), 404, "application/problem+json")]
-    [ProducesResponseType(typeof(ProblemResponse), 415, "application/problem+json")]
+    [ProducesResponseType(typeof(ProblemResponse), 409, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
-    public async Task<IActionResult> ConfirmOrder([FromRoute] Guid id, [FromBody] ConfirmOrderRequest request)
+    public async Task<IActionResult> ConfirmOrder([FromRoute] Guid id)
     {
         _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "confirm", id);
         HttpMetrics.RecordDomainOperation("Order", "confirm");

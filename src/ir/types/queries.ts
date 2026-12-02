@@ -157,7 +157,10 @@ export function workflowIsGuarded(wf: WorkflowIR): boolean {
  *  Everything else that reads is absence-shaped and cannot throw: `repo-run` /
  *  `findAll` return arrays, `if-let` exists precisely to handle the empty case,
  *  and a criterion `find` read renders as `[0] ?? null`. */
-export function workflowCanAnswerNotFound(wf: WorkflowIR, host?: WriteScopeHost): boolean {
+export function workflowCanAnswerNotFound(
+  wf: Pick<WorkflowIR, "statements">,
+  host?: WriteScopeHost,
+): boolean {
   /** A repository read throws on an absent row when it is a must-exist read
    *  (`getById` / `getBy`).  An unknown method is not evidence that it
    *  throws — it is a phase-⑦ error (`loom.workflow-unknown-repository-method`). */

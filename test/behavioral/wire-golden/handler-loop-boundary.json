@@ -383,13 +383,16 @@
       "seq": 30,
       "method": "POST",
       "path": "/api/items/{id}/archive",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
         "instance": "/api/items/{id}/archive",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Stock.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },

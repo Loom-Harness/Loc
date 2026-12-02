@@ -1753,10 +1753,14 @@ the conforming backends, and the fix that established it.
   **behavioral** — `test/behavioral/wire-golden/datetime-wire.json`, diffed by all
   seven wire-gated legs, plus the witness's string assertions on every leg.
 
-### RS-39 · An empty request body is `{}` — a parameterless command accepts a body-less call; a foreign media type is 415
-- **Guarantee.** On every body-carrying route, a request with **no body** (and
-  no `Content-Type`, or a JSON one) is answered exactly as `{}` is. A command
-  that declares no parameters therefore accepts all three of these:
+### RS-39 · An empty request body is `{}` — a parameterless operation reads no body and accepts any request; a foreign media type is 415 where a body is read
+- **Guarantee.** An operation that declares no parameters reads no request
+  body, so it answers every request alike, whatever its content type or body:
+  no 400, no 415, and no `requestBody` in the published contract. On every route
+  that does read a body (an operation with parameters, a workflow, a create), a
+  request with **no body** (and no `Content-Type`, or a JSON one) is answered
+  exactly as `{}` is. A parameterless operation accepts all of these, and a
+  workflow started with no input accepts the first three:
 
   ```bash
   curl -X POST /api/appointments/$ID/confirm                                       # 204
@@ -1765,12 +1769,12 @@ the conforming backends, and the fix that established it.
   ```
 
   and a command with required fields earns the same 422 `errors[]` an explicit
-  `{}` does. Malformed JSON is `400 "Malformed JSON in request body"`. A body
-  under a foreign media type (`text/plain`, `application/x-www-form-urlencoded`)
-  — or content with no `Content-Type` at all — is
-  `415 "Content-Type must be application/json"`, **even when the body is
-  empty**: a declared media type is the caller's intent. Multipart (the file
-  upload transport) is untouched.
+  `{}` does. On a route that reads a body, malformed JSON is
+  `400 "Malformed JSON in request body"`, and a body under a foreign media type
+  (`text/plain`, `application/x-www-form-urlencoded`) — or content with no
+  `Content-Type` at all — is `415 "Content-Type must be application/json"`,
+  **even when the body is empty**: a declared media type is the caller's
+  intent. Multipart (the file upload transport) is untouched.
 - **Trigger.**
 
   ```ddd
@@ -1779,8 +1783,9 @@ the conforming backends, and the fix that established it.
   ```
 
   → `POST /api/appointments/{id}/confirm`, `POST /api/workflows/housekeeping`.
-- **The contract.** The parameterless command's OpenAPI `requestBody` is not
-  `required` (`commandBodyOptional`, `src/ir/util/command-body.ts`):
+- **The contract.** A parameterless operation declares no `requestBody`. The
+  body of a workflow or create with no input is not `required`
+  (`commandBodyOptional`, `src/ir/util/command-body.ts`):
 
   ```ts
   // node — http/appointment.routes.ts

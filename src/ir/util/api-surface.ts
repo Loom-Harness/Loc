@@ -44,7 +44,11 @@ import { API_BASE_PATH } from "../../util/api-base.js";
 import { resolveErrorStatus } from "../../util/error-defaults.js";
 import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
-import { destroyVersionCheck, readsIfMatch } from "../enrich/version-check.js";
+import {
+  destroyVersionCheck,
+  operationVersionCheck,
+  readsIfMatch,
+} from "../enrich/version-check.js";
 import { emitsRestDestroy } from "../enrich/wire-projection.js";
 import { savePreconditionsOf } from "../plan/save-preconditions.js";
 import { pagedReturn } from "../stdlib/generics.js";
@@ -57,12 +61,18 @@ import {
   type RepositoryIR,
   type TypeIR,
 } from "../types/loom-ir.js";
-import { canonicalCreate, canonicalDestroy, emitsRestCreate } from "./canonical-lifecycle.js";
+import {
+  canonicalCreate,
+  canonicalDestroy,
+  emitsRestCreate,
+  restCreateName,
+} from "./canonical-lifecycle.js";
 import { isPermissionQueryOp, lifecycleGates } from "./op-gates.js";
 import { errorStatuses, UNPROCESSABLE_ENTITY } from "./openapi-errors.js";
 import {
   camelId,
   type OpIdTokens,
+  opCan,
   opCreate,
   opDestroy,
   opFind,
@@ -70,7 +80,6 @@ import {
   opOperation,
 } from "./openapi-ids.js";
 import { byIdRouteFind } from "./read-gates.js";
-import { aggregateIsVersioned } from "./versioned-capability.js";
 /** HTTP method, lowercase — the form every backend's route table uses. */
 export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
 
@@ -122,9 +131,10 @@ export interface ApiOperationIR {
    *  same purpose as `find`. */
   readonly operation?: OperationIR;
   /** Set when an explicit `route` claims this operation's slot
-   *  (D-EXPLICIT-ROUTE-WINS).  The operation stays in the list — the slot is
-   *  still served, by the explicit handler, so a client keeps calling it — but
-   *  a route or OpenAPI emitter renders `servedOperations(ops)` and skips it. */
+   *  (D-EXPLICIT-ROUTE-WINS), or when the deployable mounts no derived surface
+   *  for the aggregate (`AggregateIR.derivedSurface`).  The operation stays
+   *  in the list — a client keeps calling the slot — but a route or OpenAPI
+   *  emitter renders `servedOperations(ops)` and skips it. */
   readonly claimedByExplicitRoute?: true;
   /** Set on the reads of an abstract base (`derivePolymorphicReadOperations`):
    *  the base-reader builders mount them, not the per-aggregate route
@@ -196,6 +206,17 @@ export function routeSlot(method: string, absolutePath: string): string {
  *  `API_BASE_PATH`, so its declared (base-relative) path is prefixed. */
 export function explicitRouteSlot(route: { method: string; path: string }): string {
   return routeSlot(route.method, `${API_BASE_PATH}${route.path}`);
+}
+
+/** The OpenAPI tag of an aggregate's derived routes: the api whose surface they
+ *  belong to, in a deployable's view of the aggregate; the collection segment
+ *  where no api is known. */
+export function derivedRouteTag(agg: {
+  readonly name: string;
+  readonly derivedSurface?: "unmounted" | { readonly api: string };
+}): string {
+  const surface = agg.derivedSurface;
+  return typeof surface === "object" ? surface.api : routeSegmentFor(agg.name);
 }
 
 /** The derived operations a backend actually ROUTES (and declares in its
@@ -387,12 +408,16 @@ function operationErrorStatuses(
   statuses: ApiStatusContext | undefined,
 ): number[] {
   const out = new Set(
-    errorStatuses("operation", operationIsGuarded(op), (name) =>
-      resolveErrorStatus(name, denialOverridesFor(statuses)),
+    errorStatuses(
+      "operation",
+      operationIsGuarded(op),
+      (name) => resolveErrorStatus(name, denialOverridesFor(statuses)),
+      { readsBody: op.params.length > 0 },
     ),
   );
   if (op.when) out.add(resolveErrorStatus("Disallowed", statuses?.structuralErrorStatuses));
-  if (op.name === "update" && aggregateIsVersioned(agg)) {
+  // A route that reads `If-Match` answers a stale tag with the conflict.
+  if (readsIfMatch(operationVersionCheck(agg, op))) {
     out.add(resolveErrorStatus("ConcurrencyConflict", statuses?.structuralErrorStatuses));
   }
   // A save-time precondition's `else` error: the guarded UPDATE that matched
@@ -487,7 +512,8 @@ export function deriveAggregateOperations(
       errorStatuses,
       ...(source?.find ? { find: source.find } : {}),
       ...(source?.operation ? { operation: source.operation } : {}),
-      ...(statuses?.explicitRouteSlots?.has(routeSlot(method, path))
+      ...(agg.derivedSurface === "unmounted" ||
+      statuses?.explicitRouteSlots?.has(routeSlot(method, path))
         ? { claimedByExplicitRoute: true as const }
         : {}),
     });
@@ -499,7 +525,7 @@ export function deriveAggregateOperations(
   if (emitsRestCreate(agg)) {
     push(
       "create",
-      opCreate(agg.name),
+      opCreate(agg.name, restCreateName(agg)),
       "post",
       // NO trailing slash.  The callee mounts its sub-router at `/api/<aggs>`
       // with a `"/"` route inside, which Hono composes to `/api/<aggs>` — and
@@ -617,7 +643,7 @@ export function deriveAggregateOperations(
     if (isPermissionQueryOp(op)) {
       push(
         "gateProbe",
-        [`can`, op.name, agg.name],
+        opCan(agg.name, op.name),
         "get",
         `${base}/{id}/can_${slug}`,
         [idParam()],

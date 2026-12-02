@@ -72,6 +72,7 @@ import { peelCollection, peelNullable, wireTypeInfo } from "../ir/types/wire-typ
 import {
   type ApiOperationIR,
   aggregateSegment,
+  derivedRouteTag,
   servedOperations,
   successStatus,
 } from "../ir/util/api-surface.js";
@@ -488,6 +489,8 @@ function requestBody(
       ? createRequestRecord(ctx.payloads, agg)
       : declaredRequestFor(ctx.payloads, ctx.aggregates, op);
   if (op.kind !== "create" && op.kind !== "operation") return undefined;
+  // An operation that takes no parameter reads no body.
+  if (op.kind === "operation" && !op.params.some((p) => p.location === "body")) return undefined;
   const pathNames = new Set(op.params.filter((p) => p.location === "path").map((p) => p.name));
   const fields: readonly FieldIR[] = (record?.fields ?? []).filter((f) => !pathNames.has(f.name));
   let required: (n: string) => boolean;
@@ -523,7 +526,7 @@ function aggregateOperations(
       continue;
     }
     doc.used.entities.add(agg.name);
-    const operation: Schema = { tags: [aggregateTag(op)], operationId: operationId(op) };
+    const operation: Schema = { tags: [derivedRouteTag(agg)], operationId: operationId(op) };
     const params = op.kind === "find" ? findParameters(op, agg, doc) : pathParameters(op);
     if (params.length > 0) operation.parameters = params;
     const bodyName =

@@ -284,7 +284,7 @@ function aggOf(ctx: BoundedContextIR | undefined, aggName: string): AggregateIR 
  *  `tenantId`), so the repository insert writes them from the threaded
  *  `current_user` exactly as the REST controller's create does.  Without it the
  *  stamped columns persist nil and a NOT NULL audit column rejects the insert. */
-function factoryStampsActor(ctx: BoundedContextIR | undefined, aggName: string): boolean {
+export function factoryStampsActor(ctx: BoundedContextIR | undefined, aggName: string): boolean {
   const agg = aggOf(ctx, aggName);
   return !!agg && stampUsesPrincipal(agg);
 }

@@ -132,6 +132,7 @@ import {
   type ApiOperationIR,
   apiStatusContext,
   deriveAggregateOperations,
+  derivedRouteTag,
   explicitStaticSubpaths,
   findValidatesRequest,
   relativeOpPath,
@@ -1076,8 +1077,8 @@ export function buildRoutesFile(
     lines.push(`    createRoute({`);
     lines.push(`      method: "${derivedCreate.method}",`);
     lines.push(`      path: "${honoPath(derivedCreate)}",`);
-    lines.push(`      tags: ["${routeSegmentFor(agg.name)}"],`);
-    lines.push(`      operationId: "${camelId(opCreate(agg.name))}",`);
+    lines.push(`      tags: ["${derivedRouteTag(agg)}"],`);
+    lines.push(`      operationId: "${camelId(derivedCreate.idTokens)}",`);
     lines.push(`      request: {`);
     lines.push(
       // RS-39 — a create with no input fields has an optional body.
@@ -1221,7 +1222,7 @@ export function buildRoutesFile(
     lines.push(`    createRoute({`);
     lines.push(`      method: "${derivedGetById.method}",`);
     lines.push(`      path: "${honoPath(derivedGetById)}",`);
-    lines.push(`      tags: ["${routeSegmentFor(agg.name)}"],`);
+    lines.push(`      tags: ["${derivedRouteTag(agg)}"],`);
     lines.push(`      operationId: "${camelId(opGetById(agg.name))}",`);
     lines.push(`      request: { params: z.object({ id: ${T.UuidString} }) },`);
     lines.push(`      responses: {`);
@@ -1336,7 +1337,7 @@ export function buildRoutesFile(
     lines.push(`    createRoute({`);
     lines.push(`      method: "${derivedDestroy.method}",`);
     lines.push(`      path: "${honoPath(derivedDestroy)}",`);
-    lines.push(`      tags: ["${routeSegmentFor(agg.name)}"],`);
+    lines.push(`      tags: ["${derivedRouteTag(agg)}"],`);
     lines.push(`      operationId: "${camelId(opDestroy(agg.name))}",`);
     lines.push(`      request: { params: z.object({ id: ${T.UuidString} }) },`);
     lines.push(`      responses: {`);
@@ -1718,7 +1719,7 @@ function emitCanOpRoute(
   readFind: FindIR | undefined,
 ): string[] {
   if (!op.when) return [];
-  const aggSlug = routeSegmentFor(agg.name);
+  const _aggSlug = routeSegmentFor(agg.name);
   const pred = renderTsExpr(op.when, { thisName: "aggregate" });
   const gates = operationGates(op);
   const gateTest = (g: (typeof gates)[number]): string =>
@@ -1739,8 +1740,8 @@ function emitCanOpRoute(
   out.push(`  createRoute({`);
   out.push(`    method: "${entry.method}",`);
   out.push(`    path: "${honoPath(entry)}",`);
-  out.push(`    tags: ["${aggSlug}"],`);
-  out.push(`    operationId: "${camelId(opOperation(agg.name, `can_${op.name}`))}",`);
+  out.push(`    tags: ["${derivedRouteTag(agg)}"],`);
+  out.push(`    operationId: "${camelId(entry.idTokens)}",`);
   out.push(`    request: {`);
   out.push(`      params: z.object({ id: ${T.UuidString} }),`);
   out.push(`    },`);
@@ -1982,7 +1983,7 @@ function emitOperationRoute(
 ): string[] {
   // Lifecycle stamps are applied persist-time in the drizzle save(); the
   // operation route does not stamp.
-  const aggSlug = routeSegmentFor(agg.name);
+  const _aggSlug = routeSegmentFor(agg.name);
   // Exception-less operation (`operation foo(): X or NotFound`): the route
   // captures the tagged-union result and translates an `error`-variant to an
   // RFC-7807 ProblemDetails status, a success to HTTP 200 (exception-less.md).
@@ -2015,14 +2016,18 @@ function emitOperationRoute(
   out.push(`  createRoute({`);
   out.push(`    method: "${entry.method}",`);
   out.push(`    path: "${honoPath(entry)}",`);
-  out.push(`    tags: ["${aggSlug}"],`);
+  out.push(`    tags: ["${derivedRouteTag(agg)}"],`);
   out.push(`    operationId: "${camelId(opOperation(agg.name, op.name))}",`);
   out.push(`    request: {`);
   out.push(`      params: z.object({ id: ${T.UuidString} }),`);
-  // RS-39 — a parameterless command's body is optional (an empty one reads as `{}`).
-  out.push(
-    `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(op.params) ? ", required: false" : ""} },`,
-  );
+  // An operation that takes a parameter reads a JSON body (optional while every
+  // parameter is); one that takes none reads no body and answers any request,
+  // whatever its content type.
+  if (op.params.length > 0) {
+    out.push(
+      `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(op.params) ? ", required: false" : ""} },`,
+    );
+  }
   out.push(`    },`);
   out.push(`    responses: {`);
   out.push(`      204: { description: "No content" },`);
@@ -2036,9 +2041,11 @@ function emitOperationRoute(
   out.push(`    const { id } = c.req.valid("param");`);
   // See the create route: a foreign Content-Type SKIPS the zod body validator,
   // so the refusal has to be explicit (schemathesis F1).
-  out.push(`    requireJsonContentType(c);`);
-  out.push(`    const body = c.req.valid("json");`);
-  if (emitTrace) {
+  if (op.params.length > 0) {
+    out.push(`    requireJsonContentType(c);`);
+    out.push(`    const body = c.req.valid("json");`);
+  }
+  if (emitTrace && op.params.length > 0) {
     // wire_in (trace) — the validated body's structural shape (keys only;
     // values aren't logged here to avoid leaking PII in dev streams).
     // Object.keys is safe because Zod always parses to a plain object.
@@ -2142,7 +2149,7 @@ function emitReturningOperationRoute(
 ): string[] {
   // Lifecycle stamps are applied persist-time in the drizzle save(); the
   // operation route does not stamp.
-  const aggSlug = routeSegmentFor(agg.name);
+  const _aggSlug = routeSegmentFor(agg.name);
   const variants = op.returnType?.kind === "union" ? op.returnType.variants : [];
   const errorVariants = variants.filter((vv) => isErrorVariant(vv));
   const u = op.returnType ? unionForFind(op.returnType, ctx) : null;
@@ -2167,14 +2174,18 @@ function emitReturningOperationRoute(
   out.push(`  createRoute({`);
   out.push(`    method: "${entry.method}",`);
   out.push(`    path: "${honoPath(entry)}",`);
-  out.push(`    tags: ["${aggSlug}"],`);
+  out.push(`    tags: ["${derivedRouteTag(agg)}"],`);
   out.push(`    operationId: "${camelId(opOperation(agg.name, op.name))}",`);
   out.push(`    request: {`);
   out.push(`      params: z.object({ id: ${T.UuidString} }),`);
-  // RS-39 — a parameterless command's body is optional (an empty one reads as `{}`).
-  out.push(
-    `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(op.params) ? ", required: false" : ""} },`,
-  );
+  // An operation that takes a parameter reads a JSON body (optional while every
+  // parameter is); one that takes none reads no body and answers any request,
+  // whatever its content type.
+  if (op.params.length > 0) {
+    out.push(
+      `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(op.params) ? ", required: false" : ""} },`,
+    );
+  }
   out.push(`    },`);
   out.push(`    responses: {`);
   // 200 declares the tagged success arms; the error arms are intercepted
@@ -2189,9 +2200,11 @@ function emitReturningOperationRoute(
   out.push(`    const { id } = c.req.valid("param");`);
   // See the create route: a foreign Content-Type SKIPS the zod body validator,
   // so the refusal has to be explicit (schemathesis F1).
-  out.push(`    requireJsonContentType(c);`);
-  out.push(`    const body = c.req.valid("json");`);
-  if (emitTrace) {
+  if (op.params.length > 0) {
+    out.push(`    requireJsonContentType(c);`);
+    out.push(`    const body = c.req.valid("json");`);
+  }
+  if (emitTrace && op.params.length > 0) {
     out.push(
       `    ${renderHonoLogCall("wireIn", "keys: Object.keys(body as Record<string, unknown>)")}`,
     );
@@ -2323,7 +2336,7 @@ function emitFindRoute(
   entry: ApiOperationIR,
   emitTrace: boolean,
 ): string[] {
-  const aggSlug = routeSegmentFor(agg.name);
+  const _aggSlug = routeSegmentFor(agg.name);
   const findGate = ladderPredicates(findLadder(find))[0];
   const paged = pagedReturn(find.returnType);
   const isList = find.returnType.kind === "array";
@@ -2349,7 +2362,7 @@ function emitFindRoute(
   out.push(`  createRoute({`);
   out.push(`    method: "${entry.method}",`);
   out.push(`    path: "${honoPath(entry)}",`);
-  out.push(`    tags: ["${aggSlug}"],`);
+  out.push(`    tags: ["${derivedRouteTag(agg)}"],`);
   out.push(`    operationId: "${camelId(opFind(agg.name, find.name))}",`);
   if (hasQuery) {
     out.push(`    request: { query: ${upperFirst(find.name)}Query },`);

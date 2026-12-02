@@ -3825,6 +3825,17 @@ system S {
     aggregate Thing with crudish { name: string }
   } }
 }`,
+  // A hand-written `command` holding the name the scaffold would give the
+  // `ship` operation's handler.
+  "loom.scaffold-name-taken": `
+system S {
+  subdomain Sub { context C with scaffoldHandlers {
+    aggregate Order with crudish { name: string
+      operation ship() { name := "x" } }
+    repository Orders for Order { }
+    command ShipOrder { id: Order id }
+  } }
+}`,
   "loom.seed-abstract-aggregate": repoOnly(`    abstract aggregate Base { name: string }
     aggregate Child extends Base with crudish { extra: int }
     repository Children for Child

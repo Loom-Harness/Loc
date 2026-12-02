@@ -130,6 +130,7 @@ system PersistenceShapes {
 
   // The realization-axes block: same `platform: dotnet`, but the project
   // tree is organised per feature rather than the default per-layer.
+  api LedgerApi from Ledger
   deployable api {
     platform: dotnet {
       directoryLayout: byFeature
@@ -137,5 +138,6 @@ system PersistenceShapes {
     contexts: [Ledger]
     dataSources: [ledgerState]
     port: 8080
+    serves: LedgerApi
   }
 }
