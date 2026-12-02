@@ -1175,8 +1175,8 @@ function printOperation(node: Operation): string {
 
 // `[extern] commandHandler name(params)[: T] { … } | ;` application-layer
 // context member (unfoldable-api-derivation.md, Layer 3).  Return type is
-// optional.  An `extern` handler is BODYLESS (`;`) — the impl is a scaffold-once
-// user file the generated dispatch calls.
+// optional.  An `extern` handler is bodyless (`;`) or carries a gates-only body
+// — the impl is a scaffold-once user file the generated dispatch calls.
 function printCommandHandler(node: import("../generated/ast.js").CommandHandler): string {
   const params = node.params.map(printParameter).join(", ");
   const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
@@ -1185,17 +1185,21 @@ function printCommandHandler(node: import("../generated/ast.js").CommandHandler)
   // helper is handed the node with `extern` already consumed.
   const sig = callableSig({ audited: node.audited });
   const head = `${callableLead(node)}${node.extern ? "extern " : ""}commandHandler ${node.name}(${params})${sig}${ret}${callableGates(node)}`;
-  return node.extern ? `${head};` : block(head, () => node.body.map(printStmt));
+  return node.extern && node.body.length === 0
+    ? `${head};`
+    : block(head, () => node.body.map(printStmt));
 }
 
 // `[extern] queryHandler name(params): T { … } | ;` application-layer context
 // member (unfoldable-api-derivation.md, Layer 3).  Return type is required.  An
-// `extern` handler is BODYLESS (`;`).
+// `extern` handler is bodyless (`;`) or carries a gates-only body.
 function printQueryHandler(node: import("../generated/ast.js").QueryHandler): string {
   const params = node.params.map(printParameter).join(", ");
   const sig = callableSig({ audited: node.audited });
   const head = `${callableLead(node)}${node.extern ? "extern " : ""}queryHandler ${node.name}(${params})${sig}: ${printTypeRef(node.returnType)}${callableGates(node)}`;
-  return node.extern ? `${head};` : block(head, () => node.body.map(printStmt));
+  return node.extern && node.body.length === 0
+    ? `${head};`
+    : block(head, () => node.body.map(printStmt));
 }
 
 function printCreate(node: import("../generated/ast.js").Create): string {
