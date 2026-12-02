@@ -24,6 +24,9 @@ export const RUNTIME_TABLES = {
   migrations: "_migrations",
   /** The ship-once seed-dataset marker. */
   seed: "_seed",
+  /** One row per run of a workflow body that commits more than once: its
+   *  committed steps, lease and status (`src/ir/plan/workflow-run.ts`). */
+  workflowRun: "_workflow_run",
 } as const;
 
 /** Whether a table name is in the runtime's reserved `_` namespace. */

@@ -8,6 +8,7 @@ import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
 import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
+import { RUN_COLUMNS } from "../../../ir/plan/workflow-run.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -97,6 +98,8 @@ export function renderSchema(
     audit?: readonly HistoryTarget[];
     /** The same for `provenance_records` and `provenanceRecordsOf`. */
     provenance?: readonly HistoryTarget[];
+    /** Some workflow of the deployable keeps a run (`contextKeepsRuns`). */
+    workflowRuns?: boolean;
     /** Per-aggregate dataSource lookup — when present, the schema
      *  emitter routes each table through `pgSchema(...)` (when
      *  `schema` is set) and prepends `tablePrefix` to the table
@@ -322,6 +325,9 @@ export function renderSchema(
   // records durable events here; the relay drains undispatched rows in
   // insert order (serial id) through the in-process dispatcher.
   if (hasDurableEvents(ctx)) tables.push(OUTBOX_TABLE);
+  // Workflow runs (`src/ir/plan/workflow-run.ts`): on PGlite the drizzle
+  // table is the DDL, so it carries exactly the shared columns.
+  if (opts.workflowRuns) tables.push(workflowRunTable());
   // Persisted workflow-correlation state (workflow-and-applier.md A2-S2):
   // one row per running workflow instance, keyed by the correlation field, with
   // the saga state fields as columns.  Emitted for any workflow that declares a
@@ -545,6 +551,25 @@ const OUTBOX_TABLE = `export const ${TS_RUNTIME.outboxTable} = pgTable("${RUNTIM
   deadAt: timestamp("dead_at", { withTimezone: true }),
 ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColumn(c)},`).join("\n")}
 });`;
+
+/** The drizzle table of `_workflow_run`, from `RUN_COLUMNS`. */
+function workflowRunTable(): string {
+  return [
+    `export const ${TS_RUNTIME.workflowRunTable} = pgTable("${RUNTIME_TABLES.workflowRun}", {`,
+    ...RUN_COLUMNS.map((c) => {
+      const base = drizzleRuntimeColumn({ kind: c.type } as ColumnType, c.name);
+      const pk = c.name === "id" ? ".primaryKey()" : "";
+      const def =
+        c.default === undefined
+          ? ""
+          : c.default === "now()"
+            ? ".defaultNow()"
+            : `.default(${c.default})`;
+      return `  ${camelizeSnake(c.name)}: ${base}${pk}${c.nullable ? "" : ".notNull()"}${def},`;
+    }),
+    `});`,
+  ].join("\n");
+}
 
 /** The drizzle constant of a built-in aggregate: its fields (and, under
  *  tenancy, its `tenantId`) over the columns of the runtime table its rows

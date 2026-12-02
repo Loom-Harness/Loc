@@ -28,4 +28,10 @@ the validators are `src/ir/validate/checks/workflow-send-checks.ts` and the
 that does not render steps refuses `stmt:send@workflow-body` in the capability
 table.
 
-**Enforced by:** `test/ir/workflow-send.test.ts`
+A body whose steps commit one by one keeps a run (`workflowRun`,
+`src/ir/plan/workflow-run.ts`). Each committed step is recorded on one
+`_workflow_run` row in that step's transaction. A crashed command `create` is
+undone by the run sweep (row 406). A change between steps is refused
+(`loom.workflow-change-between-steps`, row 668).
+
+**Enforced by:** `test/ir/workflow-send.test.ts`, `test/ir/plan/workflow-run.test.ts`, `test/behavioral/workflow-runs.mjs`

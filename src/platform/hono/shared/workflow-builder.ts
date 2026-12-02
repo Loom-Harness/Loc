@@ -122,6 +122,11 @@ import {
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
 import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
+import {
+  RUN_STATUS,
+  runClaimSql,
+  workflowRun,
+} from "../../../ir/plan/workflow-run.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -212,7 +217,10 @@ import {
 } from "./workflow-eventsourced-builder.js";
 import {
   honoStepLeaves,
+  type RunRendering,
   type RunScope,
+  type RunUndoEntry,
+  runHelperLines,
   type SentRecord,
   STEP_PROBLEM_MEMBER,
   type StepRendering,
@@ -248,6 +256,7 @@ function bodySteps(
   scopes: { body: RunScope; fresh: RunScope },
   usingMikro: boolean,
   records: ReadonlyMap<string, SentRecord>,
+  run?: RunRendering,
 ): { cx: StepRendering; hasUndo: boolean } | undefined {
   if (!hasSendOrStep(statements)) return undefined;
   const steps = workflowSteps(statements, holdsTransaction, wf.stateFields.length > 0);
@@ -259,9 +268,61 @@ function bodySteps(
       usingMikro,
       undoStack: "__undos",
       records,
+      ...(run ? { run } : {}),
     },
     hasUndo: steps.some((s) => s.mode === "own-commit" && s.compensation === "undo"),
   };
+}
+
+/** `json` (a value read back from a run's saved inputs) as the value of type
+ *  `t`: a datetime and a money amount are rebuilt from their JSON text, a value
+ *  object through its constructor, a record field by field; the rest are the
+ *  JSON value itself. */
+function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedContextIR[]): string {
+  switch (t.kind) {
+    case "primitive":
+      if (t.name === "datetime") return `new Date(${json} as string)`;
+      if (t.name === "money") return `new ${TT.Decimal}(${json} as string)`;
+      return `${json} as ${renderTsType(t)}`;
+    case "optional":
+      return `(${json} == null ? null : ${reviveTs(t.inner, json, contexts)})`;
+    case "array":
+      return `(${json} as unknown[]).map((__v) => ${reviveTs(t.element, "__v", contexts)})`;
+    case "valueobject": {
+      const vo = contexts.flatMap((c) => c.valueObjects).find((v) => v.name === t.name);
+      if (!vo) return `${json} as ${renderTsType(t)}`;
+      const o = `(${json} as Record<string, unknown>)`;
+      return `new ${t.name}(${vo.fields.map((f) => reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)).join(", ")})`;
+    }
+    case "entity": {
+      const rec = contexts.flatMap((c) => c.payloads).find((p) => p.name === t.name);
+      if (!rec || rec.variants) return `${json} as ${renderTsType(t)}`;
+      const o = `(${json} as Record<string, unknown>)`;
+      return `{ ${rec.fields.map((f) => `${f.name}: ${reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)}`).join(", ")} }`;
+    }
+    default:
+      return `${json} as ${renderTsType(t)}`;
+  }
+}
+
+/** The module function that runs `step`'s undo of workflow `wf`. */
+function runUndoFunction(wf: string, step: string): string {
+  return `undo${DOMAIN_NAMES.ts.type(wf)}${DOMAIN_NAMES.ts.type(step)}`;
+}
+
+/** The TypeScript type of each `let` a send binds in `stmts`, by binding: the
+ *  handler's declared result, spelled structurally. */
+function sendResultTypes(
+  stmts: readonly WorkflowStmtIR[],
+  records: ReadonlyMap<string, SentRecord>,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const send of sendsIn(stmts)) {
+    if (!send.result) continue;
+    const ts = records.get(`${send.context}.${send.record}`)?.resultTs;
+    if (ts) out.set(send.result.name, ts);
+  }
+  return out;
 }
 
 /** The principal a sent command's gate is checked against: the caller's user
@@ -544,6 +605,16 @@ export function buildWorkflowsFile(
   // the helpers carry the step through to the file's one `onError`.
   const hasSteps = ctx.workflows.some((w) => hasSendOrStep(workflowBodyStmts(w)));
   if (hasSteps) body.push(...stepHelperLines(), "");
+  // Where the run helpers go, once a route is known to keep a run.
+  const runHelpersAt = body.length;
+  const runs =
+    usingMikro || !sys
+      ? undefined
+      : {
+          contexts: sys.subdomains.flatMap((sd) => sd.contexts),
+          hoisted: [] as string[],
+          undos: [] as RunUndoEntry[],
+        };
   body.push(`export function workflowsRoutes(`);
   body.push(`  ${hasHttpRoutes ? "db" : "_db"}: ${wfDbType(usingMikro)},`);
   body.push(`  ${hasHttpRoutes ? "events" : "_events"}: ${TT.DomainEventDispatcher},`);
@@ -565,9 +636,25 @@ export function buildWorkflowsFile(
         resolveIsolation,
         sentRecords,
         (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+        runs,
       ).map((l) => `  ${l}`),
     );
     body.push("");
+  }
+
+  if (runs && body.some((l) => l.includes("= newRun("))) {
+    body.splice(
+      runHelpersAt,
+      0,
+      ...runHelperLines({
+        carriesOrigin,
+        undos: runs.undos,
+        claimSql: runClaimSql("${owner}", "${leaseMs}"),
+        status: RUN_STATUS,
+      }),
+      "",
+      ...runs.hoisted,
+    );
   }
 
   // Read-only instance routes (workflow-instance-visibility.md): GET the
@@ -1140,6 +1227,14 @@ function emitWorkflowRoute(
     bodyIsolation({ kind: "workflow", wf }).level,
   records: ReadonlyMap<string, SentRecord> = new Map(),
   historyContextOf: HistoryContextOf = () => ctx.name,
+  /** Where a body that keeps a run (`workflowRun`) puts its undo functions,
+   *  and the contexts a send's record resolves in.  Absent: no runs
+   *  (`persistence: mikroorm`). */
+  runs?: {
+    readonly contexts: readonly BoundedContextIR[];
+    readonly hoisted: string[];
+    readonly undos: RunUndoEntry[];
+  },
 ): string[] {
   const out: string[] = [];
   out.push(`app.openapi(`);
@@ -1323,6 +1418,20 @@ function emitWorkflowRoute(
   // short transaction at its end.
   const writePoint = workflowWritePoint(wf, ctx);
   const holdsTx = writePoint.transaction === "held";
+  // A body that commits more than once keeps a run (`workflowRun`): each step
+  // records itself on it, and its undos are module functions the run sweep
+  // can run after a crash.
+  const runPlan = runs ? workflowRun(wf, ctx, runs.contexts) : undefined;
+  const runRendering: RunRendering | undefined =
+    runPlan && runs
+      ? {
+          variable: "__run",
+          steps: new Map(runPlan.steps.map((rs) => [rs.stmt as WorkflowStmtIR, rs])),
+          undoFunction: (rs) => runUndoFunction(wf.name, rs.name),
+          hoisted: runs.hoisted,
+          letTypes: sendResultTypes(wf.statements, records),
+        }
+      : undefined;
   const stepsOfBody = bodySteps(
     wf,
     wf.statements,
@@ -1333,8 +1442,32 @@ function emitWorkflowRoute(
     },
     usingMikro,
     records,
+    runRendering,
   );
-  if (stepsOfBody?.hasUndo) {
+  if (runRendering) out.push(`    const __run = newRun(${JSON.stringify(wf.name)});`);
+  if (runPlan && runs) {
+    for (const rs of runPlan.steps) {
+      if (rs.compensation !== "undo") continue;
+      const fn = runUndoFunction(wf.name, rs.name);
+      runs.undos.push({
+        workflow: wf.name,
+        step: rs.name,
+        fn,
+        inputs: rs.undoInputs.map((i) => ({
+          name: DOMAIN_NAMES.ts.binding(i.name),
+          revive: (json) => reviveTs(i.type, json, runs.contexts),
+        })),
+        // Read once the route has rendered the undo function.
+        get usesUser() {
+          return runs.hoisted.some(
+            (l) => l.startsWith(`async function ${fn}(`) && l.includes("currentUser:"),
+          );
+        },
+      });
+    }
+  }
+  const guarded = !!stepsOfBody?.hasUndo || !!runRendering;
+  if (guarded) {
     out.push(`    const __undos: { step: string; run: () => Promise<void> }[] = [];`);
     out.push(`    try {`);
   }
@@ -1503,6 +1636,8 @@ function emitWorkflowRoute(
     // The write point: one short transaction for everything the body wrote.
     out.push(`${bi}await ${txWrapperCall(usingMikro)}`);
     if (staged) out.push(`${ind}for (const __write of ${STAGED_WRITES}) await __write(tx);`);
+    // The run ends with the body's own write: both commit, or neither.
+    if (runRendering) out.push(`${ind}await finishRun(tx, __run, "done");`);
   }
   out.push(...renderPostBody(inner, leaves));
   out.push(...renderPostBody(committed, leaves));
@@ -1510,7 +1645,17 @@ function emitWorkflowRoute(
     out.push(`    });`);
   }
   out.push(...renderPostBody(afterFrame, leaves));
-  if (stepsOfBody?.hasUndo) {
+  if (runRendering && !endTx) out.push(`    await finishRun(db, __run, "done");`);
+  if (guarded && runRendering) {
+    // Every undo ran: the run failed.  An undo that failed hands the run to
+    // the sweep, which retries it before any older undo.
+    out.push(
+      `    } catch (err) {`,
+      `      await failRun(db, __run, err, await runUndos(${JSON.stringify(wf.name)}, __undos));`,
+      `      throw err;`,
+      `    }`,
+    );
+  } else if (guarded) {
     out.push(
       `    } catch (err) {`,
       `      await runUndos(${JSON.stringify(wf.name)}, __undos);`,

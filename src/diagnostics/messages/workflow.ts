@@ -542,6 +542,8 @@ export const messages = {
     `${p.owner}: step '${p.step}' commits on its own, and what follows it can still fail — the body's later statements, or the workflow's own state write.  Say what undoes it (\`step ${p.step} { … } undo { send … }\`), or mark it \`final\` if it is never undone.`,
   "loom.workflow-step-duplicate": (p: { workflow: unknown; step: unknown }) =>
     `workflow '${p.workflow}': two steps are named '${p.step}'.  The logs and a failure answer name a step, so each step of a workflow has its own name — rename one.`,
+  "loom.workflow-change-between-steps": (p: { workflow: unknown }) =>
+    `workflow '${p.workflow}': this changes the workflow's state or an aggregate after a step has committed, outside any step.  A run that crashes between steps keeps only what its steps committed, so a change made between them would be lost.  Make the change inside a step, or before the first one.`,
   "loom.workflow-step-cross-storage": (p: {
     owner: unknown;
     scope: unknown;

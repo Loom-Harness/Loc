@@ -222,6 +222,13 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               listed known difference).
 //               → render `workflowWritePoint`.
 //
+//   run         which bodies keep a run, its recorded steps and the values an
+//               undo saves are `workflowRun`'s; the run table exists where
+//               `contextKeepsRuns` says.  A live backend's workflow envelope
+//               (`RUN_READERS`) reads `workflowRun`, and the migration builder
+//               and the node project emitter read `contextKeepsRuns`.
+//               → call `workflowRun` / `contextKeepsRuns`.
+//
 // READERS.  The two facts above are also checked from the other side: each
 // backend's workflow envelope (`POST_BODY_READERS`) must read
 // `workflowPostBody`, and each backend's workflow route document
@@ -365,7 +372,8 @@ interface Violation {
     | "hatch-wrapper"
     | "step-mode"
     | "write-point"
-    | "write-point-reader";
+    | "write-point-reader"
+    | "run";
   where: string;
   text: string;
 }
@@ -523,6 +531,22 @@ function writePointViolations(): Violation[] {
     }
   }
   return out;
+}
+
+/** The files that must read the run plan, and the fact each reads. */
+const RUN_READERS: Readonly<Record<string, string>> = {
+  "src/platform/hono/shared/workflow-builder.ts": "workflowRun",
+  "src/platform/hono/shared/emit.ts": "contextKeepsRuns",
+  "src/system/migrations-builder.ts": "contextKeepsRuns",
+};
+
+/** A run reader that never asks the plan. */
+function runViolations(): Violation[] {
+  return Object.entries(RUN_READERS).flatMap(([file, fact]) =>
+    new RegExp(`\\b${fact}\\(`).test(fs.readFileSync(path.join(repoRoot, file), "utf8"))
+      ? []
+      : [{ rule: "run" as const, where: file, text: `never calls ${fact}` }],
+  );
 }
 
 /** A deferral may not be parked further out than this. */
@@ -1227,6 +1251,7 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     ...files.flatMap(scan),
     ...readerViolations(),
     ...writePointViolations(),
+    ...runViolations(),
     ...REACTION_READERS.filter(
       (rel) => !/\breactionBoundary\(/.test(fs.readFileSync(path.join(repoRoot, rel), "utf8")),
     ).map((rel) => ({
@@ -1449,6 +1474,11 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     const hits = violations.filter(
       (v) => v.rule === "write-point" || v.rule === "write-point-reader",
     );
+    expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
+  });
+
+  it("a workflow run is the plan's: which bodies keep one, and where its table lives (workflowRun)", () => {
+    const hits = violations.filter((v) => v.rule === "run");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 

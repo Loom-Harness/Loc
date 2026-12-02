@@ -1,0 +1,65 @@
+// The workflow-run checks (workflow-runs.mjs): a command `create` whose steps
+// commit one by one keeps a run, and a run whose process died is undone by the
+// sweep.  `Pay` credits `acct` in two undoable steps, then `other` in a final
+// one; each undo records its step on `last`, so `last` shows the order the
+// undos ran in.
+system WorkflowRuns {
+  subdomain Bank {
+    context Ledger {
+      aggregate Account with crudish {
+        name: string
+        bal: int
+        last: int
+        operation credit(n: int) {
+          bal := bal + n
+        }
+        operation debit(n: int) {
+          precondition bal >= n
+          bal := bal - n
+        }
+        operation mark(v: int) { last := v }
+      }
+      repository Accounts for Account { }
+
+      command Credit { acct: Account id, n: int }
+      commandHandler CreditHandler(cmd: Credit) {
+        let a = Accounts.get(cmd.acct)
+        a.credit(cmd.n)
+      }
+
+      command Debit { acct: Account id, n: int, mark: int }
+      commandHandler DebitHandler(cmd: Debit) {
+        let a = Accounts.get(cmd.acct)
+        a.debit(cmd.n)
+        a.mark(cmd.mark)
+      }
+
+      workflow Pay {
+        create(acct: Account id, other: Account id) {
+          step first {
+            send Credit { acct: acct, n: 1 }
+          } undo {
+            send Debit { acct: acct, n: 1, mark: 1 }
+          }
+          step second {
+            send Credit { acct: acct, n: 10 }
+          } undo {
+            send Debit { acct: acct, n: 10, mark: 2 }
+          }
+          step third { send Credit { acct: other, n: 100 } } final
+        }
+      }
+    }
+  }
+
+  api BankApi from Bank
+  storage pg { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: BankApi
+    port: 4000
+  }
+}

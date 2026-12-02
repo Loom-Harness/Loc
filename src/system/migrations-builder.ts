@@ -23,6 +23,7 @@ import {
   inboxDedupes,
 } from "../ir/plan/index.js";
 import { chainKey, type MigrationChainUnit, migrationChains } from "../ir/plan/migration-chains.js";
+import { contextKeepsRuns, RUN_COLUMNS, RUN_LEASE_INDEX } from "../ir/plan/workflow-run.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -192,6 +193,11 @@ export function schemaFromModule(
    *  (outbox, inbox, timer claims — what a deployable chain records), or
    *  both. */
   include: "all" | "context" | "runtime" = "all",
+  /** Whether a workflow of the context keeps a run (`contextKeepsRuns`):
+   *  `buildMigrations` resolves sent records over every context of the
+   *  system; defaults to the module's own contexts. */
+  keepsRuns: (ctx: EnrichedBoundedContextIR) => boolean = (ctx) =>
+    contextKeepsRuns(ctx, module.contexts),
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -430,6 +436,12 @@ export function schemaFromModule(
   if (runtimeContexts.some((c) => inboxDedupes(c, receivesDurable(c)))) {
     tables.push(inboxTableShape(module.name));
   }
+  // Workflow runs (`src/ir/plan/workflow-run.ts`): one row per run of a body
+  // that commits more than once.  Machinery, like the outbox: no context
+  // schema.
+  if (runtimeContexts.some((c) => keepsRuns(c))) {
+    tables.push(workflowRunTableShape(module.name));
+  }
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
@@ -562,6 +574,31 @@ function outboxTableShape(ownerModule: string): TableShape {
         columns: [...DELIVERY_KEY_INDEX.columns],
         unique: false,
         predicate: DELIVERY_KEY_INDEX.predicate,
+      },
+    ],
+  };
+}
+
+/** The workflow-run table: one row per run (`RUN_COLUMNS`). */
+function workflowRunTableShape(ownerModule: string): TableShape {
+  return {
+    name: RUNTIME_TABLES.workflowRun,
+    ownerModule,
+    columns: RUN_COLUMNS.map((c) => ({
+      name: c.name,
+      type: { kind: c.type } as ColumnType,
+      nullable: c.nullable,
+      ...(c.default === undefined ? {} : { default: c.default }),
+    })),
+    primaryKey: ["id"],
+    foreignKeys: [],
+    indexes: [
+      {
+        name: RUN_LEASE_INDEX.name,
+        table: RUNTIME_TABLES.workflowRun,
+        columns: [...RUN_LEASE_INDEX.columns],
+        unique: false,
+        predicate: RUN_LEASE_INDEX.predicate,
       },
     ],
   };
@@ -2803,6 +2840,7 @@ export function buildMigrations(
   // deployable chain, whose runtime tables no intent names.
   const intentView = (u: MigrationChainUnit): EnrichedSubdomainIR =>
     u.kind === "context" ? u.module : { ...u.module, contexts: [] };
+  const allSystemContexts = sys.subdomains.flatMap((md) => md.contexts);
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
   for (const u of chains) {
@@ -2826,6 +2864,7 @@ export function buildMigrations(
         receivesDurable,
         ownsIntervalTimer,
         u.kind === "context" ? "context" : "runtime",
+        (ctx) => contextKeepsRuns(ctx, allSystemContexts),
       ),
     );
   }
