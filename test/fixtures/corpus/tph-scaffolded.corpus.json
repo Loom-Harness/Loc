@@ -12,7 +12,7 @@
     "xfail": {
       "java": {
         "//": "Every scaffolded handler that loads a TPH concrete by id (get-by-id, update, refit, destroy) hands the concrete's id to a repository that takes the base's id, so the generated project fails javac.",
-        "issue": "#6936-FROZEN",
+        "issue": "#6899",
         "expect": "error",
         "match": "TruckId cannot be converted to VehicleId",
         "reason": "frozen target: a TPH concrete's scaffolded load-by-id handlers do not compile on java"
