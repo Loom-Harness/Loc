@@ -12,6 +12,7 @@ import {
   maskLaunderingEvents,
   partDerivedNestedMaskReads,
 } from "../../enrich/mask-taint.js";
+import { type GatheredSource, gatheredRead } from "../../plan/gathered-read.js";
 import type { BoundedContextIR, EnrichedLoomModel } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
@@ -191,6 +192,9 @@ export function validateFieldMask(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
   backendPlatforms: Set<string>,
+  /** Every context of the system, to resolve a source a projection reads
+   *  from a sibling context. */
+  contexts: readonly BoundedContextIR[] = [ctx],
 ): void {
   const anyBackend = backendPlatforms.size > 0;
   for (const agg of ctx.aggregates) {
@@ -248,67 +252,73 @@ export function validateFieldMask(
       origin: agg.origin,
     });
   }
-  // Query-time projection responses are NOT yet mask-redacted — the shorthand
-  // (no `select`) serialises the source aggregate's full wire, and a `select`
-  // may read any field — so a masked aggregate can't be a query-time projection
-  // source (it would leak the field past the mask).  An honest bound until
-  // projection read-masking lands; the field surface itself stays supported.
-  const maskedAggNames = new Set(ctx.aggregates.filter(carriesFieldMask).map((a) => a.name));
-  if (maskedAggNames.size > 0) {
-    const launderingEvents = maskLaunderingEvents(ctx);
-    for (const proj of ctx.projections) {
-      // `maskedAggNames` holds only aggregate names, so a `source` match is an
-      // aggregate source (a workflow / projection source can't collide).
-      const src = proj.query?.source;
-      if (src && maskedAggNames.has(src)) {
-        diags.push({
-          severity: "error",
-          code: "loom.field-mask-projection-source",
-          message: diagMessage("loom.field-mask-projection-source", { name: proj.name, src }),
-          source: `${ctx.name}/projection/${proj.name}`,
-          origin: proj.origin,
-        });
-        continue;
-      }
-      // A `join` reaches the masked aggregate just as directly as `from` does —
-      // `select leaked = c.ssn` off a join alias emitted the raw column on all
-      // five backends while the identical read through `from` was rejected.
-      // Checking only the source made the bound bypassable by adding a join,
-      // which is the opposite of a bound.  Same rule, same diagnostic.
-      const joined = (proj.query?.joins ?? []).find((j) => maskedAggNames.has(j.aggregate));
-      if (joined) {
-        diags.push({
-          severity: "error",
-          code: "loom.field-mask-projection-source",
-          message: diagMessage("loom.field-mask-projection-source", {
-            name: proj.name,
-            src: joined.aggregate,
-            via: "join",
-          }),
-          source: `${ctx.name}/projection/${proj.name}`,
-          origin: proj.origin,
-        });
-        continue;
-      }
-      // A FOLD launders the same value through the event bus: `emit Raised {
-      // newSalary: salary }` carries the masked column into a projection row
-      // that every backend serves in the clear.  Same rule, same code.
-      const laundered = proj.handlers.find((h) => launderingEvents.has(h.event));
-      if (laundered) {
-        diags.push({
-          severity: "error",
-          code: "loom.field-mask-projection-source",
-          message: diagMessage("loom.field-mask-projection-source#fold", {
-            name: proj.name,
-            event: laundered.event,
-            field: launderingEvents.get(laundered.event),
-          }),
-          source: `${ctx.name}/projection/${proj.name}`,
-          origin: proj.origin,
-        });
-      }
+  // A query-time projection's `from` source is not mask-redacted — the
+  // shorthand (no `select`) serialises the source aggregate's full wire, and a
+  // `select` or an aggregation may read any field — so a masked aggregate,
+  // of this context or a sibling, can't be a projection source (it would leak
+  // the field past the mask).  A JOINED aggregate's root masks are the
+  // producer's read contract (`producerReadContract`): each use of a masked
+  // field is null for a caller the mask refuses, and a frozen target refuses
+  // the join (`loom.target-frozen-unsupported`).  A mask on a joined
+  // aggregate's contained part has no join-level redaction, so that join is
+  // refused like a source.
+  const launderingEvents = maskLaunderingEvents(ctx);
+  for (const proj of ctx.projections) {
+    const read = gatheredRead(proj, ctx, { contexts });
+    const src = read.find((r) => r.role === "from" && carriesFieldMask(r.aggregate));
+    if (src) {
+      diags.push({
+        severity: "error",
+        code: "loom.field-mask-projection-source",
+        message: diagMessage("loom.field-mask-projection-source", {
+          name: proj.name,
+          src: src.aggregate.name,
+        }),
+        source: `${ctx.name}/projection/${proj.name}`,
+        origin: proj.origin,
+      });
+      continue;
+    }
+    const joined = read.find(
+      (r) => r.role === "join" && carriesFieldMask(r.aggregate) && partCarriesMask(r),
+    );
+    if (joined) {
+      diags.push({
+        severity: "error",
+        code: "loom.field-mask-projection-source",
+        message: diagMessage("loom.field-mask-projection-source", {
+          name: proj.name,
+          src: joined.aggregate.name,
+          via: "join",
+        }),
+        source: `${ctx.name}/projection/${proj.name}`,
+        origin: proj.origin,
+      });
+      continue;
+    }
+    // A FOLD launders the same value through the event bus: `emit Raised {
+    // newSalary: salary }` carries the masked column into a projection row
+    // that every backend serves in the clear.  Same rule, same code.
+    const laundered = proj.handlers.find((h) => launderingEvents.has(h.event));
+    if (laundered) {
+      diags.push({
+        severity: "error",
+        code: "loom.field-mask-projection-source",
+        message: diagMessage("loom.field-mask-projection-source#fold", {
+          name: proj.name,
+          event: laundered.event,
+          field: launderingEvents.get(laundered.event),
+        }),
+        source: `${ctx.name}/projection/${proj.name}`,
+        origin: proj.origin,
+      });
     }
   }
+}
+
+/** True when a contained part of the source's aggregate carries a mask. */
+function partCarriesMask(s: GatheredSource): boolean {
+  return (s.aggregate.parts ?? []).some((part) => carriesFieldMask({ fields: part.fields }));
 }
 
 // Per-operation audit-record emission (`operation … audited`) and audited

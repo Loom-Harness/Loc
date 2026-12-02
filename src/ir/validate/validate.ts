@@ -473,7 +473,12 @@ export function validateLoomModel(
     validateInheritanceStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
-    validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
+    validateFieldMask(
+      c,
+      diags,
+      backendPlatformsByContext.get(c.name) ?? new Set(),
+      systemOfContext.get(c)?.subdomains.flatMap((sd) => sd.contexts),
+    );
     validateMaskSinks(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }

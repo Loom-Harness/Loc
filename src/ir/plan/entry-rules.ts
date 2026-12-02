@@ -58,6 +58,8 @@ export interface SaveRule {
    *  `errors[].code`), for a named rule. */
   readonly key?: string;
   readonly expr: ExprIR;
+  /** The rule as written in the model. */
+  readonly source: string;
   readonly guard?: ExprIR;
   /** Also checked at the wire, before the handler runs; a `server-only` rule
    *  is checked in the domain alone.  Either way it answers 422. */
@@ -65,11 +67,16 @@ export interface SaveRule {
 }
 
 /** What a write to one aggregate checks before the row is stored. */
+/** How an entry writes a row. */
+export type RowWrite = "insert" | "update" | "delete";
+
 export interface AggregateSave {
   readonly context: string;
   readonly aggregate: string;
-  /** Checked on every save of the row, whatever wrote it: 422
-   *  `field-invalid`. */
+  /** The writes the entry makes to the aggregate's rows. */
+  readonly writes: readonly RowWrite[];
+  /** Checked on every insert and update of the row, whatever wrote it: 422
+   *  `field-invalid`.  A delete checks none. */
   readonly invariants: readonly SaveRule[];
   /** The running operation's own `precondition`s, before its body: 422. */
   readonly preconditions: readonly SaveRule[];
@@ -99,6 +106,9 @@ export interface RuleGate {
   readonly expr: ExprIR;
   /** The predicate's source text, where the model spells one. */
   readonly source?: string;
+  /** On a `can_<op>` probe the operation's gates fold into its `{ allowed }`
+   *  answer instead of refusing. */
+  readonly folds?: true;
 }
 
 export interface EntryRules {
@@ -135,11 +145,12 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
     : undefined;
   const op = agg && entry.owner.operation ? operationNamed(agg, entry.owner.operation) : undefined;
   const writes = entry.kind === "gateProbe" ? [] : writtenAggregates(entry, contexts);
-  const saves = writes.map(({ ctx: c, agg: a }) =>
+  const saves = writes.map(({ ctx: c, agg: a, writes: w }) =>
     aggregateSave(
       c,
       a,
       (entry.kind === "create" ? canonicalCreate(a) : a === agg ? op : undefined) ?? undefined,
+      w,
     ),
   );
   const update =
@@ -147,7 +158,14 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
   const sources = gateSources(agg, entryBodies(entry, contexts));
   const gates: RuleGate[] = entry.ladder.flatMap((r) =>
     (r.step === "requires" || r.step === "row-requires") && r.gate
-      ? [{ step: r.step, expr: r.gate, ...sourceOf(sources, r.gate) }]
+      ? [
+          {
+            step: r.step,
+            expr: r.gate,
+            ...sourceOf(sources, r.gate),
+            ...(entry.kind === "gateProbe" ? { folds: true as const } : {}),
+          },
+        ]
       : [],
   );
   return {
@@ -172,31 +190,35 @@ function operationNamed(agg: AggregateIR, name: string): OperationIR | undefined
 function writtenAggregates(
   entry: Entry,
   contexts: readonly BoundedContextIR[],
-): { ctx: BoundedContextIR; agg: AggregateIR }[] {
-  const out: { ctx: BoundedContextIR; agg: AggregateIR }[] = [];
-  const seen = new Set<string>();
+): { ctx: BoundedContextIR; agg: AggregateIR; writes: RowWrite[] }[] {
+  const out = new Map<string, { ctx: BoundedContextIR; agg: AggregateIR; writes: RowWrite[] }>();
   const host = contexts.find((c) => c.name === entry.owner.context);
-  const add = (ctxName: string | undefined, aggName: string): void => {
+  const add = (ctxName: string | undefined, aggName: string, write: RowWrite): void => {
     const named = contexts.find((c) => c.name === ctxName);
     const ctx = named ? declaringContext(aggName, named, contexts) : undefined;
     const agg = ctx?.aggregates.find((a) => a.name === aggName);
-    if (!ctx || !agg || seen.has(`${ctx.name}.${agg.name}`)) return;
-    seen.add(`${ctx.name}.${agg.name}`);
-    out.push({ ctx, agg });
+    if (!ctx || !agg) return;
+    const key = `${ctx.name}.${agg.name}`;
+    const row = out.get(key) ?? { ctx, agg, writes: [] };
+    if (!row.writes.includes(write)) row.writes.push(write);
+    out.set(key, row);
   };
+  const routeWrite: RowWrite =
+    entry.kind === "create" ? "insert" : entry.kind === "destroy" ? "delete" : "update";
   for (const t of entry.rowScopes) {
-    if (t.kind === "aggregate" && t.access === "write") add(t.context, t.aggregate);
+    if (t.kind === "aggregate" && t.access === "write") add(t.context, t.aggregate, routeWrite);
   }
   for (const body of entryBodies(entry, contexts)) {
     for (const e of bodyEffects(body, undefined)) {
-      if (e.kind === "create" || e.kind === "persist" || e.kind === "delete") {
-        add(host?.name, e.aggName);
-      } else if (e.kind === "mutate" && e.target.kind === "aggregate") {
-        add(host?.name, e.target.aggName);
+      if (e.kind === "create") add(host?.name, e.aggName, "insert");
+      else if (e.kind === "delete") add(host?.name, e.aggName, "delete");
+      else if (e.kind === "persist") add(host?.name, e.aggName, "update");
+      else if (e.kind === "mutate" && e.target.kind === "aggregate") {
+        add(host?.name, e.target.aggName, "update");
       }
     }
   }
-  return out;
+  return [...out.values()];
 }
 
 /** The `requires` statements the entry's aggregate and bodies hold, by
@@ -262,23 +284,37 @@ function aggregateSave(
   ctx: BoundedContextIR,
   agg: AggregateIR,
   op: OperationIR | undefined,
+  writes: readonly RowWrite[],
 ): AggregateSave {
+  const stores = writes.includes("insert") || writes.includes("update");
   return {
     context: ctx.name,
     aggregate: agg.name,
-    invariants: agg.invariants.map((inv) => ({
+    writes,
+    invariants: (stores ? agg.invariants : []).map((inv) => ({
       ...(inv.message ? { key: inv.message.key } : {}),
       expr: inv.expr,
+      source: inv.source,
       ...(inv.guard ? { guard: inv.guard } : {}),
       wire: inv.scope !== "server-only",
     })),
     preconditions: (op?.statements ?? []).flatMap((s) =>
       s.kind === "precondition"
-        ? [{ ...(s.message ? { key: s.message.key } : {}), expr: s.expr, wire: true }]
+        ? [
+            {
+              ...(s.message ? { key: s.message.key } : {}),
+              expr: s.expr,
+              source: s.source,
+              wire: true,
+            },
+          ]
         : [],
     ),
-    saveGuards: [...savePreconditionsOf(agg, "update"), ...savePreconditionsOf(agg, "delete")],
-    references: scopedReferences(agg, ctx.aggregates),
+    saveGuards: [
+      ...(writes.includes("update") ? savePreconditionsOf(agg, "update") : []),
+      ...(writes.includes("delete") ? savePreconditionsOf(agg, "delete") : []),
+    ],
+    references: stores ? scopedReferences(agg, ctx.aggregates) : [],
   };
 }
 

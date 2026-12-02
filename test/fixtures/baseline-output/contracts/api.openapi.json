@@ -62,6 +62,35 @@
               }
             }
           }
+        },
+        "x-rules": {
+          "invariants": [
+            {
+              "aggregate": "Customer",
+              "rule": "username != email",
+              "code": "Customers.Customer.rule.usernameMustDifferFromEmail"
+            },
+            {
+              "aggregate": "Customer",
+              "rule": "username.matches(\"^[a-z][a-z0-9_]*$\")",
+              "code": "Customers.Customer.rule.usernameMustBeLowercaseStartingWithLetter"
+            },
+            {
+              "aggregate": "Customer",
+              "rule": "username check username.length >= 3 && username.length <= 32",
+              "code": "Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters"
+            },
+            {
+              "aggregate": "Customer",
+              "rule": "email check email.matches(\"^[^@]+@[^@]+\\\\.[^@]+$\") && email.length <= 120",
+              "code": "Customers.Customer.rule.emailMustBeValid"
+            },
+            {
+              "aggregate": "Customer",
+              "rule": "age check age >= 18 && age <= 150",
+              "code": "Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge"
+            }
+          ]
         }
       },
       "get": {
@@ -191,6 +220,11 @@
               }
             }
           }
+        },
+        "x-rules": {
+          "concurrency": {
+            "etag": true
+          }
         }
       },
       "delete": {
@@ -243,6 +277,11 @@
                 }
               }
             }
+          }
+        },
+        "x-rules": {
+          "concurrency": {
+            "ifMatch": "optional"
           }
         }
       }
@@ -329,6 +368,39 @@
               }
             }
           }
+        },
+        "x-rules": {
+          "invariants": [
+            {
+              "aggregate": "Customer",
+              "rule": "username != email",
+              "code": "Customers.Customer.rule.usernameMustDifferFromEmail"
+            },
+            {
+              "aggregate": "Customer",
+              "rule": "username.matches(\"^[a-z][a-z0-9_]*$\")",
+              "code": "Customers.Customer.rule.usernameMustBeLowercaseStartingWithLetter"
+            },
+            {
+              "aggregate": "Customer",
+              "rule": "username check username.length >= 3 && username.length <= 32",
+              "code": "Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters"
+            },
+            {
+              "aggregate": "Customer",
+              "rule": "email check email.matches(\"^[^@]+@[^@]+\\\\.[^@]+$\") && email.length <= 120",
+              "code": "Customers.Customer.rule.emailMustBeValid"
+            },
+            {
+              "aggregate": "Customer",
+              "rule": "age check age >= 18 && age <= 150",
+              "code": "Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge"
+            }
+          ],
+          "update": "merge-patch",
+          "concurrency": {
+            "ifMatch": "optional"
+          }
         }
       }
     },
@@ -389,6 +461,28 @@
               }
             }
           }
+        },
+        "x-rules": {
+          "invariants": [
+            {
+              "aggregate": "Order",
+              "rule": "lines.count > 0",
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+            },
+            {
+              "aggregate": "Order",
+              "rule": "customerId check customerId.trim().length > 0",
+              "code": "Orders.Order.rule.customerIdIsRequired"
+            }
+          ],
+          "references": [
+            {
+              "aggregate": "Order",
+              "field": "OrderLine.productId",
+              "target": "Product",
+              "scope": "global"
+            }
+          ]
         }
       },
       "get": {
@@ -518,6 +612,11 @@
               }
             }
           }
+        },
+        "x-rules": {
+          "concurrency": {
+            "etag": true
+          }
         }
       },
       "delete": {
@@ -570,6 +669,11 @@
                 }
               }
             }
+          }
+        },
+        "x-rules": {
+          "concurrency": {
+            "ifMatch": "optional"
           }
         }
       }
@@ -656,6 +760,41 @@
               }
             }
           }
+        },
+        "x-rules": {
+          "invariants": [
+            {
+              "aggregate": "Order",
+              "rule": "lines.count > 0",
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+            },
+            {
+              "aggregate": "Order",
+              "rule": "customerId check customerId.trim().length > 0",
+              "code": "Orders.Order.rule.customerIdIsRequired"
+            }
+          ],
+          "preconditions": [
+            {
+              "rule": "isMutable()",
+              "code": "Orders.Order.rule.linesCanOnlyBeAddedToDraftOrders"
+            },
+            {
+              "rule": "qty > 0",
+              "code": "Orders.Order.rule.quantityMustBePositive"
+            }
+          ],
+          "references": [
+            {
+              "aggregate": "Order",
+              "field": "OrderLine.productId",
+              "target": "Product",
+              "scope": "global"
+            }
+          ],
+          "concurrency": {
+            "ifMatch": "optional"
+          }
         }
       }
     },
@@ -710,6 +849,41 @@
                 }
               }
             }
+          }
+        },
+        "x-rules": {
+          "invariants": [
+            {
+              "aggregate": "Order",
+              "rule": "lines.count > 0",
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+            },
+            {
+              "aggregate": "Order",
+              "rule": "customerId check customerId.trim().length > 0",
+              "code": "Orders.Order.rule.customerIdIsRequired"
+            }
+          ],
+          "preconditions": [
+            {
+              "rule": "isMutable()",
+              "code": "Orders.Order.rule.onlyDraftOrdersCanBeConfirmed"
+            },
+            {
+              "rule": "lines.count > 0",
+              "code": "Orders.Order.rule.orderMustHaveAtLeastOneLine"
+            }
+          ],
+          "references": [
+            {
+              "aggregate": "Order",
+              "field": "OrderLine.productId",
+              "target": "Product",
+              "scope": "global"
+            }
+          ],
+          "concurrency": {
+            "ifMatch": "optional"
           }
         }
       }
@@ -795,6 +969,32 @@
                 }
               }
             }
+          }
+        },
+        "x-rules": {
+          "invariants": [
+            {
+              "aggregate": "Order",
+              "rule": "lines.count > 0",
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+            },
+            {
+              "aggregate": "Order",
+              "rule": "customerId check customerId.trim().length > 0",
+              "code": "Orders.Order.rule.customerIdIsRequired"
+            }
+          ],
+          "references": [
+            {
+              "aggregate": "Order",
+              "field": "OrderLine.productId",
+              "target": "Product",
+              "scope": "global"
+            }
+          ],
+          "update": "merge-patch",
+          "concurrency": {
+            "ifMatch": "optional"
           }
         }
       }
@@ -899,6 +1099,20 @@
               }
             }
           }
+        },
+        "x-rules": {
+          "invariants": [
+            {
+              "aggregate": "Product",
+              "rule": "sku.trim().length > 0",
+              "code": "Products.Product.rule.skuIsRequired"
+            },
+            {
+              "aggregate": "Product",
+              "rule": "sku check sku.matches(\"^[A-Z0-9][A-Z0-9-]*$\") && sku.length <= 40",
+              "code": "Products.Product.rule.skuMustBeUpToFortyUppercaseLettersDigitsOrDashes"
+            }
+          ]
         }
       },
       "get": {
@@ -1026,6 +1240,11 @@
               }
             }
           }
+        },
+        "x-rules": {
+          "concurrency": {
+            "etag": true
+          }
         }
       },
       "delete": {
@@ -1078,6 +1297,11 @@
                 }
               }
             }
+          }
+        },
+        "x-rules": {
+          "concurrency": {
+            "ifMatch": "optional"
           }
         }
       }
@@ -1164,6 +1388,24 @@
               }
             }
           }
+        },
+        "x-rules": {
+          "invariants": [
+            {
+              "aggregate": "Product",
+              "rule": "sku.trim().length > 0",
+              "code": "Products.Product.rule.skuIsRequired"
+            },
+            {
+              "aggregate": "Product",
+              "rule": "sku check sku.matches(\"^[A-Z0-9][A-Z0-9-]*$\") && sku.length <= 40",
+              "code": "Products.Product.rule.skuMustBeUpToFortyUppercaseLettersDigitsOrDashes"
+            }
+          ],
+          "update": "merge-patch",
+          "concurrency": {
+            "ifMatch": "optional"
+          }
         }
       }
     },
@@ -1217,6 +1459,28 @@
               }
             }
           }
+        },
+        "x-rules": {
+          "invariants": [
+            {
+              "aggregate": "Order",
+              "rule": "lines.count > 0",
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+            },
+            {
+              "aggregate": "Order",
+              "rule": "customerId check customerId.trim().length > 0",
+              "code": "Orders.Order.rule.customerIdIsRequired"
+            }
+          ],
+          "references": [
+            {
+              "aggregate": "Order",
+              "field": "OrderLine.productId",
+              "target": "Product",
+              "scope": "global"
+            }
+          ]
         }
       }
     }
