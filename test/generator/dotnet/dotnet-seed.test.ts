@@ -210,7 +210,7 @@ describe("dotnet seeding — raw explicit-id path", () => {
     const files = await build(RAW_DAPPER);
     const seed = find(files, /Seed\.cs$/);
     const migrations = [...files.entries()]
-      .filter(([p]) => /\/Migrations\/\d+_.*\.cs$/.test(p))
+      .filter(([p]) => /\/Migrations\/(?:[^/]+\/)*\d+_[^/]*\.cs$/.test(p))
       .map(([, c]) => c)
       .join("\n");
     // Resolved the way the connection resolves them: `public` + every schema
