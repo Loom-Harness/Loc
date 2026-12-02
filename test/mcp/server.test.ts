@@ -52,6 +52,7 @@ describe("ddd-mcp server", () => {
     expect(names).toEqual([
       "loom_apply_patch",
       "loom_briefs",
+      "loom_conformance_probes",
       "loom_diff",
       "loom_find_symbol",
       "loom_generate",
