@@ -12,6 +12,7 @@
 import { AstUtils } from "langium";
 import {
   type Expression,
+  isExistsExpr,
   isLambda,
   isNameRef,
   isRequiresStmt,
@@ -57,4 +58,15 @@ export function gateReadParams(op: Operation): Set<string> {
  *  read by the scaffold, which expands before the IR exists. */
 export function hasPermissionQuery(op: Operation): boolean {
   return !op.private && op.when !== undefined && gateReadParams(op).size === 0;
+}
+
+/** True when one of `op`'s gates (its `requires` gates and its `when`) holds an
+ *  `exists` quantifier: the operation's own HTTP handler reads the quantified
+ *  repository to evaluate it, so no other body may call the operation.  The AST
+ *  twin of the IR's in-app `exists` read, for the scaffold, which expands before
+ *  the IR exists. */
+export function gatesReadRepository(op: Operation): boolean {
+  return [...requiresGateExprs(op), ...(op.when ? [op.when] : [])].some((e) =>
+    AstUtils.streamAst(e).some(isExistsExpr),
+  );
 }

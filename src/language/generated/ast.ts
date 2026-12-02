@@ -2855,7 +2855,8 @@ export interface PolicyReadRule extends langium.AstNode {
     readonly $container: PolicyDecl;
     readonly $type: 'PolicyReadRule';
     binding?: string;
-    effect: 'allow' | 'deny' | PolicyGateVerb;
+    crossTenant: boolean;
+    effect: 'allow' | 'deny' | PolicyGateVerb | PolicyVerb;
     gate?: Expression;
     level?: ReadLevel;
     row?: Expression;
@@ -2867,6 +2868,7 @@ export interface PolicyReadRule extends langium.AstNode {
 export const PolicyReadRule = {
     $type: 'PolicyReadRule',
     binding: 'binding',
+    crossTenant: 'crossTenant',
     effect: 'effect',
     gate: 'gate',
     level: 'level',
@@ -7061,6 +7063,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             properties: {
                 binding: {
                     name: PolicyReadRule.binding,
+                    optional: true
+                },
+                crossTenant: {
+                    name: PolicyReadRule.crossTenant,
+                    defaultValue: false,
                     optional: true
                 },
                 effect: {

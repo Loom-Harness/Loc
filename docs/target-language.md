@@ -301,7 +301,7 @@ There is no lock construct and no automatic retry inside a request. An aggregate
 | `loom.effect-in-transaction` | A hint when an outside call precedes the commit. | today |
 | Idempotency of requests | See request dedupe in section 3: the outcome and a body hash are stored, not the body. | coming |
 | Idempotency of effects | Every port `effect` receives a generated key `(run, step, position)`, sent as `Idempotency-Key` on api resources. | coming |
-| Idempotency of listeners | An inbox mark per listener and message. | coming |
+| Idempotency of listeners | An inbox mark per listener and message. | today |
 | Semantic lock | A `Pending` status plus a `precondition`: the documented countermeasure in place of isolation between saga steps. | coming |
 
 ### The stock answers to contention

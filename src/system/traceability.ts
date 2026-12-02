@@ -13,7 +13,7 @@ import { ARTIFACT_PATHS } from "./artifact-paths.js";
 // Traceability documentation — derived views over the
 // requirement / solution / testCase artifacts and the precomputed
 // `TraceabilityIR` index (`src/ir/enrich/enrichments.ts`).  Same status as
-// the Mermaid diagrams and wire-spec: pure derivations, not contracts.
+// the Mermaid diagrams: pure derivations, not contracts.
 //
 // Emitted under `<outdir>/docs/` once per build (the artifacts are
 // model-global — requirements may reference code across systems):

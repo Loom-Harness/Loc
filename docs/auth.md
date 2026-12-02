@@ -111,6 +111,18 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
     key".
   <!-- gate: `test/fixtures/corpus/read-gates.ddd` -->
 
+  A projection reading an aggregate of a **sibling** context (same subdomain)
+  applies the producer's read contract on top of its own gate: the producer's
+  read gate (`policy { read X requires … }`, or the deny literal under
+  `denyByDefault`), its row scope (tenant floor, row rules, capability
+  filters) and its masks.  A caller the producer's gate refuses reads none of
+  its rows: every field read through a `join` of it is `null`, and a `from`
+  source of it has no rows.  A row outside the producer's scope joins as
+  absent.  The decision is `producerReadContract`
+  (`src/ir/plan/gathered-read.ts`); the reference backend renders it, and a
+  frozen backend refuses it (`loom.target-frozen-unsupported`).
+  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd` -->
+
   The projections `scaffoldDashboard` emits carry the source aggregate's
   `policy { read X requires … }` gate on their header, so a dashboard total is
   guarded exactly like the rows it summarises.  Without that rule, under
@@ -894,20 +906,53 @@ Composition falls out of the ordinary boolean operators
 
 ### Row rules, `when` and `own`
 
-Beside `local` and `deny`, the `policy {}` block takes row rules
-(`allow [read|write] on X as x where …`), per-caller level rules
-(`allow <level> on X when …`) and the `own` level. They compose onto the tenant
-default — `(default ∨ row rules) ∧ ¬deny` — and a named policy function called
-inside a `where` (on the row, or on an `X id` it dereferences with `exists`) is
-inlined into the query predicate:
+Beside `local` and `deny`, the `policy {}` block takes three kinds of rule, and
+per aggregate and per access they compose by one law (D-SHARING):
+
+```text
+read  = Base ∧ ((Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ CrossTenantRules)) ∧ ¬Deny
+write = the same, over the write rules
+```
+
+- **Level rules** set the caller's **Reach**:
+  `allow [write] <level> on X [as x] [when <caller>] [where <row>]`. A caller
+  reaches the union of the levels whose `when` admits it. `own` narrows `local`
+  to the rows the caller created; `where` narrows a level to the rows its
+  predicate admits. With no level rule the reach is `local`. Once level rules
+  exist, a caller that no `when` admits reaches nothing.
+- **Shares** — `allow [write] on X as x where …` — show a row whatever the
+  caller's reach. Each share goes through a **share record**: an
+  `exists S as s where …` that is tied to the shared row's own org
+  (`s.tenantId == x.tenantId`), names the caller (a column of `s` compared with
+  `currentUser` or `organizationContext`), and whose `S` only its own org may
+  write (`tenantOwned`, no rule widening who writes it). A rule on `S` itself,
+  addressed to the caller, lets a grantee read its grants. Anything else is
+  `loom.policy-cross-tenant-unanchored`. When a share grants **write**, every
+  `create` of its record must require write access to the shared row
+  (`requires exists X for write as x where x.id == …`), or it is
+  `loom.share-create-ungated`. Otherwise a read grantee could write itself a
+  write share.
+- **Cross-tenant rules** — `allow crossTenant [read|write] on X as x where …` —
+  reach rows outside the floor, still through the caller's reach. Every
+  alternative ties the row to the caller's tenancy data: a column compared with
+  the tenancy claim or `organizationContext.org`, a column tested with
+  `organizationContext.ancestors.contains(…)`, or a share record. A role or a
+  user id alone never decides cross-tenant reach
+  (`loom.policy-cross-tenant-unanchored`).
+
+A named policy function called inside a `where` (on the row, or on an `X id` it
+dereferences with `exists`) is inlined into the query predicate:
 
 ```ddd
-policy SharedWithMe(c: Category id): bool =
-  exists CategoryShare as s where s.category == c && s.grantee == currentUser.tenantId
+policy SharedWithMe(p: Product): bool =
+  exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId
+    && s.grantee == currentUser.tenantId
 
 policy {
-  allow on Product as p where SharedWithMe(p.category)
+  allow on Product as p where SharedWithMe(p)
+  allow local on Note when currentUser.role == "manager"
   allow own on Note when currentUser.role == "clerk"
+  allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
 }
 ```
 
@@ -915,8 +960,13 @@ policy {
 -- Product read: the predicate the read query carries
 WHERE p.tenant_id = $tenant
    OR EXISTS (SELECT 1 FROM category_shares s
-              WHERE s.category_id = p.category_id AND s.grantee = $tenant
+              WHERE s.category_id = p.category_id AND s.tenant_id = p.tenant_id
+                AND s.grantee = $tenant
                 AND <CategoryShare's own read scope>)
+-- Note read: one arm per level; a caller in none of the roles reads nothing
+WHERE ($role = 'manager' AND n.tenant_id = $tenant)
+   OR ($role = 'clerk' AND n.tenant_id = $tenant AND n.created_by = $user)
+   OR ($role = 'reviewer' AND n.tenant_id = $tenant AND n.body <> 'draft')
 ```
 
 The composition rules, the generated output and the diagnostics are in
@@ -1240,6 +1290,8 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
 | an event whose payload reads a masked value, carried on a `channel` | refused — `loom.field-mask-event-channel` (a subscriber receives the message with no principal in scope); a folded projection of it is refused by `loom.field-mask-projection-source` |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
+| a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A mask on a joined aggregate's contained part is refused — `loom.field-mask-projection-source` |
+| a query-time projection's `from` source | refused — `loom.field-mask-projection-source` |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
@@ -1321,7 +1373,7 @@ on another field has the same shape:
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
-| `loom.field-mask-projection-source` | a masked aggregate is a query-time `projection` source — projection responses aren't read-masked yet, so it would leak |
+| `loom.field-mask-projection-source` | a masked aggregate is a query-time `projection`'s `from` source, or a joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
 | `loom.field-mask-event-channel` | an event a `channel` carries reads a masked value in its payload |
 | `loom.field-mask-unique-oracle` | a `unique` key includes a masked field and the create does not require the mask predicate |
 | *(AST)* `'mask unless' … must be of type 'bool'` | the predicate is not a bool |

@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sampleWireBody, type WireSpecDocument } from "../_helpers/wire-sample.js";
+import { sampleWireBody, type WireOpenApiDocument } from "../_helpers/wire-sample.js";
 import { hasDocker as dockerAvailable } from "./support/docker-probe.js";
 import { type HexMirror, startHexMirror } from "./support/hex-mirror.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
@@ -122,7 +122,7 @@ function jobBodyFor(project: string): string {
   if (docs.length !== 1) throw new Error(`expected one contracts/*.openapi.json, got ${docs}`);
   const spec = JSON.parse(
     fs.readFileSync(path.join(contracts, docs[0] as string), "utf-8"),
-  ) as WireSpecDocument;
+  ) as WireOpenApiDocument;
   return JSON.stringify(sampleWireBody(spec, "Job"));
 }
 

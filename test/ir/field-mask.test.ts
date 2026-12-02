@@ -95,24 +95,24 @@ describe("field mask — IR gates", () => {
     expect(codes).toContain("loom.field-mask-projection-source");
   });
 
-  // A `join` reaches the masked aggregate just as directly as `from` does.
-  // Before this was checked, `select leaked = c.ssn` off a join alias VALIDATED
-  // CLEAN and emitted the raw column on all five backends, while the identical
-  // read through `from` was a hard error — so the bound was bypassable by
-  // adding a join.  Verified on node before the fix: the emitted projection
-  // route read `customerById.get(...)!.ssn` in the clear, while the same
-  // aggregate's own `GET /{id}` went through `repo.toWireMasked(...)`.
-  it("rejects a masked aggregate reached through a `join`, not just through `from`", async () => {
-    const src = `system S {
-  user { id: string  role: string }
-  subdomain M {
-    context C {
-      aggregate Customer with crudish {
+  // A JOINED aggregate's root masks are the producer's read contract: the
+  // reference backend nulls each masked field for a caller the mask refuses
+  // (the corpus fixture `sibling-read-policy` asserts the values), a frozen
+  // backend refuses the join, and a mask on a contained part — which no join
+  // redacts — is refused everywhere, like a masked `from` source.
+  const joinSystem = (opts: { plat?: string; partMask?: boolean; sibling?: boolean } = {}) => {
+    const customer = `aggregate Customer with crudish {
         name: string
-        ssn: string mask unless currentUser.role == "admin"
-      }
-      aggregate Order with crudish {
-        customerId: Customer id
+        ssn: string mask unless currentUser.role == "admin"${
+          opts.partMask
+            ? `
+        contains notes: Note[]
+        entity Note { body: string mask unless currentUser.role == "admin" }`
+            : ""
+        }
+      }`;
+    const order = `aggregate Order with crudish {
+        customerId: ${opts.sibling ? "Crm.Customer" : "Customer"} id
         total: int
       }
       projection OrderLeak keyed by orderId {
@@ -120,22 +120,74 @@ describe("field mask — IR gates", () => {
         who: string
         leaked: string
         from Order as o
-        join Customer as c on o.customerId
+        join ${opts.sibling ? "Crm.Customer" : "Customer"} as c on o.customerId
         select orderId = o.id, who = c.name, leaked = c.ssn
-      }
-    }
+      }`;
+    const contexts = opts.sibling
+      ? `context Crm { ${customer} }
+    context C { ${order} }`
+      : `context C {
+      ${customer}
+      ${order}
+    }`;
+    const hosted = opts.sibling ? "[Crm, C]" : "[C]";
+    const resources = opts.sibling
+      ? `resource crm { for: Crm, kind: state, use: db }
+  resource st { for: C, kind: state, use: db }`
+      : "resource st { for: C, kind: state, use: db }";
+    return `system S {
+  user { id: string  role: string }
+  subdomain M {
+    ${contexts}
   }
   storage db { type: postgres }
-  resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  ${resources}
+  deployable api { platform: ${opts.plat ?? "node"}  contexts: ${hosted}  dataSources: [${opts.sibling ? "crm, st" : "st"}]  port: 8080  auth: required }
 }`;
+  };
+
+  async function joinDiags(opts: Parameters<typeof joinSystem>[0]) {
+    const { model } = await parseString(joinSystem(opts), { validate: false });
+    return validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+      (d) => d.severity === "error",
+    );
+  }
+
+  it.each([
+    false,
+    true,
+  ])("renders a join's root masks on the reference backend (sibling: %s)", async (sibling) => {
+    expect((await joinDiags({ sibling })).map((d) => d.code)).toEqual([]);
+  });
+
+  it.each([
+    "dotnet",
+    "python",
+    "java",
+    "elixir",
+  ])("refuses a masked join on frozen backend %s", async (plat) => {
+    const diags = await joinDiags({ plat, sibling: true });
+    expect(diags.map((d) => d.code)).toEqual(["loom.target-frozen-unsupported"]);
+    expect(diags[0]!.message).toContain("projection 'C.OrderLeak' (reading 'Crm.Customer')");
+  });
+
+  it("refuses a join whose contained part carries a mask", async () => {
+    const diags = await joinDiags({ partMask: true });
+    expect(diags.map((d) => d.code)).toEqual(["loom.field-mask-projection-source"]);
+    // The message must name the JOINED aggregate, not the `from` source.
+    expect(diags[0]!.message).toContain("joins aggregate 'Customer'");
+  });
+
+  it("refuses a masked aggregate of a sibling context as a projection's `from` source", async () => {
+    const src = joinSystem({ sibling: true }).replace(
+      `from Order as o
+        join Crm.Customer as c on o.customerId
+        select orderId = o.id, who = c.name, leaked = c.ssn`,
+      "from Crm.Customer as c\n        select orderId = c.id, who = c.name, leaked = c.ssn",
+    );
     const { model } = await parseString(src, { validate: false });
-    const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));
-    expect(diags.map((d) => d.code ?? "")).toContain("loom.field-mask-projection-source");
-    // The message must name the JOINED aggregate, not the `from` source —
-    // pointing at `Order` would send the author to the wrong declaration.
-    const d = diags.find((x) => x.code === "loom.field-mask-projection-source")!;
-    expect(d.message).toContain("joins aggregate 'Customer'");
+    const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
+    expect(codes).toContain("loom.field-mask-projection-source");
   });
 
   // M-T3.15 B0 — the FOLD bypass.  The query-time bound above refuses a

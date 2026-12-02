@@ -1735,14 +1735,14 @@ how the elixir migration emitter *renders* that column type, so:
   the diff that would have to produce it — the same limit the RS-37 note above
   records for values.
 
-## Relationship to the derived artifacts and `wire-spec.json`
+## Relationship to the derived artifacts and the OpenAPI document
 
 Two change records sit side by side and are easy to conflate:
 
 - **`migrations/`** (beside the `.ddd`, committed) *is* the migration history —
   every recorded generation's steps and the schema it leaves; the next
   `migrate add` diffs against its head.
-- **`contracts/wire-spec.json`** is the JSON-Schema-shaped rendering of the declared
+- **`contracts/<deployable>.openapi.json`** is the OpenAPI rendering of the declared
   contract records — every exposed aggregate's response record and every request
   record — the network contract, not the database schema. Both are
   diffable change detectors, but they describe different surfaces (the JSON over the

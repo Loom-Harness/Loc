@@ -12,6 +12,11 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["tenancy", "tenant", "org", "cross", "shareable", "share"] as const;
 
 export const messages = {
+  "loom.share-create-ungated": (p: { source: unknown; aggregate: unknown; record: unknown }) =>
+    `\`${p.source}\` grants write on '${p.aggregate}' through '${p.record}', so creating a ` +
+    `'${p.record}' row grants write.  Every \`create\` of '${p.record}' must require that the ` +
+    `creator may write the shared row: \`requires exists ${p.aggregate} for write as x where ` +
+    `x.id == <param>\`.`,
   // ----------------------------------------------------------------------
   // Reference admission — src/ir/validate/checks/ref-scope-checks.ts
   // ----------------------------------------------------------------------

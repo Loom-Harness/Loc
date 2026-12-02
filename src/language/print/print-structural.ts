@@ -764,13 +764,19 @@ function printPolicyDecl(node: import("../generated/ast.js").PolicyDecl): string
   const name = node.name ? ` ${node.name}` : "";
   return block(`policy${name}`, () =>
     (node.rules ?? []).map((r) => {
-      if (r.effect === "read")
-        return `read ${r.target} requires ${r.gate ? printExpr(r.gate) : ""}`;
+      if (r.gate) return `${r.effect} ${r.target} requires ${printExpr(r.gate)}`;
       const verb = r.verb ? `${r.verb} ` : "";
       if (r.effect === "deny") return `deny ${verb}on ${r.target}`;
-      if (r.row) return `allow ${verb}on ${r.target} as ${r.binding} where ${printExpr(r.row)}`;
       const when = r.when ? ` when ${printExpr(r.when)}` : "";
-      return `allow ${verb}${r.level} on ${r.target}${when}`;
+      if (r.level) {
+        const row = r.row ? ` where ${printExpr(r.row)}` : "";
+        const as = r.binding ? ` as ${r.binding}` : "";
+        return `allow ${verb}${r.level} on ${r.target}${as}${when}${row}`;
+      }
+      const across = r.crossTenant ? "crossTenant " : "";
+      if (r.row)
+        return `allow ${across}${verb}on ${r.target} as ${r.binding} where ${printExpr(r.row)}`;
+      return `allow ${verb}on ${r.target}${when}`;
     }),
   );
 }

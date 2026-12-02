@@ -4,7 +4,7 @@ import { buildHostedModel, enrichedAggregates, responseRows } from "../_helpers/
 // ---------------------------------------------------------------------------
 // A derived field's declared type carries its nullability
 // (`derived x: T? = …`).  It must flow into `wireShape.optional` so the
-// `contracts/wire-spec.json` contract artifact does not list a nullable derived
+// reference OpenAPI document does not list a nullable derived
 // in its `required` array (which every backend serves as nullish).
 // ---------------------------------------------------------------------------
 
@@ -30,7 +30,7 @@ describe("wireShape — derived-field nullability", () => {
     expect(byName.greeting.optional).toBe(false);
 
     // An optional-typed derived must be optional on the wire — otherwise the
-    // wire-spec contract lists it as `required` while backends serve it null.
+    // OpenAPI document lists it as `required` while backends serve it null.
     expect(byName.label.source).toBe("derived");
     expect(byName.label.optional).toBe(true);
   });

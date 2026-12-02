@@ -8,7 +8,6 @@ import type {
 import { allAggregates, allContexts } from "../../src/ir/types/loom-ir.js";
 import { valueObjectWire } from "../../src/ir/util/response-wire.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { buildWireSpec } from "../../src/system/wire-spec.js";
 import { loadExampleModel, reEnrich, responseRows, toLoomModel } from "../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -104,50 +103,4 @@ describe("IR invariants — every example", () => {
       });
     });
   }
-});
-
-describe("Wire-spec artifact invariants", () => {
-  it("includes every aggregate / part / value object across the system", async () => {
-    const loom = await buildEnriched("examples/acme.ddd");
-    for (const sys of loom.systems) {
-      const spec = buildWireSpec(sys);
-      const aggsInSys = allContexts(loom).flatMap((c) => c.aggregates);
-      const partsInSys = aggsInSys.flatMap((a) => a.parts);
-      const vosInSys = allContexts(loom).flatMap((c) => c.valueObjects);
-      for (const a of aggsInSys) {
-        expect(spec.aggregates[a.name], `agg ${a.name} in spec`).toBeDefined();
-      }
-      for (const p of partsInSys) {
-        expect(spec.parts[p.name], `part ${p.name} in spec`).toBeDefined();
-      }
-      for (const v of vosInSys) {
-        expect(spec.valueObjects[v.name], `vo ${v.name} in spec`).toBeDefined();
-      }
-    }
-  });
-
-  it("required[] excludes optional fields", async () => {
-    const loom = await buildEnriched("examples/banking.ddd");
-    for (const sys of loom.systems) {
-      const spec = buildWireSpec(sys);
-      // banking has optional fields; ensure no `required` entry refers
-      // to a non-existent property.
-      for (const schema of Object.values(spec.aggregates)) {
-        for (const reqName of schema.required) {
-          expect(
-            schema.properties[reqName],
-            `required ${reqName} must be a declared property`,
-          ).toBeDefined();
-        }
-      }
-    }
-  });
-
-  it("is byte-stable across repeated builds", async () => {
-    const loom = await buildEnriched("examples/acme.ddd");
-    const sys = loom.systems[0]!;
-    const a = JSON.stringify(buildWireSpec(sys));
-    const b = JSON.stringify(buildWireSpec(sys));
-    expect(a).toBe(b);
-  });
 });

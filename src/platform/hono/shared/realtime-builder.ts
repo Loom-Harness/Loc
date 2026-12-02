@@ -28,6 +28,7 @@
 //     room from the verified principal at connect (never a client-supplied
 //     value); an unauthenticated connection joins no room.
 
+import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import type { EnrichedBoundedContextIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
@@ -79,8 +80,19 @@ export function publishRealtime(event: Events.DomainEvent): void {
 export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {
   return {
     async dispatch(event: Events.DomainEvent): Promise<void> {
-      publishRealtime(event);
+      // A relayed delivery row streams its frame once per message, after its
+      // listener succeeded: only the row the relay marks as the frame row.
+      const { ${D.destinationKey}: destination, ${D.frameKey}: frame, ...plain } = event as Events.DomainEvent & {
+        ${D.destinationKey}?: string;
+        ${D.frameKey}?: boolean;
+      };
+      if (destination === undefined) {
+        publishRealtime(event);
+        await inner.dispatch(event);
+        return;
+      }
       await inner.dispatch(event);
+      if (frame === true) publishRealtime(plain as Events.DomainEvent);
     },
   };
 }
@@ -226,8 +238,19 @@ export function publishRealtime(event: Events.DomainEvent): void {
 export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {
   return {
     async dispatch(event: Events.DomainEvent): Promise<void> {
-      publishRealtime(event);
+      // A relayed delivery row streams its frame once per message, after its
+      // listener succeeded: only the row the relay marks as the frame row.
+      const { ${D.destinationKey}: destination, ${D.frameKey}: frame, ...plain } = event as Events.DomainEvent & {
+        ${D.destinationKey}?: string;
+        ${D.frameKey}?: boolean;
+      };
+      if (destination === undefined) {
+        publishRealtime(event);
+        await inner.dispatch(event);
+        return;
+      }
       await inner.dispatch(event);
+      if (frame === true) publishRealtime(plain as Events.DomainEvent);
     },
   };
 }

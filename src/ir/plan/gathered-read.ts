@@ -200,6 +200,39 @@ function formOf(reader: string, producer: string, scope: GatherScope<Ctx>): Read
   return sharesStorage(d.dep, d.sys, reader, producer) === true ? "sql" : "readPort";
 }
 
+/** What a reader renders on one source it reads: the producer's read
+ *  contract.
+ *
+ *  - `gate`: the producer's by-id read gate, on a source of ANOTHER context.
+ *    A refused caller reads none of the source's rows: a joined source's
+ *    fields come back empty (`null`) on every row, and a `from` source has no
+ *    rows.  A source of the reader's own context is read under the
+ *    projection's own `requires`, so it carries no gate here.
+ *  - `masks`: the producer's `mask unless` fields, wherever the source lives.
+ *    For a caller the predicate refuses, every use of the field in the read
+ *    sees `null` (the mask applies at the source).
+ *
+ *  The row scope is the producer's own repository read (`GatheredSource.scope`),
+ *  which a reader reaches by reading through it. */
+export interface ProducerReadContract {
+  gate?: ExprIR;
+  masks: WireField[];
+}
+
+export function producerReadContract(s: GatheredSource): ProducerReadContract {
+  return {
+    ...(s.gate && s.relation !== "own" ? { gate: s.gate } : {}),
+    masks: s.masks,
+  };
+}
+
+/** True when a reader of `s` must render something beyond its plain read:
+ *  a producer gate or a mask. */
+export function appliesProducerPolicy(s: GatheredSource): boolean {
+  const c = producerReadContract(s);
+  return c.gate !== undefined || c.masks.length > 0;
+}
+
 /** The subdomain lookup over `sys`, for `GatherScope.subdomainOf`. */
 export function subdomainLookup(
   sys: Pick<SystemIR, "subdomains">,

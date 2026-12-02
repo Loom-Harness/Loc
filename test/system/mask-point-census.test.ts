@@ -10,8 +10,10 @@
 //             `carriesFieldMask` or a local wrapper over it, and never
 //             re-filters a response wire on `maskUnless` itself.
 //   rendered  every mask-point kind has, in `RENDERERS`, the emitter files that
-//             redact it on the five backends, or a dated deferral naming the
-//             issue that owns the gap.  A deferral expires.
+//             redact it on the five backends, or on the live backends with
+//             the post-freeze construct every frozen one refuses it under
+//             (`src/util/post-freeze-constructs.ts`), or a dated deferral
+//             naming the issue that owns the gap.  A deferral expires.
 //
 // The comparison is on comment-stripped text, so prose never counts.
 
@@ -19,6 +21,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { MaskPointKind } from "../../src/ir/plan/mask-points.js";
+import { backendPlatformNames, factsFor } from "../../src/platform/metadata.js";
+import {
+  POST_FREEZE_CONSTRUCTS,
+  type PostFreezeConstruct,
+} from "../../src/util/post-freeze-constructs.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
 
@@ -29,6 +36,10 @@ const MAX_DEFERRAL_DAYS = 180;
 
 type Waiver = { deferred: string; reviewUntil: string; blockedBy: string };
 
+/** Rendered on the live backends only; every frozen one refuses the path
+ *  with `loom.target-frozen-unsupported` under `refusedOnFrozen`. */
+type LiveRenderers = { live: readonly string[]; refusedOnFrozen: PostFreezeConstruct };
+
 /** A mask decision taken outside the plan. */
 const LOCAL_DECISION =
   /\bcarriesFieldMask\b|\baggHasFieldMask\b|\.filter\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\1\.maskUnless\b/g;
@@ -37,7 +48,9 @@ const LOCAL_DECISION =
  *  owns its gap.  A deferral marks a path that leaves the service with no
  *  runtime mask: phase ⑦ refuses the masked cases
  *  (`loom.field-mask-projection-source`, `loom.field-mask-event-channel`). */
-const RENDERERS: Readonly<Record<MaskPointKind, { readers: readonly string[] } | Waiver>> = {
+const RENDERERS: Readonly<
+  Record<MaskPointKind, { readers: readonly string[] } | LiveRenderers | Waiver>
+> = {
   response: {
     readers: [
       "src/generator/typescript/repository-wire-builder.ts",
@@ -63,9 +76,8 @@ const RENDERERS: Readonly<Record<MaskPointKind, { readers: readonly string[] } |
     blockedBy: "#6568",
   },
   projectionJoin: {
-    deferred: "a joined source's masks come from `gatheredRead`; phase ⑦ refuses a masked join",
-    reviewUntil: "2027-03-31",
-    blockedBy: "#6550",
+    live: ["src/platform/hono/shared/projection-query-routes-builder.ts"],
+    refusedOnFrozen: "read:producerPolicy@projection",
   },
   projectionRows: {
     deferred: "a folded projection's rows go out with no mask; phase ⑦ refuses a laundering fold",
@@ -87,6 +99,9 @@ const RENDERERS: Readonly<Record<MaskPointKind, { readers: readonly string[] } |
 /** What a `response` / `history` renderer must read: the redaction plan of
  *  the record it serializes. */
 const REDACTS = /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b/;
+
+/** The backends that take new rendering. */
+const LIVE_BACKENDS = backendPlatformNames().filter((p) => factsFor(p)?.frozen === false);
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -146,8 +161,17 @@ describe("mask-point census: the plan decides where masks apply", () => {
         if (p) problems.push(`${kind}: ${p}`);
         continue;
       }
-      if (r.readers.length !== 5) problems.push(`${kind}: ${r.readers.length} readers, not five`);
-      for (const f of r.readers) {
+      if ("live" in r) {
+        if (r.live.length !== LIVE_BACKENDS.length) {
+          problems.push(`${kind}: ${r.live.length} readers, not one per live backend`);
+        }
+        if (!POST_FREEZE_CONSTRUCTS.includes(r.refusedOnFrozen)) {
+          problems.push(`${kind}: ${r.refusedOnFrozen} is not a post-freeze construct`);
+        }
+      } else if (r.readers.length !== 5) {
+        problems.push(`${kind}: ${r.readers.length} readers, not five`);
+      }
+      for (const f of "live" in r ? r.live : r.readers) {
         if (!fs.existsSync(path.join(REPO_ROOT, f))) problems.push(`${kind}: ${f} does not exist`);
         else if (!REDACTS.test(code(f))) problems.push(`${kind}: ${f} renders no redaction`);
       }

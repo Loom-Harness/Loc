@@ -19,7 +19,7 @@ const JOB_BODY = process.env.AUTH_GATE_JOB_BODY;
 if (!JOB_BODY) {
   throw new Error(
     "AUTH_GATE_JOB_BODY is unset — run this spec through test/e2e/auth-gate-ui-e2e.test.ts, " +
-      "which derives the Job body from the generated wire spec",
+      "which derives the Job body from the generated OpenAPI document",
   );
 }
 

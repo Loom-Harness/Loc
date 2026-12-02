@@ -27,6 +27,7 @@
 // ---------------------------------------------------------------------------
 
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
+import { auditedHandlerWrite } from "../../../ir/plan/handler-audit.js";
 import { type HandlerHatch, type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
@@ -82,7 +83,16 @@ import { hatchStub } from "../../../util/hatch.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
 import { claimsDerivedSlot } from "../../_api/explicit-route-mount.js";
-import { DOMAIN_NAMES, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { renderPhoenixDomainOperation, renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
+import {
+  camelId,
+  DOMAIN_NAMES,
+  opCreate,
+  opDestroy,
+  opOperation,
+  ELIXIR_RUNTIME as RT,
+} from "../../_symbols/plan.js";
+import type { PipelineStep } from "../../_workflow/stmt-target.js";
 import type { ApiRoute } from "../api-emit.js";
 import { projectionRowModule } from "../dispatch-emit.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
@@ -452,6 +462,48 @@ function renderHandlerModule(
     ownResult: true,
     saves: h.savesAtExit,
     sys,
+    // The audit rows the writes owe, recorded as the derived routes record them.
+    audit: (st) => {
+      const w = auditedHandlerWrite(st, ctx);
+      // A named operation records its own row in the context function that runs
+      // it (the persisting one, or the in-memory step the save completes).
+      if (!w || w.kind === "operation") return undefined;
+      const subject = N.binding(w.subject);
+      const wire = `${appModule}.Audit.Wire.wire(${subject})`;
+      const operationId = camelId(
+        w.kind === "create"
+          ? opCreate(w.aggregate)
+          : w.kind === "destroy"
+            ? opDestroy(w.aggregate)
+            : opOperation(w.aggregate, w.action),
+      );
+      const record = (beforeExpr: string, afterExpr: string): PipelineStep => ({
+        kind: "let",
+        pattern: "_",
+        expr: `${appModule}.Audit.record(${appModule}.Repo, %{operation_id: ${JSON.stringify(operationId)}, action: ${JSON.stringify(w.action)}, target_type: ${JSON.stringify(w.aggregate)}, target_id: ${subject}.id, before: ${beforeExpr}, after: ${afterExpr}})`,
+      });
+      return w.kind === "create"
+        ? { after: [record("nil", wire)], before: [] }
+        : { after: [], before: [record(wire, "nil")] };
+    },
+    // The log line and the counter a derived route raises for the same
+    // operation, as links of the chain so they run where the operation does.
+    observe: (op) => [
+      {
+        kind: "let",
+        pattern: "_",
+        expr: [
+          renderPhoenixLogCall(op.event, [
+            { name: "aggregate", valueExpr: JSON.stringify(op.aggregate) },
+            ...(op.event === "operationInvoked"
+              ? [{ name: "op", valueExpr: JSON.stringify(op.op) }]
+              : []),
+            { name: "id", valueExpr: `${N.binding(op.subject)}.id` },
+          ]),
+          renderPhoenixDomainOperation(appModule, op.aggregate, op.op),
+        ].join("; "),
+      },
+    ],
   });
   // An expected-failure result (`T or E`) closes the chain with its outcome
   // tuple (`entry-result-emit.ts`); an `error` variant rolls the transaction
@@ -464,7 +516,17 @@ function renderHandlerModule(
         taggedSubjects: opResultNames(h.statements),
       })
     : undefined;
-  const resultExpr = h.returnValue ? renderExpr(h.returnValue, renderCtx) : ":ok";
+  const rendered = h.returnValue ? renderExpr(h.returnValue, renderCtx) : ":ok";
+  // An aggregate the body saved is read back before it is answered: the save
+  // moved its row version, which the bound handle does not carry.
+  const returned = h.returnType;
+  const resultExpr =
+    h.returnValue &&
+    h.savesAtExit.length > 0 &&
+    returned?.kind === "entity" &&
+    returned.declKind === "aggregate"
+      ? `(case ${contextModuleFq}.get_${N.stem(returned.name)}(${rendered}.id) do {:ok, row} -> row end)`
+      : rendered;
   const absentIs404 = routedAbsenceAnswers404(h, ctx);
   const assembled = assembleHandlerBody(lines, resultExpr, absentIs404, outcome);
   // A body with no with-chain, no absence answer and no expected failure only
@@ -587,11 +649,14 @@ ${paramDestructure}${aliasOf(assembled)}
 ${paramDestructure}${aliasedBody}
   end`;
 
+  // Any call in the module (the joined `run_in_tx` half included) needs the
+  // macro required.
+  const logRequire = bodyDef.includes("Logger.") ? "\n  require Logger" : "";
   return `# Auto-generated.
 defmodule ${moduleName} do
   @moduledoc """
   ${kindLabel} \`${h.name}\` — plain Elixir (application layer).
-  """
+  """${logRequire}
 ${contextAlias}
 
 ${bodyDef}
@@ -1006,11 +1071,17 @@ export function emitExplicitRoutesController(
   // Set when a route reads the client's `If-Match` (the controller then carries
   // the header parser and the 409 arm naming the row).
   let readsIfMatchRoute = false;
+  // A handler routed at several paths gets one action per route (`settle_order`,
+  // `settle_order_2`), so each route documents and answers as its own action.
+  const routedHandlers = new Map<string, number>();
   for (const r of routes) {
     const resolved = resolveRoute(r, byName);
     if (!resolved) continue;
     const { ctx, handler } = resolved;
-    const action = N.stem(handler.name);
+    const base = N.stem(handler.name);
+    const seen = (routedHandlers.get(base) ?? 0) + 1;
+    routedHandlers.set(base, seen);
+    const action = seen === 1 ? base : `${base}_${seen}`;
     const queryParams = routeQueryParams(r, handler, ctx);
     checkedParams.push(...queryParams.map((param) => ({ param, ctx })));
     // paged-run queryHandler: call the aggregate context's synthesized paged FIND
