@@ -122,7 +122,7 @@ export interface WorkflowIR extends Sourced, Correlating {
 export interface CommandHandlerIR extends Answering {
   name: string;
   params: ParamIR[];
-  /** Stamped SOURCE FACT — the user wrote `extern commandHandler … ;`.  An
+  /** Stamped SOURCE FACT — the user wrote `commandHandler H(…): R extern;`.  An
    *  extern handler is BODYLESS: its implementation is a scaffold-once,
    *  user-owned impl file the generated dispatch calls (the "case-2" home).
    *  When set, `statements` / `returnValue` / `savesAtExit` are empty and only
@@ -152,7 +152,7 @@ export interface QueryHandlerIR extends Answering {
   name: string;
   params: ParamIR[];
   returnType: TypeIR;
-  /** Stamped SOURCE FACT — the user wrote `extern queryHandler … ;`.  See
+  /** Stamped SOURCE FACT — the user wrote `queryHandler Q(…): R extern;`.  See
    *  {@link CommandHandlerIR.extern}.  For a queryHandler the `returnType` is
    *  required and load-bearing as the user impl file's return contract (the
    *  external read-projection it produces). */

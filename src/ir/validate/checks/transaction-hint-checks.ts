@@ -13,21 +13,12 @@
 //   loom.effect-in-query — a query handler makes such a call.  A query is a
 //     read: every caller that reads it repeats the effect.
 //
-//   loom.workflow-partial-commit — a non-transactional workflow that can
-//     commit part of its work and then fail (a writing loop, or a writing
-//     branch followed by more work).  The points come from the plan
-//     (`workflowPartialCommits`).
-//
 // Two codes, not one, because the fix differs: an effect in a transaction
 // moves to a reactor that runs after the commit; an effect in a query moves to
 // a command.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import {
-  resourceCalls,
-  workflowPartialCommits,
-  workflowTransactionBodies,
-} from "../../plan/index.js";
+import { resourceCalls, workflowTransactionBodies } from "../../plan/index.js";
 import { findVerb } from "../../resource-verbs.js";
 import type { BoundedContextIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -87,23 +78,5 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
         });
       }
     }
-  }
-  for (const wf of ctx.workflows) {
-    const points = workflowPartialCommits(wf);
-    if (points.length === 0) continue;
-    diags.push({
-      severity: "warning",
-      code: "loom.workflow-partial-commit",
-      message: diagMessage("loom.workflow-partial-commit", {
-        name: wf.name,
-        points: points
-          .map(
-            (p) => `a ${p.kind === "loop" ? "loop" : "branch"} saving ${p.aggregates.join(", ")}`,
-          )
-          .join("; "),
-      }),
-      source: `${ctx.name}/${wf.name}`,
-      origin: wf.origin,
-    });
   }
 }

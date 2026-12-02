@@ -436,15 +436,20 @@ export const GATE_ALLOWED_REFS: ReadonlySet<RefKind> = new Set<RefKind>([
 // (+ constants), never the source row (which lowers to an `unknown` ref in the
 // bare gate env).  It also must name an aggregate of this context, once.
 export function validatePolicyReadGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const seen = new Set<string>();
-  for (const rule of ctx.policyReadGates ?? []) {
-    const source = `${ctx.name}/policy/read ${rule.aggregate}`;
-    if (seen.has(rule.aggregate)) {
+  const gates = [
+    ...(ctx.policyReadGates ?? []).map((g) => ({ verb: "read", rule: g })),
+    ...(ctx.policyWriteGates ?? []).map((g) => ({ verb: "write", rule: g })),
+  ];
+  const seenGate = new Set<string>();
+  for (const { verb, rule } of gates) {
+    const source = `${ctx.name}/policy/${verb} ${rule.aggregate}`;
+    if (seenGate.has(`${verb} ${rule.aggregate}`)) {
       diags.push({
         severity: "error",
         code: "loom.policy-duplicate-target",
         message: diagMessage("loom.policy-duplicate-target#read-gate", {
           name: ctx.name,
+          verb,
           aggregate: rule.aggregate,
         }),
         source,
@@ -452,13 +457,14 @@ export function validatePolicyReadGates(ctx: BoundedContextIR, diags: LoomDiagno
       });
       continue;
     }
-    seen.add(rule.aggregate);
+    seenGate.add(`${verb} ${rule.aggregate}`);
     if (!ctx.aggregates.some((a) => a.name === rule.aggregate)) {
       diags.push({
         severity: "error",
         code: "loom.policy-unknown-aggregate",
         message: diagMessage("loom.policy-unknown-aggregate#read-gate", {
           name: ctx.name,
+          verb,
           aggregate: rule.aggregate,
         }),
         source,
@@ -473,6 +479,7 @@ export function validatePolicyReadGates(ctx: BoundedContextIR, diags: LoomDiagno
         code: "loom.policy-read-gate-not-current-user",
         message: diagMessage("loom.policy-read-gate-not-current-user", {
           name: ctx.name,
+          verb,
           aggregate: rule.aggregate,
           offending,
         }),

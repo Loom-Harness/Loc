@@ -78,7 +78,7 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
   it("explains `audited` on a domain-service operation (was an unexplained parse error)", async () => {
     await expectExplained(
       `      domainService Pricing {
-        operation quote(base: int) audited : int { return base }
+        operation quote(base: int): int audited { return base }
       }
       aggregate Thing { name: string }
       repository Things for Thing { }`,
@@ -191,7 +191,7 @@ system Demo {
       `      aggregate Thing { name: string }
       repository Things for Thing { }
       command Rename { name: string }
-      extern commandHandler rename(cmd: Rename) ;`,
+      commandHandler rename(cmd: Rename) extern;`,
     );
     expect(codes.filter((c) => c === CODE)).toEqual([]);
   });
@@ -207,7 +207,7 @@ describe("the printer re-emits the whole callable header", () => {
     const { doc } = await parseString(
       sys(`      aggregate Thing {
         name: string
-        private function twice(x: int) extern : int = x + x
+        private function twice(x: int): int extern = x + x
       }
       repository Things for Thing { }`),
       { validate: false },

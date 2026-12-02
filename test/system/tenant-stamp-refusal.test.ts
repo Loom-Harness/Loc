@@ -141,7 +141,9 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
 
   it("guards the tenant stamp exactly once", async () => {
     const src = await file("api_node/db/audit-stamp.ts");
-    expect((src.match(/throw new ForbiddenError\(/g) ?? []).length).toBe(1);
+    expect((src.match(/no operating organization/g) ?? []).length).toBe(1);
+    // The other refusal is the tenant-less insert's: no principal, no tenant.
+    expect((src.match(/throw new ForbiddenError\(/g) ?? []).length).toBe(2);
   });
 
   it("leaves the tenant REGISTRY's own writes unguarded", async () => {

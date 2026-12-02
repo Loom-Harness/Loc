@@ -45,7 +45,7 @@ describe("workflowPostBody", () => {
   });
 
   it("commits only a body that runs in a transaction", async () => {
-    const steps = await stepsOf("workflow-partial-commit");
+    const steps = await stepsOf("workflow-end-commit");
     expect(steps["Shop.BumpThenFail"]).toEqual(["exit-saves"]);
     expect(steps["Shop.BumpThenFailAtomically"]).toEqual([
       "exit-saves",
