@@ -1,6 +1,6 @@
 import type { ExprIR } from "./expr.js";
-import type { OriginRef } from "./origin.js";
 import type { ApplyIR, FieldIR, FunctionIR, ParamIR, Returns, WireField } from "./members.js";
+import type { OriginRef } from "./origin.js";
 import type { Sourced, TypeIR } from "./types.js";
 import type { WorkflowStmtIR } from "./workflow-stmt.js";
 

@@ -1,5 +1,4 @@
 import { type AstNode, AstUtils } from "langium";
-import { macroNameOf, type OriginRef } from "../types/origin.js";
 import { factoryRecordFields } from "../../language/factory-call.js";
 import type {
   Aggregate,
@@ -77,6 +76,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { macroNameOf, type OriginRef } from "../types/origin.js";
 import {
   aggregateOpResolver,
   mutatedParamNames,
