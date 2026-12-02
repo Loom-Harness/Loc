@@ -36,9 +36,9 @@ system BrokerChannels {
         invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
       }
 
-      event ProductAnnounced { product: Product id, sku: string }
-      event ProductListed { product: Product id, sku: string }
-      event ProductLogged { product: Product id, sku: string }
+      published event ProductAnnounced { product: Product id, sku: string }
+      published event ProductListed { product: Product id, sku: string }
+      published event ProductLogged { product: Product id, sku: string }
       channel Announcements { carries: ProductAnnounced }
       channel Listings { carries: ProductListed  delivery: queue  retention: ephemeral }
       channel History { carries: ProductLogged  delivery: queue  retention: work }
