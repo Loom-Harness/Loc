@@ -1,4 +1,5 @@
 import { operationVersionCheck, readsIfMatch } from "../../../ir/enrich/version-check.js";
+import { createInputFields } from "../../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
@@ -87,14 +88,7 @@ export function buildOperationSpec(
     // URL segment from routeSlug (D-URLSTYLE); name stays the verb
     // for the C# action method + command type.
     routeSlug: op.routeSlug,
-    cmdArgs:
-      mergePatchCmdArgs(op, ctx, ns) ??
-      op.params.map((p) =>
-        wireToCommandArgument(`request.${upperFirst(p.name)}`, p.type, ctx, {
-          ns,
-          pointer: `/${p.name}`,
-        }),
-      ),
+    cmdArgs: operationCommandArgs(op, ctx, ns),
     // Wire-shape key set for --trace's wire_in line.  Param names
     // are lowerCamel in the IR — same form the JSON wire uses
     // (default ASP.NET JsonNamingPolicy.CamelCase).
@@ -120,6 +114,37 @@ export function buildOperationSpec(
     // `[ProducesResponseType(typeof(<Wire>), 200)]` + `return Ok(result)` path.
     returnScalar: buildReturnScalarSpec(op, ctx),
   };
+}
+
+/** The command arguments an operation's request DTO converts to, in parameter
+ *  order — a merge-patch update's trailing `PatchedKeys()` included.  The
+ *  derived controller and an explicit route that carries the same request
+ *  convert alike. */
+export function operationCommandArgs(
+  op: OperationIR,
+  ctx: EnrichedBoundedContextIR,
+  ns: string,
+): string[] {
+  return (
+    mergePatchCmdArgs(op, ctx, ns) ??
+    op.params.map((p) =>
+      wireToCommandArgument(`request.${upperFirst(p.name)}`, p.type, ctx, {
+        ns,
+        pointer: `/${p.name}`,
+      }),
+    )
+  );
+}
+
+/** The fields a create request carries and its command is built from: an
+ *  event-sourced aggregate's `create` action params, else the create input. */
+export function createRequestFieldsOf(agg: AggregateIR): AggregateIR["fields"] {
+  const esCreate = agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined;
+  return esCreate
+    ? esCreate.params.map(
+        (p) => ({ name: p.name, type: p.type, optional: false }) as AggregateIR["fields"][number],
+      )
+    : createInputFields(agg);
 }
 
 /** A merge-patch update's command arguments (RS-47): every request property
@@ -201,6 +226,45 @@ function buildReturnUnionSpec(
     appNs: `${ns}.Application.${plural(agg.name)}.Responses`,
     arms,
   };
+}
+
+/** The command arguments a create request converts to, one per field of
+ *  `requiredFields`: the derived controller and an explicit route that carries
+ *  the same request convert alike. */
+export function createCommandArgs(
+  agg: AggregateIR,
+  requiredFields: AggregateIR["fields"],
+  ctx: EnrichedBoundedContextIR,
+  ns: string,
+): string[] {
+  return requiredFields.map((f) => {
+    const wireArg = wireToCommandArgument(`request.${upperFirst(f.name)}`, f.type, ctx, {
+      ns,
+      pointer: `/${f.name}`,
+    });
+    // Widened to VALUE-OBJECT defaults alongside the server-sourced ones:
+    // both are emitted as a NULLABLE request param (neither is a C#
+    // compile-time constant), so both coalesce here.  `renderCsExpr` yields
+    // the DOMAIN value in each case — `DateTime.UtcNow` / the ambient claim
+    // / `new Money(0m, "USD")` — which is exactly the command's param type.
+    if (f.default !== undefined && hasNullableWireDefault(f)) {
+      // The nullable request field coalesces to the per-request default.
+      // `renderCsExpr` yields the DOMAIN value (`DateTime.UtcNow`, the
+      // ambient claim) matching the command's param type; in the `: <parse>`
+      // arm C# flow-narrows `request.X` to non-null, so the parse is clean.
+      const dflt = renderCsExpr(f.default, {
+        thisName: "this",
+        currentUserExpr: AMBIENT_CURRENT_USER,
+      });
+      return `request.${upperFirst(f.name)} is null ? ${dflt} : ${wireArg}`;
+    }
+    // An omitted non-nullable collection is the empty collection (the
+    // request field is nullable; see `omitsToEmptyCollection`).
+    if (omitsToEmptyCollection(agg, f)) {
+      return `request.${upperFirst(f.name)} is null ? [] : ${wireArg}`;
+    }
+    return wireArg;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -295,34 +359,7 @@ export function emitController(
           requiredFields.map((f) => ({ name: f.name, type: f.type })),
           valueObjectPool(ctx),
         ) ?? undefined,
-      createCmdArgs: requiredFields.map((f) => {
-        const wireArg = wireToCommandArgument(`request.${upperFirst(f.name)}`, f.type, ctx, {
-          ns,
-          pointer: `/${f.name}`,
-        });
-        // Widened to VALUE-OBJECT defaults alongside the server-sourced ones:
-        // both are emitted as a NULLABLE request param (neither is a C#
-        // compile-time constant), so both coalesce here.  `renderCsExpr` yields
-        // the DOMAIN value in each case — `DateTime.UtcNow` / the ambient claim
-        // / `new Money(0m, "USD")` — which is exactly the command's param type.
-        if (f.default !== undefined && hasNullableWireDefault(f)) {
-          // The nullable request field coalesces to the per-request default.
-          // `renderCsExpr` yields the DOMAIN value (`DateTime.UtcNow`, the
-          // ambient claim) matching the command's param type; in the `: <parse>`
-          // arm C# flow-narrows `request.X` to non-null, so the parse is clean.
-          const dflt = renderCsExpr(f.default, {
-            thisName: "this",
-            currentUserExpr: AMBIENT_CURRENT_USER,
-          });
-          return `request.${upperFirst(f.name)} is null ? ${dflt} : ${wireArg}`;
-        }
-        // An omitted non-nullable collection is the empty collection (the
-        // request field is nullable; see `omitsToEmptyCollection`).
-        if (omitsToEmptyCollection(agg, f)) {
-          return `request.${upperFirst(f.name)} is null ? [] : ${wireArg}`;
-        }
-        return wireArg;
-      }),
+      createCmdArgs: createCommandArgs(agg, requiredFields, ctx, ns),
       publicOps: opEntries.map((o) => ({
         ...buildOperationSpec(agg, o.operation!, ctx, ns),
         apiOp: o,

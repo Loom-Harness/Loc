@@ -104,7 +104,6 @@ import { renderSourceMap } from "./sourcemap.js";
 import { renderSourceMapV3 } from "./sourcemap-v3.js";
 import { renderTraceabilityArtifacts } from "./traceability.js";
 import { renderUIE2EFile } from "./ui-e2e-render.js";
-import { renderWireSpec } from "./wire-spec.js";
 
 // ---------------------------------------------------------------------------
 // System-mode generation.
@@ -455,9 +454,6 @@ function emitSystem(
   // Bundled dev Keycloak realm import (D-AUTH-OIDC §4.2) — loaded by the
   // compose `keycloak` service's `--import-realm` on first boot.
   if (bundlesKeycloak(sys)) out.set("keycloak/realm.json", renderKeycloakRealm(sys));
-  // Wire-spec artifact — diffable record of every aggregate / part /
-  // value object's canonical wire shape.  See `wire-spec.ts`.
-  out.set(ARTIFACT_PATHS.wireSpec, renderWireSpec(sys));
   // Source-language message catalog — every user-visible string extracted
   // from the system's UIs, keyed by content hash (D-I18N-KEY): what
   // translators and `ddd i18n` work from.  See `i18n-catalog.ts`.

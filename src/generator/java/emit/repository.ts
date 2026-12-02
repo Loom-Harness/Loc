@@ -805,7 +805,7 @@ export function renderJavaRepositoryImpl(
 ): string {
   const finds = declaredFinds(repo).map((f) => domainFindShape(f, agg.name));
   const retrievals = ctx.retrievals ?? [];
-  // Same-package types (the default layouts) resolve without an import line.
+  // Same-package types resolve without an import line.
   const persistencePkg = ctx.persistencePkg ?? ctx.infraPkg;
   const criteria = javaRef(ctx.criteriaPkg ?? ctx.infraPkg, `${agg.name}Criteria`);
   const offsetLimitPageRequest = javaRef(persistencePkg, "OffsetLimitPageRequest");

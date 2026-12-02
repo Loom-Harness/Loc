@@ -761,8 +761,8 @@ function derivedDocs(ctx: SystemReadmeContext): string[] {
   if (has(ARTIFACT_PATHS.domainDiagram)) docs.push("Mermaid diagrams (`docs/diagrams/`)");
   if (has(ARTIFACT_PATHS.c4Model)) docs.push("a LikeC4 architecture model");
   const contracts: string[] = [];
-  if (has(ARTIFACT_PATHS.wireSpec))
-    contracts.push("the wire spec every API speaks (`wire-spec.json`)");
+  if ([...ctx.emitted.keys()].some((p) => p.endsWith(".openapi.json")))
+    contracts.push("the OpenAPI document every API speaks (`<deployable>.openapi.json`)");
   if (has(ARTIFACT_PATHS.asyncApi)) contracts.push("an AsyncAPI description of the channels");
   return [
     "## `docs/` and `contracts/`",

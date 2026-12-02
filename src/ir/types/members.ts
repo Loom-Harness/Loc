@@ -23,8 +23,8 @@ export interface Defaulted {
 /** A `mask unless <expr>` read-mask predicate (authorization.md §5) — a
  *  `currentUser`-only bool (+ constants, never the row, like a `requires`
  *  gate).  The field's wire value is REDACTED (null) UNLESS it holds; every
- *  wire consumer that redacts reads it, and it drives the wire-spec
- *  `fieldCapabilities` entry.  Absent = the field is always visible. */
+ *  wire consumer that redacts reads it, and the reference OpenAPI document
+ *  types the field nullable.  Absent = the field is always visible. */
 export interface Masked {
   maskUnless?: ExprIR;
 }
@@ -81,7 +81,7 @@ export interface FieldIR extends Sourced, Defaulted, Masked {
    * After enrichment every `FieldIR` carries a value. */
   access?: FieldAccess;
   /** Where `access` came from.  Diagnostic-only: used by the validator
-   * to phrase conflict messages and by the wire-spec diff to explain
+   * to phrase conflict messages and by `ddd diff` to explain
    * the field's role.  Same nullability as `access`. */
   accessSource?: "declared" | "default" | "stamp";
 }
