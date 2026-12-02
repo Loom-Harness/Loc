@@ -161,5 +161,72 @@
       "authorized": 204
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend's scaffolded handlers render no lifecycle gate: the unauthorized caller's create answers 201 and its destroys 204, so the authorized destroy that follows finds the row gone (404).",
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "the manage permission opens the handler gates": "expected the call to reject, but it resolved",
+          "guarded create handler (principal-only, no row yet) — authenticated-but-unauthorized": "expected 403, got 201",
+          "guarded destroy handler (principal-only, audited row) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal-only, audited row) — authorized": "expected 204, got 404",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authorized": "expected 204, got 404"
+        },
+        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend's scaffolded handlers render no lifecycle gate: the unauthorized caller's create answers 201 and its destroys 204, so the authorized destroy that follows finds the row gone (404).",
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "the manage permission opens the handler gates": "expected the call to reject, but it resolved",
+          "guarded create handler (principal-only, no row yet) — authenticated-but-unauthorized": "expected 403, got 201",
+          "guarded destroy handler (principal-only, audited row) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal-only, audited row) — authorized": "expected 204, got 404",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authorized": "expected 204, got 404"
+        },
+        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+      },
+      "java": {
+        "//": "A frozen backend's scaffolded handlers render no lifecycle gate: the unauthorized caller's create answers 201 and its destroys 204, so the authorized destroy that follows finds the row gone (404).",
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "the manage permission opens the handler gates": "expected the call to reject, but it resolved",
+          "guarded create handler (principal-only, no row yet) — authenticated-but-unauthorized": "expected 403, got 201",
+          "guarded destroy handler (principal-only, audited row) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal-only, audited row) — authorized": "expected 204, got 404",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authorized": "expected 204, got 404"
+        },
+        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+      },
+      "python": {
+        "//": "A frozen backend's scaffolded handlers render no lifecycle gate: the unauthorized caller's create answers 201 and its destroys 204, so the authorized destroy that follows finds the row gone (404).",
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "the manage permission opens the handler gates": "expected the call to reject, but it resolved",
+          "guarded create handler (principal-only, no row yet) — authenticated-but-unauthorized": "expected 403, got 201",
+          "guarded destroy handler (principal-only, audited row) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal-only, audited row) — authorized": "expected 204, got 404",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authorized": "expected 204, got 404"
+        },
+        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+      },
+      "elixir": {
+        "//": "The frozen destroy handlers take the `current_user` their missing gate would read, so the generated project fails `mix compile --warnings-as-errors` on the unused variable.",
+        "issue": "#6925",
+        "expect": "error",
+        "match": "variable \"current_user\" is unused",
+        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+      }
+    }
   }
 }
