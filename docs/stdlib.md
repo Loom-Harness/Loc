@@ -235,7 +235,7 @@ Seen by a context that declares a durable channel (`retention: log` or `work`); 
 |---|---|---|
 | `type` | `string` | the event type the row delivers |
 | `destination` | `string?` | the listener or broker channel it was owed to; absent on a row written before rows had one |
-| `payload` | `json` | the event's wire JSON |
+| `payload` | `json` | the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit |
 | `attempts` | `int` | delivery attempts spent |
 | `error` | `string?` | the last attempt's error |
 | `occurredAt` | `datetime` | when the event was raised |

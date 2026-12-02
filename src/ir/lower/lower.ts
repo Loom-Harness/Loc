@@ -1450,7 +1450,7 @@ function lowerContext(
   for (const m of contextMembers(ctx)) {
     if (isEnumDecl(m)) enums.push(lowerEnum(m));
     else if (isValueObject(m)) valueObjects.push(lowerValueObject(m, env));
-    else if (isEventDecl(m)) events.push(lowerEvent(m));
+    else if (isEventDecl(m)) events.push(lowerEvent(m, env));
     else if (isPayloadDecl(m)) payloads.push(lowerPayload(m, env));
     else if (isAggregate(m)) {
       const agg = lowerAggregate(m, env, ctxCaps);
@@ -1728,10 +1728,16 @@ function lowerValueObject(vo: ValueObject, env: Env): ValueObjectIR {
   };
 }
 
-function lowerEvent(e: EventDecl): EventIR {
+function lowerEvent(e: EventDecl, env: Env): EventIR {
   return {
     name: e.name,
-    fields: e.fields.map((f) => lowerField(f)),
+    // An event field takes no default; its `mask unless` lowers in the context
+    // env, so `currentUser` / `permissions.<name>` resolve, and every read that
+    // answers the event's stored payload redacts it (`eventPayloadMasks`).
+    fields: e.fields.map((f) => {
+      const lowered = lowerField(f);
+      return f.maskUnless ? { ...lowered, maskUnless: lowerExpr(f.maskUnless, env) } : lowered;
+    }),
     ...(e.crossTenant ? { crossTenant: true as const } : {}),
     origin: originFor(e),
   };
