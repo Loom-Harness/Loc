@@ -1080,7 +1080,6 @@
   "web/src/examples/sales-system-vue.ddd :: unknown{unresolved-name}": 5,
   "web/src/examples/sales-system.ddd :: ir-differs": 5,
   "web/src/examples/sales-system.ddd :: unknown{unresolved-name}": 5,
-  "web/src/examples/shared-storage-system.ddd :: ir-differs": 1,
   "web/src/examples/store-showcase-elixir.ddd :: ir-differs": 9,
   "web/src/examples/store-showcase.ddd :: ir-differs": 15,
   "web/src/examples/storefront-system.ddd :: unknown{unresolved-name}": 5,

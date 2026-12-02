@@ -11,8 +11,9 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Deployable, Model, System } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 
-/** A node backend `api`, a second backend `api2`, two React uis and a Flutter
- *  ui; `deployables` adds the frontends and gateways under test. */
+/** A node backend `api`, a second backend `api2` hosting its own context (a
+ *  context belongs to exactly one deployable), two React uis and a Flutter ui;
+ *  `deployables` adds the frontends and gateways under test. */
 const sys = (deployables: string): string => `
 system P {
   subdomain D {
@@ -21,14 +22,22 @@ system P {
       repository Orders for Order
     }
   }
+  subdomain E {
+    context Billing {
+      aggregate Invoice with crudish { code: string }
+      repository Invoices for Invoice
+    }
+  }
   api OrdersApi from D
+  api BillingApi from E
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
+  resource bt { for: Billing, kind: state, use: pg }
   ui Back { page Home { route: "/"  body: Stack { Text { "back" } } } }
   ui Ops { framework: vue  page Home { route: "/"  body: Stack { Text { "ops" } } } }
   ui Mob { framework: flutter  page Home { route: "/"  body: Stack { Text { "mob" } } } }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
-  deployable api2 { platform: python contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3009 }
+  deployable api2 { platform: python contexts: [Billing] dataSources: [bt] serves: BillingApi port: 3009 }
 ${deployables}
 }`;
 

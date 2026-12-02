@@ -515,9 +515,9 @@ const PR_TIER_DECLARED: Record<string, TierDeclaration> = {
 
 /**
  * Each backend's row reader: the emitters that map a stored row back onto a
- * domain value.  `multi-backend-e2e.yml` proves every backend reads every
- * other backend's rows from one schema, so a change to any one reader must
- * fire it on the PR: its narrowed `pull_request:` block lists each file.
+ * domain value.  `multi-backend-e2e.yml` proves every backend writes and reads
+ * back the same rows as the others, so a change to any one reader must fire it
+ * on the PR: its narrowed `pull_request:` block lists each file.
  */
 const MULTI_BACKEND_READERS: readonly string[] = [
   "src/generator/typescript/repository-find-hydrate.ts",

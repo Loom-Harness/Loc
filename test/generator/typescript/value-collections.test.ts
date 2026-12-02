@@ -4,7 +4,7 @@
 // jsonb), so it ports to any SQL backend sharing the database.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
 
 const FIXTURE = `
 system VA {
@@ -19,12 +19,15 @@ system VA {
     }
   }
   api SApi from S
-  deployable api { platform: node            contexts: [C] dataSources: [cState] serves: SApi port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
-  deployable px  { platform: elixir contexts: [C] dataSources: [cState] serves: SApi port: 4000 }
 }
 `;
+
+/** FIXTURE generated on Hono (`api/`) and on Phoenix (`px/`). */
+const generateBoth = () =>
+  generateSystemFilesOnBackends(FIXTURE, "api", { node: "api", elixir: "px" });
 
 function findFile(files: Map<string, string>, pattern: RegExp): string {
   for (const [k, v] of files) if (pattern.test(k)) return v;
@@ -33,7 +36,7 @@ function findFile(files: Map<string, string>, pattern: RegExp): string {
 
 describe("value-object collection — child-table persistence (Hono)", () => {
   it("emits an id-less child table with the VO's flattened columns", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateBoth();
     const schema = findFile(files, /db\/schema\.ts$/);
     // No scalar text() fallback for the VO array …
     expect(schema).not.toMatch(/charges:\s*text\(/);
@@ -52,7 +55,7 @@ describe("value-object collection — child-table persistence (Hono)", () => {
   });
 
   it("the repository loads child rows into the VO list and replaces them on save", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateBoth();
     const repo = findFile(files, /order-repository\.ts$/);
     expect(repo).toMatch(
       /from\(schema\.orderCharges\)\.where\(eq\(schema\.orderCharges\.parentId, id\)\)\.orderBy\(schema\.orderCharges\.ordinal\)/,
@@ -69,7 +72,7 @@ describe("value-object collection — child-table persistence (Hono)", () => {
 
 describe("value-object collection — migration (relational child table, all backends)", () => {
   it("the Hono migration creates the child table and drops the parent column", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateBoth();
     const sql = findFile(files, /api\/db\/migrations\/.*\.sql$/);
     expect(sql).toMatch(/CREATE TABLE "c"\."order_charges" \(/);
     expect(sql).toMatch(/"amount"\s+DECIMAL/i);
@@ -84,7 +87,7 @@ describe("value-object collection — migration (relational child table, all bac
   });
 
   it("the Phoenix migration creates the id-less child table and drops the parent column", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateBoth();
     // A dedicated child-table migration (the shared `(parent_fk, ordinal)` key +
     // flattened VO columns) — NOT an inline `{:array, :map}` column.
     const child = findFile(files, /px\/.*migrations\/.*create_order_charges\.exs$/);
@@ -103,7 +106,7 @@ describe("value-object collection — migration (relational child table, all bac
   });
 
   it("the Phoenix Ecto schema models the VO array as a child has_many, stripped from the wire", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateBoth();
     const order = findFile(files, /px\/.*\/order\.ex$/);
     // `has_many` onto the child schema, ordinal-ordered (preload_order) and
     // replace-on-save; the field is gone from the schema's own `field` block.

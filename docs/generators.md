@@ -1296,10 +1296,10 @@ Expression rendering is the `PY_TARGET` leaf table over the shared
 comprehension-shaped collection ops, `re.search` regex, snake_case
 member folding.
 
-Conformance: a `pythonApi` deployable ships in `examples/showcase.ddd`
-and the e2e OpenAPI cross-check compares it pairwise against Hono /
-.NET / Phoenix / Java (strict in `conformance-parity.yml`, which runs
-`test/e2e/e2e.test.ts`).
+Conformance: the e2e OpenAPI cross-check generates `examples/showcase.ddd`
+on python as on every other backend, boots each as its own stack, and
+compares the served documents pairwise (strict in `conformance-parity.yml`,
+which runs `test/e2e/e2e.test.ts`).
 
 Resource verb clients (`objectStore` → boto3, `queue` → aio-pika,
 `api` → httpx, `mailer` → aiosmtplib) are emitted under

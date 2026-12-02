@@ -38,12 +38,17 @@ OUT="$(mktemp -d -t loom-k8s-e2e-XXXXXX)"
 RELEASE="rel"
 TAG="e2e"
 NS="loom-k8s-e2e"
-trap 'kubectl delete ns "$NS" --ignore-not-found --wait=false >/dev/null 2>&1 || true; rm -rf "$OUT"' EXIT
+trap 'kubectl delete ns "$NS" --ignore-not-found --wait=false >/dev/null 2>&1 || true; rm -rf "$OUT" "${VARIANT:-}"' EXIT
 
 step() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 
-step "Generate $(basename "$DDD") with --k8s → $OUT"
-node "${REPO_ROOT}/bin/cli.js" generate system "$DDD" -o "$OUT" --k8s
+# A smoke model carries one backend deployable; re-target it at TARGET's
+# backend (a model that already declares TARGET is used as is).
+VARIANT="$(mktemp -t loom-k8s-e2e-XXXXXX.ddd)"
+node "${REPO_ROOT}/scripts/k8s-e2e/backend-variant.mjs" "$DDD" "$TARGET" "$VARIANT"
+
+step "Generate $(basename "$DDD") for ${TARGET} with --k8s → $OUT"
+node "${REPO_ROOT}/bin/cli.js" generate system "$VARIANT" -o "$OUT" --k8s
 
 # ---- Derive everything for SMOKE_BACKEND from the generated chart ----------
 DEP="${OUT}/helm/templates/${TARGET}-deployment.yaml"

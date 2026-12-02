@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { modelOnBackend } from "../_helpers/backend-variant.js";
 import { CORPUS_DEPLOYABLE, materializeCorpusFixture } from "../fixtures/corpus/harness.js";
 
 // ---------------------------------------------------------------------------
@@ -35,7 +36,7 @@ const CASES: Array<[fixture: string, project: string, flags?: string]> = [
   ["test/e2e/fixtures/python-build/domain.ddd", "api"],
   // Natural-key reads (D-REPO-KEY-LOOKUP): `get_by_sku` / `find_by_region_and_name`
   // repository methods, `getBy` raising AggregateNotFoundError on a miss.
-  ["test/e2e/fixtures/elixir-vanilla-build/key-lookup.ddd", "python_api"],
+  ["variant:test/e2e/fixtures/elixir-vanilla-build/key-lookup.ddd", "api"],
   // Part-in-part nesting (Order → Shipment[] → Label[]): a part's FK targets
   // its DIRECT parent (labels.shipment_id), recursive save + hydrate of the
   // nested level (nested-parts-alignment.md Phase 2).
@@ -186,7 +187,9 @@ describe.skipIf(!ENABLED)(
           // for python; a plain path is used as-is.
           const src = fixture.startsWith("corpus:")
             ? materializeCorpusFixture(fixture.slice("corpus:".length), "python", outDir)
-            : fixture;
+            : fixture.startsWith("variant:")
+              ? modelOnBackend(fixture.slice("variant:".length), "python")
+              : fixture;
           execSync(
             `node ${cli} scaffold ${src} -o ${outDir} && node ${cli} generate system ${src} -o ${outDir}${flags ? ` ${flags}` : ""}`,
             {

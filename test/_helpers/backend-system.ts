@@ -87,3 +87,28 @@ export function backendSystemFor(source: string, platform: BackendPlatform): Wra
     ? specialisePlatform(source, platform)
     : withBackendSystem(source, platform);
 }
+
+/** Every backend platform a model can be re-targeted at. */
+export const BACKEND_PLATFORMS = ["node", "dotnet", "python", "java", "elixir"] as const;
+export type AnyBackendPlatform = (typeof BACKEND_PLATFORMS)[number];
+
+/**
+ * Re-target deployable `deployable` of `source` at `platform`.  A context
+ * belongs to exactly one deployable, so a model shown on several backends is
+ * one model with one backend, generated once per backend: this rewrites that
+ * deployable's `platform:` clause and leaves every other line untouched.
+ * Throws when the deployable or its platform clause is not found, so a fixture
+ * that renames its backend fails loudly instead of silently staying on one
+ * platform.
+ */
+export function onBackend(
+  source: string,
+  deployable: string,
+  platform: AnyBackendPlatform,
+): string {
+  const head = new RegExp(`(\\bdeployable\\s+${deployable}\\s*\\{[^}]*?\\bplatform:\\s*)(\\w+)`);
+  if (!head.test(source)) {
+    throw new Error(`onBackend: no \`deployable ${deployable} { platform: … }\` in the source`);
+  }
+  return source.replace(head, `$1${platform}`);
+}

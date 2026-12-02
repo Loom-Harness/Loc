@@ -13,8 +13,8 @@
 //     `loom.<adapter>-shared-database` diagnostic.
 //   - Ecto writes its migrations in the Ecto DSL, not SQL, so it is held to the
 //     shared schema by the booted shared-database leg
-//     (`LOOM_BH_ELIXIR_SCHEMA=shared`): it runs as a non-owner on the schema a
-//     node owner creates, and its own migrations must create the identical
+//     (`LOOM_BH_ELIXIR_SCHEMA=shared`): it boots on the schema the same model's
+//     node migrations create, and its own migrations must create the identical
 //     catalog.
 //
 // What this asserts is wiring nothing boots: which DDL each emitter writes, and

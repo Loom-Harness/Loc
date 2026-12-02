@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { modelOnBackend } from "../_helpers/backend-variant.js";
 import { CORPUS_DEPLOYABLE, materializeCorpusFixture } from "../fixtures/corpus/harness.js";
 import { generateBackendProject } from "./support/backend-project.js";
 
@@ -262,12 +263,16 @@ describe.skipIf(!ENABLED)(
     // called from a workflow, both handler kinds and a domain service.
     it("system natural-key reads — getBy/findBy methods build under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dotnet-kl-"));
+      const model = modelOnBackend(
+        "test/e2e/fixtures/elixir-vanilla-build/key-lookup.ddd",
+        "dotnet",
+      );
       try {
         execSync(
-          `node ${cli} scaffold test/e2e/fixtures/elixir-vanilla-build/key-lookup.ddd -o ${outDir} && node ${cli} generate system test/e2e/fixtures/elixir-vanilla-build/key-lookup.ddd -o ${outDir}`,
+          `node ${cli} scaffold ${model} -o ${outDir} && node ${cli} generate system ${model} -o ${outDir}`,
           { stdio: "inherit", cwd: repoRoot },
         );
-        const proj = path.join(outDir, "dotnet_api");
+        const proj = path.join(outDir, "api");
         const repo = fs.readFileSync(
           path.join(proj, "Infrastructure", "Repositories", "ProductRepository.cs"),
           "utf8",
@@ -884,20 +889,21 @@ describe.skipIf(!ENABLED)(
     // language surface across multiple contexts, but it's multi-context — the
     // single-context cells above can't reach it, and no other
     // gate compiles its .NET backend.  Generate the SYSTEM and build the
-    // `dotnet_api` deployable's project under /warnaserror so the showcase's
+    // `api` deployable's project under /warnaserror so the showcase's
     // generated .NET code is actually compiled (the blind spot that hid the
     // value-object persistence bugs).
     it("system showcase (dotnet) — multi-context backend builds under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-showcase-dn-"));
+      const model = modelOnBackend("examples/showcase.ddd", "dotnet");
       try {
         execSync(
-          `node ${cli} scaffold examples/showcase.ddd -o ${outDir} && node ${cli} generate system examples/showcase.ddd -o ${outDir}`,
+          `node ${cli} scaffold ${model} -o ${outDir} && node ${cli} generate system ${model} -o ${outDir}`,
           {
             stdio: "inherit",
             cwd: repoRoot,
           },
         );
-        const proj = path.join(outDir, "dotnet_api");
+        const proj = path.join(outDir, "api");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1239,15 +1245,16 @@ describe.skipIf(!ENABLED)(
     // type-sensitive parts this gate compiles.
     it("system event sourcing (eventLog + appliers + create) — dotnet project builds under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dotnet-es-"));
+      const model = modelOnBackend("examples/event-sourcing.ddd", "dotnet");
       try {
         execSync(
-          `node ${cli} scaffold examples/event-sourcing.ddd -o ${outDir} && node ${cli} generate system examples/event-sourcing.ddd -o ${outDir}`,
+          `node ${cli} scaffold ${model} -o ${outDir} && node ${cli} generate system ${model} -o ${outDir}`,
           {
             stdio: "inherit",
             cwd: repoRoot,
           },
         );
-        const proj = path.join(outDir, "dotnet_api");
+        const proj = path.join(outDir, "api");
         // Sanity: the per-context event-record entity + the fold
         // rehydrator made it out (per-context event log — event-log-architecture.md).
         // The entity is named for its OWNING context (Accounts), not a shared type.

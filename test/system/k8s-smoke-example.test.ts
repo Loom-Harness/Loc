@@ -1,10 +1,14 @@
 // Guards the k8s cluster-smoke assets that live OUTSIDE the example matrices
-// (scripts/k8s-e2e/): the dedicated multi-backend example and its write-
-// round-trip fixture.  These are exercised for real only by the nightly
-// k8s-e2e matrix, so this fast test pins that they parse, generate a gated
-// workload per backend, and stay in sync with the fixture's endpoints.
+// (scripts/k8s-e2e/): the smoke model, the script that re-targets its one
+// backend at each matrix cell, and its write-round-trip fixture.  These are
+// exercised for real only by the nightly k8s-e2e matrix, so this fast test pins
+// that they parse, generate a gated workload for every backend the matrix
+// names, and stay in sync with the fixture's endpoints.
 
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
@@ -28,8 +32,13 @@ describe("k8s cluster-smoke assets", () => {
   });
 
   it("emits a `enabled`-gated workload for every backend in the matrix", async () => {
-    const files = await generateSystemFiles(readFileSync(DDD, "utf8"), { emitKubernetes: true });
+    const dir = mkdtempSync(join(tmpdir(), "loom-k8s-variant-"));
     for (const b of BACKENDS) {
+      const variant = join(dir, `${b}.ddd`);
+      execFileSync("node", ["scripts/k8s-e2e/backend-variant.mjs", DDD, b, variant]);
+      const files = await generateSystemFiles(readFileSync(variant, "utf8"), {
+        emitKubernetes: true,
+      });
       const dep = files.get(`helm/templates/${b}-deployment.yaml`);
       expect(dep, `${b}-deployment.yaml`).toBeDefined();
       // Wrapped so the matrix can install one backend at a time.

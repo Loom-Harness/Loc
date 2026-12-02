@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { bootPlan, DEFAULT_STORAGE } from "../../web/src/build/boot-plan.js";
 import { migrationPlan, recordMigration } from "../../web/src/build/evolution.js";
@@ -19,10 +17,6 @@ import type { VfsEntry } from "../../web/src/vfs/types.js";
 // ---------------------------------------------------------------------------
 
 const ENTRY = "/workspace/main.ddd";
-const sharedStorage = readFileSync(
-  path.resolve(__dirname, "../../web/src/examples/shared-storage-system.ddd"),
-  "utf8",
-);
 
 function tree(source: string, chain: VfsEntry[] = []): EvolutionTree {
   return { entryPath: ENTRY, files: [{ kind: "file", path: ENTRY, content: source }, ...chain] };
@@ -47,6 +41,20 @@ async function storages(source: string): Promise<StoragePlan[]> {
 const ids = (s: StoragePlan): string[] =>
   s.plan.kind === "chain" ? s.plan.units.map((u) => u.id) : [];
 
+const ONE_STORAGE = `subdomain Sales {
+  context Sales { aggregate Customer with crudish { name: string } }
+}
+subdomain Billing {
+  context Billing { aggregate Invoice with crudish { total: int } }
+}
+system Shop {
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary }
+  deployable sales { platform: node contexts: [Sales] dataSources: [salesState] port: 3000 }
+  deployable billing { platform: node contexts: [Billing] dataSources: [billingState] port: 3001 }
+}`;
+
 const TWO_STORAGES = `subdomain Sales {
   context Sales { aggregate Customer with crudish { name: string } }
 }
@@ -63,12 +71,15 @@ system Shop {
 }`;
 
 describe("migrationPlan storages", () => {
-  it("the shared-storage example: two Node deployables, one database", async () => {
-    const out = await storages(sharedStorage);
+  it("two Node deployables on one storage: one database", async () => {
+    const out = await storages(ONE_STORAGE);
     expect(out.map((s) => ({ key: s.key, deployables: s.deployables }))).toEqual([
-      { key: "primary", deployables: ["admin", "storefront"] },
+      { key: "primary", deployables: ["sales", "billing"] },
     ]);
-    expect(ids(out[0]!)).toEqual(["20261108120000_catalog_initial"]);
+    expect(ids(out[0]!)).toEqual([
+      "20261108120000_sales_initial",
+      "20261109120000_billing_initial",
+    ]);
   });
 
   it("separate storages get separate databases, each with only its modules", async () => {

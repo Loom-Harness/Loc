@@ -28,9 +28,9 @@
 
 import { describe, expect, it } from "vitest";
 import { PAGED_MAX_PAGE, PAGED_MAX_PAGE_SIZE } from "../../src/ir/stdlib/generics.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 
-/** One context, five deployables.  `Shipment.orderRef` is the reference field
+/** One context, generated on each of the five backends.  `Shipment.orderRef` is the reference field
  *  under test (F2, in the create/update body) and the routed single-row read
  *  `scaffoldGet(of: ShipmentsByOrder)` takes the same reference as a query
  *  parameter (F3); the auto-`findAll` on each aggregate is paged, which carries
@@ -52,17 +52,19 @@ system Fulfil {
   api FApi with scaffoldGetApi(of: ShipmentsByOrder) from F
   storage pg { type: postgres }
   resource st { for: F, kind: state, use: pg }
-  deployable nodeApi   { platform: node,   contexts: [F], dataSources: [st], serves: FApi, port: 3000 }
-  deployable pyApi     { platform: python, contexts: [F], dataSources: [st], serves: FApi, port: 3001 }
-  deployable netApi    { platform: dotnet, contexts: [F], dataSources: [st], serves: FApi, port: 3002 }
-  deployable javaApi   { platform: java,   contexts: [F], dataSources: [st], serves: FApi, port: 3003 }
-  deployable exApi     { platform: elixir, contexts: [F], dataSources: [st], serves: FApi, port: 3004 }
+  deployable nodeApi { platform: node, contexts: [F], dataSources: [st], serves: FApi, port: 3000 }
 }
 `;
 
 let cache: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  cache ??= await generateSystemFiles(SRC);
+  cache ??= await generateSystemFilesOnBackends(SRC, "nodeApi", {
+    node: "nodeApi",
+    python: "pyApi",
+    dotnet: "netApi",
+    java: "javaApi",
+    elixir: "exApi",
+  });
   return cache;
 }
 

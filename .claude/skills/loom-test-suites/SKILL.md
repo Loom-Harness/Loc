@@ -109,8 +109,9 @@ npm run test:channels-kafka{,-python,-dotnet,-java,-elixir}
 npm run test:channels-auth                               # broker-auth variant
 
 npm run test:api-call     # LOOM_API_CALL_E2E=1 — typed in-system `api` call between deployables, runtime round-trip
-npm run test:multi-backend  # LOOM_MULTI_BACKEND_E2E=1 — every backend on ONE postgres + ONE redis (generated compose): cross-backend reads of value objects/parts with the migrations owner rotated, and the by-id cache cross-read matrix; known failures are `multiBackend.xfail` sidecar rows
-npm run test:shared-storage # LOOM_SHARED_STORAGE_E2E=1 — generated compose stack, two deployables on one `storage`: a write through one is a read through the other (CI: conformance-parity.yml)
+npm run test:multi-backend  # LOOM_MULTI_BACKEND_E2E=1 — the same model as N separate stacks (one per backend, LOOM_MB_MEMBERS): every backend's wire recording equals the first's, plus per-stack value-object/part and by-id cache checks; known failures are `multiBackend.xfail` sidecar rows
+npm run test:shared-storage # the multi-backend harness on node,python (CI: conformance-parity.yml)
+npm run test:storage-wiring # LOOM_SHARED_STORAGE_E2E=1 — generated compose stack, deployables on two storages: db-init, DATABASE_URL, migrations and seeds per deployable
 
 # Email runtime e2e — workflow `mail.send(...)` delivered to a Mailpit sidecar (from/to/subject/body
 # asserted via its REST inbox), all five backends:

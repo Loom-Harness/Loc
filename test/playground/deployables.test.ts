@@ -12,13 +12,31 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 // ---------------------------------------------------------------------------
 // Which generated deployables the playground bundles + boots.
 //
-// The browser runtime boots every Hono backend, one worker each.  The Acme
-// example with its two `.NET` deployables switched to `platform: node`
-// generates three Hono backends; the playground boots all three, the one the
-// React frontend targets first (the default request target).
+// The browser runtime boots every Hono backend, one worker each.  `SHOP`
+// with its two `.NET` deployables switched to `platform: node` generates three
+// Hono backends; the playground boots all three, the one the React frontend
+// targets first (the default request target).
 // ---------------------------------------------------------------------------
 
 const ACME = readFileSync(path.resolve(__dirname, "../../web/src/examples/acme.ddd"), "utf8");
+
+/** Three backends — `api` and `catalogApi` on .NET, `catalogWeb` on node — each
+ *  hosting its own context (a context belongs to exactly one deployable), and a
+ *  React frontend scaffolding the subdomain of the backend it targets. */
+const SHOP = `system Shop {
+  subdomain Sales { context Orders { aggregate Order with crudish { code: string } } }
+  subdomain Pricing { context Prices { aggregate PriceList with crudish { name: string } } }
+  subdomain Catalog { context Products { aggregate Product with crudish { sku: string } } }
+  storage primarySql { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primarySql }
+  resource pricesState { for: Prices, kind: state, use: primarySql }
+  resource productsState { for: Products, kind: state, use: primarySql }
+  ui WebApp with scaffold(subdomains: [Sales]) { }
+  deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], port: 8080 }
+  deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], port: 8081 }
+  deployable catalogWeb { platform: node, contexts: [Products], dataSources: [productsState], port: 3000 }
+  deployable webApp { platform: web, targets: api, ui: WebApp, port: 3001 }
+}`;
 
 /** The generated tree as the build worker hands it over: path-sorted. */
 async function tree(source: string): Promise<VirtualFile[]> {
@@ -29,8 +47,8 @@ async function tree(source: string): Promise<VirtualFile[]> {
 }
 
 describe("analyzeDeployables", () => {
-  it("Acme switched to all-node boots every Hono backend, the targeted one first", async () => {
-    const allNode = ACME.replaceAll("platform: dotnet", "platform: node");
+  it("a system switched to all-node boots every Hono backend, the targeted one first", async () => {
+    const allNode = SHOP.replaceAll("platform: dotnet", "platform: node");
     expect(allNode).not.toContain("platform: dotnet");
     const out = analyzeDeployables(await tree(allNode));
     expect(out.backends).toEqual([
@@ -45,25 +63,13 @@ describe("analyzeDeployables", () => {
   });
 
   it("prefers the Hono backend the React frontend targets over path order", async () => {
-    // `catalogWeb` grows the Orders context so it can serve every page the
-    // frontend reads, then becomes the frontend's target.
-    const catalogWeb = [
-      "        contexts: [Products]",
-      "        dataSources: [productsState]",
-      "        port: 3000",
-    ].join("\n");
-    expect(ACME).toContain(catalogWeb);
-    const source = ACME.replaceAll("platform: dotnet", "platform: node")
-      .replace(
-        catalogWeb,
-        [
-          "        contexts: [Products, Orders]",
-          "        dataSources: [productsState, ordersState]",
-          "        serves: CatalogApi, SalesApi",
-          "        port: 3000",
-        ].join("\n"),
-      )
+    // The frontend scaffolds `catalogWeb`'s Catalog so it can read every page
+    // from it, then targets it.
+    const source = SHOP.replaceAll("platform: dotnet", "platform: node")
+      .replace("scaffold(subdomains: [Sales])", "scaffold(subdomains: [Catalog])")
       .replace("targets: api", "targets: catalogWeb");
+    expect(source).toContain("targets: catalogWeb");
+    expect(source).toContain("scaffold(subdomains: [Catalog])");
     const out = analyzeDeployables(await tree(source));
     expect(out.backends).toEqual([
       "catalog_web/http/index.ts",
@@ -73,8 +79,14 @@ describe("analyzeDeployables", () => {
     expect(out.unsupported).toEqual([]);
   });
 
-  it("the shipped Acme boots its only Hono backend and lists the .NET ones", async () => {
+  it("the shipped Acme boots no Hono backend and lists its one .NET backend", async () => {
     const out = analyzeDeployables(await tree(ACME));
+    expect(out.backends).toEqual([]);
+    expect(out.unsupported).toEqual([{ slug: "api", platform: "dotnet" }]);
+  });
+
+  it("a mixed system boots its only Hono backend and lists the .NET ones", async () => {
+    const out = analyzeDeployables(await tree(SHOP));
     expect(out.backends).toEqual(["catalog_web/http/index.ts"]);
     expect(out.unsupported).toEqual([
       { slug: "api", platform: "dotnet" },
@@ -92,14 +104,21 @@ describe("analyzeDeployables lists every frontend", () => {
       repository Items for Item { }
     }
   }
+  subdomain Back {
+    context Stock {
+      aggregate Bin with crudish { label: string }
+      repository Bins for Bin { }
+    }
+  }
   ui WebApp with scaffold(subdomains: [Core]) { }
-  ui ShopApp with scaffold(subdomains: [Core]) { framework: vue }
-  ui KioskApp with scaffold(subdomains: [Core]) { framework: svelte }
+  ui ShopApp with scaffold(subdomains: [Back]) { framework: vue }
+  ui KioskApp with scaffold(subdomains: [Back]) { framework: svelte }
   ui OpsApp with scaffold(subdomains: [Core]) { framework: angular }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
+  resource bt { for: Stock, kind: state, use: primary }
   deployable writer { platform: node, contexts: [Sales], dataSources: [st], port: 3000 }
-  deployable reader { platform: node, contexts: [Sales], dataSources: [st], port: 3002 }
+  deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002 }
   deployable shopWeb { platform: web, targets: reader, ui: ShopApp, port: 3003 }
   deployable adminWeb { platform: web, targets: writer, ui: WebApp, port: 3001 }
   deployable kiosk { platform: web, targets: reader, ui: KioskApp, port: 3004 }
@@ -154,13 +173,21 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
       repository Items for Item { }
     }
   }
+  subdomain Back {
+    context Stock {
+      aggregate Bin with crudish { label: string }
+      repository Bins for Bin { }
+    }
+  }
   ui WebApp with scaffold(subdomains: [Core]) { }
+  ui BackApp with scaffold(subdomains: [Back]) { }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
+  resource bt { for: Stock, kind: state, use: primary }
   deployable jvApi { platform: java, contexts: [Sales], dataSources: [st], port: 3000 }
-  deployable pyApi { platform: python, contexts: [Sales], dataSources: [st], port: 3002 }
+  deployable pyApi { platform: python, contexts: [Stock], dataSources: [bt], port: 3002 }
   deployable fzWeb { platform: feliz, targets: jvApi, ui: WebApp, port: 3001 }
-  deployable flWeb { platform: flutter, targets: pyApi, ui: WebApp, port: 3003 }
+  deployable flWeb { platform: flutter, targets: pyApi, ui: BackApp, port: 3003 }
 }`;
     const out = analyzeDeployables(await tree(source));
     expect(out.backends).toEqual([]);
@@ -176,7 +203,7 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
 
 describe("unsupportedPlatformOf", () => {
   it("finds a multi-word files-only deployable by its declared name (Targets drawer note)", async () => {
-    const { unsupported } = analyzeDeployables(await tree(ACME));
+    const { unsupported } = analyzeDeployables(await tree(SHOP));
     expect(unsupported.map((d) => d.slug)).toContain("catalog_api");
     expect(unsupportedPlatformOf(unsupported, "catalogApi")).toBe("dotnet");
     expect(unsupportedPlatformOf(unsupported, "api")).toBe("dotnet");

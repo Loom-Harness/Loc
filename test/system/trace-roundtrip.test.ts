@@ -12,7 +12,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 // each backend's native crash-log dialect).
 // ---------------------------------------------------------------------------
 
-const SOURCE = `
+const HEAD = `
 system SourceMapDemo {
   subdomain Sales {
     context Orders {
@@ -28,23 +28,41 @@ system SourceMapDemo {
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi from Sales
   ui SalesUi with scaffold(subdomains: [Sales]) { }
-
-  deployable honoApi    { platform: node                          contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
-  deployable dotnetApi  { platform: dotnet                        contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable pythonApi  { platform: python                        contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }
-  deployable javaApi    { platform: java                          contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }
-  deployable phoenixApi { platform: elixir contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000 }
-}
 `;
+
+type Backend = "node" | "dotnet" | "python" | "java" | "elixir";
+
+/** The one backend deployable hosting `Orders`, per platform.  A context
+ *  belongs to exactly one deployable, so each backend's crash-log dialect is
+ *  traced over its own generation of the same model. */
+const DEPLOYABLE: Record<Backend, string> = {
+  node: "deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }",
+  dotnet:
+    "deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }",
+  python:
+    "deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
+  java: "deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
+  elixir:
+    "deployable phoenixApi { platform: elixir contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000 }",
+};
+
+const sourceOn = (platform: Backend): string => `${HEAD}\n  ${DEPLOYABLE[platform]}\n}\n`;
+
+/** Generate the model on `platform` and return its sourcemap plus a reader
+ *  that answers every `.ddd` path with that variant's text — the parsed
+ *  in-memory document's URI (`/1.ddd`-shaped) isn't a real file on disk. */
+async function mapOn(platform: Backend): Promise<{ map: SourceMap; read: () => string }> {
+  const source = sourceOn(platform);
+  const files = await generateSystemFiles(source, { sourcemap: true });
+  return { map: JSON.parse(files.get("debug/sourcemap.json")!) as SourceMap, read: () => source };
+}
+
+// Every variant shares HEAD, so offsets and lines inside it are the same in each.
+const SOURCE = HEAD;
 
 // The line `aggregate Order {` lands on, 1-based — every backend's
 // source-kind region for `Order` chains back to this declaration.
 const AGGREGATE_LINE = SOURCE.split("\n").findIndex((l) => l.includes("aggregate Order {")) + 1;
-
-/** Read the fixture text regardless of the requested path — the parsed
- *  in-memory document's URI (`/1.ddd`-shaped) isn't a real file on disk,
- *  and this suite only ever has the one source anyway. */
-const readFixtureSource = (): string => SOURCE;
 
 /** Find the (first, sorted-for-determinism) region under `prefix` whose
  *  origin is the given kind and whose path passes `pathFilter` (used to
@@ -107,14 +125,13 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
       frame: (path: string, line: number) =>
         `(phoenix_api 0.1.0) ${path}:${line}: PhoenixApi.Orders.Order.confirm/2`,
     },
-  ])("$platform: a native-format frame into a source-kind region names Orders.Order and resolves the .ddd declaration line", async ({
+  ] as const)("$platform: a native-format frame into a source-kind region names Orders.Order and resolves the .ddd declaration line", async ({
+    platform,
     slug,
     ext,
     frame,
   }) => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
-    const raw = files.get("debug/sourcemap.json")!;
-    const map = JSON.parse(raw) as SourceMap;
+    const { map, read } = await mapOn(platform);
 
     const found = findRegion(map, `${slug}/`, "source", (p) => p.endsWith(ext));
     expect(found, `no source-kind Order region found under ${slug}/*${ext}`).toBeDefined();
@@ -122,16 +139,14 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
     const line = lineInside(region);
 
     const log = frame(path, line);
-    const annotated = annotateTrace(log, map, readFixtureSource);
+    const annotated = annotateTrace(log, map, read);
 
     expect(annotated).toContain("Orders.Order");
     expect(annotated).toMatch(new RegExp(`:${AGGREGATE_LINE}\\)$`));
   });
 
   it("java: an FQN-carrying frame into a source-kind region resolves the same way (path derived from the FQN, not the log's own path)", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
-    const raw = files.get("debug/sourcemap.json")!;
-    const map = JSON.parse(raw) as SourceMap;
+    const { map, read } = await mapOn("java");
 
     const found = findRegion(map, "java_api/", "source", (p) => p.endsWith(".java"));
     expect(found, "no source-kind Order region found under java_api/*.java").toBeDefined();
@@ -149,16 +164,14 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
     const fqn = `${classPath.replace(/\.java$/, "").replace(/\//g, ".")}.confirm`;
 
     const log = `\tat ${fqn}(${file}:${line})`;
-    const annotated = annotateTrace(log, map, readFixtureSource);
+    const annotated = annotateTrace(log, map, read);
 
     expect(annotated).toContain("Orders.Order");
     expect(annotated).toMatch(new RegExp(`:${AGGREGATE_LINE}\\)$`));
   });
 
   it("elixir: a frame into a macro-kind (scaffolded ui) region is marked [macro scaffold]", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
-    const raw = files.get("debug/sourcemap.json")!;
-    const map = JSON.parse(raw) as SourceMap;
+    const { map, read } = await mapOn("elixir");
 
     const found = findRegion(map, "phoenix_api/", "macro", (p) => p.endsWith(".ex"));
     expect(found, "no macro-kind region found under phoenix_api/*.ex").toBeDefined();
@@ -167,7 +180,7 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
     const line = lineInside(region);
 
     const log = `(phoenix_api 0.1.0) ${path}:${line}: PhoenixApiWeb.OrderListLive.render/1`;
-    const annotated = annotateTrace(log, map, readFixtureSource);
+    const annotated = annotateTrace(log, map, read);
 
     expect(annotated).toContain("[macro scaffold]");
     // The macro call site resolves to a real .ddd line too (the `ui
@@ -179,11 +192,9 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
   });
 
   it("an unmatched frame (unknown file) passes through unchanged", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
-    const raw = files.get("debug/sourcemap.json")!;
-    const map = JSON.parse(raw) as SourceMap;
+    const { map, read } = await mapOn("node");
 
     const log = "    at /nowhere/does-not-exist.ts:10:3";
-    expect(annotateTrace(log, map, readFixtureSource)).toBe(log);
+    expect(annotateTrace(log, map, read)).toBe(log);
   });
 });

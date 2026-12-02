@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { onBackend } from "../../_helpers/backend-system.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // The generated FastAPI project is gated by `ruff check` (python-build.yml).
@@ -14,8 +15,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SHOWCASE = fs.readFileSync(path.resolve(here, "../../../examples/showcase.ddd"), "utf8");
 
+/** The showcase's one backend deployable `api`, re-targeted at FastAPI. */
 async function build(source: string = SHOWCASE): Promise<Map<string, string>> {
-  return generateSystemFiles(source);
+  return generateSystemFiles(onBackend(source, "api", "python"));
 }
 
 /** The showcase reads `adhoc` in a loop; dropping that loop leaves the one

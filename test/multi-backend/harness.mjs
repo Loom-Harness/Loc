@@ -1,38 +1,54 @@
-// The multi-backend harness's booted half: generate a fixture expanded onto
-// one store (`topology.mjs`), boot the GENERATED docker-compose stack as
-// emitted, and drive the cross-backend matrices over HTTP, SQL and redis.
+// The multi-backend harness's booted half: generate ONE member's variant of a
+// fixture (`topology.mjs variantFor`), boot the GENERATED docker-compose stack
+// as emitted — its own compose project, its own database, its own redis — and
+// drive the same request script against it over HTTP, SQL and redis.
 //
 // Nothing here knows a backend's language.  Every backend is a compose service
 // built from its own generated Dockerfile; the harness talks to the published
-// api ports, the postgres and the redis — the same wiring a user boots.
+// api port, the postgres and the redis — the same wiring a user boots.
 //
-// The two checks:
-//   * shared database — a backend writes an order (a required value object,
-//     an optional one present or absent, a contained part) and every other
-//     backend reads it by id, from the database (the cache is flushed first),
-//     answering the writer's own body exactly.  Run once per owner, so every
-//     backend reads tables every other backend migrated.
-//   * cache — on one redis: an entry one backend stored is a hit on every
-//     other backend, answering the stored body even after the row changed under
-//     it; each of the six unreadable entry shapes is a miss and then, once the
-//     miss replaced it, a hit; a stored etag is replayed on every backend's hit.
+// `runScript` returns what the member answered and what it got wrong on its own:
+//   * wire     — every step's status, `x-cache-status` and normalised body (and
+//                the stored cache entry's key and fingerprint), for the caller
+//                to hold to the golden — the same script on every member, so
+//                equal recordings mean the members are interchangeable behind
+//                the api;
+//   * database — the null-consistency CHECK refuses a half-absent optional
+//                value object, and rows written straight to the table read
+//                back with the absence rule;
+//   * cache    — a read after a flush goes to the database and the next one is
+//                a hit; a stored entry answers its stored body after the row
+//                changed under it, replaying the stored etag; each of the six
+//                unreadable entry shapes is a miss and then, once the miss
+//                replaced it, a hit.
 
 import { execFileSync, execSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
-import { MEMBERS, orderedPairs, serviceOf } from "./topology.mjs";
 
 export const CACHE_STATUS_HEADER = "x-cache-status";
 
 const PG_PORT = Number(process.env.LOOM_MB_PG_PORT ?? 55432);
 const REDIS_PORT = Number(process.env.LOOM_MB_REDIS_PORT ?? 56379);
 
-const portOf = (key) => MEMBERS.find((m) => m.key === key).port;
-export const baseOf = (key) => `http://localhost:${portOf(key)}`;
-
 // --------------------------------------------------------------------------
 // The stack.
+
+/** The emitted compose file's facts the harness needs: the host port the
+ *  deployable's api is published on, and the database its DATABASE_URL names. */
+export function composeFacts(composeText, service) {
+  const at = composeText.indexOf(`\n  ${service}:\n`);
+  if (at < 0) throw new Error(`multi-backend: no compose service ${service}`);
+  const rest = composeText.slice(at + service.length + 5);
+  const end = rest.search(/\n {2}\S/);
+  const block = end < 0 ? rest : rest.slice(0, end);
+  const port = /-\s*"(\d+):\d+"/.exec(block)?.[1];
+  const database = /DATABASE_URL:\s*"?postgres(?:ql)?:\/\/[^"\s]*\/(\w+)/.exec(block)?.[1];
+  if (!port || !database)
+    throw new Error(`multi-backend: compose service ${service} publishes no port or names no database`);
+  return { port: Number(port), database };
+}
 
 /** Publish the store's two ports for the harness, beside the emitted file. */
 function writeOverride(out) {
@@ -75,8 +91,11 @@ function adaptGradleForProxy(dir) {
   return ["--build-arg", `JAVA_TOOL_OPTIONS=-Dhttps.proxyHost=${url.hostname} -Dhttps.proxyPort=${url.port}`];
 }
 
-export function makeStack({ project, out, members }) {
+/** One member's stack: `out` is the generated tree, `service` its one backend
+ *  deployable. */
+export function makeStack({ project, out, service }) {
   const override = writeOverride(out);
+  const facts = composeFacts(readFileSync(join(out, "docker-compose.yml"), "utf8"), service);
   const compose = (args, opts = {}) =>
     execSync(`docker compose -p ${project} -f docker-compose.yml -f ${override} ${args}`, {
       cwd: out,
@@ -86,47 +105,42 @@ export function makeStack({ project, out, members }) {
       ...opts,
     });
   return {
+    service,
+    base: `http://localhost:${facts.port}`,
     compose,
-    /** Build each member's image under the tag compose looks for, so `up`
-     *  needs no build.  Host networking and the caller's proxy reach the
-     *  package registries from a sandbox; on a plain runner both are inert.
-     *  Docker's layer cache makes a rebuild after an owner change cost only
-     *  the layers ownership touches. */
+    /** Build the member's image under the tag compose looks for, so `up` needs
+     *  no build.  Host networking and the caller's proxy reach the package
+     *  registries from a sandbox; on a plain runner both are inert.  Returns
+     *  the build's seconds. */
     build() {
       const proxy = ["HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"].flatMap((k) =>
         process.env[k] ? ["--build-arg", `${k}=${process.env[k]}`] : [],
       );
       const caDir = process.env.LOOM_E2E_CA_DIR;
-      const times = {};
-      for (const key of members) {
-        const dir = join(out, serviceOf(key));
-        if (caDir && existsSync(caDir)) {
-          mkdirSync(join(dir, "certs"), { recursive: true });
-          for (const crt of readdirSync(caDir).filter((f) => f.endsWith(".crt")))
-            copyFileSync(join(caDir, crt), join(dir, "certs", crt));
-        }
-        const javaArgs = adaptGradleForProxy(dir);
-        const t0 = Date.now();
-        execFileSync(
-          "docker",
-          [
-            "build",
-            "--network",
-            "host",
-            ...proxy,
-            ...(proxy.length > 0
-              ? ["--build-arg", "NO_PROXY=localhost", "--build-arg", "no_proxy=localhost"]
-              : []),
-            ...javaArgs,
-            "-t",
-            `${project}-${serviceOf(key)}`,
-            dir,
-          ],
-          { stdio: process.env.LOOM_MB_QUIET_BUILD === "1" ? "pipe" : "inherit", timeout: 1_800_000 },
-        );
-        times[key] = Math.round((Date.now() - t0) / 1000);
+      const dir = join(out, service);
+      if (caDir && existsSync(caDir)) {
+        mkdirSync(join(dir, "certs"), { recursive: true });
+        for (const crt of readdirSync(caDir).filter((f) => f.endsWith(".crt")))
+          copyFileSync(join(caDir, crt), join(dir, "certs", crt));
       }
-      return times;
+      const javaArgs = adaptGradleForProxy(dir);
+      const t0 = Date.now();
+      execFileSync(
+        "docker",
+        [
+          "build",
+          "--network",
+          "host",
+          ...proxy,
+          ...(proxy.length > 0 ? ["--build-arg", "NO_PROXY=localhost", "--build-arg", "no_proxy=localhost"] : []),
+          ...javaArgs,
+          "-t",
+          `${project}-${service}`,
+          dir,
+        ],
+        { stdio: process.env.LOOM_MB_QUIET_BUILD === "1" ? "pipe" : "inherit", timeout: 1_800_000 },
+      );
+      return Math.round((Date.now() - t0) / 1000);
     },
     up() {
       compose("up -d --no-build");
@@ -148,10 +162,25 @@ export function makeStack({ project, out, members }) {
     /** One SQL statement through the db container's psql; rows as text. */
     sql(statement) {
       return compose(
-        `exec -T db psql -U postgres -d primary -At -v ON_ERROR_STOP=1 -c ${JSON.stringify(statement)}`,
+        `exec -T db psql -U postgres -d ${facts.database} -At -v ON_ERROR_STOP=1 -c ${JSON.stringify(statement)}`,
       ).trim();
     },
   };
+}
+
+/** Wait until compose reports the member healthy — by the healthcheck the
+ *  generated compose file declares. */
+export async function waitUp(stack, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let health = "absent";
+  while (Date.now() < deadline) {
+    const lines = stack.compose("ps --all --format json").trim().split("\n").filter(Boolean);
+    const c = lines.map((l) => JSON.parse(l)).find((x) => x.Service === stack.service);
+    health = c ? c.Health || c.State : "absent";
+    if (health === "healthy") return;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  throw new Error(`${stack.service} not healthy (${health})`);
 }
 
 // --------------------------------------------------------------------------
@@ -212,8 +241,8 @@ export function redis(...args) {
 // --------------------------------------------------------------------------
 // HTTP.
 
-export async function call(key, method, path, body) {
-  const r = await fetch(`${baseOf(key)}${path}`, {
+export async function call(stack, method, path, body) {
+  const r = await fetch(`${stack.base}${path}`, {
     method,
     headers: body === undefined ? {} : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -228,30 +257,30 @@ export async function call(key, method, path, body) {
   return { status: r.status, json, text, headers: r.headers };
 }
 
-/** Wait until compose reports every member healthy — by the healthcheck the
- *  generated compose file declares, so a member whose tables are wrong still
- *  comes up and its defect shows as a matrix cell, not a boot failure. */
-export async function waitUp(stack, members, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  let health = {};
-  while (Date.now() < deadline) {
-    const lines = stack.compose("ps --all --format json").trim().split("\n").filter(Boolean);
-    health = Object.fromEntries(
-      lines.map((l) => JSON.parse(l)).map((c) => [c.Service, c.Health || c.State]),
-    );
-    if (members.every((k) => health[serviceOf(k)] === "healthy")) return;
-    await new Promise((r) => setTimeout(r, 3000));
-  }
-  throw new Error(
-    `not healthy: ${members
-      .filter((k) => health[serviceOf(k)] !== "healthy")
-      .map((k) => `${k} (${health[serviceOf(k)] ?? "absent"})`)
-      .join(", ")}`,
-  );
-}
-
 // --------------------------------------------------------------------------
 // Comparing answers.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A body with what legitimately differs between two runs taken out: every
+ *  `id` value and every uuid-shaped string becomes `<id>`. */
+export function normaliseBody(value, key) {
+  if (Array.isArray(value)) return value.map((v) => normaliseBody(v));
+  if (value !== null && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, normaliseBody(v, k)]));
+  if (typeof value === "string" && (key === "id" || UUID.test(value))) return "<id>";
+  return value;
+}
+
+/** The recorded form of one answer. */
+function observe(step, res) {
+  return {
+    step,
+    status: res.status,
+    cache: res.headers.get(CACHE_STATUS_HEADER),
+    body: res.json === undefined ? res.text : normaliseBody(res.json),
+  };
+}
 
 /** Deep difference between two JSON values, as `path: a ≠ b` lines. */
 export function jsonDiff(a, b, path = "$") {
@@ -272,93 +301,36 @@ export function jsonDiff(a, b, path = "$") {
   return JSON.stringify(a) === JSON.stringify(b) ? [] : [`${path}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`];
 }
 
-// --------------------------------------------------------------------------
-// The shared-database check.
-
-/** The two orders every writer creates: one with the optional value object
- *  and a contained part, one with neither. */
-const ORDERS = [
-  { shape: "full", create: (w) => ({ code: `F-${w}`, total: { amount: 40, currency: "EUR" }, lead: { days: 3 } }), line: { sku: "S-1", qty: 2 } },
-  { shape: "bare", create: (w) => ({ code: `B-${w}`, total: { amount: 5, currency: "USD" } }) },
-];
-
-/**
- * Every member writes both orders; every member reads every order by id from
- * the database (the redis is flushed before each read) and must answer the
- * WRITER's own read exactly.  Returns the failures as `{name, error}` — the
- * shape the behavioural tier's `settle` judges.
- */
-export async function sharedDatabaseMatrix(stack, members, owner) {
+/** Every difference between a member's recording and the golden, as
+ *  `{name, error}` failures named `<member>: <step>` — the shape the
+ *  behavioural tier's `settle` judges. */
+export function compareWire(key, golden, observed) {
   const failures = [];
-  const fail = (name, error) => failures.push({ name: `${name} (owner ${owner})`, error });
-  const written = [];
-  for (const w of members) {
-    for (const o of ORDERS) {
-      const created = await call(w, "POST", "/api/orders", o.create(w));
-      if (created.status !== 201 || typeof created.json?.id !== "string") {
-        fail(`${w} writes ${o.shape}`, `create → ${created.status} ${created.text.slice(0, 200)}`);
-        continue;
-      }
-      const id = created.json.id;
-      if (o.line) {
-        const added = await call(w, "POST", `/api/orders/${id}/add_line`, o.line);
-        if (added.status >= 300) {
-          fail(`${w} writes ${o.shape}`, `add_line → ${added.status} ${added.text.slice(0, 200)}`);
-          continue;
-        }
-      }
-      await redis("FLUSHALL");
-      const own = await call(w, "GET", `/api/orders/${id}`);
-      if (own.status !== 200) {
-        fail(`${w} reads its own ${o.shape}`, `GET → ${own.status} ${own.text.slice(0, 200)}`);
-        continue;
-      }
-      written.push({ writer: w, shape: o.shape, id, body: own.json });
+  const byStep = new Map(observed.map((o) => [o.step, o]));
+  for (const g of golden) {
+    const o = byStep.get(g.step);
+    if (!o) {
+      failures.push({ name: `${key}: ${g.step}`, error: "step missing from the recording" });
+      continue;
     }
+    const diff = jsonDiff(g, o);
+    if (diff.length > 0) failures.push({ name: `${key}: ${g.step}`, error: `differs from the golden: ${diff.join("; ")}` });
   }
-  for (const { writer, shape, id, body } of written) {
-    for (const r of members.filter((k) => k !== writer)) {
-      await redis("FLUSHALL");
-      const read = await call(r, "GET", `/api/orders/${id}`);
-      const name = `${writer} → ${r} ${shape}`;
-      if (read.status !== 200) fail(name, `GET → ${read.status} ${read.text.slice(0, 200)}`);
-      else if (read.headers.get(CACHE_STATUS_HEADER) !== "miss")
-        fail(name, `the read did not go to the database: ${CACHE_STATUS_HEADER}: ${read.headers.get(CACHE_STATUS_HEADER)}`);
-      else {
-        const diff = jsonDiff(body, read.json);
-        if (diff.length > 0) fail(name, `body differs (writer ≠ reader): ${diff.join("; ")}`);
-      }
-    }
-  }
-  // An optional value object stored as columns is absent exactly when its
-  // required leaves are NULL (`absenceProbe`), and the shared CHECK refuses a
-  // row whose required leaves are NULL while an optional one is set.  Rows
-  // written straight to the table, so every member reads the same bytes.
-  let absenceCells = 0;
-  const seeded = written[0];
-  if (seeded) {
-    const table = orderTable(stack);
-    try {
-      stack.sql(`UPDATE ${table} SET lead_days = NULL, lead_note = 'orphan' WHERE id = '${seeded.id}'`);
-      fail("absence: required leaf NULL, optional leaf set", "the database accepted the row");
-    } catch {
-      // refused by the null-consistency CHECK, as it must be
-    }
-    absenceCells++;
-    for (const row of ABSENCE_ROWS) {
-      stack.sql(`UPDATE ${table} SET ${row.set} WHERE id = '${seeded.id}'`);
-      for (const r of members) {
-        absenceCells++;
-        await redis("FLUSHALL");
-        const read = await call(r, "GET", `/api/orders/${seeded.id}`);
-        const name = `absence: ${row.shape} → ${r}`;
-        if (read.status !== 200) fail(name, `GET → ${read.status} ${read.text.slice(0, 200)}`);
-        else if (!row.reads(read.json?.lead)) fail(name, `lead read as ${JSON.stringify(read.json?.lead)}`);
-      }
-    }
-  }
-  return { failures, cells: written.length * (members.length - 1) + absenceCells };
+  const known = new Set(golden.map((g) => g.step));
+  for (const o of observed)
+    if (!known.has(o.step)) failures.push({ name: `${key}: ${o.step}`, error: "step absent from the golden" });
+  return failures;
 }
+
+// --------------------------------------------------------------------------
+// The script.
+
+/** The two orders the script creates: one with the optional value object and
+ *  a contained part, one with neither. */
+const ORDERS = [
+  { shape: "full", create: { code: "F-1", total: { amount: 40, currency: "EUR" }, lead: { days: 3 } }, line: { sku: "S-1", qty: 2 } },
+  { shape: "bare", create: { code: "B-1", total: { amount: 5, currency: "USD" } } },
+];
 
 /** Rows of the optional `lead` value object written straight to the table,
  *  each with what every member must read it as. */
@@ -375,26 +347,7 @@ const ABSENCE_ROWS = [
   },
 ];
 
-// --------------------------------------------------------------------------
-// The cache check.
-
-/** The one entry key the redis holds for `id`. */
-async function entryKeyOf(id) {
-  const keys = (await redis("KEYS", `*${id}`)) ?? [];
-  if (keys.length !== 1) throw new Error(`expected one cache entry for ${id}, found ${JSON.stringify(keys)}`);
-  return keys[0];
-}
-
-/** The order table, schema-qualified — wherever the owner's migrations put it. */
-function orderTable(stack) {
-  const t = stack.sql(
-    "SELECT table_schema || '.' || table_name FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'code' AND table_schema NOT IN ('pg_catalog', 'information_schema')",
-  );
-  if (!t || t.includes("\n")) throw new Error(`expected one orders table, found ${JSON.stringify(t)}`);
-  return t;
-}
-
-/** The six entry shapes every backend must read as a miss (CACHE_ENTRY,
+/** The six entry shapes a member must read as a miss (CACHE_ENTRY,
  *  `src/ir/plan/cache.ts`): `fp` is the scope fingerprint the stored entry
  *  used, `body` a valid answer's body text. */
 export const UNREADABLE = [
@@ -406,86 +359,156 @@ export const UNREADABLE = [
   ["a non-JSON body text", (fp) => JSON.stringify({ [fp]: { body: "{oops", etag: null } })],
 ];
 
-export async function cacheMatrix(stack, members) {
-  const failures = [];
-  const fail = (name, error) => failures.push({ name, error });
-  const table = orderTable(stack);
-  let cells = 0;
-  let replays = 0;
+/** The order table, schema-qualified — wherever the member's migrations put it. */
+function orderTable(stack) {
+  const t = stack.sql(
+    "SELECT table_schema || '.' || table_name FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'code' AND table_schema NOT IN ('pg_catalog', 'information_schema')",
+  );
+  if (!t || t.includes("\n")) throw new Error(`expected one orders table, found ${JSON.stringify(t)}`);
+  return t;
+}
 
-  // Writer → reader: W's miss stores the entry, the row then changes under the
-  // cache, and R must answer W's stored body as a hit.
-  for (const [w, r] of orderedPairs(members)) {
-    cells++;
-    const name = `cache ${w} → ${r}`;
-    const created = await call(w, "POST", "/api/orders", { code: `C-${w}-${r}`, total: { amount: 1, currency: "EUR" } });
-    if (created.status !== 201) {
-      fail(name, `create → ${created.status}`);
-      continue;
-    }
-    const id = created.json.id;
+/** The one entry key the redis holds for `id`. */
+async function entryKeyOf(id) {
+  const keys = (await redis("KEYS", `*${id}`)) ?? [];
+  if (keys.length !== 1) throw new Error(`expected one cache entry for ${id}, found ${JSON.stringify(keys)}`);
+  return keys[0];
+}
+
+/**
+ * Drive the request script against one member's stack.  Returns the recording
+ * the caller holds to the golden, and the member's own `database` and `cache`
+ * failures.  `expectEtag` — the member is documented to send an ETag on
+ * `GET /{id}` (node, docs/resources.md), so its replay cells must observe one.
+ */
+export async function runScript(stack, { expectEtag = false } = {}) {
+  const wire = [];
+  const failures = { database: [], cache: [] };
+  const cells = { database: 0, cache: 0 };
+  const fail = (check, name, error) => failures[check].push({ name, error });
+  const record = (step, res) => {
+    wire.push(observe(step, res));
+    return res;
+  };
+
+  // Writes and reads, recorded for the golden; the read after a flush must go
+  // to the database and the next one must be a hit.
+  const written = [];
+  for (const o of ORDERS) {
+    const created = record(`${o.shape}: create`, await call(stack, "POST", "/api/orders", o.create));
+    const id = created.json?.id;
+    if (created.status !== 201 || typeof id !== "string") continue;
+    if (o.line) record(`${o.shape}: add_line`, await call(stack, "POST", `/api/orders/${id}/add_line`, o.line));
     await redis("FLUSHALL");
-    const stored = await call(w, "GET", `/api/orders/${id}`);
-    if (stored.headers.get(CACHE_STATUS_HEADER) !== "miss") {
-      fail(name, `writer's first read answered ${CACHE_STATUS_HEADER}: ${stored.headers.get(CACHE_STATUS_HEADER)}`);
+    const first = record(`${o.shape}: read after a flush`, await call(stack, "GET", `/api/orders/${id}`));
+    const again = record(`${o.shape}: read again`, await call(stack, "GET", `/api/orders/${id}`));
+    cells.cache++;
+    if (first.headers.get(CACHE_STATUS_HEADER) !== "miss")
+      fail("cache", `${o.shape}: read after a flush`, `${CACHE_STATUS_HEADER}: ${first.headers.get(CACHE_STATUS_HEADER)} (expected miss)`);
+    else if (again.headers.get(CACHE_STATUS_HEADER) !== "hit")
+      fail("cache", `${o.shape}: read again`, `${CACHE_STATUS_HEADER}: ${again.headers.get(CACHE_STATUS_HEADER)} (expected hit)`);
+    written.push({ shape: o.shape, id });
+  }
+
+  const table = orderTable(stack);
+
+  // An optional value object stored as columns is absent exactly when its
+  // required leaves are NULL, and the CHECK refuses a row whose required
+  // leaves are NULL while an optional one is set.
+  const seeded = written[0];
+  if (seeded) {
+    cells.database++;
+    try {
+      stack.sql(`UPDATE ${table} SET lead_days = NULL, lead_note = 'orphan' WHERE id = '${seeded.id}'`);
+      fail("database", "absence: required leaf NULL, optional leaf set", "the database accepted the row");
+    } catch {
+      // refused by the null-consistency CHECK, as it must be
+    }
+    for (const row of ABSENCE_ROWS) {
+      cells.database++;
+      stack.sql(`UPDATE ${table} SET ${row.set} WHERE id = '${seeded.id}'`);
+      await redis("FLUSHALL");
+      const read = record(`absence: ${row.shape}`, await call(stack, "GET", `/api/orders/${seeded.id}`));
+      if (read.status !== 200) fail("database", `absence: ${row.shape}`, `GET → ${read.status} ${read.text.slice(0, 200)}`);
+      else if (!row.reads(read.json?.lead))
+        fail("database", `absence: ${row.shape}`, `lead read as ${JSON.stringify(read.json?.lead)}`);
+    }
+  }
+
+  // A stored entry answers its stored body after the row changed under it,
+  // replaying the stored etag.  The entry's key and fingerprint are recorded,
+  // so every member stores the same entry for the same read.
+  {
+    cells.cache++;
+    const name = "stored entry answers after the row changed";
+    const created = await call(stack, "POST", "/api/orders", { code: "C-1", total: { amount: 1, currency: "EUR" } });
+    const id = created.json?.id;
+    if (created.status !== 201 || typeof id !== "string") fail("cache", name, `create → ${created.status}`);
+    else {
+      await redis("FLUSHALL");
+      const stored = await call(stack, "GET", `/api/orders/${id}`);
+      const key = await entryKeyOf(id).catch((e) => e);
+      if (key instanceof Error) fail("cache", name, key.message);
+      else {
+        let fp;
+        try {
+          [fp] = Object.keys(JSON.parse(await redis("GET", key)));
+        } catch (e) {
+          fail("cache", name, `the miss stored an unreadable entry: ${e.message}`);
+        }
+        wire.push({ step: "cache entry", key: key.replaceAll(id, "<id>"), fingerprint: fp?.replaceAll(id, "<id>") ?? null });
+      }
+      stack.sql(`UPDATE ${table} SET code = 'under-the-cache' WHERE id = '${id}'`);
+      const hit = await call(stack, "GET", `/api/orders/${id}`);
+      if (hit.status !== 200 || hit.headers.get(CACHE_STATUS_HEADER) !== "hit")
+        fail("cache", name, `answered ${hit.status} ${CACHE_STATUS_HEADER}: ${hit.headers.get(CACHE_STATUS_HEADER)}`);
+      else {
+        const diff = jsonDiff(stored.json, hit.json);
+        if (diff.length > 0) fail("cache", name, `hit body differs from the stored one: ${diff.join("; ")}`);
+        const etag = stored.headers.get("etag");
+        if (etag !== null && hit.headers.get("etag") !== etag)
+          fail("cache", name, `stored etag ${etag} not replayed (got ${hit.headers.get("etag")})`);
+        if (etag === null && expectEtag)
+          fail("cache", "etag replay", "the read carried no etag, so no hit was checked for replaying one");
+      }
+    }
+  }
+
+  // Unreadable entries: each shape is a miss, and the miss replaces it, so the
+  // next read is a hit.
+  for (const [shape, make] of UNREADABLE) {
+    cells.cache++;
+    const name = `unreadable ${shape}`;
+    const created = await call(stack, "POST", "/api/orders", { code: "U-1", total: { amount: 2, currency: "EUR" } });
+    const id = created.json?.id;
+    await redis("FLUSHALL");
+    const first = await call(stack, "GET", `/api/orders/${id}`);
+    const key = await entryKeyOf(id).catch((e) => e);
+    if (key instanceof Error) {
+      fail("cache", name, key.message);
       continue;
     }
-    stack.sql(`UPDATE ${table} SET code = 'under-the-cache' WHERE id = '${id}'`);
-    const hit = await call(r, "GET", `/api/orders/${id}`);
-    if (hit.status !== 200 || hit.headers.get(CACHE_STATUS_HEADER) !== "hit")
-      fail(name, `reader answered ${hit.status} ${CACHE_STATUS_HEADER}: ${hit.headers.get(CACHE_STATUS_HEADER)}`);
-    else {
-      const diff = jsonDiff(stored.json, hit.json);
-      if (diff.length > 0) fail(name, `hit body differs from the stored one: ${diff.join("; ")}`);
-      const etag = stored.headers.get("etag");
-      if (etag !== null) {
-        replays++;
-        if (hit.headers.get("etag") !== etag) fail(name, `stored etag ${etag} not replayed (got ${hit.headers.get("etag")})`);
-      }
+    // The fingerprint is whatever key the member's own miss stored its answer
+    // under; the shapes are built around the body text it answered.
+    let fp;
+    try {
+      [fp] = Object.keys(JSON.parse(await redis("GET", key)));
+    } catch (e) {
+      fail("cache", name, `the miss stored an unreadable entry: ${e.message}`);
+      continue;
     }
+    await redis("SET", key, make(fp, first.text));
+    const miss = await call(stack, "GET", `/api/orders/${id}`);
+    if (miss.status !== 200 || miss.headers.get(CACHE_STATUS_HEADER) !== "miss") {
+      fail("cache", name, `answered ${miss.status} ${CACHE_STATUS_HEADER}: ${miss.headers.get(CACHE_STATUS_HEADER)} (expected 200 miss)`);
+      continue;
+    }
+    const diff = jsonDiff(first.json, miss.json);
+    if (diff.length > 0) fail("cache", name, `the miss answered another body: ${diff.join("; ")}`);
+    const again = await call(stack, "GET", `/api/orders/${id}`);
+    if (again.headers.get(CACHE_STATUS_HEADER) !== "hit")
+      fail("cache", name, `the miss did not replace the entry: next read ${CACHE_STATUS_HEADER}: ${again.headers.get(CACHE_STATUS_HEADER)}`);
   }
 
-  // node sends an ETag on `GET /{id}` (docs/resources.md), so with node on the
-  // store the replay cells must have observed one; otherwise they proved nothing.
-  if (members.includes("node") && replays === 0)
-    fail("cache etag replay", "no writer's read carried an etag, so no hit was checked for replaying one");
-
-  // Unreadable entries: each shape is a miss on every reader, and the miss
-  // replaces it, so the next read is a hit.
-  for (const r of members) {
-    for (const [shape, make] of UNREADABLE) {
-      cells++;
-      const name = `cache unreadable ${shape} → ${r}`;
-      const created = await call(r, "POST", "/api/orders", { code: `U-${r}`, total: { amount: 2, currency: "EUR" } });
-      const id = created.json?.id;
-      await redis("FLUSHALL");
-      const first = await call(r, "GET", `/api/orders/${id}`);
-      const key = await entryKeyOf(id).catch((e) => e);
-      if (key instanceof Error) {
-        fail(name, key.message);
-        continue;
-      }
-      // The fingerprint is whatever key the reader's own miss stored its
-      // answer under; the shapes are built around the body text it answered.
-      let fp;
-      try {
-        [fp] = Object.keys(JSON.parse(await redis("GET", key)));
-      } catch (e) {
-        fail(name, `the reader's own miss stored an unreadable entry: ${e.message}`);
-        continue;
-      }
-      await redis("SET", key, make(fp, first.text));
-      const miss = await call(r, "GET", `/api/orders/${id}`);
-      if (miss.status !== 200 || miss.headers.get(CACHE_STATUS_HEADER) !== "miss") {
-        fail(name, `answered ${miss.status} ${CACHE_STATUS_HEADER}: ${miss.headers.get(CACHE_STATUS_HEADER)} (expected 200 miss)`);
-        continue;
-      }
-      const diff = jsonDiff(first.json, miss.json);
-      if (diff.length > 0) fail(name, `the miss answered another body: ${diff.join("; ")}`);
-      const again = await call(r, "GET", `/api/orders/${id}`);
-      if (again.headers.get(CACHE_STATUS_HEADER) !== "hit")
-        fail(name, `the miss did not replace the entry: next read ${CACHE_STATUS_HEADER}: ${again.headers.get(CACHE_STATUS_HEADER)}`);
-    }
-  }
-  return { failures, cells };
+  return { wire, failures, cells };
 }

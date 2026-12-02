@@ -160,17 +160,15 @@ system Acme {
   resource orderState   { for: Orders,   kind: state, use: primary }
   resource productState { for: Products, kind: state, use: primary }
 
-  // Pick a runtime per deployable.  Switch any time.
-  deployable api    { platform: node,   contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000 }
-  deployable apiNet { platform: dotnet, contexts: [Orders, Products], dataSources: [orderState, productState], port: 8080 }
-  deployable apiPhx { platform: elixir, contexts: [Orders, Products], dataSources: [orderState, productState], port: 4000 }
+  // Pick the runtime: node, dotnet, python, java or elixir.  Switch any time.
+  deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000 }
 
   ui WebApp with scaffold(subdomains: [Sales, Catalog]) { }
 
   // React frontend targets any backend; design pack swappable.
   deployable webApp {
     platform: web
-    targets:  api          // switch to apiNet or apiPhx anytime
+    targets:  api
     ui:       WebApp
     design:   shadcn       // or mantine, mui, chakra
     port:     3001

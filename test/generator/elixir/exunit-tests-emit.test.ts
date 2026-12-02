@@ -54,7 +54,6 @@ system Shop {
   api SalesApi from Sales
   storage primary { type: postgres }
   resource sellingState { for: Selling, kind: state, use: primary }
-  deployable ashApi { platform: elixir contexts: [Selling] dataSources: [sellingState] serves: SalesApi port: 4000 }
   deployable vanApi { platform: elixir contexts: [Selling] dataSources: [sellingState] serves: SalesApi port: 4001 }
 }
 `;

@@ -13,14 +13,21 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(here, "..", "e2e", "fixtures", "elixir-vanilla-build", "key-lookup.ddd");
 
 let files: Map<string, string>;
 beforeAll(async () => {
-  files = await generateSystemFiles(fs.readFileSync(FIXTURE, "utf8"));
+  // The fixture's one backend `api`, generated once per backend platform.
+  files = await generateSystemFilesOnBackends(fs.readFileSync(FIXTURE, "utf8"), "api", {
+    node: "nodeApi",
+    dotnet: "dotnetApi",
+    java: "javaApi",
+    python: "pythonApi",
+    elixir: "elixirApi",
+  });
 });
 
 function file(suffix: string): string {

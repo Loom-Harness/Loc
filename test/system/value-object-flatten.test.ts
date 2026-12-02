@@ -6,7 +6,7 @@
 // the ORM (a runtime mismatch the no-op-DB gates mask).
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const FIXTURE = `
 system TV {
@@ -22,12 +22,15 @@ system TV {
   }
   api SApi from S
   deployable h { platform: node            contexts: [C] dataSources: [cState] serves: SApi port: 3000 }
-  deployable d { platform: dotnet          contexts: [C] dataSources: [cState] serves: SApi port: 8080 }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
-  deployable p { platform: elixir contexts: [C] dataSources: [cState] serves: SApi port: 4000 }
 }
 `;
+
+// One model, generated once per backend: the deployable `h` re-targeted and
+// renamed to `d` (.NET) and `p` (Phoenix).
+const generate = () =>
+  generateSystemFilesOnBackends(FIXTURE, "h", { node: "h", dotnet: "d", elixir: "p" });
 
 function findFile(files: Map<string, string>, pattern: RegExp): string {
   for (const [k, v] of files) if (pattern.test(k)) return v;
@@ -36,7 +39,7 @@ function findFile(files: Map<string, string>, pattern: RegExp): string {
 
 describe("value-object migration — flatten into columns on every backend", () => {
   it("the Hono migration flattens the value object into columns, not one JSONB", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generate();
     const sql = findFile(files, /h\/db\/migrations\/.*\.sql$/);
     expect(sql).toMatch(/"price_amount"\s+DECIMAL/i);
     expect(sql).toMatch(/"price_currency"\s+TEXT/i);
@@ -45,14 +48,14 @@ describe("value-object migration — flatten into columns on every backend", () 
   });
 
   it("the drizzle schema column names match the migration (so boot ⇄ ORM agree)", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generate();
     const schema = findFile(files, /h\/db\/schema\.ts$/);
     expect(schema).toMatch(/price_amount:\s*numeric\("price_amount"\)/);
     expect(schema).toMatch(/price_currency:\s*text\("price_currency"\)/);
   });
 
   it(".NET names the EF owned-type columns to match the migration's snake columns", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generate();
     const cfg = findFile(files, /Configurations\/OrderConfiguration\.cs$/);
     // EF's default would be `Price_Amount`; the owned columns are named to
     // the migration's snake (`price_amount`) so the runtime schema agrees.
@@ -65,7 +68,7 @@ describe("value-object migration — flatten into columns on every backend", () 
   });
 
   it("the Phoenix migration and Ecto schema map the same leaf columns", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generate();
     const exs = findFile(files, /p\/priv\/repo\/migrations\/.*create_orders\.exs$/);
     expect(exs).toMatch(/add :price_amount, :decimal, null: false/);
     expect(exs).toMatch(/add :price_currency, :text, null: false/);

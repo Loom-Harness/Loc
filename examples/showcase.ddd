@@ -801,17 +801,9 @@ system DevPlatform {
     // runtime-verified example is examples/timers.ddd.)
     timerSource catalogSweep { for: CatalogSweepTick, cron: "0 3 * * *" }
 
-    // ----- Backend deployables (same contexts for OpenAPI parity) -----
-    deployable dotnetApi {
-        platform: dotnet
-        contexts: [Catalog, Builds, People]
-        dataSources: [catalogState, buildsState, peopleState, catalogCache]
-        serves: ProjectsApi, DeliveryApi, AccountsApi
-        port: 8080
-        auth: required
-    }
+    // ----- Backend deployable: the conformance harnesses generate it once per backend -----
 
-    deployable honoApi {
+    deployable api {
         platform: node
         contexts: [Catalog, Builds, People]
         dataSources: [catalogState, buildsState, peopleState, catalogCache]
@@ -820,40 +812,13 @@ system DevPlatform {
         auth: required
     }
 
-    deployable pythonApi {
-        platform: python
-        contexts: [Catalog, Builds, People]
-        dataSources: [catalogState, buildsState, peopleState, catalogCache]
-        serves: ProjectsApi, DeliveryApi, AccountsApi
-        port: 8000
-        auth: required
-    }
-
-    deployable javaApi {
-        platform: java
-        contexts: [Catalog, Builds, People]
-        dataSources: [catalogState, buildsState, peopleState, catalogCache]
-        serves: ProjectsApi, DeliveryApi, AccountsApi
-        port: 8081
-        auth: required
-    }
-
-    deployable phoenixApi {
-        platform: elixir
-        contexts: [Catalog, Builds, People]
-        dataSources: [catalogState, buildsState, peopleState, catalogCache]
-        serves: ProjectsApi, DeliveryApi, AccountsApi
-        port: 4000
-        auth: required
-    }
-
     // ----- Frontend deployables: all three ui-binding forms -----
 
     // Compose-block binding form.
     deployable consoleWeb {
         platform: web
-        targets: dotnetApi
-        ui: Console { Projects: dotnetApi, Delivery: dotnetApi, Accounts: dotnetApi }
+        targets: api
+        ui: Console { Projects: api, Delivery: api, Accounts: api }
         port: 3001
         auth: required
         design: mantine
@@ -863,7 +828,7 @@ system DevPlatform {
     // static host — the removed `ui Ops { framework: react }` block was a no-op).
     deployable opsWeb {
         platform: web
-        targets: honoApi
+        targets: api
         ui: Ops
         port: 3002
         design: mantine
@@ -872,13 +837,13 @@ system DevPlatform {
     // Sugar binding form (UiSugarBinding), no api params on the ui.
     deployable adminWeb {
         platform: web
-        targets: honoApi
+        targets: api
         ui: Admin
         port: 3003
         design: shadcn
     }
 
-    // One front door over the two frontends that share `honoApi`: `/api` goes
+    // One front door over the two frontends that share `api`: `/api` goes
     // to the backend, `/admin` to the admin bundle (built under that path),
     // and the root to the ops console.
     deployable site {
@@ -896,13 +861,13 @@ system DevPlatform {
     // -----------------------------------------------------------------
     // End-to-end tests.
     // -----------------------------------------------------------------
-    test e2e "create a project then read it back" against dotnetApi verifies TC-002 {
+    test e2e "create a project then read it back" against api verifies TC-002 {
         let p = api.projects.create({ name: "Atlas", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z" })
         let read = api.projects.getById(p)
         expect(read.name).toBe("Atlas")
     }
 
-    test e2e "create and read a build" against honoApi {
+    test e2e "create and read a build" against api {
         let b = api.builds.create({ commitSha: "abc1234", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z" })
         let read = api.builds.getById(b)
         expect(read.commitSha).toBe("abc1234")
@@ -917,7 +882,7 @@ system DevPlatform {
     // These add no new API surface, so the per-PR spec-diff is unaffected.
 
     // Operation route: `promote` runs its body (`total := total + 1`) + emits.
-    test e2e "promoting a passing build increments its total" against dotnetApi {
+    test e2e "promoting a passing build increments its total" against api {
         let b = api.builds.create({ commitSha: "deadbee", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z" })
         api.builds.promote(b, { env: "production" })
         let read = api.builds.getById(b)
@@ -928,7 +893,7 @@ system DevPlatform {
     // NB: a distinct name from the "create a project then read it back" test —
     // `unique (name)` on Project means reusing "Atlas" would collide (23505 →
     // 409) once both tests actually persist under auth.
-    test e2e "renaming a project updates its name" against honoApi {
+    test e2e "renaming a project updates its name" against api {
         let p = api.projects.create({ name: "Nebula", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z" })
         api.projects.rename(p, { newName: "Orion" })
         let read = api.projects.getById(p)
@@ -936,14 +901,14 @@ system DevPlatform {
     }
 
     // Find route (nullable single): `byName` returns the created project.
-    test e2e "finding a project by name returns it" against honoApi {
+    test e2e "finding a project by name returns it" against api {
         let p = api.projects.create({ name: "Findable", visibility: "Public", active: true, sequence: 2, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z" })
         let found = api.catalog.getProjectByName({ name: "Findable" })
         expect(found.name).toBe("Findable")
     }
 
     // Find route (nullable single): `bySha` on the Delivery module.
-    test e2e "finding a build by commit sha returns it" against honoApi {
+    test e2e "finding a build by commit sha returns it" against api {
         let b = api.builds.create({ commitSha: "sha9999", buildState: "Queued", total: 0, startedAt: "2024-01-01T00:00:00Z" })
         let found = api.builds.getBuildBySha({ commitSha: "sha9999" })
         expect(found.commitSha).toBe("sha9999")
@@ -951,7 +916,7 @@ system DevPlatform {
 
     // Find route on Accounts — the only behavioural coverage of that module
     // beyond its negative-path checks below.
-    test e2e "finding an engineer by handle returns it" against honoApi {
+    test e2e "finding an engineer by handle returns it" against api {
         let e = api.engineers.create({ handle: "linus", email: "linus@example.com", level: 7, onCall: true })
         let found = api.people.getEngineerByHandle({ handle: "linus" })
         expect(found.handle).toBe("linus")
@@ -978,7 +943,7 @@ system DevPlatform {
     // fail is the one field under test (keeping each case on the 422 wire path).
 
     // 422 — invariant `name.length > 0` (Catalog.Project) must reject.
-    test e2e "creating a project with an empty name is rejected" against dotnetApi {
+    test e2e "creating a project with an empty name is rejected" against api {
         expect(api.projects.create({ name: "", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z" })).toThrow(422)
     }
 
@@ -987,18 +952,18 @@ system DevPlatform {
     // 409 Conflict on EVERY backend (the runtime complement to the static parity
     // gate).  Guards the drizzle-wraps-the-driver-error regression where Hono
     // read `err.code` (undefined under DrizzleQueryError) and 500'd instead.
-    test e2e "creating a project with a duplicate name is rejected" against honoApi {
+    test e2e "creating a project with a duplicate name is rejected" against api {
         api.projects.create({ name: "DupeGuard", visibility: "Public", active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z" })
         expect(api.projects.create({ name: "DupeGuard", visibility: "Public", active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z" })).toThrow(409)
     }
 
     // 422 — invariant `commitSha.length > 0` (Builds.Build) must reject.
-    test e2e "creating a build with an empty commitSha is rejected" against honoApi {
+    test e2e "creating a build with an empty commitSha is rejected" against api {
         expect(api.builds.create({ commitSha: "", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z" })).toThrow(422)
     }
 
     // 404 — reading an id that was never created must error, not 200.
-    test e2e "reading a non-existent project is rejected" against dotnetApi {
+    test e2e "reading a non-existent project is rejected" against api {
         expect(api.projects.getById("ffffffff-ffff-ffff-ffff-ffffffffffff")).toThrow(404)
     }
 
@@ -1010,12 +975,12 @@ system DevPlatform {
     // `handle != email` invariant and the other checks stay satisfied.
 
     // level out of range: `check level >= 1 && level <= 10`.
-    test e2e "registering an engineer with an out-of-range level is rejected" against honoApi {
+    test e2e "registering an engineer with an out-of-range level is rejected" against api {
         expect(api.engineers.create({ handle: "ada", email: "ada@example.com", level: 0, onCall: false })).toThrow(422)
     }
 
     // malformed email: `check email.matches("^[^@]+@[^@]+\\.[^@]+$")`.
-    test e2e "registering an engineer with a malformed email is rejected" against honoApi {
+    test e2e "registering an engineer with a malformed email is rejected" against api {
         expect(api.engineers.create({ handle: "grace", email: "not-an-email", level: 5, onCall: false })).toThrow(422)
     }
 }
@@ -1029,7 +994,7 @@ solution SOL-001 for US-001 {
         Projects.Catalog.Project.rename,
         Projects.Catalog.Project.archive,
         Projects.Catalog.registerProject,
-        dotnetApi
+        api
     ]
 }
 

@@ -140,9 +140,6 @@ system KeyShop {
   }
   storage pg { type: postgres }
   resource st { for: Catalog, kind: state, use: pg }
-  deployable nodeApi   { platform: node,   contexts: [Catalog], dataSources: [st], serves: CatalogApi, port: 5001 }
-  deployable dotnetApi { platform: dotnet, contexts: [Catalog], dataSources: [st], serves: CatalogApi, port: 5002 }
-  deployable javaApi   { platform: java,   contexts: [Catalog], dataSources: [st], serves: CatalogApi, port: 5003 }
-  deployable pythonApi { platform: python, contexts: [Catalog], dataSources: [st], serves: CatalogApi, port: 5004 }
-  deployable elixirApi { platform: elixir, contexts: [Catalog], dataSources: [st], serves: CatalogApi, port: 5005 }
+  // One backend; the build legs and tests generate it once per backend.
+  deployable api { platform: elixir, contexts: [Catalog], dataSources: [st], serves: CatalogApi, port: 5001 }
 }

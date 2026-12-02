@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { modelOnBackend } from "../_helpers/backend-variant.js";
 import { CORPUS_DEPLOYABLE, materializeCorpusFixture } from "../fixtures/corpus/harness.js";
 import { generateBackendProject } from "./support/backend-project.js";
 import { installGeneratedProject } from "./support/npm-install.js";
@@ -187,15 +188,16 @@ describe.skipIf(!ENABLED)(
     // from a workflow, both handler kinds and a domain service.
     it("system natural-key reads (node) — getBy/findBy methods type-check + bundle", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-kl-"));
+      const model = modelOnBackend("test/e2e/fixtures/elixir-vanilla-build/key-lookup.ddd", "node");
       try {
         execSync(
-          `node ${cli} scaffold test/e2e/fixtures/elixir-vanilla-build/key-lookup.ddd -o ${outDir} && node ${cli} generate system test/e2e/fixtures/elixir-vanilla-build/key-lookup.ddd -o ${outDir}`,
+          `node ${cli} scaffold ${model} -o ${outDir} && node ${cli} generate system ${model} -o ${outDir}`,
           {
             stdio: "inherit",
             cwd: repoRoot,
           },
         );
-        const proj = path.join(outDir, "node_api");
+        const proj = path.join(outDir, "api");
         const repo = fs.readFileSync(
           path.join(proj, "db", "repositories", "product-repository.ts"),
           "utf8",
@@ -389,7 +391,7 @@ describe.skipIf(!ENABLED)(
             cwd: repoRoot,
           },
         );
-        const proj = path.join(outDir, "hono_api");
+        const proj = path.join(outDir, "api");
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
         execSync(`npm run build`, { cwd: proj, stdio: "inherit", timeout: 60_000 });

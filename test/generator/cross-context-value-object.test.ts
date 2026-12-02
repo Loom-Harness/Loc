@@ -42,11 +42,11 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel, mergeLoomModels } from "../../src/ir/lower/lower.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
 
 /** `Money` lives in `context Alpha`; `Payment` in `context Beta` references it.
- *  Every backend + every JSX frontend in one system, generated together. */
+ *  One backend, generated once per backend platform, plus every JSX frontend. */
 const src = `
 system Shared {
   subdomain Left {
@@ -68,9 +68,6 @@ system Shared {
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
   deployable apiNet  { platform: dotnet, contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: LeftApi, RightApi, port: 8080 }
-  deployable apiJava { platform: java,   contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: LeftApi, RightApi, port: 8082 }
-  deployable apiNode { platform: node,   contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: LeftApi, RightApi, port: 8081 }
-  deployable apiPy   { platform: python, contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: LeftApi, RightApi, port: 8083 }
   ui WebReact  with scaffold(subdomains: [Left, Right]) { framework: react   api Left: LeftApi  api Right: RightApi }
   ui WebVue    with scaffold(subdomains: [Left, Right]) { framework: vue     api Left: LeftApi  api Right: RightApi }
   ui WebSvelte with scaffold(subdomains: [Left, Right]) { framework: svelte  api Left: LeftApi  api Right: RightApi }
@@ -106,7 +103,14 @@ system Shared {
 
 let cached: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  if (!cached) cached = await generateSystemFiles(src);
+  if (!cached) {
+    cached = await generateSystemFilesOnBackends(src, "apiNet", {
+      dotnet: "apiNet",
+      java: "apiJava",
+      node: "apiNode",
+      python: "apiPy",
+    });
+  }
   return cached;
 }
 

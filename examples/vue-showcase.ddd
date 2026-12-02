@@ -161,7 +161,7 @@ system AcmeVue {
             // workflow UI (slice 18.A) end-to-end: a draft order +
             // initial line in one orchestration.  The frontend
             // emits a /workflows/place_order page from this; the
-            // backend (api / catalogApi) emits the matching
+            // backend (api) emits the matching
             // POST /workflows/place_order route.
             workflow placeOrder {
               create(customerId: string, productId: Products.Product id, quantity: int) {
@@ -185,8 +185,9 @@ system AcmeVue {
     //
     //   1. Frontend Zod refines on the React form (per-field red text
     //      before submit, no server round-trip).
-    //   2. Hono per-route Zod refines (catalogWeb deployable rejects
-    //      malformed bodies at the route boundary).
+    //   2. Per-route request validation on the backend (a node
+    //      backend's Zod refines reject malformed bodies at the route
+    //      boundary).
     //   3. .NET FluentValidation rules on the Mediator command (api +
     //      customerApi catch failures via the pipeline behavior;
     //      DomainExceptionFilter converts to a structured 400 with
@@ -290,28 +291,6 @@ system AcmeVue {
         dataSources: [productsState, ordersState, customersState]
         serves: CatalogApi, SalesApi, CustomerMgmtApi
         port: 8080
-    }
-
-    // Lightweight read-API on Hono — Catalog data + Customers (for
-    // the v21 wire-validation showcase across both backends).
-    deployable catalogWeb {
-        platform: node
-        contexts: [Products, Customers]
-        dataSources: [productsState, customersState]
-        serves: CatalogApi, CustomerMgmtApi
-        port: 3000
-    }
-
-    // Same Catalog + Customers surface on .NET — exists so the
-    // OpenAPI cross-check can diff `catalogApi` (.NET) against
-    // `catalogWeb` (Hono) and surface any drift between the
-    // platforms' route emission.
-    deployable catalogApi {
-        platform: dotnet
-        contexts: [Products, Customers]
-        dataSources: [productsState, customersState]
-        serves: CatalogApi, CustomerMgmtApi
-        port: 8081
     }
 
     // Page metamodel — explicit and concise.  One-liner scaffold per
@@ -472,10 +451,10 @@ solution SOL-001 for US-001 {
 }
 
 solution SOL-002 for US-002 {
-    title: "The catalog is served by the Product aggregate on its own deployable"
+    title: "The catalog is served by the Product aggregate"
     entitles [
         Catalog.Products.Product,
-        catalogApi
+        api
     ]
 }
 

@@ -50,7 +50,7 @@ list of architectural decisions that led to the current design see the
 |---|---|---|
 | Pure diff helpers | `test/_helpers/openapi-normalize.ts` | `diffSpecs(ref, other) → ParityDiff` plus per-dimension extractors |
 | Helper unit tests | `test/_helpers/openapi-normalize.test.ts` | One describe block per dimension; fast-suite covered |
-| E2E runner | `test/e2e/e2e.test.ts` (parity test) | Boots docker compose, fetches each backend's `openapi.json`, calls `diffSpecs` for each pair |
+| E2E runner | `test/e2e/e2e.test.ts` (parity test) | Generates the showcase once per backend, boots each as its own docker compose stack in turn, fetches its served `openapi.json`, calls `diffSpecs` against the reference and for each pair |
 | CI workflow | `.github/workflows/conformance-parity.yml` | Per-PR job that runs the e2e parity check in **strict mode** (`LOOM_E2E_STRICT_PARITY=1`) |
 
 The diff is one pure function plus a small e2e wrapper. Every dimension

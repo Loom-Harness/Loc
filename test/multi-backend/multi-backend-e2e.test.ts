@@ -1,23 +1,43 @@
-// Backends sharing one store, booted: the multi-backend harness.
+// The same model on every backend, booted: the multi-backend harness.
 //
-// Every corpus fixture whose sidecar carries a `multiBackend` block is copied
-// onto one database and one redis, once per backend (`topology.mjs`), and the
-// GENERATED docker-compose stack boots as emitted.  Two checks run on it
-// (`harness.mjs`): the shared database — every backend reads every other
-// backend's writes, value objects and contained parts included, with the
-// owner of the migrations rotated through every backend — and the by-id
-// cache — every backend reads every other backend's entries, misses the six
-// unreadable entry shapes and replays a stored etag.
+// A context belongs to exactly one backend deployable and every deployable owns
+// its database, so backends never share a store.  The harness instead boots the
+// SAME MODEL once per backend: every corpus fixture whose sidecar carries a
+// `multiBackend` block has its one `platform: __PLATFORM__` deployable
+// re-targeted at each member (`topology.mjs variantFor`), and each variant
+// boots as its own GENERATED docker-compose stack — its own compose project,
+// database and redis.  The same request script runs against each
+// (`harness.mjs runScript`), and three checks are judged:
 //
-// A member the generator refuses on a shared store, and a check with a known
-// cross-backend disagreement, is a row in the fixture's sidecar
+//   * wire     — every member's recording (status, `x-cache-status`,
+//                normalised body per step, and the stored cache entry's key and
+//                fingerprint) equals the golden: the recording of the first
+//                member in golden order that booted (node, unless narrowed
+//                away or refused).  The fixture's committed wire golden
+//                (`test/behavioral/wire-golden/<id>.json`) is the behavioural
+//                tier's recording of its `test e2e` block, already held per
+//                backend on the behavioural legs; this script is a different
+//                request sequence, so its golden is the reference member's.
+//   * database — on each member's own database: the null-consistency CHECK
+//                refuses a half-absent optional value object, and rows written
+//                straight to the table read back with the absence rule.
+//   * cache    — on each member's own redis: a read after a flush is a miss and
+//                the next a hit; a stored entry answers its stored body after
+//                the row changed under it and replays its etag; each of the six
+//                unreadable entry shapes is a miss and then a hit.
+//
+// A member the generator refuses (or whose stack does not build or boot), and a
+// check with a known disagreement, is a row in the fixture's sidecar
 // (`multiBackend.xfail`), settled by the behavioural tier's rule: the recorded
-// failure keeps the leg green, a pass or any other failure turns it red.
+// failure keeps the leg green, a pass or any other failure turns it red.  A
+// check's failures are named `<member>: <step>`, so a row's `tests` pins the
+// member it concerns.
 //
 // Opt-in: LOOM_MULTI_BACKEND_E2E=1 (npm run test:multi-backend).  Needs docker.
-//   LOOM_MB_MEMBERS=node,elixir   members to put on the store (default: all)
-//   LOOM_MB_OWNERS=node,elixir    owners to rotate through (default: every member)
+//   LOOM_MB_MEMBERS=node,python   members to boot (default: all; the golden is
+//                                 the first in golden order)
 //   LOOM_E2E_CA_DIR=<dir>         *.crt a TLS-intercepting proxy needs in each image
+//   LOOM_MB_REPORT_DIR=<dir>      where the report and each member's recording go
 
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -26,22 +46,24 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { settle } from "../behavioral/case-loop.mjs";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
-import { cacheMatrix, makeStack, sharedDatabaseMatrix, waitUp } from "./harness.mjs";
-import { CHECKS, expandFixture, MEMBER_KEYS, rotations } from "./topology.mjs";
+import {
+  compareWire,
+  type Failure,
+  makeStack,
+  type Observation,
+  runScript,
+  waitUp,
+} from "./harness.mjs";
+import { CHECKS, projectOf, selectMembers, variantFor } from "./topology.mjs";
 
 const ENABLED = process.env.LOOM_MULTI_BACKEND_E2E === "1";
 const CORPUS_DIR = join(process.cwd(), "test", "fixtures", "corpus");
 const CLI = join(process.cwd(), "bin", "cli.js");
-const PROJECT = "loommultibackend";
 
-const listEnv = (name: string, all: readonly string[]): string[] => {
-  const v = process.env[name];
-  if (!v) return [...all];
-  const keys = v.split(",").map((s) => s.trim());
-  const unknown = keys.filter((k) => !all.includes(k));
-  if (unknown.length > 0) throw new Error(`${name}: unknown ${unknown.join(", ")}`);
-  return keys;
-};
+if (ENABLED && process.env.LOOM_MB_OWNERS !== undefined)
+  throw new Error(
+    "LOOM_MB_OWNERS is gone: every member boots its own stack and migrates its own database, so there is no owner to rotate — narrow the run with LOOM_MB_MEMBERS",
+  );
 
 type Row = Parameters<typeof settle>[0];
 type Observed = Parameters<typeof settle>[1];
@@ -63,12 +85,13 @@ function generate(dir: string, source: string): { ok: true } | { ok: false; mess
 
 const fixtures = CORPUS.filter((f) => f.multiBackend);
 
-describe.skipIf(!ENABLED)("backends sharing one store", () => {
+describe.skipIf(!ENABLED)("the same model on every backend", () => {
   for (const f of fixtures) {
     it(f.id, async () => {
       const source = readFileSync(join(CORPUS_DIR, `${f.id}.ddd`), "utf8");
       const xfail = (f.multiBackend?.xfail ?? {}) as Record<string, Row>;
-      const members = listEnv("LOOM_MB_MEMBERS", MEMBER_KEYS);
+      const members = selectMembers(process.env.LOOM_MB_MEMBERS);
+      const reportDir = process.env.LOOM_MB_REPORT_DIR ?? tmpdir();
       const verdicts: string[] = [];
       const judge = (name: string, observed: Observed): void => {
         const v = settle(xfail[name] ?? null, observed);
@@ -81,85 +104,83 @@ describe.skipIf(!ENABLED)("backends sharing one store", () => {
         verdicts.push(line);
       };
 
-      // Which members the generator lets onto a shared store: each is
-      // probed beside one other backend, and a refusal is settled against
-      // the member's row.
-      const joined: string[] = [];
-      for (const m of members) {
-        const dir = mkdtempSync(join(tmpdir(), "loom-mb-probe-"));
+      const failures: Record<(typeof CHECKS)[number], Failure[]> = {
+        wire: [],
+        database: [],
+        cache: [],
+      };
+      const recordings: { key: string; wire: Observation[] }[] = [];
+      const lines: string[] = [];
+      for (const key of members) {
+        const dir = mkdtempSync(join(tmpdir(), `loom-mb-${key}-`));
         try {
-          const partner = m === "node" ? "python" : "node";
-          const r = generate(dir, expandFixture(source, [partner, m]));
-          if (r.ok) joined.push(m);
-          judge(m, r.ok ? { kind: "pass" } : { kind: "error", message: r.message });
+          const variant = variantFor(source, key);
+          const gen = generate(dir, variant.source);
+          if (!gen.ok) {
+            judge(key, { kind: "error", message: gen.message });
+            continue;
+          }
+          const stack = makeStack({
+            project: projectOf(key),
+            out: join(dir, "out"),
+            service: variant.deployable,
+          });
+          try {
+            const buildSeconds = stack.build();
+            const t1 = Date.now();
+            stack.down();
+            stack.up();
+            await waitUp(stack, 420_000);
+            const t2 = Date.now();
+            const r = await runScript(stack, { expectEtag: key === "node" });
+            failures.database.push(
+              ...r.failures.database.map((x) => ({ ...x, name: `${key}: ${x.name}` })),
+            );
+            failures.cache.push(
+              ...r.failures.cache.map((x) => ({ ...x, name: `${key}: ${x.name}` })),
+            );
+            recordings.push({ key, wire: r.wire });
+            writeFileSync(
+              join(reportDir, `multi-backend-${f.id}-${key}.json`),
+              `${JSON.stringify(r.wire, null, 2)}\n`,
+            );
+            lines.push(
+              `${key}: ${r.wire.length} wire steps, database ${r.cells.database} cells / ${r.failures.database.length} failing, cache ${r.cells.cache} cells / ${r.failures.cache.length} failing; build ${buildSeconds}s, boot ${Math.round((t2 - t1) / 1000)}s, script ${Math.round((Date.now() - t2) / 1000)}s`,
+            );
+            judge(key, { kind: "pass" });
+          } catch (e) {
+            const message = `${(e as Error).message ?? e}\n${stack.diagnostics()}`;
+            judge(key, { kind: "error", message });
+          } finally {
+            stack.down();
+          }
         } finally {
           rmSync(dir, { recursive: true, force: true });
         }
       }
 
-      const owners = listEnv("LOOM_MB_OWNERS", joined).filter((o) => joined.includes(o));
-      const failures: Record<(typeof CHECKS)[number], { name: string; error: string }[]> = {
-        "shared-database": [],
-        cache: [],
-      };
-      const timing: string[] = [];
-      const cells: string[] = [];
-      let cacheDone = false;
-      if (joined.length >= 2) {
-        for (const order of rotations(joined).filter((o) => owners.includes(o[0]))) {
-          const dir = mkdtempSync(join(tmpdir(), "loom-mb-"));
-          const out = join(dir, "out");
-          const gen = generate(dir, expandFixture(source, order));
-          if (!gen.ok) throw new Error(`generate refused owner ${order[0]}:\n${gen.message}`);
-          const stack = makeStack({ project: PROJECT, out, members: order });
-          try {
-            const t0 = Date.now();
-            const built = stack.build();
-            const t1 = Date.now();
-            stack.down();
-            stack.up();
-            try {
-              await waitUp(stack, order, 420_000);
-            } catch (e) {
-              console.error(stack.diagnostics());
-              throw e;
-            }
-            const t2 = Date.now();
-            if (!cacheDone) {
-              const c = await cacheMatrix(stack, order);
-              failures.cache.push(...c.failures);
-              cells.push(`cache: ${c.cells} cells, ${c.failures.length} failing`);
-              cacheDone = true;
-            }
-            const db = await sharedDatabaseMatrix(stack, order, order[0]);
-            failures["shared-database"].push(...db.failures);
-            cells.push(
-              `shared database, owner ${order[0]}: ${db.cells} cells, ${db.failures.length} failing`,
-            );
-            timing.push(
-              `owner ${order[0]}: build ${Math.round((t1 - t0) / 1000)}s ${JSON.stringify(built)}, boot ${Math.round((t2 - t1) / 1000)}s, checks ${Math.round((Date.now() - t2) / 1000)}s`,
-            );
-          } finally {
-            stack.down();
-            rmSync(dir, { recursive: true, force: true });
-          }
-        }
+      // Every member's recording is held to the reference's.
+      const [reference, ...others] = recordings;
+      if (reference) {
+        lines.push(`golden: ${reference.key}'s recording (${reference.wire.length} steps)`);
+        for (const o of others) failures.wire.push(...compareWire(o.key, reference.wire, o.wire));
       }
       for (const check of CHECKS) {
-        if (check === "cache" && !cacheDone) continue;
+        // With fewer than two recordings there is nothing to compare; with
+        // none, nothing booted, and each member's own verdict already says why.
+        if (check === "wire" && others.length === 0) continue;
+        if (check !== "wire" && !reference) continue;
         const fs = failures[check];
         judge(check, fs.length === 0 ? { kind: "pass" } : { kind: "fail", failures: fs });
       }
 
-      // The suite's config keeps a passing test's console quiet, so the
-      // matrix goes to a file a run can be read back from as well.
+      // The suite's config keeps a passing test's console quiet, so the report
+      // goes to a file a run can be read back from as well.
       const report = [
-        `multi-backend ${f.id} — members ${joined.join(", ")}; owners ${owners.join(", ")}`,
-        ...cells,
-        ...timing,
+        `multi-backend ${f.id} — members ${members.join(", ")}; booted ${recordings.map((r) => r.key).join(", ") || "none"}`,
+        ...lines,
         ...verdicts,
       ].join("\n");
-      const reportDir = process.env.LOOM_MB_REPORT_DIR ?? tmpdir();
       writeFileSync(join(reportDir, `multi-backend-${f.id}.txt`), `${report}\n`);
       process.stderr.write(`${report}\n`);
       expect(verdicts.filter((l) => l.startsWith("✗"))).toEqual([]);

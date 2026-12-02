@@ -18,7 +18,7 @@
 // each backend supplies only the rendering leaves.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const FIXTURE = `
 system TypedLits {
@@ -47,12 +47,18 @@ system TypedLits {
   storage db { type: postgres }
   resource st { for: Fulfilment, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Fulfilment] dataSources: [st] serves: A port: 3000 }
-  deployable dotnetApi { platform: dotnet contexts: [Fulfilment] dataSources: [st] serves: A port: 8080 }
-  deployable javaApi   { platform: java   contexts: [Fulfilment] dataSources: [st] serves: A port: 8082 }
-  deployable pyApi     { platform: python contexts: [Fulfilment] dataSources: [st] serves: A port: 8083 }
-  deployable exApi     { platform: elixir contexts: [Fulfilment] dataSources: [st] serves: A port: 4000 }
 }
 `;
+
+/** The one backend deployable, generated once per backend platform. */
+const onEveryBackend = (source: string): Promise<Map<string, string>> =>
+  generateSystemFilesOnBackends(source, "honoApi", {
+    node: "honoApi",
+    dotnet: "dotnetApi",
+    java: "javaApi",
+    python: "pyApi",
+    elixir: "exApi",
+  });
 
 function findFile(files: Map<string, string>, pattern: RegExp): string {
   for (const [k, v] of files) if (pattern.test(k)) return v;
@@ -68,7 +74,7 @@ function opLine(src: string): string {
 
 describe("typed id/datetime literals in an emitted test's operation call", () => {
   it("TS brands the id and constructs the Date", async () => {
-    const line = opLine(findFile(await generateSystemFiles(FIXTURE), /widget\.test\.ts$/i));
+    const line = opLine(findFile(await onEveryBackend(FIXTURE), /widget\.test\.ts$/i));
     expect(line).toMatch(/Ids\.OwnerId\("00000000-0000-0000-0000-000000000002"\)/);
     expect(line).toMatch(/new Date\("2026-02-02T12:30:00Z"\)/);
     // The raw literal must NOT reach the call directly.
@@ -76,20 +82,20 @@ describe("typed id/datetime literals in an emitted test's operation call", () =>
   });
 
   it("Python brands the id and parses the datetime", async () => {
-    const line = opLine(findFile(await generateSystemFiles(FIXTURE), /test_widget\.py$/i));
+    const line = opLine(findFile(await onEveryBackend(FIXTURE), /test_widget\.py$/i));
     expect(line).toMatch(/OwnerId\("00000000-0000-0000-0000-000000000002"\)/);
     expect(line).toMatch(/datetime\.fromisoformat\("2026-02-02T12:30:00Z"\)/);
     expect(line).not.toMatch(/reassign\("00000000/);
   });
 
   it(".NET constructs the id struct and parses the DateTime", async () => {
-    const line = opLine(findFile(await generateSystemFiles(FIXTURE), /WidgetTests\.cs$/i));
+    const line = opLine(findFile(await onEveryBackend(FIXTURE), /WidgetTests\.cs$/i));
     expect(line).toMatch(/new OwnerId\(Guid\.Parse\("00000000-0000-0000-0000-000000000002"\)\)/);
     expect(line).toMatch(/DateTime\.Parse\("2026-02-02T12:30:00Z"/);
   });
 
   it("Java constructs the id record and parses the Instant", async () => {
-    const line = opLine(findFile(await generateSystemFiles(FIXTURE), /WidgetTests\.java$/i));
+    const line = opLine(findFile(await onEveryBackend(FIXTURE), /WidgetTests\.java$/i));
     expect(line).toMatch(
       /new OwnerId\(UUID\.fromString\("00000000-0000-0000-0000-000000000002"\)\)/,
     );
@@ -97,7 +103,7 @@ describe("typed id/datetime literals in an emitted test's operation call", () =>
   });
 
   it("Elixir converts the datetime and leaves the id as the raw binary", async () => {
-    const line = opLine(findFile(await generateSystemFiles(FIXTURE), /widget_test\.exs$/i));
+    const line = opLine(findFile(await onEveryBackend(FIXTURE), /widget_test\.exs$/i));
     // `:utc_datetime` wants a %DateTime{}; the pure core assigns straight onto
     // the struct without the coercion its context-wrapper sibling applies, so
     // a bare ISO-8601 string would STORE a binary in a datetime field.
@@ -125,17 +131,13 @@ describe("the same rule reaches an OPTIONAL create-input field", () => {
     // `ownerId: Owner id?` reaches the create input as `OwnerId | undefined`.
     // The rule matched on the bare type kind before, so the `optional` wrapper
     // made it fall through and the generated project failed with TS2322.
-    const line = createLine(
-      findFile(await generateSystemFiles(OPTIONAL_FIXTURE), /widget\.test\.ts$/i),
-    );
+    const line = createLine(findFile(await onEveryBackend(OPTIONAL_FIXTURE), /widget\.test\.ts$/i));
     expect(line).toMatch(/ownerId: Ids\.OwnerId\("00000000-0000-0000-0000-000000000003"\)/);
     expect(line).toMatch(/scheduledAt: new Date\("2026-03-03T08:00:00Z"\)/);
   });
 
   it("Python brands an optional `X id` / `datetime` create input", async () => {
-    const line = createLine(
-      findFile(await generateSystemFiles(OPTIONAL_FIXTURE), /test_widget\.py$/i),
-    );
+    const line = createLine(findFile(await onEveryBackend(OPTIONAL_FIXTURE), /test_widget\.py$/i));
     expect(line).toMatch(/owner_id=OwnerId\("00000000-0000-0000-0000-000000000003"\)/);
     expect(line).toMatch(/scheduled_at=datetime\.fromisoformat\("2026-03-03T08:00:00Z"\)/);
   });

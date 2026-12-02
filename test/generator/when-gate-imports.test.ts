@@ -18,7 +18,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 
 const SRC = `
 system WhenImports {
@@ -44,21 +44,20 @@ system WhenImports {
     serves: A
     port: 8082
   }
-  deployable netApi {
-    platform: dotnet
-    contexts: [Orders]
-    dataSources: [st]
-    serves: A
-    port: 8083
-  }
 }
 `;
+
+/** \`SRC\`'s one backend, generated on java and on dotnet. */
+const generated = generateSystemFilesOnBackends(SRC, "javaApi", {
+  java: "javaApi",
+  dotnet: "netApi",
+});
 
 const JAVA = "java_api/src/main/java/com/loom/javaapi/features/orders";
 
 describe("`when` gate — the predicate's own imports/usings are collected (A17)", () => {
   it("java entity: Objects + Pattern imported, and the regex literal is hoisted", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generated;
     const entity = files.get(`${JAVA}/Order.java`)!;
     expect(entity).toContain('Objects.equals(this.owner, "system")');
     expect(entity).toContain("import java.util.Objects;");
@@ -72,7 +71,7 @@ describe("`when` gate — the predicate's own imports/usings are collected (A17)
   });
 
   it("java service: the route-layer twin + the can_<op> companion import theirs too", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generated;
     const service = files.get(`${JAVA}/OrderService.java`)!;
     // Both the gate at `lock()` and the `canLock` companion render the predicate.
     expect(service).toContain('Objects.equals(aggregate.owner(), "system")');
@@ -82,14 +81,14 @@ describe("`when` gate — the predicate's own imports/usings are collected (A17)
   });
 
   it("dotnet entity: Regex.IsMatch carries System.Text.RegularExpressions", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generated;
     const entity = files.get("net_api/Domain/Orders/Order.cs")!;
     expect(entity).toContain('Regex.IsMatch(this.Code, "^sys")');
     expect(entity).toContain("using System.Text.RegularExpressions;");
   });
 
   it("dotnet command handler + can_<op> query handler carry it as well", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generated;
     const handler = files.get("net_api/Application/Orders/Commands/LockHandler.cs")!;
     expect(handler).toContain('Regex.IsMatch(aggregate.Code, "^sys")');
     expect(handler).toContain("using System.Text.RegularExpressions;");
