@@ -15,7 +15,6 @@ import { renderCsType } from "../../src/generator/dotnet/render-expr.js";
 import { mapTypeToEcto } from "../../src/generator/elixir/vanilla/schema-emit.js";
 import { renderTsType } from "../../src/generator/typescript/render-expr.js";
 import type { EnrichedBoundedContextIR } from "../../src/ir/types/loom-ir.js";
-import { jsonPropertyForType } from "../../src/system/wire-spec.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/index.js";
 
 async function webhooksCtx(): Promise<EnrichedBoundedContextIR> {
@@ -49,10 +48,6 @@ describe("json emission — IR + wire shape", () => {
     const agg = ctx.aggregates.find((a) => a.name === "Delivery")!;
     const payload = agg.fields.find((f) => f.name === "payload")!;
     expect(payload.type).toEqual({ kind: "primitive", name: "json" });
-  });
-
-  it("wire-spec maps `json` to a freeform OpenAPI object (leaf, not expanded)", () => {
-    expect(jsonPropertyForType({ kind: "primitive", name: "json" })).toEqual({ type: "object" });
   });
 });
 

@@ -8,8 +8,7 @@ import type { SystemIR } from "../ir/types/loom-ir.js";
 // `delivery`/`retention`/`key` knobs and the `channelSource` binding under
 // `x-loom`.
 //
-// Like every other derived artifact (`mermaid.ts`, `wire-spec.ts`,
-// `datasources.ts`, …) this is a derived view, not a contract — no DSL
+// Like every other derived artifact (`mermaid.ts`, `datasources.ts`, …) this is a derived view, not a contract — no DSL
 // keyword controls it.  It exists for diff-based contract-change detection:
 // a reviewer sees a channel's events or delivery profile change in the PR
 // diff without crawling individual declarations.

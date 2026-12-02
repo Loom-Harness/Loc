@@ -133,7 +133,7 @@ export function isPayloadDeclKind(k: EntityDeclKind): k is PayloadKind {
  *
  *  Switch-dispatch convention for the `"slot"` arm: sites that consume
  *  a type as wire / schema / source-code (backend renderers, migrations
- *  builder, wire-spec, OpenAPI schema, Zod schema) MUST `throw` — the
+ *  builder, OpenAPI schema, Zod schema) MUST `throw` — the
  *  validator (`checkSlotTypePosition`) guarantees `slot` never reaches
  *  a storage / wire position, so encountering it there is a bug.
  *  Sites that produce display strings (mermaid, loomsnap,

@@ -282,8 +282,8 @@ the two member names cannot drift between targets:
 | Flutter | `final Provenanced<int> total;` |
 
 Because the lineage is part of the response wire, it is also part of the contract
-artifact — `contracts/wire-spec.json` publishes the carrier's two properties, so a
-change to the lineage half is now visible to the wire diff.  It equally rides
+artifact — the reference OpenAPI document publishes the carrier's two properties, so a
+change to the lineage half is visible to the wire diff.  It equally rides
 `forApiRead`'s access filtering and any `mask unless` redaction, which a
 bolted-on sibling key did not.
 

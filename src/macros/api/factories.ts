@@ -1750,6 +1750,7 @@ export function policyBlock(
           ? {
               $type: "PolicyReadRule",
               effect: "allow",
+              crossTenant: false,
               ...(r.verb ? { verb: r.verb } : {}),
               target: r.target,
               binding: r.binding,
@@ -1758,6 +1759,7 @@ export function policyBlock(
           : {
               $type: "PolicyReadRule",
               effect: "allow",
+              crossTenant: false,
               ...(r.write ? { verb: "write" } : {}),
               level: r.level,
               target: r.target,

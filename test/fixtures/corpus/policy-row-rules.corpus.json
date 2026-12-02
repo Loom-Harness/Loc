@@ -26,7 +26,7 @@
     "find GET /api/notes": "sharedTenancyIdentity"
   },
   "authzLadder": {
-    "//": "Row rules, `when` and `own` (D-SHARING) compose onto the tenant floor in the floor's own slot, so a foreign tenant with no share must still be refused on every read and write seam of a composed aggregate.  The shares, the role split and `own` are the fixture's own `test e2e` — they need principals this ladder does not have.",
+    "//": "Row rules, `when` and `own` (D-SHARING) compose onto the tenant floor in the floor's own slot, so a foreign tenant with no share must still be refused on every read and write seam of a composed aggregate.  The shares, the role split and `own` are the fixture's own `test e2e` — they need principals this ladder does not have.  On Note, a caller whose role no `when` admits (the ladder's `visitor`) reaches nothing, so its arms are 404 too.",
     "seed": {
       "path": "/api/categories",
       "body": {
@@ -101,7 +101,7 @@
         },
         "arms": {
           "anonymous": null,
-          "unauthorized": 200,
+          "unauthorized": 404,
           "otherTenant": 404,
           "authorized": 200
         }
@@ -121,7 +121,7 @@
         },
         "arms": {
           "anonymous": null,
-          "unauthorized": 204,
+          "unauthorized": 404,
           "otherTenant": 404,
           "authorized": 204
         }

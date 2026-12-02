@@ -162,7 +162,7 @@ npx playwright test
 
 ## `docs/` and `contracts/`
 
-`docs/` holds documents derived from the model — requirement traceability, coverage and gaps reports, Mermaid diagrams (`docs/diagrams/`), a LikeC4 architecture model — and `contracts/` the machine-readable contracts other tools consume: the wire spec every API speaks (`wire-spec.json`), an AsyncAPI description of the channels. Every one is regenerated on each run, so edits there are lost: read them, don't edit them.
+`docs/` holds documents derived from the model — requirement traceability, coverage and gaps reports, Mermaid diagrams (`docs/diagrams/`), a LikeC4 architecture model — and `contracts/` the machine-readable contracts other tools consume: the OpenAPI document every API speaks (`<deployable>.openapi.json`), an AsyncAPI description of the channels. Every one is regenerated on each run, so edits there are lost: read them, don't edit them.
 
 ## Regenerating
 
