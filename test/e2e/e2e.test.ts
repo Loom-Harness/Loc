@@ -8,6 +8,7 @@ import {
   type AnyBackendPlatform,
   BACKEND_PLATFORMS,
   onBackend,
+  renameDeployable,
 } from "../_helpers/backend-system.js";
 import { withoutNodeAuthDeclarations } from "../_helpers/openapi-auth-waiver.js";
 import {
@@ -38,8 +39,8 @@ import { declareRunPrecondition } from "./support/run-precondition.js";
 // (`onBackend`), generates each variant into its own out dir, and boots the
 // variants one after another as separate compose projects (`loom-e2e-<platform>`)
 // — their host ports (db, keycloak, api) collide, so they never run at once.
-// Every variant keeps the deployable name `api`, so its compose service is
-// `api` everywhere and the variants are keyed by platform.
+// Each variant renames the deployable per backend (`VARIANT_NAMES`), so its
+// compose service, project directory and contract carry that name's slug.
 //
 // Per stack: `docker compose up`, poll /health, then run every per-backend
 // check — the DSL-emitted `test e2e` suite and the Playwright UI suites (full
@@ -51,7 +52,7 @@ import { declareRunPrecondition } from "./support/run-precondition.js";
 // the response differential report.
 //
 // The reference contract is each variant's generated
-// `contracts/api.openapi.json`; the compiler renders the same document for
+// `contracts/<slug>.openapi.json`; the compiler renders the same document for
 // every variant, which the harness asserts before comparing served documents
 // against it.
 //
@@ -59,7 +60,7 @@ import { declareRunPrecondition } from "./support/run-precondition.js";
 //   LOOM_E2E=1                 run at all (`npm run test:e2e` sets it).  With it
 //                              set, a missing docker daemon FAILS the suite —
 //                              `LOOM_E2E_ALLOW_NO_DOCKER=1` opts out locally.
-//   LOOM_E2E_PARITY_ONLY=1     per-PR tier: build + boot only the `api` service
+//   LOOM_E2E_PARITY_ONLY=1     per-PR tier: build + boot only the backend service
 //                              (and what it depends on), skip the DSL `test e2e`
 //                              suite, the Playwright UI suites and the frontend
 //                              builds they need.
@@ -88,6 +89,21 @@ const example = path.join(repoRoot, "examples", "showcase.ddd");
 
 /** The one backend deployable of `examples/showcase.ddd`. */
 const BACKEND = "api";
+
+/** What each variant names that deployable, so its project, compose service
+ *  and contract land under a per-backend slug.  A .NET deployable named `api`
+ *  gets the root namespace `Api`, which its own `Api.Api` controller namespace
+ *  shadows, so no variant keeps the bare name. */
+const VARIANT_NAMES: Readonly<Record<AnyBackendPlatform, string>> = {
+  node: "honoApi",
+  dotnet: "dotnetApi",
+  python: "pythonApi",
+  java: "javaApi",
+  elixir: "phoenixApi",
+};
+
+/** A deployable name's compose-service / directory slug (`dotnetApi` → `dotnet_api`). */
+const slugOf = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 
 const DIAGNOSTICS_LOG = "/tmp/loom-e2e-diagnostics.log";
 
@@ -138,6 +154,8 @@ const RUN = declareRunPrecondition({
 /** One generated variant: the showcase with `api` on `platform`. */
 interface Variant {
   platform: AnyBackendPlatform;
+  /** The backend's compose service and project directory (its slug). */
+  service: string;
   outDir: string;
   project: string;
   /** `docker compose -p <project> -f <outDir>/docker-compose.yml` */
@@ -179,7 +197,11 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
       const outDir = path.join(dir, "out");
       fs.mkdirSync(dir, { recursive: true });
       const source = path.join(dir, "showcase.ddd");
-      fs.writeFileSync(source, onBackend(showcase, BACKEND, platform));
+      const name = VARIANT_NAMES[platform];
+      fs.writeFileSync(
+        source,
+        renameDeployable(onBackend(showcase, BACKEND, platform), BACKEND, name),
+      );
       execSync(
         `node ${cli} scaffold ${source} -o ${outDir} && node ${cli} generate system ${source} -o ${outDir}`,
         { stdio: "inherit" },
@@ -189,6 +211,7 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
       const project = `loom-e2e-${platform}`;
       variants.set(platform, {
         platform,
+        service: slugOf(name),
         outDir,
         project,
         compose: `docker compose -p ${project} -f ${outDir}/docker-compose.yml`,
@@ -210,18 +233,17 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
     const [first, ...rest] = PLATFORMS.map((p) => ({ p, doc: referenceContract(variant(p)) }));
     expect(collectOps(first!.doc).size, "the reference contract has operations").toBeGreaterThan(0);
     for (const { p, doc } of rest) {
-      expect(doc, `${p}'s contracts/${BACKEND}.openapi.json ≡ ${first!.p}'s`).toEqual(first!.doc);
+      expect(doc, `${p}'s reference contract ≡ ${first!.p}'s`).toEqual(first!.doc);
     }
   });
 
   it("builds every variant's images", async () => {
     // PARITY_ONLY builds just the backend (the SPA frontends are slow to build
     // and the OpenAPI parity check doesn't need them); the full tier builds all.
-    const services = PARITY_ONLY ? ` ${BACKEND}` : "";
     const results = await Promise.all(
       [...variants.values()].map(async (v) => ({
         platform: v.platform,
-        code: await runAsync(`${v.compose} build${services}`, 1_500_000),
+        code: await runAsync(`${v.compose} build${PARITY_ONLY ? ` ${v.service}` : ""}`, 1_500_000),
       })),
     );
     expect(
@@ -238,7 +260,7 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
 
       it(`${platform}: brings up the stack and serves /health`, async () => {
         const v = variant(platform);
-        const services = PARITY_ONLY ? ` ${BACKEND}` : "";
+        const services = PARITY_ONLY ? ` ${v.service}` : "";
         try {
           execSync(`${v.compose} up -d${services}`, { stdio: "inherit", timeout: 180_000 });
         } catch (err) {
@@ -322,7 +344,7 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
       );
 
       it(`${platform}: the served OpenAPI document matches the reference contract`, async () => {
-        // The reference is the compiler's `contracts/api.openapi.json`,
+        // The reference is the compiler's `contracts/<slug>.openapi.json`,
         // rendered from the plan facts every backend renders its routes from.
         // Hono serves via @hono/zod-openapi, .NET via Swashbuckle, Phoenix via
         // OpenApiSpex, Python via FastAPI, Java via springdoc-openapi — every
@@ -531,7 +553,7 @@ function assertParity(
 /** The compiler's reference contract for a variant. */
 function referenceContract(v: Variant): OpenApiSpec {
   return JSON.parse(
-    fs.readFileSync(path.join(v.outDir, "contracts", `${BACKEND}.openapi.json`), "utf8"),
+    fs.readFileSync(path.join(v.outDir, "contracts", `${v.service}.openapi.json`), "utf8"),
   ) as OpenApiSpec;
 }
 
@@ -548,7 +570,7 @@ function hostPort(outDir: string, service: string): string {
 
 /** The origin the variant's backend is published on. */
 function apiOrigin(v: Variant): string {
-  return `http://localhost:${hostPort(v.outDir, BACKEND)}`;
+  return `http://localhost:${hostPort(v.outDir, v.service)}`;
 }
 
 /** Mint a real access token from the stack's dev Keycloak via the password
