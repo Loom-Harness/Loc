@@ -92,6 +92,24 @@ context C {
     ).toBe("Legacy.Order -> Orders.Order");
   });
 
+  it("takes a soft-keyword name as either qualifier of a qualified move (`api.Orders -> page.Orders`)", async () => {
+    // A deployable is commonly named `api`, a soft keyword; the qualified
+    // move names it in either position.
+    const { model, errors } = await parseString(
+      MODEL(`migration "move-host" {
+  api.Orders -> page.Orders
+  page.Orders -> api.Orders
+}`),
+    );
+    expect(errors).toEqual([]);
+    const block = model.members.find(isMigration);
+    expect(
+      block?.steps.map((m) =>
+        m.$type === "TableRename" ? `${m.fromContext}.${m.fromTable} -> ${m.toContext}.${m.to}` : m.$type,
+      ),
+    ).toEqual(["api.Orders -> page.Orders", "page.Orders -> api.Orders"]);
+  });
+
   it("mixes column and table rename steps in one block", async () => {
     const { model, errors } = await parseString(
       MODEL(`migration "evolve" {

@@ -129,9 +129,11 @@ ColumnStep:
 // aggregate, a workflow or a projection declared in any file of the project,
 // so it is resolved on the merged IR (phase ⑦, `resolveTableStepTarget`), which
 // reports an unknown, missing or ambiguous target.  The qualified form must
-// qualify BOTH sides: `Ctx.Name -> Name` would read as a column rename.
+// qualify BOTH sides: `Ctx.Name -> Name` would read as a column rename.  Each
+// qualifier is a `LooseName`, so a soft-keyword name (a deployable named
+// `api`) qualifies a side too.
 TableRename:
-    (fromContext=ID '.' fromTable=ID '->' toContext=ID '.' to=ID)
+    (fromContext=LooseName '.' fromTable=ID '->' toContext=LooseName '.' to=ID)
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
