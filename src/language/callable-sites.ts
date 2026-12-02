@@ -127,7 +127,7 @@ export const CALLABLE_SITES = {
   // A `function` is a pure helper over its parameters — no receiver to gate, no
   // route, no persistence.  (The ui-level `function` is a different rule,
   // `UiFunction`, which is extern-BY-CONSTRUCTION and therefore not a row
-  // here; collapsing the two is design Phase 3.)
+  // here.)
   FunctionDecl: {
     keyword: "function",
     label: "a function",
@@ -136,11 +136,8 @@ export const CALLABLE_SITES = {
     why: "function",
   },
   // A handler is dispatched by the API layer, not routed per instance: it
-  // carries `extern` (the bodyless, user-implemented form) and nothing else.
-  // NOTE both `extern` spellings parse at this site — the legacy PREFIX
-  // (`extern commandHandler …`) and the uniform infix one — which is design
-  // Phase 1's "every legacy spelling stays legal".  They share one AST
-  // property, so this row cannot (and need not) tell them apart.
+  // carries `extern` (the user-implemented form, `commandHandler H(…): R
+  // extern;`) and nothing else.
   CommandHandler: {
     keyword: "commandHandler",
     label: "a command handler",

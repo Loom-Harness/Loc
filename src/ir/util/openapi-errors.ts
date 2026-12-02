@@ -42,7 +42,7 @@
 // backends thread in as `opts.readsAggregate`.
 //
 // 415 (Unsupported Media Type, RFC 9110 §15.5.16) is declared on exactly the
-// BODY-CARRYING kinds — create / operation / workflow.  A request whose
+// BODY-CARRYING kinds — create / operation that takes a parameter / workflow.  A request whose
 // `Content-Type` is not `application/json` cannot be parsed into the declared
 // request schema, and every backend refuses it before the handler runs
 // (the node emitter guards it explicitly; ASP.NET, Spring and Plug.Parsers
@@ -148,7 +148,7 @@ export function errorStatuses(
    *  `readsAggregate` — the `workflow` arm's not-found predicate.  See the
    *  "WHERE THE NOT-FOUND RUNG COMES FROM" note above the `notFound` binding
    *  below for why the rung needs a body fact at all. */
-  opts?: { readsAggregate?: boolean },
+  opts?: { readsAggregate?: boolean; readsBody?: boolean },
 ): number[] {
   const referencedInUse = resolve?.("ReferencedInUse") ?? 409;
   // The domain floor (RS-15: a well-formed request the domain refuses on
@@ -233,10 +233,15 @@ export function errorStatuses(
       return guarded
         ? set(forbidden, notFound, referencedInUse, UNPROCESSABLE_ENTITY)
         : set(notFound, referencedInUse, UNPROCESSABLE_ENTITY);
-    case "operation":
+    // An operation that takes no parameter reads no body, so it answers neither
+    // the malformed-body 400 nor the media-type 415: it accepts any request
+    // content type (`opts.readsBody` false).
+    case "operation": {
+      const body = opts?.readsBody === false ? [] : [400, UNSUPPORTED_MEDIA_TYPE];
       return guarded
-        ? set(400, forbidden, notFound, UNSUPPORTED_MEDIA_TYPE, 422, domain)
-        : set(400, notFound, UNSUPPORTED_MEDIA_TYPE, 422, domain);
+        ? set(...body, forbidden, notFound, 422, domain)
+        : set(...body, notFound, 422, domain);
+    }
     // A workflow command route has NO path `{id}`, so — unlike every arm above
     // — the not-found rung is not implied by its shape.  It is implied by its
     // BODY: a body that reads an aggregate throws on an absent row and the

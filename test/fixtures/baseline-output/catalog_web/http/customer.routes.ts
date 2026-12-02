@@ -46,7 +46,7 @@ export function customerRoutes(repo: CustomerRepository): OpenAPIHono {
     createRoute({
       method: "post",
       path: "/",
-      tags: ["customers"],
+      tags: ["CustomerMgmtApi"],
       operationId: "createCustomer",
       request: {
         body: { content: { "application/json": { schema: CreateCustomerRequest } } },
@@ -76,7 +76,7 @@ export function customerRoutes(repo: CustomerRepository): OpenAPIHono {
     createRoute({
       method: "get",
       path: "/{id}",
-      tags: ["customers"],
+      tags: ["CustomerMgmtApi"],
       operationId: "getCustomerById",
       request: { params: z.object({ id: UuidString }) },
       responses: {
@@ -98,7 +98,7 @@ export function customerRoutes(repo: CustomerRepository): OpenAPIHono {
     createRoute({
       method: "delete",
       path: "/{id}",
-      tags: ["customers"],
+      tags: ["CustomerMgmtApi"],
       operationId: "destroyCustomer",
       request: { params: z.object({ id: UuidString }) },
       responses: {
@@ -130,7 +130,7 @@ export function customerRoutes(repo: CustomerRepository): OpenAPIHono {
     createRoute({
       method: "post",
       path: "/{id}/update",
-      tags: ["customers"],
+      tags: ["CustomerMgmtApi"],
       operationId: "updateCustomer",
       request: {
         params: z.object({ id: UuidString }),
@@ -164,7 +164,7 @@ export function customerRoutes(repo: CustomerRepository): OpenAPIHono {
     createRoute({
       method: "get",
       path: "/",
-      tags: ["customers"],
+      tags: ["CustomerMgmtApi"],
       operationId: "allCustomer",
       request: { query: AllQuery },
       responses: {

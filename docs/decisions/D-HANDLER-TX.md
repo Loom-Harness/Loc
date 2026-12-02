@@ -25,8 +25,9 @@ refused there, and an effect is named by the `loom.effect-in-transaction`
 advisory.
 
 **Rationale.** A handler answers its caller with one outcome, so its writes
-are one unit.  Workflows keep their own default (`D-WORKFLOW-TX-BOUNDARY`):
-non-transactional, with `transactional` as the opt-in.
+are one unit.  A workflow body is one unit too (`D-WORKFLOW-TX-BOUNDARY`): it
+writes once, at its end, with `transactional` holding the transaction from its
+first read.
 
 **Proof.** `test/fixtures/corpus/handler-loop-boundary.ddd`: the loop archives
 and saves the open item, then the locked item refuses with 422; on all five

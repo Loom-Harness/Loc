@@ -8,7 +8,7 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 
 ## `operation` — a mutating method
 
-`[private] operation name(params) [extern] [audited] [: ReturnType] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
+`[private] operation name(params) [: ReturnType] [extern] [audited] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
 
 ```ddd
 context Orders {
@@ -149,7 +149,7 @@ workflow assignJob {
 
 A `domainService` may run read-only queries against its OWN context's repositories (see [Domain services](23-domain-services-and-seeds.md)); a `commandHandler` / `queryHandler` body may read them too.
 
-Modifiers: `extern` emits only the gates and hands the business decision to a user-registered handler — its body may contain nothing but `precondition` statements (`loom.extern-body-not-precondition`), and it can't be `private` (`loom.extern-on-private-operation`); see [Externs](21-externs.md). `audited` records an audit row around the call on all five backends (a context hosted elsewhere is `loom.audited-backend-unsupported`), including an operation that also declares a return type: the audit / provenance rows and the aggregate save share one transaction and the tagged result is carried out of it onto the 200. See [Capabilities](11-capabilities-filters-stamps.md) for `auditable`.
+Modifiers: `extern` emits only the gates and hands the business decision to a user-registered handler — its body may contain nothing but `requires` and `precondition` statements (`loom.extern-body-not-precondition`), and it can't be `private` (`loom.extern-on-private-operation`); see [Externs](21-externs.md). `audited` records an audit row around the call on all five backends (a context hosted elsewhere is `loom.audited-backend-unsupported`), including an operation that also declares a return type: the audit / provenance rows and the aggregate save share one transaction and the tagged result is carried out of it onto the 200. See [Capabilities](11-capabilities-filters-stamps.md) for `auditable`.
 
 ## Guards — `requires` (403) vs `when` (409) vs `precondition` (422)
 
@@ -259,7 +259,7 @@ The region must not change the path. A write to it, or to a prefix of it (`addr 
 
 ### A parameterless operation needs no request body
 
-`operation confirm()` routes to `POST /api/<plural>/{id}/confirm`, and a caller with nothing to send may send nothing: on all five backends an empty body — no `Content-Type`, or a JSON one with zero bytes — is answered exactly as `{}` is ([RS-39](../conformance-semantics.md)). The same holds for a workflow started with no input. The published `requestBody` is optional; a foreign media type (`text/plain`, a form post) is still `415`.
+`operation confirm()` routes to `POST /api/<plural>/{id}/confirm`, and a caller with nothing to send may send nothing: it takes no parameter, so it reads no body and answers every request alike on all five backends — no body, a JSON one with zero bytes, `{}`, or a foreign media type — with no `requestBody` published ([RS-39](../conformance-semantics.md)). A workflow started with no input answers an empty body exactly as `{}` is; its published `requestBody` is optional, and a foreign media type (`text/plain`, a form post) is `415`.
 
 ```ddd
 operation confirm() when status == Requested { status := Confirmed }
@@ -1097,7 +1097,7 @@ Vue / Svelte / Angular / Feliz / Flutter emit the same try-match shape through t
 
 ## Handler bodies — `commandHandler` / `queryHandler`
 
-`[extern] commandHandler Name(params) [: Return] { … }` and `[extern] queryHandler Name(params): Return { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" -> Ctx.Name }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Repo.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Repo.find(<Criterion>)`, `findById`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Repo.remove(x)`, `precondition` / `requires`, `emit`, `return`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one must be bodyless `;` (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Orders.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `create` or `on` body (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }`, the single-row read [`scaffoldGet`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
+`[extern] commandHandler Name(params) [: Return] { … }` and `[extern] queryHandler Name(params): Return { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" -> Ctx.Name }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Repo.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Repo.find(<Criterion>)`, `findById`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Repo.remove(x)`, `precondition` / `requires`, `emit`, `return`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Orders.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `create` or `on` body (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }`, the single-row read [`scaffoldGet`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
 
 ```ddd
 context Accounts {
@@ -1396,7 +1396,7 @@ Fifteen grammar rules mean *"a named body of statements runs here"* — `operati
 Since M-T5.21 the grammar accepts the **whole** surface at every one of those sites, through three shared fragments (`CallableLeadModifiers` / `CallableSigModifiers` / `CallableGates` in `src/language/ddd.langium`), and what is legal *where* is declared data — `CALLABLE_SITES` in `src/language/callable-sites.ts`, read by one validator. Header order is the aggregate `operation` spelling every other site is a fork of:
 
 ```
-[private] <keyword> <name>(<params>) [extern] [audited] [: <ReturnType>] [requires <expr>] [when <expr>] { … }
+[private] <keyword> <name>(<params>) [: <ReturnType>] [extern] [audited] [requires <expr>] [when <expr>] { … }
 ```
 
 | site | `private` | `extern` | `audited` | `requires` | `when` |
@@ -1415,7 +1415,7 @@ Anything outside a row is **`loom.callable-modifier-not-allowed-here`**, and the
 
 ```ddd
 domainService Pricing {
-  operation quote(base: int) audited : int { return base }
+  operation quote(base: int): int audited { return base }
 }
 ```
 

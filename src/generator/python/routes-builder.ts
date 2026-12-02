@@ -47,6 +47,7 @@ import {
   type ApiOperationIR,
   apiStatusContext,
   deriveAggregateOperations,
+  derivedRouteTag,
   isAllFind,
   relativeOpPath,
   servedOperations,
@@ -311,7 +312,7 @@ export function buildPyRoutesFile(
   );
 
   const routes = lines(
-    `router = ${H.APIRouter}(prefix="/${slug}", tags=["${slug}"])`,
+    `router = ${H.APIRouter}(prefix="/${slug}", tags=["${derivedRouteTag(agg)}"])`,
     "",
     "",
     `def _repo(session: ${H.AsyncSession}) -> ${repoClassRef(agg.name)}:`,
@@ -739,6 +740,16 @@ function stampCall(agg: EnrichedAggregateIR, event: StampEvent, varName: string)
 
 // --- routes ---------------------------------------------------------------------
 
+/** The request-body parameter of an operation route: an operation that takes
+ *  a parameter reads a JSON body (optional while every parameter is), and one
+ *  that takes none reads no body, so it answers any request whatever its
+ *  content type. */
+function opBodyParam(agg: EnrichedAggregateIR, op: OperationIR): string[] {
+  return op.params.length > 0
+    ? [pyCommandBodyParam(`${upperFirst(op.name)}${agg.name}Request`, op.params)]
+    : [];
+}
+
 // The lifecycle audit row for a `create(...) audited` — staged through the repo
 // (same session, so it commits with the save).  Asymmetry: `before` is JSON null
 // (JSON.NULL → the `null` literal, satisfying the NOT NULL jsonb column),
@@ -772,7 +783,7 @@ function createRoute(
       )
       .join(", ");
     return lines(
-      `@router.post("${relativeOpPath(apiOp)}", status_code=201, response_model=Create${agg.name}Response, operation_id="${camelId(opCreate(agg.name))}"${derivedResponsesKwarg(apiOp)})`,
+      `@router.post("${relativeOpPath(apiOp)}", status_code=201, response_model=Create${agg.name}Response, operation_id="${camelId(apiOp.idTokens)}"${derivedResponsesKwarg(apiOp)})`,
       `async def create_${snake(agg.name)}(${pyCommandBodyParam(`Create${agg.name}Request`, createInputFields(agg))}, session: SessionDep) -> dict[str, object]:`,
       `    created = ${aggClassRef(agg.name)}.create(${args})`,
       auditCreate ? "    repo = _repo(session)" : null,
@@ -821,7 +832,7 @@ function createRoute(
     "session: SessionDep",
   ].join(", ");
   return lines(
-    `@router.post("${relativeOpPath(apiOp)}", status_code=201, response_model=Create${agg.name}Response, operation_id="${camelId(opCreate(agg.name))}"${derivedResponsesKwarg(apiOp)})`,
+    `@router.post("${relativeOpPath(apiOp)}", status_code=201, response_model=Create${agg.name}Response, operation_id="${camelId(apiOp.idTokens)}"${derivedResponsesKwarg(apiOp)})`,
     `async def create_${snake(agg.name)}(${sig}) -> dict[str, object]:`,
     bindPrincipal ? PY_USER_BIND : null,
     // BEFORE the factory: a denied create must construct nothing (and, when
@@ -1219,7 +1230,7 @@ function canOpRoute(
   const needsUser =
     (readGate !== undefined && exprUsesCurrentUser(readGate)) || operationGatesUseCurrentUser(op);
   return lines(
-    `@router.get("${relativeOpPath(apiOp)}", response_model=CanResponse, operation_id="${camelId(opOperation(agg.name, `can_${op.name}`))}"${derivedResponsesKwarg(apiOp)})`,
+    `@router.get("${relativeOpPath(apiOp)}", response_model=CanResponse, operation_id="${camelId(apiOp.idTokens)}"${derivedResponsesKwarg(apiOp)})`,
     `async def can_${snake(op.name)}_${snake(agg.name)}(${ID_PARAM}, ${needsUser ? "request: Request, " : ""}session: SessionDep) -> dict[str, object]:`,
     needsUser ? PY_USER_BIND : null,
     readGate ? `    if ${renderPyNegatedGuard(readGate)}:` : null,
@@ -1378,7 +1389,7 @@ function operationRoute(
       // error arms' statuses — this route always ANSWERED them (the
       // ProblemDetails translations below) but never declared them.
       `@router.post("${relativeOpPath(apiOp)}", response_model=None, operation_id="${camelId(opOperation(agg.name, op.name))}"${derivedResponsesKwarg(apiOp, { variants: op.returnType.variants, ctx })})`,
-      `async def ${snake(op.name)}_${snake(agg.name)}(${ID_PARAM}, ${pyCommandBodyParam(`${upperFirst(op.name)}${agg.name}Request`, op.params)}, ${PY_REQUEST_PARAM}, session: SessionDep) -> dict[str, object] | ${H.JSONResponse}:`,
+      `async def ${snake(op.name)}_${snake(agg.name)}(${[ID_PARAM, ...opBodyParam(agg, op), PY_REQUEST_PARAM, "session: SessionDep"].join(", ")}) -> dict[str, object] | ${H.JSONResponse}:`,
       usesUser || gateUsesUser || stampUpdateUsesUser ? PY_USER_BIND : null,
       ...requiresGate(op, ctx, "row-free"),
       "    repo = _repo(session)",
@@ -1413,7 +1424,7 @@ function operationRoute(
   const needsRequest = usesUser || gateUsesUser || stampUpdateUsesUser || versioned;
   const opSig = [
     ID_PARAM,
-    pyCommandBodyParam(`${upperFirst(op.name)}${agg.name}Request`, op.params),
+    ...opBodyParam(agg, op),
     ...(needsRequest ? [PY_REQUEST_PARAM] : []),
     "session: SessionDep",
   ].join(", ");

@@ -54,12 +54,16 @@ type ContractRecord = PayloadDecl & ContextMember;
  * order: response records (per aggregate: `<Agg>Response` + its reachable
  * `<Part>Response`s) first, then one command/query record per handler target.
  * Deduplicated by name (two aggregates could reach a same-named part; a name is
- * emitted once). */
-export function contractRecords(ctx: BoundedContext): ContractRecord[] {
+ * emitted once).  A name in `taken` belongs to an authored declaration and is
+ * not emitted. */
+export function contractRecords(
+  ctx: BoundedContext,
+  taken: ReadonlySet<string> = new Set(),
+): ContractRecord[] {
   const out: ContractRecord[] = [];
   const seen = new Set<string>();
   const emit = (rec: ContractRecord) => {
-    if (seen.has(rec.name)) return;
+    if (seen.has(rec.name) || taken.has(rec.name)) return;
     seen.add(rec.name);
     out.push(rec);
   };

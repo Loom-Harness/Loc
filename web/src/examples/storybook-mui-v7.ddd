@@ -192,11 +192,13 @@ system Storybook {
   storage primary { type: postgres }
   resource storybookState { for: Storybook, kind: state, use: primary }
 
+  api StoriesApi from Stories
   deployable api {
     platform: node
     contexts: [Storybook]
     dataSources: [storybookState]
     port: 3000
+    serves: StoriesApi
   }
 
   // React frontend — MUI pack.

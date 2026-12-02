@@ -27,10 +27,12 @@ system MultiFileStore {
   storage primary { type: postgres }
   resource productsState { for: Products, kind: state, use: primary }
 
+  api CatalogApi from Catalog
   deployable api {
     platform: node
     contexts: [Products]
     dataSources: [productsState]
     port: 8080
+    serves: CatalogApi
   }
 }

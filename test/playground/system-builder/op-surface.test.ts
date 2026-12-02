@@ -50,7 +50,7 @@ const SRC = `system Shop {
       }
 
       /* fully decorated: every header clause at once */
-      private operation settle(amount: decimal) extern audited: decimal requires currentUser.isAdmin when status == "confirmed" {
+      private operation settle(amount: decimal): decimal extern audited requires currentUser.isAdmin when status == "confirmed" {
         total += amount
         return total
       }
@@ -107,7 +107,7 @@ const BROKEN = SRC.replace("aggregate Order {", "aggregate Order {{");
 
 const CONFIRM = "      operation confirm(n: int, note: string) {";
 const SETTLE =
-  '      private operation settle(amount: decimal) extern audited: decimal requires currentUser.isAdmin when status == "confirmed" {';
+  '      private operation settle(amount: decimal): decimal extern audited requires currentUser.isAdmin when status == "confirmed" {';
 
 describe("operation surface — the read surface", () => {
   it("reports params / return / gates / modifiers of a decorated operation", () => {
@@ -182,7 +182,7 @@ describe("operation surface — parameters", () => {
       addOpParam(SRC, "Order", "settle", "at", prim("datetime")),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal, at: datetime) extern audited: decimal requires currentUser.isAdmin when status == "confirmed" {',
+        '      private operation settle(amount: decimal, at: datetime): decimal extern audited requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
   });
@@ -214,7 +214,7 @@ describe("operation surface — parameters", () => {
       deleteOpParam(SRC, "Order", "settle", 0),
       [SETTLE],
       [
-        '      private operation settle() extern audited: decimal requires currentUser.isAdmin when status == "confirmed" {',
+        '      private operation settle(): decimal extern audited requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
   });
@@ -320,7 +320,7 @@ describe("operation surface — return type", () => {
       src,
       setOpReturnType(src, "Order", "touch", prim("int")),
       ["      operation touch() extern audited {"],
-      ["      operation touch() extern audited: int {"],
+      ["      operation touch(): int extern audited {"],
     );
   });
 
@@ -330,7 +330,7 @@ describe("operation surface — return type", () => {
       setOpReturnType(SRC, "Order", "settle", { ...prim("money"), optional: true }),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal) extern audited: money? requires currentUser.isAdmin when status == "confirmed" {',
+        '      private operation settle(amount: decimal): money? extern audited requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
   });
@@ -404,7 +404,7 @@ describe("operation surface — requires / when gates", () => {
       setOpGate(SRC, "Order", "settle", "requires", "currentUser.isOwner"),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal) extern audited: decimal requires currentUser.isOwner when status == "confirmed" {',
+        '      private operation settle(amount: decimal): decimal extern audited requires currentUser.isOwner when status == "confirmed" {',
       ],
     );
     expectHunk(
@@ -412,7 +412,7 @@ describe("operation surface — requires / when gates", () => {
       setOpGate(SRC, "Order", "settle", "when", 'status == "placed"'),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal) extern audited: decimal requires currentUser.isAdmin when status == "placed" {',
+        '      private operation settle(amount: decimal): decimal extern audited requires currentUser.isAdmin when status == "placed" {',
       ],
     );
   });
@@ -423,7 +423,7 @@ describe("operation surface — requires / when gates", () => {
       setOpGate(SRC, "Order", "settle", "requires", null),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal) extern audited: decimal when status == "confirmed" {',
+        '      private operation settle(amount: decimal): decimal extern audited when status == "confirmed" {',
       ],
     );
     expectHunk(
@@ -431,7 +431,7 @@ describe("operation surface — requires / when gates", () => {
       setOpGate(SRC, "Order", "settle", "when", null),
       [SETTLE],
       [
-        "      private operation settle(amount: decimal) extern audited: decimal requires currentUser.isAdmin {",
+        "      private operation settle(amount: decimal): decimal extern audited requires currentUser.isAdmin {",
       ],
     );
     expect(setOpGate(SRC, "Order", "confirm", "when", null)).toBe(SRC);
@@ -484,7 +484,7 @@ describe("operation surface — modifiers", () => {
       setOpModifier(src, "Order", "touch", "audited", true),
       ['      operation touch(): int requires currentUser.isAdmin when status == "draft" {'],
       [
-        '      operation touch() audited: int requires currentUser.isAdmin when status == "draft" {',
+        '      operation touch(): int audited requires currentUser.isAdmin when status == "draft" {',
       ],
     );
   });
@@ -495,7 +495,7 @@ describe("operation surface — modifiers", () => {
       setOpModifier(SRC, "Order", "settle", "private", false),
       [SETTLE],
       [
-        '      operation settle(amount: decimal) extern audited: decimal requires currentUser.isAdmin when status == "confirmed" {',
+        '      operation settle(amount: decimal): decimal extern audited requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
     expectHunk(
@@ -503,7 +503,7 @@ describe("operation surface — modifiers", () => {
       setOpModifier(SRC, "Order", "settle", "extern", false),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal) audited: decimal requires currentUser.isAdmin when status == "confirmed" {',
+        '      private operation settle(amount: decimal): decimal audited requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
     expectHunk(
@@ -511,7 +511,7 @@ describe("operation surface — modifiers", () => {
       setOpModifier(SRC, "Order", "settle", "audited", false),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal) extern: decimal requires currentUser.isAdmin when status == "confirmed" {',
+        '      private operation settle(amount: decimal): decimal extern requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
   });

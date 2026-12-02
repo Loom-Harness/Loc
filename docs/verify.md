@@ -263,6 +263,10 @@ Verified **60%** of requirements — 3 verified, 1 failing, 1 unverified, 0 unte
 _No unknown results._
 ```
 
+## Conformance verdicts
+
+`ddd conform` ([`conformance.md`](conformance.md#the-conformance-gate)) judges a server against the model's own rules rather than its declared tests: each verdict names the model rule its probe tests (a tenancy stance, a `requires` gate, an invariant, a mask). Those verdicts are per rule, not per `requirement`: `ddd verify` does not join them onto the requirements graph.
+
 ## Related
 
 - [`traceability.md`](traceability.md) — the requirement / solution / test-case graph and the coverage report (does a requirement *have* a test); verification is the runtime overlay (did it *pass*).

@@ -94,7 +94,7 @@ system Probe {
         let r = Orders.all(InRegion(result))
         return r
       }
-      extern commandHandler Charge(chargePort: int): int;
+      commandHandler Charge(chargePort: int): int extern;
 
       commandHandler LetH(orderId: Order id): Order id {
         let ordersRepository = Orders.get(orderId)

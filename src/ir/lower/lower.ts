@@ -1,5 +1,5 @@
 import { type AstNode, AstUtils } from "langium";
-import { contextMembers } from "../../language/builtin-libraries.js";
+import { builtinsFor, contextMembers } from "../../language/builtin-libraries.js";
 import type {
   Aggregate,
   Api,
@@ -103,6 +103,7 @@ import {
 import { buildModelTextIndex } from "../../language/model-text.js";
 import { stdFunctions } from "../../language/stdlib.js";
 import { descriptorFor } from "../../platform/metadata.js";
+import { builtinAggregate } from "../../util/builtin-aggregates.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { parseDurationMs } from "../../util/timer.js";
 import { enrichContext } from "../enrich/enrichments.js";
@@ -1445,13 +1446,18 @@ function lowerContext(
   const ctxCaps = collectContextLevelCapabilities(ctx);
   // The built-in declarations a context sees lower after its own members, into
   // its own IR (`builtin-libraries.ts`).
+  const builtins = new Set(builtinsFor(ctx));
   for (const m of contextMembers(ctx)) {
     if (isEnumDecl(m)) enums.push(lowerEnum(m));
     else if (isValueObject(m)) valueObjects.push(lowerValueObject(m, env));
-    else if (isEventDecl(m)) events.push(lowerEvent(m));
+    else if (isEventDecl(m)) events.push(lowerEvent(m, env));
     else if (isPayloadDecl(m)) payloads.push(lowerPayload(m, env));
-    else if (isAggregate(m)) aggregates.push(lowerAggregate(m, env, ctxCaps));
-    else if (isRepository(m)) repositories.push(lowerRepository(m));
+    else if (isAggregate(m)) {
+      const agg = lowerAggregate(m, env, ctxCaps);
+      aggregates.push(
+        builtins.has(m) && builtinAggregate(m.name) ? { ...agg, builtin: true } : agg,
+      );
+    } else if (isRepository(m)) repositories.push(lowerRepository(m));
     else if (isDomainService(m)) domainServices.push(lowerDomainService(m, env));
     else if (isCriterion(m)) criteria.push(lowerCriterion(m, env));
     else if (isChannel(m)) channels.push(lowerChannel(m));
@@ -1722,10 +1728,16 @@ function lowerValueObject(vo: ValueObject, env: Env): ValueObjectIR {
   };
 }
 
-function lowerEvent(e: EventDecl): EventIR {
+function lowerEvent(e: EventDecl, env: Env): EventIR {
   return {
     name: e.name,
-    fields: e.fields.map((f) => lowerField(f)),
+    // An event field takes no default; its `mask unless` lowers in the context
+    // env, so `currentUser` / `permissions.<name>` resolve, and every read that
+    // answers the event's stored payload redacts it (`eventPayloadMasks`).
+    fields: e.fields.map((f) => {
+      const lowered = lowerField(f);
+      return f.maskUnless ? { ...lowered, maskUnless: lowerExpr(f.maskUnless, env) } : lowered;
+    }),
     ...(e.crossTenant ? { crossTenant: true as const } : {}),
     origin: originFor(e),
   };

@@ -33,9 +33,16 @@ import { lowerFirst, snake, upperFirst } from "./naming.js";
  *  camelCase, e.g. `"addPipeline"`). */
 export type OpIdTokens = readonly string[];
 
-/** `POST /<aggs>` — create a new aggregate. */
-export function opCreate(aggName: string): OpIdTokens {
-  return ["create", aggName];
+/** `POST /<aggs>` — create a new aggregate.  An event-sourced aggregate's
+ *  creation is a named factory (`create open(...)`) and its operationId is that
+ *  name, the spelling a scaffolded handler takes (`openAccount`). */
+export function opCreate(aggName: string, createName = "create"): OpIdTokens {
+  return [createName, aggName];
+}
+
+/** `GET /<aggs>/{id}/can_<op>` — the permission query of an operation. */
+export function opCan(aggName: string, opName: string): OpIdTokens {
+  return ["can", opName, aggName];
 }
 
 /** `GET /<aggs>/{id}` — fetch one aggregate by id. */

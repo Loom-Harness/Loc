@@ -28,5 +28,6 @@ system Shop {
       }
     }
   }
-  deployable phoenixApp { platform: elixir contexts: [Orders] dataSources: [st] ui: WebApp port: 4000 }
+  api SalesApi from Sales
+  deployable phoenixApp { platform: elixir contexts: [Orders] dataSources: [st] ui: WebApp port: 4000 serves: SalesApi }
 }

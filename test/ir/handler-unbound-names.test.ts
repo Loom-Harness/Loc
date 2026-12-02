@@ -142,7 +142,7 @@ describe("loom.handler-unknown-name", () => {
   });
 
   it("NON-VACUITY: an extern handler has no body to judge", async () => {
-    expect(await codes(`extern commandHandler AssignJob(jobId: Job id);`)).toEqual(
+    expect(await codes(`commandHandler AssignJob(jobId: Job id) extern;`)).toEqual(
       expect.not.arrayContaining([UNKNOWN, INLINE]),
     );
   });

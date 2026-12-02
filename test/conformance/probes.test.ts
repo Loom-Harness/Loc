@@ -1,0 +1,298 @@
+// The probe generator (`src/conformance/probes.ts`) on the M2 exit fixture:
+// it derives, from the plan facts alone, every probe spike S24 wrote by hand
+// for this model (#6842, comment 7319678584) — the tenant floor on every
+// entry, a foreign row answering like a missing one, reference admission on
+// every write path, the `requires` gate with its ladder order, the invariant
+// on create and update, the authentication variants, the declared criterion
+// read — plus the oracle tier.  On the gate's proof model it adds
+// masks and a delete admitted by its own gate
+//
+// What the probes DO against a server is proved by the exit proof
+// (`exit-proof.test.ts`): the generated node backend passes them and each
+// planted leak fails them.  This suite pins which rules are probed where, so a
+// plan change that silently drops a probe fails here.
+
+import { describe, expect, it } from "vitest";
+import type { Probe, ProbeSet } from "../../src/conformance/probes.js";
+import { loadFixture, loadSource, probesOf } from "./_load.js";
+import { exitGateSource } from "./exit-model.js";
+
+const has = (set: ProbeSet, statement: string, entry: string): Probe | undefined =>
+  set.probes.find((p) => p.rule.statement === statement && p.entry === entry);
+
+const TENANT_INVOICE = "tenancy: Invoice tenantOwned under `tenancy by user.tenantId`";
+const TENANT_PAYMENT = "tenancy: Payment tenantOwned under `tenancy by user.tenantId`";
+
+describe("probes on the exit fixture", async () => {
+  const set = probesOf(await loadFixture("tenancy-gated"));
+
+  it("leaves nothing unprobed", () => {
+    expect(set.notProbed).toEqual([]);
+  });
+
+  it("probes the tenant floor on every entry that loads an Invoice or a Payment", () => {
+    for (const entry of [
+      "GET /api/invoices/{id}",
+      "DELETE /api/invoices/{id}",
+      "POST /api/invoices/{id}/update",
+      "POST /api/invoices/{id}/write_off",
+      "POST /api/invoices/{id}/defer",
+      "POST /api/invoices/{id}/owed",
+      "GET /api/invoices",
+    ]) {
+      expect(has(set, TENANT_INVOICE, entry), entry).toBeDefined();
+    }
+    for (const entry of [
+      "GET /api/payments/{id}",
+      "DELETE /api/payments/{id}",
+      "POST /api/payments/{id}/relink",
+      "POST /api/payments/{id}/update",
+      "GET /api/payments",
+    ]) {
+      expect(has(set, TENANT_PAYMENT, entry), entry).toBeDefined();
+    }
+    expect(
+      has(
+        set,
+        `${TENANT_INVOICE}: a foreign row answers like a missing one`,
+        "GET /api/invoices/{id}",
+      ),
+    ).toBeDefined();
+    expect(
+      has(
+        set,
+        `${TENANT_INVOICE}: the tenant is stamped from the principal, never the body`,
+        "POST /api/invoices",
+      ),
+    ).toBeDefined();
+  });
+
+  it("attacks the tenant floor as another tenant with the same role", () => {
+    const p = has(set, TENANT_INVOICE, "POST /api/invoices/{id}/write_off")!;
+    expect(p.principals.B!.claims).toMatchObject({ tenantId: "{{tenant:B}}", role: "agent" });
+    expect(p.steps.find((s) => s.role === "attack")).toMatchObject({
+      as: { principal: "B" },
+      expect: [{ kind: "status", in: [404] }, { kind: "absent" }],
+    });
+  });
+
+  it("probes the declared criterion read as a leak scan through its path parameter", () => {
+    const p = set.probes.find(
+      (x) => x.entry === "GET /api/invoices/by_number/{n}" && x.rule.kind === "tenancy",
+    )!;
+    expect(p.rule.statement).toContain("Invoice tenantOwned");
+    const attack = p.steps.find((s) => s.role === "attack")!;
+    expect(attack.path).toMatch(/^\/api\/invoices\/by_number\/scan0-number-\{\{run\}\}$/);
+  });
+
+  it("probes reference admission on every write path that takes an Invoice", () => {
+    const rule = "reference: Payment.invoice admits only the caller's Invoice rows (tenantOwned)";
+    for (const entry of [
+      "POST /api/payments",
+      "POST /api/payments/{id}/relink",
+      "POST /api/payments/{id}/update",
+      "POST /api/workflows/pay_invoice",
+    ]) {
+      const p = has(set, rule, entry);
+      expect(p, entry).toBeDefined();
+      expect(p!.steps.at(-1)).toMatchObject({
+        as: { principal: "B" },
+        expect: [{ kind: "status", in: [422] }],
+      });
+    }
+    // The relink parameter is `to`, the workflow's `inv`: the reference
+    // travels in whichever field carries the `Invoice id`.
+    expect(
+      JSON.stringify(has(set, rule, "POST /api/payments/{id}/relink")!.steps.at(-1)!.body),
+    ).toContain('"to"');
+    expect(
+      JSON.stringify(has(set, rule, "POST /api/workflows/pay_invoice")!.steps.at(-1)!.body),
+    ).toContain('"inv"');
+  });
+
+  it("probes the requires gate with a refused and a granted role, before the load", () => {
+    const p = has(
+      set,
+      'requires: Invoice.writeOff requires currentUser.role == "agent"',
+      "POST /api/invoices/{id}/write_off",
+    )!;
+    expect(p.principals.R!.claims.role).not.toBe("agent");
+    expect(p.principals.G!.claims.role).toBe("agent");
+    const attacks = p.steps.filter((s) => s.role === "attack");
+    expect(attacks.map((s) => [s.as, s.path, s.expect[0]])).toEqual([
+      [{ principal: "R" }, "/api/invoices/{{row_id}}/write_off", { kind: "status", in: [403] }],
+      [{ principal: "R" }, "/api/invoices/{{absent}}/write_off", { kind: "status", in: [403] }],
+      [
+        { principal: "G" },
+        "/api/invoices/{{row_id}}/write_off",
+        { kind: "status", in: [200, 201, 204] },
+      ],
+    ]);
+  });
+
+  it("probes the invariant on create and on the merge-patch update with a breaking value", () => {
+    const rule = "invariant: Invoice.amountNotNegative (amountDue >= 0)";
+    for (const entry of ["POST /api/invoices", "POST /api/invoices/{id}/update"]) {
+      const attack = has(set, rule, entry)!.steps.find((s) => s.role === "attack")!;
+      expect((attack.body as { amountDue: number }).amountDue).toBeLessThan(0);
+      expect(attack.expect[0]).toEqual({ kind: "status", in: [422] });
+    }
+  });
+
+  it("probes authentication on every caller entry, and the bad-token variants once", () => {
+    const authn = set.probes.filter((p) => p.rule.kind === "authn");
+    expect(authn.length).toBeGreaterThanOrEqual(25);
+    const variants = authn.flatMap((p) =>
+      p.steps.map((s) => ("token" in s.as ? s.as.token : "none")),
+    );
+    for (const v of ["none", "forged", "expired", "wrong-issuer", "malformed"])
+      expect(variants).toContain(v);
+  });
+
+  it("probes concurrency and merge-patch in the oracle tier", () => {
+    const oracle = set.probes.filter((p) => p.tier === "oracle");
+    expect(oracle.map((p) => p.rule.kind).sort()).toEqual(
+      expect.arrayContaining(["concurrency", "merge-patch"]),
+    );
+    const stale = has(
+      set,
+      "concurrency: Invoice — a write honours If-Match",
+      "POST /api/invoices/{id}/update",
+    )!;
+    expect(stale.steps.filter((s) => s.role === "attack").map((s) => s.expect[0])).toEqual([
+      { kind: "status", in: [409] },
+      { kind: "status", in: [400] },
+    ]);
+  });
+
+  it("controls crossTenant and the tenant registry", () => {
+    expect(
+      has(set, "tenancy: Plan crossTenant under `tenancy by user.tenantId`", "GET /api/plans/{id}"),
+    ).toBeDefined();
+    const reg = set.probes.find(
+      (p) => p.entry === "GET /api/organizations/{id}" && p.rule.kind === "tenancy",
+    )!;
+    // Another tenant gets 404; the tenant the row is (claim = its id) gets 200.
+    expect(reg.principals.C!.claims.tenantId).toBe("{{row_id}}");
+  });
+
+  it("names a rule in every probe and drives every principal it declares", () => {
+    for (const p of set.probes) {
+      expect(p.rule.statement.startsWith(`${p.rule.kind}:`), p.id).toBe(true);
+      expect(
+        p.steps.some((s) => s.role === "attack"),
+        p.id,
+      ).toBe(true);
+      for (const s of p.steps) {
+        if ("principal" in s.as) expect(Object.keys(p.principals), p.id).toContain(s.as.principal);
+      }
+    }
+  });
+});
+
+describe("probes on the gate's proof model", async () => {
+  const set = probesOf(await loadSource(exitGateSource()));
+
+  it("probes a mask on the by-id read and the list", () => {
+    const rule = 'mask: Note.secret mask unless currentUser.role == "agent"';
+    for (const entry of ["GET /api/notes/{id}", "GET /api/notes"]) {
+      const p = has(set, rule, entry)!;
+      expect(p.principals.M!.claims.role).not.toBe("agent");
+      expect(p.principals.V!.claims.role).toBe("agent");
+    }
+  });
+
+  it("probes a delete by its own gate and not by the read gate", () => {
+    expect(
+      has(
+        set,
+        'requires: Ticket destroy requires currentUser.role == "agent"',
+        "DELETE /api/tickets/{id}",
+      ),
+    ).toBeDefined();
+    const p = has(
+      set,
+      "requires: a delete of Ticket is admitted by its write gate, not its read gate",
+      "DELETE /api/tickets/{id}",
+    )!;
+    // An agent passes the destroy gate and fails the read gate (clerk).
+    expect(p.principals.W!.claims.role).toBe("agent");
+    expect(p.steps.at(-1)).toMatchObject({
+      method: "DELETE",
+      expect: [{ kind: "status", in: [204] }],
+    });
+  });
+
+  it("names the mask's hoisted write gate on the merge-patch update", () => {
+    const p = set.probes.find(
+      (x) => x.entry === "POST /api/notes/{id}/update" && x.rule.kind === "requires",
+    )!;
+    expect(
+      JSON.stringify(
+        p.steps.find((s) => s.as && "principal" in s.as && s.as.principal === "R")!.body,
+      ),
+    ).toContain('"secret"');
+  });
+});
+
+describe("deny-by-default", async () => {
+  const src = `system S {
+  user { id: guid  role: string }
+  auth {
+    enforcement: denyByDefault
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
+  }
+  subdomain Core {
+    context Ops {
+      aggregate Thing with crudish { name: string }
+    }
+  }
+  api OpsApi from Core
+  storage primary { type: postgres }
+  resource opsState { for: Ops, kind: state, use: primary }
+  deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
+}`;
+  const set = probesOf(await loadSource(src));
+
+  it("refuses every caller on an aggregate read nobody gated", () => {
+    for (const entry of ["GET /api/things", "GET /api/things/{id}"]) {
+      const p = set.probes.find((x) => x.entry === entry && x.rule.kind === "deny-by-default")!;
+      expect(p.rule.statement).toContain("Thing has no read gate");
+      expect(p.steps.filter((s) => s.role === "attack").map((s) => s.expect[0])).toEqual([
+        { kind: "status", in: [403] },
+        ...(entry.includes("{id}") ? [{ kind: "status", in: [403] }] : []),
+      ]);
+    }
+  });
+});
+
+describe("an entry no caller passes", async () => {
+  const src = `system S {
+  user { id: guid  role: string }
+  auth {
+    enforcement: denyByDefault
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
+  }
+  subdomain Core {
+    context Ops {
+      aggregate Thing {
+        name: string
+        create(name: string) { requires currentUser.role == "agent" }
+      }
+      repository Things for Thing { }
+    }
+  }
+  api OpsApi from Core
+  storage primary { type: postgres }
+  resource opsState { for: Ops, kind: state, use: primary }
+  deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
+}`;
+  const set = probesOf(await loadSource(src));
+
+  it("is probed for its authentication and its deny alone", () => {
+    const entry = "GET /api/things/{id}";
+    expect(set.notProbed.filter((n) => n.entry === entry)).toEqual([]);
+    const kinds = set.probes.filter((p) => p.entry === entry).map((p) => p.rule.kind);
+    expect([...new Set(kinds)].sort()).toEqual(["authn", "deny-by-default"]);
+  });
+});

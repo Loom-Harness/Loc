@@ -400,11 +400,13 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
+  api PartiesApi from Parties
   deployable api {
     platform: node
     contexts: [Parties]
     dataSources: [partiesState]
     port: 3000
+    serves: PartiesApi
   }
 }
 `;
@@ -516,7 +518,8 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
-  deployable api { platform: ${platform} contexts: [Parties] dataSources: [partiesState] port: ${port} }
+  api PartiesApi from Parties
+  deployable api { platform: ${platform} contexts: [Parties] dataSources: [partiesState] port: ${port} serves: PartiesApi }
 }`;
 
   it("emits a .NET polymorphic reader: abstract Party base + delegating PartyRepository", async () => {
@@ -593,7 +596,8 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
-  deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 }
+  api PartiesApi from Parties
+  deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
 
   it("does not gate a TPH hierarchy hosted by a Hono backend", async () => {
@@ -773,7 +777,8 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
-  deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 }
+  api PartiesApi from Parties
+  deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
     const files = await generateSystemFiles(SRC);
     const schema = files.get("api/db/schema.ts") ?? "";
