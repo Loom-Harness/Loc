@@ -3,8 +3,10 @@
 // body answers, on every backend); this fixture ships a filled-in node body
 // under `hatches/extern-handlers-impl/node/` (the behavioural harness copies it
 // into the output dir before `ddd scaffold`, exactly where a user's file sits),
-// so the generated wrapper's runtime half is asserted: the body's writes commit
-// in the handler's unit of work, and a throw after a write keeps nothing.
+// so the generated wrapper's runtime half is asserted: the gates of the
+// handler's gates-only body run before the hand-written code (a refused call
+// answers 403 and writes nothing), the body's writes commit in the handler's
+// unit of work, and a throw after a write keeps nothing.
 system ExternHandlerImplSys {
   subdomain Sales {
     context Sales {
@@ -14,8 +16,10 @@ system ExternHandlerImplSys {
         status: string
       }
       repository Orders for Order { }
-      extern commandHandler PlaceOrder(customerId: string): Order id;
-      extern queryHandler   GetQuote(sku: string): string;
+      // The impl saves an order for any caller, so a 403 that leaves the table
+      // unchanged shows the gate ran before it.
+      extern commandHandler PlaceOrder(customerId: string): Order id { requires customerId != "blocked" }
+      extern queryHandler   GetQuote(sku: string): string { requires sku != "SKU-FORBIDDEN" }
     }
   }
   api SalesApi from Sales {
@@ -30,6 +34,12 @@ system ExternHandlerImplSys {
     dataSources: [salesState]
     serves: SalesApi
     port: 4000
+  }
+
+  test e2e "an extern handler's gates run before its hand-written body" against d {
+    expect(api.sales.getQuote("SKU-FORBIDDEN")).toThrow(403)
+    expect(api.sales.placeOrder("blocked")).toThrow(403)
+    expect(api.orders.all().items.length).toBe(0)
   }
 
   test e2e "a hand-written extern handler commits its writes and rolls back on a throw" against d {

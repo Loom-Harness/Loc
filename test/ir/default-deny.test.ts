@@ -280,7 +280,9 @@ system Helpdesk {
 // history, and never touched `ctx.commandHandlers` / `ctx.queryHandlers`.
 function handlerSys(opts: { gate: string; extern: boolean }): string {
   const handler = opts.extern
-    ? `      extern commandHandler CancelOrder(orderId: Order id): Order id;`
+    ? opts.gate
+      ? `      extern commandHandler CancelOrder(orderId: Order id): Order id { ${opts.gate} }`
+      : `      extern commandHandler CancelOrder(orderId: Order id): Order id;`
     : `      commandHandler CancelOrder(orderId: Order id): Order id {
         ${opts.gate}
         let o = Orders.get(orderId)
@@ -337,15 +339,67 @@ describe("default-deny — route-bound explicit handlers", () => {
     expect(errs.join("\n")).not.toContain("CancelOrder");
   });
 
-  // An `extern` handler has NO body, so "add a `requires`" would be an
-  // instruction it is impossible to follow.  The diagnostic has to name what
-  // is actually actionable instead, or it is the audit-history trap again.
-  it("tells an `extern` handler something it can actually act on", async () => {
+  // An `extern` handler carries its gate in a gates-only body; the diagnostic
+  // names that form, not the bodied handler's "add it to the body".
+  it("tells an ungated `extern` handler where its gate goes", async () => {
     const errs = await denyErrors(handlerSys({ gate: "", extern: true }));
     const msg = errs.find((m) => m.includes("CancelOrder"))!;
-    expect(msg).toContain("has no body");
-    expect(msg).toContain("drop `extern`");
-    expect(msg).not.toContain("Add a `requires <expr>` to its body");
+    expect(msg).toContain("gates-only body");
+    expect(msg).toContain("`{ requires <expr> }`");
+  });
+
+  it("accepts an `extern` handler whose gates-only body declares a gate", async () => {
+    const errs = await denyErrors(
+      handlerSys({ gate: 'requires currentUser.role == "agent"', extern: true }),
+    );
+    expect(errs.join("\n")).not.toContain("CancelOrder");
+  });
+});
+
+// An `extern` operation carries its gate in its body beside its preconditions,
+// so it is declarable under denyByDefault: gated it passes, ungated it is
+// refused like any operation.
+function externOpSys(gate: string): string {
+  return `
+system P {
+  user { id: guid  role: string }
+  auth { enforcement: denyByDefault  oidc { issuer: env("OIDC_ISSUER") clientId: "p" audience: "p-api" } }
+  subdomain S {
+    context C {
+      aggregate Invoice {
+        amount: decimal
+        create() { requires true }
+        operation pay() extern {
+          ${gate}
+          precondition amount > 0
+        }
+      }
+      repository Invoices for Invoice { ${reads("Invoice")} }
+    }
+  }
+  api A from S
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+}`;
+}
+
+describe("default-deny — extern operations", () => {
+  it("accepts an extern operation whose body declares a gate", async () => {
+    const errs = await denyErrors(externOpSys("requires true"));
+    expect(errs.join("\n")).not.toContain("pay");
+  });
+
+  it("a gated extern operation is a clean model (no error at either layer)", async () => {
+    const src = externOpSys("requires true");
+    const { errors } = await parseString(src);
+    expect(errors).toEqual([]);
+    expect((await allDiags(src)).filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("flags an ungated extern operation", async () => {
+    const errs = await denyErrors(externOpSys(""));
+    expect(errs.join("\n")).toContain("pay");
   });
 });
 

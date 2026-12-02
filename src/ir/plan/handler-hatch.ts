@@ -14,13 +14,10 @@
 //
 // The wrapper runs, in order, the steps `handlerHatch(…).steps` lists:
 //
-//   1. `gates`        — the handler's `requires` gates, checked against the
-//                       caller before anything else.  The list is empty until
-//                       a handler can declare a gate (a gates-only `extern`
-//                       body); every backend renders the step from the list
-//                       all the same, with the renderer its bodied handlers'
-//                       `requires` statements use, so filling the list later
-//                       changes no wrapper.
+//   1. `gates`        — the `requires` gates of the handler's gates-only
+//                       body, checked against the caller before anything
+//                       else, with the renderer a bodied handler's `requires`
+//                       statements use.
 //   2. `unit-of-work` — the transaction `bodyIsolation` gives the handler: a
 //                       command handler holds one, a query handler none.  The
 //                       hand-written body reads and writes inside it.
@@ -105,8 +102,7 @@ export interface HatchHost {
   readonly sys: Pick<SystemIR, "user">;
 }
 
-/** The contract of `h` in `ctx`, or `undefined` when `h` is not hand-written.
- *  `gates` is empty until a handler can declare one. */
+/** The contract of `h` in `ctx`, or `undefined` when `h` is not hand-written. */
 export function handlerHatch(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
@@ -115,7 +111,9 @@ export function handlerHatch(
   if (!h.extern) return undefined;
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
   const record = dispatchedRecord(ctx, h.name);
-  const gates: HatchGateIR[] = [];
+  // An extern handler's statements are its gates-only body
+  // (`loom.extern-handler-has-body` refuses any other statement).
+  const gates = h.statements.filter((s): s is HatchGateIR => s.kind === "requires");
   const only = h.params.length === 1 ? h.params[0] : undefined;
   const request: HatchRequest =
     only?.type.kind === "entity" &&

@@ -345,17 +345,17 @@ export function lowerCommandHandler(
   const boundParams = lowerCallableParams(h.params, env, { defaults: false });
   const params = boundParams.params;
   const inner = boundParams.env;
-  // Extern handler (`extern commandHandler … ;`): BODYLESS.  There is no DSL
-  // body to lower — statements / savesAtExit / returnValue stay empty, and only
-  // the signature (params + optional returnType) survives.  The generated
-  // dispatch calls a scaffold-once user impl instead of an emitted body.
+  // Extern handler: its body, when it has one, holds only the `requires`
+  // gates the generated wrapper checks before the hand-written impl runs
+  // (`loom.extern-handler-has-body` refuses anything else).  savesAtExit /
+  // returnValue stay empty: the impl does the work.
   if (h.extern) {
     return {
       name: h.name,
       params,
       extern: true,
       ...(h.returnType ? { returnType: lowerType(h.returnType, env) } : {}),
-      statements: [],
+      statements: lowerExternGates(h.body, inner, ctx, lowered),
       savesAtExit: [],
       returnTags: [],
     };
@@ -384,6 +384,25 @@ export function lowerCommandHandler(
   };
 }
 
+/** The `requires` gates of an extern handler's body, lowered as the workflow
+ *  statements a bodied handler's gates lower to.  Any other statement is
+ *  refused at the AST (`loom.extern-handler-has-body`) and dropped here. */
+function lowerExternGates(
+  body: readonly Statement[],
+  env: Env,
+  ctx: BoundedContext,
+  lowered: SecondPassLowered | undefined,
+): WorkflowStmtIR[] {
+  const { aggsByName, reposByName, repoForAgg } = ctxAggRepoMaps(ctx);
+  const gates: WorkflowStmtIR[] = [];
+  for (const s of body) {
+    if (!isRequiresStmt(s)) continue;
+    const l = lowerWorkflowStatement(s, env, aggsByName, reposByName, repoForAgg, saveResolverFor(lowered));
+    if (l.stmt) gates.push(l.stmt);
+  }
+  return gates;
+}
+
 /** Lower a top-level `queryHandler name(params): T { … }` application-layer
  *  member (unfoldable-api-derivation.md, Layer 3).  Like `lowerCommandHandler`
  *  but `returnType` is required (a query always produces a response); the
@@ -399,16 +418,15 @@ export function lowerQueryHandler(
   const boundParams = lowerCallableParams(h.params, env, { defaults: false });
   const params = boundParams.params;
   const inner = boundParams.env;
-  // Extern queryHandler (`extern queryHandler … ;`): BODYLESS — see
-  // `lowerCommandHandler`.  The required `returnType` is preserved (the user
-  // impl file's return contract); statements / savesAtExit stay empty.
+  // Extern queryHandler: gates only — see `lowerCommandHandler`.  The required
+  // `returnType` is the user impl's return contract.
   if (h.extern) {
     return {
       name: h.name,
       params,
       extern: true,
       returnType: lowerType(h.returnType, env),
-      statements: [],
+      statements: lowerExternGates(h.body, inner, ctx, lowered),
       savesAtExit: [],
       returnTags: [],
     };

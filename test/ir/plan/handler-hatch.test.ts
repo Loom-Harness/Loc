@@ -1,11 +1,12 @@
 // D-HATCH-CONTRACT: the plan fact every backend's hand-written-handler wrapper
 // renders — the `(record, ctx)` contract, what `ctx` reaches, and the ordered
-// wrapper steps, the gate step first.  The gate list is empty until a handler
-// can declare a gate; the step is in the list all the same.
+// wrapper steps, the gate step first, filled from the handler's gates-only
+// body.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { type HatchHost, handlerHatch } from "../../../src/ir/plan/index.js";
 import type { DeployableIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { parseString } from "../../_helpers/parse.js";
@@ -22,6 +23,7 @@ system S {
     extern commandHandler PlaceOrder(cmd: Place): Order id;
     extern queryHandler GetQuote(q: Quote): string;
     extern commandHandler Bump(n: int, note: string);
+    extern commandHandler Gated(code: string) { requires code != ""  requires true }
     commandHandler Touch(cmd: Poke) { }
   } }
   storage pg { type: postgres }
@@ -65,6 +67,16 @@ describe("handlerHatch", () => {
     expect(hatch.request).toMatchObject({ kind: "record", param: { name: "cmd" } });
   });
 
+  it("the gate step lists the gates-only body's `requires`, in order", async () => {
+    const { ctx, cmd } = await load();
+    const step = handlerHatch(cmd("Gated"), ctx, undefined)!.steps[0]!;
+    expect(step.kind).toBe("gates");
+    const gates = step.kind === "gates" ? step.gates : [];
+    expect(gates.map((g) => g.kind)).toEqual(["requires", "requires"]);
+    expect(gates[0]?.expr).toMatchObject({ kind: "binary", op: "!=" });
+    expect(gates[1]?.expr).toMatchObject({ kind: "literal" });
+  });
+
   it("a handler declaring plain parameters receives them as one object", async () => {
     const { ctx, cmd } = await load();
     const hatch = handlerHatch(cmd("Bump"), ctx, undefined)!;
@@ -105,5 +117,40 @@ describe("handlerHatch", () => {
     expect(handlerHatch(h, ctx, host(true, true))!.ctx.principal).toBe(true);
     expect(handlerHatch(h, ctx, host(true, false))!.ctx.principal).toBe(false);
     expect(handlerHatch(h, ctx, host(false, true))!.ctx.principal).toBe(false);
+  });
+});
+
+// A gate on hand-written code is a post-freeze construct: node's wrapper and
+// operation route render it, every frozen backend refuses it.
+describe("gate:requires@extern on the frozen backends", () => {
+  const gated = (platform: string) => `
+system S {
+  subdomain M { context C {
+    aggregate Order with crudish {
+      code: string
+      operation ship() extern { requires true  precondition code != "" }
+      operation hold() extern { precondition code != "" }
+    }
+    repository Orders for Order
+    extern commandHandler PlaceOrder(code: string): Order id { requires true }
+    extern commandHandler Plain(code: string): Order id;
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000 }
+}`;
+  const frozen = async (platform: string) => {
+    const { model } = await parseString(gated(platform), { validate: false });
+    return validateLoomModel(enrichLoomModel(lowerModel(model)))
+      .filter((d) => d.code === "loom.target-frozen-unsupported")
+      .map((d) => d.source);
+  };
+
+  it("is silent on node", async () => {
+    expect(await frozen("node")).toEqual([]);
+  });
+
+  it.each(["dotnet", "java", "python", "elixir"])("refuses each gated hatch on %s", async (p) => {
+    expect(await frozen(p)).toEqual(["C/handler/PlaceOrder", "C/Order.ship"]);
   });
 });

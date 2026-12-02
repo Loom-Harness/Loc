@@ -33,11 +33,16 @@ export type PostFreezeConstruct =
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
-  "read:producerPolicy@projection";
+  | "read:producerPolicy@projection"
+  /** A `requires` gate on a hand-written (`extern`) command or query handler
+   *  (its gates-only body) or `extern` operation: the wrapper checks it before
+   *  the hand-written code runs (`handlerHatch(…).steps`, `src/ir/plan/handler-hatch.ts`). */
+  | "gate:requires@extern";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:producerPolicy@projection",
+  "gate:requires@extern",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
