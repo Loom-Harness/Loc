@@ -6,7 +6,7 @@ export {
   type BrokerTransport,
   brokerChannelBindings,
   channelTransportStorageNames,
-  kafkaStartsAtEarliest,
   topologyOf,
   uniqueBindings,
 } from "../../ir/plan/channel-bindings.js";
+export { brokerStartPosition } from "../../ir/plan/delivery.js";

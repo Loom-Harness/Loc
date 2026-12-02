@@ -1,7 +1,7 @@
 // `contracts/messages.en.json` artifact (M-T1.11, i18n.md Phase 1).
 //
 // The source-language catalog is emitted for every system next to
-// `wire-spec.json`.  These assert its presence, shape (flat, key-sorted JSON),
+// the OpenAPI documents.  These assert its presence, shape (flat, key-sorted JSON),
 // content, and the empty-system baseline (`{}`).
 
 import { describe, expect, it } from "vitest";

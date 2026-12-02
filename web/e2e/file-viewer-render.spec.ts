@@ -9,11 +9,11 @@
 //
 //   1. open a generated `docs/*.md` → its rendered preview shows real HTML
 //      headings, and the Source toggle drops to a syntax-highlighted view;
-//   2. open a generated `contracts/wire-spec.json` → Monaco tokenizes it (proving
+//   2. open a generated `contracts/api.openapi.json` → Monaco tokenizes it (proving
 //      the grammar registration reaches the read-only file viewer).
 //
 // Acme is used because its `generate system` output always emits the
-// derived documents (`docs/coverage.md`, `docs/traceability.md`, `contracts/wire-spec.json` …).
+// derived documents (`docs/coverage.md`, `docs/traceability.md`, `contracts/api.openapi.json` …).
 // The tree is virtualized, so each row is scrolled into existence before it
 // is opened.
 
@@ -49,8 +49,8 @@ test("Generated explorer renders markdown and highlights code files", async ({ p
 
   // 1) A standard code file (JSON) is highlighted.  The tree is virtualized
   //    and the reveal only scrolls down, so the rows are opened in tree order:
-  //    `contracts/wire-spec.json` sorts above `docs/coverage.md`.
-  await (await revealRow(page, tree, "wire-spec.json")).click();
+  //    `contracts/api.openapi.json` sorts above `docs/coverage.md`.
+  await (await revealRow(page, tree, "api.openapi.json")).click();
   await expect
     .poll(() => distinctMonacoTokenClasses(page), { timeout: 15_000 })
     .toBeGreaterThan(1);

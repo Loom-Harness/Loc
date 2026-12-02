@@ -102,7 +102,7 @@ describe("no tool name in generated output (fast sample)", () => {
     expect(namesIn("package com.loom.shop.domain;", false)).toEqual(["com.loom"]);
     expect(namesIn("src/main/java/com/loom/shop/App.java", true)).toEqual(["path:com/loom"]);
     expect(namesIn("see .loom/sourcemap.json", false)).toEqual([".loom/"]);
-    expect(namesIn(".loom/wire-spec.json", true)).toEqual(["path:.loom"]);
+    expect(namesIn(".loom/sourcemap.json", true)).toEqual(["path:.loom"]);
     expect(namesIn('logger.info({ "loom.correlation_id": id })', false)).toEqual([
       "loom.correlation_id",
     ]);

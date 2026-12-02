@@ -1484,6 +1484,7 @@ function lowerContext(
     policyDenies,
     policyReadGates,
     policyShareGates,
+    policyWriteGates,
   } = lowerPolicyRules(ctx, env);
   // Context-scoped integration tests (test-placement.md): a `test`
   // nested directly in the `context` (no `for` — subject inferred as this
@@ -1524,6 +1525,7 @@ function lowerContext(
     policyDenies,
     policyReadGates,
     policyShareGates,
+    policyWriteGates,
   };
 }
 

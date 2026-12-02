@@ -1328,11 +1328,16 @@ PolicyDecl:
 
 // `allow [write] <level> on <Aggregate> [when <caller-only expr>]` — a level
 // rule; `when` gates it on the CALLER (`currentUser` claims), never the row.
-// `allow [read|write] on <Aggregate> as <row> where <row predicate>` — a ROW
+// `allow [write] <level> on <Aggregate> as <row> [when …] where <row predicate>`
+// — the same level, narrowed to the rows the predicate admits.
+// `allow crossTenant [read|write] on <Aggregate> as <row> where …` — a
+// cross-tenant row rule: it reaches rows outside the tenant floor, still
+// through the caller's level.
+// `allow [read|write] on <Aggregate> as <row> where <row predicate>` — a SHARE
 // RULE (`read`, the default, is an identifier the validator pins, as on the
-// gate rule below):
-// it ADDS the rows its predicate admits to the level default (D-SHARING); the
-// predicate is compiled into the query, so it must be queryable.
+// gate rule below): it shows the rows its predicate admits whatever the
+// caller's level, so the predicate must go through a share record
+// (D-SHARING); it is compiled into the query, so it must be queryable.
 //
 // The optional `write` verb selects
 // the ladder: bare = reads; `write` = INSTANCE mutations (update-style ops,
@@ -1353,6 +1358,10 @@ PolicyDecl:
 // WRITE (reads stay, mutations 404).  Deny wins over allow, resolved in
 // enrichment.  Only new keyword is `deny` (`read` is still not one).
 //
+// `write <Aggregate> requires <expr>` — WHO MAY WRITE the aggregate at all:
+// the gate twin of the read gate below, evaluated before the load of every
+// mutation of the aggregate.
+//
 // `read <Aggregate> requires <expr>` — WHO MAY READ the aggregate at all.  The
 // gate covers every read of it the compiler derives or the author declares:
 // the list `GET /<aggs>`, the by-id `GET /<aggs>/{id}`, each repository find's
@@ -1367,11 +1376,13 @@ PolicyDecl:
 // `effect` stays the discriminator — this rule is a gate, not a ladder rung,
 // so it takes no level.
 PolicyReadRule:
-      effect='allow' (verb=PolicyVerb)? level=ReadLevel 'on' target=ID ('when' when=Expression)?
+      effect='allow' (verb=PolicyVerb)? level=ReadLevel 'on' target=ID
+        ( 'as' binding=ID ('when' when=Expression)? 'where' row=Expression
+        | ('when' when=Expression)? )
     | effect='allow' verb=PolicyShareVerb 'on' target=ID ('when' when=Expression)?
-    | effect='allow' (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=ID 'as' binding=ID 'where' row=Expression
+    | effect='allow' (crossTenant?='crossTenant')? (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=ID 'as' binding=ID 'where' row=Expression
     | effect='deny' (verb=PolicyVerb)? 'on' target=ID
-    | effect=PolicyGateVerb target=ID 'requires' gate=Expression;
+    | effect=(PolicyGateVerb | PolicyVerb) target=ID 'requires' gate=Expression;
 
 // The head of a gate rule: `read` (pinned by the validator, see above).
 PolicyGateVerb returns string:

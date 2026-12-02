@@ -40,7 +40,7 @@ function checkGateIsBool(
 }
 
 /** The words a `policy { }` rule may start with. */
-const POLICY_RULE_HEADS: ReadonlySet<string> = new Set(["allow", "deny", "read"]);
+const POLICY_RULE_HEADS: ReadonlySet<string> = new Set(["allow", "deny", "read", "write"]);
 
 export function checkReadGates(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {

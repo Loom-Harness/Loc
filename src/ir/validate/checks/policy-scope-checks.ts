@@ -12,6 +12,14 @@
 //                                         `#no-row` when it never reads the row
 //   loom.policy-when-not-caller-only      a `when` reads anything but the caller
 //   loom.policy-own-no-creator            `own` on an aggregate with no `createdBy`
+//   loom.policy-form-pending              a form the backends do not apply yet:
+//                                         `write X requires`
+//   loom.policy-cross-tenant-unanchored   a `crossTenant` rule not tied to the
+//                                         caller's tenancy data; `#share` — a
+//                                         bare row rule not proven a share
+//                                         (`src/ir/plan/share-record.ts`)
+//   loom.share-create-ungated      a write share whose record's `create`
+//                                         does not require write on the row
 //   loom.policy-scope-inheritance-unsupported
 //                                         a composing rule on a hierarchy member
 //   loom.policy-row-cycle                 aggregates whose read scopes reach each
@@ -27,6 +35,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
+import { provesWriteOf, type ShareProofFailure, shareProof } from "../../plan/share-record.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -44,7 +53,8 @@ import { firstNonQueryablePredicate, firstUnknownColumnRef } from "./shared.js";
 export function validatePolicyScopes(sys: SystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
-      checkRowRules(ctx, diags);
+      checkPendingForms(ctx, diags);
+      checkRowRules(ctx, diags, sys.tenancy?.claimField);
       checkLevels(ctx, diags);
       checkScopeCycles(ctx, diags);
       checkSharing(ctx, diags);
@@ -102,11 +112,29 @@ function push(
   });
 }
 
+/** A form that parses and lowers but that the backends do not apply yet is
+ *  refused, so it never silently gates nothing. */
+function checkPendingForms(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const pending = ctx.policyWriteGates ?? [];
+  for (const rule of pending) {
+    push(
+      diags,
+      ctx,
+      "loom.policy-form-pending",
+      diagMessage("loom.policy-form-pending", { source: rule.source }),
+    );
+  }
+}
+
 function inHierarchy(agg: AggregateIR): boolean {
   return agg.isAbstract === true || agg.extendsAggregate !== undefined;
 }
 
-function checkRowRules(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+function checkRowRules(
+  ctx: BoundedContextIR,
+  diags: LoomDiagnostic[],
+  tenancyClaim: string | undefined,
+): void {
   for (const rule of ctx.policyRowRules ?? []) {
     const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
     if (!agg) {
@@ -178,8 +206,46 @@ function checkRowRules(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
           source: rule.source,
         }),
       );
+      continue;
+    }
+    const proof = shareProof(rule, ctx, tenancyClaim);
+    if (!proof.ok) {
+      const why = proofFailure(proof.failure);
+      push(
+        diags,
+        ctx,
+        "loom.policy-cross-tenant-unanchored",
+        rule.crossTenant
+          ? diagMessage("loom.policy-cross-tenant-unanchored", { source: rule.source, why })
+          : diagMessage("loom.policy-cross-tenant-unanchored#share", { source: rule.source, why }),
+      );
+      continue;
+    }
+    if (rule.access === "write" && !rule.crossTenant) {
+      for (const record of proof.records) {
+        const share = ctx.aggregates.find((a) => a.name === record);
+        if (!share || share.creates.every((c) => provesWriteOf(c.statements, rule.aggregate)))
+          continue;
+        push(
+          diags,
+          ctx,
+          "loom.share-create-ungated",
+          diagMessage("loom.share-create-ungated", {
+            source: rule.source,
+            aggregate: rule.aggregate,
+            record,
+          }),
+        );
+      }
     }
   }
+}
+
+function proofFailure(f: ShareProofFailure): string {
+  return diagMessage("loom.policy-cross-tenant-unanchored#why", {
+    kind: f.kind,
+    record: "record" in f ? f.record : "",
+  });
 }
 
 function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
@@ -191,7 +257,7 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
     const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
     // Unknown / not tenant-owned targets are reported by the level checks.
     if (!agg || !hasTenantOwned(agg)) continue;
-    if ((rule.level !== "local" || rule.when) && inHierarchy(agg)) {
+    if ((rule.level !== "local" || rule.when || rule.where) && inHierarchy(agg)) {
       push(
         diags,
         ctx,
@@ -214,6 +280,29 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
             source: rule.source,
             why,
           }),
+        );
+    }
+    if (rule.where) {
+      const why =
+        firstNonQueryablePredicate(rule.where, { admitPrincipalTerms: true }) ??
+        unresolvedRef(rule.where) ??
+        firstUnknownColumnRef(rule.where, agg, ctx, { allowSelfId: true })?.text;
+      if (why)
+        push(
+          diags,
+          ctx,
+          "loom.policy-row-not-queryable",
+          diagMessage("loom.policy-row-not-queryable", {
+            source: rule.source,
+            why: why.startsWith("this.") ? `'${why}' is not a field of '${agg.name}'` : why,
+          }),
+        );
+      else if (!readsRow(rule.where))
+        push(
+          diags,
+          ctx,
+          "loom.policy-row-not-queryable",
+          diagMessage("loom.policy-row-not-queryable#no-row", { source: rule.source }),
         );
     }
     if (rule.level === "own" && !agg.fields.some((f) => f.name === OWN_CREATOR_FIELD)) {

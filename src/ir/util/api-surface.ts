@@ -5,8 +5,7 @@ import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
 // WHY THIS EXISTS.  Until this module, the auto-CRUD route surface was not IR
 // data: every backend re-derived it inside its own route builder (Hono's
 // `routes-builder.ts` alone is ~2k lines, with independent .NET / Java /
-// Python / Elixir siblings), and `contracts/wire-spec.json` carried types but no
-// routes.  Nothing in the pipeline could answer "what operations does
+// Python / Elixir siblings), and no contract artifact carried the routes.  Nothing in the pipeline could answer "what operations does
 // `api SalesApi` expose, at which method and path, with which request and
 // response types" — so nothing could type a CALL to it.
 //

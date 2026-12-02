@@ -562,23 +562,25 @@ Full semantics, the registry self-scope, and the per-backend seams: [`../tenancy
 
 ### Row rules, `when` and `own`
 
-Visibility composes per aggregate and per access as `(default ∨ row rule₁ ∨ …) ∧ ¬deny` (D-SHARING):
+Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ CrossTenantRules)) ∧ ¬Deny` (D-SHARING):
 
-- `allow <level> on X when <cond>` replaces the `local` default for the callers `<cond>` admits. `<cond>` reads the caller only (`currentUser` claims compared with `==` / `!=`, combined with `&&` / `||` / `!`). Callers no `when` admits keep `local`.
+- `allow <level> on X [as x] [when <cond>] [where <predicate>]` gives the callers `<cond>` admits that level, narrowed to the rows `<predicate>` admits. `<cond>` reads the caller only (`currentUser` claims compared with `==` / `!=`, combined with `&&` / `||` / `!`). A caller reaches the union of the levels whose `when` admits it; with no level rule the reach is `local`, and once level rules exist a caller no `when` admits reaches nothing.
 - `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `with auditable`.
-- `allow [read|write] on X as x where <predicate>` adds the rows the predicate admits. `x` is the row; the predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
+- `allow [read|write] on X as x where <predicate>` is a **share**: it shows the rows the predicate admits whatever the caller's reach. Each alternative goes through a share record — an `exists S as s where …` tied to the row's own org (`s.tenantId == x.tenantId`), naming the caller (a column of `s` compared with `currentUser` or `organizationContext`), with `S` `tenantOwned` and no rule widening who may write it. A rule on `S` itself that names the caller lets a grantee read its grants. When a share grants write, every `create` of `S` requires `exists X for write as x where x.id == …`.
+- `allow crossTenant [read|write] on X as x where <predicate>` reaches rows outside the floor, through the caller's reach. Each alternative ties the row to the caller's tenancy data: a column compared with the tenancy claim or `organizationContext.org`, a column tested with `organizationContext.ancestors.contains(…)`, or a share record.
+- `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
 - A read rule never widens the write scope: a mutation loads its row through the read scope AND the write scope.
 - `organizationContext.ancestors.contains(<column>)` tests a row column (`x.<field>`, or an `exists` row's `s.<field>`) against the operating org and every org above it — `<column> = ANY(<lineage>)` in the query, the lineage bound from the request. A row opened to an org this way opens to its whole subtree, and an org moved under it sees the row on its next request. A value argument stays in operation bodies; the membership is not available in a `find` / retrieval `where`.
 
 ```ddd
 policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
-policy SharedWithMe(c: Category id): bool =
-  exists CategoryShare as s where s.category == c && GranteeIsMe(s)
+policy SharedWithMe(p: Product): bool =
+  exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId && GranteeIsMe(s)
 
 policy {
   allow read on CategoryShare as s where GranteeIsMe(s)
-  allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.grantee == currentUser.tenantId && s.write
-  allow on Product as p where SharedWithMe(p.category)
+  allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
+  allow on Product as p where SharedWithMe(p)
   allow local on Note when currentUser.role == "manager"
   allow own on Note when currentUser.role == "clerk"
 }
@@ -588,19 +590,19 @@ policy {
 == dotnet
 ```csharp
 // Infrastructure/Persistence/AppDbContext.cs
-modelBuilder.Entity<Product>().HasQueryFilter("TenantIdFilter", x => (x.TenantId == _currentUser.User.TenantId) || (this.Set<CategoryShare>().Any(q_s => q_s.Category == x.Category && q_s.Grantee == _currentUser.User.TenantId)));
-modelBuilder.Entity<Note>().HasQueryFilter("Filter1", x => ((_currentUser.User.Role == "manager") && (x.TenantId == _currentUser.User.TenantId)) || ((_currentUser.User.Role == "clerk") && ((x.TenantId == _currentUser.User.TenantId) && (x.CreatedBy == _currentUser.User.Id))) || ((_currentUser.User.Role != "manager") && (_currentUser.User.Role != "clerk") && (x.TenantId == _currentUser.User.TenantId)));
+modelBuilder.Entity<Product>().HasQueryFilter("TenantIdFilter", x => (x.TenantId == _currentUser.User.TenantId) || (this.Set<CategoryShare>().Any(q_s => q_s.Category == x.Category && q_s.TenantId == x.TenantId && q_s.Grantee == _currentUser.User.TenantId)));
+modelBuilder.Entity<Note>().HasQueryFilter("Filter1", x => ((_currentUser.User.Role == "manager") && (x.TenantId == _currentUser.User.TenantId)) || ((_currentUser.User.Role == "clerk") && ((x.TenantId == _currentUser.User.TenantId) && (x.CreatedBy == _currentUser.User.Id))));
 ```
 ```csharp
 // Infrastructure/Repositories/CategoryRepository.cs — the write scope every mutation loads through
-var inScope = await _db.Categories.AnyAsync(x => x.Id == id && ((x.TenantId == RequestContext.Current!.CurrentUser!.TenantId) || (_db.Set<CategoryShare>().Any(q_s => q_s.Category == x.Id && q_s.Grantee == RequestContext.Current!.CurrentUser!.TenantId && q_s.Write))), cancellationToken);
+var inScope = await _db.Categories.AnyAsync(x => x.Id == id && ((x.TenantId == RequestContext.Current!.CurrentUser!.TenantId) || (_db.Set<CategoryShare>().Any(q_s => q_s.Category == x.Id && q_s.TenantId == x.TenantId && q_s.Grantee == RequestContext.Current!.CurrentUser!.TenantId && q_s.Write))), cancellationToken);
 ```
 ::: end
 
 ```ddd
 policy InLineage(o: Org id): bool = organizationContext.ancestors.contains(o)
 policy {
-  allow read on Memo as m where InLineage(m.reader)   // m.reader's org and every org below it
+  allow crossTenant read on Memo as m where InLineage(m.reader)   // m.reader's org and every org below it
 }
 ```
 
@@ -641,6 +643,9 @@ Ecto.Query.where(query, [record], (record.tenant_id == ^(current_user && current
 | `own` on an aggregate with no `createdBy` | `loom.policy-own-no-creator` |
 | A composing rule on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | Read scopes that reach each other through `exists` | `loom.policy-row-cycle` |
+| A share not going through a share record, or a `crossTenant` rule not tied to the caller's tenancy data | `loom.policy-cross-tenant-unanchored` |
+| A write share whose record's `create` does not require write access to the shared row | `loom.share-create-ungated` |
+| `write X requires` (parsed; no backend applies it yet) | `loom.policy-form-pending` |
 | A row-rule verb other than `read` / `write` | `loom.policy-unknown-rule` |
 
 Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--block--levels-row-rules-and-deny).

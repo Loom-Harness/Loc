@@ -7,8 +7,7 @@ import { serializeSemanticsSpec } from "./semantics-rules.js";
 //
 // `semantics-spec.json` is a committed, diffable mirror of the `SEMANTICS_RULES`
 // registry (the source of truth in `semantics-rules.ts`). This test fails if the
-// registry changes without the JSON being regenerated — the `wire-spec.json` /
-// `langium-generated` "derived file + CI drift gate" precedent, so a contract
+// registry changes without the JSON being regenerated — the `langium-generated` "derived file + CI drift gate" precedent, so a contract
 // change surfaces as a reviewable JSON diff.
 //
 // Regenerate after editing the registry:

@@ -466,11 +466,12 @@ const HANDLER_POST_BODY: Waiver = {
  *  key is `rule  file`).  Keyed by text, not line, so a site moving inside its
  *  file keeps its waiver and an edited site loses it. */
 const WAIVERS: Readonly<Record<string, Waiver>> = {
-  "post-body  src/generator/dotnet/explicit-handlers-emit.ts  h.savesAtExit.map": HANDLER_POST_BODY,
+  "post-body  src/generator/dotnet/explicit-handlers-emit.ts  h.savesAtExit.flatMap":
+    HANDLER_POST_BODY,
+  "post-body  src/generator/java/explicit-handlers-emit.ts  h.savesAtExit.flatMap":
+    HANDLER_POST_BODY,
   "post-body  src/generator/java/explicit-handlers-emit.ts  h.savesAtExit.map": HANDLER_POST_BODY,
   "post-body  src/generator/python/explicit-handlers-emit.ts  h.savesAtExit.flatMap":
-    HANDLER_POST_BODY,
-  "post-body  src/platform/hono/shared/explicit-handlers-builder.ts  h.savesAtExit":
     HANDLER_POST_BODY,
 };
 

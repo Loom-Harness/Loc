@@ -159,7 +159,6 @@ import {
 } from "../../../ir/util/workflow-command-route.js";
 import { type WriteScopeContext, writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import {
-  OUTBOX_ORIGIN_KEY,
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
@@ -182,7 +181,11 @@ const wfDbType = (usingMikro: boolean): string =>
   usingMikro ? "EntityManager" : `${TT.NodePgDatabase}<typeof schema>`;
 
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
-import { EVENT_ID_KEY } from "../../../util/channels.js";
+import {
+  DELIVERY_ENVELOPE,
+  type ListenerOrderKey,
+  workflowOrderKey,
+} from "../../../ir/plan/delivery.js";
 import {
   emitWorkflowFoldHelpers,
   emitWorkflowStreamSerializers,
@@ -2022,22 +2025,22 @@ function emitOutboxMachinery(
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).
   const captured = carriesOrigin
-    ? `{ ...event, ${OUTBOX_ORIGIN_KEY}: currentEventOrigin() }`
+    ? `{ ...event, ${DELIVERY_ENVELOPE.originKey}: currentEventOrigin() }`
     : "event";
   // The relay's delivery of one drained row: the origin is split back off the
   // payload and the dispatch runs inside its system principal's frame.
   const redeliver = (indent: string): string[] =>
     carriesOrigin
       ? [
-          `${indent}const { ${OUTBOX_ORIGIN_KEY}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
-          `${indent}  ${OUTBOX_ORIGIN_KEY}?: EventOrigin | null;`,
+          `${indent}const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
+          `${indent}  ${DELIVERY_ENVELOPE.originKey}?: EventOrigin | null;`,
           `${indent}};`,
           `${indent}await runAsEventOrigin(origin, () =>`,
-          `${indent}  inner.dispatch({ ...payload, ${EVENT_ID_KEY}: row.id } as unknown as Events.DomainEvent),`,
+          `${indent}  inner.dispatch({ ...payload, ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent),`,
           `${indent});`,
         ]
       : [
-          `${indent}await inner.dispatch({ ...(row.payload as Events.DomainEvent), ${EVENT_ID_KEY}: row.id } as unknown as Events.DomainEvent);`,
+          `${indent}await inner.dispatch({ ...(row.payload as Events.DomainEvent), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent);`,
         ];
   const types = [...durable].sort().map((t) => JSON.stringify(t));
   const out: string[] = [];
@@ -2475,7 +2478,9 @@ function emitReactionWrapper(
     `): Promise<void> {`,
   ];
   if (consumerKey !== undefined) {
-    out.push(`  const __eventId = (${paramName} as { ${EVENT_ID_KEY}?: string }).${EVENT_ID_KEY};`);
+    out.push(
+      `  const __eventId = (${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey};`,
+    );
   }
   out.push(`  const __deferred = deferredDispatcher(events);`);
   const key = consumerKey !== undefined ? JSON.stringify(consumerKey) : "";
@@ -2597,13 +2602,9 @@ function emitHandlerFn(
   let thisName = "this";
   if (persisted) {
     const T = DOMAIN_NAMES.ts.type(wf.name);
-    const corr = wf.correlationField as string;
-    // Correlation key: the `by <expr>` routing value, else the event field
-    // that name-matches the correlation field (the omitted-`by` rule).
-    const keyExpr = correlation
-      ? renderExprWithParams(correlation, noParams)
-      : `${paramName}.${corr}`;
-    out.push(`  const __key = ${keyExpr};`);
+    out.push(
+      `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
+    );
     if (trigger === "create") {
       // Load-or-allocate: a starter creates the instance if its key is new.
       out.push(`  const state = (await load${T}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
@@ -2740,7 +2741,6 @@ function emitEventSourcedHandlerFn(
   isolation?: IsolationLevel,
 ): string[] {
   const out: string[] = [];
-  const corr = wf.correlationField as string;
   const helpers = esHelperNames(wf);
   // A body that sends or steps runs its own-commit units on the handles the
   // wrapper was given: its own `db` / `events` are the reaction's transaction.
@@ -2777,12 +2777,9 @@ function emitEventSourcedHandlerFn(
   out.push(...bindSystemPrincipal(statements, ctx, records));
   out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
   const noParams = new Map<string, string>();
-  // Correlation key: the `by <expr>` routing value, else the event field that
-  // name-matches the correlation field (the omitted-`by` rule).
-  const keyExpr = correlation
-    ? renderExprWithParams(correlation, noParams)
-    : `${paramName}.${corr}`;
-  out.push(`  const __key = ${keyExpr};`);
+  out.push(
+    `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
+  );
   out.push(`  const __stream = await ${helpers.load}(db, __key as string);`);
   if (trigger === "on") {
     // A continuation needs a started saga — an empty stream means none exists.
@@ -2962,7 +2959,7 @@ function emitDispatcherFactory(byEvent: Map<string, string[]>, usingMikro = fals
     out.push(`    await run();`);
     out.push(`  } catch (err) {`);
     out.push(
-      `    const event_id = (event as { ${EVENT_ID_KEY}?: string }).${EVENT_ID_KEY} ?? randomUUID();`,
+      `    const event_id = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID();`,
     );
     out.push(
       `    ${renderHonoStoreLogCall("reactorFailed", "handler, event_type: event.type, event_id, error: err instanceof Error ? err.message : String(err)")}`,
@@ -3021,7 +3018,7 @@ const AUDIT_AFTER_SAVE = "__auditAfterSave";
 /** The queue declaration (`head`) and drain (`tail`) for a rendered command
  *  body, both empty unless `body` queued an audit row.  `tail` goes after the
  *  body's exit saves, inside the same transaction. */
-export function auditAfterSaveLines(
+function auditAfterSaveLines(
   body: readonly string[],
   indent: string,
 ): { head: string[]; tail: string[] } {
@@ -3476,6 +3473,14 @@ export function honoWorkflowStmtTarget(
  *  read behind `Repo.find(<Criterion>)` in a `let` and an `if let`. */
 function firstRowOf(repoName: string, retrievalName: string, args: readonly string[]): string {
   return `(await ${DOMAIN_NAMES.ts.stem(repoName)}.run${DOMAIN_NAMES.ts.type(retrievalName)}(${[...args, "{ limit: 1 }"].join(", ")}))[0] ?? null`;
+}
+
+/** A keyed listener's routing key as TypeScript: the `by <expr>` value, or
+ *  the event field that name-matches the correlation field. */
+function renderOrderKey(key: ListenerOrderKey, paramExprs: Map<string, string>): string {
+  return key.kind === "expr"
+    ? renderExprWithParams(key.expr, paramExprs)
+    : `${key.param}.${key.field}`;
 }
 
 export function renderExprWithParams(

@@ -1,10 +1,11 @@
-import type { ApiStatus, Route, Subdomain } from "../../../language/generated/ast.js";
+import type { Api, ApiStatus, Route, Subdomain } from "../../../language/generated/ast.js";
 import { defineMacro, httpStatus, sendRoute } from "../../api/index.js";
 import {
   canRecordName,
   canRoutePath,
   handlerTargets,
   permissionQueryTargets,
+  routeSlotOf,
   targetMethod,
   targetPath,
   targetRecordName,
@@ -48,11 +49,17 @@ export default defineMacro({
   params: {
     of: { kind: "ref", of: "Subdomain" },
   },
-  expand({ args }) {
+  expand({ args, target }) {
     const sub = args.of as Subdomain;
     const out: (Route | ApiStatus)[] = [];
+    // A route the api's author wrote owns its slot (D-EXPLICIT-ROUTE-WINS), so
+    // the scaffold leaves that slot alone rather than mount a second route on it.
+    const authored = new Set(
+      ((target as Api).routes ?? []).map((r) => routeSlotOf(r.method, r.path)),
+    );
     for (const ctx of sub.contexts ?? []) {
       for (const t of handlerTargets(ctx)) {
+        if (authored.has(routeSlotOf(targetMethod(t), targetPath(t)))) continue;
         out.push(sendRoute(targetMethod(t), targetPath(t), ctx.name, targetRecordName(t)));
         // A create answers `201 { id }`; the status is declared on the api, not
         // read off the handler body.
@@ -61,6 +68,7 @@ export default defineMacro({
       // The permission queries: `GET /<coll>/{id}/can_<op>`, the slot the
       // derived probe would otherwise serve (an explicit route claims it).
       for (const { agg, op } of permissionQueryTargets(ctx)) {
+        if (authored.has(routeSlotOf("GET", canRoutePath(agg.name, op.name)))) continue;
         out.push(
           sendRoute(
             "GET",

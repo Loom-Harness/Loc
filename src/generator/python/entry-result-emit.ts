@@ -20,11 +20,11 @@ import {
 } from "../../ir/util/entry-result.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import { errorVariantResponse } from "../../ir/util/wire-policy.js";
-import { unionMembers } from "../_payload/union-wire.js";
+import { unionMembers, unionMoneyArms } from "../_payload/union-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { PY, pyIdType } from "./py-symbols.js";
 import { renderPyType } from "./render-expr.js";
-import { pyScalarReturnToWire } from "./routes-builder.js";
+import { pyMoneyValue, pyScalarReturnToWire } from "./routes-builder.js";
 import { pyErrorVariantReturn } from "./wire-policy-py.js";
 
 function leafDict(
@@ -62,13 +62,18 @@ function leafDict(
       const member = unionMembers(t.variants, ctx).find((m) => m.tag === leaf.arm.tag);
       const fields = member?.shape === "record" ? member.fields : [];
       const obj = leaf.value.kind === "object" ? leaf.value.fields : [];
+      // A value object holding a money or instant position rides as its wire
+      // dict, each such position encoded.
+      const voKeys = unionMoneyArms(t.variants, ctx).find((a) => a.tag === leaf.arm.tag)?.keys;
+      const wire = (f: { name: string; type: TypeIR }, expr: string, fromDict: boolean): string => {
+        const key = voKeys?.find((k) => k.key === f.name && k.kind === "vo");
+        return key ? pyMoneyValue(key, expr, fromDict) : pyScalarReturnToWire(expr, f.type);
+      };
       const parts = bound
-        ? fields.map(
-            (f) => `"${f.name}": ${pyScalarReturnToWire(`${boundDict}["${f.name}"]`, f.type)}`,
-          )
+        ? fields.map((f) => `"${f.name}": ${wire(f, `${boundDict}["${f.name}"]`, true)}`)
         : fields.flatMap((f) => {
             const v = obj.find((o) => o.name === f.name);
-            return v ? [`"${f.name}": ${pyScalarReturnToWire(render(v.value), f.type)}`] : [];
+            return v ? [`"${f.name}": ${wire(f, render(v.value), false)}`] : [];
           });
       return `{"type": ${tag}${parts.length > 0 ? `, ${parts.join(", ")}` : ""}}`;
     }

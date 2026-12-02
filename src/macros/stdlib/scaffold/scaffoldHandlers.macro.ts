@@ -1,5 +1,4 @@
-import { AstUtils } from "langium";
-import { isPayloadDecl, type TypeAtom, type TypeRef } from "../../../language/generated/ast.js";
+import { isPayloadDecl } from "../../../language/generated/ast.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import type { BoundedContext } from "../../api/index.js";
 import {
@@ -29,7 +28,9 @@ import {
   CAN_RESULT,
   canHandlerName,
   canRecordName,
+  carriesError,
   createRequestMembers,
+  errorNames,
   type HandlerTarget,
   handlerTargets,
   ID_PARAM,
@@ -191,6 +192,22 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
           { returnType: cloneTypeRef(result) },
         );
       }
+      if (result) {
+        // A value result is the handler's answer, declared with the operation's
+        // own type, so the route answers `200 <value>` as a derived one does.
+        //   let r = o.<op>(cmd.<p>, …)
+        //   return r
+        return commandHandler(
+          targetHandlerName(t),
+          params,
+          [
+            load,
+            letStmt("r", memberAccess(nameRef("o"), t.op.name, { call: true, args: args() })),
+            returnStmt(nameRef("r")),
+          ],
+          { returnType: cloneTypeRef(result) },
+        );
+      }
       // `o.<op>(cmd.<p>, …)` — the op's args read off the command record.
       return commandHandler(targetHandlerName(t), params, [
         load,
@@ -273,24 +290,4 @@ function loadById(repoName: string, record: string) {
       args: [memberAccess(nameRef(record), ID_PARAM)],
     }),
   );
-}
-
-/** The names of the `error` records the model declares — the variants that
- * make an operation's union result an expected failure.  Read by name: a macro
- * expands before linking, so the result's references are still unresolved. */
-function errorNames(ctx: BoundedContext): Set<string> {
-  const out = new Set<string>();
-  for (const n of AstUtils.streamAllContents(AstUtils.findRootNode(ctx))) {
-    if (isPayloadDecl(n) && n.kind === "error") out.add(n.name);
-  }
-  return out;
-}
-
-/** Whether a union result names an `error` variant. */
-function carriesError(result: TypeRef, errors: ReadonlySet<string>): boolean {
-  if (result.alternatives.length === 0) return false;
-  return [result, ...result.alternatives].some((v: TypeRef | TypeAtom) => {
-    const b = v.base as { $type: string; target?: { $refText: string } };
-    return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
-  });
 }

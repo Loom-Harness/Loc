@@ -42,7 +42,9 @@ import {
   bodyIsolation,
   handlerNeedsCurrentUser,
   handlerScope,
+  observesOperations,
   reposNeeded,
+  writesAudited,
 } from "../../ir/plan/index.js";
 import {
   handlerMergePatchRecords,
@@ -124,6 +126,7 @@ import {
   renderEntryUnionFile,
 } from "./entry-result-emit.js";
 import { csFindMethodName } from "./find-method-name.js";
+import { csHandlerAnnouncer } from "./handler-history.js";
 import {
   hatchCtxName,
   hatchRequestName,
@@ -402,6 +405,10 @@ function renderHandlerClass(
   const instanceDb = usingDapper
     ? "global::Npgsql.NpgsqlDataSource"
     : `global::${ns}.Infrastructure.Persistence.AppDbContext`;
+  // A body that performs a domain operation announces it as a derived route
+  // does, through the handler's logger and the operation counter.
+  const audits = writesAudited(h.statements, ctx);
+  const logs = observesOperations(h.statements) || audits;
   const fields = [
     ...[...repos].map(([repo, a]) => `    private readonly I${a}Repository ${repoField(repo)};`),
     ...calledServices.reading.map(
@@ -409,6 +416,8 @@ function renderHandlerClass(
         `    private readonly ${DOMAIN_NAMES.csharp.type(svc)} _${DOMAIN_NAMES.csharp.stem(svc)};`,
     ),
     ...(usesUser ? ["    private readonly ICurrentUserAccessor _currentUser;"] : []),
+    ...(audits ? ["    private readonly IAuditWriter _audit;"] : []),
+    ...(logs ? [`    private readonly ILogger<${handlerName}> _log;`] : []),
     ...(needsUow ? [`    private readonly global::${ns}.Domain.Common.IUnitOfWork _uow;`] : []),
     ...(hasEmit ? ["    private readonly IDomainEventDispatcher _events;"] : []),
     ...(readsHistory ? ["    private readonly IMediator _mediator;"] : []),
@@ -420,6 +429,8 @@ function renderHandlerClass(
       (svc) => `${DOMAIN_NAMES.csharp.type(svc)} ${DOMAIN_NAMES.csharp.stem(svc)}`,
     ),
     ...(usesUser ? ["ICurrentUserAccessor currentUser"] : []),
+    ...(audits ? ["IAuditWriter audit"] : []),
+    ...(logs ? [`ILogger<${handlerName}> log`] : []),
     ...(needsUow ? [`global::${ns}.Domain.Common.IUnitOfWork uow`] : []),
     ...(hasEmit ? ["IDomainEventDispatcher events"] : []),
     ...(readsHistory ? ["IMediator mediator"] : []),
@@ -431,6 +442,8 @@ function renderHandlerClass(
       (svc) => `_${DOMAIN_NAMES.csharp.stem(svc)} = ${DOMAIN_NAMES.csharp.stem(svc)}`,
     ),
     ...(usesUser ? ["_currentUser = currentUser"] : []),
+    ...(audits ? ["_audit = audit"] : []),
+    ...(logs ? ["_log = log"] : []),
     ...(needsUow ? ["_uow = uow"] : []),
     ...(hasEmit ? ["_events = events"] : []),
     ...(readsHistory ? ["_mediator = mediator"] : []),
@@ -459,17 +472,31 @@ function renderHandlerClass(
   // The write's `If-Match` precondition (`handlerConcurrency`): the client's tag
   // is compared with the loaded row's version right after the load.
   const cc = handlerConcurrency(ctx, h);
+  // The snapshot's response types are spelled in full: a union carrier of the
+  // same name lives in the aggregate's domain namespace.
+  const announcer = csHandlerAnnouncer(ctx, h.savesAtExit, {
+    ns,
+    snapshot: (agg, expr) =>
+      projectEntityExpr(expr, ctx.aggregates.find((a) => a.name === agg)!, ctx, {
+        unmasked: true,
+      }).replace(
+        /\bnew (\w+Response)\(/g,
+        `new global::${ns}.Application.${plural(agg)}.Responses.$1(`,
+      ),
+  });
   const stmtLines = renderWorkflowStmtChunks(
     h.statements,
-    csWorkflowStmtTarget(
-      ctx,
-      renderArg,
-      true,
-      false,
-      writeScope,
-      (a) => `global::${ns}.Application.${plural(a)}.Queries.${historyQueryName({ name: a })}`,
-      workflowInstanceReadsClass(ctx, ns),
-      projectionReadsClass(ctx, ns),
+    announcer.wrap(
+      csWorkflowStmtTarget(
+        ctx,
+        renderArg,
+        true,
+        false,
+        writeScope,
+        (a) => `global::${ns}.Application.${plural(a)}.Queries.${historyQueryName({ name: a })}`,
+        workflowInstanceReadsClass(ctx, ns),
+        projectionReadsClass(ctx, ns),
+      ),
     ),
     INDENT,
   ).flatMap((chunk, i) =>
@@ -482,9 +509,10 @@ function renderHandlerClass(
         ]
       : chunk,
   );
-  const saveLines = h.savesAtExit.map(
-    (s) => `        await ${repoField(s.repoName)}.SaveAsync(${s.name}, cancellationToken);`,
-  );
+  const saveLines = h.savesAtExit.flatMap((s) => [
+    `        await ${repoField(s.repoName)}.SaveAsync(${s.name}, cancellationToken);`,
+    ...announcer.afterSave(s.name, "        "),
+  ]);
   // A `Repo.run(…)` binding is the repository's `IReadOnlyList<T>`; the
   // handler's declared `T[]` is the Mediator record's `List<T>`, so returning
   // that binding as-is is CS0266.  Materialise it.
@@ -618,6 +646,12 @@ function renderHandlerClass(
       ? `\nusing ${ns}.Domain.Services;`
       : "";
   const authUsing = usesUser ? `\nusing ${ns}.Auth;` : "";
+  // An audit row names `AuditRecord` (persistence) and the writer that stages
+  // it (application).
+  const auditUsing = audits
+    ? `\nusing ${ns}.Application.Common;\nusing ${ns}.Infrastructure.Persistence;`
+    : "";
+  const logUsing = logs ? `\nusing Microsoft.Extensions.Logging;${auditUsing}` : "";
   const emitUsings = hasEmit
     ? `\nusing System.Collections.Generic;\nusing ${ns}.Domain.Events;`
     : "";
@@ -629,7 +663,7 @@ using Mediator;
 using ${ns}.Domain.Common;
 using ${ns}.Domain.Ids;
 using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;${serviceUsing}${resourceUsing}${aggUsings}${authUsing}${emitUsings}
+using ${ns}.Domain.Enums;${serviceUsing}${resourceUsing}${aggUsings}${authUsing}${emitUsings}${logUsing}
 
 namespace ${handlerHome(ns, agg, kind).ns};
 
