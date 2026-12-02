@@ -8,7 +8,12 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { entrySurface, httpEntries } from "../../src/ir/plan/entry-surface.js";
+import { renderSystemOpenApi } from "../../src/system/openapi.js";
+import { serviceSlug } from "../../src/util/service-slug.js";
+import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { buildLoomModel } from "../_helpers/ir.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
@@ -112,26 +117,6 @@ describe("x-rules on the exit fixture", () => {
 /** Operations whose 403 the entry surface does not see yet.  They ratchet: an
  *  entry that stops disagreeing fails until its line is removed. */
 const GATE_WAIVERS: Record<string, string> = {
-  // An explicit route's handler answers 403 from a gate it runs (a gated
-  // operation it calls, or a masked-field filter); the entry surface records
-  // no gate for an explicit route.
-  "audit-history-guarded: POST /api/employees/{employee}/promote-now": "#6905",
-  "by-id-deny-handlers: GET /api/store/notes/{id}": "#6926",
-  "by-id-deny-handlers: GET /api/store/secrets/{id}": "#6926",
-  "by-id-deny-handlers: POST /api/store/secrets/{id}/reword": "#6926",
-  "can-scaffold: POST /api/tickets/{id}/reassign": "#6905",
-  "field-mask: GET /api/employees/by_national_id": "#6905",
-  // A scaffolded handler's create / destroy / operation call owes that
-  // action's gate (`callGates`): the route answers 403, and its x-rules state
-  // no gate.
-  "lifecycle-guard-scaffolded: DELETE /api/crates/{id}": "#6926",
-  "lifecycle-guard-scaffolded: DELETE /api/shipments/{id}": "#6926",
-  "lifecycle-guard-scaffolded: POST /api/shipments": "#6926",
-  "lifecycle-guard-scaffolded: POST /api/shipments/{id}/hold": "#6926",
-  // A scaffolded merge-patch update runs the mask's hoisted write gate: the
-  // route answers 403, and its x-rules state no gate.
-  "merge-patch-gate-scaffolded: POST /api/budgets/{id}/update": "#6926",
-  "merge-patch-gate-scaffolded: POST /api/vaults/{id}/update": "#6926",
   "inheritance-read-gates: GET /api/crews": "#6864",
   "inheritance-read-gates: GET /api/vehicles": "#6864",
   "inheritance-read-gates: GET /api/vehicles/{id}": "#6864",
@@ -168,5 +153,61 @@ describe("403 in every corpus document", () => {
     }
     expect(checked).toBeGreaterThan(100);
     expect(wrong.sort()).toEqual(Object.keys(GATE_WAIVERS).sort());
+  }, 600_000);
+});
+
+/** Gated entries whose document disagrees with the plan.  They ratchet: an
+ *  entry that stops disagreeing fails until its line is removed. */
+const PLAN_GATE_WAIVERS: Record<string, string> = {
+  "read-gates: GET /api/projections/open_orders": "#6820",
+};
+
+describe("403 and x-rules.requires follow the plan's gates", () => {
+  // Every api entry the plan gives a refusing gate — a derived route's
+  // `requires`, or a routed handler's `domain` rung (its body's own
+  // `requires`, its call-site gates, a query's by-id read deny) — is
+  // rendered with 403 and one `x-rules.requires` entry per gate.  A probe's
+  // operation gates fold into `{ allowed }` and are not counted.
+  it("declares 403 and every gate wherever the entry surface gates an api entry", async () => {
+    const names = fs
+      .readdirSync(CORPUS)
+      .filter((f) => f.endsWith(".ddd"))
+      .map((f) => f.slice(0, -4));
+    const wrong: string[] = [];
+    let gated = 0;
+    let domain = 0;
+    for (const name of names) {
+      let model: Awaited<ReturnType<typeof buildLoomModel>>;
+      try {
+        model = await buildLoomModel(fixture(name));
+      } catch {
+        continue;
+      }
+      for (const sys of model.systems) {
+        const docs = renderSystemOpenApi(sys);
+        for (const d of sys.deployables) {
+          const text = docs.get(serviceSlug(d.name));
+          if (!text) continue;
+          const doc = JSON.parse(text) as Doc;
+          const want = new Set(d.contextNames);
+          const contexts = sys.subdomains
+            .flatMap((m) => m.contexts)
+            .filter((c) => want.has(c.name));
+          for (const e of httpEntries(entrySurface({ deployable: d, contexts, sys }))) {
+            if (e.role !== "api" || e.kind === "gateProbe" || e.gates.length === 0) continue;
+            gated++;
+            if (e.ladder.some((r) => r.step === "domain")) domain++;
+            const o = doc.paths[e.trigger.path]?.[e.trigger.method];
+            const rules = o?.["x-rules"]?.requires?.length ?? 0;
+            if (!o || !("403" in o.responses) || rules < e.gates.length) {
+              wrong.push(`${name}: ${e.trigger.method.toUpperCase()} ${e.trigger.path}`);
+            }
+          }
+        }
+      }
+    }
+    expectReach("gated api entries", gated, 60);
+    expectReach("gated entries on the domain rung", domain, 8);
+    expect([...new Set(wrong)].sort()).toEqual(Object.keys(PLAN_GATE_WAIVERS).sort());
   }, 600_000);
 });

@@ -49,6 +49,7 @@ import {
 import { byIdRouteFind } from "../util/read-gates.js";
 import { mapExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { lookupOp } from "./operation-lookup.js";
+import type { RoutedHandler } from "./route-handler.js";
 
 export { gateReadsParam, gateReadsRow } from "../util/op-gates.js";
 
@@ -532,24 +533,45 @@ export function bodyCallGatesUseCurrentUser(
   return uses;
 }
 
+/** A `requires` a body evaluates, with the predicate as written. */
+export interface BodyGate {
+  readonly expr: ExprIR;
+  readonly source: string;
+}
+
 /** Every `requires` a body evaluates, in source order: its own `requires`
  *  statements, the gates each of its by-id reads owes ({@link byIdReadGates}) and
  *  the gates each of its calls owes at `door` ({@link callGates}). */
-export function bodyGates(
+export function bodyRequires(
   statements: readonly WorkflowStmtIR[],
   ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
   door: CallDoor,
   entry: BodyEntry,
-): ExprIR[] {
-  const out: ExprIR[] = [];
+): BodyGate[] {
+  const out: BodyGate[] = [];
+  const add = (g: { expr: ExprIR; source: string }) => out.push({ expr: g.expr, source: g.source });
   for (const top of statements) {
     walkWorkflowStmtsDeep(top, (s) => {
-      if (s.kind === "requires") out.push(s.expr);
-      for (const g of byIdReadGates(s, ctx, door, entry)) out.push(g.expr);
-      for (const g of callGates(s, ctx, door)) out.push(g.expr);
+      if (s.kind === "requires") add(s);
+      for (const g of byIdReadGates(s, ctx, door, entry)) add(g);
+      for (const g of callGates(s, ctx, door)) add(g);
     });
   }
   return out;
+}
+
+/** The gates a routed handler's route refuses with 403, on the `domain`
+ *  rung: everything its body evaluates at the request door, as the route's
+ *  entry — a `queryHandler` answers a read, so its by-id reads owe the read
+ *  deny; a `commandHandler` a write.  The route's declared statuses
+ *  (`routedErrorStatuses`) and its declared rules (`entrySurface`) both read
+ *  this list, so a route that refuses a caller declares the 403 on every
+ *  backend's document and the reference alike. */
+export function routedGates(
+  routed: RoutedHandler,
+  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+): BodyGate[] {
+  return bodyRequires(routed.handler.statements, ctx, "request", routed.kind);
 }
 
 /** A call gate a body runs ahead of its call, next to the by-id load of the
