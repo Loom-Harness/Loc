@@ -113,6 +113,9 @@ const GATE_WAIVERS: Record<string, string> = {
   // operation it calls, or a masked-field filter); the entry surface records
   // no gate for an explicit route.
   "audit-history-guarded: POST /api/employees/{employee}/promote-now": "#6905",
+  "by-id-deny-handlers: GET /api/store/notes/{id}": "#6926",
+  "by-id-deny-handlers: GET /api/store/secrets/{id}": "#6926",
+  "by-id-deny-handlers: POST /api/store/secrets/{id}/reword": "#6926",
   "can-scaffold: POST /api/tickets/{id}/reassign": "#6905",
   "field-mask: GET /api/employees/by_national_id": "#6905",
   // A scaffolded handler's create / destroy / operation call owes that
