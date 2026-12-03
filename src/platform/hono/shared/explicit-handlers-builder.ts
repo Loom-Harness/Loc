@@ -5,6 +5,7 @@ import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
+  byIdLoadScope,
   handlerNeedsCurrentUser,
   handlerScope,
   type ResourceCalls,
@@ -382,7 +383,7 @@ function emitPagedRunHandler(
   out.push(
     ...renderWorkflowStmtChunks(
       gates,
-      honoWorkflowStmtTarget(ctx, paramExprs, "this"),
+      honoWorkflowStmtTarget(ctx, paramExprs, byIdLoadScope("query-handler"), "this"),
       "    ",
     ).flat(),
   );
@@ -808,15 +809,12 @@ function emitRouteHandler(
   // the rows it already changed.  The body renders into `out` at the plain
   // indent and is re-indented into the transaction callback below.
   const writeScope = writeScopeContext(h.statements, ctx);
+  const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
+  const scope = handlerScope(h, role);
   // A body that owes history rows (an audited write, a provenanced save) runs in
   // one transaction too, so the rows commit with the change.
   const inTx =
-    bodyIsolation(
-      handlerScope(
-        h,
-        (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
-      ),
-    ).holdsTransaction || handlerWritesHistory(h, ctx);
+    bodyIsolation(handlerScope(h, role)).holdsTransaction || handlerWritesHistory(h, ctx);
   const head = out;
   out = [];
   const [handle, dispatcher] = inTx ? ["tx", "__deferred"] : ["db", "events"];
@@ -852,7 +850,16 @@ function emitRouteHandler(
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const chunks = renderWorkflowStmtChunks(
     h.statements,
-    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined, writeScope)),
+    announcer.wrap(
+      honoWorkflowStmtTarget(
+        ctx,
+        paramExprs,
+        byIdLoadScope(scope.kind),
+        "this",
+        undefined,
+        writeScope,
+      ),
+    ),
     "    ",
   );
   chunks.forEach((chunk, i) => {
@@ -1123,11 +1130,15 @@ function entryHandlerBody(
     );
   }
   const readPortArgs = readPortResolver(ctx);
+  const scope = handlerScope(
+    h,
+    (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
+  );
   const historyScope = { handle: "tx", repoVarByAgg, usingMikro };
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const body = renderWorkflowStmtChunks(
     h.statements,
-    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined)),
+    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, byIdLoadScope(scope.kind), "this")),
     "        ",
   ).flatMap((chunk, i) =>
     cc && i === cc.loadIndex
