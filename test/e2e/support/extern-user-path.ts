@@ -27,6 +27,14 @@ const COMPONENT_FROM: Record<ExternUserPathFramework, string> = {
   angular: "./components/RiskBadge",
 };
 
+/** The web deployable names a pack of the ui's framework (`design:` is required). */
+const DESIGN_FOR: Record<ExternUserPathFramework, string> = {
+  react: "mantine",
+  vue: "vuetify",
+  svelte: "shadcnSvelte",
+  angular: "angularMaterial",
+};
+
 /** The `.ddd` source: one extern component and one extern function, both at
  *  the documented user paths, both used on a page. */
 export function externUserPathSource(framework: ExternUserPathFramework): string {
@@ -56,7 +64,7 @@ export function externUserPathSource(framework: ExternUserPathFramework): string
       resource ordersState { for: Orders, kind: state, use: primary }
       api SalesApi from Sales
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3003 }
+      deployable web { platform: web design: ${DESIGN_FOR[framework]}, targets: api, ui: WebApp, port: 3003 }
     }
   `;
 }
