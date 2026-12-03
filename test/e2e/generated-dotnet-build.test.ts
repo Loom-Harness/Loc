@@ -32,13 +32,12 @@ const repoRoot = path.resolve(here, "..", "..");
 const cli = path.join(repoRoot, "bin", "cli.js");
 
 /** The Dapper deployable's DDL as the schema assertions read it: every
- *  `Migrations/*.cs` statement (Dapper applies the shared migration chain —
- *  M-T2.17), C# verbatim-string escaping undone, identifiers unquoted and
- *  schema-unqualified, lowercased. */
+ *  statement of every chain under `Migrations/<contexts|deployables>/<name>/`
+ *  (Dapper applies the shared migration chains), C# verbatim-string escaping
+ *  undone, identifiers unquoted and schema-unqualified, lowercased. */
 function dapperDdl(proj: string): string {
   const dir = path.join(proj, "Migrations");
-  return fs
-    .readdirSync(dir)
+  return (fs.readdirSync(dir, { recursive: true }) as string[])
     .filter((f) => f.endsWith(".cs"))
     .sort()
     .map((f) => {

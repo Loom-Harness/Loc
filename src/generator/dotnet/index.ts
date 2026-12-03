@@ -187,7 +187,11 @@ import type { OpFragment } from "./emit/entity.js";
 import { renderExternHookImpl } from "./emit/extern.js";
 import { renderId } from "./emit/ids.js";
 import { renderHttpMetrics } from "./emit/metrics.js";
-import { type EfMigrationChain, emitDotnetMigrations } from "./emit/migrations.js";
+import {
+  type EfMigrationChain,
+  efMigrationChainsOf,
+  emitDotnetMigrations,
+} from "./emit/migrations.js";
 import {
   renderOutboxDelivery,
   renderOutboxDispatcher,
@@ -1002,6 +1006,10 @@ function emitProjectFromContexts(
             dbContextSrc,
           ),
         interceptor: out.has("Infrastructure/Persistence/AuditableInterceptor.cs"),
+        efChains:
+          system.deployable.persistence === "dapper"
+            ? []
+            : efMigrationChainsOf(system.migrations ?? [], system.sys),
         ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
       },
     );

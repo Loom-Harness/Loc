@@ -108,7 +108,11 @@ describe.each(ADAPTERS)("%s: .NET residual /warnaserror failures", (adapter, pla
       expect(t).toContain("var itemRepo = new ItemRepository(db, events);");
     } else {
       expect(t).toContain("using Microsoft.EntityFrameworkCore;");
-      expect(t).toContain("await db.Database.MigrateAsync();");
+      // Each migration chain migrates through its own DbContext; AppDbContext owns none.
+      expect(t).toMatch(
+        /GetRequiredService<global::[\w.]+\.Migrations\.\w+Migrations>\(__sp\)\.Database\.MigrateAsync\(\);/,
+      );
+      expect(t).not.toContain("await db.Database.MigrateAsync();");
       expect(t).toContain(
         "var itemRepo = new ItemRepository(db, events, NullLogger<ItemRepository>.Instance);",
       );
