@@ -99,6 +99,10 @@ describe.skipIf(!ENABLED)(
     it("moves the tables and the event log with SET SCHEMA, rows intact, schema ≡ fresh", async () => {
       await runCrossContextMoveGate();
     }, 240_000);
+
+    it("replays on a fresh database with the target context declared before the source", async () => {
+      await runCrossContextMoveGate(undefined, "move-evolved-target-first");
+    }, 240_000);
   },
 );
 

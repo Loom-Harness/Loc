@@ -1,6 +1,7 @@
 import { lines } from "../../../util/code-builder.js";
 import { javaLogEvent, javaLogEventLevel, javaLogEventName } from "../../_obs/render-java.js";
 import { JAVA_RUNTIME } from "../../_symbols/plan.js";
+import type { FlywayChain } from "./migrations.js";
 
 // ---------------------------------------------------------------------------
 // Observability catalog — JSON event lines on stdout, the cross-backend
@@ -167,16 +168,21 @@ export function renderLogbackConfig(): string {
   );
 }
 
-/** Flyway migration-lifecycle catalog events.  Spring Boot auto-configures
- *  Flyway and runs the emitted `db/migration/V*.sql` on boot; this callback
- *  hangs off that in-process run and surfaces the same
- *  migrations_starting / migration_applied / migrations_complete /
- *  migration_failed events the other backends emit — through CatalogLog, so
- *  they share the envelope (the failure event comes from a
- *  FlywayMigrationStrategy that logs the full cause chain).  Wired via a
- *  FlywayConfigurationCustomizer bean,
- *  emitted only when the project ships migrations. */
-export function renderMigrationCatalogCallback(basePkg: string): string {
+/** The boot-time Flyway run and its migration-lifecycle catalog events.
+ *  Spring Boot auto-configures Flyway; the FlywayMigrationStrategy runs one
+ *  Flyway per migration chain in order (the deployable's own chain, then each
+ *  context's), each over its own `db/migration/<chain folder>` with its own
+ *  `flyway_schema_history` in the chain's schema.  The callback hangs off each
+ *  run and surfaces the same migrations_starting / migration_applied /
+ *  migrations_complete / migration_failed events the other backends emit —
+ *  through CatalogLog, so they share the envelope (the failure event comes
+ *  from the strategy, which logs the full cause chain).  Wired via a
+ *  FlywayConfigurationCustomizer bean, emitted only when the project ships
+ *  migrations. */
+export function renderMigrationCatalogCallback(
+  basePkg: string,
+  chains: readonly FlywayChain[],
+): string {
   return lines(
     `package ${basePkg}.config;`,
     ``,
@@ -199,14 +205,33 @@ export function renderMigrationCatalogCallback(basePkg: string): string {
     `        return configuration -> configuration.callbacks(new MigrationCatalogCallback());`,
     `    }`,
     ``,
-    `    /** Wraps the boot \`migrate()\` so a failure logs \`migration_failed\` with the`,
-    `     *  whole cause chain — Flyway's callbacks only see a summary, while the`,
-    `     *  driver's reason (e.g. the duplicated key) lives on the wrapped cause. */`,
+    `    /** The migration chains in apply order: each chain's script folder and`,
+    `     *  the schema its history table lives in. */`,
+    `    static final String[][] CHAINS = {`,
+    ...chains.map(
+      (c) =>
+        `        { ${JSON.stringify(`classpath:${c.location}`)}, ${JSON.stringify(c.schema)} },`,
+    ),
+    `    };`,
+    ``,
+    `    /** Migrates each chain with a Flyway of its own (the auto-configured one's`,
+    `     *  settings and callbacks, the chain's folder and history schema), so a`,
+    `     *  failure logs \`migration_failed\` with the whole cause chain — Flyway's`,
+    `     *  callbacks only see a summary, while the driver's reason (e.g. the`,
+    `     *  duplicated key) lives on the wrapped cause. */`,
     `    @Bean`,
     `    FlywayMigrationStrategy migrationCatalogStrategy() {`,
     `        return flyway -> {`,
     `            try {`,
-    `                flyway.migrate();`,
+    `                for (String[] chain : CHAINS) {`,
+    `                    org.flywaydb.core.Flyway.configure()`,
+    `                        .configuration(flyway.getConfiguration())`,
+    `                        .locations(chain[0])`,
+    `                        .schemas(chain[1])`,
+    `                        .defaultSchema(chain[1])`,
+    `                        .load()`,
+    `                        .migrate();`,
+    `                }`,
     `            } catch (FlywayException e) {`,
     `                CatalogLog.event(${javaLogEvent("migrationFailed")}, "error", causeChain(e));`,
     `                throw e;`,

@@ -372,10 +372,10 @@ describe("generate system with a chain", () => {
 
   it("renders every recorded generation, from the chain alone", async () => {
     const out = await generateSystemFiles(V2, { migrationChain: await recordChain([V1, V2]) });
-    const sql = [...out.keys()].filter((k) => /db\/migrations\/[^/]+\.sql$/.test(k)).sort();
+    const sql = [...out.keys()].filter((k) => /db\/migrations\/.*\.sql$/.test(k)).sort();
     expect(sql).toEqual([
-      `api/db/migrations/${BASE_VERSION}_sales_initial.sql`,
-      `api/db/migrations/${String(BigInt(BASE_VERSION) + INITIAL_RESERVATION)}_sales_gen1.sql`,
+      `api/db/migrations/contexts/Sales/${BASE_VERSION}_sales_initial.sql`,
+      `api/db/migrations/contexts/Sales/${String(BigInt(BASE_VERSION) + INITIAL_RESERVATION)}_sales_gen1.sql`,
     ]);
     expect(out.get(sql[1]!)).toContain('ADD COLUMN "note"');
   });
@@ -390,8 +390,8 @@ describe("generate system with a chain", () => {
 
   it("without a chain, renders each chain's initial migration from the model", async () => {
     const out = await generateSystemFiles(V2);
-    const sql = [...out.keys()].filter((k) => /db\/migrations\/[^/]+\.sql$/.test(k));
-    expect(sql).toEqual([`api/db/migrations/${BASE_VERSION}_sales_initial.sql`]);
+    const sql = [...out.keys()].filter((k) => /db\/migrations\/.*\.sql$/.test(k));
+    expect(sql).toEqual([`api/db/migrations/contexts/Sales/${BASE_VERSION}_sales_initial.sql`]);
     expect(out.get(sql[0]!)).toContain('"note"');
   });
 

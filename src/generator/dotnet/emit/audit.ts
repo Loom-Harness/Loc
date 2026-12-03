@@ -71,8 +71,10 @@ export function renderAuditRecord(ns: string): string {
 }
 
 /** EF configuration for the audit table — snake_case columns, jsonb on the
- *  blob columns, a (target_type, target_id) index matching the Hono schema. */
-export function renderAuditRecordConfiguration(ns: string): string {
+ *  blob columns, a (target_type, target_id) index matching the Hono schema.
+ *  The table lives in the schema of the context it audits
+ *  (`src/ir/plan/history-tables.ts`); a deployable writes one such table. */
+export function renderAuditRecordConfiguration(ns: string, schema: string | undefined): string {
   return (
     lines(
       "// Auto-generated.",
@@ -85,7 +87,7 @@ export function renderAuditRecordConfiguration(ns: string): string {
       "{",
       "    public void Configure(EntityTypeBuilder<AuditRecord> builder)",
       "    {",
-      '        builder.ToTable("audit_records");',
+      `        builder.ToTable("audit_records"${schema !== undefined ? `, ${JSON.stringify(schema)}` : ""});`,
       "        builder.HasKey(x => x.AuditId);",
       '        builder.Property(x => x.AuditId).HasColumnName("audit_id");',
       '        builder.Property(x => x.OperationId).HasColumnName("operation_id");',

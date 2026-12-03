@@ -46,7 +46,12 @@ export type PostFreezeConstruct =
   /** A hand-written (`extern`) command or query handler declaring a `T or E`
    *  result: the wrapper rolls a declared error back and answers it at its
    *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
-  | "result:declaredError@externHandler";
+  | "result:declaredError@externHandler"
+  /** One deployable writing the audit (or provenance) history of contexts in
+   *  more than one schema: each context keeps its own history table in its
+   *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
+   *  one table per deployable. */
+  | "history:multiSchema@deployable";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -55,6 +60,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "aggregate:builtin@context",
   "gate:requires@extern",
   "result:declaredError@externHandler",
+  "history:multiSchema@deployable",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

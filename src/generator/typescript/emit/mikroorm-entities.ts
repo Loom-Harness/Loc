@@ -55,6 +55,13 @@ import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
 import { docFieldType } from "../repository-document-builder.js";
 import {
+  HISTORY_ROWS_OF,
+  type HistoryTarget,
+  historyRowClass,
+  historySchemas,
+  renderHistoryLookup,
+} from "./history-tables.js";
+import {
   mikroSchemaFilterLines,
   mikroSchemaFilters,
   tphConcreteAggregates,
@@ -631,6 +638,9 @@ function renderRecordRowEntity(
   cls: string,
   tableName: string,
   cols: MikroColumn[],
+  /** The Postgres schema, for a table that is not found through the
+   *  connection's `search_path` alone (one per context schema). */
+  pgSchema?: string,
 ): { block: string; schemaName: string } {
   const schemaName = `${cls}Schema`;
   const classFields = cols.map((c) => `  ${c.prop}!: ${c.tsType}${c.nullable ? " | null" : ""};`);
@@ -644,6 +654,7 @@ function renderRecordRowEntity(
       "",
       `export const ${schemaName} = new EntitySchema<${cls}>({`,
       `  class: ${cls},`,
+      ...(pgSchema !== undefined ? [`  schema: ${JSON.stringify(pgSchema)},`] : []),
       `  tableName: "${tableName}",`,
       `  properties: {`,
       ...propLines,
@@ -762,50 +773,64 @@ function inboxRowEntity(): { block: string; schemaName: string } {
   ]);
 }
 
-/** Audit history Row (`audit_records`) — the MikroORM edition of the drizzle
- *  `auditRecords` table.  Property names + underscore-mapped columns match, so
- *  the shared routes-builder's `em.insert(AuditRecordRow, { auditId, … })`
- *  round-trips into the same schema. */
+/** One context schema's audit history Row (`audit_records`) — the MikroORM
+ *  edition of the drizzle audit table.  Property names + underscore-mapped
+ *  columns match, so the shared routes-builder's
+ *  `em.insert(auditRecordRowOf.<Ctx>.<Agg>, { auditId, … })` round-trips into the
+ *  same table. */
 
-function auditRecordEntity(): { block: string; schemaName: string } {
-  return renderRecordRowEntity("AuditRecordRow", "audit_records", [
-    TEXT("auditId", { primary: true }),
-    TEXT("operationId"),
-    TEXT("action"),
-    TEXT("targetType"),
-    TEXT("targetId"),
-    JSONB("actor", true),
-    // Nullable, matching `migrations-builder`: a `create` has no BEFORE state
-    // and a `destroy` has no AFTER state, and the routes insert `null` for
-    // each.  Declaring them NOT NULL here made the emitted DDL contradict the
-    // insert sites.
-    JSONB("before", true),
-    JSONB("after", true),
-    TIMESTAMPTZ("at"),
-    TEXT("status"),
-    TEXT("correlationId", { nullable: true }),
-    TEXT("scopeId", { nullable: true }),
-    TEXT("parentId", { nullable: true }),
-  ]);
+function auditRecordEntity(pgSchema: string | undefined): { block: string; schemaName: string } {
+  return renderRecordRowEntity(
+    historyRowClass("audit", pgSchema),
+    "audit_records",
+    [
+      TEXT("auditId", { primary: true }),
+      TEXT("operationId"),
+      TEXT("action"),
+      TEXT("targetType"),
+      TEXT("targetId"),
+      JSONB("actor", true),
+      // Nullable, matching `migrations-builder`: a `create` has no BEFORE state
+      // and a `destroy` has no AFTER state, and the routes insert `null` for
+      // each.  Declaring them NOT NULL here made the emitted DDL contradict the
+      // insert sites.
+      JSONB("before", true),
+      JSONB("after", true),
+      TIMESTAMPTZ("at"),
+      TEXT("status"),
+      TEXT("correlationId", { nullable: true }),
+      TEXT("scopeId", { nullable: true }),
+      TEXT("parentId", { nullable: true }),
+    ],
+    pgSchema,
+  );
 }
 
-/** Provenance history Row (`provenance_records`) — the MikroORM edition of the
- *  drizzle `provenanceRecords` table. */
+/** One context schema's provenance history Row (`provenance_records`) — the
+ *  MikroORM edition of the drizzle provenance table. */
 
-function provenanceRecordEntity(): { block: string; schemaName: string } {
-  return renderRecordRowEntity("ProvenanceRecordRow", "provenance_records", [
-    TEXT("traceId", { primary: true }),
-    TEXT("snapshotId"),
-    TEXT("targetType"),
-    TEXT("field"),
-    JSONB("inputs", false),
-    JSONB("computedValue", true),
-    TIMESTAMPTZ("at"),
-    TEXT("correlationId", { nullable: true }),
-    TEXT("scopeId", { nullable: true }),
-    TEXT("actorId", { nullable: true }),
-    TEXT("parentId", { nullable: true }),
-  ]);
+function provenanceRecordEntity(pgSchema: string | undefined): {
+  block: string;
+  schemaName: string;
+} {
+  return renderRecordRowEntity(
+    historyRowClass("provenance", pgSchema),
+    "provenance_records",
+    [
+      TEXT("traceId", { primary: true }),
+      TEXT("snapshotId"),
+      TEXT("targetType"),
+      TEXT("field"),
+      JSONB("inputs", false),
+      JSONB("computedValue", true),
+      TIMESTAMPTZ("at"),
+      TEXT("correlationId", { nullable: true }),
+      TEXT("scopeId", { nullable: true }),
+      TEXT("actorId", { nullable: true }),
+      TEXT("parentId", { nullable: true }),
+    ],
+    pgSchema,
+  );
 }
 
 /** Row-entity class name for a workflow's persisted correlation state
@@ -903,8 +928,12 @@ export function renderMikroEntities(
   shapeOf: (agg: EnrichedAggregateIR) => "relational" | "embedded" | "document" = (a) =>
     (a.savingShape as "relational" | "embedded" | "document" | undefined) ?? "relational",
   opts: {
-    audit?: boolean;
-    provenance?: boolean;
+    /** The aggregates whose audit rows this deployable writes, each against
+     *  its context's schema (`historyTargets`): one row entity per schema,
+     *  plus the `auditRecordRowOf` lookup the writers go through. */
+    audit?: readonly HistoryTarget[];
+    /** The same for `provenance_records` and `provenanceRecordRowOf`. */
+    provenance?: readonly HistoryTarget[];
     outbox?: boolean;
     timerRuns?: boolean;
     /** The deployable owns an `every:` timer — map the `_timer` claim
@@ -1194,15 +1223,17 @@ export function renderMikroEntities(
   // Audit / provenance history Row entities — emitted (like the drizzle
   // `audit_records` / `provenance_records` tables) only when the model has an
   // audited target / a provenanced field, so a plain project pays nothing.
-  if (opts.audit) {
-    const { block, schemaName } = auditRecordEntity();
-    schemaNames.push(schemaName);
-    blocks.push(block);
-  }
-  if (opts.provenance) {
-    const { block, schemaName } = provenanceRecordEntity();
-    schemaNames.push(schemaName);
-    blocks.push(block);
+  for (const [kind, targets, entity] of [
+    ["audit", opts.audit, auditRecordEntity],
+    ["provenance", opts.provenance, provenanceRecordEntity],
+  ] as const) {
+    if (!targets || targets.length === 0) continue;
+    for (const pgSchema of historySchemas(targets)) {
+      const { block, schemaName } = entity(pgSchema);
+      schemaNames.push(schemaName);
+      blocks.push(block);
+    }
+    blocks.push(`${renderHistoryLookup(kind, targets, historyRowClass, HISTORY_ROWS_OF[kind])}\n`);
   }
   // Transactional-outbox Row — emitted (like the drizzle `_outbox` table)
   // only when a context carries a durable channel, so a project with no

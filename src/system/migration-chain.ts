@@ -1,3 +1,4 @@
+import { diagMessage } from "../diagnostics/messages.js";
 import { chainKey, type MigrationChainKind } from "../ir/plan/migration-chains.js";
 import type { MigrationStep, MigrationsIR, SchemaSnapshot } from "../ir/types/migrations-ir.js";
 import { hasNonTransactionalSteps } from "../ir/util/migration-steps.js";
@@ -99,6 +100,20 @@ export class MigrationChainError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "MigrationChainError";
+  }
+}
+
+/** Raised by `generate system` when two context chains of one deployable each
+ *  move a table in from the other: each runner applies a chain whole before
+ *  the next, so no order replays them on a fresh database. */
+export class MigrationMoveCycleError extends Error {
+  readonly code = "loom.migration-move-cycle";
+  constructor(
+    readonly first: string,
+    readonly second: string,
+  ) {
+    super(diagMessage("loom.migration-move-cycle", { first, second }));
+    this.name = "MigrationMoveCycleError";
   }
 }
 

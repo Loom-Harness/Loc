@@ -26,7 +26,12 @@ import { enrichLoomModel } from "../ir/enrich/enrichments.js";
 import { lowerModel } from "../ir/lower/lower.js";
 import { cacheStoragesOf } from "../ir/plan/cache.js";
 import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
-import { chainKey, migrationChains } from "../ir/plan/migration-chains.js";
+import {
+  ChainOrderCycle,
+  chainHistories,
+  chainKey,
+  migrationChains,
+} from "../ir/plan/migration-chains.js";
 import type {
   DeployableIR,
   EnrichedBoundedContextIR,
@@ -96,6 +101,7 @@ import {
   headSnapshots,
   type MigrationChain,
   MigrationDriftError,
+  MigrationMoveCycleError,
   unrecordedMigrations,
 } from "./migration-chain.js";
 import { migrationIntents } from "./migration-diff.js";
@@ -379,6 +385,17 @@ function emitSystem(
   for (const m of sys.subdomains) modulesByName.set(m.name, m);
 
   const migrations = systemMigrations(sys, loom, options);
+  // Each deployable's chains must have an apply order before any backend
+  // renders them: a move cycle between two context chains is refused here,
+  // as a migration refusal (`MigrationMoveCycleError`).
+  for (const d of sys.deployables) {
+    try {
+      chainHistories(sys, migrationsForDeployable(d, migrations, sys));
+    } catch (err) {
+      if (err instanceof ChainOrderCycle) throw new MigrationMoveCycleError(err.first, err.second);
+      throw err;
+    }
+  }
   const frontendContract = sys.uis.length > 0 ? buildFrontendContract(loom, sys) : undefined;
 
   // The reference wire contract of every backend deployable (`openapi.ts`).

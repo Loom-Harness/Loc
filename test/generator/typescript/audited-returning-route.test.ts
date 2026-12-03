@@ -101,21 +101,21 @@ describe("an audited operation that returns a value gets the returning route", (
     expect(handler).toContain("const before = repoTx.toWire(aggregate);");
     expect(handler).toContain("const __result = aggregate.settle(body.fee);");
     expect(handler).toContain("const after = repoTx.toWire(aggregate);");
-    expect(handler).toContain("await tx.insert(schema.auditRecords).values({");
+    expect(handler).toContain("await tx.insert(schema.auditRecordsOf.Yard.Parcel).values({");
     expect(handler, "the result must leave the transaction").toContain("return __result;");
     expect(handler).toContain("await __deferred.flush();");
 
     // 3. Order matters: the ProblemDetails translation runs on the COMMITTED
     //    value, so the audit insert precedes it in the emitted source.
-    expect(handler.indexOf("await tx.insert(schema.auditRecords).values({")).toBeLessThan(
-      handler.indexOf('if (result.type === "NotFound") {'),
-    );
+    expect(
+      handler.indexOf("await tx.insert(schema.auditRecordsOf.Yard.Parcel).values({"),
+    ).toBeLessThan(handler.indexOf('if (result.type === "NotFound") {'));
   });
 
   it("mikroorm: the same route on the other persistence adapter", async () => {
     const handler = settleHandler(await routesFor("mikroorm"));
     expect(handler).toContain("const result = await db.transactional(async (tx) => {");
-    expect(handler).toContain("await tx.insert(AuditRecordRow, {");
+    expect(handler).toContain("await tx.insert(auditRecordRowOf.Yard.Parcel, {");
     expect(handler).toContain("return __result;");
     expect(handler).toContain("return c.json(result, 200);");
     expect(handler).not.toContain("return c.body(null, 204);");
@@ -159,7 +159,7 @@ describe("an audited operation that returns a value gets the returning route", (
     const handler = src.slice(start, end === -1 ? src.length : end);
     expect(handler).toContain("const result = await db.transaction(async (tx) => {");
     expect(handler).toContain("const __prov = aggregate.drainProv();");
-    expect(handler).toContain("await tx.insert(schema.provenanceRecords).values({");
+    expect(handler).toContain("await tx.insert(schema.provenanceRecordsOf.Yard.Parcel).values({");
     expect(handler).toContain("return __result;");
     expect(handler).toContain("return c.json(result, 200);");
     expect(handler).not.toContain("return c.body(null, 204);");

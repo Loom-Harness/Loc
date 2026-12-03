@@ -1,5 +1,6 @@
 import { BOOT_DB_RETRY } from "../../_obs/boot-db-retry.js";
 import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
+import type { EctoChain } from "../migrations-emit.js";
 
 // ---------------------------------------------------------------------------
 // Release shell files — the release env / server scripts and the
@@ -52,20 +53,36 @@ function snakeToModule(appName: string): string {
 }
 
 /** `lib/<app>/release.ex` — release task module.  `migrate/0` runs all
- *  pending Ecto migrations for every configured repo; invoked by
- *  `rel/overlays/bin/server` before the server starts so the schema exists
- *  on first boot.  The canonical Phoenix-release migration pattern (mix
- *  tasks like `ecto.migrate` aren't available in a release). */
-export function renderRelease(appName: string, appModule: string): string {
+ *  pending Ecto migrations for every configured repo, chain by chain (the
+ *  deployable's own chain, then each context's), each against its own
+ *  `schema_migrations` in the chain's schema; invoked by
+ *  `rel/overlays/bin/server` before the server starts so the schema exists on
+ *  first boot, and by the project's `mix ecto.migrate` alias.  The canonical
+ *  Phoenix-release migration pattern (mix tasks like `ecto.migrate` aren't
+ *  available in a release). */
+export function renderRelease(
+  appName: string,
+  appModule: string,
+  chains: readonly EctoChain[],
+): string {
   return `defmodule ${appModule}.Release do
   @moduledoc """
   Release task entry points.  \`migrate/0\` runs every pending Ecto
-  migration for each configured repo; \`rel/overlays/bin/server\` calls it
-  before booting so a fresh per-backend database gets its schema on first
-  start (the generated SQL migrations under priv/repo/migrations ship inside
-  the release).
+  migration for each configured repo, one migration chain at a time — each
+  chain's folder under priv/repo/migrations, recorded in its own
+  schema_migrations in the chain's schema; \`rel/overlays/bin/server\` calls
+  it before booting so a fresh per-backend database gets its schema on first
+  start (the migrations ship inside the release), and \`mix ecto.migrate\`
+  is an alias for it.
   """
   @app :${appName}
+
+  # The migration chains in apply order: each chain's folder under
+  # priv/repo/migrations, and the schema (Ecto prefix) its schema_migrations
+  # lives in.
+  @chains [
+${chains.map((c) => `    {${JSON.stringify(c.folder)}, ${JSON.stringify(c.schema)}}`).join(",\n")}
+  ]
 
   require Logger
 
@@ -110,7 +127,19 @@ export function renderRelease(appName: string, appModule: string): string {
   # field names Hono/.NET/Java/Python emit, so a fresh DB boot surfaces the
   # same log stream regardless of backend.
   defp migrate_repo(repo) do
-    all = Ecto.Migrator.migrations(repo)
+    chains =
+      for {folder, schema} <- @chains do
+        # Ecto keeps each chain's schema_migrations in the chain's schema, and
+        # creates the table, not the schema.
+        repo.query!(~s(CREATE SCHEMA IF NOT EXISTS "#{schema}"))
+        {Path.join(Ecto.Migrator.migrations_path(repo), folder), schema}
+      end
+
+    all =
+      Enum.flat_map(chains, fn {path, schema} ->
+        Ecto.Migrator.migrations(repo, [path], prefix: schema)
+      end)
+
     names = Map.new(all, fn {_status, version, name} -> {version, name} end)
     pending = Enum.count(all, fn {status, _version, _name} -> status == :down end)
 
@@ -118,7 +147,9 @@ export function renderRelease(appName: string, appModule: string): string {
 
     applied =
       try do
-        Ecto.Migrator.run(repo, :up, all: true)
+        Enum.flat_map(chains, fn {path, schema} ->
+          Ecto.Migrator.run(repo, [path], :up, all: true, prefix: schema)
+        end)
       rescue
         error ->
           ${renderPhoenixLogCall("migrationFailed", [

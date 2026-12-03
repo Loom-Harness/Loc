@@ -110,7 +110,7 @@ const SPECS: Record<Backend, BackendSpec> = {
       gate: 'if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
       before: [
         "await repo.getById(Ids.CrateId(id));",
-        "tx.insert(schema.auditRecords)",
+        "tx.insert(schema.auditRecordsOf.Warehouse.Crate)",
         "await repoTx.delete(Ids.CrateId(id));",
       ],
     },

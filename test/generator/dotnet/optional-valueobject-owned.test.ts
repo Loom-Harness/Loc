@@ -62,7 +62,7 @@ async function emission(): Promise<{ cfg: string; migration: string }> {
   const files = await generateSystemFiles(SYSTEM);
   const cfg = [...files].find(([p]) => p.endsWith("Configurations/PersonConfiguration.cs"))?.[1];
   expect(cfg, "no PersonConfiguration.cs emitted").toBeDefined();
-  const migration = [...files].find(([p]) => p.includes("Migrations/"))?.[1];
+  const migration = [...files].find(([p]) => /\/Migrations\/.*\/\d+_[^/]*\.cs$/.test(p))?.[1];
   expect(migration, "no migration emitted").toBeDefined();
   return { cfg: cfg as string, migration: migration as string };
 }

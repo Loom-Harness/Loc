@@ -100,6 +100,12 @@ builder.Services.AddHttpLogging(opts =>
 builder.Services.AddDbContext<AppDbContext>(opts =>
     opts.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
+// The migration chains: each DbContext migrates one chain against its own
+// __EFMigrationsHistory (a context's in the context's schema).
+Api.Migrations.ProductsContextMigrationsRegistration.AddProductsContextMigrations(builder.Services, builder.Configuration.GetConnectionString("Default"));
+Api.Migrations.OrdersContextMigrationsRegistration.AddOrdersContextMigrations(builder.Services, builder.Configuration.GetConnectionString("Default"));
+Api.Migrations.CustomersContextMigrationsRegistration.AddCustomersContextMigrations(builder.Services, builder.Configuration.GetConnectionString("Default"));
+
 // Mediator (martinothamar/Mediator) — source-generated, free to use.
 builder.Services.AddMediator(opts => opts.ServiceLifetime = ServiceLifetime.Scoped);
 
@@ -346,8 +352,9 @@ static async Task WaitForDatabaseAsync(Func<Task> probe, Microsoft.Extensions.Lo
         return false;
     }
 }
-// Apply pending EF Core migrations before serving traffic.  Idempotent —
-// EF tracks applied versions in the __EFMigrationsHistory table.  Runs
+// Apply pending EF Core migrations before serving traffic, chain by chain:
+// the deployable's own chain, then each context's.  Idempotent — EF tracks
+// each chain's applied versions in that chain's __EFMigrationsHistory.  Runs
 // synchronously at startup so the schema is current on first request.
 // Bracketed with the catalog migration-lifecycle events (observability.md)
 // — same event names + level Hono/Python emit.  EF exposes the pending
@@ -367,11 +374,20 @@ using (var migrationScope = app.Services.CreateScope())
             await probe.CloseAsync();
         },
         migrationLog);
-    var pendingMigrations = db.Database.GetPendingMigrations().ToList();
+    var migrationChains = new Microsoft.EntityFrameworkCore.DbContext[]
+    {
+        migrationScope.ServiceProvider.GetRequiredService<global::Api.Migrations.ProductsContextMigrations>(),
+        migrationScope.ServiceProvider.GetRequiredService<global::Api.Migrations.OrdersContextMigrations>(),
+        migrationScope.ServiceProvider.GetRequiredService<global::Api.Migrations.CustomersContextMigrations>(),
+    };
+    var pendingMigrations = migrationChains.SelectMany(chain => chain.Database.GetPendingMigrations()).ToList();
     migrationLog.LogInformation("{Event} count={Count}", "migrations_starting", pendingMigrations.Count);
     try
     {
-        db.Database.Migrate();
+        foreach (var chain in migrationChains)
+        {
+            chain.Database.Migrate();
+        }
         foreach (var migrationId in pendingMigrations)
         {
             migrationLog.LogInformation("{Event} id={Id} name={Name}", "migration_applied", migrationId, migrationId);
@@ -439,7 +455,7 @@ if (System.Environment.GetEnvironmentVariable("TEST_RESET") == "1" && testResetT
         var targets = new System.Collections.Generic.List<string>();
         await using (var find = conn.CreateCommand())
         {
-            find.CommandText = "select schemaname, tablename from pg_tables where schemaname not in ('pg_catalog', 'information_schema', 'pgboss', 'drizzle') and tablename not in ('_timer_runs', '_timer', '_migrations', '__EFMigrationsHistory', 'schema_migrations', 'flyway_schema_history')";
+            find.CommandText = "select schemaname, tablename from pg_tables where schemaname not in ('pg_catalog', 'information_schema', 'pgboss') and tablename not in ('_timer_runs', '_timer', '_migrations', '__drizzle_migrations', '__EFMigrationsHistory', 'schema_migrations', 'flyway_schema_history')";
             await using var reader = await find.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {

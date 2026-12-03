@@ -1,8 +1,15 @@
+import { chainHistories } from "../../../ir/plan/migration-chains.js";
 import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-ir.js";
+import type { SystemIR } from "../../../ir/types/system.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
 import { snake } from "../../../util/naming.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { BOOT_DB_RETRY } from "../../_obs/boot-db-retry.js";
+import {
+  CHAIN_MANIFEST,
+  chainFolder,
+  renderChainManifest,
+} from "../../_persistence/chain-folders.js";
 import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sql-pg.js";
 
 // ---------------------------------------------------------------------------
@@ -10,18 +17,24 @@ import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sq
 // the shared Postgres DDL renderer (`sql-pg.ts`, bit-identical with
 // Hono/.NET):
 //
-//   migrations/<version>_<module>_<name>.sql   one per MigrationsIR
-//   app/db/migrate.py                          boot-time runner (emitted
-//                                              by the orchestrator)
+//   migrations/<chain folder>/<version>_<module>_<name>.sql
+//                                one per MigrationsIR, one folder per chain
+//   migrations/chains.json       the chains in apply order, with the schema
+//                                each chain's history lives in
+//   app/db/migrate.py            boot-time runner (emitted by the
+//                                orchestrator)
 //
 // Statements are separated by the `--> statement-breakpoint` sentinel.
 // Unlike node-postgres, asyncpg can't run multi-statement strings, so
 // each step's rendered SQL is ALSO split into individual statements at
 // generation time — every breakpoint chunk is exactly one statement.
 //
-// Application: `run_migrations()` (called from the FastAPI lifespan)
-// creates a `_migrations` tracking table, applies pending files
-// in filename order, records each tag.  Consecutive pending files share
+// Application: `run_migrations()` (called from the FastAPI lifespan) walks
+// the chains in manifest order — the deployable's own chain, then one per
+// context — and for each creates its `_migrations` tracking table in the
+// chain's schema (a context's history in the context's schema, so it moves
+// with the context), applies its pending files in filename order, and
+// records each tag.  Consecutive pending files share
 // one transaction; a file marked `-- migrate:no-transaction` (a generation's
 // `CREATE INDEX CONCURRENTLY` unit) runs alone on an autocommit
 // connection.  Out of band: `python -m app.db.migrate`.
@@ -36,34 +49,47 @@ function migrationTag(version: string, module: string, name: string): string {
   return `${version}_${snake(module)}_${snake(name)}`;
 }
 
-export function emitPythonMigrations(migrations: MigrationsIR[], out: Map<string, string>): void {
+export function emitPythonMigrations(
+  migrations: MigrationsIR[],
+  out: Map<string, string>,
+  sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+): void {
   const render = (steps: readonly MigrationStep[]): string =>
     steps.flatMap((s) => splitPgStatements(renderPgStep(s))).join(`\n${STATEMENT_BREAKPOINT}\n`);
-  for (const m of migrations) {
-    if (m.steps.length === 0) continue;
-    const tag = migrationTag(m.version, m.module, m.name);
-    const { transactional, nonTransactional } = splitTransactionalSteps(m.steps);
-    if (transactional.length > 0) out.set(`migrations/${tag}.sql`, `${render(transactional)}\n`);
-    // The non-transactional unit (`CREATE INDEX CONCURRENTLY`): `<tag>_concurrent`
-    // sorts right after `<tag>`, and the marker line tells `run_migrations` to
-    // apply it on an autocommit connection.
-    if (nonTransactional.length > 0) {
-      out.set(
-        `migrations/${tag}_concurrent.sql`,
-        `${NO_TRANSACTION_MARKER}\n${render(nonTransactional)}\n`,
-      );
+  const chains = chainHistories(sys, migrations);
+  if (chains.length === 0) return;
+  for (const h of chains) {
+    const dir = `migrations/${chainFolder(h)}`;
+    for (const m of h.migrations) {
+      const tag = migrationTag(m.version, m.module, m.name);
+      const { transactional, nonTransactional } = splitTransactionalSteps(m.steps);
+      if (transactional.length > 0) out.set(`${dir}/${tag}.sql`, `${render(transactional)}\n`);
+      // The non-transactional unit (`CREATE INDEX CONCURRENTLY`): `<tag>_concurrent`
+      // sorts right after `<tag>`, and the marker line tells `run_migrations` to
+      // apply it on an autocommit connection.
+      if (nonTransactional.length > 0) {
+        out.set(
+          `${dir}/${tag}_concurrent.sql`,
+          `${NO_TRANSACTION_MARKER}\n${render(nonTransactional)}\n`,
+        );
+      }
     }
   }
+  out.set(`migrations/${CHAIN_MANIFEST}`, renderChainManifest(chains));
 }
 
 export const MIGRATE_PY = `"""Boot-time migration runner.  Auto-generated.
 
-Applies pending SQL files from migrations/ in filename order, tracking
-applied tags in ${RUNTIME_TABLES.migrations} (the Drizzle-runtime-migrator
-pattern).  Out of band: \`python -m app.db.migrate\`.
+Applies the migration chains migrations/${CHAIN_MANIFEST} lists, in order —
+the deployable's own chain, then one per context.  Each chain's pending SQL
+files apply in filename order, its applied tags tracked in its own
+"<schema>".${RUNTIME_TABLES.migrations} (the Drizzle-runtime-migrator
+pattern), so a context's history moves with the context.  Out of band:
+\`python -m app.db.migrate\`.
 """
 
 import asyncio
+import json
 import time
 from pathlib import Path
 
@@ -122,7 +148,12 @@ def _in_transaction(sql: str) -> bool:
     return not sql.lstrip().startswith(_NO_TRANSACTION)
 
 
-async def _apply(conn: AsyncConnection, tag: str, sql: str) -> None:
+def _ledger(schema: str) -> str:
+    quoted = schema.replace('"', '""')
+    return f'"{quoted}".${RUNTIME_TABLES.migrations}'
+
+
+async def _apply(conn: AsyncConnection, ledger: str, tag: str, sql: str) -> None:
     started = time.monotonic()
     try:
         for statement in sql.split(_BREAKPOINT):
@@ -131,7 +162,7 @@ async def _apply(conn: AsyncConnection, tag: str, sql: str) -> None:
             ).strip()
             if stmt:
                 await conn.execute(text(stmt))
-        await conn.execute(text("INSERT INTO ${RUNTIME_TABLES.migrations} (tag) VALUES (:tag)"), {"tag": tag})
+        await conn.execute(text(f"INSERT INTO {ledger} (tag) VALUES (:tag)"), {"tag": tag})
     except Exception as exc:  # noqa: BLE001 — log + re-raise to abort boot
         log("error", "migration_failed", id=tag, name=tag, error=str(exc))
         raise
@@ -144,32 +175,38 @@ async def _apply(conn: AsyncConnection, tag: str, sql: str) -> None:
     )
 
 
-async def run_migrations(target: AsyncEngine = engine) -> None:
-    files = sorted(MIGRATIONS_DIR.glob("*.sql")) if MIGRATIONS_DIR.is_dir() else []
-    if not files:
-        return
-    await wait_for_db(target)
+def _chains() -> list[dict]:
+    manifest = MIGRATIONS_DIR / "${CHAIN_MANIFEST}"
+    if not manifest.is_file():
+        return []
+    return json.loads(manifest.read_text())["chains"]
+
+
+async def _pending(target: AsyncEngine, chain: dict) -> list[tuple[str, str]]:
+    files = sorted((MIGRATIONS_DIR / chain["folder"]).glob("*.sql"))
+    ledger = _ledger(chain["schema"])
+    quoted = chain["schema"].replace('"', '""')
     async with target.begin() as conn:
+        await conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{quoted}"'))
         await conn.execute(
             text(
-                "CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLES.migrations} ("
+                f"CREATE TABLE IF NOT EXISTS {ledger} ("
                 "tag TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"
             )
         )
-        rows = (await conn.execute(text("SELECT tag FROM ${RUNTIME_TABLES.migrations}"))).all()
+        rows = (await conn.execute(text(f"SELECT tag FROM {ledger}"))).all()
     applied = {row[0] for row in rows}
-    pending = [(f.stem, f.read_text()) for f in files if f.stem not in applied]
-    # Catalog migration-lifecycle events (observability.md) — same
-    # event names + level Hono/.NET emit so a cross-backend log
-    # consumer pivots on one identity.
-    log("info", "migrations_starting", count=len(pending))
+    return [(f.stem, f.read_text()) for f in files if f.stem not in applied]
+
+
+async def _run_chain(target: AsyncEngine, ledger: str, pending: list[tuple[str, str]]) -> None:
     count = 0
     while count < len(pending):
         tag, sql = pending[count]
         if not _in_transaction(sql):
             async with target.connect() as raw:
                 conn = await raw.execution_options(isolation_level="AUTOCOMMIT")
-                await _apply(conn, tag, sql)
+                await _apply(conn, ledger, tag, sql)
             count += 1
             continue
         # Consecutive transactional files share one transaction.
@@ -178,9 +215,23 @@ async def run_migrations(target: AsyncEngine = engine) -> None:
             end += 1
         async with target.begin() as conn:
             for batch_tag, batch_sql in pending[count:end]:
-                await _apply(conn, batch_tag, batch_sql)
+                await _apply(conn, ledger, batch_tag, batch_sql)
         count = end
-    log("info", "migrations_complete", applied=count)
+
+
+async def run_migrations(target: AsyncEngine = engine) -> None:
+    chains = _chains()
+    if not chains:
+        return
+    await wait_for_db(target)
+    pending = [(chain, await _pending(target, chain)) for chain in chains]
+    # Catalog migration-lifecycle events (observability.md) — same
+    # event names + level Hono/.NET emit so a cross-backend log
+    # consumer pivots on one identity.
+    log("info", "migrations_starting", count=sum(len(p) for _, p in pending))
+    for chain, chain_pending in pending:
+        await _run_chain(target, _ledger(chain["schema"]), chain_pending)
+    log("info", "migrations_complete", applied=sum(len(p) for _, p in pending))
 
 
 if __name__ == "__main__":

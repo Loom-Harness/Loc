@@ -242,7 +242,9 @@ describe("audited — TypeScript emission", () => {
     // DB-only: the audit log is a Drizzle table, not an in-memory SDK file.
     expect(files.has("api/domain/audit.ts")).toBe(false);
     const schema = files.get("api/db/schema.ts")!;
-    expect(schema).toContain('export const auditRecords = pgTable("audit_records"');
+    // In context C's schema, behind the per-aggregate lookup the writers use.
+    expect(schema).toContain('export const cAuditRecords = cSchema.table("audit_records"');
+    expect(schema).toContain("export const auditRecordsOf = {\n  C: {\n    Cart: cAuditRecords,");
     expect(schema).toContain('jsonb("before")');
 
     const routes = files.get("api/http/cart.routes.ts")!;
@@ -254,7 +256,7 @@ describe("audited — TypeScript emission", () => {
     // (see audited-route-dispatch.test.ts).
     expect(routes).toContain("const repoTx = new CartRepository(tx, __deferred);");
     expect(routes).toContain("await repoTx.save(aggregate, expectedVersion);");
-    expect(routes).toContain("await tx.insert(schema.auditRecords).values({");
+    expect(routes).toContain("await tx.insert(schema.auditRecordsOf.C.Cart).values({");
     expect(routes).toContain('operationId: "cancelCart",');
     expect(routes).toContain('action: "cancel",');
     expect(routes).toContain('targetType: "Cart",');
@@ -281,7 +283,7 @@ describe("audited — TypeScript emission", () => {
   it("instruments only the audited operation, not the plain one", async () => {
     const routes = (await generateSystemFiles(SYSTEM())).get("api/http/cart.routes.ts")!;
     // Exactly one audit insert site (cancel); touch is uninstrumented.
-    expect(routes.match(/tx\.insert\(schema\.auditRecords\)/g)).toHaveLength(1);
+    expect(routes.match(/tx\.insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);
   });
 
   it("emits no audit table or transaction when no operation is audited (toggle off)", async () => {
@@ -291,7 +293,9 @@ describe("audited — TypeScript emission", () => {
     );
     const files = await generateSystemFiles(src);
     expect(files.get("api/db/schema.ts")).not.toContain("auditRecords");
-    expect(files.get("api/http/cart.routes.ts")).not.toContain("tx.insert(schema.auditRecords)");
+    expect(files.get("api/http/cart.routes.ts")).not.toContain(
+      "tx.insert(schema.auditRecordsOf.C.Cart)",
+    );
   });
 });
 
@@ -353,7 +357,7 @@ describe("audited — workflow capture", () => {
     const drain = wf.indexOf("for (const __audit of __auditAfterSave) await __audit(tx);");
     expect(save, "exit save").toBeGreaterThan(-1);
     expect(drain, "audit drain after the exit save").toBeGreaterThan(save);
-    expect(wf).toContain("await tx.insert(schema.auditRecords).values({");
+    expect(wf).toContain("await tx.insert(schema.auditRecordsOf.C.Cart).values({");
     expect(wf).toContain('action: "cancel",');
     expect(wf).toContain('targetType: "Cart",');
     expect(wf).toContain("targetId: (__auditAfter0 as { id: string }).id,");
@@ -361,7 +365,7 @@ describe("audited — workflow capture", () => {
     expect(wf).toContain('import { auditActor } from "../audit/actor";');
     expect(wf).toContain("parentId: __auditCtx0?.parentId ?? null,");
     // Only the audited op is instrumented — the plain `touch` stays a bare call.
-    expect(wf.match(/insert\(schema\.auditRecords\)/g)).toHaveLength(1);
+    expect(wf.match(/insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);
     expect(wf).toContain("cart.touch(1);");
   });
 
@@ -420,7 +424,7 @@ describe("audited — reactor capture", () => {
     expect(wf).toContain("await runInChildContext(async () => {");
     expect(wf).toContain("const __auditBefore0 = shipments.toWire(ship);");
     expect(wf).toContain("const __auditAfter0 = shipments.toWire(ship);");
-    expect(wf).toContain("await db.insert(schema.auditRecords).values({");
+    expect(wf).toContain("await db.insert(schema.auditRecordsOf.C.Shipment).values({");
     expect(wf).toContain('action: "markTracked",');
     expect(wf).toContain('targetType: "Shipment",');
     expect(wf).toContain("parentId: __auditCtx0?.parentId ?? null,");

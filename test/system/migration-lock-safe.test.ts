@@ -44,14 +44,16 @@ ${v2 ? `migration "priority" { ${backfill} }` : ""}
 const lastSteps = async (sources: string[]): Promise<MigrationStep[]> =>
   (await recordChain(sources)).entries.at(-1)!.steps;
 
-/** Every migration file of `files`, in the order its backend's runner applies
- *  them: Flyway by numeric version, the others by file name. */
+/** Every migration file of `files` (each in its chain's folder), in the order
+ *  its backend's runner applies a chain: Flyway by numeric version, the others
+ *  by file name.  The EF chains' migrations DbContexts are not migrations. */
 function applyOrder(files: Map<string, string>): { path: string; content: string }[] {
   const flyway = (p: string) => /V([\d.]+)__/.exec(p)![1]!.split(".").map(Number);
-  const paths = [...files.keys()].filter((p) =>
-    /\/(db\/migrations|migrations|db\/migration|Migrations|priv\/repo\/migrations)\/[^/]+\.(sql|cs|exs)$/.test(
-      p,
-    ),
+  const paths = [...files.keys()].filter(
+    (p) =>
+      /\/(db\/migrations|migrations|db\/migration|Migrations|priv\/repo\/migrations)\/(contexts|deployables)\/[^/]+\/[^/]+\.(sql|cs|exs)$/.test(
+        p,
+      ) && !/(Context|Deployable)Migrations\.cs$/.test(p),
   );
   paths.sort((a, b) => {
     if (a.includes("/db/migration/") && b.includes("/db/migration/")) {
@@ -205,9 +207,9 @@ describe("CREATE INDEX CONCURRENTLY on a table that already exists", () => {
       },
       java: (u) => {
         expect(u.map((f) => f.path.split("/").at(-1))).toEqual([
-          "V20260101000000.1__Store_Initial.sql",
-          "V20260102000000.2__Store_Gen1.sql",
-          "V20260102000000.2.1__Store_Gen1Concurrent.sql",
+          "V20260101000000__Store_Initial.sql",
+          "V20260102000000__Store_Gen1.sql",
+          "V20260102000000.1__Store_Gen1Concurrent.sql",
         ]);
         // Flyway runs a script holding only CONCURRENTLY statements outside a
         // transaction, and refuses one that mixes them with others.
@@ -335,13 +337,16 @@ describe("the migration chain reserves a version for the non-transactional unit"
 });
 
 describe("the boot runners apply a no-transaction unit outside a transaction", () => {
-  it("node: db/migrate.ts keeps Drizzle's ledger and runs a marked file without one", async () => {
+  it("node: db/migrate.ts keeps a Drizzle ledger per chain and runs a marked file without one", async () => {
     const files = await generateSystemFiles(shop("node", true), {
       migrationChain: await recordChain([shop("node", false), shop("node", true)]),
     });
     expect(files.get("api/index.ts")).toContain(`import { migrate } from "./db/migrate";`);
     const runner = files.get("api/db/migrate.ts")!;
-    expect(runner).toContain(`"drizzle"."__drizzle_migrations"`);
+    expect(runner).toContain(`."__drizzle_migrations"`);
+    expect(runner).toContain(
+      "await migrateChain(db, join(config.migrationsFolder, chain.folder), chain.schema);",
+    );
     expect(runner).toContain(`const NO_TRANSACTION = "-- migrate:no-transaction";`);
     // A marked file runs on `db` directly; the others inside `db.transaction`.
     expect(runner).toMatch(

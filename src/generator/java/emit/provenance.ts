@@ -137,7 +137,12 @@ export function renderProvenancedCarrier(basePkg: string): string {
  *  Mirrors the Hono `provenance_records` Drizzle table / the .NET
  *  `ProvenanceRecord` EF entity column-for-column (governance stamps
  *  included). */
-export function renderProvenanceRecordEntity(basePkg: string): string {
+export function renderProvenanceRecordEntity(
+  basePkg: string,
+  /** The schema of the context whose fields the table records
+   *  (`historySchemas`); a deployable writes one such table. */
+  schema?: string,
+): string {
   return lines(
     `package ${basePkg}.infrastructure.persistence;`,
     ``,
@@ -159,7 +164,7 @@ export function renderProvenanceRecordEntity(basePkg: string): string {
     ` *  also stored co-located on the aggregate row's <field>_provenance jsonb`,
     ` *  column; this table is the full per-write history. */`,
     `@Entity`,
-    `@Table(name = "provenance_records")`,
+    `@Table(name = "provenance_records"${schema !== undefined ? `, schema = ${JSON.stringify(schema)}` : ""})`,
     `public class ProvenanceRecord {`,
     `    @Id`,
     `    @Column(name = "trace_id")`,

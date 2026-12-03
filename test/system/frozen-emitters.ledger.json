@@ -12,17 +12,40 @@
   },
   {
     "kind": "flow-through",
-    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable — the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
+    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable \u2014 the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
     "reviewUntil": "2027-01-01",
     "files": {
-      "src/generator/dotnet/emit/program.ts": "f29bab0829b7f244ac28f9de667e09436e18a32e677bbcc4c70e4b4a7a0e1375",
-      "src/generator/dotnet/index.ts": "4b46d873c104c9f60329e253d924c813d034b37c0636bb59a91924fad6db0153",
       "src/generator/elixir/index.ts": "72159fe5710e11f7d45ad864d5c716f642998d95abeb752a040134b00112077e",
-      "src/generator/elixir/migrations-emit.ts": "3b8b86b0c6b6bbd9ef98926ca81621ed4e11db63a7a7cb08f61ee67aea7e2578",
-      "src/generator/elixir/shell/config.ts": "e8b1317de4912c7607d4ca292f1d23f7f46a590da5a96274ffa85613b532f368",
-      "src/generator/elixir/vanilla/index.ts": "e12c346f67b5a1861ab00f7dd4be02ad8024860f7405868e4881f9471aefc774",
-      "src/generator/python/index.ts": "243378f530757d2dba187f778868d30c63b56232d0365a12492b6275a3bada02",
       "src/platform/java.ts": "999abb0f6fce9eb967e97c5a21e92f04ae97d382d45db82e96bba22ff9eb1afb"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "#5380 (declared freeze exception): per-chain migration history and audit/provenance in the context schema; proven by each backend's migration-evolution leg",
+    "reviewUntil": "2027-01-01",
+    "files": {
+      "src/generator/dotnet/emit/audit.ts": "eb71c9800544e68b1c2e0e09bcd89233a32e1fed40176b30804e99372659791f",
+      "src/generator/dotnet/emit/dapper-migrations.ts": "dd63c2c82910b91a0e8237a79d61e016246fa1d4daf5f12590bac5caf91ec2db",
+      "src/generator/dotnet/emit/migrations.ts": "195cc91e551af855f7d116ff2e4b57ba388ec61cc393d0913a86390809a4a0b9",
+      "src/generator/dotnet/emit/program.ts": "2cded9d9b61b9b020a3157f73c004d5c646bca658fc1a3956c50e50477074801",
+      "src/generator/dotnet/emit/provenance.ts": "3cd32e8fb33a6aa076bb2fb75c75bc0287057292de0b593bbfe46c7194dba7c3",
+      "src/generator/dotnet/index.ts": "c60603179070c0a16ea869a56e16893b0ece2cfb3d74fe1f9037aa438b71c053",
+      "src/generator/elixir/migrations-emit.ts": "800fe84c93242da95a3d9ed66c63d1ceddce5a30916d1990ee65e8fb8fa64865",
+      "src/generator/elixir/shell/config.ts": "189c6b9c430bd8954f00918ea7fff966f9ac411a028bf3dde0b2c104f55d75fc",
+      "src/generator/elixir/vanilla/audit-emit.ts": "569b271c057514daaf3bcc17983b8f2eb245ba0fd73578e3bbd317703ed37f18",
+      "src/generator/elixir/vanilla/index.ts": "cd2b165d85ea5b3dc0abe9d0f413a73c06b9cd7b5d15bfdcf46fd2f26e82edb6",
+      "src/generator/elixir/vanilla/provenance-emit.ts": "df73bf2c552ae96afa43870b152bab13369cb3045d027883d17041836d98db8d",
+      "src/generator/elixir/vanilla/scheduler-emit.ts": "a1ab25b6c21119f6244e1d6560200fd5047cef50786d64a54a08edfd749fe241",
+      "src/generator/elixir/vanilla/shell-emit.ts": "ba86b327ad982a915a7cb02d60ec6bd8a751e430498cd0fbb1c183c8757ed368",
+      "src/generator/java/emit/audit.ts": "74d7201c6d7363de535ee3b3b909fe6a991cd0f9640b4662c5eb85a541afba00",
+      "src/generator/java/emit/migrations.ts": "4f2919521665e3a0f026acdb28f6e84148026873eff9a79d468e168a3d761919",
+      "src/generator/java/emit/observability.ts": "58781fdbf972766912d464710703e9bffcc9cf4410cd1a204f36644899d47c4e",
+      "src/generator/java/emit/provenance.ts": "6acd246515b460933c46b000216a1087c31df9c1b18e11d2f979fa99b8ec1acd",
+      "src/generator/java/index.ts": "5281ea471cb44f07853468cc70d6604c29fa99ea1a3bb8783c586fe45216d1e7",
+      "src/generator/python/emit/audit.ts": "7fdf69a945e2a76b87d54af18473fc3a20b835fbdeb3b1bd19aabafc9351b795",
+      "src/generator/python/emit/migrations.ts": "1a9e647504c1224f8648d4189e53146aa64c05f508a8932388a768e5c1478093",
+      "src/generator/python/emit/provenance.ts": "2ed3a0009885ed8e16f2077c29ea08ea4c52d31422dcddd96ec727ab3ecb4af6",
+      "src/generator/python/index.ts": "eb102e59d6e8805181a6c7120c591636ff0d4ffa5d103c8570e46b026d0f0015"
     }
   }
 ]

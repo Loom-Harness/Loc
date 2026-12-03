@@ -68,7 +68,7 @@ describe("node workflow — provenance flush for a save inside a block", () => {
   it("a for-each iteration's save drains the row's lineage on the transaction, inside the loop", async () => {
     const route = routeOf(await workflowsTs(), "repriceAll");
     expect(route).toMatch(
-      /for \(const o of xs\) \{\s*o\.reprice\(price\);\s*await orders\.save\(o\);\s*const reqCtx = requestContext\(\);\s*for \(const t of o\.drainProv\(\)\) \{\s*await tx\.insert\(schema\.provenanceRecords\)/,
+      /for \(const o of xs\) \{\s*o\.reprice\(price\);\s*await orders\.save\(o\);\s*const reqCtx = requestContext\(\);\s*for \(const t of o\.drainProv\(\)\) \{\s*await tx\.insert\(schema\.provenanceRecordsOf\.Ordering\.Order\)/,
     );
     expect(route).toContain("await runInChildContext(async () => {");
   });
@@ -76,7 +76,7 @@ describe("node workflow — provenance flush for a save inside a block", () => {
   it("an if-let branch's save stages the row and its lineage for the end commit", async () => {
     const route = routeOf(await workflowsTs(), "repriceOne");
     expect(route).toMatch(
-      /if \(o !== null\) \{\s*o\.reprice\(price\);\s*__writes\.push\(async \(tx\) => \{\s*await new OrderRepository\(tx, __deferred\)\.save\(o\);\s*const reqCtx = requestContext\(\);\s*for \(const t of o\.drainProv\(\)\) \{\s*await tx\.insert\(schema\.provenanceRecords\)/,
+      /if \(o !== null\) \{\s*o\.reprice\(price\);\s*__writes\.push\(async \(tx\) => \{\s*await new OrderRepository\(tx, __deferred\)\.save\(o\);\s*const reqCtx = requestContext\(\);\s*for \(const t of o\.drainProv\(\)\) \{\s*await tx\.insert\(schema\.provenanceRecordsOf\.Ordering\.Order\)/,
     );
     expect(route).toContain("await runInChildContext(async () => {");
   });

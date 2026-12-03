@@ -69,10 +69,10 @@ nothing):
 
 1. Build `next = schemaFromModule(…)` — the table list the current source
    describes: a context chain's tables are every table its context owns (each
-   stamped with the context's schema), a deployable chain's are the runtime
-   tables its hosted contexts need (`_outbox`, `_inbox`, `_timer`,
-   `audit_records`, `provenance_records` — none of them carries a context
-   schema).
+   stamped with the context's schema, its `audit_records` and
+   `provenance_records` included), a deployable chain's are the runtime tables
+   its hosted contexts need (`_outbox`, `_inbox`, `_timer` — none of them
+   carries a context schema).
 2. Read `baseline` from the `SnapshotStore` — the chain's schema at its head
    (`headSnapshots`, keyed `<kind>:<name>`), or nothing when the chain has no
    entry.
@@ -1025,9 +1025,9 @@ holds one statement per command, and goes into the runner's ledger on its own:
 
 | Backend | Second unit | How the runner applies it |
 |---|---|---|
-| Hono / Drizzle | `db/migrations/<tag>_concurrent.sql`, first line `-- migrate:no-transaction`, its own journal entry | the generated `db/migrate.ts` (Drizzle's migrator with the same `drizzle.__drizzle_migrations` ledger and watermark) runs a marked file statement by statement outside a transaction, then writes its ledger row. Consecutive unmarked files still share one transaction. `npm run db:migrate` runs the same runner out of band (`db/migrate-cli.ts`); `drizzle-kit migrate`, which wraps everything in one transaction, is not wired |
-| Python / FastAPI | `migrations/<tag>_concurrent.sql`, same marker | `run_migrations()` applies a marked file on an `AUTOCOMMIT` connection, then records its tag in `_migrations`. Consecutive unmarked files share one transaction |
-| Java / Flyway | `V<v>.<n>.1__<Mod>_<Name>Concurrent.sql` + its script config file `….sql.conf` (`executeInTransaction=false`) | Flyway runs every statement of the script outside a transaction, as the config file says; its own inference recognises only `CONCURRENTLY` |
+| Hono / Drizzle | `db/migrations/<chain>/<tag>_concurrent.sql`, first line `-- migrate:no-transaction`, its own journal entry | the generated `db/migrate.ts` (Drizzle's migrator, one `__drizzle_migrations` ledger and watermark per chain) runs a marked file statement by statement outside a transaction, then writes its ledger row. Consecutive unmarked files still share one transaction. `npm run db:migrate` runs the same runner out of band (`db/migrate-cli.ts`); `drizzle-kit migrate`, which wraps everything in one transaction, is not wired |
+| Python / FastAPI | `migrations/<chain>/<tag>_concurrent.sql`, same marker | `run_migrations()` applies a marked file on an `AUTOCOMMIT` connection, then records its tag in its chain's `_migrations`. Consecutive unmarked files share one transaction |
+| Java / Flyway | `V<v>.1__<Mod>_<Name>Concurrent.sql` + its script config file `….sql.conf` (`executeInTransaction=false`) | Flyway runs every statement of the script outside a transaction, as the config file says; its own inference recognises only `CONCURRENTLY` |
 | .NET / EF Core | `Migrations/<slug>_Concurrent.cs` | one `migrationBuilder.Sql(…, suppressTransaction: true)` per statement |
 | .NET / Dapper | `Migrations/<slug>_Concurrent.cs`, `InTransaction => false` | `DbSchema.EnsureAsync` runs its statements without a transaction, then records its id |
 | Phoenix / Ecto | `<version + 1>_<module>_<name>_concurrent.exs` with `@disable_ddl_transaction true` and `@disable_migration_lock true` | `ecto.migrate`; `drop_if_exists index(…, concurrently: true)` + `create index(…, concurrently: true)`, and a backfill as one `execute/1` per statement |
@@ -1125,11 +1125,11 @@ The chains are the plan fact `migrationChains`
 - **A context chain**, `contexts/<Context>/`, for every context a backend
   deployable hosts: every table stamped with the context's schema —
   aggregates, parts, joins, value collections, workflow state, projections,
-  the `<ctx>_events` log.
+  the `<ctx>_events` log, and the context's own `audit_records` and
+  `provenance_records` (see [companion tables](#where-output-lands-and-boot-time-application)).
 - **A deployable chain**, `deployables/<deployable>/`, for each needsDb
   deployable: every table with no context schema — `_outbox`, `_inbox`,
-  `_timer`, `audit_records`, `provenance_records`. A deployable with none of
-  them records no entry.
+  `_timer`. A deployable with none of them records no entry.
 
 ```text
 app.ddd
@@ -1524,22 +1524,46 @@ seed SQL is bit-identical cross-backend).
 
 ## Where output lands, and boot-time application
 
-| Backend | Output path | Applied at boot via |
-|---|---|---|
-| Hono / Drizzle | `db/migrations/<tag>.sql` + `meta/_journal.json` | `migrate()` from the generated `db/migrate.ts` (Drizzle's migrator plus non-transactional files, § Locks on a populated table) |
-| .NET / EF Core | `Migrations/<slug>.cs` (`migrationBuilder.Sql(...)`) | `Database.Migrate()` → `__EFMigrationsHistory` |
-| .NET / Dapper | `Migrations/<slug>.cs` (a `SchemaMigration` with its `Statements`) | `DbSchema.EnsureAsync` → `public._migrations` (see below) |
-| Phoenix / Ecto | `priv/repo/migrations/<ts>_create_<table>.exs` | `ecto.migrate` |
-| Java / Spring | `src/main/resources/db/migration/V<v>.<n>__<Mod>_<Name>.sql` | Flyway |
-| Python / FastAPI | `migrations/<tag>.sql` | `run_migrations()` from the FastAPI lifespan; `_migrations` tracking table |
+Every backend lays the chains it applies out one folder per chain —
+`<chain>` below is `contexts/<Context>` or `deployables/<deployable>`
+(`chainFolder`, `src/generator/_persistence/chain-folders.ts`) — and keeps
+**one migration history per chain**: a context chain's in the context's
+schema, the deployable chain's in `public` (`chainHistories` /
+`chainHistorySchema`, `src/ir/plan/migration-chains.ts`). Each runner applies
+the deployable's chain first, then each context's in declaration order (a chain that moves tables in after its source, below). So a
+context's chain — its files and the record of what a database applied — can
+move to another deployable whole: nothing about it lives in another chain's
+history. A context chain that moves a table in from another context
+(`A.Note -> B.Note`) applies after that source chain, whatever their
+declaration order: each runner applies a chain whole before the next, and on a
+fresh database the move needs the table the source chain creates. Two context
+chains that each move a table in from the other have no such order, so a fresh
+database could not replay them; `generate system` refuses them with
+`loom.migration-move-cycle`.
+<!-- gate: `test/system/migration-chains-census.test.ts` `test/ir/plan/migration-history.test.ts` -->
+
+| Backend | Output path | Applied at boot via | History per chain |
+|---|---|---|---|
+| Hono / Drizzle | `db/migrations/<chain>/<tag>.sql` + `<chain>/meta/_journal.json`; `db/migrations/chains.json` lists the chains in order with their history schemas | `migrate()` from the generated `db/migrate.ts` (Drizzle's migrator plus non-transactional files, § Locks on a populated table), chain by chain | `"<schema>".__drizzle_migrations` |
+| .NET / EF Core | `Migrations/<chain>/<slug>.cs` (`migrationBuilder.Sql(...)`), plus the chain's migrations DbContext `<Name>ContextMigrations` / `<Name>DeployableMigrations` and its registration extension | `Database.Migrate()` on each chain's DbContext | `"<schema>".__EFMigrationsHistory` (`MigrationsHistoryTable`) |
+| .NET / Dapper | `Migrations/<chain>/<slug>.cs` (a `SchemaMigration` with its `Chain` and `Statements`) | `DbSchema.EnsureAsync` (see below) | `"<schema>"._migrations` |
+| Phoenix / Ecto | `priv/repo/migrations/<chain>/<ts>_create_<table>.exs` | `Release.migrate()` (the release's boot, and the project's `mix ecto.migrate` alias): `Ecto.Migrator.run(…, prefix: <schema>)` per chain | `"<schema>".schema_migrations` |
+| Java / Spring | `src/main/resources/db/migration/<chain>/V<v>__<Mod>_<Name>.sql` | one Flyway run per chain (`MigrationCatalogConfig`'s `FlywayMigrationStrategy`: the auto-configured settings, the chain's folder and schema) | `"<schema>".flyway_schema_history` |
+| Python / FastAPI | `migrations/<chain>/<tag>.sql`; `migrations/chains.json` | `run_migrations()` from the FastAPI lifespan, chain by chain | `"<schema>"._migrations` |
+
+The .NET migrations DbContexts map no entity: each owns its chain's migrations
+(they name it in their `[DbContext]` attribute) and its history table, and
+lives with its registration extension in its chain's folder. Program.cs
+registers each and migrates them in order.
 
 Files use a chain-qualified tag (`<version>_<chain>_<name>`, the chain being a
 context or a deployable name): the version is already unique, but every
 chain's first generation is named `"Initial"`, and the chain keeps a filename
-saying which chain it migrates. Ecto's migration module is `<Chain><Name>` for
-the same reason — its names are app-wide — with a `Deployable` suffix on a
-deployable chain's, so a context and a deployable of one name never produce
-one module. Down
+saying which chain it migrates. Ecto's migration module is `<Chain><Name>`
+(an initial's per-table file `<Chain>.Create<Table>`) for the same reason — its
+names are app-wide, and two chains can each create a table of one name in
+their own schemas — with a `Deployable` suffix on a deployable chain's, so a
+context and a deployable of one name never produce one module. Down
 migrations are no-ops everywhere (operators roll forward, not back).
 
 The fixed **companion tables** — the transactional outbox (`_outbox`), the
@@ -1547,11 +1571,21 @@ command-audit log (`audit_records`) and the provenance history
 (`provenance_records`) — are ordinary `MigrationsIR` tables, derived once by
 `outboxTableShape` / `auditTableShape` / `provenanceTableShape` in
 `src/system/migrations-builder.ts` and gated on a hosted context actually
-using the feature. They are machinery, not domain: cross-context (rows carry a
-`target_type`), so they take no context schema and live in the deployable's
-chain. Emitting them from one shape is
-deliberate — each was once hand-written per backend, and both consolidations
-turned up live defects the duplicated copies had been hiding.
+using the feature. The outbox (and `_inbox`, `_timer`) is delivery machinery
+of the deployable: it takes no context schema and lives in the deployable's
+chain. The history tables belong to a context: each context with an audited
+target keeps its own `audit_records`, and each context with a `provenanced`
+field its own `provenance_records`, in the context's schema and chain
+(`keepsHistory` / `historySchemas`, `src/ir/plan/history-tables.ts`), so a
+context's history moves with it. A row goes to the table of its target
+aggregate's context. On node the schema module declares one table per schema
+and a lookup by context and aggregate (`auditRecordsOf.Sales.Order`) every writer and reader goes
+through; the frozen backends map one history table per deployable, in its
+context's schema, and refuse a deployable whose audit or provenance history
+spans more than one context schema (`loom.target-frozen-unsupported`).
+Emitting the tables from one shape is deliberate — each was once hand-written
+per backend, and both consolidations turned up live defects the duplicated
+copies had been hiding.
 
 The **per-aggregate** half of provenance is ordinary schema too: each
 `provenanced` root field's co-located `<field>_provenance` column (nullable
@@ -1604,11 +1638,11 @@ applies, step for step
   where an unqualified `CREATE` puts them. A `schema:` is therefore honoured; a
   `tablePrefix:` is refused (`loom.dapper-unsupported#schema-ignored`).
 - **Runner.** `DbSchema.EnsureAsync` takes a session advisory lock (so
-  concurrent replicas or restarts serialise), reads the applied set from
-  `public._migrations` (the table python already keeps, already
-  reset-preserved), and applies every pending migration in id order — an
-  applied **set**, not a watermark — each in its own transaction with its
-  history row, except a `CREATE INDEX CONCURRENTLY` unit (`InTransaction =>
+  concurrent replicas or restarts serialise), reads each chain's applied set
+  from its `"<schema>"._migrations` (the table python keeps too, reset-preserved
+  by name), and applies every pending migration chain by chain, in id order
+  within a chain — an applied **set**, not a watermark — each in its own
+  transaction with its history row, except a `CREATE INDEX CONCURRENTLY` unit (`InTransaction =>
   false`), which runs without one and records its id after its last statement. Idempotent: a reboot applies nothing. The exactly-once
   `appliedDataMigrations` ledger needs nothing new: a raw `sql` step is emitted
   into exactly one generation's file, and that file runs once. The runner never
@@ -1624,9 +1658,10 @@ with more than one replica.
 ### The Drizzle journal's ordering key
 
 Drizzle is the only backend in the table above whose migrator is a **watermark**
-rather than an applied-set: `migrate()` reads the single highest
-`__drizzle_migrations.created_at` and applies a journal entry only when
-`lastApplied.created_at < entry.when`, strictly. EF, Flyway, Ecto and the
+rather than an applied-set: for each chain, `migrate()` reads the single
+highest `created_at` of the chain's `__drizzle_migrations` and applies an entry
+of the chain's journal only when `lastApplied.created_at < entry.when`,
+strictly. EF, Flyway, Ecto and the
 `_migrations` runner (Python, and .NET on `persistence: dapper`) all record
 *each* applied migration by identity, so for them an inserted migration is simply
 pending and nothing can renumber.
@@ -1640,7 +1675,7 @@ That makes `when` load-bearing in a way a filename is not. Three requirements:
 3. **strictly greater**, for a newly appended entry, than for every entry already
    applied — otherwise the watermark hides it forever.
 
-`when` is therefore the entry's **position in chain order**:
+`when` is therefore the entry's **position in its chain's order**:
 `when = epochMillis(BASE_VERSION) + ordinal * 2`. The chain only grows at its
 head, with a version above every existing one, so an entry's position never
 moves (2) and a new entry always lands last (1, 3). Entries take the even slots.

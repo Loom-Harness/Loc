@@ -47,7 +47,13 @@ export function contextsHaveAudit(contexts: EnrichedBoundedContextIR[]): boolean
  *  Mirrors the Hono `audit_records` Drizzle table / the .NET AuditRecord
  *  column-for-column: snake_case columns, jsonb on the actor / before / after
  *  blobs, indexes on (target_type, target_id) + (correlation_id). */
-export function renderAuditRecordEntity(basePkg: string, withHistory = false): string {
+export function renderAuditRecordEntity(
+  basePkg: string,
+  withHistory = false,
+  /** The schema of the context the table audits (`historySchemas`); a
+   *  deployable writes one such table. */
+  schema?: string,
+): string {
   return lines(
     `package ${basePkg}.infrastructure.persistence;`,
     ``,
@@ -63,7 +69,7 @@ export function renderAuditRecordEntity(basePkg: string, withHistory = false): s
     ` *  are the wire-DTO snapshots either side of the mutation; the record is`,
     ` *  append-only and never exposed on the operation response. */`,
     `@Entity`,
-    `@Table(name = "audit_records", indexes = {`,
+    `@Table(name = "audit_records"${schema !== undefined ? `, schema = ${JSON.stringify(schema)}` : ""}, indexes = {`,
     `    @Index(name = "audit_records_target_idx", columnList = "target_type, target_id"),`,
     `    @Index(name = "audit_records_correlation_idx", columnList = "correlation_id")`,
     `})`,

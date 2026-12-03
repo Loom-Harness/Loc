@@ -148,8 +148,13 @@ export function renderProvenanceRecord(ns: string): string {
 }
 
 /** EF configuration for the history table — snake_case columns, jsonb on the
- *  blob columns, a (target_type, field) index matching the Hono schema. */
-export function renderProvenanceRecordConfiguration(ns: string): string {
+ *  blob columns, a (target_type, field) index matching the Hono schema.  The
+ *  table lives in the schema of the context whose fields it records
+ *  (`src/ir/plan/history-tables.ts`); a deployable writes one such table. */
+export function renderProvenanceRecordConfiguration(
+  ns: string,
+  schema: string | undefined,
+): string {
   return (
     lines(
       "// Auto-generated.",
@@ -162,7 +167,7 @@ export function renderProvenanceRecordConfiguration(ns: string): string {
       "{",
       "    public void Configure(EntityTypeBuilder<ProvenanceRecord> builder)",
       "    {",
-      '        builder.ToTable("provenance_records");',
+      `        builder.ToTable("provenance_records"${schema !== undefined ? `, ${JSON.stringify(schema)}` : ""});`,
       "        builder.HasKey(x => x.TraceId);",
       '        builder.Property(x => x.TraceId).HasColumnName("trace_id");',
       '        builder.Property(x => x.SnapshotId).HasColumnName("snapshot_id");',

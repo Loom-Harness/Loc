@@ -51,7 +51,7 @@ const PRINCIPAL = `system PS {
   deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
 }`;
 
-const MIGRATION = "api1/priv/repo/migrations/20260101000000_create_orders.exs";
+const MIGRATION = "api1/priv/repo/migrations/contexts/Shop/20260101000000_create_orders.exs";
 
 // ---------------------------------------------------------------------------
 // Vanilla (plain Ecto) foundation — stamps applied via `Ecto.Changeset.put_change`

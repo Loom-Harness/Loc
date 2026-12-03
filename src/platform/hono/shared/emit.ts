@@ -2,6 +2,7 @@ import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
@@ -986,6 +987,10 @@ export function generateTypeScriptForContexts(
   // Uses the shared IR predicate so the operation ∪ create ∪ destroy gate
   // can't drift back to operations-only (the pre-#1503 bug).
   const emitAudit = contexts.some(contextHasAuditedTarget);
+  // The aggregates whose audit / provenance rows this deployable writes, each
+  // against its context's schema — the tables the schema module declares.
+  const auditTargets = historyTargets(contexts, system.sys, "audit");
+  const provenanceTargets = historyTargets(contexts, system.sys, "provenance");
 
   // Multi-context Hono deployables (e.g. acme's catalogWeb spanning
   // Catalog + CustomerMgmt) need the shared domain files to UNION
@@ -1177,8 +1182,8 @@ export function generateTypeScriptForContexts(
     out.set(
       "db/entities.ts",
       renderMikroEntities(merged.aggregates, merged, mikroShapeOf, {
-        audit: emitAudit,
-        provenance: emitProvenance,
+        audit: auditTargets,
+        provenance: provenanceTargets,
         // Transactional-outbox Row — the mikro twin of the drizzle
         // `_outbox` table, on the same condition the drizzle schema
         // emitter uses (any durable channel in the deployable).
@@ -1199,8 +1204,8 @@ export function generateTypeScriptForContexts(
     out.set(
       "db/schema.ts",
       renderSchema(merged, {
-        audit: emitAudit,
-        provenance: emitProvenance,
+        audit: auditTargets,
+        provenance: provenanceTargets,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
@@ -1722,7 +1727,12 @@ export function generateTypeScriptForContexts(
   // columns (`withLineageColumns` in migrations-builder.ts), so they ride the
   // chain's own generations like any other column.
   if (hasMigrations) {
-    emitTypescriptMigrations(system.migrations ?? [], out, usingMikro ? "mikroorm" : "drizzle");
+    emitTypescriptMigrations(
+      system.migrations ?? [],
+      out,
+      usingMikro ? "mikroorm" : "drizzle",
+      system.sys,
+    );
   }
   // First-boot seed data (database-seeding.md) — emits `db/seed.ts`
   // when the served contexts declare any `seed` block.  Through the domain
@@ -2302,8 +2312,8 @@ function renderHonoBootMigrate(): string {
   return lines(
     "",
     "// Apply pending schema migrations before serving traffic.  The runtime",
-    "// migrator (db/migrate.ts) reads db/migrations/meta/_journal.json + each",
-    "// referenced .sql file, tracking state in `__drizzle_migrations`;",
+    "// migrator (db/migrate.ts) applies each chain db/migrations/chains.json",
+    "// lists, tracking each in its own `<schema>.__drizzle_migrations`;",
     "// idempotent across boots.  Bracketed with the catalog migration",
     "// lifecycle events (observability.md) — the migrator runs the",
     "// whole batch in one opaque call, so there's no per-migration",
@@ -2793,9 +2803,8 @@ process.on("SIGINT", () => void shutdown("SIGINT"));
  *  emits the boot-time `migrate(...)` call in index.ts.  A node deployable that
  *  owns no module's migrations emits none, and an unconditional `COPY` of a missing
  *  path fails `docker build` outright (`"/app/db/migrations": not found`). */
-const MIGRATIONS_COPY = `# Drizzle's runtime migrator reads migration SQL + meta/_journal.json
-# from disk; without these the process crashes on boot with
-# "Can't find meta/_journal.json file".
+const MIGRATIONS_COPY = `# The runtime migrator reads chains.json, each chain's meta/_journal.json
+# and its migration SQL from disk; without these the process crashes on boot.
 COPY --from=build /app/db/migrations ./db/migrations
 `;
 

@@ -113,7 +113,7 @@ describe("dotnet — a value object on a containment part names its columns", ()
     // Migrations are derived in phase ⑨ (`buildMigrations`), so this half needs
     // the full system output, which carries the migration files.
     const files = await generateSystemFiles(SYSTEM);
-    const migration = [...files].find(([p]) => p.includes("Migrations/"))?.[1];
+    const migration = [...files].find(([p]) => /\/Migrations\/.*\/\d+_[^/]*\.cs$/.test(p))?.[1];
     expect(migration, "no migration emitted").toBeDefined();
     expect(migration as string).toContain("unit_price_amount");
     expect(migration as string).toContain("unit_price_currency");

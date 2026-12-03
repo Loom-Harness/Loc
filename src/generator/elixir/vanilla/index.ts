@@ -1,10 +1,13 @@
+import { historySchemas } from "../../../ir/plan/history-tables.js";
 import { channelPlan, deployableNeedsInbox } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { DEPLOYABLE_HISTORY_SCHEMA } from "../../../ir/plan/migration-chains.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { aggregateRouteTypes } from "../../../ir/util/wire-policy.js";
 import { frontendAxesOf } from "../../../util/frontend-axes.js";
 import { systemNamespace } from "../../../util/system-namespace.js";
 import { bootRequiredAuthEnv } from "../../_auth/boot-required.js";
+import { chainFolder } from "../../_persistence/chain-folders.js";
 import { ElixirHelperUses } from "./helper-uses.js";
 // ---------------------------------------------------------------------------
 // Elixir orchestrator — the elixir emit subtree.
@@ -660,7 +663,13 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // flush + the `Json` Ecto type + `Record` schema).  Its DDL — the co-located
   // `<field>_provenance` columns + the `provenance_records` table — is ordinary
   // MigrationsIR.  No-op unless a provenanced field exists.
-  emitVanillaProvenance(appName, appModule, contexts, out);
+  emitVanillaProvenance(
+    appName,
+    appModule,
+    contexts,
+    out,
+    historySchemas(contexts, sys, "provenance")[0],
+  );
 
   // Audit runtime — the `<App>.Audit` sink (Record schema + the `Json` Ecto
   // type + the transactional `record/2` insert); `audit_records` is
@@ -1040,7 +1049,14 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // endpoint listens.  When an audit capability supplies explicit `updated_at`,
   // the Ecto schema drops the bundled `timestamps()` macro (it would collide),
   // so the migration must too.
-  emitMigrations(appName, args.migrations ?? [], appModule, out);
+  const ectoChains = emitMigrations(appName, args.migrations ?? [], appModule, out, sys);
+  // The durable-timer infrastructure migration rides the deployable's own
+  // chain, which then runs even when no MigrationsIR generation of it has a
+  // step.
+  const deployableFolder = chainFolder({ kind: "deployable", name: deployable.name });
+  if (usesOban && !ectoChains.some((c) => c.folder === deployableFolder)) {
+    ectoChains.unshift({ folder: deployableFolder, schema: DEPLOYABLE_HISTORY_SCHEMA });
+  }
   out.set(
     "Dockerfile",
     renderDockerfile(
@@ -1064,7 +1080,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   out.set("certs/.gitkeep", "");
   out.set("rel/env.sh.eex", renderRelEnv(appName));
   out.set("rel/overlays/bin/server", renderRelServer(appName));
-  out.set(`lib/${appName}/release.ex`, renderRelease(appName, appModule));
+  out.set(`lib/${appName}/release.ex`, renderRelease(appName, appModule, ectoChains));
 
   // The strict-ingress responders are emitted iff a controller's plug calls
   // them — `renderStrictParamsPlug` records the call (an app with no
