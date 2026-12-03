@@ -18,7 +18,11 @@ import {
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
-import { handlersDeleteRows, referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
+import {
+  handlersDeleteRows,
+  referencedDeleteAnswer,
+  workflowsReachDelete,
+} from "../../../ir/plan/referenced-delete.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import { contextKeepsRuns } from "../../../ir/plan/workflow-run.js";
@@ -1119,9 +1123,10 @@ export function generateTypeScriptForContexts(
       emitVoInvariant,
       emitDomainFloorCodes,
       aggregatesHaveSavePreconditions(merged.aggregates),
-      // A command handler's delete raises the still-referenced refusal; a
-      // project whose handlers delete nothing stays byte-identical.
-      handlersDeleteRows([merged]),
+      // A command handler's delete, or a workflow's that a command reaches,
+      // raises the still-referenced refusal; a project where neither deletes
+      // stays byte-identical.
+      handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
     ),
   );
   // The server never translates a response: every refusal carries the
