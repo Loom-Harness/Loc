@@ -107,6 +107,7 @@ import { aggregateRequestTraces } from "./backend/route-match";
 import { jwtPayload, oidcSetup } from "./backend/oidc-personas";
 import { CookieJar, followNavigation } from "./preview/auth-navigation";
 import { API_BASE_PATH } from "../../src/util/api-base.js";
+import { DEV_SCRAPE_TOKEN } from "../../src/util/runtime-wire-names.js";
 import type { TokenSet } from "./runtime/infra/oidc";
 import { buildTree } from "./preview/file-tree";
 import { useWorkspace } from "./workspace/use-workspace";
@@ -1688,7 +1689,14 @@ export default function App(): JSX.Element {
   async function loadOpenApiSpec(engine: RuntimeEngine, target?: string): Promise<void> {
     try {
       const res = await engine.dispatch(
-        { url: "http://localhost/openapi.json", method: "GET", headers: {}, body: null },
+        {
+          url: "http://localhost/openapi.json",
+          method: "GET",
+          // The spec answers only the scrape token; the worker boots with the
+          // compose service's environment, which sets this development value.
+          headers: { authorization: `Bearer ${DEV_SCRAPE_TOKEN}` },
+          body: null,
+        },
         target,
       );
       if (res.ok && res.response.status < 400 && res.response.body) {
