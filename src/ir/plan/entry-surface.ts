@@ -59,6 +59,7 @@ import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import { mountedSurfaceView } from "./derived-surface.js";
 import {
+  bodyGates,
   bodyLadder,
   canOpLadder,
   createLadder,
@@ -534,10 +535,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         `${API_BASE_PATH}${route.path}`,
         {
           tenancy: callerTenant,
-          gates: workflowGates(handler.statements),
+          gates: bodyGates(handler.statements, ctx, "request"),
           owner: { context: ctx.name, api: api.name, handler: handler.name },
           rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
-          checks: bodyLadder(workflowGates(handler.statements)),
+          checks: bodyLadder(bodyGates(handler.statements, ctx, "request")),
           maskPoints: responsePoints(handler.returnType, ctx, contexts),
         },
       );
