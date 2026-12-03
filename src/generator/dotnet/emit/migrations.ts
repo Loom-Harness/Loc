@@ -56,6 +56,18 @@ function chainContextClass(h: Pick<ChainHistory, "kind" | "name">): string {
   return `${stem}${h.kind === "context" ? "Context" : "Deployable"}Migrations`;
 }
 
+/** The chains' migrations DbContexts in apply order — what Program.cs
+ *  migrates at boot and an integration test migrates before it runs. */
+export function efMigrationChainsOf(
+  migrations: readonly MigrationsIR[],
+  sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+): EfMigrationChain[] {
+  return chainHistories(sys, migrations).map((h) => {
+    const contextClass = chainContextClass(h);
+    return { contextClass, register: `Add${contextClass}` };
+  });
+}
+
 export function emitDotnetMigrations(
   migrations: MigrationsIR[],
   ns: string,

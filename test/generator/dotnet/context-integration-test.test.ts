@@ -39,7 +39,11 @@ describe("dotnet: context integration test emission (Phase 3b)", () => {
     expect(f, "OrderingIntegrationTests.cs").toBeDefined();
     // Provisioning-agnostic boot: TEST_DATABASE_URL → Npgsql, EF migrate, wire repos.
     expect(f).toContain('Environment.GetEnvironmentVariable("TEST_DATABASE_URL")');
-    expect(f).toContain("await db.Database.MigrateAsync();");
+    // Each migration chain migrates through its own DbContext; AppDbContext owns none.
+    expect(f).toMatch(
+      /GetRequiredService<global::[\w.]+\.Migrations\.\w+Migrations>\(__sp\)\.Database\.MigrateAsync\(\);/,
+    );
+    expect(f).not.toContain("await db.Database.MigrateAsync();");
     expect(f).toContain("new NoopDomainEventDispatcher()");
     expect(f).toContain(
       "var orderRepo = new OrderRepository(db, events, NullLogger<OrderRepository>.Instance);",

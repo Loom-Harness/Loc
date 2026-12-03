@@ -46,6 +46,7 @@ import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { CS, CS_NAME } from "../cs-symbols.js";
 import { csFindMethodName } from "../find-method-name.js";
 import { renderCsExpr } from "../render-expr.js";
+import type { EfMigrationChain } from "./migrations.js";
 import {
   CS_PRINCIPAL,
   CS_TEST_LITERAL,
@@ -213,6 +214,7 @@ function renderTest(
   usedAggs: readonly AggregateIR[],
   dapper: boolean,
   opts: IntegrationAuthOpts,
+  ns: string,
 ): string[] {
   const methodName = upperFirst(t.name.replace(/[^A-Za-z0-9]+/g, "_")) || "Test";
   // Rollback per test is the one isolation the plan answers; a new answer
@@ -247,7 +249,28 @@ function renderTest(
     out.push(
       `        await using var db = new AppDbContext(opts${opts.dbContextTakesUser ? ", new HttpContextCurrentUserAccessor()" : ""});`,
     );
-    out.push("        await db.Database.MigrateAsync();");
+    // `AppDbContext` owns no migrations: each chain migrates through its own
+    // DbContext, in the order Program.cs applies them.
+    const chains = opts.efChains ?? [];
+    if (chains.length > 0) {
+      const di = "global::Microsoft.Extensions.DependencyInjection";
+      out.push(`        var __chains = new ${di}.ServiceCollection();`);
+      for (const c of chains) {
+        out.push(
+          `        global::${ns}.Migrations.${c.contextClass}Registration.${c.register}(__chains, ConnString());`,
+        );
+      }
+      out.push(
+        `        await using (var __sp = ${di}.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(__chains))`,
+      );
+      out.push("        {");
+      for (const c of chains) {
+        out.push(
+          `            await ${di}.ServiceProviderServiceExtensions.GetRequiredService<global::${ns}.Migrations.${c.contextClass}>(__sp).Database.MigrateAsync();`,
+        );
+      }
+      out.push("        }");
+    }
     // Rollback per test (`integrationIsolation`): the context's own saves join
     // this transaction, which is disposed uncommitted.
     out.push("        await using var __isolation = await db.Database.BeginTransactionAsync();");
@@ -279,6 +302,9 @@ export interface IntegrationAuthOpts {
   /** The system's `user { … }` block when the project emits the auth layer:
    *  every test then runs inside a request frame bound to a principal. */
   user?: TestPrincipalShape;
+  /** The migration chains, in apply order: each migrates through its own
+   *  DbContext and history table, as Program.cs does at boot. */
+  efChains?: readonly EfMigrationChain[];
 }
 
 export function renderContextIntegrationTest(
@@ -300,7 +326,7 @@ export function renderContextIntegrationTest(
       ctx.repositories.some((r) => r.aggregateName === a.name) &&
       new RegExp(`\\b${a.name}\\b`).test(bodyOnly),
   );
-  const methodBlocks = ctx.tests.map((t) => renderTest(t, ctx, usedAggs, dapper, opts));
+  const methodBlocks = ctx.tests.map((t) => renderTest(t, ctx, usedAggs, dapper, opts, ns));
   // Value objects and enums the bodies construct or name (`new Berth(...)`,
   // `Size.Large`) live in their own namespaces; derive each `using` from the
   // names the rendered bodies spell, so a body that touches neither keeps a

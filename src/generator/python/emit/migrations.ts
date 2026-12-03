@@ -175,14 +175,15 @@ async def _apply(conn: AsyncConnection, ledger: str, tag: str, sql: str) -> None
     )
 
 
-def _chains() -> list[dict]:
+def _chains() -> list[dict[str, str]]:
     manifest = MIGRATIONS_DIR / "${CHAIN_MANIFEST}"
     if not manifest.is_file():
         return []
-    return json.loads(manifest.read_text())["chains"]
+    chains: list[dict[str, str]] = json.loads(manifest.read_text())["chains"]
+    return chains
 
 
-async def _pending(target: AsyncEngine, chain: dict) -> list[tuple[str, str]]:
+async def _pending(target: AsyncEngine, chain: dict[str, str]) -> list[tuple[str, str]]:
     files = sorted((MIGRATIONS_DIR / chain["folder"]).glob("*.sql"))
     ledger = _ledger(chain["schema"])
     quoted = chain["schema"].replace('"', '""')
