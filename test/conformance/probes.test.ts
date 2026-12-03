@@ -265,3 +265,34 @@ describe("deny-by-default", async () => {
     }
   });
 });
+
+describe("an entry no caller passes", async () => {
+  const src = `system S {
+  user { id: guid  role: string }
+  auth {
+    enforcement: denyByDefault
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
+  }
+  subdomain Core {
+    context Ops {
+      aggregate Thing {
+        name: string
+        create(name: string) { requires currentUser.role == "agent" }
+      }
+      repository Things for Thing { }
+    }
+  }
+  api OpsApi from Core
+  storage primary { type: postgres }
+  resource opsState { for: Ops, kind: state, use: primary }
+  deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
+}`;
+  const set = probesOf(await loadSource(src));
+
+  it("is probed for its authentication and its deny alone", () => {
+    const entry = "GET /api/things/{id}";
+    expect(set.notProbed.filter((n) => n.entry === entry)).toEqual([]);
+    const kinds = set.probes.filter((p) => p.entry === entry).map((p) => p.rule.kind);
+    expect([...new Set(kinds)].sort()).toEqual(["authn", "deny-by-default"]);
+  });
+});

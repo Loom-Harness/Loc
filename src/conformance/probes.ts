@@ -382,7 +382,11 @@ class Generator {
 
   run(): void {
     for (const entry of this.entries) {
+      // An entry refusing every caller (a deny-by-default gate) has no granted
+      // path to observe: its deny probe and authn are all it can be probed for.
+      const denied = this.refusingGates(entry).some((g) => isLiteralFalse(g.expr));
       for (const family of familiesOf(entry.kind)) {
+        if (denied && family !== "authn" && family !== "requires") continue;
         try {
           this.family(entry, family);
         } catch (err) {
@@ -1052,7 +1056,11 @@ class Generator {
 
   private requires(entry: Entry): void {
     if (entry.trigger.via !== "http") return;
-    const gates = this.refusingGates(entry);
+    // A deny gate refuses whatever the other gates decide, so it is the only
+    // gate whose refusal can be observed.
+    const all = this.refusingGates(entry);
+    const denies = all.filter((g) => isLiteralFalse(g.expr));
+    const gates = denies.length > 0 ? denies : all;
     if (gates.length === 0) return;
     const owner = this.aggregateOf(entry);
     const { method, path } = entry.trigger;
@@ -1062,8 +1070,11 @@ class Generator {
         ? `deny-by-default: ${owner?.agg.name ?? entryLabel(entry)} has no ${entry.kind === "destroy" ? "write" : "read"} gate under \`enforcement: denyByDefault\``
         : `requires: ${ownerLabel(entry)} requires ${gate.source ?? printGateExpr(gate.expr)}`;
       const rule: ProbeRule = { kind: deny ? "deny-by-default" : "requires", statement };
-      // The refused principal passes every other gate on the way.
-      const others = this.grantAll(entry).filter((w) => w.expr !== gate.expr);
+      // The refused principal passes every other gate on the way; a gate the
+      // ladder repeats (a handler's own `requires` and the same one on the
+      // operation it calls) is the same gate, so it is compared as written.
+      const refusedAs = printGateExpr(gate.expr);
+      const others = this.grantAll(entry).filter((w) => printGateExpr(w.expr) !== refusedAs);
       const setupGates = owner ? this.grantAll(this.createEntry(owner.agg.name)) : [];
       const refused = this.principal([...others, { expr: gate.expr, want: false }], "A");
       const granted = deny
