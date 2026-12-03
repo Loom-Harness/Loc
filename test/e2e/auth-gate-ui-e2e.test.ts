@@ -99,13 +99,24 @@ async function waitForServer(url: string, timeoutMs: number): Promise<void> {
   throw new Error(`server at ${url} did not become ready within ${timeoutMs}ms`);
 }
 
+/** The design pack each framework renders with; the fixture's `design:` is
+ *  swapped with its `framework:`. */
+const DESIGN_FOR: Readonly<Record<string, string>> = {
+  react: "shadcn",
+  vue: "shadcnVue",
+  angular: "angularMaterial",
+  svelte: "shadcnSvelte",
+};
+
 /** Generate the fixture with its ui rendering `fw` (`framework: <fw>` on the
- *  ui, the deployable stays `platform: web`) into a fresh workdir, returning
- *  the emitted `web/` project dir. */
+ *  ui and the matching `design:` on the deployable, which stays
+ *  `platform: web`) into a fresh workdir, returning the emitted `web/`
+ *  project dir. */
 function generateAs(fw: string, work: string): string {
   const src = fs
     .readFileSync(fixture, "utf-8")
-    .replace(/ui WebApp \{(\n\s*framework: \w+)?/, `ui WebApp {\n    framework: ${fw}`);
+    .replace(/ui WebApp \{(\n\s*framework: \w+)?/, `ui WebApp {\n    framework: ${fw}`)
+    .replace(/design: \w+/, `design: ${DESIGN_FOR[fw]}`);
   fs.writeFileSync(path.join(work, "main.ddd"), src);
   run(
     `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,
