@@ -149,6 +149,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "ReadonlySet",
     "Redis",
     "ReferenceError",
+    "ReferencedInUseError",
     "Reflect",
     "RegExp",
     "Registry",

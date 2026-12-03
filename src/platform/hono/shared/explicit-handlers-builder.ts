@@ -13,6 +13,7 @@ import {
   resourceCalls,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
 import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
   handlerConcurrency,
@@ -37,6 +38,7 @@ import {
   renderHatchWrapper,
 } from "./hatch-wrapper.js";
 import { projectionWireName } from "./projection-builder.js";
+import { answersReferencedDelete } from "./referenced-delete.js";
 
 /** A route handler body's binding of the request principal. */
 const CURRENT_USER_BIND = `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`;
@@ -877,14 +879,16 @@ function emitRouteHandler(
   const chunks = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
-      honoWorkflowStmtTarget(
-        ctx,
-        bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
-        paramExprs,
-        byIdLoadScope(scope.kind),
-        "this",
-        undefined,
-        writeScope,
+      answersReferencedDelete(
+        honoWorkflowStmtTarget(
+          ctx,
+          bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
+          paramExprs,
+          byIdLoadScope(scope.kind),
+          "this",
+          undefined,
+          writeScope,
+        ),
       ),
     ),
     "    ",
@@ -1171,12 +1175,14 @@ function entryHandlerBody(
   const body = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
-      honoWorkflowStmtTarget(
-        ctx,
-        bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
-        paramExprs,
-        byIdLoadScope(scope.kind),
-        "this",
+      answersReferencedDelete(
+        honoWorkflowStmtTarget(
+          ctx,
+          bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
+          paramExprs,
+          byIdLoadScope(scope.kind),
+          "this",
+        ),
       ),
     ),
     "        ",
@@ -1466,6 +1472,7 @@ export function buildExplicitRoutesFile(
         ladderAggregates,
         contexts.flatMap((c) => [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])]),
       ),
+      referencedDelete: handlersDeleteRows(contexts),
     }),
   );
   body.push("");
@@ -1770,6 +1777,7 @@ function handlerBodyImports(
     "NotImplementedError",
     "ConcurrencyError",
     "SavePreconditionError",
+    "ReferencedInUseError",
   ].filter((name) => new RegExp(`\\b${name}\\b`).test(symbolStr));
   const out: BodyImports = {
     errors: [],

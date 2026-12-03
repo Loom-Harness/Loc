@@ -68,6 +68,19 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
     reason:
       "#3838 — the elixir workflow dispatcher's conflict 409 names no aggregate/id (its {:error, :conflict} term carries neither); the other four serve `<Aggregate> <id> was modified by another request`",
   },
+  // java's workflow route answers a send's still-referenced delete with the
+  // generic subject ("This resource …"): the integrity advice that catches it
+  // knows no aggregate.  Status, `title`, `type` and `code` agree; node names
+  // the deleted aggregate.  Frozen target.
+  {
+    backends: ["java"],
+    cases: ["referenced-delete-scaffolded"],
+    request: "POST /api/workflows/clearing",
+    path: "$.detail",
+    kinds: ["value"],
+    reason:
+      "#6891 — java's workflow route names no aggregate in a still-referenced delete's detail (`This resource is still referenced …`); node serves `<Aggregate> is still referenced …`",
+  },
   // 2026-10-25 — #3595 booted `projection-valueobject-row` on elixir for the
   // first time: the read model round-trips, but a nested value object's keys
   // reach the wire in their column spelling (`at_time`), not camelCase (RS-1).
