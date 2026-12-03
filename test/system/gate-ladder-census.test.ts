@@ -44,6 +44,15 @@ import { expectReach } from "../_helpers/census-reach.js";
 //                   the gate list itself decides the door again, and drops a
 //                   lifecycle gate a handler owes.
 //                   → take the call's gates from `callGates(stmt, ctx, door)`.
+//   call-hoist      a body statement target that reads `callGates` itself.  At
+//                   the request door a call's row-independent gates run before
+//                   the by-id load of its row and its row-reading gates right
+//                   after it, ahead of the `If-Match` check — the derived
+//                   route's ladder.  A target that renders `callGates` at the
+//                   call runs every gate after the load and the version check,
+//                   so a refused caller learns the row is missing or stale.
+//                   → render the body's call gates from `bodyGatePlan`
+//                     (`beforeLoad` / `afterLoad` / `atCall`).
 //
 // SCOPE.  Every `.ts` under `src/` except the plan (`src/ir/plan/`), the
 // definition site (`src/ir/util/op-gates.ts`) and the permission-query
@@ -64,6 +73,8 @@ const CLASSIFIERS = new Set([
   "polymorphicReadGates",
 ]);
 const GATE_LISTS = new Set(["operationGates", "lifecycleGates"]);
+/** The call-gate decision taken around the body gate plan. */
+const CALL_GATE_DECISIONS = new Set(["callGates"]);
 /** The workflow statement-target leaves that render an aggregate-changing call. */
 const CALL_LEAVES = new Set(["opCall", "factoryLet", "repoDelete"]);
 
@@ -104,7 +115,7 @@ function tsFiles(dir: string): string[] {
 }
 
 interface Violation {
-  rule: "classifier" | "hand-partition" | "call-gate";
+  rule: "classifier" | "hand-partition" | "call-gate" | "call-hoist";
   file: string;
   where: string;
   text: string;
@@ -155,6 +166,9 @@ function scanSource(file: string, text: string): Violation[] {
     }
     if (callTarget && ts.isIdentifier(n) && GATE_LISTS.has(n.text)) {
       out.push({ rule: "call-gate", file: rel, where: at(n), text: n.text });
+    }
+    if (callTarget && ts.isIdentifier(n) && CALL_GATE_DECISIONS.has(n.text)) {
+      out.push({ rule: "call-hoist", file: rel, where: at(n), text: n.text });
     }
     if (
       ts.isCallExpression(n) &&
@@ -226,6 +240,19 @@ describe("gate-ladder census: no backend decides a gate's rung itself", () => {
       "const t = { factoryLet: (st) => lifecycleGates(canonicalCreate(agg(st))).map(render) };",
     );
     expect(lifecycle.map((h) => h.rule)).toEqual(["call-gate"]);
+  });
+
+  it("the call-hoist detector fires on a statement target that renders callGates at the call", () => {
+    const hits = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { repoDelete: (st) => callGates(st, ctx, door).map(render) };",
+    );
+    expect(hits.map((h) => h.rule)).toEqual(["call-hoist"]);
+    const viaPlan = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { repoDelete: (st) => plan.atCall(st).map(render) };",
+    );
+    expect(viaPlan).toEqual([]);
   });
 
   it("the call-gate detector is silent on a file that renders no call leaf", () => {

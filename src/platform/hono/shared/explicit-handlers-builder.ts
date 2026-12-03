@@ -1,6 +1,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
@@ -383,7 +384,13 @@ function emitPagedRunHandler(
   out.push(
     ...renderWorkflowStmtChunks(
       gates,
-      honoWorkflowStmtTarget(ctx, "request", paramExprs, byIdLoadScope("query-handler"), "this"),
+      honoWorkflowStmtTarget(
+        ctx,
+        bodyGatePlan(gates, ctx, "request"),
+        paramExprs,
+        byIdLoadScope("query-handler"),
+        "this",
+      ),
       "    ",
     ).flat(),
   );
@@ -853,7 +860,7 @@ function emitRouteHandler(
     announcer.wrap(
       honoWorkflowStmtTarget(
         ctx,
-        "request",
+        bodyGatePlan(h.statements, ctx, "request"),
         paramExprs,
         byIdLoadScope(scope.kind),
         "this",
@@ -1140,7 +1147,13 @@ function entryHandlerBody(
   const body = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
-      honoWorkflowStmtTarget(ctx, "request", paramExprs, byIdLoadScope(scope.kind), "this"),
+      honoWorkflowStmtTarget(
+        ctx,
+        bodyGatePlan(h.statements, ctx, "request"),
+        paramExprs,
+        byIdLoadScope(scope.kind),
+        "this",
+      ),
     ),
     "        ",
   ).flatMap((chunk, i) =>
