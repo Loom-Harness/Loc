@@ -120,6 +120,10 @@ import {
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
+import {
+  referencedDeleteAnswer,
+  workflowsReachDelete,
+} from "../../../ir/plan/referenced-delete.js";
 import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
 import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
@@ -180,6 +184,7 @@ import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
 import { repoOpVerb, repoVerbMethod } from "../../../util/repository-contract.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
+import { referencedDeleteArmLines } from "./referenced-delete.js";
 import {
   emitWireSchema,
   txWrapperCall,
@@ -647,6 +652,10 @@ export function buildWorkflowsFile(
   ]);
   if (wfHasUniqueKeys) wfStatuses.add(wfUniquenessStatus);
   if (wfNeedsConcurrency) wfStatuses.add(wfConcurrencyStatus);
+  // A command create that sends to a deleting handler answers its
+  // still-referenced refusal, as the handler's own route does.
+  const wfReferenced = workflowsReachDelete([ctx]) ? referencedDeleteAnswer(ctx) : undefined;
+  if (wfReferenced) wfStatuses.add(wfReferenced.status);
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
@@ -689,6 +698,7 @@ export function buildWorkflowsFile(
       `    if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505")) return problem(${wfUniquenessStatus}, ${JSON.stringify(wireTitle("unique-conflict"))}, ${JSON.stringify(wireFixedDetail("unique-conflict"))}, ${JSON.stringify(wireCode("unique-conflict"))});`,
     );
   }
+  if (wfReferenced) body.push(...referencedDeleteArmLines(wfReferenced));
   if (wfNeedsConcurrency) {
     body.push(
       `    if (err instanceof ${T.ConcurrencyError}) return problem(${wfConcurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
@@ -793,6 +803,7 @@ export function buildWorkflowsFile(
     "ExternHandlerError",
     "ConcurrencyError",
     "SavePreconditionError",
+    "ReferencedInUseError",
   ].filter(hasSymbolRef);
   const usesEvents = /\bEvents\.\w/.test(bodyStr);
   const usesSchema = /\bschema\.\w/.test(bodyStr) || hasSymbolRef("NodePgDatabase");

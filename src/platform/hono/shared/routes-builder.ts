@@ -19,7 +19,6 @@ import {
   unionMoneyArms,
   wireSurfaceTypes,
 } from "../../../generator/_payload/union-wire.js";
-import { PG_REFERENCED_IN_USE_SQLSTATES } from "../../../generator/_persistence/pg-sqlstate.js";
 import {
   camelId,
   DOMAIN_NAMES,
@@ -96,6 +95,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
+import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
 import {
   serverDefaultedFields,
   serverDefaultsReadPrincipal,
@@ -186,9 +186,7 @@ import {
   fieldFixedMessage,
   noneVariantResponse,
   reasonPhrase,
-  wireCode,
   wireStatus,
-  wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { walkExpr } from "../../../ir/validate/checks/shared.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
@@ -196,6 +194,7 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
+import { referencedDeleteTest } from "./referenced-delete.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -1340,11 +1339,11 @@ export function buildRoutesFile(
   // unchanged.  crudish's destroy is empty-bodied — load (404 guard),
   // then hard-delete (children/join rows cascade via FK).
   if (derivedDestroy) {
-    // FK-restrict conflict status resolved through the `httpStatus` mapper
-    // (M-T3.4a) — `ReferencedInUse`, 409 by default; the RUNTIME arm below
-    // still resolves it locally, the DECLARED set is the derived one (which
-    // resolved the same map), so they can't drift.
-    const referencedInUseStatus = wireStatus("referenced-in-use", ctx.structuralErrorStatuses);
+    // The still-referenced refusal (`ReferencedInUse`, 409 unless `httpStatus`
+    // remaps it) is the request door's, read from the plan that a command
+    // handler's delete answers from too.
+    const referenced = referencedDeleteAnswer(ctx);
+    const referencedInUseStatus = referenced.status;
     lines.push(`  app.openapi(`);
     lines.push(`    createRoute({`);
     lines.push(`      method: "${derivedDestroy.method}",`);
@@ -1453,11 +1452,8 @@ export function buildRoutesFile(
       lines.push(`        await repo.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`);
     }
     lines.push(`      } catch (err) {`);
-    // The row is still referenced.  Map to a 409 problem locally so the shared
-    // onError (and every other route's behaviour) stays untouched.  drizzle-orm
-    // (>= the DrizzleQueryError era, e.g. the v5 zod-4 stack) wraps the driver
-    // error, so the pg SQLSTATE rides `err.cause.code`, not `err.code`; read
-    // both so the map works on the wrapped and the raw (older-drizzle) shapes.
+    // The row is still referenced.  Map to the refusal locally so the shared
+    // onError (and every other route's behaviour) stays untouched.
     //
     // The SQLSTATE is `restrict_violation` (23001), NOT `foreign_key_violation`
     // (23503): the FK this trips is emitted `ON DELETE RESTRICT`, and a RESTRICT
@@ -1466,12 +1462,9 @@ export function buildRoutesFile(
     // against a real Postgres, which the node behavioral leg cannot see because
     // its PGlite DDL synthesises no foreign keys at all.  23503 stays in the set
     // for a NO ACTION FK; on the delete path nothing else can raise it.
-    const referencedSqlstates = `[${PG_REFERENCED_IN_USE_SQLSTATES.map((c) => JSON.stringify(c)).join(", ")}]`;
+    lines.push(`        if (${referencedDeleteTest("err")}) {`);
     lines.push(
-      `        if (err && typeof err === "object" && ${referencedSqlstates}.includes(((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) as string)) {`,
-    );
-    lines.push(
-      `          return c.body(JSON.stringify({ type: "about:blank", title: ${JSON.stringify(wireTitle("referenced-in-use", ctx.structuralErrorStatuses))}, status: ${referencedInUseStatus}, detail: "${agg.name} is still referenced and cannot be deleted.", instance: c.req.path, code: ${JSON.stringify(wireCode("referenced-in-use"))}, ...problemParams(${JSON.stringify(wireCode("referenced-in-use"))}, c.req.path) }), ${referencedInUseStatus}, { "content-type": "application/problem+json" });`,
+      `          return c.body(JSON.stringify({ type: "about:blank", title: ${JSON.stringify(referenced.title)}, status: ${referencedInUseStatus}, detail: ${JSON.stringify(referenced.detail(agg.name))}, instance: c.req.path, code: ${JSON.stringify(referenced.code)}, ...problemParams(${JSON.stringify(referenced.code)}, c.req.path) }), ${referencedInUseStatus}, { "content-type": "application/problem+json" });`,
     );
     lines.push(`        }`);
     lines.push(`        throw err;`);

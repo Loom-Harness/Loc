@@ -26,6 +26,7 @@
 import { resolveErrorStatus } from "../../util/error-defaults.js";
 import { lowerFirst, snake } from "../../util/naming.js";
 import { routedGates } from "../plan/gate-ladder.js";
+import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
 import { resolveRoute, routeHandler } from "../plan/route-handler.js";
 import { pagedReturn } from "../stdlib/generics.js";
@@ -326,8 +327,11 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *     the body loads a row that may be absent;
  *   - 403 where the body refuses a caller (`routedGates`: its own
  *     `requires`, its call-site gates, a query's by-id read deny);
- *   - 409 where the route reads `If-Match` (`routeConcurrency`), where an
- *     operation's `when` refuses, and where a delete meets a reference;
+ *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
+ *     operation's `when` refuses;
+ *   - the context's `ReferencedInUse` status where the body reaches a delete
+ *     of a row another row can still name, itself or through a `send`
+ *     (`referenced-delete.ts`);
  *   - 422 where any request part is parsed — a typed path / query param, a
  *     body field, or a paged run's `page` / `pageSize` — since a value that
  *     fails its type answers the shared wire-validation 422, and for every
@@ -352,7 +356,9 @@ export function routedErrorStatuses(
     ...(answers.notFound ? [wireStatus("not-found", overrides)] : []),
     ...(gated ? [wireStatus("forbidden", overrides)] : []),
     ...(answers.stateGate ? [wireStatus("state-gate", overrides)] : []),
-    ...(answers.referencedInUse ? [wireStatus("referenced-in-use", overrides)] : []),
+    ...(answers.referencedInUse || (!h.extern && bodyReachesDelete(h.statements, [ctx]))
+      ? [referencedDeleteAnswer(ctx).status]
+      : []),
     ...answers.saveErrors,
     ...(validates ? [wireStatus("field-invalid")] : []),
     ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),
