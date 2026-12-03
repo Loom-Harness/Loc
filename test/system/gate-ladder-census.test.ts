@@ -53,6 +53,17 @@ import { expectReach } from "../_helpers/census-reach.js";
 //                   so a refused caller learns the row is missing or stale.
 //                   → render the body's call gates from `bodyGatePlan`
 //                     (`beforeLoad` / `afterLoad` / `atCall`).
+//   read-gate       a body statement target — a file that renders the by-id
+//                   read leaves (`repoLet` / `ifLet`) — that reads the deny
+//                   stance (`byIdRouteFind` / `readsDefaultDenied`) or
+//                   `byIdReadGates` itself.  Whether a by-id read refuses
+//                   depends on its body: a query handler's read is the
+//                   derived `GET /<aggs>/{id}` and fails closed under
+//                   `denyByDefault`, a command handler's load and a workflow's
+//                   read do not.  A target that decides it again drops the
+//                   deny or refuses a write route's load.
+//                   → render a by-id read's gates from `bodyGatePlan`
+//                     (`beforeRead`).
 //
 // SCOPE.  Every `.ts` under `src/` except the plan (`src/ir/plan/`), the
 // definition site (`src/ir/util/op-gates.ts`) and the permission-query
@@ -77,6 +88,11 @@ const GATE_LISTS = new Set(["operationGates", "lifecycleGates"]);
 const CALL_GATE_DECISIONS = new Set(["callGates"]);
 /** The workflow statement-target leaves that render an aggregate-changing call. */
 const CALL_LEAVES = new Set(["opCall", "factoryLet", "repoDelete"]);
+/** The by-id read's deny stance, and the read-gate decision taken around the
+ *  body gate plan. */
+const READ_GATE_DECISIONS = new Set(["byIdRouteFind", "readsDefaultDenied", "byIdReadGates"]);
+/** The workflow statement-target leaves that render a by-id read. */
+const READ_LEAVES = new Set(["repoLet", "ifLet"]);
 
 /** The frozen statement targets that still read an operation's gates at a
  *  call site: frozen targets take no new rendering, so each keeps rendering
@@ -115,7 +131,7 @@ function tsFiles(dir: string): string[] {
 }
 
 interface Violation {
-  rule: "classifier" | "hand-partition" | "call-gate" | "call-hoist";
+  rule: "classifier" | "hand-partition" | "call-gate" | "call-hoist" | "read-gate";
   file: string;
   where: string;
   text: string;
@@ -146,15 +162,16 @@ function scanSource(file: string, text: string): Violation[] {
     ts.forEachChild(n, collect);
   };
   collect(sf);
-  // A body statement target: it renders one of the call leaves.
+  // A body statement target: it renders one of the call (or read) leaves.
   let callTarget = false;
+  let readTarget = false;
   const findLeaves = (n: ts.Node): void => {
     if (
       (ts.isPropertyAssignment(n) || ts.isMethodDeclaration(n) || ts.isPropertySignature(n)) &&
-      ts.isIdentifier(n.name) &&
-      CALL_LEAVES.has(n.name.text)
+      ts.isIdentifier(n.name)
     ) {
-      callTarget = true;
+      if (CALL_LEAVES.has(n.name.text)) callTarget = true;
+      if (READ_LEAVES.has(n.name.text)) readTarget = true;
     }
     ts.forEachChild(n, findLeaves);
   };
@@ -169,6 +186,9 @@ function scanSource(file: string, text: string): Violation[] {
     }
     if (callTarget && ts.isIdentifier(n) && CALL_GATE_DECISIONS.has(n.text)) {
       out.push({ rule: "call-hoist", file: rel, where: at(n), text: n.text });
+    }
+    if (readTarget && ts.isIdentifier(n) && READ_GATE_DECISIONS.has(n.text)) {
+      out.push({ rule: "read-gate", file: rel, where: at(n), text: n.text });
     }
     if (
       ts.isCallExpression(n) &&
@@ -251,6 +271,29 @@ describe("gate-ladder census: no backend decides a gate's rung itself", () => {
     const viaPlan = scanSource(
       "src/generator/x/seeded.ts",
       "const t = { repoDelete: (st) => plan.atCall(st).map(render) };",
+    );
+    expect(viaPlan).toEqual([]);
+  });
+
+  it("the read-gate detector fires on a statement target that decides a by-id read's deny itself", () => {
+    const stance = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { repoLet: (st) => (byIdRouteFind(repo(st))?.defaultDenied ? deny : []) };",
+    );
+    expect(stance.map((h) => h.rule)).toEqual(["read-gate"]);
+    const flag = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { ifLet: (st) => (repo(st).readsDefaultDenied ? deny : []) };",
+    );
+    expect(flag.map((h) => h.rule)).toEqual(["read-gate"]);
+    const decision = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { repoLet: (st) => byIdReadGates(st, ctx, door, entry).map(render) };",
+    );
+    expect(decision.map((h) => h.rule)).toEqual(["read-gate"]);
+    const viaPlan = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { repoLet: (st) => plan.beforeRead(st).map(render) };",
     );
     expect(viaPlan).toEqual([]);
   });
