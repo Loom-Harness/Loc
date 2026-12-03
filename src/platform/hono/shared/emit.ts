@@ -1,3 +1,4 @@
+import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
@@ -2839,6 +2840,10 @@ COPY . .
 # ships in an image that builds green and fails only at runtime.
 RUN npm run typecheck
 RUN npm run build
+# The build's identity, served by GET /info: one hash over every file of the
+# generated project as copied in (paths sorted; dependencies and the build
+# output left out), so the same generated tree always builds the same hash.
+RUN find . -type f ! -path './node_modules/*' ! -path './dist/*' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64 > dist/${BUILD_HASH_FILE}
 
 FROM ${NODE_RUNTIME_IMAGE} AS runtime
 WORKDIR /app
