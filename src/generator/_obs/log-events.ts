@@ -162,6 +162,20 @@ export const LogEvents = {
   // names the block, or the record a lone send dispatches.
   stepCommitted: { event: "step_committed", level: "info", fields: ["workflow", "step"] },
   stepFailed: { event: "step_failed", level: "warn", fields: ["workflow", "step", "error"] },
+  // The run sweep claimed a run whose process died and ran its undos
+  // (`run_undone`), one of them failed and waits a retry (`run_undo_failed`),
+  // or the undos spent their attempts and the run parked (`run_parked`).
+  runUndone: { event: "run_undone", level: "info", fields: ["workflow", "run"] },
+  runUndoFailed: {
+    event: "run_undo_failed",
+    level: "warn",
+    fields: ["workflow", "run", "attempts", "error"],
+  },
+  runParked: {
+    event: "run_parked",
+    level: "error",
+    fields: ["workflow", "run", "attempts", "error"],
+  },
   // An inbound event reached an `on(...)` reactor but no persisted workflow
   // instance existed for its correlation key — the continuation is dropped
   // (channels.md drop+log policy).  `event_type` mirrors `event_dispatched`.

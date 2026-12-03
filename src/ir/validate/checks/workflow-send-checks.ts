@@ -23,6 +23,10 @@
 //                                  a `transactional` workflow) reaches one
 //                                  storage, and every send in it is delivered
 //                                  now.
+//   loom.workflow-change-between-steps
+//                                  in a body that keeps a run, state and
+//                                  aggregates change only inside a step, or
+//                                  before the first one (row 668).
 //   loom.workflow-send-outbox-unsupported
 //                                  a send delivered through the command outbox
 //                                  (another deployable or storage) is refused
@@ -31,6 +35,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { handlersOf } from "../../plan/command-bus.js";
+import { changesBetweenSteps } from "../../plan/workflow-run.js";
 import {
   type SendIR,
   sendDelivery,
@@ -48,6 +53,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { commandWorkflowsOf } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 interface Body {
@@ -75,7 +81,8 @@ function workflowBodies(wf: WorkflowIR): Body[] {
 
 export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
-  for (const c of allContexts(loom)) ctxByName.set(c.name, c);
+  const contexts = allContexts(loom);
+  for (const c of contexts) ctxByName.set(c.name, c);
   const sysOf = new Map<string, SystemIR>();
   for (const sys of loom.systems)
     for (const sd of sys.subdomains) for (const c of sd.contexts) sysOf.set(c.name, sys);
@@ -105,6 +112,15 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
         if (sys) checkDelivery(body, ctx, sys, owner, where, diags);
       }
     }
+    for (const wf of commandWorkflowsOf(ctx))
+      for (const st of changesBetweenSteps(wf, ctx, contexts))
+        diags.push({
+          severity: "error",
+          code: "loom.workflow-change-between-steps",
+          message: diagMessage("loom.workflow-change-between-steps", { workflow: wf.name }),
+          source: `${ctx.name}/${wf.name}`,
+          origin: st.origin ?? wf.origin,
+        });
   }
 }
 

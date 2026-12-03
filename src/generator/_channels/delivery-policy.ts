@@ -46,6 +46,18 @@ export const OUTBOX_RELAY = {
   claimLock: "FOR UPDATE SKIP LOCKED",
 } as const;
 
+/** The workflow-run sweep every backend runs (`src/ir/plan/workflow-run.ts`):
+ *  a run whose lease expired — its process died — is claimed and undone.  An
+ *  undo that fails spends one of the outbox relay's attempts
+ *  (`OUTBOX_RELAY.maxAttempts`) and waits the relay's backoff; the run then
+ *  parks as `failed-to-undo`. */
+export const WORKFLOW_RUN_SWEEP = {
+  /** Delay between two sweeps. */
+  intervalMs: 1_000,
+  /** How long a run's lease lasts past its last recorded step. */
+  leaseMs: 30_000,
+} as const;
+
 /** Delay (ms) before the next pass after `failures` consecutive failed passes
  *  (0 = the last pass succeeded). */
 export function relayBackoffMs(failures: number): number {
