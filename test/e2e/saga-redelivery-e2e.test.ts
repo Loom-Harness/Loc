@@ -53,13 +53,13 @@ ${feedContext("      ")}    }
 `
     : ""
 }  api CatalogApi from Catalog
-  storage pg { type: postgres }
+${crossContext ? "  api AdminApi from Admin\n" : ""}  storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
 ${crossContext ? "  resource adminState { for: AdminFeed, kind: state, use: pg }\n" : ""}  deployable d {
     platform: ${platformSource(platform)}
     contexts: [Catalog${crossContext ? ", AdminFeed" : ""}]
     dataSources: [catalogState${crossContext ? ", adminState" : ""}]
-    serves: CatalogApi
+    serves: CatalogApi${crossContext ? ", AdminApi" : ""}
     port: 4000
   }
 }
