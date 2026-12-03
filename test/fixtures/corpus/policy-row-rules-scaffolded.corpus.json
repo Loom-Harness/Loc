@@ -188,11 +188,14 @@
         "reason": "frozen target: a scaffolded query handler reads through the read scope on node only"
       },
       "elixir": {
-        "//": "The frozen scaffolded create handlers pass a `current_user` their `run/1` does not bind, so the generated project fails `mix compile --warnings-as-errors`.",
+        "//": "The frozen scaffolded note update under tenancy compiles on elixir but answers 500 `problem.internal` for an authorized caller.",
         "issue": "#6967",
-        "expect": "error",
-        "match": "undefined variable \"current_user\"",
-        "reason": "frozen target: a scaffolded create handler under tenancy does not compile on elixir"
+        "expect": "fail",
+        "tests": {
+          "managers read the org's notes, clerks only their own": "→ 500 Internal Server Error",
+          "a foreign tenant's notes update — authorized → 204": "expected 204, got 500"
+        },
+        "reason": "frozen target: a scaffolded update under tenancy answers 500 on elixir"
       }
     }
   }

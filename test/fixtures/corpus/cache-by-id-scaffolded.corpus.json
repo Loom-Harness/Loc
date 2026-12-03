@@ -80,11 +80,14 @@
         "reason": "frozen target: a handler route's read through the by-id cache is rendered on node only"
       },
       "elixir": {
-        "//": "The frozen scaffolded `CreateItem` handler of a `tenantOwned` aggregate passes a `current_user` it never binds, so the generated project fails `mix compile --warnings-as-errors` before the cache is reached.",
+        "//": "The frozen scaffolded handlers of a `tenantOwned` aggregate compile on elixir, but the by-id cache assertions read null where node answers miss/hit.",
         "issue": "#6967",
-        "expect": "error",
-        "match": "undefined variable \"current_user\"",
-        "reason": "frozen target: the scaffolded handlers of a tenantOwned aggregate do not compile"
+        "expect": "fail",
+        "tests": {
+          "a by-id read is answered from the cache until a write evicts it against d": "expected null to be \"miss\"",
+          "one caller's cached answer is never served to another scope against d": "expected null to be \"hit\""
+        },
+        "reason": "frozen target: the scaffolded by-id cache renders on node only"
       }
     }
   },
