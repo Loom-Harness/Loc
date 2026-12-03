@@ -36,6 +36,7 @@ import {
 import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
+import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
 import { orgContextDeclared } from "../ir/plan/entry-rules.js";
 import { requiresSignIn } from "../ir/plan/entry-surface.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
@@ -75,6 +76,7 @@ import { peelCollection, peelNullable, wireTypeInfo } from "../ir/types/wire-typ
 import {
   type ApiOperationIR,
   aggregateSegment,
+  derivedRouteTag,
   servedOperations,
   successStatus,
 } from "../ir/util/api-surface.js";
@@ -493,6 +495,8 @@ function requestBody(
       ? createRequestRecord(ctx.payloads, agg)
       : declaredRequestFor(ctx.payloads, ctx.aggregates, op);
   if (op.kind !== "create" && op.kind !== "operation") return undefined;
+  // An operation that takes no parameter reads no body.
+  if (op.kind === "operation" && !op.params.some((p) => p.location === "body")) return undefined;
   const pathNames = new Set(op.params.filter((p) => p.location === "path").map((p) => p.name));
   const fields: readonly FieldIR[] = (record?.fields ?? []).filter((f) => !pathNames.has(f.name));
   let required: (n: string) => boolean;
@@ -528,7 +532,7 @@ function aggregateOperations(
       continue;
     }
     doc.used.entities.add(agg.name);
-    const operation: Schema = { tags: [aggregateTag(op)], operationId: operationId(op) };
+    const operation: Schema = { tags: [derivedRouteTag(agg)], operationId: operationId(op) };
     const params = op.kind === "find" ? findParameters(op, agg, doc) : pathParameters(op);
     if (params.length > 0) operation.parameters = params;
     const bodyName =
@@ -1100,12 +1104,13 @@ export function renderSystemOpenApi(sys: EnrichedSystemIR): Map<string, string> 
   for (const d of sys.deployables) {
     if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
     const want = new Set(d.contextNames);
-    const contexts = sys.subdomains
+    const hosted = sys.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))
       .map((c) => contextForDeployable(c, d));
-    if (contexts.length === 0) continue;
-    bySlug.set(serviceSlug(d.name), renderOpenApi(sys, d, contexts));
+    if (hosted.length === 0) continue;
+    // Only the derived surface a served api mounts is on the wire.
+    bySlug.set(serviceSlug(d.name), renderOpenApi(sys, d, mountedSurfaceView(d, sys, hosted)));
   }
   return bySlug;
 }

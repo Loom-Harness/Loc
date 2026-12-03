@@ -7,6 +7,7 @@ import {
 import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
+import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -41,6 +42,7 @@ import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { TS_RUNTIME } from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
+import { renderTsExpr } from "../render-expr.js";
 /** Per-aggregate dataSource lookup the orchestrator passes in.  Lets
  *  the schema emitter ask "what schema / tablePrefix does THIS
  *  aggregate's storage binding say?" without coupling to the
@@ -139,7 +141,7 @@ export function renderSchema(
     // A built-in owns no table: its constant maps its fields onto the runtime
     // table its rows live in, and the scope helper picks its rows out.
     if (agg.builtin) {
-      tables.push(emitBuiltinTable(agg));
+      tables.push(emitBuiltinTable(agg, eventPayloadMasks(ctx)));
       continue;
     }
     const schema = schemaFor(agg);
@@ -395,6 +397,13 @@ export function renderSchema(
     joinLines(
       "// Auto-generated.",
       ...(/\bsql`/.test(body) ? ['import { sql } from "drizzle-orm";'] : []),
+      // A built-in's stored-event column redacts by the caller (`storedEventJson`).
+      ...(ctx.aggregates.some((a) => a.builtin) && eventPayloadMasks(ctx).length > 0
+        ? [
+            'import { requireCurrentUser } from "../auth/middleware";',
+            'import type { User } from "../auth/user-types";',
+          ]
+        : []),
       `import { ${imports} } from "drizzle-orm/pg-core";`,
       "",
       ...(schemaDecls.length > 0 ? [...schemaDecls, ""] : []),
@@ -517,7 +526,7 @@ ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColu
  *  tenancy, its `tenantId`) over the columns of the runtime table its rows
  *  live in (`src/util/builtin-aggregates.ts`).  No DDL derives from it — the
  *  table is the runtime's. */
-function emitBuiltinTable(agg: AggregateIR): string {
+function emitBuiltinTable(agg: AggregateIR, masks: readonly EventPayloadMask[]): string {
   const b = builtinDescriptor(agg.name);
   const column = (kind: ColumnType["kind"], name: string, notNull: boolean): string =>
     `${drizzleRuntimeColumn({ kind } as ColumnType, name)}${notNull ? ".notNull()" : ""}`;
@@ -537,17 +546,35 @@ function emitBuiltinTable(agg: AggregateIR): string {
     ...tenant,
     ...b.fields.map((f) =>
       f.hiddenKeys
-        ? `  ${f.name}: ${hidingJson(f.hiddenKeys, f.column)}${f.optional ? "" : ".notNull()"},`
+        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, masks, f.column)}${f.optional ? "" : ".notNull()"},`
         : `  ${f.name}: ${column(kinds[f.type], f.column, !f.optional)},`,
     ),
     `});`,
   ].join("\n");
 }
 
-/** A read-only `jsonb` column that drops `keys` from the object it reads. */
-function hidingJson(keys: readonly string[], col: string): string {
+/** A read-only `jsonb` column holding a stored event's wire: it drops `keys`
+ *  (the runtime's own) and redacts each `mask unless` field of the event the
+ *  object names in its `type`, unless the caller passes the field's predicate
+ *  (`eventPayloadMasks`).  A read with no caller redacts every masked field. */
+function storedEventJson(
+  keys: readonly string[],
+  masks: readonly EventPayloadMask[],
+  col: string,
+): string {
   const drop = keys.map((k) => `delete c[${JSON.stringify(k)}];`).join(" ");
-  return `customType<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: (v) => { const o = typeof v === "string" ? JSON.parse(v) : v; if (o === null || typeof o !== "object" || Array.isArray(o)) return o; const c = { ...(o as Record<string, unknown>) }; ${drop} return c; } })(${JSON.stringify(col)})`;
+  const arms = masks.map((m) => {
+    const lines = m.fields.map((f) => {
+      const pred = renderTsExpr(f.pred, { thisName: "this", principalExpr: "currentUser" });
+      return `if (!(currentUser !== null && (${pred}))) c[${JSON.stringify(f.name)}] = null;`;
+    });
+    return `if (c.type === ${JSON.stringify(m.event)}) { ${lines.join(" ")} }`;
+  });
+  const redact =
+    arms.length > 0
+      ? `let currentUser: User | null = null; try { currentUser = requireCurrentUser(); } catch { currentUser = null; } ${arms.join(" else ")} `
+      : "";
+  return `customType<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: (v) => { const o = typeof v === "string" ? JSON.parse(v) : v; if (o === null || typeof o !== "object" || Array.isArray(o)) return o; const c = { ...(o as Record<string, unknown>) }; ${drop} ${redact}return c; } })(${JSON.stringify(col)})`;
 }
 
 /** A delivery column of the outbox as a drizzle column builder — on PGlite

@@ -122,7 +122,7 @@ system Lifecycle {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id, customerId: string, at: datetime }
+      published event OrderPlaced { order: Order id, customerId: string, at: datetime }
       event OrderPinged { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       channel Pings { carries: OrderPinged  delivery: broadcast  retention: ephemeral }
@@ -659,10 +659,12 @@ system Gate {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
+  api GateApi from M
   deployable d {
     platform: ${platform}
     contexts: [C]
     dataSources: [st]
+    serves: GateApi
     port: ${PORT}
     auth: required
   }

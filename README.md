@@ -96,7 +96,7 @@ system Acme {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-      valueobject Money {
+      published valueobject Money {
         amount: decimal
         currency: string
         invariant amountCannotBeNegative: amount >= 0
@@ -161,9 +161,11 @@ system Acme {
   resource productState { for: Products, kind: state, use: primary }
 
   // Pick a runtime per deployable.  Switch any time.
-  deployable api    { platform: node,   contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000 }
-  deployable apiNet { platform: dotnet, contexts: [Orders, Products], dataSources: [orderState, productState], port: 8080 }
-  deployable apiPhx { platform: elixir, contexts: [Orders, Products], dataSources: [orderState, productState], port: 4000 }
+  api SalesApi from Sales
+  api CatalogApi from Catalog
+  deployable api    { platform: node,   contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: SalesApi, CatalogApi }
+  deployable apiNet { platform: dotnet, contexts: [Orders, Products], dataSources: [orderState, productState], port: 8080, serves: SalesApi, CatalogApi }
+  deployable apiPhx { platform: elixir, contexts: [Orders, Products], dataSources: [orderState, productState], port: 4000, serves: SalesApi, CatalogApi }
 
   ui WebApp with scaffold(subdomains: [Sales, Catalog]) { }
 

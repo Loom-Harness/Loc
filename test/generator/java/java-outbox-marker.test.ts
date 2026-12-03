@@ -25,7 +25,7 @@ system Acme {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id }
+      published event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       workflow Fulfil {
         orderId: Order id
@@ -55,7 +55,7 @@ system Acme {
         operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id } }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id }
+      published event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
     }
   }
@@ -88,7 +88,7 @@ system Acme {
         operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id } }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id }
+      published event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
       workflow Fulfil { orderId: Order id  status: string  create(p: OrderPlaced) by p.order { status := "Pending" } }
     }
@@ -164,7 +164,7 @@ system Acme {
     context Catalog {
       aggregate Product with crudish { sku: string  operation record() { emit Logged { product: id } } }
       repository Products for Product {}
-      event Logged { product: Product id }
+      published event Logged { product: Product id }
       channel History { carries: Logged  delivery: queue  retention: work }
     }
   }

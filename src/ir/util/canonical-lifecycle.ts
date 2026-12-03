@@ -20,6 +20,17 @@ export function canonicalDestroy(agg: HasDestroys): OperationIR | null {
   return agg?.destroys?.find((d) => d.canonical) ?? null;
 }
 
+/** The name the REST create is known by: the event-sourced aggregate's named
+ *  creation factory (`create open(...)` → `open`), else `create`. */
+export function restCreateName(agg: {
+  readonly persistedAs?: string;
+  readonly creates?: readonly OperationIR[];
+}): string {
+  const first =
+    agg.persistedAs === "eventLog" ? (canonicalCreate(agg) ?? agg.creates?.[0]) : undefined;
+  return first && !first.canonical && first.name ? first.name : "create";
+}
+
 /** Whether the auto-derived REST layer exposes a **create** endpoint
  * (`POST /<coll>`) — and the request DTO / create command / factory-call
  * that ride it — for this aggregate.  Symmetric with the DELETE gate

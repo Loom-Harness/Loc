@@ -1450,7 +1450,7 @@ function lowerContext(
   for (const m of contextMembers(ctx)) {
     if (isEnumDecl(m)) enums.push(lowerEnum(m));
     else if (isValueObject(m)) valueObjects.push(lowerValueObject(m, env));
-    else if (isEventDecl(m)) events.push(lowerEvent(m));
+    else if (isEventDecl(m)) events.push(lowerEvent(m, env));
     else if (isPayloadDecl(m)) payloads.push(lowerPayload(m, env));
     else if (isAggregate(m)) {
       const agg = lowerAggregate(m, env, ctxCaps);
@@ -1706,6 +1706,7 @@ function lowerEnum(e: EnumDecl): EnumIR {
     name: e.name,
     values: e.values.map((v) => v.name),
     systemLevel: false,
+    ...(e.published ? { declaredPublished: true as const } : {}),
     origin: originFor(e),
   };
 }
@@ -1716,6 +1717,7 @@ function lowerValueObject(vo: ValueObject, env: Env): ValueObjectIR {
   return {
     name: vo.name,
     systemLevel: false,
+    ...(vo.published ? { declaredPublished: true as const } : {}),
     fields: props.map((p) => lowerField(p, inner)),
     derived: vo.members.filter(isDerivedProp).map((d) => lowerDerived(d, inner)),
     invariants: [
@@ -1728,11 +1730,18 @@ function lowerValueObject(vo: ValueObject, env: Env): ValueObjectIR {
   };
 }
 
-function lowerEvent(e: EventDecl): EventIR {
+function lowerEvent(e: EventDecl, env: Env): EventIR {
   return {
     name: e.name,
-    fields: e.fields.map((f) => lowerField(f)),
+    // An event field takes no default; its `mask unless` lowers in the context
+    // env, so `currentUser` / `permissions.<name>` resolve, and every read that
+    // answers the event's stored payload redacts it (`eventPayloadMasks`).
+    fields: e.fields.map((f) => {
+      const lowered = lowerField(f);
+      return f.maskUnless ? { ...lowered, maskUnless: lowerExpr(f.maskUnless, env) } : lowered;
+    }),
     ...(e.crossTenant ? { crossTenant: true as const } : {}),
+    ...(e.published ? { declaredPublished: true as const } : {}),
     origin: originFor(e),
   };
 }
@@ -1752,6 +1761,7 @@ function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {
       fields: [],
       variants: p.variants.map((v) => lowerAtom(v, env)),
       synthesized: false,
+      ...(p.published ? { declaredPublished: true as const } : {}),
     };
   }
   // Pass `env` so a field's NamedType reference resolves against the context
@@ -1765,6 +1775,7 @@ function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {
     kind: p.kind as PayloadIR["kind"],
     fields: p.fields.map((f) => lowerField(f, env)),
     synthesized: false,
+    ...(p.published ? { declaredPublished: true as const } : {}),
   };
 }
 

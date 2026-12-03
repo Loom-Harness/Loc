@@ -259,7 +259,7 @@ The region must not change the path. A write to it, or to a prefix of it (`addr 
 
 ### A parameterless operation needs no request body
 
-`operation confirm()` routes to `POST /api/<plural>/{id}/confirm`, and a caller with nothing to send may send nothing: on all five backends an empty body — no `Content-Type`, or a JSON one with zero bytes — is answered exactly as `{}` is ([RS-39](../conformance-semantics.md)). The same holds for a workflow started with no input. The published `requestBody` is optional; a foreign media type (`text/plain`, a form post) is still `415`.
+`operation confirm()` routes to `POST /api/<plural>/{id}/confirm`, and a caller with nothing to send may send nothing: it takes no parameter, so it reads no body and answers every request alike on all five backends — no body, a JSON one with zero bytes, `{}`, or a foreign media type — with no `requestBody` published ([RS-39](../conformance-semantics.md)). A workflow started with no input answers an empty body exactly as `{}` is; its published `requestBody` is optional, and a foreign media type (`text/plain`, a form post) is `415`.
 
 ```ddd
 operation confirm() when status == Requested { status := Confirmed }

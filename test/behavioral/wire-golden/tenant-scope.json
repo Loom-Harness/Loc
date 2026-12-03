@@ -176,13 +176,16 @@
       "seq": 13,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
-      "status": 415,
+      "status": 404,
       "body": {
-        "code": "problem.unsupported-media-type",
-        "detail": "Content-Type must be application/json",
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
         "instance": "/api/plans/{id}/reprice",
-        "status": 415,
-        "title": "Unsupported Media Type",
+        "params": {
+          "type": "Billing.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

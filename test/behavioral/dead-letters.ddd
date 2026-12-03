@@ -2,7 +2,8 @@
 // durable event whose listener fails while its gate is shut parks after the
 // retry policy, shows as a dead letter of its tenant only, behind the read
 // gate, and a caller the write gate admits retries it (delivered once the gate
-// is open) or discards it.
+// is open) or discards it.  The event's masked `note` reaches only a caller
+// its predicate admits.
 system DeadLetterSys {
   user { id: string  tenantId: string  permissions: string[] }
   tenancy by user.tenantId of Organization
@@ -21,11 +22,15 @@ system DeadLetterSys {
       aggregate Order with tenantOwned, crudish {
         gate: Gate id
         operation place() {
-          emit OrderPlaced { order: id, gate: gate }
+          emit OrderPlaced { order: id, gate: gate, note: "confidential" }
         }
       }
       repository Orders for Order { }
-      event OrderPlaced { order: Order id, gate: Gate id }
+      event OrderPlaced {
+        order: Order id
+        gate: Gate id
+        note: string mask unless currentUser.permissions.contains(permissions.opsRetry)
+      }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       workflow Fulfil {
         orderId: Order id

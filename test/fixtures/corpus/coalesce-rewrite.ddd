@@ -22,7 +22,7 @@ system CoalesceRewrite {
           label := l ?? "untagged"
         }
 
-        operation tag(l: string) {
+        operation mark(l: string) {
           label := l
         }
       }
@@ -32,7 +32,7 @@ system CoalesceRewrite {
       // workflow's argument wherever the op is inlined.
       domainService Tagging {
         operation markNote(n: Note, value: string?) {
-          n.tag(value ?? "untagged")
+          n.mark(value ?? "untagged")
         }
       }
 
@@ -73,7 +73,7 @@ system CoalesceRewrite {
     let inlinedKept = api.notes.getById(n)
     expect(inlinedKept.label).toBe("inlined")
 
-    api.notes.tag(n, { l: "direct" })
+    api.notes.mark(n, { l: "direct" })
     let direct = api.notes.getById(n)
     expect(direct.label).toBe("direct")
 

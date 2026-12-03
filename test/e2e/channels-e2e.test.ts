@@ -66,10 +66,10 @@ system Acme {
         }
       }
       repository Orders for Order {}
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       // A timer tick, fired on salesApi and consumed only on shipApi: it must
       // ride the broker like any carried event, not the in-process dispatcher.
-      event Beat { order: Order id, at: datetime }
+      published event Beat { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced, Beat }
     }
   }
@@ -103,8 +103,10 @@ system Acme {
   resource shippingState { for: Shipping, kind: state, use: shipping }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   timerSource beat { for: Beat, every: 2s }
-  deployable salesApi { platform: ${PLATFORM} contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  deployable shipApi  { platform: ${PLATFORM} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+  api SalesApi from Sales
+  deployable salesApi { platform: ${PLATFORM} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
+  api FulfilmentApi from Fulfilment
+  deployable shipApi  { platform: ${PLATFORM} contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;
 

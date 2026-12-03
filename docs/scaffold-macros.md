@@ -371,10 +371,13 @@ answers what the operation answers, so the route reads like the derived one:
 | a union with no `error` variant, or with several success variants | no handler: the derived operation route serves it |
 
 An operation whose `requires` / `when` gate holds an `exists` quantifier has no
-handler either: only its own route evaluates that gate. A handler name an
-authored declaration already holds (a `command ShipOrder` beside the scaffolded
-`ShipOrder`) is the author's, and `scaffoldApi` leaves the route to the derived
-surface; a route the api's author wrote also owns its slot.
+handler either: only its own route evaluates that gate. A name an authored
+declaration already holds (a `command ShipOrder` beside the scaffolded
+`ShipOrder` handler, an `OrderResponse` record) is refused with
+**`loom.scaffold-name-taken`**, which names both declarations: the scaffold emits
+nothing under that name and `scaffoldApi` no route to it, so rename the authored
+one. A route the api's author wrote owns its slot — the scaffold leaves the slot
+alone and mounts no second route on it.
 
 ### Composability
 

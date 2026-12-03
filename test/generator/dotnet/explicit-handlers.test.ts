@@ -245,16 +245,14 @@ describe("dotnet — routed read controller imports what its projection names", 
 // does: the success body (`<Agg>Response` for a single entity, 204 for a void
 // command), 400, the not-found status, and 415 where a JSON body is read.
 describe("dotnet — a routed action declares its OpenAPI responses", () => {
-  it("a single-entity read declares <Agg>Response at 200 plus 400 / 404", async () => {
+  it("a single-entity read declares <Agg>Response at 200 plus 404 — it reads no body, so no 400", async () => {
     const ctrl = fileEndingWith(
       await generateSystemFiles(routedReadSrc("total: int")),
       "Api/ARoutesController.cs",
     );
     const action = ctrl.slice(ctrl.indexOf("[HttpGet("), ctrl.indexOf("public async Task"));
     expect(action).toContain("[ProducesResponseType(typeof(OrderResponse), 200)]");
-    expect(action).toContain(
-      '[ProducesResponseType(typeof(ProblemResponse), 400, "application/problem+json")]',
-    );
+    expect(action).not.toContain(", 400,");
     expect(action).toContain(
       '[ProducesResponseType(typeof(ProblemResponse), 404, "application/problem+json")]',
     );
@@ -274,10 +272,14 @@ describe("dotnet — a routed action declares its OpenAPI responses", () => {
     );
   });
 
-  it("a paged-run read declares an untyped 200 plus 400 / 404", async () => {
+  it("a paged-run read declares an untyped 200 plus the 422 its paging parameters answer", async () => {
     const ctrl = fileEndingWith(await generateSystemFiles(PAGED_SRC), "Api/ARoutesController.cs");
     expect(ctrl).toContain("[ProducesResponseType(200)]");
+    // It reads no body and loads no single row: neither 400 nor 404.
     expect(ctrl).toContain(
+      '[ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]',
+    );
+    expect(ctrl).not.toContain(
       '[ProducesResponseType(typeof(ProblemResponse), 404, "application/problem+json")]',
     );
   });

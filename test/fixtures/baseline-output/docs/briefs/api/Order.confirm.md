@@ -42,7 +42,6 @@ Raises `OrderConfirmed` once its writes commit.
 | 400 | `If-Match` is malformed (`problem.malformed-if-match`) |
 | 404 | no such row in the caller's scope (`problem.not-found`) |
 | 409 | the row changed since the client read it (`problem.version-conflict`) |
-| 415 | Unsupported Media Type |
 | 422 | a rule refused the request (`problem.field-invalid`); a reference names no row in its scope (`problem.dangling-reference`) |
 
 Every refusal this page names is `application/problem+json` with the `code` given.  The `code` of a framework fault (an unknown route, a wrong method) is not part of the contract.

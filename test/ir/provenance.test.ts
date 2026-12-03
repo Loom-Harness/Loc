@@ -58,7 +58,8 @@ ${body}
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
 
@@ -107,7 +108,7 @@ system S { subdomain M { context C {
     operation noop() { }
   }
   repository Carts for Cart { }
-} } deployable api { platform: node, contexts: [C], port: 3000 } }
+} } api MApi from M deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
 `;
 
     it("parses when `provenanced` precedes sensitivity, access, and a default", async () => {
@@ -167,7 +168,7 @@ system S { subdomain M { context C {
   }
   repository Carts for Cart { }
   criterion CartsByLabel(label: string) of Cart = this.label == label
-} } deployable api { platform: node, contexts: [C], port: 3000 } }
+} } api MApi from M deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
 `;
     const { warnings } = await parseModel(src);
     expect(warnings.some((w) => /Provenanced field 'total'.*never written/.test(w))).toBe(true);
@@ -464,7 +465,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
 
@@ -534,7 +536,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  api MApi from M
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
 

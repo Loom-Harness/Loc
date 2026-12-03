@@ -83,6 +83,7 @@ export {
   workflowsDedupe,
 } from "./consumer-inbox.js";
 export { hasDurableEvents } from "./context-events.js";
+export { type DerivedSurface, derivedSurfaceOf, mountedSurfaceView } from "./derived-surface.js";
 export {
   ENTRY_KINDS,
   type Entry,
@@ -159,6 +160,7 @@ export {
   type QueryParamMismatchKind,
   queryParamCheck,
 } from "./projection-params.js";
+export { isPublishedDecl, type PublishableDeclIR } from "./published-part.js";
 export {
   admittedReferences,
   type ContainStep,

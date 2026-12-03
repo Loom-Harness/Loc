@@ -199,12 +199,14 @@ describe("a routed route declares the 422 its request validator answers", () => 
     // What the conformance parity gate diffs on a booted stack, read here off
     // the emitted source instead.
     for (const [subject, want] of [
-      [BY_OWNER, [400, 404, 422]],
-      [BY_LABEL, [400, 404, 422]],
+      // A list read parses its request part and loads no single row: no body
+      // (no 400 / 415) and no not-found.
+      [BY_OWNER, [422]],
+      [BY_LABEL, [422]],
       // The handler loads a versioned `Wallet` by the path id and saves it, so
-      // the route reads `If-Match` and declares its 409.
+      // the route reads a body and `If-Match` and declares its 404 and 409.
       [RELABEL, [400, 404, 409, 415, 422]],
-      [ANY, [400, 404]],
+      [ANY, []],
     ] as const) {
       const got: Record<string, number[]> = {};
       for (const family of FAMILIES) got[family] = await errorStatuses[family]!(subject);

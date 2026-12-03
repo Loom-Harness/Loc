@@ -134,6 +134,7 @@ import {
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
 import {
+  claimsDerivedCreate,
   type RoutedParamSource,
   routedErrorStatuses,
   routedParamBindings,
@@ -568,14 +569,11 @@ function emitRouteHandler(
     const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} })`;
     reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
   }
-  // A parameterless command that takes over a slot of the derived surface
-  // answers its media-type contract: an optional JSON body, and a foreign
-  // Content-Type refused with the declared 415.
-  const bodylessCommand =
-    !h.extern &&
-    bodySlots.length === 0 &&
-    route.method.toUpperCase() === "POST" &&
-    claimsDerivedSlot(route, [ctx]);
+  // A parameterless command that takes over the derived create slot answers
+  // that route's media-type contract: an optional JSON body, and a foreign
+  // Content-Type refused with the declared 415.  Any other parameterless command
+  // reads no body and accepts any request.
+  const bodylessCommand = !h.extern && bodySlots.length === 0 && claimsDerivedCreate(route, ctx);
   if (bodylessCommand) {
     reqParts.push(
       `body: { content: { "application/json": { schema: z.object({}) } }, required: false }`,
@@ -613,32 +611,23 @@ function emitRouteHandler(
       `      ${success.status}: { description: "${success.status === 201 ? "Created" : "No content"}" },`,
     );
   }
-  const problems = routedProblemResponseLines(route, h, ctx);
-  const unsupported = wireStatus("unsupported-media-type");
-  if (bodylessCommand && !problems.some((l) => l.trim().startsWith(`${unsupported}:`))) {
-    const at = problems.findIndex((l) => Number(l.trim().split(":")[0]) > unsupported);
-    problems.splice(
-      at < 0 ? problems.length : at,
-      0,
-      `      ${unsupported}: { description: ${JSON.stringify(reasonPhrase(unsupported))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
-    );
-  }
-  out.push(...problems);
+  out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
   if (split) {
     // A status an error arm answers is declared once, with the arm's problem body.
     const armStatuses = new Set(split.errorStatuses.map((st) => `${st.status}:`));
     const seen = new Set<string>();
     const resp = out.splice(responsesAt);
-    out.push(
-      ...resp.filter((l) => {
-        const key = l.trim().split(" ")[0]!;
-        if (!armStatuses.has(key)) return true;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      }),
-    );
+    const declared = resp.slice(1, -1).filter((l) => {
+      const key = l.trim().split(" ")[0]!;
+      if (!armStatuses.has(key)) return true;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    // Ascending by status, as every other route declares them.
+    declared.sort((a, b) => Number(a.trim().split(":")[0]) - Number(b.trim().split(":")[0]));
+    out.push(resp[0]!, ...declared, resp[resp.length - 1]!);
   }
   out.push(`  }),`);
   out.push(`  async (httpCtx) => {`);

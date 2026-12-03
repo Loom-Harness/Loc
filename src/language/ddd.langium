@@ -129,9 +129,11 @@ ColumnStep:
 // aggregate, a workflow or a projection declared in any file of the project,
 // so it is resolved on the merged IR (phase ⑦, `resolveTableStepTarget`), which
 // reports an unknown, missing or ambiguous target.  The qualified form must
-// qualify BOTH sides: `Ctx.Name -> Name` would read as a column rename.
+// qualify BOTH sides: `Ctx.Name -> Name` would read as a column rename.  Each
+// qualifier is a `LooseName`, so a soft-keyword name (a deployable named
+// `api`) qualifies a side too.
 TableRename:
-    (fromContext=ID '.' fromTable=ID '->' toContext=ID '.' to=ID)
+    (fromContext=LooseName '.' fromTable=ID '->' toContext=LooseName '.' to=ID)
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
@@ -1071,18 +1073,19 @@ QueryHandler:
         ( '{' body+=Statement* '}' | ';' );
 
 EnumDecl:
-    'enum' name=ID '{'
+    (published?='published')? 'enum' name=ID '{'
         values+=EnumValue (','? values+=EnumValue)* ','?
     '}';
 
 // `step` / `undo` / `final` are soft keywords (the workflow step syntax), and
 // a target's reserved words are legal enum values here (`final` is one on Java
-// and Dart), so they stay admissible as value names.
+// and Dart), so they stay admissible as value names; so is `published`, the
+// declaration prefix, which is a common status value.
 EnumValue:
-    name=(ID | 'step' | 'undo' | 'final');
+    name=(ID | 'step' | 'undo' | 'final' | 'published');
 
 ValueObject:
-    'valueobject' name=ID '{'
+    (published?='published')? 'valueobject' name=ID '{'
         (members+=ValueObjectMember (','? members+=ValueObjectMember)* ','?)?
     '}';
 
@@ -1509,11 +1512,14 @@ EntityPart:
 EntityPartMember:
     Containment | DerivedProp | Invariant | FunctionDecl | Property;
 
+// `published` opens a context's event, enum, value object or record to other
+// contexts; without it the declaration is internal to its context.
+//
 // `event X crossTenant { … }` — a cross-tenant event: it carries no tenant,
 // and a reaction to it is a tenant-less body.  An event without the word is a
 // tenant event (tenancy.md).
 EventDecl:
-    'event' name=ID (crossTenant?='crossTenant')? '{'
+    (published?='published')? 'event' name=ID (crossTenant?='crossTenant')? '{'
         (fields+=Property (','? fields+=Property)* ','?)?
     '}';
 
@@ -1574,7 +1580,7 @@ TimerSource:
 //      `|` is the separator).  Identity is by name; the anonymous `A or B`
 //      form (in any type position) lowers to the same union IR shape.
 PayloadDecl:
-    kind=PayloadKind name=ID (
+    (published?='published')? kind=PayloadKind name=ID (
         '=' variants+=TypeAtom ('|' variants+=TypeAtom)*
       | '{' (fields+=RecordField (','? fields+=RecordField)* ','?)? '}'
     );
@@ -2258,7 +2264,7 @@ SoftKeywordsExceptSort returns string:
       | 'modules' | 'money' | 'node' | 'objectStore' | 'of' | 'ogImage' | 'oidc'
       | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
       | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
-      | 'port' | 'projection' | 'provenanced' | 'provider'
+      | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted'
       | 'readonly' | 'readUncommitted' | 'relational' | 'repeatableRead' | 'replica'
       | 'required' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'

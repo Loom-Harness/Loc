@@ -64,7 +64,8 @@ system Gw {
   ui Mob with scaffold(subdomains: [Catalog]) { framework: flutter page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000 }
+  api CatalogApi from Catalog
+  deployable admin { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
   deployable back { platform: web targets: admin ui: Back port: 3001 }
   deployable shop { platform: web targets: admin ui: Shop port: 3002 }
   deployable kiosk { platform: web targets: admin ui: Kiosk port: 3003 }
