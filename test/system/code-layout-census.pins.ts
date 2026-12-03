@@ -50,7 +50,7 @@ export const LAYOUT_PINS: Readonly<
       "src/generator/typescript/repository-eventsourced-builder.ts": 8,
       "src/generator/typescript/repository-find-predicate.ts": 1,
       "src/generator/typescript/repository-port-builder.ts": 3,
-      "src/generator/typescript/ts-symbols.ts": 41,
+      "src/generator/typescript/ts-symbols.ts": 42,
       "src/platform/hono/shared/auth-emit.ts": 6,
       "src/platform/hono/shared/emit.ts": 44,
       "src/platform/hono/shared/explicit-handlers-builder.ts": 20,
