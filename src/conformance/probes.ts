@@ -217,6 +217,9 @@ export const ENTRY_KIND_PROBES = {
   ready: { none: "infrastructure: anonymous by its declared role; not a model rule" },
   metrics: { none: "infrastructure: the scrape token is a deployment secret, not a model rule" },
   openapi: { none: "infrastructure: gated like /metrics; not a model rule" },
+  info: {
+    none: "infrastructure: gated like /metrics; it reports the generation, not a model rule",
+  },
   testReset: { none: "the harness contract's optional reset entry (H5), not a model rule" },
   authMe: {
     none: "sign-in infrastructure outside the reference document; its 401 is the authn probes' on every api entry",

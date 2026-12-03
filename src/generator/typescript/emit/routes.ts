@@ -1,4 +1,4 @@
-import { SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
+import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import { hasDurableEvents, routedPolymorphicRead } from "../../../ir/plan/index.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
@@ -37,13 +37,17 @@ import {
   TEST_RESET_PATH,
   TEST_RESET_TOKEN_ENV,
 } from "../../../util/test-reset.js";
+import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
+import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
+import { BUILD_HASH_FILE } from "./build-info.js";
+import { MIGRATION_LEDGER_TABLE, MIGRATIONS_DIR } from "./migrations.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the
@@ -536,6 +540,7 @@ export function renderHttpIndex(
       tsImportSlot("~/db/schema"),
       tsImportSlot("~/db/seed"),
       'import { timingSafeEqual } from "node:crypto";',
+      'import { promises as fs } from "node:fs";',
       tsImportSlot("~/domain/events", {
         inlineType: true,
       }),
@@ -650,6 +655,61 @@ export function renderHttpIndex(
       '  app.get("/metrics", async (c) => {',
       "    const body = await registry.metrics();",
       '    return c.text(body, 200, { "Content-Type": registry.contentType });',
+      "  });",
+      // What is running, behind the scrape token: `build` is the hash of the
+      // generated project the image was built from (the Dockerfile writes it
+      // next to the bundle; outside an image there is none), `schema` the last
+      // migration this database applied (its migration ledger, named through
+      // the shipped journal), `toolchain` the version that generated it.
+      `  app.get(${JSON.stringify(INFO_PATH)}, async (c) => {`,
+      `    const build = await fs.readFile(new URL("./${BUILD_HASH_FILE}", import.meta.url), "utf8").then(`,
+      "      (text) => text.trim() || null,",
+      "      () => null,",
+      "    );",
+      // `schema` is the last migration each chain applied, by kind: the
+      // deployable's own chain and each context's, as the chain manifest lists
+      // them (`chainFolder`); each chain's ledger sits in its history schema.
+      // `null` for a chain that applied none, or when there is no database.
+      "    const lastApplied = async (historySchema: string, folder: string): Promise<string | null> => {",
+      "      try {",
+      `        const ledger = '"' + historySchema.replace(/"/g, '""') + '".${MIGRATION_LEDGER_TABLE}';`,
+      ...(usingMikro
+        ? [
+            "        const found = (await db.getConnection().execute(",
+            "          'select created_at::text as at from ' + ledger + ' order by created_at desc limit 1',",
+            "        )) as Array<{ at?: string }>;",
+            "        const at = found[0]?.at;",
+          ]
+        : [
+            "        const found = await db.execute(",
+            `          ${T.sql}.raw('select created_at::text as at from ' + ledger + ' order by created_at desc limit 1'),`,
+            "        );",
+            "        const at = (found.rows[0] as { at?: string } | undefined)?.at;",
+          ]),
+      "        if (at === undefined) return null;",
+      "        const journal = JSON.parse(",
+      `          await fs.readFile(${JSON.stringify(MIGRATIONS_DIR + "/")} + folder + "/meta/_journal.json", "utf8"),`,
+      "        ) as { entries: Array<{ when: number; tag: string }> };",
+      "        return journal.entries.find((e) => String(e.when) === at)?.tag ?? null;",
+      "      } catch {",
+      "        return null;",
+      "      }",
+      "    };",
+      "    const schema: { deployable: string | null; contexts: Record<string, string | null> } = {",
+      "      deployable: null,",
+      "      contexts: {},",
+      "    };",
+      `    const manifest = await fs.readFile(${JSON.stringify(`${MIGRATIONS_DIR}/${CHAIN_MANIFEST}`)}, "utf8").then(`,
+      "      (text) => JSON.parse(text) as { chains: Array<{ folder: string; schema: string }> },",
+      "      () => ({ chains: [] }),",
+      "    );",
+      "    for (const chain of manifest.chains) {",
+      "      const tag = await lastApplied(chain.schema, chain.folder);",
+      '      const [kind, name] = chain.folder.split("/");',
+      '      if (kind === "contexts" && name) schema.contexts[name] = tag;',
+      "      else schema.deployable = tag;",
+      "    }",
+      `    return c.json({ build, schema, toolchain: ${JSON.stringify(TOOLCHAIN_VERSION)} });`,
       "  });",
       ...testResetRoute,
       // Explicit routes mount AHEAD of the aggregate routers: Hono answers with

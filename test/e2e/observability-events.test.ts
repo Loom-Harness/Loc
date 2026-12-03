@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { TOOLCHAIN_VERSION } from "../../src/util/toolchain-version.js";
 import { generateBackendProject } from "./support/backend-project.js";
 import { requireDocker } from "./support/docker-probe.js";
 import { driveHandlerRoutes, expectHandlerObservability } from "./support/handler-obs.js";
@@ -262,7 +263,7 @@ describe.skipIf(!ENABLED)(
           {},
           { authorization: "Bearer not-the-token" },
         ];
-        for (const route of ["/metrics", "/openapi.json"]) {
+        for (const route of ["/metrics", "/openapi.json", "/info"]) {
           for (const headers of wrongTokens) {
             const refused = await fetch(`http://127.0.0.1:${port}${route}`, { headers });
             expect(refused.status, `${route} ${JSON.stringify(headers)}`).toBe(401);
@@ -271,6 +272,37 @@ describe.skipIf(!ENABLED)(
         }
         const spec = await fetch(`http://127.0.0.1:${port}/openapi.json`, { headers: SCRAPE_AUTH });
         expect(spec.status).toBe(200);
+        // `/info` names what is running.  Run from source (no image), there is
+        // no build hash; the schema is the migration this boot applied, read
+        // back from the database's migration ledger (one chain: the
+        // deployable's).
+        const info = await fetch(`http://127.0.0.1:${port}/info`, { headers: SCRAPE_AUTH });
+        expect(info.status).toBe(200);
+        // Expected: each chain the manifest lists, at its journal's last entry
+        // (this boot applied every one).
+        const migrations = path.join(outDir, "db/migrations");
+        const manifest = JSON.parse(
+          fs.readFileSync(path.join(migrations, "chains.json"), "utf8"),
+        ) as { chains: Array<{ folder: string }> };
+        const expected = {
+          deployable: null as string | null,
+          contexts: {} as Record<string, string | null>,
+        };
+        for (const { folder } of manifest.chains) {
+          const journal = JSON.parse(
+            fs.readFileSync(path.join(migrations, folder, "meta/_journal.json"), "utf8"),
+          ) as { entries: Array<{ tag: string }> };
+          const tag = journal.entries.at(-1)?.tag ?? null;
+          const [kind, name] = folder.split("/");
+          if (kind === "contexts" && name) expected.contexts[name] = tag;
+          else expected.deployable = tag;
+        }
+        expect(Object.keys(expected.contexts).length).toBeGreaterThan(0);
+        expect(await info.json()).toEqual({
+          build: null,
+          schema: expected,
+          toolchain: TOOLCHAIN_VERSION,
+        });
 
         // Prometheus scrape (M-T7.1): /metrics exposes the default runtime
         // metrics + the HTTP counter/histogram recorded for the /health

@@ -2316,7 +2316,7 @@ exactly when it reaches one of the routes the entry surface marks anonymous
 (`anonymousRoutes`, `src/ir/plan/entry-surface.ts`):
 
 - `/health` and `/ready`;
-- `/metrics` and `/openapi.json`, which check the scrape token instead
+- `/metrics`, `/openapi.json` and `/info`, which check the scrape token instead
   (`SCRAPE_TOKEN`, [observability](observability.md));
 - the dev-only test reset, and the OIDC sign-in handshake under `auth { oidc }`;
 - every route whose only gate is `requires true` (an anonymous caller has no
