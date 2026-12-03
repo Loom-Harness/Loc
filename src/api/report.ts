@@ -26,9 +26,10 @@ import {
 import { fixHintFor } from "../language/fix-hints.js";
 import type { Model } from "../language/generated/ast.js";
 import { addressOf, buildOutline } from "../language/print/index.js";
+import { TOOLCHAIN_VERSION } from "../util/toolchain-version.js";
 
-/** Single source for the `loomVersion` field and the CLI `.version()`. */
-export const LOOM_VERSION = "0.1.0";
+/** The `loomVersion` field and the CLI `.version()`: the toolchain version. */
+export const LOOM_VERSION = TOOLCHAIN_VERSION;
 
 /** Defensive fallback for an IR diagnostic that somehow lacks a `code`.
  *  Every `diags.push` in `validate.ts` now carries a stable `loom.*` code

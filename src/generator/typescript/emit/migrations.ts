@@ -97,7 +97,11 @@ export function migrationUnits(generations: readonly MigrationsIR[]): MigrationU
 }
 
 /** The ledger table every chain keeps in its history schema. */
-const MIGRATION_LEDGER_TABLE = "__drizzle_migrations";
+export const MIGRATION_LEDGER_TABLE = "__drizzle_migrations";
+
+/** The migrations folder, shipped in the image: the chain manifest and one
+ *  folder per chain (`chainFolder`), each with its own `meta/_journal.json`. */
+export const MIGRATIONS_DIR = "db/migrations";
 
 /** Emit the migration files, the per-chain journals, the chain manifest and
  *  the runner.  Both node persistence adapters apply the same files against
@@ -114,7 +118,7 @@ export function emitTypescriptMigrations(
   // imports it on exactly that condition.
   out.set("db/migrate.ts", persistence === "mikroorm" ? MIGRATE_MIKRO_TS : MIGRATE_TS);
   out.set("db/migrate-cli.ts", persistence === "mikroorm" ? MIGRATE_MIKRO_CLI_TS : MIGRATE_CLI_TS);
-  const root = "db/migrations";
+  const root = MIGRATIONS_DIR;
   const chains = chainHistories(sys, migrations);
   for (const h of chains) {
     const units = migrationUnits(h.migrations);
