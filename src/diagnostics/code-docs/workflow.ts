@@ -18,6 +18,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.workflow-send-result-unmatched": "13-workflows.md#send-and-step",
   "loom.workflow-step-undo-required": "13-workflows.md#send-and-step",
   "loom.workflow-step-duplicate": "13-workflows.md#send-and-step",
+  "loom.workflow-change-between-steps": "13-workflows.md#send-and-step",
   "loom.workflow-step-cross-storage": "13-workflows.md#send-and-step",
   "loom.workflow-send-outbox-unsupported": "13-workflows.md#send-and-step",
   "loom.workflow-inline-repository-call": "13-workflows.md#body-vocabulary",

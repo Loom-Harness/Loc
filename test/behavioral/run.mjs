@@ -41,6 +41,7 @@ import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runWorkflowRunChecks } from "./workflow-runs.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
@@ -549,6 +550,19 @@ if (only.length === 0 || only.includes("delivery-relay")) {
 if (only.length === 0 || only.includes("dead-letters")) {
   process.stdout.write("\n▶ dead-letters\n");
   const checks = await runDeadLetterChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The workflow-run checks (workflow-runs.mjs): a crash is a request that
+// never returns and a sweep that takes the run over, which no `test e2e`
+// block can drive.
+if (only.length === 0 || only.includes("workflow-runs")) {
+  process.stdout.write("\n▶ workflow-runs\n");
+  const checks = await runWorkflowRunChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

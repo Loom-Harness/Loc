@@ -5385,6 +5385,35 @@ system VanillaActor {
       operation addLine(qty: int) when qty > 0 { total := total + qty }
     }
     repository Orders for Order`),
+  // A body that keeps a run (a lone send commits on its own) changes the
+  // workflow's state after it, outside any step (row 668).
+  "loom.workflow-change-between-steps": `
+system S {
+  subdomain M {
+    context C {
+      aggregate Account with crudish {
+        bal: int
+        operation credit(n: int) { bal := bal + n }
+      }
+      repository Accounts for Account { }
+      command Credit { acct: Account id, n: int }
+      commandHandler CreditHandler(cmd: Credit) {
+        let a = Accounts.get(cmd.acct)
+        a.credit(cmd.n)
+      }
+      workflow W {
+        create(acct: Account id) {
+          send Credit { acct: acct, n: 1 }
+          let a = Accounts.get(acct)
+          a.credit(2)
+        }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource cs { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [cs], port: 3000 }
+}`,
   // An event-sourced workflow with only a command-triggered create and no
   // id-shaped state field: its event stream has no key, so it is refused even
   // though nothing consumes an event (the .NET / Java / Elixir ES emitters

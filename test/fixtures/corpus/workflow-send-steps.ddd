@@ -93,8 +93,7 @@ system WorkflowSendSteps {
       workflow LoneThenFail {
         create(acct: Account id) {
           send Credit { acct: acct, n: 5 }
-          let a = Accounts.get(acct)
-          a.credit(-1)
+          send Credit { acct: acct, n: -1 }
         }
       }
 
