@@ -1342,6 +1342,7 @@ export function generateTypeScriptForContexts(
       resourceSourceTypes,
       usingMikro,
       hatchHost,
+      { sys: system.sys, deployable: system.deployable },
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);

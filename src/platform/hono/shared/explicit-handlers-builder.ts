@@ -1,6 +1,11 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import {
+  renderCacheHit,
+  renderCacheStore,
+} from "../../../generator/typescript/emit/by-id-cache.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
@@ -114,11 +119,13 @@ import {
 import type {
   ApiIR,
   CommandHandlerIR,
+  DeployableIR,
   EnrichedBoundedContextIR,
   EnumIR,
   ExprIR,
   QueryHandlerIR,
   RouteIR,
+  SystemIR,
   TypeIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
@@ -203,6 +210,19 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 
 /** Kebab basename of a handler impl file (`PlaceOrder` → `place-order`). */
 const handlerKebab = (name: string): string => snake(name).replace(/_/g, "-");
+/** The system and deployable a route is served on. */
+export interface CacheHost {
+  readonly sys: SystemIR;
+  readonly deployable: DeployableIR;
+}
+
+/** The request id a cached handler route reads its entry under: the bound
+ *  param, or the record field the load reads. */
+function cachedIdExpr(cached: CachedHandlerRead): string {
+  const param = DOMAIN_NAMES.ts.binding(cached.id.param);
+  return cached.id.field === undefined ? param : `${param}.${cached.id.field}`;
+}
+
 /** The exported impl function name (`PlaceOrder` → `placeOrderImpl`). */
 const externImplFn = (name: string): string => `${DOMAIN_NAMES.ts.stem(name)}Impl`;
 /** Emitted impl file path (`out.set` key), rooted at the project src dir. */
@@ -461,6 +481,10 @@ function emitRouteHandler(
   /** Receives each request component this route's body names, with the
    *  aggregate routes file that declares it. */
   requestImports: Map<string, string> = new Map(),
+  /** The system and deployable the route is served on: the cache plan reads
+   *  them to decide whether the route answers the cached by-id read.  Absent
+   *  for a dispatch entry, which is never the request door. */
+  cacheHost: CacheHost | undefined = undefined,
 ): string[] {
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
@@ -561,6 +585,12 @@ function emitRouteHandler(
   // the `repo.toWire(...) as z.infer<typeof <Agg>Response>` body then agrees with
   // the schema under strict tsc (the scaffolded aggregate GET route's contract).
   const typedResponseName = hasReturn && ret && !ret.isCollection ? ret.respName : undefined;
+  // The cached by-id read this route answers (`cachedHandlerRead`).
+  const cached =
+    cacheHost && !h.extern
+      ? cachedHandlerRead(cacheHost.sys, ctx, h, cacheHost.deployable)
+      : undefined;
+  const cachedResponseType = typedResponseName ? `z.infer<typeof ${typedResponseName}>` : "unknown";
   // A plain scalar answer declares its own wire schema when the route takes
   // over a slot of the derived surface, so its 200 reads as the derived route's
   // does; any other route keeps the loose body.
@@ -957,11 +987,27 @@ function emitRouteHandler(
             : `${wireRespH(retMasked, retRepoVar!, projected)}`
         : `${retExpr} as ${scalar?.ts ?? "unknown"}`;
     if (!inTx) out.push(...dispatchEmits);
-    out.push(
-      success.body === "id-object"
-        ? `    return httpCtx.json({ id: ${retExpr} as string }, ${success.status});`
-        : `    return httpCtx.json(${payload}, ${success.status});`,
-    );
+    const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
+    if (cached && inlineCache && success.body !== "id-object") {
+      // The route runs the body itself: a hit answers before the load, a
+      // miss stores the answer the body built.
+      out.unshift(
+        ...renderCacheHit(cached.read, inlineCache, cachedResponseType, "    ", "httpCtx"),
+      );
+      const etag =
+        routeCc?.sendsETag && cc
+          ? `versionETag(${DOMAIN_NAMES.ts.binding(cc.loadedVar)}.${cc.versionField})`
+          : "null";
+      out.push(`    const __out = ${payload};`);
+      out.push(...renderCacheStore(cached.read, inlineCache, "__out", etag, "    ", "httpCtx"));
+      out.push(`    return httpCtx.json(__out, ${success.status});`);
+    } else {
+      out.push(
+        success.body === "id-object"
+          ? `    return httpCtx.json({ id: ${retExpr} as string }, ${success.status});`
+          : `    return httpCtx.json(${payload}, ${success.status});`,
+      );
+    }
   } else {
     if (!inTx) out.push(...dispatchEmits);
     out.push(`    return httpCtx.body(null, ${success.status});`);
@@ -991,8 +1037,24 @@ function emitRouteHandler(
     const ccArg = routeCc ? ", __cc" : "";
     const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${ccArg})`;
     if (hasReturn) {
+      const cachedId = cached ? cachedIdExpr(cached) : undefined;
+      if (cached && cachedId) {
+        head.push(...renderCacheHit(cached.read, cachedId, cachedResponseType, "    ", "httpCtx"));
+      }
       head.push(`    const __result = await ${call};`);
       if (routeCc?.sendsETag) head.push(`    httpCtx.header("etag", versionETag(__cc.version!));`);
+      if (cached && cachedId) {
+        head.push(
+          ...renderCacheStore(
+            cached.read,
+            cachedId,
+            "__result",
+            routeCc?.sendsETag ? "versionETag(__cc.version!)" : "null",
+            "    ",
+            "httpCtx",
+          ),
+        );
+      }
       head.push(
         success.body === "id-object"
           ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
@@ -1286,6 +1348,8 @@ export function buildExplicitRoutesFile(
   /** The hosting deployable: the hand-written handler's plan reads it to
    *  decide whether the caller is on `ctx`. */
   hatchHost: HatchHost | undefined = undefined,
+  /** The system and deployable the routes are served on (the by-id cache). */
+  cacheHost: CacheHost | undefined = undefined,
 ): string | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
   const routeBlocks: string[][] = [];
@@ -1390,7 +1454,17 @@ export function buildExplicitRoutesFile(
       );
     }
     routeBlocks.push(
-      emitRouteHandler(api, r, h, ctx, usingMikro, dispatchBlocks, hatchHost, requestImports),
+      emitRouteHandler(
+        api,
+        r,
+        h,
+        ctx,
+        usingMikro,
+        dispatchBlocks,
+        hatchHost,
+        requestImports,
+        cacheHost,
+      ),
     );
   }
   if (routeBlocks.length === 0) return undefined;
