@@ -60,14 +60,14 @@
     {
       "id": "SOL-002",
       "forRequirement": "US-002",
-      "title": "The catalog is served by the Product aggregate on its own deployable",
+      "title": "The catalog is served by the Product aggregate",
       "entitles": [
         {
           "qualifiedName": "Catalog.Products.Product",
           "kind": "aggregate"
         },
         {
-          "qualifiedName": "catalogApi",
+          "qualifiedName": "api",
           "kind": "deployable"
         }
       ]
@@ -153,8 +153,7 @@
       "Sales.Orders.Order.confirm": "operation",
       "Sales.Orders.placeOrder": "workflow",
       "api": "deployable",
-      "Catalog.Products.Product": "aggregate",
-      "catalogApi": "deployable"
+      "Catalog.Products.Product": "aggregate"
     },
     "testsByCodeElement": {
       "Sales.Orders.Order.confirm": [
@@ -221,7 +220,7 @@
   "summary": {
     "codeCoverage": {
       "covered": 3,
-      "total": 6
+      "total": 5
     },
     "requirementCoverage": {
       "covered": 4,

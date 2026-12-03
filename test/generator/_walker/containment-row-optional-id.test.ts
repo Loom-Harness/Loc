@@ -22,6 +22,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** Feliz hosts itself; every other frontend is a `web` bundle whose ui names
  *  its framework. */
@@ -58,7 +59,7 @@ const containmentSystem = (frontend: string): string => `
       platform: node, contexts: [Work], dataSources: [workState],
       serves: OpsApi, port: 4300
     }
-    deployable web { platform: ${isFeliz(frontend) ? "feliz" : "web"}, targets: api, hosts: Web }
+    deployable web { platform: ${isFeliz(frontend) ? "feliz" : "web"}${designClauseFor(frontend)}, targets: api, hosts: Web }
   }
 `;
 

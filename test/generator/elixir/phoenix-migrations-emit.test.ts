@@ -16,15 +16,31 @@ const EMPTY_SNAP: SchemaSnapshot = {
   tables: [],
 };
 
+/** The emitted files, each keyed by its path with the chain's folder
+ *  (`contexts/<Context>/`, `deployables/<name>/`) dropped — every generation
+ *  here belongs to one chain, so the file names alone are what is pinned. */
+function flat(out: Map<string, string>): Map<string, string> {
+  return new Map(
+    [...out].map(([k, v]) => [
+      k.replace(
+        /^priv\/repo\/migrations\/(contexts|deployables)\/[^/]+\//,
+        "priv/repo/migrations/",
+      ),
+      v,
+    ]),
+  );
+}
+
 function emit(ir: MigrationsIR): Map<string, string> {
   const out = new Map<string, string>();
   emitMigrations("phoenix_app", [ir], APP_MODULE, out);
-  return out;
+  return flat(out);
 }
 
 describe("phoenix migrations-emit — delta path", () => {
   it("renders one alter table block per addColumn step", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -50,6 +66,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("renders references(...) for an FK-carrying addColumn", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -74,6 +91,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("renders dropColumn / dropTable / addIndex steps", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -98,6 +116,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("renders a renameTable step as an Ecto `rename table(...), to: table(...)` (M-T2.1)", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -126,6 +145,7 @@ describe("phoenix migrations-emit — delta path", () => {
     // on Phoenix alone.  `execute/1` with the shared renderer's statement makes
     // the DDL bit-identical cross-backend.
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -155,6 +175,7 @@ describe("phoenix migrations-emit — delta path", () => {
     // have to guess (the pre-fix bug hardcoded `:text`, silently
     // converting the column's type).
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -177,6 +198,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("is a no-op when steps is empty", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,
@@ -191,6 +213,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("renders initial-migration createTable steps as one file per top-level table", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: null,
@@ -253,6 +276,7 @@ describe("phoenix migrations-emit — delta path", () => {
     // then hit `relation "<schema>.widgets" does not exist`.  The referenced table
     // must get the earlier timestamp.
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Catalog",
       storageName: "",
       baseline: null,
@@ -309,6 +333,7 @@ describe("phoenix migrations-emit — delta path", () => {
     // stream_id, version) PK, the bigserial `seq` cursor + its unique index,
     // and NO timestamps() — its time column is the explicit `occurred_at`.
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Ledger",
       storageName: "",
       baseline: null,
@@ -372,6 +397,7 @@ describe("phoenix migrations-emit — delta path", () => {
 
   it("creates the Postgres schema and prefixes table / FK / index when the table is schema-qualified", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Catalog",
       storageName: "",
       baseline: null,
@@ -440,6 +466,7 @@ describe("phoenix migrations-emit — SQL-expression column defaults", () => {
   // stays bare.
   it("wraps SQL-function defaults in fragment(...) and leaves literals bare", () => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: null,
@@ -490,13 +517,12 @@ describe("phoenix migrations-emit — SQL-expression column defaults", () => {
 });
 
 describe("phoenix migrations-emit — multi-module initial versions are unique", () => {
-  // A backend that serves >1 module writes all their initial migrations into
-  // ONE priv/repo/migrations/ dir.  Each module's versions are allocated from
-  // BASE_TIMESTAMP, so without a per-module offset every module's first table
-  // collides at 20260101000000 — and Ecto refuses to run a dir with a
-  // duplicated version (`migration version ... is duplicated`), crashing the
-  // release migrate-on-boot.  This pins that each module's block is offset.
+  // A backend that serves >1 context writes each context's initial migrations
+  // into its chain's own folder, run against its own schema_migrations.  The
+  // versions stay unique across chains all the same (the chain allocates each
+  // from its version), so a chain can later move into a folder beside others.
   const initialModule = (module: string, table: string, version: string): MigrationsIR => ({
+    chain: "context",
     module,
     storageName: "",
     baseline: null,
@@ -530,7 +556,12 @@ describe("phoenix migrations-emit — multi-module initial versions are unique",
       APP_MODULE,
       out,
     );
-    const versions = [...out.keys()].map((p) => p.match(/migrations\/(\d+)_/)![1]!);
+    expect([...out.keys()].map((p) => p.split("/").slice(0, 5).join("/")).sort()).toEqual([
+      "priv/repo/migrations/contexts/Builds",
+      "priv/repo/migrations/contexts/Catalog",
+      "priv/repo/migrations/contexts/People",
+    ]);
+    const versions = [...out.keys()].map((p) => p.match(/\/(\d+)_[^/]*$/)![1]!);
     expect(versions).toHaveLength(3);
     // All distinct — the bug emitted three files all at 20260101000000.
     expect(new Set(versions).size).toBe(3);
@@ -541,6 +572,7 @@ describe("initial data-migrations file (M-T2.3)", () => {
   it("emits sqlExec steps from an INITIAL generation into a trailing per-module data file", () => {
     const out = new Map<string, string>();
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: null,
@@ -564,7 +596,9 @@ describe("initial data-migrations file (M-T2.3)", () => {
     };
     emitMigrations("phoenix_app", [ir], APP_MODULE, out);
     const dataPath = [...out.keys()].find((p) => p.includes("_data_migrations_sales.exs"));
-    expect(dataPath).toBe("priv/repo/migrations/20260101900000_data_migrations_sales.exs");
+    expect(dataPath).toBe(
+      "priv/repo/migrations/contexts/Sales/20260101900000_data_migrations_sales.exs",
+    );
     const body = out.get(dataPath!)!;
     expect(body).toContain("defmodule PhoenixApp.Repo.Migrations.DataMigrationsSales do");
     expect(body).toContain(`execute("UPDATE sales.orders SET note = '' WHERE note IS NULL")`);
@@ -590,6 +624,7 @@ describe("initial data-migrations file (M-T2.3)", () => {
 describe("phoenix migrations-emit — a defaulted column add (M-T2.16)", () => {
   const addWithDefault = (def: string): string => {
     const ir: MigrationsIR = {
+      chain: "context",
       module: "Sales",
       storageName: "",
       baseline: EMPTY_SNAP,

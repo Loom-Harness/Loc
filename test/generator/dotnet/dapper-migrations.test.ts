@@ -52,23 +52,28 @@ describe("Dapper: the migration chain, emitted", () => {
   it("emits a versioned migration class per generation and a runner in place of the bootstrap", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
     const migrations = [...files.keys()].filter((p) => p.startsWith("d/Migrations/"));
-    expect(migrations).toEqual(["d/Migrations/20260101000000_Sales_Initial.cs"]);
+    expect(migrations).toEqual(["d/Migrations/contexts/Orders/20260101000000_Orders_Initial.cs"]);
     const initial = files.get(migrations[0]!)!;
     expect(initial).toContain(
-      "public sealed class M20260101000000_Sales_Initial : global::D.Infrastructure.Persistence.SchemaMigration",
+      "public sealed class M20260101000000_Orders_Initial : global::D.Infrastructure.Persistence.SchemaMigration",
     );
-    expect(initial).toContain('public override string Id => "20260101000000_Sales_Initial";');
+    expect(initial).toContain('public override string Id => "20260101000000_Orders_Initial";');
+    // It belongs to context Orders' chain, whose history the runner keeps apart.
+    expect(initial).toContain('public override string Chain => "context:Orders";');
     // No database predates the chain, so nothing is baselined: an Initial
     // carries no table list and the runner never adopts existing tables.
     expect(initial).not.toContain("CreatesTables");
 
     const runner = files.get("d/Infrastructure/Persistence/DbSchema.cs")!;
     expect(runner).not.toContain("CREATE TABLE IF NOT EXISTS orders");
-    expect(runner).toContain("public._migrations");
+    // One history per chain, in the chain's schema.
+    expect(runner).toContain('("context:Orders", "orders"),');
+    expect(runner).toContain("._migrations");
+    expect(runner).not.toContain("public._migrations");
     expect(runner).toContain("pg_advisory_lock");
     expect(runner).toContain("pg_advisory_unlock");
     expect(runner).toContain("BeginTransactionAsync");
-    expect(runner).toContain("INSERT INTO public._migrations (tag) VALUES (@tag)");
+    expect(runner).toContain('"INSERT INTO " + history + " (tag) VALUES (@tag)"');
     expect(runner).not.toContain("BaselineLegacyAsync");
     expect(runner).not.toContain("CreatesTables");
     expect(runner).not.toContain("SET SCHEMA");
@@ -85,7 +90,7 @@ describe("Dapper: the migration chain, emitted", () => {
   it("leaves the EF adapter's output alone — still EF migrations, no runner", async () => {
     const files = await generateSystemFiles(SOURCE("efcore"));
     expect(files.has("d/Infrastructure/Persistence/DbSchema.cs")).toBe(false);
-    const ef = files.get("d/Migrations/20260101000000_Sales_Initial.cs")!;
+    const ef = files.get("d/Migrations/contexts/Orders/20260101000000_Orders_Initial.cs")!;
     expect(ef).toContain("migrationBuilder.Sql(");
     expect(unverb(ef)).toContain('"total_amount"');
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Regression: a strict `>` / `<` numeric invariant on a NON-integer field
@@ -32,7 +33,7 @@ system Demo {
   api ParcelApi from S
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable svc { platform: ${platform} contexts: [C] serves: ParcelApi dataSources: [cState] port: ${port} }
+  deployable svc { platform: ${platformSource(platform)} contexts: [C] serves: ParcelApi dataSources: [cState] port: ${port} }
 }
 `;
 

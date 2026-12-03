@@ -63,7 +63,8 @@ system Acme {
 /** `(column name → nullable)` for the `audit_records` CREATE TABLE in the
  *  emitted SQL migrations — the real-Postgres side. */
 function columnsFromSql(sql: string): Map<string, boolean> {
-  const body = /CREATE TABLE "audit_records" \(\n([\s\S]*?)\n\);/.exec(sql)?.[1];
+  // In context S's schema: the audit table is the context's.
+  const body = /CREATE TABLE "s"\."audit_records" \(\n([\s\S]*?)\n\);/.exec(sql)?.[1];
   expect(body, "audit_records CREATE TABLE in the emitted migrations").toBeDefined();
   const out = new Map<string, boolean>();
   for (const line of (body as string).split("\n")) {
@@ -80,9 +81,10 @@ function columnsFromSql(sql: string): Map<string, boolean> {
 /** `(column name → nullable)` for the Drizzle `auditRecords` table — the PGlite
  *  side, since `synthDDL` reads exactly this to build its DDL. */
 function columnsFromDrizzle(schema: string): Map<string, boolean> {
-  const body = /export const auditRecords = pgTable\("audit_records", \{([\s\S]*?)\n\}/.exec(
-    schema,
-  )?.[1];
+  const body =
+    /export const sAuditRecords = sSchema\.table\("audit_records", \{([\s\S]*?)\n\}/.exec(
+      schema,
+    )?.[1];
   expect(body, "auditRecords pgTable in db/schema.ts").toBeDefined();
   const out = new Map<string, boolean>();
   for (const line of (body as string).split("\n")) {

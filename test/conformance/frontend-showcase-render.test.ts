@@ -3,8 +3,10 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GIVE_UP_SENTINEL } from "../../src/generator/_walker/give-up.js";
 import { analyzeFlutterParity } from "../../src/generator/flutter/parity.js";
+import type { AnyBackendPlatform } from "../_helpers/backend-system.js";
 import { repoRoot } from "../_helpers/examples.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Cross-frontend FEATURE-COMPLETENESS matrix — the frozen who-renders-what gate.
@@ -88,7 +90,7 @@ const GAPS: Record<string, string> = {
 /** The showcase UIs' three binding forms, plus the api each targets.
  *
  *  `bind` is the CLIENT form (a frontend deployable wired with `targets:`);
- *  `selfBind` re-points the same ui at the self-hosting deployable itself,
+ *  `selfBind` binds the same ui on the showcase's backend `api` itself,
  *  which is the only legal shape on Phoenix — `targets:` is a validator ERROR
  *  on a backend deployable, and `enrichDeployables` backfills `contextNames`
  *  from `targets:` only when `descriptorFor(platform).isFrontend`.  Getting
@@ -98,12 +100,12 @@ const GAPS: Record<string, string> = {
  *  §59/§63).  `generateSystemFiles` asserting phase ④ is what keeps it honest. */
 const UIS: Record<string, { bind: string; selfBind: string; api: string }> = {
   Console: {
-    bind: "ui: Console { Projects: dotnetApi, Delivery: dotnetApi, Accounts: dotnetApi }",
-    selfBind: "ui: Console { Projects: feCell, Delivery: feCell, Accounts: feCell }",
-    api: "dotnetApi",
+    bind: "ui: Console { Projects: api, Delivery: api, Accounts: api }",
+    selfBind: "ui: Console { Projects: api, Delivery: api, Accounts: api }",
+    api: "api",
   },
-  Ops: { bind: "ui: Ops", selfBind: "ui: Ops", api: "honoApi" },
-  Admin: { bind: "ui: Admin", selfBind: "ui: Admin", api: "honoApi" },
+  Ops: { bind: "ui: Ops", selfBind: "ui: Ops", api: "api" },
+  Admin: { bind: "ui: Admin", selfBind: "ui: Admin", api: "api" },
 };
 
 /** The ONE marker every walker give-up carries (`_walker/give-up.ts`).
@@ -135,8 +137,13 @@ const FLUTTER_COMMENT_ORIGIN = {
 interface Frontend {
   /** Matrix key. */
   readonly name: string;
-  /** The injected cell deployable for one ui. */
+  /** The injected cell deployable for one ui — or, for a self-hosting
+   *  frontend, the ui binding added to the showcase's backend `api`. */
   readonly deployable: (ui: string) => string;
+  /** The cell is the showcase's own backend `api`, re-targeted at this
+   *  platform and renamed `feCell`: a context belongs to exactly one backend
+   *  deployable, so a self-hosting frontend cannot be a second one. */
+  readonly selfHosted?: AnyBackendPlatform;
   /** Emitted paths carrying this frontend's RENDERED output.  Omitted = the
    *  whole deployable (a frontend project is nothing but rendered output). */
   readonly rendered?: RegExp;
@@ -152,7 +159,7 @@ interface Frontend {
 const spa =
   (platform: string) =>
   (ui: string): string =>
-    `    deployable feCell { platform: ${platform} targets: ${UIS[ui]!.api} ${UIS[ui]!.bind} port: 3900 auth: ui }`;
+    `    deployable feCell { platform: ${platform}${designClauseFor(platform)} targets: ${UIS[ui]!.api} ${UIS[ui]!.bind} port: 3900 auth: ui }`;
 
 /** A `web` cell rendering `framework`.  A ui renders in exactly one framework
  *  and the showcase's own uis render React, so a non-React cell binds a copy
@@ -162,7 +169,7 @@ const web =
   (ui: string): string => {
     const bind =
       framework === "react" ? UIS[ui]!.bind : UIS[ui]!.bind.replace(`ui: ${ui}`, `ui: ${ui}Cell`);
-    return `    deployable feCell { platform: web targets: ${UIS[ui]!.api} ${bind} port: 3900 auth: ui }`;
+    return `    deployable feCell { platform: web${designClauseFor(framework)} targets: ${UIS[ui]!.api} ${bind} port: 3900 auth: ui }`;
   };
 
 /** The showcase's `ui <name>` declaration, copied as `<name>Cell` rendering
@@ -216,21 +223,12 @@ const FRONTENDS: ReadonlyArray<Frontend> = [
     },
   },
   {
-    // Phoenix LiveView — the SELF-HOSTING topology.  It owns the contexts and
-    // renders the ui in one deployable; `serves:` is what lets `Console`'s api
-    // params bind back to `feCell` itself.  It writes Catalog on the database
-    // the showcase's `catalogCache` is filled from, so it lists the cache too
-    // (`loom.cache-writer-not-evicting`).
+    // Phoenix LiveView — the SELF-HOSTING topology.  The showcase's backend
+    // `api` owns the contexts; on Phoenix it renders the ui too, and
+    // `serves:` is what lets `Console`'s api params bind back to it.
     name: "heex",
-    deployable: (ui) => `    deployable feCell {
-        platform: elixir
-        contexts: [Catalog, Builds, People]
-        dataSources: [catalogState, buildsState, peopleState, catalogCache]
-        serves: ProjectsApi, DeliveryApi, AccountsApi
-        ${UIS[ui]!.selfBind}
-        port: 3900
-        auth: required
-    }`,
+    selfHosted: "elixir",
+    deployable: (ui) => `        ${UIS[ui]!.selfBind}`,
     // A Phoenix deployable emits the WHOLE backend under `fe_cell/`, not just
     // rendered markup — and one of those backend files legitimately contains a
     // `FALLBACK_MARKERS` substring: `not_found_controller.ex` answers a 404 with
@@ -259,7 +257,19 @@ const base = fs
   .readFileSync(path.join(repoRoot, "examples", "showcase.ddd"), "utf8")
   .replace(/\n {4}theme \{\n[\s\S]*?\n {4}\}\n/, "\n");
 
+// The last line of the backend `api`'s block — a self-hosting cell's ui
+// binding lands after it.
+const API_ANCHOR = `        serves: ProjectsApi, DeliveryApi, AccountsApi
+        port: 3000
+        auth: required
+`;
+
 function sourceFor(frontend: Frontend, ui: string): string {
+  if (frontend.selfHosted) {
+    const bound = base.replace(API_ANCHOR, `${API_ANCHOR}${frontend.deployable(ui)}\n`);
+    if (bound === base) throw new Error("backend `api` anchor no longer matches showcase.ddd");
+    return bound;
+  }
   const copy = ["vue", "svelte", "angular"].includes(frontend.name)
     ? `${uiCopy(base, ui, frontend.name)}\n\n`
     : "";
@@ -277,7 +287,10 @@ function sourceFor(frontend: Frontend, ui: string): string {
 async function renderCell(frontend: Frontend, ui: string): Promise<string | null> {
   let files: Map<string, string>;
   try {
-    files = await generateSystemFiles(sourceFor(frontend, ui));
+    const source = sourceFor(frontend, ui);
+    files = frontend.selfHosted
+      ? await generateSystemFilesOnBackends(source, "api", { [frontend.selfHosted]: "feCell" })
+      : await generateSystemFiles(source);
   } catch (e) {
     return `THROW: ${(e as Error).message}`;
   }

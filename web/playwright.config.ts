@@ -41,7 +41,6 @@ const HEAVY_PREVIEW_SPECS = [
   "**/*-preview-runtime.spec.ts",
   "**/preview-shadcn.spec.ts",
   "**/runtime.spec.ts",
-  "**/multi-backend-runtime.spec.ts",
   "**/multi-frontend-preview.spec.ts",
   "**/channels-broker.spec.ts",
   "**/cross-deployable-runtime.spec.ts",

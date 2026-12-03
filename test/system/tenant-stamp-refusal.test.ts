@@ -16,7 +16,7 @@
 // one forgotten", and a per-backend suite cannot see that.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const SRC = `
 system Multi {
@@ -35,19 +35,22 @@ system Multi {
   resource cState { for: C, kind: state, use: primary }
 
   deployable apiNode { platform: node   contexts: [C] dataSources: [cState] auth: required port: 3001 }
-  deployable apiNet  { platform: dotnet contexts: [C] dataSources: [cState] auth: required port: 3002 }
-  deployable apiEx   { platform: elixir contexts: [C] dataSources: [cState] auth: required port: 3003 }
-  deployable apiPy   { platform: python contexts: [C] dataSources: [cState] auth: required port: 3004 }
-  deployable apiJv   { platform: java   contexts: [C] dataSources: [cState] auth: required port: 3005 }
 }`;
 
 let cached: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  // Through the shared helper, so this fixture is held to the same phase
-  // ①/④/⑦ assertions as every other — a five-backend model that silently
-  // stopped validating would otherwise let every assertion below read
-  // output no user could obtain (`direct-generate-systems-ratchet`, M-T9.35).
-  if (!cached) cached = await generateSystemFiles(SRC);
+  // One model with one backend, generated once per backend platform, each
+  // variant through the shared helper's phase ①/④/⑦ assertions — a model that
+  // stopped validating would otherwise let every assertion below read output
+  // no user could obtain.
+  if (!cached)
+    cached = await generateSystemFilesOnBackends(SRC, "apiNode", {
+      node: "apiNode",
+      dotnet: "apiNet",
+      elixir: "apiEx",
+      python: "apiPy",
+      java: "apiJv",
+    });
   return cached;
 }
 

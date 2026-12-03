@@ -266,8 +266,8 @@ Phoenix the counters are declared in the Telemetry supervisor and fed by
 `[:<app>, :domain, :*]` (the app module's snake-case name) `:telemetry` events at the seams.
 
 ```bash
-# Scrape once.
-curl -s localhost:3000/metrics
+# Scrape once (node answers only the scrape token).
+curl -s -H "Authorization: Bearer $SCRAPE_TOKEN" localhost:3000/metrics
 
 # Request rate over 1m (PromQL).
 rate(http_requests_total[1m])
@@ -293,10 +293,10 @@ consumer migration.
 ## Metrics collector (Prometheus)
 
 Every generated **backend** also exposes a Prometheus scrape target at
-**`GET /metrics`** (M-T7.1). The system composer wires a collector into an
+**`GET /metrics`**. The system composer wires a collector into an
 **opt-in overlay**, so one command gives a running monitoring surface with
 zero setup — and a plain `docker compose up` stays the app and its database,
-nothing else (M-FT.13):
+nothing else:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.obs.yml up
@@ -325,19 +325,53 @@ Both are additive — a system with no backend deployable emits neither the
 overlay nor the scrape config, and the base compose does not advertise an
 overlay that is not there.
 
-**`/metrics` is UNAUTHENTICATED, deliberately** — it sits on every backend's
-auth-bypass list beside `/health` and `/ready`, on all five backends, whatever
-the deployable's `auth:` setting. The reason is that both halves of the scrape
-come out of the same generator: `monitoring/prometheus.yml` (and the k8s
-`prometheus.io/*` annotations) carry no credentials, so a gated `/metrics`
-would answer every scrape Loom itself configured with a 401 — a monitoring
-stack that cannot monitor (finding F-022). The alternative — minting a static
-bearer token into both the generated app and the generated scrape job — puts a
-long-lived shared secret in the repository and still protects nothing once the
-port is published. Treat `/metrics` as an operations surface: keep the backend
-port on the internal network (compose already publishes it only to localhost),
-or front it with an authenticating proxy. It carries counters, histograms and
-process gauges — never request bodies, principals or tenant data.
+**On `platform: node`, `/metrics`, `/openapi.json` and `/info` answer only the
+scrape token.** The backend reads it from `SCRAPE_TOKEN` and compares the request's
+`Authorization: Bearer <token>` with it; a missing or wrong token, or an unset
+`SCRAPE_TOKEN`, is a 401 problem with a `WWW-Authenticate: Bearer` challenge.
+Both halves of the scrape come out of the same generator, so they agree: the
+generated compose sets `SCRAPE_TOKEN` on each such backend, and
+`monitoring/prometheus.yml` sends the same value from that job's
+`authorization` block.  That value is a development one, like the stack's
+database password; a real deployment replaces it in both places.
+
+`GET /info` names what is running:
+
+```json
+{
+  "build": "9fa38644…5e1918a9e3",
+  "schema": { "deployable": "20260101000000_api_runtime", "contexts": { "Accounts": "20260102000000_accounts_initial", "Sales": null } },
+  "toolchain": "0.1.0"
+}
+```
+
+- `build` — the hash of the generated project the image was built from: the
+  Dockerfile's build stage hashes every file of the project as copied in
+  (paths sorted; dependencies and build output left out) and writes it next to
+  the bundle, so the same generated tree always builds the same hash.  It is
+  never a committed file, so two branches that regenerated still merge
+  cleanly.  Run from source (`npm run dev`), there is no image and `build` is
+  `null`.
+- `schema` — for each migration chain, the last migration the database
+  applied, read from that chain's ledger and named by its shipped journal:
+  `deployable` for the deployable's own chain, and `contexts` by context name,
+  as `db/migrations/chains.json` lists them.  A chain that has applied
+  nothing, or a deployable with no database, reports `null`.  A deployable
+  that shares another's database reads the same ledgers.
+- `toolchain` — the version of the toolchain that generated the project.
+
+On Kubernetes the token is a key of the generated `Secret` (and of the Helm
+chart's `secrets:` values).  A `prometheus.io/*` annotation cannot carry a
+token, so the scrape job sends it: give the pod-annotation job an
+`authorization` block whose `credentials_file` holds the Secret's value, or
+scrape through a ServiceMonitor with `bearerTokenSecret` naming the Secret key.
+
+The frozen backends leave `/metrics` and `/openapi.json` open, beside `/health`
+and `/ready`, serve no `/info`, and their Prometheus jobs carry no `authorization`: a known
+difference.  Keep such a backend's port on the internal network (compose
+publishes it only to localhost), or front it with an authenticating proxy.
+The metrics carry counters, histograms and process gauges, never request
+bodies, principals or tenant data.
 
 ## Tracing (OpenTelemetry)
 

@@ -52,6 +52,7 @@ system VoCrossContext {
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Directory, Billing]
     dataSources: [directoryState, billingState]
     serves: CommerceApi

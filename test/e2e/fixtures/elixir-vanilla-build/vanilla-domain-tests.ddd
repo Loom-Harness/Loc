@@ -101,6 +101,7 @@ system Shop {
   resource sellingState { for: Selling, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Selling]
     dataSources: [sellingState]
     serves: SalesApi

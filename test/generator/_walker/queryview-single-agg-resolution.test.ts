@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const HOST: Record<string, string> = {
   react: "web",
@@ -61,7 +62,7 @@ system QvSingle {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: ${HOST[framework]} targets: api ui: App { Ops: api } port: 3007 }
+  deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App { Ops: api } port: 3007 }
 }`;
 
 /** The PAGE the frontend renders — not the whole project.  Scoped deliberately:
@@ -158,7 +159,7 @@ system VerbName {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: web targets: api ui: App { Ops: api } port: 3007 }
+  deployable app { platform: web design: mantine targets: api ui: App { Ops: api } port: 3007 }
 }`);
   const page = [...files].find(([p]) => /kitchen\.tsx$/.test(p))?.[1] ?? "";
   expect(page).not.toBe("");

@@ -30,6 +30,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
 system C7 {
@@ -57,7 +58,7 @@ system C7 {
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Ord]
     dataSources: [ordState]
     serves: OrdApi

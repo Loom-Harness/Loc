@@ -53,15 +53,20 @@ function project(fields: string): string {
   fs.writeFileSync(path.join(dir, "app.ddd"), model(fields));
   return dir;
 }
-const chainFiles = (dir: string) => fs.readdirSync(path.join(dir, "migrations")).sort();
+/** Every chain file under `migrations/`, as its path inside it. */
+const chainFiles = (dir: string): string[] =>
+  (fs.readdirSync(path.join(dir, "migrations"), { recursive: true }) as string[])
+    .map((f) => f.split(path.sep).join("/"))
+    .filter((f) => f.endsWith(".json"))
+    .sort();
 
 describe("ddd migrate status", () => {
-  it("names each module's head and its unrecorded steps", () => {
+  it("names each chain's head and its unrecorded steps", () => {
     const dir = project("label: string");
     expect(runCli(["migrate", "status", "app.ddd"], dir).out).toContain("No migrations/ yet");
     expect(runCli(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
     expect(runCli(["migrate", "status", "app.ddd"], dir).out).toMatch(
-      /Sales\s+up to date at \d+ Initial/,
+      /context Sales\s+up to date at \d+ Initial/,
     );
 
     fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string  note: string?"));
@@ -69,7 +74,10 @@ describe("ddd migrate status", () => {
     expect(status.status).toBe(0);
     const json = JSON.parse(status.out.slice(status.out.indexOf("{")));
     expect(json.modules).toEqual([
+      // The deployable's chain: no runtime tables, nothing recorded.
+      { chain: "deployable", module: "api", unrecordedSteps: 0, destructive: false },
       {
+        chain: "context",
         module: "Sales",
         head: { version: json.head, name: "Initial" },
         unrecordedSteps: 1,
@@ -88,7 +96,9 @@ describe("ddd migrate status", () => {
     const json = JSON.parse(
       runCli(["migrate", "status", "--json", "app.ddd"], dir).out.replace(/^[^{]*/, ""),
     );
-    expect(json.modules[0].destructive).toBe(true);
+    expect(json.modules.find((m: { module: string }) => m.module === "Sales").destructive).toBe(
+      true,
+    );
   });
 
   it("migrate add prints a refusal with its loom code", () => {
@@ -139,7 +149,8 @@ describe("the migration tools agree with the CLI", () => {
     fs.writeFileSync(path.join(dir, "app.ddd"), edited);
     expect(runCli(["migrate", "add", "add-note", "app.ddd"], dir).status).toBe(0);
     const cliEntry = files(dir).find((f) => !chain.some((c) => c.name === f.name))!;
-    const version = cliEntry.name.slice(0, cliEntry.name.indexOf("_"));
+    const base = cliEntry.name.slice(cliEntry.name.lastIndexOf("/") + 1);
+    const version = base.slice(0, base.indexOf("_"));
 
     const recorded = (await callTool("loom_migration_record", {
       source: edited,
@@ -164,7 +175,7 @@ describe("ddd migrate remove", () => {
 
     const removed = runCli(["migrate", "remove", "app.ddd"], dir);
     expect(removed.status).toBe(0);
-    expect(removed.out).toMatch(/removed\s+migrations\/\d+_sales_add_note\.json/);
+    expect(removed.out).toMatch(/removed\s+migrations\/contexts\/Sales\/\d+_add_note\.json/);
     expect(chainFiles(dir)).toHaveLength(1);
     expect(runCli(["migrate", "status", "app.ddd"], dir).out).toContain("1 unrecorded step(s)");
   });
@@ -190,7 +201,7 @@ describe("ddd migrate rebase", () => {
 
     // The merge: both migrations, both fields.
     for (const f of chainFiles(branchB)) {
-      fs.copyFileSync(path.join(branchB, "migrations", f), path.join(main, "migrations", f));
+      fs.cpSync(path.join(branchB, "migrations", f), path.join(main, "migrations", f));
     }
     fs.writeFileSync(
       path.join(main, "app.ddd"),
@@ -208,10 +219,68 @@ describe("ddd migrate rebase", () => {
     // One list again, every change recorded, and generate renders it.
     expect(runCli(["migrate", "status", "app.ddd"], main).out).toMatch(/up to date/);
     expect(runCli(["generate", "system", "app.ddd", "-o", "out"], main).status).toBe(0);
-    const sql = fs
-      .readdirSync(path.join(main, "out", "api", "db", "migrations"))
-      .filter((f) => f.endsWith(".sql"));
+    const sql = (
+      fs.readdirSync(path.join(main, "out", "api", "db", "migrations"), {
+        recursive: true,
+      }) as string[]
+    ).filter((f) => f.endsWith(".sql"));
     expect(sql).toHaveLength(3);
+  });
+
+  it("merges two branches that recorded into different chains, re-recording a version clash", () => {
+    // main records the Initial; one branch adds `Invoice` to a new context,
+    // the other `note` to Sales: each records into its own chain.
+    const twoContexts = (fields: string, invoice: boolean) =>
+      model(fields)
+        .replace(
+          "  api SalesApi from Sales",
+          invoice
+            ? "  subdomain Billing { context Billing { aggregate Invoice with crudish { total: int } repository Invoices for Invoice {} } }\n  api SalesApi from Sales"
+            : "  api SalesApi from Sales",
+        )
+        .replace(
+          "resource st { for: Sales, kind: state, use: pg }",
+          invoice
+            ? "resource st { for: Sales, kind: state, use: pg }\n  resource bt { for: Billing, kind: state, use: pg }"
+            : "resource st { for: Sales, kind: state, use: pg }",
+        )
+        .replace(
+          "contexts: [Sales]  dataSources: [st]",
+          invoice
+            ? "contexts: [Sales, Billing]  dataSources: [st, bt]"
+            : "contexts: [Sales]  dataSources: [st]",
+        );
+    const main = project("label: string");
+    runCli(["migrate", "add", "initial", "app.ddd"], main);
+    const branch = project("label: string");
+    fs.cpSync(path.join(main, "migrations"), path.join(branch, "migrations"), { recursive: true });
+    fs.writeFileSync(path.join(main, "app.ddd"), twoContexts("label: string", true));
+    expect(runCli(["migrate", "add", "billing", "app.ddd"], main).status).toBe(0);
+    fs.writeFileSync(
+      path.join(branch, "app.ddd"),
+      twoContexts("label: string  note: string?", false),
+    );
+    expect(runCli(["migrate", "add", "add-note", "app.ddd"], branch).status).toBe(0);
+
+    for (const f of chainFiles(branch)) {
+      fs.cpSync(path.join(branch, "migrations", f), path.join(main, "migrations", f));
+    }
+    fs.writeFileSync(path.join(main, "app.ddd"), twoContexts("label: string  note: string?", true));
+    expect(chainFiles(main).filter((f) => f.startsWith("contexts/Sales/"))).toHaveLength(2);
+    expect(chainFiles(main).filter((f) => f.startsWith("contexts/Billing/"))).toHaveLength(1);
+    // No fork: each chain is one list.  Within a day of the Initial both
+    // branches drew the same version (the Initial's reservation), which a
+    // deployable's one migration directory cannot hold, so one is re-recorded.
+    const clash = runCli(["migrate", "status", "app.ddd"], main);
+    expect(clash.out).toContain("shares its version with another chain's entry");
+    expect(clash.out).not.toContain("two heads");
+    expect(runCli(["migrate", "rebase", "app.ddd"], main).status).toBe(0);
+    const versions = chainFiles(main).map((f) => f.split("/").at(-1)!.split("_")[0]);
+    expect(versions).toHaveLength(3);
+    expect(new Set(versions).size).toBe(3);
+    expect(runCli(["migrate", "status", "app.ddd"], main).out).not.toMatch(/unrecorded/);
+    const gen = runCli(["generate", "system", "app.ddd", "-o", "out"], main);
+    expect(gen.status, gen.out).toBe(0);
   });
 
   it("does nothing on a chain with one head", () => {

@@ -32,7 +32,7 @@ const system = (pages = PAGES, i18n = ""): string => `
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: feliz, targets: api, ui: Web { Ops: api }, port: 3001 }
+    deployable web { platform: feliz design: corporate, targets: api, ui: Web { Ops: api }, port: 3001 }
   }
 `;
 

@@ -42,6 +42,9 @@ import * as schema from ${J(join(deplDir, "db/schema.ts"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 
+/** The platform clause as source text: Elixir renders its ui, so it names its design. */
+const platformSource = (p) => (p === "elixir" ? "elixir design: coreComponents" : p);
+
 export async function boot() {
   const pglite = new PGlite();
   const db = drizzle(pglite, { schema });

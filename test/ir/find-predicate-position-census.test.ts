@@ -34,6 +34,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The four relational adapters a criterion predicate can be lowered by. */
 const ADAPTERS = [
@@ -194,7 +195,7 @@ ${finds}
       storage pg { type: postgres }
       resource cState { for: C, kind: state, use: pg }
       deployable api {
-        platform: ${platform}
+        platform: ${platformSource(platform)}
         contexts: [C]
         dataSources: [cState]
         serves: OrdersApi

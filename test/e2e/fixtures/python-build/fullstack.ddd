@@ -23,6 +23,7 @@ system PyFullstack {
 
   deployable app {
     platform: python
+    design: mantine
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

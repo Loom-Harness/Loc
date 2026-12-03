@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Claims-eval D4 — an `emit` nested in a workflow branch.
@@ -46,7 +47,7 @@ system R { subdomain S { context A {
 } }
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [A], dataSources: [a], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], port: 3000 }
 }
 `;
 

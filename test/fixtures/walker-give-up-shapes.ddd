@@ -91,6 +91,7 @@ system WalkerGiveUpShapes {
   }
   deployable web {
     platform: web
+    design: mantine
     targets: d
     ui: Console
     port: 3000

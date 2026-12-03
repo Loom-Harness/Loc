@@ -34,16 +34,20 @@
 // ZodError into the wire shape) lives in the Hono runtime test suite;
 // here we assert the emitted source is structurally correct.
 
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
+import { onBackend } from "../../_helpers/backend-system.js";
+import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..");
 
+// acme's one backend deployable `api`, re-targeted at Hono.
 async function buildAcme(): Promise<{ files: Map<string, string> }> {
-  return { files: await generateSystemFilesFromProject(path.join(repoRoot, "examples/acme.ddd")) };
+  const acme = readFileSync(path.join(repoRoot, "examples/acme.ddd"), "utf8");
+  return { files: await generateSystemFiles(onBackend(acme, "api", "node")) };
 }
 
 function honoRootOf(files: Map<string, string>): string {

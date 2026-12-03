@@ -133,16 +133,19 @@ describe("python provenance runtime (W2)", () => {
 
   it("takes the co-located column and the history table from the MigrationsIR chain", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const sql = [...files.keys()].filter((k) => /\/migrations\/[^/]+\.sql$/.test(k));
-    // Only the chain's own generation — no out-of-chain late migration.
-    expect(sql).toEqual([expect.stringMatching(/_ordering_initial\.sql$/)]);
+    const sql = [...files.keys()].filter((k) => /\/migrations\/.*\/[^/]+\.sql$/.test(k));
+    // Only the context chain's own generation — no out-of-chain late
+    // migration, and the history table is the context's.
+    expect(sql.sort()).toEqual([expect.stringMatching(/_ordering_initial\.sql$/)]);
     const initial = files.get(sql[0]!)!;
     // The orders table lives in the `ordering` schema.
     expect(initial).toMatch(
       /CREATE TABLE "ordering"\."orders" \([^;]*"total_provenance" JSONB NULL/,
     );
-    expect(initial).toContain('CREATE TABLE "provenance_records"');
+    expect(initial).toContain('CREATE TABLE "ordering"."provenance_records"');
     expect(initial).toContain('CREATE INDEX "provenance_records_correlation_idx"');
+    // The model maps the same schema.
+    expect(files.get("d/app/db/provenance.py")).toContain('{"schema": "ordering"},');
   });
 
   it("marking an existing field `provenanced` adds its column in a NEW migration", async () => {
@@ -150,10 +153,9 @@ describe("python provenance runtime (W2)", () => {
     const before = await generateEvolvedSystemFiles([SOURCE]);
     const after = await generateEvolvedSystemFiles([SOURCE, v2]);
     const migs = (m: Map<string, string>) =>
-      [...m.keys()].filter((k) => /\/migrations\/[^/]+\.sql$/.test(k)).sort();
-    const [initial] = migs(before);
-    expect(after.get(initial!)).toBe(before.get(initial!));
-    const added = migs(after).filter((k) => k !== initial);
+      [...m.keys()].filter((k) => /\/migrations\/.*\/[^/]+\.sql$/.test(k)).sort();
+    for (const initial of migs(before)) expect(after.get(initial)).toBe(before.get(initial));
+    const added = migs(after).filter((k) => !migs(before).includes(k));
     expect(added).toHaveLength(1);
     expect(after.get(added[0]!)).toBe(
       'ALTER TABLE "ordering"."orders" ADD COLUMN IF NOT EXISTS "discount_provenance" JSONB NULL;\n',
@@ -164,7 +166,7 @@ describe("python provenance runtime (W2)", () => {
     const files = await generateSystemFiles(PLAIN);
     expect([...files.keys()].some((k) => k.endsWith("/app/domain/provenance.py"))).toBe(false);
     expect([...files.keys()].some((k) => k.endsWith("/app/db/provenance.py"))).toBe(false);
-    const ddl = [...files.entries()].filter(([k]) => /\/migrations\/[^/]+\.sql$/.test(k));
+    const ddl = [...files.entries()].filter(([k]) => /\/migrations\/.*\/[^/]+\.sql$/.test(k));
     expect(ddl.some(([, sql]) => sql.includes("provenance"))).toBe(false);
     const agg = file(files, "/app/domain/item.py");
     expect(agg).not.toContain("record(");

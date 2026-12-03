@@ -77,7 +77,7 @@ describe("vanilla foundation — workflow-instance read endpoints", () => {
         }
         storage primary { type: postgres }
         resource fState { for: F, kind: state, use: primary }
-        deployable api { platform: elixir  contexts: [F]  dataSources: [fState]  port: 4000 }
+        deployable api { platform: elixir design: coreComponents  contexts: [F]  dataSources: [fState]  port: 4000 }
       }
     `;
     const files = await generateSystemFiles(SRC);
@@ -128,7 +128,7 @@ describe("workflow-instance LIST wire shape", () => {
     api A from F
     storage pg { type: postgres }
     resource fState { for: F, kind: state, use: pg }
-    deployable api { platform: elixir  contexts: [F]  serves: A  dataSources: [fState]  port: 4000 }
+    deployable api { platform: elixir design: coreComponents  contexts: [F]  serves: A  dataSources: [fState]  port: 4000 }
   }`;
 
   it("agrees with the array-typed list schema this backend emits for it", async () => {

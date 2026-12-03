@@ -77,16 +77,9 @@ system StoreShowcaseElixir {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  deployable api {
-    platform: node
-    contexts: [Sales]
-    dataSources: [salesState]
-    serves: SalesApi
-    port: 3000
-  }
-
   deployable webApp {
     platform: elixir
+    design: coreComponents
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

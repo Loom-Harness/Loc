@@ -18,6 +18,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const source = (extra: string): string => `system R {
   subdomain S { context C {
@@ -100,7 +101,7 @@ describe("M-T6.90 — EF loads a second handle of a tracked row into a fork", ()
     const files = await generateSystemFiles(
       readFileSync("test/fixtures/corpus/tenancy-owned.ddd", "utf8").replace(
         "__PLATFORM__",
-        "dotnet",
+        platformSource("dotnet"),
       ),
     );
     const ctx = file(files, "Infrastructure/Persistence/AppDbContext.cs");

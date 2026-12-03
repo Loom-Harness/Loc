@@ -9,9 +9,9 @@ import type {
   MigrationsIR,
   SchemaSnapshot,
 } from "../../src/ir/types/migrations-ir.js";
-import { buildMigrations, type MigrationWarning } from "../../src/system/migrations-builder.js";
-import { memorySnapshotStore } from "../../src/system/snapshot.js";
+import type { MigrationWarning } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 
 // A `unique (…)` index follows a `softDeletable` flip.
 //
@@ -50,7 +50,7 @@ const BACKFILL = `migration "soft" { Account.isDeleted = false }`;
 
 async function baseline(softDelete: boolean): Promise<SchemaSnapshot> {
   const loom = await buildLoomModel(src(softDelete));
-  return buildMigrations(loom.systems[0]!, memorySnapshotStore({}), {})[0]!.next;
+  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
 }
 
 async function evolve(
@@ -60,7 +60,7 @@ async function evolve(
 ): Promise<{ mig: MigrationsIR; warnings: MigrationWarning[] }> {
   const loom = await buildLoomModel(v2);
   const warnings: MigrationWarning[] = [];
-  const mig = buildMigrations(loom.systems[0]!, memorySnapshotStore({ Banking: base }), {
+  const mig = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, { Banking: base }), {
     sqlSteps: loom.sqlMigrationSteps,
     renameIntents: loom.renameIntents,
     tableRenameIntents: loom.tableRenameIntents,

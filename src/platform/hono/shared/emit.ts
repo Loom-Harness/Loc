@@ -1,7 +1,9 @@
+import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
@@ -16,9 +18,14 @@ import {
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
+import {
+  handlersDeleteRows,
+  referencedDeleteAnswer,
+  workflowsReachDelete,
+} from "../../../ir/plan/referenced-delete.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
-import { migratesAtBoot } from "../../../ir/util/databases.js";
+import { contextKeepsRuns } from "../../../ir/plan/workflow-run.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 // This orchestrator (project assembly: which files, framework wiring,
@@ -129,6 +136,7 @@ import {
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { handlerFor } from "../../../ir/plan/command-bus.js";
+import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import {
   type BoundedContextIR,
   contextUsesMoney,
@@ -217,6 +225,7 @@ import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitAuthFiles } from "./auth-emit.js";
+import { raisesNotImplemented } from "./error-ladder.js";
 import {
   buildContextBusFile,
   buildContextDispatchFile,
@@ -387,6 +396,7 @@ function errorsTs(
   emitValueObjectInvariant = false,
   emitDomainFloorCodes = false,
   emitSavePrecondition = false,
+  emitReferencedInUse = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
@@ -479,6 +489,20 @@ export class SavePreconditionError extends Error {
     super(\`\${aggregate} \${id} failed its save-time precondition (\${error})\`);
     this.name = "SavePreconditionError";
     this.error = error;
+  }
+}
+`
+    : ""
+}${
+  emitReferencedInUse
+    ? `/** A delete the request asked for hit a row another row still names (its
+ *  foreign key is \`ON DELETE RESTRICT\`) — raised by a command handler's
+ *  \`Repo.remove(o)\`.  The per-router catch answers it with the resolved
+ *  \`ReferencedInUse\` status; \`message\` is the problem detail. */
+export class ReferencedInUseError extends Error {
+  constructor(aggregate: string) {
+    super(\`${referencedDeleteAnswer().detail("${aggregate}")}\`);
+    this.name = "ReferencedInUseError";
   }
 }
 `
@@ -985,6 +1009,10 @@ export function generateTypeScriptForContexts(
   // Uses the shared IR predicate so the operation ∪ create ∪ destroy gate
   // can't drift back to operations-only (the pre-#1503 bug).
   const emitAudit = contexts.some(contextHasAuditedTarget);
+  // The aggregates whose audit / provenance rows this deployable writes, each
+  // against its context's schema — the tables the schema module declares.
+  const auditTargets = historyTargets(contexts, system.sys, "audit");
+  const provenanceTargets = historyTargets(contexts, system.sys, "provenance");
 
   // Multi-context Hono deployables (e.g. acme's catalogWeb spanning
   // Catalog + CustomerMgmt) need the shared domain files to UNION
@@ -1077,9 +1105,10 @@ export function generateTypeScriptForContexts(
   // The 501 arm + its error class ride on the presence of an `extern` operation or
   // handler — the only seams whose generated stub throws it.  A project with none stays
   // byte-identical.
-  const emitNotImplemented =
-    merged.aggregates.some((a) => a.operations.some((o) => o.extern)) ||
-    [...(merged.commandHandlers ?? []), ...(merged.queryHandlers ?? [])].some((h) => h.extern);
+  const emitNotImplemented = raisesNotImplemented(merged.aggregates, [
+    ...(merged.commandHandlers ?? []),
+    ...(merged.queryHandlers ?? []),
+  ]);
   // `ValueObjectInvariantError` + its `domainFloorProblem` answer ride on a
   // hosted value object declaring an invariant (M-T5.1) — nothing else raises
   // it, so a project without one stays byte-identical.  The domain-floor code
@@ -1094,6 +1123,10 @@ export function generateTypeScriptForContexts(
       emitVoInvariant,
       emitDomainFloorCodes,
       aggregatesHaveSavePreconditions(merged.aggregates),
+      // A command handler's delete, or a workflow's that a command reaches,
+      // raises the still-referenced refusal; a project where neither deletes
+      // stays byte-identical.
+      handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
     ),
   );
   // The server never translates a response: every refusal carries the
@@ -1159,6 +1192,11 @@ export function generateTypeScriptForContexts(
   // gates mikroorm to the supported subset, so the drizzle-only branches below
   // stay byte-identical for the default `drizzle`.
   const usingMikro = system.deployable.persistence === "mikroorm";
+  // A workflow that keeps a run (`contextKeepsRuns`) needs the run table and
+  // the sweep.  The run driver renders on drizzle; mikroorm keeps the
+  // in-request undo only.
+  const allSystemContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+  const workflowRuns = !usingMikro && contexts.some((c) => contextKeepsRuns(c, allSystemContexts));
   // The rows each durable event's commit writes (`deliveryRows`), by event —
   // the outbox capture, the relay and each listener's destination guard read
   // this one table.  Drizzle only: the mikroorm relay delivers per event.
@@ -1175,8 +1213,8 @@ export function generateTypeScriptForContexts(
     out.set(
       "db/entities.ts",
       renderMikroEntities(merged.aggregates, merged, mikroShapeOf, {
-        audit: emitAudit,
-        provenance: emitProvenance,
+        audit: auditTargets,
+        provenance: provenanceTargets,
         // Transactional-outbox Row — the mikro twin of the drizzle
         // `_outbox` table, on the same condition the drizzle schema
         // emitter uses (any durable channel in the deployable).
@@ -1197,8 +1235,9 @@ export function generateTypeScriptForContexts(
     out.set(
       "db/schema.ts",
       renderSchema(merged, {
-        audit: emitAudit,
-        provenance: emitProvenance,
+        audit: auditTargets,
+        provenance: provenanceTargets,
+        workflowRuns,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
@@ -1335,6 +1374,7 @@ export function generateTypeScriptForContexts(
       resourceSourceTypes,
       usingMikro,
       hatchHost,
+      { sys: system.sys, deployable: system.deployable },
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);
@@ -1676,7 +1716,12 @@ export function generateTypeScriptForContexts(
   }
 
   if (authRequired) {
-    emitAuthFiles(system.sys, out, system.deployable.contextNames);
+    emitAuthFiles(
+      system.sys,
+      out,
+      system.deployable.contextNames,
+      anonymousRoutes(entrySurface({ deployable: system.deployable, contexts, sys: system.sys })),
+    );
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).
@@ -1715,7 +1760,12 @@ export function generateTypeScriptForContexts(
   // columns (`withLineageColumns` in migrations-builder.ts), so they ride the
   // chain's own generations like any other column.
   if (hasMigrations) {
-    emitTypescriptMigrations(system.migrations ?? [], out, usingMikro ? "mikroorm" : "drizzle");
+    emitTypescriptMigrations(
+      system.migrations ?? [],
+      out,
+      usingMikro ? "mikroorm" : "drizzle",
+      system.sys,
+    );
   }
   // First-boot seed data (database-seeding.md) — emits `db/seed.ts`
   // when the served contexts declare any `seed` block.  Through the domain
@@ -1886,10 +1936,7 @@ export function generateTypeScriptForContexts(
   // The single job of this file is to stop the upward search.
   out.set("vitest.config.ts", renderVitestConfig(projectImportsDecimalJs));
   const entryConfig: ProjectEntryConfig = {
-    // A deployable on a database another deployable migrates carries the
-    // migrations (its integration tests build the schema from them) but leaves
-    // the boot run to that migrator.
-    runMigrationsAtBoot: hasMigrations && migratesAtBoot(system.sys, system.deployable),
+    runMigrationsAtBoot: hasMigrations,
     userShape: authRequired ? system.sys.user : undefined,
     resourceImports,
     runSeedsAtBoot: hasSeeds,
@@ -1901,6 +1948,8 @@ export function generateTypeScriptForContexts(
     outboxRelay: chPlan.hasOutbox,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
+    // The workflow-run sweep, wherever a workflow keeps a run (drizzle).
+    runSweep: workflowRuns,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
     hasRealtime: contexts.some((c) => realtimeEventTypes(c).size > 0),
@@ -2298,8 +2347,8 @@ function renderHonoBootMigrate(): string {
   return lines(
     "",
     "// Apply pending schema migrations before serving traffic.  The runtime",
-    "// migrator (db/migrate.ts) reads db/migrations/meta/_journal.json + each",
-    "// referenced .sql file, tracking state in `__drizzle_migrations`;",
+    "// migrator (db/migrate.ts) applies each chain db/migrations/chains.json",
+    "// lists, tracking each in its own `<schema>.__drizzle_migrations`;",
     "// idempotent across boots.  Bracketed with the catalog migration",
     "// lifecycle events (observability.md) — the migrator runs the",
     "// whole batch in one opaque call, so there's no per-migration",
@@ -2377,6 +2426,8 @@ interface ProjectEntryConfig {
   readonly usingMikro: boolean;
   readonly outboxRelay: boolean;
   readonly inboxPurge: boolean;
+  /** Some workflow keeps a run: boot starts the run sweep. */
+  readonly runSweep: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
@@ -2436,6 +2487,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     runSeedsAtBoot,
     outboxRelay,
     inboxPurge,
+    runSweep,
     hasRealtime,
     oidc,
     hasTimers,
@@ -2647,6 +2699,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
   const stopLines = [
     outboxRelay ? "stopOutboxRelay();" : null,
     inboxPurge ? "stopInboxPurge();" : null,
+    runSweep ? "stopRunSweep();" : null,
     hasTimers ? "await stopTimers();" : null,
     hasChannelConsumers
       ? "await stopChannelConsumers();"
@@ -2669,7 +2722,18 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
     "",
   );
   const purge = inboxPurge ? `const stopInboxPurge = ${T.startInboxPurge}(db);\n` : "";
-  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
+  // The run sweep undoes the runs a dead process left, through the dispatcher
+  // the request path sends on.
+  const sweep = runSweep
+    ? `// Workflow runs: a run whose process died is undone in the background.\nconst stopRunSweep = ${T.startRunSweep}(db, ${
+        needsDispatcher
+          ? requestEventsVar
+          : inProcessDispatcherEmitted
+            ? `${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`
+            : T.NoopDomainEventDispatcher
+      });\n`
+    : "";
+  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}${sweep}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
   // timers) never reads `opts`.
   const optsParam = /\bopts\./.test(body) ? "opts" : "_opts";
@@ -2789,9 +2853,8 @@ process.on("SIGINT", () => void shutdown("SIGINT"));
  *  emits the boot-time `migrate(...)` call in index.ts.  A node deployable that
  *  owns no module's migrations emits none, and an unconditional `COPY` of a missing
  *  path fails `docker build` outright (`"/app/db/migrations": not found`). */
-const MIGRATIONS_COPY = `# Drizzle's runtime migrator reads migration SQL + meta/_journal.json
-# from disk; without these the process crashes on boot with
-# "Can't find meta/_journal.json file".
+const MIGRATIONS_COPY = `# The runtime migrator reads chains.json, each chain's meta/_journal.json
+# and its migration SQL from disk; without these the process crashes on boot.
 COPY --from=build /app/db/migrations ./db/migrations
 `;
 
@@ -2826,6 +2889,10 @@ COPY . .
 # ships in an image that builds green and fails only at runtime.
 RUN npm run typecheck
 RUN npm run build
+# The build's identity, served by GET /info: one hash over every file of the
+# generated project as copied in (paths sorted; dependencies and the build
+# output left out), so the same generated tree always builds the same hash.
+RUN find . -type f ! -path './node_modules/*' ! -path './dist/*' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64 > dist/${BUILD_HASH_FILE}
 
 FROM ${NODE_RUNTIME_IMAGE} AS runtime
 WORKDIR /app

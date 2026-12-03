@@ -26,6 +26,7 @@ import {
 } from "../../util/api-base.js";
 import { snake } from "../../util/naming.js";
 import { RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
+import { isLivePlatform } from "../enrich/builtin-hosting.js";
 import {
   destroyVersionCheck,
   operationVersionCheck,
@@ -70,6 +71,7 @@ import {
   type LadderKind,
   operationLadder,
   projectionLadder,
+  routedGates,
 } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
@@ -152,6 +154,7 @@ export const ENTRY_KINDS = {
   ready: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
   metrics: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
   openapi: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
+  info: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
   testReset: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
   authMe: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
   authLogin: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
@@ -241,10 +244,21 @@ export type EntryTrigger =
  *
  *  - `caller` — the signed-in principal of the request (the deployable
  *    requires sign-in, and the route is not one of the sign-in-free ones).
- *  - `anonymous` — no principal: the deployable does not require sign-in, or
- *    the route answers before sign-in (health, the OIDC handshake).
+ *  - `anonymous` — no principal: the deployable does not require sign-in, the
+ *    route answers before sign-in (health, the OIDC handshake), or every gate
+ *    the route has is `requires true` (`admitsAnonymous`).
+ *  - `scrape` — no principal, but the request carries the scrape token: the
+ *    operations surfaces (`SCRAPE_PATHS`) on a live backend.
  *  - `system` — the system principal: a non-HTTP entry. */
-export type EntryPrincipal = "caller" | "anonymous" | "system";
+export type EntryPrincipal = "caller" | "anonymous" | "scrape" | "system";
+
+/** The operations surfaces a live backend answers only with the scrape token
+ *  (`SCRAPE_TOKEN`): the metrics exposition, the OpenAPI document and the
+ *  build report (`INFO_PATH`). */
+export const SCRAPE_PATHS = ["/metrics", "/openapi.json", "/info"] as const;
+
+/** The route reporting which model and toolchain generated the deployable. */
+export const INFO_PATH = SCRAPE_PATHS[2];
 
 /** The tenant frame an entry's reads and writes run in.
  *
@@ -307,6 +321,18 @@ export interface EntrySurfaceArgs {
   readonly sys: SystemIR;
 }
 
+/** A route whose every gate is `requires true` answers an anonymous caller:
+ *  it is the one spelling that opts a route out of sign-in on an
+ *  `auth: required` deployable (row 353).  Such a caller has no principal and
+ *  no tenant, so the route reads and writes no tenant-owned rows (row 430,
+ *  `loom.requires-true-tenant-data`). */
+export function admitsAnonymous(gates: readonly ExprIR[]): boolean {
+  return (
+    gates.length > 0 &&
+    gates.every((g) => g.kind === "literal" && g.lit === "bool" && g.value === "true")
+  );
+}
+
 /** The deployable requires sign-in: every backend installs its authentication
  *  middleware exactly when it is `auth: required` and the system declares a
  *  `user`. */
@@ -322,6 +348,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   if (d.gathers !== undefined) return gatewaySurface(d);
   const signIn = requiresSignIn(d, sys);
   const caller: EntryPrincipal = signIn ? "caller" : "anonymous";
+  // A frozen backend still signs the caller in on a `requires true` route (a
+  // known difference that fails closed) and leaves its operations surfaces
+  // open, so only a live one opens the one and gates the other.
+  const live = isLivePlatform(d.platform);
   const tenancyOn = !!sys.tenancy;
   const callerTenant: EntryTenancy = tenancyOn ? "callerTenant" : "none";
   const entries: Entry[] = [];
@@ -333,14 +363,15 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       Pick<Entry, "principal" | "tenancy" | "gates" | "owner" | "rowScopes" | "maskPoints">
     > & { checks?: readonly LadderCheck[] } = {},
   ): void => {
-    const principal = rest.principal ?? caller;
+    const gates = rest.gates ?? [];
+    const principal = rest.principal ?? (live && admitsAnonymous(gates) ? "anonymous" : caller);
     entries.push({
       kind,
       role: ENTRY_KINDS[kind].role,
       trigger: { via: "http", method, path },
       principal,
       tenancy: rest.tenancy ?? "none",
-      gates: rest.gates ?? [],
+      gates,
       owner: rest.owner ?? {},
       rowScopes: rest.rowScopes ?? [],
       ladder: entryRungs(rest.checks ?? [], { authn: principal === "caller" }),
@@ -352,8 +383,11 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   // reset answer before sign-in on every backend.
   http("health", "get", "/health", { principal: "anonymous" });
   http("ready", "get", "/ready", { principal: "anonymous" });
-  http("metrics", "get", "/metrics", { principal: "anonymous" });
-  http("openapi", "get", "/openapi.json", { principal: "anonymous" });
+  const scrape = live ? "scrape" : "anonymous";
+  http("metrics", "get", SCRAPE_PATHS[0], { principal: scrape });
+  http("openapi", "get", SCRAPE_PATHS[1], { principal: scrape });
+  // Only a live backend serves the build report.
+  if (live) http("info", "get", INFO_PATH, { principal: scrape });
   http("testReset", "post", RUNTIME_ROUTES.testReset, { principal: "anonymous" });
 
   if (signIn) {
@@ -509,16 +543,20 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (!resolved) continue;
       const ctx = resolved.context;
       const handler = resolved.routed.handler;
+      // Every gate the route refuses with 403 — the body's own `requires`,
+      // its call-site gates and, on a query, its by-id read deny — on the
+      // `domain` rung, the same list its declared statuses read.
+      const gates = routedGates(resolved.routed, ctx).map((g) => g.expr);
       http(
         "explicitRoute",
         route.method.toLowerCase() as HttpMethod,
         `${API_BASE_PATH}${route.path}`,
         {
           tenancy: callerTenant,
-          gates: workflowGates(handler.statements),
+          gates,
           owner: { context: ctx.name, api: api.name, handler: handler.name },
           rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
-          checks: bodyLadder(workflowGates(handler.statements)),
+          checks: bodyLadder(gates),
           maskPoints: responsePoints(handler.returnType, ctx, contexts),
         },
       );
@@ -773,6 +811,23 @@ function workflowGates(statements: readonly WorkflowStmtIR[]): ExprIR[] {
     walkWorkflowStmtsDeep(top, (s) => {
       if (s.kind === "requires") out.push(s.expr);
     });
+  }
+  return out;
+}
+
+/** The `METHOD path` of every HTTP entry `surface` answers without sign-in, in
+ *  surface order: the probes, the operations surfaces (which check the scrape
+ *  token instead), the sign-in handshake, the test reset and every route
+ *  `admitsAnonymous` opens.  A backend's authentication middleware lets
+ *  exactly these through and its served OpenAPI marks no security on them;
+ *  `path` is the OpenAPI spelling (`/api/orders/{id}`). */
+export function anonymousRoutes(surface: EntrySurface): string[] {
+  const out: string[] = [];
+  for (const e of surface.entries) {
+    if (e.principal === "caller" || e.principal === "system") continue;
+    if (e.trigger.via !== "http" || e.trigger.subtree) continue;
+    const key = `${e.trigger.method.toUpperCase()} ${e.trigger.path}`;
+    if (!out.includes(key)) out.push(key);
   }
   return out;
 }

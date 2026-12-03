@@ -25,8 +25,9 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 
 // Two node deployables (so "one config per node deployable" is a real
 // fan-out, not a single-element coincidence) plus one dotnet deployable
-// (post-M26 that dotnet deployable ALSO earns a `coreclr` config — this
-// suite checks node's configs are unchanged alongside it).
+// (which ALSO earns a `coreclr` config — this suite checks node's configs are
+// unchanged alongside it).  A context belongs to exactly one deployable, so
+// each deployable hosts its own context and serves its own subdomain's api.
 const SOURCE = `
 system NodeDebugDemo {
   subdomain Sales {
@@ -46,14 +47,30 @@ system NodeDebugDemo {
       repository Orders for Order { }
     }
   }
+  subdomain Finance {
+    context Billing {
+      aggregate Invoice { code: string }
+      repository Invoices for Invoice { }
+    }
+  }
+  subdomain Logistics {
+    context Shipping {
+      aggregate Parcel { code: string }
+      repository Parcels for Parcel { }
+    }
+  }
 
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary }
+  resource shippingState { for: Shipping, kind: state, use: primary }
   api SalesApi from Sales
+  api FinanceApi from Finance
+  api LogisticsApi from Logistics
 
   deployable honoApi   { platform: node   contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
-  deployable honoApi2  { platform: node   contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3002 }
-  deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable honoApi2  { platform: node   contexts: [Billing] dataSources: [billingState] serves: FinanceApi port: 3002 }
+  deployable dotnetApi { platform: dotnet contexts: [Shipping] dataSources: [shippingState] serves: LogisticsApi port: 8080 }
 }
 `;
 

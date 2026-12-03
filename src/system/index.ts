@@ -26,7 +26,12 @@ import { enrichLoomModel } from "../ir/enrich/enrichments.js";
 import { lowerModel } from "../ir/lower/lower.js";
 import { cacheStoragesOf } from "../ir/plan/cache.js";
 import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
-import { migrationChains } from "../ir/plan/migration-chains.js";
+import {
+  ChainOrderCycle,
+  chainHistories,
+  chainKey,
+  migrationChains,
+} from "../ir/plan/migration-chains.js";
 import type {
   DeployableIR,
   EnrichedBoundedContextIR,
@@ -42,7 +47,7 @@ import type {
 import { sourceLocaleOf } from "../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../ir/types/migrations-ir.js";
 import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
-import { awaitedMigrator, carriedModules, systemDatabases } from "../ir/util/databases.js";
+import { systemDatabases } from "../ir/util/databases.js";
 import {
   bundlesDevKeycloak,
   DEMO_TENANT_DATASET,
@@ -67,7 +72,7 @@ import {
   s3SidecarEndpoint,
 } from "../util/resource-env.js";
 import { RETURN_ORIGINS_ENV } from "../util/return-to.js";
-import { RUNTIME_ENV } from "../util/runtime-wire-names.js";
+import { DEV_SCRAPE_TOKEN, RUNTIME_ENV } from "../util/runtime-wire-names.js";
 import { SECURE_TRANSPORT_ENV } from "../util/security-headers.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { SOURCE_MAP_PATH } from "../util/source-map-path.js";
@@ -96,6 +101,7 @@ import {
   headSnapshots,
   type MigrationChain,
   MigrationDriftError,
+  MigrationMoveCycleError,
   unrecordedMigrations,
 } from "./migration-chain.js";
 import { migrationIntents } from "./migration-diff.js";
@@ -167,7 +173,7 @@ export interface GenerateSystemOptions {
    *  by the caller).  Every backend renders its migration files from the
    *  whole chain, and a model that has changed since the chain's head is
    *  refused with a `MigrationDriftError`.  Omitted when the source has no
-   *  chain yet: every owning module then gets one initial migration derived
+   *  chain yet: every chain then gets one initial migration derived
    *  from the model, with nothing to drift from.  See docs/migrations.md. */
   migrationChain?: MigrationChain;
   /** What a model that has moved past `migrationChain`'s head does.
@@ -379,6 +385,17 @@ function emitSystem(
   for (const m of sys.subdomains) modulesByName.set(m.name, m);
 
   const migrations = systemMigrations(sys, loom, options);
+  // Each deployable's chains must have an apply order before any backend
+  // renders them: a move cycle between two context chains is refused here,
+  // as a migration refusal (`MigrationMoveCycleError`).
+  for (const d of sys.deployables) {
+    try {
+      chainHistories(sys, migrationsForDeployable(d, migrations, sys));
+    } catch (err) {
+      if (err instanceof ChainOrderCycle) throw new MigrationMoveCycleError(err.first, err.second);
+      throw err;
+    }
+  }
   const frontendContract = sys.uis.length > 0 ? buildFrontendContract(loom, sys) : undefined;
 
   // The reference wire contract of every backend deployable (`openapi.ts`).
@@ -727,9 +744,8 @@ function emitDeployable(
 export { pendingMigrations } from "./migration-diff.js";
 
 /** The migrations every backend renders for `sys`.  With a committed chain:
- *  the whole chain, after checking the model has not moved past its head.
- *  Without one: each owning module's initial migration, derived from the
- *  model. */
+ *  every chain, after checking the model has not moved past their heads.
+ *  Without one: each chain's initial migration, derived from the model. */
 function systemMigrations(
   sys: EnrichedSystemIR,
   loom: EnrichedLoomModel,
@@ -755,25 +771,28 @@ function systemMigrations(
     ...migrationIntents(loom),
     allowDestructive: true,
   });
-  const drifted = drift.filter((d) => d.steps.length > 0).map((d) => d.module);
+  const drifted = drift.filter((d) => d.steps.length > 0).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
   }
-  const owned = new Set(migrationChains(sys).map((c) => c.name));
-  return chainMigrations(chain).filter((m) => owned.has(m.module));
+  const owned = new Set(migrationChains(sys).map((c) => chainKey(c.kind, c.name)));
+  return chainMigrations(chain).filter((m) => owned.has(chainKey(m.chain, m.module)));
 }
 
-/** Filter system-level migrations to just those this deployable carries: the
- *  modules of its whole database (`carriedModules`).  Frontend platforms (no
- *  DB) get nothing.  Whether it also applies them at boot is the backend's
- *  `migratesAtBoot` read. */
+/** Filter system-level migrations to the chains this deployable hosts — its
+ *  deployable chain and its contexts' chains — which it applies to its own
+ *  database at boot.  Frontend platforms (no DB) host none. */
 function migrationsForDeployable(
   d: DeployableIR,
   all: MigrationsIR[],
   sys: EnrichedSystemIR,
 ): MigrationsIR[] {
-  const modules = carriedModules(sys, d);
-  return all.filter((m) => modules.has(m.module));
+  const hosted = new Set(
+    migrationChains(sys)
+      .filter((c) => c.host === d.name)
+      .map((c) => chainKey(c.kind, c.name)),
+  );
+  return all.filter((m) => hosted.has(chainKey(m.chain, m.module)));
 }
 
 /** A docker-compose-safe slug: lowercase, no characters outside the
@@ -818,8 +837,10 @@ export const POSTGRES_IMAGE = "postgres:18-alpine";
  *  `GET /metrics` (M-T7.1); pure static frontends do not.  Each target is
  *  the deployable's compose service name + the port it listens on inside
  *  the compose network. */
-function metricsScrapeTargets(sys: SystemIR): Array<{ slug: string; port: number }> {
-  const targets: Array<{ slug: string; port: number }> = [];
+function metricsScrapeTargets(
+  sys: SystemIR,
+): Array<{ slug: string; port: number; token: boolean }> {
+  const targets: Array<{ slug: string; port: number; token: boolean }> = [];
   for (const d of sys.deployables) {
     const platform = platformFor(d.platform);
     // A frontend, a gateway or a contract-class backend exports no metrics.
@@ -831,9 +852,21 @@ function metricsScrapeTargets(sys: SystemIR): Array<{ slug: string; port: number
       continue;
     const slug = serviceSlug(d.name);
     const port = platform.composeService({ deployable: d, sys, slug }).internalPort;
-    targets.push({ slug, port });
+    targets.push({ slug, port, token: answersScrapeToken(d) });
   }
   return targets;
+}
+
+/** Whether `d` serves its operations surfaces behind the scrape token: a live
+ *  backend does (`SCRAPE_PATHS`); a frozen one leaves them open. */
+function answersScrapeToken(d: DeployableIR): boolean {
+  const platform = platformFor(d.platform);
+  return (
+    !platform.isFrontend &&
+    !platform.facts.gathersWebDeployables &&
+    !platform.facts.servesContractOnly &&
+    !platform.facts.frozen
+  );
 }
 
 /** `monitoring/prometheus.yml` — the collector's scrape config, one job per
@@ -843,21 +876,26 @@ function renderPrometheusConfig(sys: SystemIR): string {
   const lines: string[] = [
     "# Auto-generated.",
     "#",
-    "# No credentials: `GET /metrics` is on every backend's auth-bypass list,",
-    "# beside /health and /ready (finding F-022 — this config and that",
-    "# middleware are emitted by the same tool from the same model, so they",
-    "# must agree; a gated /metrics answered every scrape below with 401).",
-    "# The endpoint is an operations surface, not an API one: do not publish",
-    "# the backend port straight to the internet, or put an authenticating",
-    "# proxy in front of it.",
+    "# A job with `authorization` scrapes a backend whose `GET /metrics` answers",
+    `# only the scrape token (${RUNTIME_ENV.scrapeToken}, set on that service in`,
+    "# docker-compose.yml); this config and that service are emitted from the",
+    "# same model, so they agree.  The token here is a development value, like",
+    "# the stack's database password: a real deployment replaces it in both",
+    "# places.  A job without one scrapes a backend that leaves /metrics open:",
+    "# do not publish that port straight to the internet.",
     "global:",
     "  scrape_interval: 15s",
     "",
   ];
   lines.push("scrape_configs:");
-  for (const { slug, port } of metricsScrapeTargets(sys)) {
+  for (const { slug, port, token } of metricsScrapeTargets(sys)) {
     lines.push(`  - job_name: ${slug}`);
     lines.push("    metrics_path: /metrics");
+    if (token) {
+      lines.push("    authorization:");
+      lines.push("      type: Bearer");
+      lines.push(`      credentials: ${JSON.stringify(DEV_SCRAPE_TOKEN)}`);
+    }
     lines.push("    static_configs:");
     lines.push(`      - targets: [${JSON.stringify(`${slug}:${port}`)}]`);
   }
@@ -1605,8 +1643,7 @@ function renderStorageSidecars(sys: SystemIR): { services: string[][]; volumes: 
   return { services, volumes };
 }
 
-/** The databases the compose stack provisions — one per postgres `storage`
- *  a backend binds, plus one for each backend that binds none
+/** The databases the compose stack provisions — one per backend deployable
  *  (`systemDatabases`). */
 function dbInitDatabases(sys: SystemIR): string[] {
   return systemDatabases(sys);
@@ -1630,8 +1667,8 @@ function renderDbInit(sys: SystemIR): string {
     "-- every `docker compose up` (the db-bootstrap service), so a deployable",
     "-- added in a later generation still gets its database.",
   ];
-  // The name is quoted: a storage is often named after a word Postgres
-  // reserves (`primary`, `user`, `order`), which it refuses bare.
+  // The name is quoted: a deployable may be named after a word Postgres
+  // reserves (`user`, `order`), which it refuses bare.
   for (const slug of dbInitDatabases(sys)) {
     lines.push(
       `SELECT 'CREATE DATABASE "${slug}"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${slug}')\\gexec`,
@@ -1726,7 +1763,6 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
   const sidecarServices = [...new Set(sidecarBindings.map((b) => b.slug))];
   const s3Bindings = s3SidecarBindings(d, sys);
   const s3Services = [...new Set(s3Bindings.map((b) => b.slug))];
-  const migrator = awaitedMigrator(sys, d);
   const lines: string[] = [];
   lines.push(`${slug}:`);
   lines.push(`  build: ./${slug}`);
@@ -1737,8 +1773,8 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
   // `always`, so a deliberate `docker compose stop` stays stopped.
   lines.push(`  restart: unless-stopped`);
   // One map keyed by compose service: every dependency source adds through
-  // `addDependency`, so a service reached by two routes (the database's
-  // migrator AND an api it calls, say) still renders ONE `depends_on` key —
+  // `addDependency`, so a service reached by two routes (an api it calls
+  // AND a sidecar it shares, say) still renders ONE `depends_on` key —
   // duplicate YAML keys are invalid.  When two sources disagree on the
   // condition the stricter wins: `service_healthy` and
   // `service_completed_successfully` beat `service_started`.
@@ -1753,10 +1789,6 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
     addDependency("db", "service_healthy");
     // The service's own database may be new on this volume.
     if (hasDbBootstrap(sys)) addDependency(DB_BOOTSTRAP_SERVICE, "service_completed_successfully");
-    // A deployable sharing its storage's database with an earlier one runs
-    // no migrations of its own: it starts once the database's migrator is
-    // healthy, which every backend reports only after its boot migration.
-    if (migrator) addDependency(serviceSlug(migrator.name), "service_healthy");
   }
   if (oidc) addDependency("keycloak", "service_started");
   for (const svc of brokerServices) addDependency(svc, "service_healthy");
@@ -1844,6 +1876,11 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
     if (origins.length > 0) {
       lines.push(`    CORS_ORIGIN: ${JSON.stringify(origins.join(","))}`);
     }
+  }
+  // The operations surfaces' token: the same development value the mounted
+  // Prometheus config sends (`renderPrometheusConfig`).
+  if (answersScrapeToken(d)) {
+    lines.push(`    ${RUNTIME_ENV.scrapeToken}: ${JSON.stringify(DEV_SCRAPE_TOKEN)}`);
   }
   // NOTE: the OpenTelemetry export env (`OTEL_EXPORTER_OTLP_ENDPOINT` /
   // `OTEL_SERVICE_NAME`) is NOT set here — it lives in the observability

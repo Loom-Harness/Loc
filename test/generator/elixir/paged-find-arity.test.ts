@@ -80,6 +80,7 @@ const SHAPES = `system Pg {
   resource mainLog { for: Main, kind: eventLog, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Main]
     dataSources: [mainState, mainLog]
     serves: MainApi
@@ -118,6 +119,7 @@ const SCOPED = `system PgScoped {
   resource registryState { for: Registry, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Main, Registry]
     dataSources: [mainState, registryState]
     serves: MainApi

@@ -73,6 +73,7 @@ system Gatekeeper {
 
   deployable web {
     platform: web
+    design: shadcnSvelte
     targets: api
     ui: WebApp { Ops: api }
     port: 3001

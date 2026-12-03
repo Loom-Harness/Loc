@@ -14,7 +14,7 @@ async function vueFiles(uiBody: string): Promise<Map<string, string>> {
       subdomain S { context C { } }
       ui Web { framework: vue, ${uiBody} }
       deployable api { platform: node, contexts: [C], port: 3000 }
-      deployable web { platform: web, targets: api, ui: Web, port: 3001 }
+      deployable web { platform: web design: vuetify, targets: api, ui: Web, port: 3001 }
     }
   `);
 }

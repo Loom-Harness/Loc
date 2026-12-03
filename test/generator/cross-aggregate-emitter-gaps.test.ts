@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 function fileEndingWith(files: Map<string, string>, suffix: string): string {
@@ -89,7 +90,7 @@ const SIBLING = (platform: string) => `system Ports {
   storage primary { type: postgres }
   resource dState { for: Docking, kind: state, use: primary }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Docking]
     dataSources: [dState]
     serves: DockingApi
@@ -153,6 +154,7 @@ describe("A — a unit-test body may name a second aggregate", () => {
   resource dState { for: Docking, kind: state, use: primary }
   deployable d {
     platform: elixir
+    design: coreComponents
     contexts: [Docking]
     dataSources: [dState]
     serves: DockingApi

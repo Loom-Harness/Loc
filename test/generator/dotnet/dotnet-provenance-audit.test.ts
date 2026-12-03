@@ -194,17 +194,23 @@ describe("dotnet provenance runtime", () => {
 
   it("takes the co-located column and the history table from the MigrationsIR chain", async () => {
     const f = await files();
-    const migrations = [...f.keys()].filter((k) => /^api\/Migrations\/.*\.cs$/.test(k));
-    // Only the chain's own generation — no out-of-chain late migration.
-    expect(migrations).toEqual([expect.stringMatching(/_Core_Initial\.cs$/)]);
+    const migrations = [...f.keys()].filter((k) => /^api\/Migrations\/.*\/\d+_[^/]*\.cs$/.test(k));
+    // Only the context chain's own generation — no out-of-chain late
+    // migration, and no deployable chain: the history table is the context's.
+    expect(migrations.sort()).toEqual([expect.stringMatching(/_Ordering_Initial\.cs$/)]);
     const initial = f.get(migrations[0]!)!;
     // In the resolved dataSource schema (matching ToTable), as a column of the
     // aggregate's own CREATE TABLE.
     expect(initial).toMatch(
       /CREATE TABLE ""ordering"".""orders"" \([^;]*""total_provenance"" JSONB NULL/,
     );
-    expect(initial).toContain('CREATE TABLE ""provenance_records""');
+    expect(initial).toContain('CREATE TABLE ""ordering"".""provenance_records""');
     expect(initial).toContain('CREATE INDEX ""provenance_records_correlation_idx""');
+    // The EF mapping of the history table names the same schema.
+    const history = f.get(
+      "api/Infrastructure/Persistence/Configurations/ProvenanceRecordConfiguration.cs",
+    );
+    expect(history).toContain('builder.ToTable("provenance_records", "ordering");');
     // The EF mapping names the same column.
     const cfg = [...f.entries()].find(([k]) => k.endsWith("OrderConfiguration.cs"))?.[1];
     expect(cfg).toContain('HasColumnName("total_provenance").HasColumnType("jsonb")');
@@ -216,10 +222,9 @@ describe("dotnet provenance runtime", () => {
     const before = await generateEvolvedSystemFiles([v1]);
     const after = await generateEvolvedSystemFiles([v1, v2]);
     const migs = (m: Map<string, string>) =>
-      [...m.keys()].filter((k) => /^api\/Migrations\/.*\.cs$/.test(k)).sort();
-    const [initial] = migs(before);
-    expect(after.get(initial!)).toBe(before.get(initial!));
-    const added = migs(after).filter((k) => k !== initial);
+      [...m.keys()].filter((k) => /^api\/Migrations\/.*\/\d+_[^/]*\.cs$/.test(k)).sort();
+    for (const initial of migs(before)) expect(after.get(initial)).toBe(before.get(initial));
+    const added = migs(after).filter((k) => !migs(before).includes(k));
     expect(added).toHaveLength(1);
     expect(after.get(added[0]!)).toContain(
       'ALTER TABLE ""ordering"".""orders"" ADD COLUMN IF NOT EXISTS ""discount_provenance"" JSONB NULL;',

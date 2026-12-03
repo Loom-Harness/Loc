@@ -19,6 +19,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseValid } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 async function validateSource(src: string) {
   return validateLoomModel(enrichLoomModel(lowerModel(await parseValid(src))));
@@ -44,13 +45,13 @@ const topologyFor = (framework: string): { resource: string; deployables: string
     ? {
         resource: "  resource st { for: Orders, kind: state, use: pg }",
         deployables:
-          "  deployable app { platform: elixir, contexts: [Orders], dataSources: [st], " +
+          "  deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], " +
           "serves: SalesApi, ui: WebApp { Sales: app }, port: 4000 }",
       }
     : {
         resource: "",
         deployables: `  deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${hostFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }`,
+  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }`,
       };
 
 const sys = (framework: string): string => `
@@ -98,7 +99,7 @@ system S {
     page X { route: "/x"  body: GridBlock() }
   }
   deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${hostFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }
 }
 `;
 

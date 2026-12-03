@@ -1,0 +1,45 @@
+// An `extern` operation whose body was never written answers 501
+// `problem.not-implemented` at the request door — the twin of the `ship`
+// refusal in `error-codes.ddd`, spelled with `context … with scaffoldHandlers`
+// + `api … with scaffoldApi(of: …)` instead of the derived routes of
+// `api … from …`.
+//
+// The scaffolded `ship` handler loads the parcel and calls `o.ship()`; the
+// operation's scaffold-once stub throws the not-implemented error, and the
+// handler's router answers it as the derived route does: an absent
+// implementation (501), not a server fault (500).  The runner writes the
+// stub with `ddd scaffold` and fills nothing in.
+system Extern501Scaffolded {
+  subdomain Post {
+    context Post with scaffoldHandlers {
+      aggregate Parcel with crudish {
+        label: string
+        operation ship() extern { }
+      }
+      repository Parcels for Parcel { }
+    }
+  }
+  api PostApi with scaffoldApi(of: Post)
+  storage pg { type: postgres }
+  resource postState { for: Post, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Post]
+    dataSources: [postState]
+    serves: PostApi
+    port: 4000
+  }
+
+  test e2e "an extern operation with no body answers 501 through its scaffolded handler" against d {
+    let p = api.parcels.create({ label: "box" })
+    // problem.not-implemented — the handler reached the unfilled stub.
+    expect(api.parcels.ship(p)).toThrow(501)
+    // The refused call wrote nothing; the rest of the surface still serves.
+    expect(api.parcels.getById(p).label).toBe("box")
+    api.parcels.update(p, { label: "crate" })
+    expect(api.parcels.getById(p).label).toBe("crate")
+    expect(api.parcels.all().total).toBe(1)
+    api.parcels.destroy(p)
+    expect(api.parcels.all().total).toBe(0)
+  }
+}

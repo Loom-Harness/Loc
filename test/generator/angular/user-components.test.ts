@@ -68,7 +68,7 @@ ${uiBody}
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node, contexts: [Sales], serves: SalesApi, dataSources: [salesState], port: 3000 }
-    deployable web { platform: web, targets: api, port: 3001, ui: WebApp { Sales: api } }
+    deployable web { platform: web design: angularMaterial, targets: api, port: 3001, ui: WebApp { Sales: api } }
   }
 `;
 
@@ -287,7 +287,7 @@ describe("user components — Angular", () => {
         storage loomDb { type: postgres }
         resource salesState { for: Sales, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000 }
-        deployable web { platform: web, targets: api, port: 3001, ui: WebApp }
+        deployable web { platform: web design: angularMaterial, targets: api, port: 3001, ui: WebApp }
       }
     `);
     expect(files.get("src/app/components/Ribbon.ts")).toContain("export class Ribbon {");

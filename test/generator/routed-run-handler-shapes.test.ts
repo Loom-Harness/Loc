@@ -9,6 +9,7 @@
 //     the repository the run reads (CS0103 on `_orders`).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 const src = (platform: string) => `
@@ -46,7 +47,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable d { platform: ${platform} contexts: [Sales] dataSources: [st] serves: ShopApi port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [Sales] dataSources: [st] serves: ShopApi port: 4000 }
 }
 `;
 

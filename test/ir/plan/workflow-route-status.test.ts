@@ -1,7 +1,8 @@
 // `workflowRouteErrorStatuses` is the one answer to "which non-2xx statuses
 // does a workflow's command route declare".  Three backends already declare
-// the shared base table plus the expected-failure arms' split statuses; this
-// pins the plan fact to that answer over every command workflow the corpus
+// the shared base table plus the expected-failure arms' split statuses, and a
+// route whose body sends to a deleting handler adds the still-referenced
+// refusal (`referenced-delete.ts`); this pins the plan fact to that answer over every command workflow the corpus
 // declares, so a backend that moves onto the fact publishes the same set it
 // did before.
 
@@ -10,6 +11,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { opUnionResponses } from "../../../src/generator/_payload/union-wire.js";
 import { workflowRouteErrorStatuses } from "../../../src/ir/plan/index.js";
+import {
+  referencedDeleteAnswer,
+  workflowReachesDelete,
+} from "../../../src/ir/plan/referenced-delete.js";
 import { workflowCanAnswerNotFound, workflowIsGuarded } from "../../../src/ir/types/queries.js";
 import { errorStatuses } from "../../../src/ir/util/openapi-errors.js";
 import { wireStatusResolver } from "../../../src/ir/util/wire-policy.js";
@@ -20,6 +25,7 @@ import {
 } from "../../../src/ir/util/workflow-command-route.js";
 import { expectReach } from "../../_helpers/census-reach.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const CORPUS = "test/fixtures/corpus";
 
@@ -27,9 +33,13 @@ describe("workflowRouteErrorStatuses", () => {
   it("equals the base table plus the split arm statuses on every corpus command workflow", async () => {
     let routes = 0;
     let withArms = 0;
+    let reachDelete = 0;
     const mismatches: string[] = [];
     for (const f of readdirSync(CORPUS).filter((n) => n.endsWith(".ddd"))) {
-      const text = readFileSync(join(CORPUS, f), "utf8").replaceAll("__PLATFORM__", "node");
+      const text = readFileSync(join(CORPUS, f), "utf8").replaceAll(
+        "__PLATFORM__",
+        platformSource("node"),
+      );
       let loom: Awaited<ReturnType<typeof buildLoomModel>>;
       try {
         loom = await buildLoomModel(text);
@@ -45,6 +55,7 @@ describe("workflowRouteErrorStatuses", () => {
               ? opUnionResponses(result.type.variants, ctx)
               : undefined;
           if (split && split.errorStatuses.length > 0) withArms++;
+          if (workflowReachesDelete(wf, [ctx])) reachDelete++;
           const expected = [
             ...new Set([
               ...errorStatuses(
@@ -54,6 +65,7 @@ describe("workflowRouteErrorStatuses", () => {
                 { readsAggregate: workflowCanAnswerNotFound(wf, ctx) },
               ),
               ...(split?.errorStatuses.map((s) => s.status) ?? []),
+              ...(workflowReachesDelete(wf, [ctx]) ? [referencedDeleteAnswer(ctx).status] : []),
             ]),
           ].sort((a, b) => a - b);
           const got = workflowRouteErrorStatuses(wf, ctx);
@@ -65,6 +77,7 @@ describe("workflowRouteErrorStatuses", () => {
     }
     expectReach("corpus command workflows", routes, 70);
     expectReach("corpus command workflows with error arms", withArms, 2);
+    expectReach("corpus command workflows reaching a delete", reachDelete, 1);
     expect(mismatches).toEqual([]);
   }, 300_000);
 });

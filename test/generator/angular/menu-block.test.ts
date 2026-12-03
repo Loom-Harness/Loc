@@ -26,7 +26,7 @@ system Shop {
     page Home { route: "/" body: Heading { "Home" } }
     page OrdersList { route: "/orders" body: Heading { "Orders" } }
 ${menu}  }
-  deployable web { platform: web targets: api ui: WebApp port: 3004 }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp port: 3004 }
 }
 `;
 

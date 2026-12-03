@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 /** `platform:` for a ui's host.  The four static-bundle frameworks share the
  *  `web` host; feliz and flutter each host only their own framework. */
@@ -57,7 +58,7 @@ system S {
   }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${hostFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }
 }
 `;
 

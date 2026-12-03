@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
+import { onBackend } from "../../_helpers/backend-system.js";
 import { diagText } from "../../_helpers/diagnostics.js";
 import { generateSystemFiles, generateSystemFilesFromProject } from "../../_helpers/generate.js";
 
@@ -208,12 +210,15 @@ describe("react generator", () => {
     const files = await buildFiles("examples/acme.ddd");
     expect(files.has("web_app/certs/.gitkeep")).toBe(true);
     expect(files.has("api/certs/.gitkeep")).toBe(true);
-    expect(files.has("catalog_web/certs/.gitkeep")).toBe(true);
     const reactDocker = files.get("web_app/Dockerfile")!;
     expect(reactDocker).toMatch(/COPY certs\//);
     const dotnetDocker = files.get("api/Dockerfile")!;
     expect(dotnetDocker).toMatch(/COPY certs\//);
-    const honoDocker = files.get("catalog_web/Dockerfile")!;
+    // acme's one backend, re-targeted at Hono.
+    const acme = readFileSync(path.join(repoRoot, "examples/acme.ddd"), "utf8");
+    const honoFiles = await generateSystemFiles(onBackend(acme, "api", "node"));
+    expect(honoFiles.has("api/certs/.gitkeep")).toBe(true);
+    const honoDocker = honoFiles.get("api/Dockerfile")!;
     expect(honoDocker).toMatch(/COPY certs\//);
   });
 
@@ -321,7 +326,7 @@ describe("react generator", () => {
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
-          deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
       `,
       );
@@ -375,6 +380,7 @@ describe("react generator", () => {
           }
           deployable web_app {
             platform: web
+            design: mantine
             targets: api
             ui: WebApp { Sales: api }
             port: 5173
@@ -463,7 +469,7 @@ describe("react generator", () => {
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080 }
-          deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
       `,
       );
@@ -701,7 +707,7 @@ describe("react generator", () => {
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080 }
-          deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           test e2e "bad" against web {
             ui.workflows.doesNotExist({})
           }
@@ -816,7 +822,7 @@ describe("react generator", () => {
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
             deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080 }
-            deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
         `,
       );
@@ -844,7 +850,7 @@ describe("react generator", () => {
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
             deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080 }
-            deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
         `,
       );
@@ -877,7 +883,7 @@ describe("react generator", () => {
             storage loomDb { type: postgres }
             resource catalogState { for: Catalog, kind: state, use: loomDb }
             deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080 }
-            deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
         `,
       );
@@ -912,7 +918,7 @@ describe("react generator", () => {
             storage loomDb { type: postgres }
             resource acctState { for: Acct, kind: state, use: loomDb }
             deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080 }
-            deployable web { platform: web, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
         `,
       );

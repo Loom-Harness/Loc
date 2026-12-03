@@ -16,7 +16,7 @@
 import { describe, expect, it } from "vitest";
 import { createInputFields } from "../../src/ir/enrich/wire-projection.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
-import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { buildLoomModel, generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const FIXTURE = `
 system Demo {
@@ -33,12 +33,17 @@ system Demo {
   }
   api ProjectsApi from Projects
   deployable honoApi    { platform: node            contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 3000 }
-  deployable dotnetApi  { platform: dotnet          contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 8080 }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
-  deployable phoenixApi { platform: elixir contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 4000 }
 }
 `;
+
+/** The fixture's one backend, generated on node, dotnet and elixir. */
+const generated = generateSystemFilesOnBackends(FIXTURE, "honoApi", {
+  node: "honoApi",
+  dotnet: "dotnetApi",
+  elixir: "phoenixApi",
+});
 
 function findFile(files: Map<string, string>, pattern: RegExp): string | undefined {
   for (const [k, v] of files) if (pattern.test(k)) return v;
@@ -72,7 +77,7 @@ describe("create-input contract — optionals are included", () => {
   });
 
   it("Hono CreateRequest includes optionals as nullish, requires the rest", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generated;
     const routes = findFile(files, /project\.routes\.ts$/i)!;
     const block = routes.match(/const CreateProjectRequest = z\.object\(\{[\s\S]*?\}\)/)![0];
     expect(block).toMatch(
@@ -83,14 +88,14 @@ describe("create-input contract — optionals are included", () => {
   });
 
   it("Hono create factory accepts the optional fields", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generated;
     const domain = findFile(files, /domain\/project\.ts$/i)!;
     expect(domain).toMatch(/static create\(input: \{[^}]*description\?:/);
     expect(domain).toMatch(/static create\(input: \{[^}]*externalId\?:/);
   });
 
   it(".NET CreateRequest leaves optionals nullable (not [Required])", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generated;
     const dto = findFile(files, /ProjectRequests\.cs$/i)!;
     const create = dto.match(/record CreateProjectRequest\([^;]*\);/)![0];
     // Required scalar carries Required; optionals are bare nullable.  The
@@ -109,7 +114,7 @@ describe("create-input contract — optionals are included", () => {
   });
 
   it("Phoenix changeset marks optionals not-required", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generated;
     // The vanilla Ecto changeset's `@required_fields` is the canonical
     // required-set: required scalars in, optionals (`description?`,
     // `externalId?`) out — `validate_required` enforces it.

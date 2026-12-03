@@ -134,7 +134,11 @@ export const messages = {
     to: unknown;
     deployables: unknown;
   }) =>
-    `migration step '${p.step}' moves tables from module '${p.from}' to module '${p.to}', but deployable(s) ${p.deployables} apply '${p.to}' migrations to a database that never held '${p.from}' tables, so there is nothing there to move. Host both modules on deployables that share a database (one \`storage\`), or migrate the data with a raw \`sql\` step.`,
+    `migration step '${p.step}' moves tables from context '${p.from}' to context '${p.to}', but deployable ${p.deployables} applies '${p.to}' migrations to its own database, which never held '${p.from}' tables, so there is nothing there to move. Host both contexts on one deployable, or migrate the data with a raw \`sql\` step.`,
+  // src/ir/plan/migration-chains.ts — `chainHistories`, where the chains are
+  // put in apply order.
+  "loom.migration-move-cycle": (p: { first: unknown; second: unknown }) =>
+    `the migration chains of contexts '${p.first}' and '${p.second}' each move a table in from the other, so neither chain can be applied before the other: a fresh database cannot replay them. Each chain applies whole, one after another — record the move back as a new table with a raw \`sql\` step instead.`,
   "loom.migration-expr-invalid": (p: { aggregate: unknown; field: unknown; reason: unknown }) =>
     `backfill '${p.aggregate}.${p.field}': ${p.reason}.`,
   "loom.backfill-type-mismatch": (p: {

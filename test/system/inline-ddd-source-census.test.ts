@@ -152,7 +152,7 @@ const DELIBERATELY_UNPARSEABLE: readonly { file: string; contains?: string; why:
   },
   {
     file: "test/platform/web-platform.test.ts",
-    contains: "platform: web, framework: vue",
+    contains: "platform: web design: mantine, framework: vue",
     why: "pins that a deployable carries no `framework:` clause (D-WEB-PLATFORM): the parse error is the subject",
   },
 ];

@@ -2,6 +2,7 @@ import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import { forwardsCallerCredential } from "../../ir/enrich/hosting-facts.js";
 import { type BodylessRoute, bodylessRoutes } from "../../ir/plan/bodyless-routes.js";
 import { cachePlanFor } from "../../ir/plan/cache.js";
+import { historySchemas } from "../../ir/plan/history-tables.js";
 import {
   channelPlan,
   deployableNeedsInbox,
@@ -36,7 +37,6 @@ import {
 import { apiResourceBindings } from "../../ir/util/api-resource-binding.js";
 import { contextStaticSubpathRoutes, deriveContextOperations } from "../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../ir/util/channels.js";
-import { migratesAtBoot } from "../../ir/util/databases.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../ir/util/denial-detail.js";
 import { entryResult } from "../../ir/util/entry-result.js";
 import { aggregateHasFileField } from "../../ir/util/file-field.js";
@@ -606,7 +606,6 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       hasFileRoutes,
       contextStaticSubpathRoutes(args.contexts),
       forwardsCallerCredential(args.deployable, args.sys),
-      migratesAtBoot(args.sys, args.deployable),
       byIdCacheModule !== null,
       inboxPurge,
     ),
@@ -688,15 +687,15 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // repository Protocol can reference it without importing the db package.
   if (hasPaged) out.set("app/domain/paging.py", PAGING_PY);
   out.set("app/db/repositories/__init__.py", "");
-  // The runner globs migrations/ at boot; .gitkeep keeps the Docker
-  // COPY valid on systems whose snapshot is already up to date.
+  // The runner reads migrations/chains.json at boot; .gitkeep keeps the
+  // Docker COPY valid for a deployable with no chain to apply.
   out.set("migrations/.gitkeep", "");
-  emitPythonMigrations(args.migrations ?? [], out);
+  emitPythonMigrations(args.migrations ?? [], out, args.sys);
   // Provenance runtime (provenance.md): the SDK modules.  Its DDL (the
   // co-located `<field>_provenance` columns + `provenance_records`) is
   // ordinary MigrationsIR, rendered above.  No-op when no aggregate declares a
   // provenanced field, so non-provenance projects stay byte-identical.
-  emitPyProvenance(args.contexts, out);
+  emitPyProvenance(args.contexts, out, historySchemas(args.contexts, args.sys, "provenance")[0]);
   // Per-operation audit runtime (audit-and-logging.md): the AuditRecordRow
   // model (its `audit_records` DDL is MigrationsIR too).  No-op when no
   // aggregate declares an `audited` op, so non-audit projects stay
@@ -706,6 +705,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     args.contexts,
     out,
     args.deployable.auth?.required && args.sys.user ? args.sys.user : undefined,
+    historySchemas(args.contexts, args.sys, "audit")[0],
   );
   if (seedFile != null) out.set("app/db/seed.py", seedFile);
 
@@ -1434,9 +1434,6 @@ function renderMain(
   // A typed call to an `auth: required` callee forwards the caller's
   // credential, captured per request by this middleware.
   forwardCallerCredential = false,
-  // False on a deployable whose storage's database another deployable
-  // migrates: it carries the migrations but leaves the boot run to that one.
-  runsMigrations = true,
   // A cache resource caches a by-id read: the lifespan installs its eviction.
   installsByIdCache = false,
   // Some consumer claims in the inbox: the lifespan runs `start_inbox_purge`.
@@ -1604,7 +1601,7 @@ function renderMain(
     // A missing verifier registration surfaces as a clear boot error
     // instead of a 401 storm on the first request.
     authRequired ? `    ${M.assert_user_verifier_registered}()` : null,
-    runsMigrations ? `    await ${M.run_migrations}()` : null,
+    `    await ${M.run_migrations}()`,
     hasSeeds ? `    await ${M.run_seeds}()` : null,
     installsByIdCache ? `    ${PY_INSTALL_BY_ID_CACHE_EVICTION}()` : null,
     // Broker transport (channels.md; M-T4.4): one shared redis connection set

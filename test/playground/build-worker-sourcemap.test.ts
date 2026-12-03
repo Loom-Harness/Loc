@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { onBackend } from "../_helpers/backend-system.js";
 import { generateSystemFiles, generateSystemFilesWithSourceText } from "../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -34,9 +35,13 @@ import { generateSystemFiles, generateSystemFilesWithSourceText } from "../_help
 
 const ACME_DDD = path.resolve(__dirname, "../../web/src/examples/acme.ddd");
 
+/** Acme with its one backend `api` on node — the backend the playground runs
+ *  in the browser, and the one that emits `.ts.map` sidecars. */
+const acmeOnNode = (): string => onBackend(readFileSync(ACME_DDD, "utf-8"), "api", "node");
+
 describe("generateSystems sourcemap sidecars (playground fixture)", () => {
   it("emits .ts.map sidecars chaining to .ddd, with the sourceMappingURL comment, when sourcemap is on", async () => {
-    const source = readFileSync(ACME_DDD, "utf-8");
+    const source = acmeOnNode();
     // `sourceTexts` is keyed by the parsed document's path — parseHelper mints
     // an incrementing synthetic URI (`/1.ddd`, `/2.ddd`, …) per test file run,
     // so the helper reads it back off the doc the same way build.worker.ts's
@@ -75,7 +80,7 @@ describe("generateSystems sourcemap sidecars (playground fixture)", () => {
   });
 
   it("emits NO .ts.map / debug/sourcemap.json when sourcemap is off (default)", async () => {
-    const source = readFileSync(ACME_DDD, "utf-8");
+    const source = acmeOnNode();
     const withoutFlag = await generateSystemFiles(source);
 
     expect([...withoutFlag.keys()].some((p) => p.endsWith(".ts.map"))).toBe(false);

@@ -2,6 +2,7 @@ import type { DesignPackInspector } from "../../util/design-pack-defects.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
+import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
 import {
   validateApiHttpStatuses,
   validateApplicationHandlers,
@@ -99,6 +100,7 @@ import {
   validateComponentChildrenSupport,
   validateComposeUniqueness,
   validateContextFilterSupport,
+  validateContextSingleHost,
   validateCrossContextRepositoryProjections,
   validateCurrentUserNeedsAuthUi,
   validateDapperSupport,
@@ -270,6 +272,7 @@ export function validateLoomModel(
     validateDuplicateTables(sys, diags);
     validateDataSourceCoverage(sys, diags);
     validateSingleStoragePerType(sys, diags);
+    validateContextSingleHost(sys, diags);
     validateCacheReads(sys, diags);
     validateCacheTopology(sys, diags);
     validateFileFieldObjectStorage(sys, diags);
@@ -309,6 +312,7 @@ export function validateLoomModel(
     // the capability table (`src/util/target-capabilities.ts`).
     validateTargetCapabilities(sys, diags);
     validateFrozenTargets(sys, diags);
+    validateAnonymousRoutes(sys, diags);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);

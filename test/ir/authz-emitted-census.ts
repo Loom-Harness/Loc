@@ -1471,6 +1471,9 @@ function workflowRequiresIn(stmts: readonly WorkflowStmtIR[]): string[] {
   return out;
 }
 
+const isLiteralTrue = (e: ExprIR): boolean =>
+  e.kind === "literal" && e.lit === "bool" && e.value === "true";
+
 /** Every `requires` gate a BACKEND-served context carries. */
 export function gateFacts(model: LoomModel): GateFact[] {
   const out: GateFact[] = [];
@@ -1508,7 +1511,9 @@ export function gateFacts(model: LoomModel): GateFact[] {
         }
         for (const repo of ctx.repositories) {
           for (const f of repo.finds) {
-            if (!f.requires) continue;
+            // `requires true` admits every caller: there is no refusal to emit,
+            // so whether a backend writes the always-passing guard is spelling.
+            if (!f.requires || isLiteralTrue(f.requires)) continue;
             out.push({
               key: `find ${repo.aggregateName}.${f.name}`,
               details: [`Forbidden: find ${f.name}`],
@@ -1754,8 +1759,14 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
     // audit writer's `before:`/`after:` snapshots are the others.
     snapshot:
       /\bwire\s*=\s*serialize_unmasked\(record\)|\b(?:before|after):\s*serialize_unmasked\(/,
+    // A history entry is a change row naming its field (`%{"field" =>
+    // "salary", …}`) or the key list the unmasked entries fold over
+    // (`Enum.flat_map(["name", "grade"], …)`); a handler's request key list
+    // (`Map.take(params, ["label", "secret"])`) is neither.
     historyKey: (f) =>
-      new RegExp(`snapshot_value\\([^,]+,\\s*"${esc(f)}"\\)|\\[[^\\]]*"${esc(f)}"[^\\]]*\\]`),
+      new RegExp(
+        `snapshot_value\\([^,]+,\\s*"${esc(f)}"\\)|\\[[^\\]]*"field"\\s*=>\\s*"${esc(f)}"[^\\]]*\\]|Enum\\.flat_map\\(\\[[^\\]]*"${esc(f)}"[^\\]]*\\]`,
+      ),
   },
 };
 

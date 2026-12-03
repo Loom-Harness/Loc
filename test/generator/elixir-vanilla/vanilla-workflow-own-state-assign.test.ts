@@ -35,7 +35,7 @@ const COMPOUND_SRC = `
     api A from M
     storage pg { type: postgres }
     resource sagaState { for: C, kind: state, use: pg }
-    deployable d { platform: elixir  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }
+    deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }
   }
 `;
 

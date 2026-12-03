@@ -38,6 +38,7 @@ system PagedShop {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -66,7 +67,7 @@ system S {
   api A from Sales { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: elixir, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
 `;
 

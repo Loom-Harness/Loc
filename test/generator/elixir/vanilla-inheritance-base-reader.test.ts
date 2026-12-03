@@ -36,6 +36,7 @@ system Fleet {
   resource rt { for: Registry, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     auth: required
     contexts: [Fleet, Registry]
     dataSources: [st, rt]

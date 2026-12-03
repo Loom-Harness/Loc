@@ -184,7 +184,7 @@ A root-level `context` is re-parented into the system, so these lines go
 beside the existing source unchanged.
 
 Each deployable's folder name is a lowercase slug derived from the
-deployable's name (e.g. `catalogWeb` → `catalog_web`); inside the
+deployable's name (e.g. `orderService` → `order_service`); inside the
 project the .NET namespace and `.csproj` keep the capitalised form.
 
 ### Common options
@@ -616,11 +616,11 @@ There is no separate `db:generate` / `dotnet ef migrations add` step
 
 | Backend | Files emitted | Applied by |
 |---|---|---|
-| Hono (Drizzle) | `<deployable>/db/migrations/<ts>_<name>.sql` + `db/migrations/meta/_journal.json` | `migrate()` from the generated `db/migrate.ts` (Drizzle's migrator over the same `__drizzle_migrations` ledger, plus the non-transactional `CREATE INDEX CONCURRENTLY` files, see [migrations.md](migrations.md#locks-on-a-populated-table)) called from `index.ts` at startup; `npm run db:migrate` runs the same `migrate()` out of band (`tsx db/migrate-cli.ts` against `DATABASE_URL`). |
-| .NET (EF Core) | `<deployable>/Migrations/<Ts>_<Module>_<Name>.cs` with `b.Sql(...)` raw-SQL `Up` / `Down` bodies | `db.Database.Migrate()` in `Program.cs` at startup (idempotent — EF's `__EFMigrationsHistory` table tracks what's been applied). |
-| Phoenix (Ecto) | `<deployable>/priv/repo/migrations/<ts>_<name>.exs` Ecto migrations | the release entrypoint `rel/overlays/bin/server` runs `./bin/<app> eval "<App>.Release.migrate()"` before `start`. |
-| Python (SQLAlchemy) | `<deployable>/migrations/<version>_<module>_<name>.sql` raw-SQL files | `run_migrations()` from the FastAPI lifespan applies pending files in order, tracking applied tags in a `_migrations` table (the Drizzle-runtime-migrator pattern). |
-| Java (Spring/Flyway) | `<deployable>/src/main/resources/db/migration/V<version>.<n>__<Module>_<Name>.sql` Flyway scripts | Flyway runs them on Spring Boot startup (tracked in `flyway_schema_history`). |
+| Hono (Drizzle) | `<deployable>/db/migrations/<chain>/<ts>_<name>.sql` + `<chain>/meta/_journal.json`, listed in `db/migrations/chains.json` | `migrate()` from the generated `db/migrate.ts` (Drizzle's migrator, one `__drizzle_migrations` ledger per chain in the chain's schema, plus the non-transactional `CREATE INDEX CONCURRENTLY` files, see [migrations.md](migrations.md#locks-on-a-populated-table)) called from `index.ts` at startup; `npm run db:migrate` runs the same `migrate()` out of band (`tsx db/migrate-cli.ts` against `DATABASE_URL`). |
+| .NET (EF Core) | `<deployable>/Migrations/<chain>/<Ts>_<Module>_<Name>.cs` with `b.Sql(...)` raw-SQL `Up` / `Down` bodies, plus the chain's migrations DbContext | `Database.Migrate()` on each chain's DbContext in `Program.cs` at startup (idempotent — each chain's `__EFMigrationsHistory`, in the chain's schema, tracks what's been applied). |
+| Phoenix (Ecto) | `<deployable>/priv/repo/migrations/<chain>/<ts>_<name>.exs` Ecto migrations | the release entrypoint `rel/overlays/bin/server` runs `./bin/<app> eval "<App>.Release.migrate()"` before `start`, one `Ecto.Migrator.run` per chain with its schema as prefix; `mix ecto.migrate` is an alias for the same. |
+| Python (SQLAlchemy) | `<deployable>/migrations/<chain>/<version>_<module>_<name>.sql` raw-SQL files, listed in `migrations/chains.json` | `run_migrations()` from the FastAPI lifespan applies each chain's pending files in order, tracking applied tags in the chain's `"<schema>"._migrations` table (the Drizzle-runtime-migrator pattern). |
+| Java (Spring/Flyway) | `<deployable>/src/main/resources/db/migration/<chain>/V<version>__<Module>_<Name>.sql` Flyway scripts | one Flyway run per chain on Spring Boot startup (tracked in the chain's `"<schema>".flyway_schema_history`). |
 
 Commit `migrations/` with the model: it is the whole migration history,
 and the output tree carries none of it.  A source with no `migrations/`

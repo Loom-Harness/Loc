@@ -22,7 +22,7 @@ import { renderEctoStep } from "../../src/generator/elixir/migrations-emit.js";
 import { renderPgStep } from "../../src/generator/sql-pg.js";
 import type { TableShape } from "../../src/ir/types/migrations-ir.js";
 import { diffSchema, schemaFromModule } from "../../src/system/migrations-builder.js";
-import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { buildLoomModel, generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 /** `Addr` carries every shape the grouping rule has to separate:
  *   - `line1` / `city` — plainly required, so they ARE the group;
@@ -66,12 +66,19 @@ system VO {
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable h { platform: node   contexts: [C] dataSources: [cState] serves: SApi port: 3000 }
-  deployable d { platform: dotnet contexts: [C] dataSources: [cState] serves: SApi port: 8080 }
-  deployable j { platform: java   contexts: [C] dataSources: [cState] serves: SApi port: 8081 }
-  deployable y { platform: python contexts: [C] dataSources: [cState] serves: SApi port: 8000 }
-  deployable p { platform: elixir contexts: [C] dataSources: [cState] serves: SApi port: 4000 }
 }
 `;
+
+/** The one model generated once per backend, each under its own deployable
+ *  name: `h` (node), `d` (.NET), `j` (java), `y` (python), `p` (Phoenix). */
+const generateOnEveryBackend = () =>
+  generateSystemFilesOnBackends(FIXTURE, "h", {
+    node: "h",
+    dotnet: "d",
+    java: "j",
+    python: "y",
+    elixir: "p",
+  });
 
 async function ordersTable(): Promise<TableShape> {
   const loom = await buildLoomModel(FIXTURE);
@@ -173,17 +180,17 @@ describe("flattened value object — all-null-or-all-present CHECK", () => {
 
 describe("flattened value object — CHECK reaches the generated schema", () => {
   it("lands inline in CREATE TABLE on all four flattening backends", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateOnEveryBackend();
     const inline = /CONSTRAINT "+orders_tip_null_consistent"+ CHECK \(/;
     expect(findFile(files, /h\/db\/migrations\/.*\.sql$/)).toMatch(inline);
     expect(findFile(files, /y\/migrations\/.*\.sql$/)).toMatch(inline);
     expect(findFile(files, /j\/src\/main\/resources\/db\/migration\/.*\.sql$/)).toMatch(inline);
     // Inside the C# verbatim @"…" literal the SQL's double quotes are doubled.
-    expect(findFile(files, /d\/Migrations\/.*\.cs$/)).toMatch(inline);
+    expect(findFile(files, /d\/Migrations\/.*\/\d+_[^/]*\.cs$/)).toMatch(inline);
   });
 
   it("the Ecto migration creates the same check over the same leaf columns", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateOnEveryBackend();
     const ecto = findFile(files, /p\/priv\/repo\/migrations\/.*create_orders\.exs$/);
     expect(ecto).toMatch(/create constraint\(:orders, :orders_tip_null_consistent, check: /);
     expect(ecto).toMatch(/add :ship_to_line1, :text, null: true/);

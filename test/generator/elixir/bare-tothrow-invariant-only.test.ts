@@ -46,7 +46,7 @@ const SRC = `system T {
   api A from S
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
-  deployable e { platform: elixir  contexts: [C]  dataSources: [cs]  serves: A  port: 4000 }
+  deployable e { platform: elixir design: coreComponents  contexts: [C]  dataSources: [cs]  serves: A  port: 4000 }
 }`;
 
 async function testFile(): Promise<string> {

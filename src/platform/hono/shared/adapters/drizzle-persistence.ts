@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import type { EmitCtx, Lines, PersistenceAdapter } from "../../../../generator/_adapters/index.js";
+import type { HistoryTarget } from "../../../../generator/typescript/emit/history-tables.js";
 import { renderSchema } from "../../../../generator/typescript/emit/schema.js";
 import type { EnrichedBoundedContextIR } from "../../../../ir/types/loom-ir.js";
 import { mergeContexts } from "../../../../ir/util/merge-contexts.js";
@@ -104,7 +105,7 @@ export const drizzlePersistenceAdapterFor = (pins: BackendPins): PersistenceAdap
  *  from every context the deployable hosts through `mergeContexts`. */
 export function emitDrizzleSchema(
   ctx: EmitCtx,
-  options: { audit?: boolean; provenance?: boolean } = {},
+  options: { audit?: readonly HistoryTarget[]; provenance?: readonly HistoryTarget[] } = {},
 ): Lines {
   const ns = ctx.deployable.name;
   const merged: EnrichedBoundedContextIR = { ...mergeContexts(ctx.contexts), name: ns };

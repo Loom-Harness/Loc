@@ -59,7 +59,7 @@ const BACKENDS = {
   dapper: "dotnet { persistence: dapper }",
   java: "java",
   python: "python",
-  vanilla: "elixir",
+  vanilla: "elixir design: coreComponents",
 };
 
 // ---------------------------------------------------------------- arguments

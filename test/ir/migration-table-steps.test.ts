@@ -8,6 +8,8 @@ import { buildMigrations, MigrationDestructiveError } from "../../src/system/mig
 import { memorySnapshotStore } from "../../src/system/snapshot.js";
 import { generateEvolvedSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The generalized migration table step: `Old -> New` renames the tables of an
@@ -18,24 +20,31 @@ import { buildLoomModel } from "../_helpers/index.js";
 
 type EnrichedModel = Awaited<ReturnType<typeof buildLoomModel>>;
 
-/** Every module's schema of `loom`, as the baseline a later generation reads. */
+/** Every chain's schema of `loom`, keyed by chain, as the baseline a later
+ *  generation reads. */
 function baselines(loom: EnrichedModel): Record<string, SchemaSnapshot> {
   const sys = loom.systems[0]!;
   const out: Record<string, SchemaSnapshot> = {};
   // Through `buildMigrations` itself, so schemas are binding-aware exactly as
   // the chain would record them.
-  for (const d of buildMigrations(sys, memorySnapshotStore({}))) out[d.module] = d.next;
+  for (const d of buildMigrations(sys, memorySnapshotStore())) {
+    out[`${d.chain}:${d.module}`] = d.next;
+  }
   return out;
 }
 
 async function derive(oldSrc: string, newSrc: string, opts: { allowDestructive?: boolean } = {}) {
   const base = baselines(await buildLoomModel(oldSrc));
   const loom = await buildLoomModel(newSrc);
-  return buildMigrations(loom.systems[0]!, memorySnapshotStore(base), {
+  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, base), {
     tableRenameIntents: loom.tableRenameIntents,
     allowDestructive: opts.allowDestructive,
   });
 }
+
+/** The delta of context `name`'s chain, as a one-element list. */
+const forContext = <T extends { module: string }>(name: string, deltas: T[]): T[] =>
+  deltas.filter((d) => d.module === name);
 
 const ops = (steps: readonly MigrationStep[]) => steps.map((s) => s.op);
 const sql = (steps: readonly MigrationStep[]) => steps.map(renderPgStep).join("\n");
@@ -130,10 +139,9 @@ system Shop {
 
 describe("table step — cross-context move (one module)", () => {
   it("moves the root and every owned child table with SET SCHEMA — no drop, no create", async () => {
-    const [d] = await derive(
-      NOTES("A"),
-      `${NOTES("B")}\nmigration "move-note" { A.Note -> B.Note }`,
-    );
+    const d = (
+      await derive(NOTES("A"), `${NOTES("B")}\nmigration "move-note" { A.Note -> B.Note }`)
+    ).find((m) => m.module === "B");
     expect(ops(d!.steps)).not.toContain("dropTable");
     expect(ops(d!.steps)).not.toContain("createTable");
     const out = sql(d!.steps);
@@ -147,10 +155,9 @@ describe("table step — cross-context move (one module)", () => {
   });
 
   it("a move that also renames sets the schema, then renames in the new one", async () => {
-    const [d] = await derive(
-      NOTES("A"),
-      `${NOTES("B", "Memo")}\nmigration "move-note" { A.Note -> B.Memo }`,
-    );
+    const d = (
+      await derive(NOTES("A"), `${NOTES("B", "Memo")}\nmigration "move-note" { A.Note -> B.Memo }`)
+    ).find((m) => m.module === "B");
     const out = sql(d!.steps);
     expect(out).toContain(
       `ALTER TABLE "a"."notes" SET SCHEMA "b";\nALTER TABLE "b"."notes" RENAME TO "memos";`,
@@ -177,10 +184,10 @@ describe("table step — cross-context move (one module)", () => {
   it("is inert once the move is in the baseline", async () => {
     const moved = `${NOTES("B")}\nmigration "move-note" { A.Note -> B.Note }`;
     const loom = await buildLoomModel(moved);
-    const [d] = buildMigrations(loom.systems[0]!, memorySnapshotStore(baselines(loom)), {
+    const deltas = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, baselines(loom)), {
       tableRenameIntents: loom.tableRenameIntents,
     });
-    expect(d!.steps).toEqual([]);
+    expect(deltas.flatMap((d) => d.steps)).toEqual([]);
   });
 });
 
@@ -220,17 +227,17 @@ system Shop {
 }`;
 
 describe("table step — cross-module move", () => {
-  it("the target module's generation moves the tables; the source module drops nothing", async () => {
+  it("the target context's generation moves the tables; the source context drops nothing", async () => {
     const deltas = await derive(
       SPLIT("Notes"),
       `${SPLIT("Archive")}\nmigration "move-note" { A.Note -> B.Note }`,
     );
-    const notes = deltas.find((d) => d.module === "Notes")!;
-    const archive = deltas.find((d) => d.module === "Archive")!;
+    const notes = deltas.find((d) => d.module === "A")!;
+    const archive = deltas.find((d) => d.module === "B")!;
     // The source only records the hand-off, so its schema stops listing them.
     expect(ops(notes.steps)).toEqual(["sqlComment", "sqlComment"]);
     expect(notes.next.tables.map((t) => t.name)).toEqual(["keeps"]);
-    // The Archive module is new: its first generation takes the tables over.
+    // Context B is new: its first generation takes the tables over.
     expect(archive.baseline).toBeNull();
     expect(ops(archive.steps)).toEqual(["renameTable", "renameTable"]);
     expect(sql(archive.steps)).toContain(`ALTER TABLE "a"."notes" SET SCHEMA "b";`);
@@ -294,9 +301,12 @@ system Rent {
 
 describe("table step — event-sourced aggregate move", () => {
   it("takes the whole log along when nothing else is left in it", async () => {
-    const [d] = await derive(
-      LEDGER("Leases"),
-      `${LEDGER("Ledgers", "Ledger")}\nmigration "move-ledger" { Leases.LeaseLedger -> Ledgers.Ledger }`,
+    const [d] = forContext(
+      "Ledgers",
+      await derive(
+        LEDGER("Leases"),
+        `${LEDGER("Ledgers", "Ledger")}\nmigration "move-ledger" { Leases.LeaseLedger -> Ledgers.Ledger }`,
+      ),
     );
     expect(ops(d!.steps)).not.toContain("dropTable");
     expect(ops(d!.steps)).not.toContain("createTable");
@@ -313,9 +323,12 @@ describe("table step — event-sourced aggregate move", () => {
   });
 
   it("copies the stream's rows when the old log keeps another stream", async () => {
-    const [d] = await derive(
-      LEDGER("Leases", "LeaseLedger", "Leases"),
-      `${LEDGER("Ledgers", "LeaseLedger", "Leases")}\nmigration "move-ledger" { Leases.LeaseLedger -> Ledgers.LeaseLedger }`,
+    const [d] = forContext(
+      "Ledgers",
+      await derive(
+        LEDGER("Leases", "LeaseLedger", "Leases"),
+        `${LEDGER("Ledgers", "LeaseLedger", "Leases")}\nmigration "move-ledger" { Leases.LeaseLedger -> Ledgers.LeaseLedger }`,
+      ),
     );
     const out = sql(d!.steps);
     // The new log is created by this generation, so the copy runs after it.
@@ -333,10 +346,15 @@ describe("table step — event-sourced aggregate move", () => {
   });
 
   it("copies ahead of the drop when the old log goes and the new one already exists", async () => {
-    const [d] = await derive(
-      LEDGER("Leases", "LeaseLedger", "Ledgers"),
-      `${LEDGER("Ledgers", "LeaseLedger", "Ledgers")}\nmigration "move-ledger" { Leases.LeaseLedger -> Ledgers.LeaseLedger }`,
-      { allowDestructive: true },
+    // The copy runs in the source context's chain, which drops the old log —
+    // both chains migrate the one database of the deployable hosting them.
+    const [d] = forContext(
+      "Leases",
+      await derive(
+        LEDGER("Leases", "LeaseLedger", "Ledgers"),
+        `${LEDGER("Ledgers", "LeaseLedger", "Ledgers")}\nmigration "move-ledger" { Leases.LeaseLedger -> Ledgers.LeaseLedger }`,
+        { allowDestructive: true },
+      ),
     );
     const out = sql(d!.steps);
     const copy = out.indexOf(`INSERT INTO "ledgers"."ledgers_events"`);
@@ -348,10 +366,11 @@ describe("table step — event-sourced aggregate move", () => {
 
 // --- the recorded chain -------------------------------------------------------
 
-describe("table step — a cross-module move through the migration chain", () => {
+describe("table step — a move to a new context through the migration chain", () => {
   for (const platform of ["node", "elixir"] as const) {
-    it(`${platform}: the source module records the hand-off, the target the move`, async () => {
-      const src = (s: string) => s.replace("platform: node", `platform: ${platform}`);
+    it(`${platform}: the source context records the hand-off, the target the move`, async () => {
+      const src = (s: string) =>
+        s.replace("platform: node", `platform: ${platformSource(platform)}`);
       const files = await generateEvolvedSystemFiles(
         [
           src(SPLIT("Notes")),
@@ -363,16 +382,15 @@ describe("table step — a cross-module move through the migration chain", () =>
       const all = migrations.map(([, c]) => c).join("\n");
       expect(all).not.toMatch(/DROP TABLE|drop table/);
       if (platform === "node") {
-        const archive = migrations.find(([p]) => p.endsWith("_archive_initial.sql"))![1];
+        const archive = migrations.find(([p]) => p.endsWith("_b_initial.sql"))![1];
         expect(archive).toContain(`ALTER TABLE "a"."notes" SET SCHEMA "b";`);
         expect(archive).toContain(`ALTER TABLE "a"."lines" SET SCHEMA "b";`);
         expect(archive).not.toContain("CREATE TABLE");
       } else {
-        const takeover = migrations.find(([p]) => p.endsWith("_archive_take_over_tables.exs"))![1];
+        const takeover = migrations.find(([p]) => p.endsWith("_b_take_over_tables.exs"))![1];
         expect(takeover).toContain(`execute("ALTER TABLE \\"a\\".\\"notes\\" SET SCHEMA \\"b\\"")`);
-        expect(
-          migrations.some(([p]) => /archive.*create_notes|create_notes.*archive/.test(p)),
-        ).toBe(false);
+        // Only context A's Initial ever created `notes`; B took it over.
+        expect(migrations.filter(([p]) => p.endsWith("_create_notes.exs"))).toHaveLength(1);
       }
     });
   }
@@ -383,7 +401,7 @@ describe("table step — the migration-evolution move fixtures render on every D
     readFileSync(
       new URL(`../e2e/fixtures/migration-evolution/${n}.ddd`, import.meta.url),
       "utf8",
-    ).replaceAll("__PLATFORM__", platform);
+    ).replaceAll("__PLATFORM__", platformSource(platform));
   for (const platform of [
     "node",
     "dotnet",
@@ -444,7 +462,7 @@ describe("table step — target resolution (phase ⑦)", () => {
     ]);
   });
 
-  it("a move between modules on different databases", async () => {
+  it("a move between contexts on deployables on different storages", async () => {
     const src = SPLIT("Archive")
       .replace(
         `deployable api { platform: node, contexts: [A, B], dataSources: [sa, sb], port: 3000 }`,
@@ -460,13 +478,16 @@ describe("table step — target resolution (phase ⑦)", () => {
     ]);
   });
 
-  it("a move between modules whose deployables share one storage's database", async () => {
-    // Two deployables, one storage: one database holds both modules' tables.
+  it("a move between contexts on two deployables of one storage", async () => {
+    // One storage names the server; each deployable still has a database of
+    // its own, which never held the other's tables.
     const src = SPLIT("Archive").replace(
       `deployable api { platform: node, contexts: [A, B], dataSources: [sa, sb], port: 3000 }`,
       `deployable api { platform: node, contexts: [A], dataSources: [sa], port: 3000 }
   deployable archive { platform: node, contexts: [B], dataSources: [sb], port: 3001 }`,
     );
-    expect(await irCodes(`${src}\nmigration "m" { A.Note -> B.Note }`)).toEqual([]);
+    expect(await irCodes(`${src}\nmigration "m" { A.Note -> B.Note }`)).toEqual([
+      "loom.migration-move-across-databases",
+    ]);
   });
 });

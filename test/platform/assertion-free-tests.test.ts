@@ -85,11 +85,13 @@ const PINNED: Record<string, number> = {
   // `runUniqueIndexEvolutionGate` (which `expect`s each indexdef and every
   // 201/409 across the three generations).  The cross-context move gate
   // delegates to `runCrossContextMoveGate`, which `expect`s the moved rows,
-  // the emptied old schema and the chain ≡ fresh fingerprint (node's psql
-  // leg here, Ecto's own migrations in the elixir file).  The childless-TPH
+  // the emptied old schema, the fresh-database replay and the chain ≡ fresh
+  // fingerprint (node's psql leg here, twice — the source context declared
+  // first, then the target — Ecto's own migrations in the elixir file).  The
+  // childless-TPH
   // gate delegates to `runChildlessTphEvolutionGate`, which `expect`s each
   // generation's `kind` column set against a fresh create's.
-  "test/e2e/migration-evolution.test.ts": 11,
+  "test/e2e/migration-evolution.test.ts": 12,
   // dotnet: the EF evolution gate and its unique-index gate, then the Dapper
   // leg's evolution gate — each delegates to a harness function that
   // `expect`s the rows and the history.

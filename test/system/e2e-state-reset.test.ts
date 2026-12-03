@@ -31,6 +31,7 @@ import {
   TEST_RESET_TOKEN_ENV,
 } from "../../src/util/test-reset.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (extra = "") => `
   system Shop {
@@ -420,7 +421,7 @@ describe("the backend only registers the reset route when told to", () => {
     // and cannot drift from a migration chain that moved on.
     expect(http).toContain("from pg_tables");
     // …while the migration ledger and the scheduler watermark survive it.
-    expect(http).toContain("'drizzle'");
+    expect(http).toContain("'__drizzle_migrations'");
     expect(http).toContain("'_timer_runs'");
   });
 
@@ -447,7 +448,7 @@ describe("the backend only registers the reset route when told to", () => {
         storage pg { type: postgres }
         resource s { for: Orders, kind: state, use: pg }
         deployable d {
-          platform: ${platform}
+          platform: ${platformSource(platform)}
           contexts: [Orders]
           dataSources: [s]
           serves: OrdersApi
@@ -461,10 +462,10 @@ describe("the backend only registers the reset route when told to", () => {
       }
     `);
     const mw = out.get(path)!;
-    // The three spell the list differently (a TS array, a python tuple, a C#
-    // `new[]` initializer over several lines), so the assertion is on the
-    // list REGION rather than one line of it.
-    const start = mw.search(/BYPASS_PREFIXES|BypassPrefixes/);
+    // The three spell the list differently (node's anonymous-route set, a
+    // python tuple, a C# `new[]` initializer over several lines), so the
+    // assertion is on the list REGION rather than one line of it.
+    const start = mw.search(/ANONYMOUS_ROUTES|BYPASS_PREFIXES|BypassPrefixes/);
     expect(start, `${platform} declares a bypass list`).toBeGreaterThan(-1);
     // A fixed window, because the three close the list differently (`] as
     // const;`, `)`, `};`) and there is no one terminator to search for.
@@ -489,8 +490,11 @@ describe("the reset preserves every backend's migration ledger", () => {
   // corrupted database one restart later.
   it("excludes the ledger table of all five backends", () => {
     const sql = resetTableDiscoverySql();
+    // Each chain keeps its ledger beside the tables it migrates, so every
+    // ledger is excluded by table name, node's included.
     for (const ledger of [
-      "_migrations", // python
+      "__drizzle_migrations", // node / drizzle
+      "_migrations", // python, .NET Dapper
       "__EFMigrationsHistory", // .NET / EF Core
       "schema_migrations", // elixir / Ecto
       "flyway_schema_history", // java / Flyway
@@ -498,8 +502,6 @@ describe("the reset preserves every backend's migration ledger", () => {
       expect(RESET_PRESERVED_TABLES).toContain(ledger);
       expect(sql).toContain(`'${ledger}'`);
     }
-    // node / drizzle is the one that IS covered by a schema exclusion.
-    expect(sql).toContain("'drizzle'");
   });
 
   it("emits those exclusions into every backend that carries the route", async () => {
@@ -561,7 +563,9 @@ describe("the reset preserves every backend's migration ledger", () => {
       },
     ];
     for (const { platform, path, gate, compare, inferred } of backends) {
-      const out = await files(WITH_E2E.replace("platform: node", `platform: ${platform}`));
+      const out = await files(
+        WITH_E2E.replace("platform: node", `platform: ${platformSource(platform)}`),
+      );
       const src = out.get(path)!;
       expect(src, `${platform} emits the reset`).toContain(TEST_RESET_PATH);
       expect(src, `${platform} preserves the ledgers`).toContain(resetTableDiscoverySql());
@@ -608,7 +612,7 @@ describe("the reset re-applies seed data", () => {
       storage pg { type: postgres }
       resource s { for: Orders, kind: state, use: pg }
       deployable d {
-        platform: ${platform}
+        platform: ${platformSource(platform)}
         contexts: [Orders]
         dataSources: [s]
         serves: OrdersApi
@@ -652,7 +656,9 @@ describe("the elixir build bakes no reset default", () => {
     ["dev"],
     ["test"],
   ])("config/%s.exs carries no loom_test_reset_default", async (env) => {
-    const out = await files(WITH_E2E.replace("platform: node", "platform: elixir"));
+    const out = await files(
+      WITH_E2E.replace("platform: node", "platform: elixir design: coreComponents"),
+    );
     const cfg = out.get(`d/config/${env}.exs`)!;
     expect(cfg, `config/${env}.exs is emitted`).toBeDefined();
     expect(cfg).not.toContain("loom_test_reset_default");
@@ -672,7 +678,9 @@ describe("the generated compose file never enables the reset (H-30)", () => {
     ["java"],
     ["elixir"],
   ])("a %s system with e2e tests gets no TEST_RESET in compose", async (platform) => {
-    const out = await files(WITH_E2E.replace("platform: node", `platform: ${platform}`));
+    const out = await files(
+      WITH_E2E.replace("platform: node", `platform: ${platformSource(platform)}`),
+    );
     expect(out.has("e2e/Shop.e2e.test.ts"), "the e2e suite that calls the reset is emitted").toBe(
       true,
     );

@@ -21,15 +21,14 @@ flowchart LR
   r3 -->|for| s10
   c11["Catalog.Products.Product"]
   s10 -->|entitles| c11
-  c12[/"catalogApi"/]
-  s10 -->|entitles| c12
-  t13["TC-001"]
-  t13 -->|verifies| r1
+  s10 -->|entitles| c9
+  t12["TC-001"]
+  t12 -->|verifies| r1
+  t12 -.->|covers| c7
+  t13["TC-002"]
+  t13 -->|verifies| r0
+  t13 -.->|covers| c6
   t13 -.->|covers| c7
-  t14["TC-002"]
-  t14 -->|verifies| r0
-  t14 -.->|covers| c6
-  t14 -.->|covers| c7
-  t15["TC-003"]
-  t15 -->|verifies| r4
-  t15 -.->|covers| c11
+  t14["TC-003"]
+  t14 -->|verifies| r4
+  t14 -.->|covers| c11

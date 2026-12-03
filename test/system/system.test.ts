@@ -1,16 +1,50 @@
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
-import { generateSystemFiles, generateSystemFilesFromProject } from "../_helpers/generate.js";
+import {
+  generateSystemFiles,
+  generateSystemFilesFromProject,
+  generateSystemFilesOnBackends,
+} from "../_helpers/generate.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
 
 const filesFor = (file: string): Promise<Map<string, string>> =>
   generateSystemFilesFromProject(path.join(repoRoot, file));
+
+const ACME = readFileSync(path.join(repoRoot, "examples/acme.ddd"), "utf8");
+
+/** Acme's one backend `api` is .NET; its Hono twin is the same model with that
+ *  backend on node, emitted under `catalog_web/`. */
+const acmeOnNode = (): Promise<Map<string, string>> =>
+  generateSystemFilesOnBackends(ACME, "api", { node: "catalogWeb" });
+
+/** Three backends on one storage, each hosting its own context (a context
+ *  belongs to exactly one deployable), plus a web frontend with no database. */
+const SPLIT = `
+system Split {
+  subdomain Catalog { context Products { aggregate Product with crudish { sku: string } } }
+  subdomain Sales { context Orders { aggregate Order with crudish { code: string } } }
+  subdomain Pricing { context Prices { aggregate PriceList with crudish { name: string } } }
+  api CatalogApi from Catalog
+  api SalesApi from Sales
+  api PricingApi from Pricing
+  storage primarySql { type: postgres }
+  resource productsState { for: Products, kind: state, use: primarySql }
+  resource ordersState { for: Orders, kind: state, use: primarySql }
+  resource pricesState { for: Prices, kind: state, use: primarySql }
+  ui WebApp with scaffold(subdomains: [Sales]) { api Sales: SalesApi }
+  deployable api        { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable catalogApi { platform: dotnet contexts: [Prices] dataSources: [pricesState] serves: PricingApi port: 8081 }
+  deployable catalogWeb { platform: node contexts: [Products] dataSources: [productsState] serves: CatalogApi port: 3000 }
+  deployable webApp     { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
+}
+`;
 
 describe("system / module / deployable", () => {
   it("parses examples/acme.ddd without errors", async () => {
@@ -26,7 +60,10 @@ describe("system / module / deployable", () => {
   });
 
   it("emits one project per deployable + docker-compose at the system root", async () => {
-    const files = await filesFor("examples/acme.ddd");
+    const files = await generateSystemFilesOnBackends(ACME, "api", {
+      dotnet: "api",
+      node: "catalogWeb",
+    });
     const keys = [...files.keys()];
     // Compose at the root.
     expect(keys).toContain("docker-compose.yml");
@@ -42,18 +79,19 @@ describe("system / module / deployable", () => {
   });
 
   it("scopes each deployable to its declared modules", async () => {
+    const split = await generateSystemFiles(SPLIT);
+    // catalog_web (Hono, contexts: [Products]) sees Product but NOT Order.
+    expect(split.has("catalog_web/domain/product.ts")).toBe(true);
+    expect(split.has("catalog_web/domain/order.ts")).toBe(false);
+    // Acme's api (.NET, contexts: [Products, Orders, Customers]) sees both.
     const files = await filesFor("examples/acme.ddd");
-    // catalog_web (Hono, modules: Catalog) sees Product but NOT Order.
-    expect(files.has("catalog_web/domain/product.ts")).toBe(true);
-    expect(files.has("catalog_web/domain/order.ts")).toBe(false);
-    // api (.NET, contexts: [Catalog], Sales) sees both.
     const apiFiles = [...files.keys()].filter((k) => k.startsWith("api/"));
     expect(apiFiles.some((k) => /Domain\/Products\/Product\.cs$/.test(k))).toBe(true);
     expect(apiFiles.some((k) => /Domain\/Orders\/Order\.cs$/.test(k))).toBe(true);
   });
 
   it("docker-compose.yml wires postgres + a healthcheck per deployable", async () => {
-    const files = await filesFor("examples/acme.ddd");
+    const files = await generateSystemFiles(SPLIT);
     const compose = files.get("docker-compose.yml")!;
     expect(compose).toMatch(/image: postgres:18-alpine/);
     expect(compose).toMatch(/api:\s*\n\s*build: \.\/api/);
@@ -67,17 +105,19 @@ describe("system / module / deployable", () => {
     expect(compose).toMatch(/wget -qO- http:\/\/localhost:3000\/ready/);
   });
 
-  // Wiring nothing in the fast tier boots: the behaviour (a write through one
-  // deployable is a read through the other) is `test/e2e/shared-storage-e2e.test.ts`.
-  it("provisions one postgres database per storage, shared by the deployables bound to it", async () => {
-    const files = await filesFor("examples/acme.ddd");
+  // Wiring nothing in the fast tier boots.
+  it("provisions one postgres database per backend deployable, even on one storage", async () => {
+    const files = await generateSystemFiles(SPLIT);
     // Init script runs on first boot of an empty pgdata volume — and, being
     // idempotent, again on every `up` via the db-bootstrap one-shot (B-26).
     const init = files.get("db-init/00-create-databases.sql")!;
-    expect(init).toContain(
-      `SELECT 'CREATE DATABASE "primary_sql"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'primary_sql')\\gexec`,
-    );
     for (const db of ["api", "catalog_api", "catalog_web"]) {
+      expect(init).toContain(
+        `SELECT 'CREATE DATABASE "${db}"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${db}')\\gexec`,
+      );
+    }
+    // The storage names the server, not a database; the frontend has none.
+    for (const db of ["primary_sql", "web_app"]) {
       expect(init).not.toContain(`CREATE DATABASE "${db}"`);
     }
     // No bare (non-idempotent) CREATE DATABASE statement survives.
@@ -85,13 +125,19 @@ describe("system / module / deployable", () => {
     const compose = files.get("docker-compose.yml")!;
     // Postgres mounts the init script.
     expect(compose).toMatch(/\.\/db-init:\/docker-entrypoint-initdb\.d:ro/);
-    // Every deployable bound to `primary_sql` connects to its database.
-    expect(compose.match(/Database=primary_sql;/g)).toHaveLength(2);
-    expect(compose).toMatch(/postgres:postgres@db:5432\/primary_sql"/);
+    // Every deployable connects to its own database, and none waits on
+    // another to migrate: each migrates its own at boot.
+    expect(compose).toMatch(/Database=api;/);
+    expect(compose).toMatch(/Database=catalog_api;/);
+    expect(compose).toMatch(/postgres:postgres@db:5432\/catalog_web"/);
+    const block = (svc: string): string =>
+      compose.match(new RegExp(`\\n  ${svc}:\\n(?: {4}.*\\n)+`))![0];
+    expect(block("catalog_api")).not.toMatch(/\n {4}depends_on:\n(?: {6}.*\n)*? {6}api:\n/);
+    expect(block("catalog_web")).not.toMatch(/\n {4}depends_on:\n(?: {6}.*\n)*? {6}api:\n/);
   });
 
   it("re-provisions every deployable's database on each `up` via the db-bootstrap one-shot (B-26)", async () => {
-    const files = await filesFor("examples/acme.ddd");
+    const files = await generateSystemFiles(SPLIT);
     const compose = files.get("docker-compose.yml")!;
     // A one-shot that re-applies the idempotent init script over TCP once the
     // server accepts connections there (i.e. after any first-boot initdb run).
@@ -122,7 +168,7 @@ describe("system / module / deployable", () => {
 
   it("emits a /health endpoint on each deployable", async () => {
     const files = await filesFor("examples/acme.ddd");
-    const honoIndex = files.get("catalog_web/http/index.ts")!;
+    const honoIndex = (await acmeOnNode()).get("catalog_web/http/index.ts")!;
     expect(honoIndex).toMatch(/app\.get\("\/health"/);
     const dotnetProgram = files.get("api/Program.cs")!;
     expect(dotnetProgram).toMatch(/app\.MapGet\("\/health"/);
@@ -130,7 +176,7 @@ describe("system / module / deployable", () => {
 
   describe("container basics (/ready, SIGTERM, fail-fast)", () => {
     it("Hono backend gets a /ready route that pings the DB", async () => {
-      const files = await filesFor("examples/acme.ddd");
+      const files = await acmeOnNode();
       const honoIndex = files.get("catalog_web/http/index.ts")!;
       expect(honoIndex).toMatch(/app\.get\("\/ready"/);
       // Drizzle DB ping using sql`select 1`.
@@ -149,7 +195,7 @@ describe("system / module / deployable", () => {
     });
 
     it("Hono root index.ts captures the server handle and listens for SIGTERM/SIGINT", async () => {
-      const files = await filesFor("examples/acme.ddd");
+      const files = await acmeOnNode();
       const idx = files.get("catalog_web/index.ts")!;
       // Captured `const server = serve(...)` so shutdown can close it.
       expect(idx).toMatch(/const server = serve\(/);
@@ -162,7 +208,7 @@ describe("system / module / deployable", () => {
     });
 
     it("Hono root index.ts fails fast on missing DATABASE_URL", async () => {
-      const files = await filesFor("examples/acme.ddd");
+      const files = await acmeOnNode();
       const idx = files.get("catalog_web/index.ts")!;
       expect(idx).toMatch(/if \(!process\.env\.DATABASE_URL\)/);
       expect(idx).toMatch(/DATABASE_URL is required/);
@@ -209,8 +255,9 @@ describe("system / module / deployable", () => {
       const program = files.get("api/Program.cs")!;
       // EF exposes the pending ids before applying, so migration_applied
       // fires per id (no cheap per-migration duration → duration_ms omitted).
+      // Across every chain's DbContext, each migrated against its own history.
       expect(program).toMatch(
-        /var pendingMigrations = db\.Database\.GetPendingMigrations\(\)\.ToList\(\)/,
+        /var pendingMigrations = migrationChains\.SelectMany\(chain => chain\.Database\.GetPendingMigrations\(\)\)\.ToList\(\)/,
       );
       expect(program).toMatch(
         /migrationLog\.LogInformation\("\{Event\} count=\{Count\}", "migrations_starting", pendingMigrations\.Count\)/,
@@ -232,14 +279,18 @@ describe("system / module / deployable", () => {
       const files = await filesFor("test/e2e/fixtures/python-build/shell.ddd");
       const migrate = files.get("api/app/db/migrate.py")!;
       expect(migrate).toContain("from app.obs.log import log");
-      expect(migrate).toContain('log("info", "migrations_starting", count=len(pending))');
+      expect(migrate).toContain(
+        'log("info", "migrations_starting", count=sum(len(p) for _, p in pending))',
+      );
       // per-file applied (id/name/duration_ms) inside the loop
       expect(migrate).toContain('"migration_applied",');
       expect(migrate).toContain("duration_ms=round((time.monotonic() - started) * 1000, 3),");
       expect(migrate).toContain(
         'log("error", "migration_failed", id=tag, name=tag, error=str(exc))',
       );
-      expect(migrate).toContain('log("info", "migrations_complete", applied=count)');
+      expect(migrate).toContain(
+        'log("info", "migrations_complete", applied=sum(len(p) for _, p in pending))',
+      );
     });
   });
 
@@ -256,9 +307,10 @@ describe("system / module / deployable", () => {
     const files = await filesFor("examples/acme.ddd");
     const e2e = files.get("e2e/Acme.e2e.test.ts")!;
     expect(e2e).toMatch(/import \{ describe, it, expect \} from "vitest"/);
-    // Endpoint table per deployable.
+    // Endpoint table per deployable — keyed by the targeted backend's slug.
     expect(e2e).toMatch(/api: process\.env\.E2E_API_BASE/);
-    expect(e2e).toMatch(/catalog_web: process\.env\.E2E_CATALOG_WEB_BASE/);
+    const onNode = (await acmeOnNode()).get("e2e/Acme.e2e.test.ts")!;
+    expect(onNode).toMatch(/catalog_web: process\.env\.E2E_CATALOG_WEB_BASE/);
     // POST /products with a JSON body for `api.products.create({...})`.
     expect(e2e).toMatch(/__post\(`\$\{base\}\/api\/products`, \(\{ sku: "WIDGET-1"/);
     // GET /api/products/{id} for `api.products.getById(p)` (auto-`.id`).
@@ -311,6 +363,5 @@ describe("system / module / deployable", () => {
     expect(files.has("web_app/e2e/Acme.ui.spec.ts")).toBe(true);
     // Backends never get UI specs.
     expect(files.has("api/e2e/Acme.ui.spec.ts")).toBe(false);
-    expect(files.has("catalog_api/e2e/Acme.ui.spec.ts")).toBe(false);
   });
 });

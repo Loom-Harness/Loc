@@ -15,6 +15,7 @@ system MoneyReturn {
   resource st { for: Billing, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Billing]
     dataSources: [st]
     serves: BillingApi

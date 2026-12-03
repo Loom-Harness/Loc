@@ -23,6 +23,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 async function codes(source: string): Promise<string[]> {
   const { model, doc } = await parseString(source, { validate: false });
@@ -62,7 +63,7 @@ system RouteSys {
     page Beta { route: "${beta}" body: Stack { Heading { "Beta", level: 1 } } }
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
-  deployable web { platform: web, targets: api, ui: Console, port: 3001 }
+  deployable web { platform: web design: mantine, targets: api, ui: Console, port: 3001 }
 }`;
 
 describe("loom.ui-page-route-collision", () => {
@@ -104,7 +105,7 @@ system ScaffoldRoute {
 ${extra}
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
-  deployable web { platform: web, targets: api, ui: Console, port: 3001 }
+  deployable web { platform: web design: mantine, targets: api, ui: Console, port: 3001 }
 }`;
 
   it("exempts a scaffold `Home` yielding `/` to a user page", async () => {
@@ -133,7 +134,7 @@ system ThreeAtRoot {
     page Landing { route: "/" body: Stack { Heading { "L", level: 1 } } }
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
-  deployable web { platform: web, targets: api, ui: Console, port: 3001 }
+  deployable web { platform: web design: mantine, targets: api, ui: Console, port: 3001 }
 }`);
     expect(found).toContain("loom.ui-page-route-collision");
   });
@@ -176,7 +177,7 @@ ${body}
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable app { platform: ${framework === "flutter" ? "flutter" : "web"}, targets: api, ui: App { Shop: api }, port: 3006 }
+  deployable app { platform: ${framework === "flutter" ? "flutter" : "web"}${designClauseFor(framework)}, targets: api, ui: App { Shop: api }, port: 3006 }
 }`;
 
 describe("loom.ui-body-statement-kind", () => {
@@ -241,7 +242,7 @@ ${decls}
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable app { platform: ${framework === "feliz" ? "feliz" : "web"}, targets: api, ui: App { Shop: api }, port: 3006 }
+  deployable app { platform: ${framework === "feliz" ? "feliz" : "web"}${designClauseFor(framework)}, targets: api, ui: App { Shop: api }, port: 3006 }
 }`;
 
 describe("loom.frontend-prop-type-unsupported", () => {
@@ -346,7 +347,7 @@ ${actionBody}
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable app { platform: ${framework === "flutter" ? "flutter" : "web"}, targets: api, ui: App { Shop: api }, port: 3006 }
+  deployable app { platform: ${framework === "flutter" ? "flutter" : "web"}${designClauseFor(framework)}, targets: api, ui: App { Shop: api }, port: 3006 }
 }`;
 
 const MATCH_AWAIT = (op: string) => `        match await Shop.Order.${op}() {

@@ -53,6 +53,7 @@ system H {
   resource workState { for: Work, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Work]
     dataSources: [workState]
     serves: WorkApi
@@ -168,6 +169,7 @@ system T {
   resource workState { for: Work, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Work]
     dataSources: [workState]
     serves: WorkApi

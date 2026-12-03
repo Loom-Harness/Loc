@@ -54,8 +54,9 @@ export {
   codeLayout,
   type Home,
   type HostedContext,
-  isPublished,
   type Placement,
+  type PublishedGroup,
+  type ServedApi,
   type SharedRole,
   type SharedUnit,
   sharedPlace,
@@ -101,7 +102,17 @@ export {
 } from "./entry-surface.js";
 export { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 export {
+  type BodyEntry,
+  type BodyGate,
+  type BodyGatePlan,
+  bodyCallGatesUseCurrentUser,
+  bodyGatePlan,
+  bodyRequires,
+  byIdReadGates,
+  type CallDoor,
   type CanCheck,
+  callGates,
+  callGatesUseCurrentUser,
   canOpLadder,
   destroyLadder,
   GATE_ORDER,
@@ -110,6 +121,7 @@ export {
   gateRank,
   gateReadsParam,
   gateReadsRow,
+  type HoistedGate,
   ladderGates,
   mergePatchUpdateLadder,
   misplacedGates,
@@ -118,6 +130,7 @@ export {
   type ReadCheck,
   readLadder,
   readLadderGates,
+  routedGates,
 } from "./gate-ladder.js";
 export {
   type AuditedWrite,
@@ -140,6 +153,7 @@ export {
   observedOperation,
   observesOperations,
 } from "./handler-observation.js";
+export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
 export { lookupOp } from "./operation-lookup.js";
 export {
   assignsFoldKey,
@@ -169,6 +183,15 @@ export {
   type ScopedReference,
   scopedReferences,
 } from "./ref-scope.js";
+export {
+  bodyReachesDelete,
+  handlerDeletes,
+  handlersDeleteRows,
+  type ReferencedDeleteAnswer,
+  referencedDeleteAnswer,
+  workflowReachesDelete,
+  workflowsReachDelete,
+} from "./referenced-delete.js";
 export { domainFindShape } from "./repo-find-shape.js";
 export {
   contextOperations,

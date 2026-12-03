@@ -27,6 +27,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.design-theme-unknown": "02-systems-and-topology.md#design-packs",
   "loom.design-pack-custom-unchecked": "02-systems-and-topology.md#design-packs",
   "loom.design-pack-invalid": "../design-packs.md#2-the-packjson-manifest",
+  "loom.design-required": "02-systems-and-topology.md#design-packs",
   "loom.design-pack-unknown": "02-systems-and-topology.md#design-packs",
   "loom.design-pack-version-unknown": "02-systems-and-topology.md#design-packs",
   "loom.design-pack-format-mismatch": "02-systems-and-topology.md#design-packs",

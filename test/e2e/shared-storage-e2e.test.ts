@@ -1,27 +1,20 @@
-// Shared storage, end to end: deployables bound to one `storage` share its
-// database.
+// Shared storage, end to end: deployables bound to one `storage` run on its
+// Postgres server, each on a database of its own.
 //
 // The fixture puts two backends of DIFFERENT families on `storage primary`:
-// `writer` (node) hosts Catalog, `reader` (python) hosts Catalog and Orders.
-// A third, `loner` (node), hosts Catalog on `storage separate`.  The stack is
-// the generated `docker-compose.yml`, booted as emitted, so what is under test
-// is the whole wiring: `db-init/` creating one database per storage, every
-// deployable's `DATABASE_URL`, the one migrator per database, and the
-// `depends_on` that starts `reader` after `writer` has migrated.
+// `writer` (node) hosts Catalog, `reader` (python) hosts Orders.  A third,
+// `loner` (node), hosts Notes on `storage separate`.  A context belongs to
+// exactly one deployable, so each backend hosts its own.  The stack is the
+// generated `docker-compose.yml`, booted as emitted, so what is under test is
+// the whole wiring: `db-init/` creating one database per backend, every
+// deployable's `DATABASE_URL`, and each migrating its own database at boot.
 //
 // What each assertion proves:
-//   - a Product POSTed through `writer` is read back by id through `reader`:
-//     the two run on one database;
-//   - `loner` answers 404 for that id: a second storage is a second database;
-//   - an Order POSTed through `reader` lands: `reader` runs no migrations at
-//     boot, so the Orders table exists only because `writer` — the database's
-//     migrator — applied the migrations of every module on the database, not
-//     just the Catalog it hosts;
-//   - both modules' `default` seed datasets land: the ship-once marker the
-//     database's deployables share is keyed by context, so `writer` seeding
-//     Catalog's `default` does not mark Orders' `default` as applied.
+//   - an Order POSTed through `reader` lands, and `loner` serves its own Notes:
+//     every deployable boots on a database that holds its context's tables;
+//   - both contexts' `default` seed datasets land, each in its own database.
 //
-// Opt-in: LOOM_SHARED_STORAGE_E2E=1 (npm run test:shared-storage).  Needs
+// Opt-in: LOOM_SHARED_STORAGE_E2E=1 (npm run test:shared-storage, before the multi-backend harness).  Needs
 // docker.  The images build with `--network host` and the caller's proxy env,
 // and LOOM_E2E_CA_DIR=<dir-of-*.crt> drops a TLS-intercepting proxy's CA into
 // each image (the generated Dockerfiles copy `certs/`); a plain CI runner needs
@@ -42,6 +35,9 @@ system SharedStore {
     aggregate Product with crudish { sku: string }
     seed { Product { sku: "SEED-P" } }
   } }
+  subdomain Notes { context Notes {
+    aggregate Note with crudish { body: string }
+  } }
   subdomain Orders { context Orders {
     aggregate Order with crudish { code: string }
     seed { Order { code: "SEED-O" } }
@@ -50,12 +46,13 @@ system SharedStore {
   storage separate { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource ordersState { for: Orders, kind: state, use: primary }
-  resource catalogElsewhere { for: Catalog, kind: state, use: separate }
+  resource notesElsewhere { for: Notes, kind: state, use: separate }
   api CatalogApi from Catalog
   api OrdersApi from Orders
+  api NotesApi from Notes
   deployable writer { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
-  deployable reader { platform: python contexts: [Catalog, Orders] serves: CatalogApi, OrdersApi dataSources: [catalogState, ordersState] port: 3002 }
-  deployable loner { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogElsewhere] port: 3004 }
+  deployable reader { platform: python contexts: [Orders] serves: OrdersApi dataSources: [ordersState] port: 3002 }
+  deployable loner { platform: node contexts: [Notes] serves: NotesApi dataSources: [notesElsewhere] port: 3004 }
 }
 `;
 
@@ -139,7 +136,7 @@ async function post(
   return { status: r.status, json: (await r.json().catch(() => ({}))) as Record<string, unknown> };
 }
 
-describe.skipIf(!ENABLED)("shared storage — deployables on one storage share its database", () => {
+describe.skipIf(!ENABLED)("shared storage — deployables on one storage run on its database", () => {
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-shared-storage-"));
     out = join(dir, "out");
@@ -169,35 +166,20 @@ describe.skipIf(!ENABLED)("shared storage — deployables on one storage share i
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("a write through one deployable is a read through the other", async () => {
-    const created = await post(`${base("writer")}/api/products`, { sku: "SHARED-1" });
-    expect(created.status).toBe(201);
-    const id = created.json.id as string;
-    expect(typeof id).toBe("string");
-
-    const read = await fetch(`${base("reader")}/api/products/${id}`);
-    expect(read.status).toBe(200);
-    expect(((await read.json()) as { sku: string }).sku).toBe("SHARED-1");
-
-    // A deployable on another storage runs on another database.
-    const elsewhere = await fetch(`${base("loner")}/api/products/${id}`);
-    expect(elsewhere.status).toBe(404);
-  });
-
-  it("the migrator lands the tables of every module on its database", async () => {
-    // `reader` applies no migrations at boot; Orders exists only because
-    // `writer` migrated the whole database, Orders included.
+  it("every deployable boots on a database holding its context's tables", async () => {
     const created = await post(`${base("reader")}/api/orders`, { code: "ORD-1" });
     expect(created.status).toBe(201);
     const read = await fetch(`${base("reader")}/api/orders/${created.json.id as string}`);
     expect(read.status).toBe(200);
+    const note = await post(`${base("loner")}/api/notes`, { body: "N-1" });
+    expect(note.status).toBe(201);
   });
 
   it("each module's same-named seed dataset seeds on the shared database", async () => {
     const orders = await fetch(`${base("reader")}/api/orders`);
     expect(orders.status).toBe(200);
     expect(await orders.text()).toContain("SEED-O");
-    const products = await fetch(`${base("reader")}/api/products`);
+    const products = await fetch(`${base("writer")}/api/products`);
     expect(await products.text()).toContain("SEED-P");
   });
 });

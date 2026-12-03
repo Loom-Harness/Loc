@@ -110,26 +110,21 @@ export const TEST_RESET_HEADER = RUNTIME_HEADERS.testResetToken;
  *     with two replicas one boot would pull them out from under the other
  *     (the same hazard the MikroORM `safe: true` note in
  *     `src/generator/typescript/emit/mikroorm-config.ts` describes).
- *   • `drizzle` — the node backend's `__drizzle_migrations` ledger.  Losing
- *     it re-applies the whole migration chain on the next boot.
  */
-export const RESET_PRESERVED_SCHEMAS = [
-  "pg_catalog",
-  "information_schema",
-  "pgboss",
-  "drizzle",
-] as const;
+export const RESET_PRESERVED_SCHEMAS = ["pg_catalog", "information_schema", "pgboss"] as const;
 
 /**
  * Individual tables a reset must not touch, wherever they live.
  *
  * EVERY BACKEND'S MIGRATION LEDGER IS HERE, not just the one whose backend you
- * happen to be testing.  Only the node backend keeps its ledger in a schema of
- * its own (`drizzle.__drizzle_migrations`, covered by
- * {@link RESET_PRESERVED_SCHEMAS}); the other four keep theirs in an ordinary
- * table beside the domain tables, so a schema-level exclusion misses them:
+ * happen to be testing.  Every migration chain keeps its ledger in an ordinary
+ * table beside the tables it migrates — a context chain's in the context's
+ * schema, the deployable chain's in `public` — so a schema-level exclusion
+ * misses them:
  *
- *   • `_migrations`     — python (`generator/python/emit/migrations.ts`)
+ *   • `__drizzle_migrations` — node (`generator/typescript/emit/migrations.ts`)
+ *   • `_migrations`     — python (`generator/python/emit/migrations.ts`) and
+ *                         .NET Dapper
  *   • `__EFMigrationsHistory` — .NET / EF Core
  *   • `schema_migrations`     — elixir / Ecto
  *   • `flyway_schema_history` — java / Flyway
@@ -162,6 +157,7 @@ export const RESET_PRESERVED_TABLES = [
   RUNTIME_TABLES.timerRuns,
   RUNTIME_TABLES.timer,
   RUNTIME_TABLES.migrations,
+  "__drizzle_migrations",
   "__EFMigrationsHistory",
   "schema_migrations",
   "flyway_schema_history",

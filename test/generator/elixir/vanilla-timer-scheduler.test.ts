@@ -36,7 +36,7 @@ system Reaping {
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api OrdersApi from Ops
-  deployable d { platform: elixir, contexts: [Orders], dataSources: [opsState], serves: OrdersApi, port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [opsState], serves: OrdersApi, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
 }
@@ -53,7 +53,7 @@ system Plain {
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api A from Ops
-  deployable d { platform: elixir, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
 }
 `;
 
@@ -80,7 +80,7 @@ system Intervals {
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api A from Ops
-  deployable d { platform: elixir, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource healthz { for: SweepTick, every: 30s }
 }
 `;
@@ -170,7 +170,9 @@ describe("timerSource → Phoenix/Ecto scheduler", () => {
     expect(config).toContain("queues: [timers: 10]");
     expect(config).toContain("Oban.Plugins.Pruner");
 
-    const migration = g("d/priv/repo/migrations/20000101000000_add_timer_infrastructure.exs");
+    const migration = g(
+      "d/priv/repo/migrations/deployables/d/20000101000000_add_timer_infrastructure.exs",
+    );
     expect(migration).not.toBe("");
     expect(migration).toContain("Oban.Migration.up(version: 12)");
     expect(migration).toContain("create_if_not_exists table(:_timer_runs");

@@ -47,6 +47,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const BODY = `Stack {
         Image { src: "/img/" + slug, alt: "Photo" },
@@ -68,7 +69,7 @@ const spaSystem = (target: string): string => {
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
-    deployable web { platform: ${web ? "web" : target}, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: ${web ? "web" : target}${designClauseFor(target)}, targets: api, ui: Web, port: 3001 }
   }
 `;
 };

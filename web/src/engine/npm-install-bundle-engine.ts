@@ -475,7 +475,7 @@ export class NpmInstallBundleEngine implements RuntimeEngine {
    *  the system has more than one, and leave nothing half-started. */
   private failed(fail: BootFail, slug?: string | null, storage?: string | null): BootFail {
     const where =
-      slug && this.runtimes.size > 1 ? `${slug}: ` : storage ? `storage ${storage}: ` : "";
+      slug && this.runtimes.size > 1 ? `${slug}: ` : storage ? `database ${storage}: ` : "";
     const at: BootFailAt | undefined = slug
       ? { deployable: slug }
       : storage
@@ -529,7 +529,7 @@ export class NpmInstallBundleEngine implements RuntimeEngine {
     if (!storage) await this.infra.wipeResources();
     for (const key of keys) {
       const res = await this.infra.wipe(key);
-      if (!res.ok) return keys.length > 1 ? { ok: false, message: `storage ${key}: ${res.message}` } : res;
+      if (!res.ok) return keys.length > 1 ? { ok: false, message: `database ${key}: ${res.message}` } : res;
     }
     return { ok: true };
   }

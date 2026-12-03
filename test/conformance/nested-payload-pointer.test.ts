@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // RS-33 — a refusal INSIDE a workflow's command payload points through it.
@@ -23,7 +24,7 @@ const CORPUS = join(
   "workflow-command-payload.ddd",
 );
 const source = (platform: string) =>
-  readFileSync(CORPUS, "utf8").replaceAll("__PLATFORM__", platform);
+  readFileSync(CORPUS, "utf8").replaceAll("__PLATFORM__", platformSource(platform));
 
 function all(fs: Map<string, string>, ext: string): string {
   return [...fs]

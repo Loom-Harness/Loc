@@ -1,4 +1,3 @@
-import { isServerSourcedDefault } from "../../../generator/_frontend/server-default.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
@@ -20,7 +19,6 @@ import {
   unionMoneyArms,
   wireSurfaceTypes,
 } from "../../../generator/_payload/union-wire.js";
-import { PG_REFERENCED_IN_USE_SQLSTATES } from "../../../generator/_persistence/pg-sqlstate.js";
 import {
   camelId,
   DOMAIN_NAMES,
@@ -49,6 +47,12 @@ import {
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { domainServiceNamesInExprs } from "../../../generator/typescript/emit/domain-service.js";
+import {
+  HISTORY_ROWS_OF,
+  type HistoryKind,
+  historyRowOf,
+  historyTableOf,
+} from "../../../generator/typescript/emit/history-tables.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -91,6 +95,11 @@ import {
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
+import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
+import {
+  serverDefaultedFields,
+  serverDefaultsReadPrincipal,
+} from "../../../ir/plan/server-default.js";
 import { getByIdSendsETag } from "../../../ir/plan/version-rung.js";
 import {
   PAGED_DEFAULT_PAGE,
@@ -177,16 +186,15 @@ import {
   fieldFixedMessage,
   noneVariantResponse,
   reasonPhrase,
-  wireCode,
   wireStatus,
-  wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { walkExpr } from "../../../ir/validate/checks/shared.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
-import { errorLadderLines } from "./error-ladder.js";
+import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
+import { referencedDeleteTest } from "./referenced-delete.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -278,18 +286,18 @@ export function txWrapperCall(usingMikro: boolean): string {
  *  capability predicate (`tenantOwned`'s floor included) and the read's
  *  `ignoring` stance.  The read gate is the caller's, ahead of this call. */
 function emitHistoryReader(
-  payloads: readonly PayloadIR[],
+  ctx: Pick<BoundedContextIR, "name" | "payloads">,
   agg: EnrichedAggregateIR,
   usingMikro: boolean,
   dbType: string,
 ): string[] {
-  const masked = historyNeedsPrincipal(payloads, agg);
+  const masked = historyNeedsPrincipal(ctx.payloads, agg);
   const principal = masked ? `, currentUser: import("../auth/user-types").User | null` : "";
   return [
     `export async function ${historyReaderName(agg)}(db: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
     `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
     `  if (!__target) return null;`,
-    ...historySelectStatement(agg, usingMikro).map((l) => `  ${l}`),
+    ...historySelectStatement(ctx.name, agg, usingMikro).map((l) => `  ${l}`),
     `  return __rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}));`,
     `}`,
   ];
@@ -382,17 +390,21 @@ function wireResp(agg: AggregateIR, repoVar: string, varExpr: string): string {
     : `${repoVar}.toWire(${varExpr})`;
 }
 
-/** History-row insert opener.  drizzle: `tx.insert(schema.<table>).values({`;
- *  mikroorm: `tx.insert(<Row>, {` (the EntityManager insert takes the entity
- *  class + a plain data object).  The row-value entries + `});` close are
- *  identical between backends. */
+/** History-row insert opener, into the table of `context`'s aggregate.
+ *  drizzle: `tx.insert(schema.auditRecordsOf.<Ctx>.<Agg>).values({`; mikroorm:
+ *  `tx.insert(auditRecordRowOf.<Ctx>.<Agg>, {` (the EntityManager insert takes
+ *  the entity class + a plain data object).  The row-value entries + `});`
+ *  close are identical between backends. */
 function historyInsertCall(
   usingMikro: boolean,
-  table: "auditRecords" | "provenanceRecords",
+  kind: HistoryKind,
+  context: string,
+  aggregate: string,
 ): string {
-  if (!usingMikro) return `tx.insert(schema.${table}).values({`;
-  const row = table === "auditRecords" ? "AuditRecordRow" : "ProvenanceRecordRow";
-  return `tx.insert(${row}, {`;
+  if (!usingMikro) {
+    return `tx.insert(${historyTableOf(kind, context, aggregate, "schema")}).values({`;
+  }
+  return `tx.insert(${historyRowOf(kind, context, aggregate)}, {`;
 }
 
 /** A derived operation's router-relative path in Hono's spelling — the
@@ -600,7 +612,7 @@ export function buildRoutesFile(
   // non-versioned aggregate's route file stays byte-identical.  `NotImplementedError`
   // rides the same rule on `extern` operations: only their scaffold-once stub
   // raises it, and only this file's 501 arm catches it.
-  const hasExternOp = agg.operations.some((o) => o.extern);
+  const hasExternOp = raisesNotImplemented([agg]);
   const errorNames = [
     "DomainError",
     "AggregateNotFoundError",
@@ -659,8 +671,8 @@ export function buildRoutesFile(
       // its Row entities (`em.insert(<Row>, …)`), so pull the entity classes +
       // the EntityManager type in place of the drizzle schema module.
       const histRows = [
-        ...(fileHasAudit ? ["AuditRecordRow"] : []),
-        ...(fileHasProv || fileHasProvField ? ["ProvenanceRecordRow"] : []),
+        ...(fileHasAudit ? [HISTORY_ROWS_OF.audit] : []),
+        ...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF.provenance] : []),
       ];
       lines.push(`import { ${histRows.join(", ")} } from "../db/entities";`);
       lines.push(`import { requestContext } from "../obs/als";`);
@@ -781,6 +793,11 @@ export function buildRoutesFile(
         optional: !!f.optional,
         default: wireCreateDefault(f),
       }));
+  // The create fields the door fills per request from a server-sourced default
+  // (`now()` / `currentUser.*`): wire-optional, coalesced at the factory call.
+  const serverDefaulted = new Map(
+    serverDefaultedFields(requiredFields).map((f) => [f.name, f.default]),
+  );
   if (emitCreate) {
     // Collision-aware: `Create<Agg>Request` is minted by its own rule, and a
     // workflow named `create<Agg>` spells the same string (F-026).
@@ -803,7 +820,7 @@ export function buildRoutesFile(
           // omitted row to the server's boot time.  Instead the field is
           // wire-OPTIONAL and the create handler coalesces the per-request
           // value (`body.X ?? <now()/currentUser.*>`) — see the factory call.
-          const serverSourced = d !== undefined && isServerSourcedDefault(d);
+          const serverSourced = serverDefaulted.has(f.name);
           // A non-nullable bool's `.default(false)` normally comes from
           // `zodFor` (the implicit bool rule).  When the field carries an
           // EXPLICIT default we drop that baked-in `.default(false)` and let
@@ -1058,7 +1075,7 @@ export function buildRoutesFile(
     ? `${TT.DomainEventDispatcher}`
     : refType(tsNamed("~/domain/events", "DomainEventDispatcher"));
   if (historyFind) {
-    lines.push(...emitHistoryReader(ctx.payloads, agg, usingMikro, dbType), "");
+    lines.push(...emitHistoryReader(ctx, agg, usingMikro, dbType), "");
   }
   const routerParams =
     needsTx || existsReads.length > 0
@@ -1109,14 +1126,11 @@ export function buildRoutesFile(
     // freshly-evaluated default (`body.X ?? new Date()`, `?? currentUser.*`).
     // This makes the default authoritative server-side (a raw client that omits
     // it still gets the real value) and fixes the boot-time-frozen `now()`.
-    const serverDefaulted = requiredFields.filter(
-      (f) => f.default !== undefined && isServerSourcedDefault(f.default),
-    );
     // A `currentUser.*` default needs the ambient principal bound (a bare
     // `now()` does not); so does the canonical create's `requires` gate, and
     // ONE binding serves both.
     if (
-      serverDefaulted.some((f) => !(f.default!.kind === "literal" && f.default!.lit === "now")) ||
+      serverDefaultsReadPrincipal(requiredFields) ||
       lifecycleGatesUseCurrentUser(canonicalCreate(agg))
     ) {
       lines.push(currentUserBindLine("      "));
@@ -1136,12 +1150,8 @@ export function buildRoutesFile(
     const createArgs = requiredFields
       .map((f) => {
         const wire = wireToDomainExpr(`body.${f.name}`, f.type, ctx);
-        if (f.default !== undefined && isServerSourcedDefault(f.default)) {
-          // `renderTsExpr` yields the DOMAIN-typed value (`new Date()`, not the
-          // wire ISO string), matching the factory's expected type.
-          return `${f.name}: body.${f.name} !== undefined ? ${wire} : ${renderTsExpr(f.default)}`;
-        }
-        return `${f.name}: ${wire}`;
+        const d = serverDefaulted.get(f.name);
+        return `${f.name}: ${d ? serverDefaultCoalesce(`body.${f.name}`, wire, d) : wire}`;
       })
       .join(", ");
     lines.push(`      const created = ${agg.name}.create({ ${createArgs} });`);
@@ -1161,7 +1171,7 @@ export function buildRoutesFile(
       lines.push(`      await ${txWrapperCall(usingMikro)}`);
       lines.push(`        const repoTx = new ${agg.name}Repository(tx, __deferred);`);
       lines.push(`        await repoTx.save(created);`);
-      lines.push(`        await ${historyInsertCall(usingMikro, "auditRecords")}`);
+      lines.push(`        await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
       lines.push(`          auditId: randomUUID(),`);
       lines.push(`          operationId: "${camelId(opCreate(agg.name))}",`);
       lines.push(`          action: "create",`);
@@ -1329,11 +1339,11 @@ export function buildRoutesFile(
   // unchanged.  crudish's destroy is empty-bodied — load (404 guard),
   // then hard-delete (children/join rows cascade via FK).
   if (derivedDestroy) {
-    // FK-restrict conflict status resolved through the `httpStatus` mapper
-    // (M-T3.4a) — `ReferencedInUse`, 409 by default; the RUNTIME arm below
-    // still resolves it locally, the DECLARED set is the derived one (which
-    // resolved the same map), so they can't drift.
-    const referencedInUseStatus = wireStatus("referenced-in-use", ctx.structuralErrorStatuses);
+    // The still-referenced refusal (`ReferencedInUse`, 409 unless `httpStatus`
+    // remaps it) is the request door's, read from the plan that a command
+    // handler's delete answers from too.
+    const referenced = referencedDeleteAnswer(ctx);
+    const referencedInUseStatus = referenced.status;
     lines.push(`  app.openapi(`);
     lines.push(`    createRoute({`);
     lines.push(`      method: "${derivedDestroy.method}",`);
@@ -1415,7 +1425,7 @@ export function buildRoutesFile(
       if (destroyIfMatch && destroyGates.length === 0)
         lines.push(...destroyIfMatchLines(agg, "loaded", "          "));
       lines.push(`          const before = repoTx.toWire(loaded);`);
-      lines.push(`          await ${historyInsertCall(usingMikro, "auditRecords")}`);
+      lines.push(`          await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
       lines.push(`            auditId: randomUUID(),`);
       lines.push(`            operationId: "${camelId(opDestroy(agg.name))}",`);
       lines.push(`            action: "destroy",`);
@@ -1442,11 +1452,8 @@ export function buildRoutesFile(
       lines.push(`        await repo.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`);
     }
     lines.push(`      } catch (err) {`);
-    // The row is still referenced.  Map to a 409 problem locally so the shared
-    // onError (and every other route's behaviour) stays untouched.  drizzle-orm
-    // (>= the DrizzleQueryError era, e.g. the v5 zod-4 stack) wraps the driver
-    // error, so the pg SQLSTATE rides `err.cause.code`, not `err.code`; read
-    // both so the map works on the wrapped and the raw (older-drizzle) shapes.
+    // The row is still referenced.  Map to the refusal locally so the shared
+    // onError (and every other route's behaviour) stays untouched.
     //
     // The SQLSTATE is `restrict_violation` (23001), NOT `foreign_key_violation`
     // (23503): the FK this trips is emitted `ON DELETE RESTRICT`, and a RESTRICT
@@ -1455,12 +1462,9 @@ export function buildRoutesFile(
     // against a real Postgres, which the node behavioral leg cannot see because
     // its PGlite DDL synthesises no foreign keys at all.  23503 stays in the set
     // for a NO ACTION FK; on the delete path nothing else can raise it.
-    const referencedSqlstates = `[${PG_REFERENCED_IN_USE_SQLSTATES.map((c) => JSON.stringify(c)).join(", ")}]`;
+    lines.push(`        if (${referencedDeleteTest("err")}) {`);
     lines.push(
-      `        if (err && typeof err === "object" && ${referencedSqlstates}.includes(((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) as string)) {`,
-    );
-    lines.push(
-      `          return c.body(JSON.stringify({ type: "about:blank", title: ${JSON.stringify(wireTitle("referenced-in-use", ctx.structuralErrorStatuses))}, status: ${referencedInUseStatus}, detail: "${agg.name} is still referenced and cannot be deleted.", instance: c.req.path, code: ${JSON.stringify(wireCode("referenced-in-use"))}, ...problemParams(${JSON.stringify(wireCode("referenced-in-use"))}, c.req.path) }), ${referencedInUseStatus}, { "content-type": "application/problem+json" });`,
+      `          return c.body(JSON.stringify({ type: "about:blank", title: ${JSON.stringify(referenced.title)}, status: ${referencedInUseStatus}, detail: ${JSON.stringify(referenced.detail(agg.name))}, instance: c.req.path, code: ${JSON.stringify(referenced.code)}, ...problemParams(${JSON.stringify(referenced.code)}, c.req.path) }), ${referencedInUseStatus}, { "content-type": "application/problem+json" });`,
     );
     lines.push(`        }`);
     lines.push(`        throw err;`);
@@ -1894,7 +1898,7 @@ function auditProvTxLines(args: {
   out.push(checkedSaveLine(check, "repoTx", "      "));
   if (audit) {
     out.push(`      const after = repoTx.toWire(aggregate);`);
-    out.push(`      await ${historyInsertCall(usingMikro, "auditRecords")}`);
+    out.push(`      await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
     out.push(`        auditId: randomUUID(),`);
     out.push(`        operationId: "${camelId(opOperation(agg.name, op.name))}",`);
     out.push(`        action: "${op.name}",`);
@@ -1918,7 +1922,7 @@ function auditProvTxLines(args: {
     // traceId + at are stamped here so the domain layer stays pure.
     out.push(`      const __prov = aggregate.drainProv();`);
     out.push(`      for (const t of __prov) {`);
-    out.push(`        await ${historyInsertCall(usingMikro, "provenanceRecords")}`);
+    out.push(`        await ${historyInsertCall(usingMikro, "provenance", ctx.name, agg.name)}`);
     out.push(`          traceId: randomUUID(),`);
     out.push(`          snapshotId: t.snapshotId,`);
     out.push(`          targetType: t.target.type,`);
@@ -3103,6 +3107,14 @@ export function preconditionsAsInvariants(op: OperationIR): InvariantIR[] {
 // `wireToCommandArgument` (see dotnet/dto-mapping.ts) so request
 // handling stays symmetric across backends.
 // ---------------------------------------------------------------------------
+
+/** A request field filled from its server-sourced default when the body omits
+ *  it: the body's value when sent, else the default evaluated for this request.
+ *  `renderTsExpr` yields the DOMAIN-typed value (`new Date()`, not the wire ISO
+ *  string), matching the factory's and the command record's expected type. */
+export function serverDefaultCoalesce(wireSrc: string, wire: string, dflt: ExprIR): string {
+  return `${wireSrc} !== undefined ? ${wire} : ${renderTsExpr(dflt)}`;
+}
 
 export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR): string {
   const info = wireTypeInfo(t, "request");

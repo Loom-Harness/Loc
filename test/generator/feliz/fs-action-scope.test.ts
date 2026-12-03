@@ -75,7 +75,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz targets: api ui: App { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: App { Shop: api } port: 3005 }
 }`;
 
 const appFs = async (src: string) => (await generateSystemFiles(src)).get("web/src/App.fs")!;

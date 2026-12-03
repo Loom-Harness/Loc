@@ -41,6 +41,7 @@ import {
 } from "../../src/ir/plan/entry-surface.js";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { routeSlot } from "../../src/ir/util/api-surface.js";
+import { factsFor } from "../../src/platform/metadata.js";
 import { kName } from "../../src/system/kubernetes.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
 import { expectReach } from "../_helpers/census-reach.js";
@@ -54,6 +55,7 @@ import {
   mountedRoutes,
   startedEntries,
 } from "../_helpers/mounted-entries.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS: readonly MountedBackend[] = ["node", "dotnet", "java", "python", "elixir"];
 const isBackend = (p: string): p is MountedBackend => (BACKENDS as readonly string[]).includes(p);
@@ -117,7 +119,7 @@ function cells(): Cell[] {
       if (b === "node") continue; // the tracked source itself, swept below
       out.push({
         ddd: `${ddd} [${b}]`,
-        source: source.replace(clause, `platform: ${b}`),
+        source: source.replace(clause, `platform: ${platformSource(b)}`),
         templated: true,
       });
     }
@@ -129,7 +131,7 @@ function cells(): Cell[] {
       for (const b of BACKENDS) {
         out.push({
           ddd: `${ddd} [${b}]`,
-          source: template.replaceAll("__PLATFORM__", b),
+          source: template.replaceAll("__PLATFORM__", platformSource(b)),
           templated: true,
         });
       }
@@ -377,8 +379,11 @@ describe("entry-surface census", () => {
     const kinds = (Object.keys(ENTRY_KINDS) as EntryKind[]).filter(
       (k) => k !== "uiHost" && !GATEWAY_KINDS.includes(k),
     );
+    // `info` is served by a live backend only; a frozen one has no such entry.
+    const servedOn = (b: MountedBackend, k: EntryKind) =>
+      k !== "info" || factsFor(b)?.frozen === false;
     const missing = BACKENDS.flatMap((b) =>
-      kinds.filter((k) => !s.kindsSeen.get(b)?.has(k)).map((k) => `${b} ${k}`),
+      kinds.filter((k) => servedOn(b, k) && !s.kindsSeen.get(b)?.has(k)).map((k) => `${b} ${k}`),
     );
     expect(missing, "entry kinds no fixture reaches on that backend").toEqual([]);
   });

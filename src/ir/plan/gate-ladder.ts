@@ -32,7 +32,10 @@ import type {
   ExprIR,
   OperationIR,
   TypeIR,
+  WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { stmtUsesCurrentUser } from "../types/loom-ir.js";
+import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
 import {
   gateReadsParam,
@@ -43,7 +46,10 @@ import {
   type RequiresStmtIR,
   splitLeadingGates,
 } from "../util/op-gates.js";
-import { mapExprChildren, walkExprDeep } from "../util/walk.js";
+import { byIdRouteFind } from "../util/read-gates.js";
+import { mapExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
+import { lookupOp } from "./operation-lookup.js";
+import type { RoutedHandler } from "./route-handler.js";
 
 export { gateReadsParam, gateReadsRow } from "../util/op-gates.js";
 
@@ -377,4 +383,379 @@ export function entryRungs(ladder: readonly LadderCheck[], opts: { authn: boolea
 /** True when `rungs` climb `GATE_ORDER` without stepping back. */
 export function rungsOrdered(rungs: readonly EntryRung[]): boolean {
   return rungs.every((r, i) => i === 0 || gateRank(rungs[i - 1].step) <= gateRank(r.step));
+}
+
+/** Where a call in a body runs from, which decides the gates it owes.
+ *
+ *  - `request` — a command or query handler: the body a route (or a `send`)
+ *    dispatches, so the caller of the handler is the caller the aggregate's
+ *    `requires` gates authorize;
+ *  - `in-process` — a workflow or reactor body: the aggregate is changed by
+ *    the system on the domain's behalf, so its lifecycle gates do not apply.
+ *    An operation's gates still do (a workflow calls the operation the caller
+ *    asked for, and the hoist must not drop the check). */
+export type CallDoor = "request" | "in-process";
+
+/** What a request-door body answers: a `queryHandler` serves a read, the twin
+ *  of the derived `GET` routes; a `commandHandler` serves a write, the twin of
+ *  the derived write routes, whose by-id load the action's gates authorize. */
+export type BodyEntry = "query" | "command";
+
+/** The by-id reads of a body: `Repo.get(id)` / `Repo.find(id)`, bound or
+ *  branched on. */
+type ByIdRead =
+  | Extract<WorkflowStmtIR, { kind: "repo-let" }>
+  | Extract<WorkflowStmtIR, { kind: "if-let" }>;
+
+function isByIdRead(stmt: WorkflowStmtIR): stmt is ByIdRead {
+  return (
+    (stmt.kind === "repo-let" && (stmt.op === "load" || stmt.op === "load-optional")) ||
+    (stmt.kind === "if-let" && stmt.op === "load-optional")
+  );
+}
+
+/** The gates a by-id read runs before it reads the row.
+ *
+ *  At the request door a query body's by-id read is the read
+ *  `GET /<aggs>/{id}` serves, so it refuses whom that route refuses: under
+ *  `enforcement: denyByDefault`, an aggregate with no
+ *  `policy { read X requires … }` fails closed (`byIdRouteFind` carries the
+ *  deny gate), so the read answers 403 before the load.  A command body's
+ *  load and an in-process body's read owe nothing here: the derived write
+ *  routes load the row under the action's gates, and a workflow or reactor
+ *  reads on the system's behalf.  The policy read gate itself is not here —
+ *  enrichment puts it ahead of every handler that reads the aggregate
+ *  (`applyHandlerReadGates`).
+ *
+ *  Every backend renders a body's read gates from {@link bodyGatePlan}
+ *  (`beforeRead`); none reads the deny stance at a read itself
+ *  (`test/system/gate-ladder-census.test.ts`). */
+export function byIdReadGates(
+  stmt: WorkflowStmtIR,
+  ctx: Pick<BoundedContextIR, "repositories">,
+  door: CallDoor,
+  entry: BodyEntry,
+): RequiresStmtIR[] {
+  if (door !== "request" || entry !== "query" || !isByIdRead(stmt)) return [];
+  const find = byIdRouteFind(ctx.repositories.find((r) => r.name === stmt.repoName));
+  if (!find?.defaultDenied || !find.requires) return [];
+  return [{ kind: "requires", expr: find.requires, source: `read ${stmt.aggName}` }];
+}
+
+/** The aggregate-changing call statements of a body. */
+type GatedCall = Extract<WorkflowStmtIR, { kind: "op-call" | "factory-let" | "repo-delete" }>;
+
+const GATED_CALL_KINDS: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
+  "op-call",
+  "factory-let",
+  "repo-delete",
+]);
+
+function isGatedCall(stmt: WorkflowStmtIR): stmt is GatedCall {
+  return GATED_CALL_KINDS.has(stmt.kind);
+}
+
+/** The aggregate a call statement changes. */
+function callAggregate(
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  stmt: GatedCall,
+): AggregateIR | undefined {
+  return ctx.aggregates.find((a) => a.name === stmt.aggName);
+}
+
+/** The `requires` gates a call statement runs before it changes the
+ *  aggregate, in ladder order — empty for any other statement.
+ *
+ *  - `a.op(…)` → the operation's hoisted gates, at either door;
+ *  - `let o = Agg.create(…)` → the canonical create's gates at the request
+ *    door, as `POST /api/<aggs>` runs them (an event-sourced create's gates
+ *    run in its creation fold, not at the caller);
+ *  - `Repo.remove(o)` → the canonical destroy's gates at the request door, as
+ *    `DELETE /{id}` runs them: the row-independent rung, then the row-reading
+ *    one.
+ *
+ *  Every backend renders the gates of a call from this list, placed by
+ *  {@link bodyGatePlan}; none reads an operation's or lifecycle action's gates
+ *  at a call site itself (`test/system/gate-ladder-census.test.ts`). */
+export function callGates(
+  stmt: WorkflowStmtIR,
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  door: CallDoor,
+): RequiresStmtIR[] {
+  if (!isGatedCall(stmt)) return [];
+  switch (stmt.kind) {
+    case "op-call": {
+      const op = lookupOp(ctx, stmt.aggName, stmt.op);
+      return op ? operationGates(op) : [];
+    }
+    case "factory-let": {
+      const agg = callAggregate(ctx, stmt);
+      if (door !== "request" || !agg || agg.persistedAs === "eventLog") return [];
+      return ladderGates(createLadder(canonicalCreate(agg)), "requires");
+    }
+    case "repo-delete": {
+      if (door !== "request") return [];
+      const ladder = destroyLadder(canonicalDestroy(callAggregate(ctx, stmt)), {
+        readsIfMatch: false,
+      });
+      return [...ladderGates(ladder, "requires"), ...ladderGates(ladder, "row-requires")];
+    }
+    default: {
+      const _exhaustive: never = stmt;
+      return _exhaustive;
+    }
+  }
+}
+
+/** True when any gate {@link callGates} gives `stmt` reads `currentUser`, so
+ *  the body must bind the principal before the call. */
+export function callGatesUseCurrentUser(
+  stmt: WorkflowStmtIR,
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  door: CallDoor,
+): boolean {
+  return callGates(stmt, ctx, door).some(stmtUsesCurrentUser);
+}
+
+/** True when any statement of `statements`, at any depth, owes a call gate
+ *  that reads `currentUser`. */
+export function bodyCallGatesUseCurrentUser(
+  statements: readonly WorkflowStmtIR[],
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  door: CallDoor,
+): boolean {
+  let uses = false;
+  for (const top of statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (!uses && callGatesUseCurrentUser(s, ctx, door)) uses = true;
+    });
+  }
+  return uses;
+}
+
+/** A `requires` a body evaluates, with the predicate as written. */
+export interface BodyGate {
+  readonly expr: ExprIR;
+  readonly source: string;
+}
+
+/** Every `requires` a body evaluates, in source order: its own `requires`
+ *  statements, the gates each of its by-id reads owes ({@link byIdReadGates}) and
+ *  the gates each of its calls owes at `door` ({@link callGates}). */
+export function bodyRequires(
+  statements: readonly WorkflowStmtIR[],
+  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+  door: CallDoor,
+  entry: BodyEntry,
+): BodyGate[] {
+  const out: BodyGate[] = [];
+  const add = (g: { expr: ExprIR; source: string }) => out.push({ expr: g.expr, source: g.source });
+  for (const top of statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (s.kind === "requires") add(s);
+      for (const g of byIdReadGates(s, ctx, door, entry)) add(g);
+      for (const g of callGates(s, ctx, door)) add(g);
+    });
+  }
+  return out;
+}
+
+/** The gates a routed handler's route refuses with 403, on the `domain`
+ *  rung: everything its body evaluates at the request door, as the route's
+ *  entry — a `queryHandler` answers a read, so its by-id reads owe the read
+ *  deny; a `commandHandler` a write.  The route's declared statuses
+ *  (`routedErrorStatuses`) and its declared rules (`entrySurface`) both read
+ *  this list, so a route that refuses a caller declares the 403 on every
+ *  backend's document and the reference alike. */
+export function routedGates(
+  routed: RoutedHandler,
+  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+): BodyGate[] {
+  return bodyRequires(routed.handler.statements, ctx, "request", routed.kind);
+}
+
+/** A call gate a body runs ahead of its call, next to the by-id load of the
+ *  row the call changes. */
+export interface HoistedGate {
+  readonly gate: RequiresStmtIR;
+  /** The call that owes the gate: its arguments bind the gate's parameters
+   *  and its receiver is the loaded row. */
+  readonly call: Extract<WorkflowStmtIR, { kind: "op-call" | "repo-delete" }>;
+}
+
+/** Where each call gate of a body runs.
+ *
+ *  At the request door a handler body that loads a row by id and then changes
+ *  it (`let o = Repo.get(cmd.id)  o.op(…)` / `Repo.remove(o)`) refuses in the
+ *  order the derived route does (the ladder at the top of this file): the
+ *  call's row-independent gates before the load, its row-reading gates right
+ *  after it — ahead of the handler's `If-Match` check, which follows the load —
+ *  and the operation's `when` in the domain method at the call.  A refused
+ *  caller then gets 403 for a missing id and a stale `If-Match` alike.
+ *
+ *  A gate moves only where it means the same:
+ *
+ *    - the call and the load are top-level statements of the body, the load a
+ *      `repo-let` by id binding the call's receiver (so no branch decides
+ *      whether the gate runs);
+ *    - before the load: the gate is on the ladder's `requires` rung and every
+ *      argument it reads is computed from the request alone (parameters, the
+ *      principal, enum values);
+ *    - after the load: the gate is on the `row-requires` rung, its arguments
+ *      read the request and the loaded row only, and nothing between the load
+ *      and the call can change the row (only `requires` / `precondition`
+ *      statements sit between them).
+ *
+ *  Every other gate runs at its call, in `callGates` order.  An in-process
+ *  body (a workflow or reactor) moves nothing: it has no request ladder.
+ *  Every backend's statement target renders a body's call gates from this
+ *  plan (`test/system/gate-ladder-census.test.ts`). */
+export interface BodyGatePlan {
+  readonly door: CallDoor;
+  /** The gates that run before `stmt` — a by-id read — reads the row
+   *  ({@link byIdReadGates}), ahead of any call gate hoisted to the load. */
+  beforeRead(stmt: WorkflowStmtIR): readonly RequiresStmtIR[];
+  /** The gates that run before `stmt` — a by-id load — in ladder order. */
+  beforeLoad(stmt: WorkflowStmtIR): readonly HoistedGate[];
+  /** The gates that run right after `stmt` — a by-id load — in ladder order. */
+  afterLoad(stmt: WorkflowStmtIR): readonly HoistedGate[];
+  /** The gates that still run at the call `stmt`, in `callGates` order. */
+  atCall(stmt: WorkflowStmtIR): readonly RequiresStmtIR[];
+}
+
+/** The refs an argument may read to be evaluated before the load: the
+ *  request (parameters), the principal and constants. */
+const REQUEST_REFS: ReadonlySet<string> = new Set([
+  "param",
+  "current-user",
+  "enum-value",
+  "helper-fn",
+]);
+/** Calls that reach outside the request; an argument that makes one stays at
+ *  its call. */
+const EFFECTFUL_CALLS: ReadonlySet<string> = new Set([
+  "repo-read",
+  "resource-op",
+  "remote-api-op",
+  "domain-service",
+]);
+
+/** True when `e` reads only the request (and, when given, the row bound as
+ *  `loaded`). */
+function readsRequestOnly(e: ExprIR, loaded?: string): boolean {
+  let ok = true;
+  walkExprDeep(e, (n) => {
+    const readsRow = n.kind === "this" || n.kind === "id";
+    const readsBody =
+      n.kind === "ref" &&
+      !REQUEST_REFS.has(n.refKind) &&
+      !(n.refKind === "let" && n.name === loaded);
+    const leavesRequest = n.kind === "call" && EFFECTFUL_CALLS.has(n.callKind);
+    if (readsRow || readsBody || leavesRequest) ok = false;
+  });
+  return ok;
+}
+
+/** The parameter names a gate reads. */
+function gateParams(g: RequiresStmtIR): Set<string> {
+  const names = new Set<string>();
+  walkExprDeep(g.expr, (e) => {
+    if (e.kind === "ref" && e.refKind === "param") names.add(e.name);
+  });
+  return names;
+}
+
+/** The row a call changes, as the `let` that holds it. */
+function callReceiver(stmt: WorkflowStmtIR): string | undefined {
+  if (stmt.kind === "op-call") return stmt.target;
+  if (stmt.kind === "repo-delete" && stmt.entity.kind === "ref" && stmt.entity.refKind === "let") {
+    return stmt.entity.name;
+  }
+  return undefined;
+}
+
+/** A call's request-door ladder, with the argument each gate parameter binds. */
+function callLadder(
+  stmt: Extract<WorkflowStmtIR, { kind: "op-call" | "repo-delete" }>,
+  ctx: Pick<BoundedContextIR, "aggregates">,
+): { ladder: GateCheck[]; argOf: (name: string) => ExprIR | undefined } | undefined {
+  if (stmt.kind === "op-call") {
+    const op = lookupOp(ctx, stmt.aggName, stmt.op);
+    if (!op) return undefined;
+    return {
+      ladder: operationLadder(op, { readsIfMatch: false }),
+      argOf: (name) => {
+        const i = op.params.findIndex((p) => p.name === name);
+        return i >= 0 ? stmt.args[i] : undefined;
+      },
+    };
+  }
+  return {
+    ladder: destroyLadder(canonicalDestroy(callAggregate(ctx, stmt)), { readsIfMatch: false }),
+    argOf: () => undefined,
+  };
+}
+
+const NO_HOISTS: readonly HoistedGate[] = [];
+
+/** The body gate plan of `statements` at `door`, for a body answering
+ *  `entry` ({@link BodyGatePlan}).  An in-process body is a `command`: it
+ *  serves no read of its own. */
+export function bodyGatePlan(
+  statements: readonly WorkflowStmtIR[],
+  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+  door: CallDoor,
+  entry: BodyEntry = "command",
+): BodyGatePlan {
+  const before = new Map<WorkflowStmtIR, HoistedGate[]>();
+  const after = new Map<WorkflowStmtIR, HoistedGate[]>();
+  // Keyed by call: one operation's gate objects are shared by all its calls.
+  const moved = new Map<WorkflowStmtIR, Set<RequiresStmtIR>>();
+  const move = (call: WorkflowStmtIR, gate: RequiresStmtIR): void => {
+    const set = moved.get(call) ?? new Set<RequiresStmtIR>();
+    set.add(gate);
+    moved.set(call, set);
+  };
+  if (door === "request") {
+    statements.forEach((call, c) => {
+      if (call.kind !== "op-call" && call.kind !== "repo-delete") return;
+      const receiver = callReceiver(call);
+      let l = c - 1;
+      while (l >= 0) {
+        const s = statements[l]!;
+        if (s.kind === "repo-let" && s.name === receiver) break;
+        l--;
+      }
+      const load = l >= 0 ? statements[l]! : undefined;
+      if (load?.kind !== "repo-let" || load.op !== "load") return;
+      const shaped = callLadder(call, ctx);
+      if (!shaped) return;
+      const argsRead = (g: RequiresStmtIR, loaded?: string): boolean =>
+        [...gateParams(g)].every((name) => {
+          const arg = shaped.argOf(name);
+          return arg !== undefined && readsRequestOnly(arg, loaded);
+        });
+      const settled = statements
+        .slice(l + 1, c)
+        .every((s) => s.kind === "requires" || s.kind === "precondition");
+      for (const gate of ladderGates(shaped.ladder, "requires")) {
+        if (!argsRead(gate)) continue;
+        before.set(load, [...(before.get(load) ?? []), { gate, call }]);
+        move(call, gate);
+      }
+      if (!settled) return;
+      for (const gate of ladderGates(shaped.ladder, "row-requires")) {
+        if (!argsRead(gate, receiver)) continue;
+        after.set(load, [...(after.get(load) ?? []), { gate, call }]);
+        move(call, gate);
+      }
+    });
+  }
+  return {
+    door,
+    beforeRead: (stmt) => byIdReadGates(stmt, ctx, door, entry),
+    beforeLoad: (stmt) => before.get(stmt) ?? NO_HOISTS,
+    afterLoad: (stmt) => after.get(stmt) ?? NO_HOISTS,
+    atCall: (stmt) => callGates(stmt, ctx, door).filter((g) => !moved.get(stmt)?.has(g)),
+  };
 }

@@ -1,32 +1,31 @@
-// Multi-backend e2e expansion — Phase A Item 2 from
-// `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/phase-a-platform-expansion-prereqs.md`.
+// e2e expansion — one `it()` per backend deployable hosting the test's
+// aggregates.
 //
-// Each `test e2e "..." against <deployable>` block must emit one
-// `it("<name> against <slug>")` per BACKEND deployable whose
-// `moduleNames` covers every aggregate the test body references.
-// This guards the class of bug the retro records (Hono returning
-// `{ id }` while .NET returned a full DTO; OpenAPI parity was blind
-// to it) by replaying the same assertions against every compatible
-// backend.
+// Each `test e2e "..." against <deployable>` block emits one
+// `it("<name> against <slug>")` per BACKEND deployable whose `moduleNames`
+// covers every aggregate the test body references.  A context belongs to
+// exactly one backend deployable, so the same assertions reach every backend
+// by generating the one model once per backend: each variant must replay the
+// test against its own backend, under its own ENDPOINTS slug and `/api`
+// prefix.  That is what catches a backend whose wire drifts from the others
+// (Hono returning `{ id }` while .NET returned a full DTO, a difference the
+// OpenAPI parity gate was blind to).
 //
-// What this file pins
-// -------------------
-// 1. A test referencing aggregates served by all 3 backends emits 3
-//    `it()` blocks, one per backend, each pointed at the right
-//    ENDPOINTS slug and apiBasePath prefix.
-// 2. A test referencing an aggregate served by only ONE backend
-//    emits exactly that one `it()` — no replay against backends
-//    that don't own the module.
-// 3. The expansion respects platform — React/static frontends are
-//    skipped (no API to call).
-// 4. The declared deployable is always included even if its modules
-//    don't cover the referenced aggregates; the existing precise
-//    `findAggregateBySlug` error surface still surfaces.
+// What this file pins, on every backend variant
+// ---------------------------------------------
+// 1. A test referencing an aggregate emits one `it()` against the backend
+//    hosting it, pointed at the right ENDPOINTS slug and apiBasePath prefix.
+// 2. A test referencing an aggregate hosted by ANOTHER deployable emits only
+//    that deployable's `it()` — no replay against backends that don't own the
+//    module.
+// 3. The expansion respects platform — React/static frontends are skipped
+//    (no API to call).
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import type { AnyBackendPlatform } from "../../_helpers/backend-system.js";
+import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
 
-const BANK_THREE_BACKEND = `
+const BANK = `
   system Bank {
     subdomain Accounts {
       context Banking {
@@ -48,14 +47,12 @@ const BANK_THREE_BACKEND = `
       }
     }
     deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000 }
-    deployable dotnetApi { platform: dotnet, contexts: [Banking], dataSources: [bankingState], port: 3001 }
     resource bankingState { for: Banking, kind: state, use: loomDb }
-    deployable elixirApi { platform: elixir, contexts: [Banking], dataSources: [bankingState], port: 4000 }
     storage loomDb { type: postgres }
     resource promoState { for: Promo, kind: state, use: loomDb }
     deployable marketingApi { platform: node, contexts: [Promo], dataSources: [promoState], port: 3010 }
     ui WebUi with scaffold(subdomains: [Accounts]) { }
-    deployable webApp { platform: web, targets: honoApi, ui: WebUi, port: 8080 }
+    deployable webApp { platform: web design: mantine, targets: honoApi, ui: WebUi, port: 8080 }
 
     test e2e "create an account" against honoApi {
       let a = api.accounts.create({ balance: 0 })
@@ -71,66 +68,69 @@ const BANK_THREE_BACKEND = `
   }
 `;
 
-describe("e2e expansion — multi-backend replay", () => {
-  it("a test referencing an aggregate served by all 3 backends emits 1 it() per backend", async () => {
-    const files = await generateSystemFiles(BANK_THREE_BACKEND);
-    const e2e = files.get("e2e/Bank.e2e.test.ts")!;
-    expect(e2e, "e2e file missing").toBeDefined();
-    // Three `it()`s for the account test — one per Accounts-serving backend.
-    expect(e2e).toMatch(/it\("create an account against hono_api"/);
-    expect(e2e).toMatch(/it\("create an account against dotnet_api"/);
-    expect(e2e).toMatch(/it\("create an account against elixir_api"/);
+/** The Banking backend's name per platform, and the slug its files land under. */
+const BANKING: [AnyBackendPlatform, string, string][] = [
+  ["node", "honoApi", "hono_api"],
+  ["dotnet", "dotnetApi", "dotnet_api"],
+  ["elixir", "elixirApi", "elixir_api"],
+];
+
+/** BANK with its Banking backend on `platform` — the emitted e2e suite. */
+async function bankE2e(platform: AnyBackendPlatform, name: string): Promise<string> {
+  const files = await generateSystemFilesOnBackends(BANK, "honoApi", { [platform]: name });
+  const e2e = files.get("e2e/Bank.e2e.test.ts");
+  expect(e2e, "e2e file missing").toBeDefined();
+  return e2e!;
+}
+
+describe("e2e expansion — replay against the hosting backend", () => {
+  it.each(
+    BANKING,
+  )("%s: the account test emits its it() against the Banking backend", async (platform, name, slug) => {
+    const e2e = await bankE2e(platform, name);
+    expect(e2e).toMatch(new RegExp(`it\\("create an account against ${slug}"`));
   });
 
-  it("each emitted it() points at the right ENDPOINTS slug", async () => {
-    const files = await generateSystemFiles(BANK_THREE_BACKEND);
-    const e2e = files.get("e2e/Bank.e2e.test.ts")!;
-    // Each replay binds `base` to its own ENDPOINTS entry.
+  it.each(
+    BANKING,
+  )("%s: the emitted it() points at the right ENDPOINTS slug", async (platform, name, slug) => {
+    const e2e = await bankE2e(platform, name);
     expect(e2e).toMatch(
-      /it\("create an account against hono_api"[\s\S]*?const base = ENDPOINTS\.hono_api;/,
-    );
-    expect(e2e).toMatch(
-      /it\("create an account against dotnet_api"[\s\S]*?const base = ENDPOINTS\.dotnet_api;/,
-    );
-    expect(e2e).toMatch(
-      /it\("create an account against elixir_api"[\s\S]*?const base = ENDPOINTS\.elixir_api;/,
-    );
-  });
-
-  it("every backend replay carries the /api prefix", async () => {
-    const files = await generateSystemFiles(BANK_THREE_BACKEND);
-    const e2e = files.get("e2e/Bank.e2e.test.ts")!;
-    // Every backend now mounts its domain routes under the shared `/api`
-    // base path — match each it()-block's POST URL specifically.
-    expect(e2e).toMatch(
-      /it\("create an account against elixir_api"[\s\S]*?__post\(`\$\{base\}\/api\/accounts`/,
-    );
-    expect(e2e).toMatch(
-      /it\("create an account against hono_api"[\s\S]*?__post\(`\$\{base\}\/api\/accounts`/,
-    );
-    expect(e2e).toMatch(
-      /it\("create an account against dotnet_api"[\s\S]*?__post\(`\$\{base\}\/api\/accounts`/,
+      new RegExp(
+        `it\\("create an account against ${slug}"[\\s\\S]*?const base = ENDPOINTS\\.${slug};`,
+      ),
     );
   });
 
-  it("a test referencing an aggregate served by only ONE backend emits one it()", async () => {
-    const files = await generateSystemFiles(BANK_THREE_BACKEND);
-    const e2e = files.get("e2e/Bank.e2e.test.ts")!;
-    // Only marketingApi serves the Marketing module → only one
-    // `it()` for the campaign test.
+  it.each(
+    BANKING,
+  )("%s: the backend replay carries the /api prefix", async (platform, name, slug) => {
+    const e2e = await bankE2e(platform, name);
+    // Every backend mounts its domain routes under the shared `/api` base path.
+    expect(e2e).toMatch(
+      new RegExp(
+        `it\\("create an account against ${slug}"[\\s\\S]*?__post\\(\`\\$\\{base\\}\\/api\\/accounts\``,
+      ),
+    );
+  });
+
+  it.each(
+    BANKING,
+  )("%s: a test referencing an aggregate served by only ONE backend emits one it()", async (platform, name, slug) => {
+    const e2e = await bankE2e(platform, name);
+    // Only marketingApi serves the Marketing module → only one `it()` for
+    // the campaign test.
     expect(e2e).toMatch(/it\("create a campaign against marketing_api"/);
-    expect(e2e).not.toMatch(/it\("create a campaign against hono_api"/);
-    expect(e2e).not.toMatch(/it\("create a campaign against dotnet_api"/);
-    expect(e2e).not.toMatch(/it\("create a campaign against elixir_api"/);
+    expect(e2e).not.toMatch(new RegExp(`it\\("create a campaign against ${slug}"`));
   });
 
-  it("frontend (react/static) deployables are excluded from replay even when modules nominally cover", async () => {
-    const files = await generateSystemFiles(BANK_THREE_BACKEND);
-    const e2e = files.get("e2e/Bank.e2e.test.ts")!;
-    // `webApp` is `platform: web` (targets honoApi).  Through the
-    // `targets:` enrichment its `moduleNames` would inherit Accounts —
-    // but isBackendPlatform skips frontends, so no `against web_app`
-    // it() emits.
+  it.each(
+    BANKING,
+  )("%s: frontend (react/static) deployables are excluded from replay even when modules nominally cover", async (platform, name) => {
+    const e2e = await bankE2e(platform, name);
+    // `webApp` is `platform: web` (targets the Banking backend).  Through the
+    // `targets:` enrichment its `moduleNames` would inherit Accounts — but
+    // isBackendPlatform skips frontends, so no `against web_app` it() emits.
     expect(e2e).not.toMatch(/it\("create an account against web_app"/);
   });
 });
@@ -189,14 +189,15 @@ describe("e2e expansion — toThrow status matcher", () => {
 });
 
 describe("e2e expansion — count assertion", () => {
-  it("Bank emits exactly 4 it()s — three backends for accounts + one for marketing", async () => {
+  it.each(
+    BANKING,
+  )("%s: Bank emits exactly 2 it()s — one for accounts + one for marketing", async (platform, name) => {
     // Belt-and-suspenders count: anti-drift gate that catches the
     // case where a backend gets accidentally double-emitted, or a
     // referenced-but-uncovered backend silently sneaks in.
-    const files = await generateSystemFiles(BANK_THREE_BACKEND);
-    const e2e = files.get("e2e/Bank.e2e.test.ts")!;
+    const e2e = await bankE2e(platform, name);
     const itCount = (e2e.match(/^\s*it\(/gm) ?? []).length;
-    expect(itCount).toBe(4);
+    expect(itCount).toBe(2);
   });
 });
 
@@ -209,7 +210,7 @@ describe("e2e expansion — count assertion", () => {
 // ---------------------------------------------------------------------------
 describe("e2e harness — principal forwarding", () => {
   it("threads both E2E_BEARER_TOKEN (OIDC) and E2E_DEV_CLAIMS (dev-stub) onto POST and GET, without hardcoding a provider", async () => {
-    const e2e = (await generateSystemFiles(BANK_THREE_BACKEND)).get("e2e/Bank.e2e.test.ts")!;
+    const e2e = (await generateSystemFiles(BANK)).get("e2e/Bank.e2e.test.ts")!;
     // The bearer token is read from the env and only becomes an Authorization
     // header when present (auth-less runs send nothing).
     expect(e2e).toContain("const token = process.env.E2E_BEARER_TOKEN;");

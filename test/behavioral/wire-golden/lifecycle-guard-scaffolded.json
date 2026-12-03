@@ -1,0 +1,657 @@
+{
+  "case": "lifecycle-guard-scaffolded",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/shipments/{id}",
+      "status": 200,
+      "body": {
+        "held": false,
+        "id": "<volatile:key>",
+        "quantity": 0,
+        "reference": "SH-1",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/crates",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/crates/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "C-1",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/shipments/{id}/restock",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/shipments/{id}/hold",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/shipments/{id}",
+      "status": 200,
+      "body": {
+        "held": true,
+        "id": "<volatile:key>",
+        "quantity": 3,
+        "reference": "SH-1",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 7,
+      "method": "DELETE",
+      "path": "/api/shipments/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/shipments/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/shipments/{id}",
+      "status": 200,
+      "body": {
+        "held": true,
+        "id": "<volatile:key>",
+        "quantity": 3,
+        "reference": "SH-1",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "DELETE",
+      "path": "/api/shipments/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/shipments/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Shipment {id} not found",
+        "instance": "/api/shipments/{id}",
+        "params": {
+          "type": "Warehouse.Shipment"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/crates/{id}/release",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/crates",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "C-1",
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/shipments",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "held": true,
+            "id": "<volatile:key>",
+            "quantity": 3,
+            "reference": "SH-1",
+            "rowVersion": 3
+          },
+          {
+            "held": false,
+            "id": "<volatile:key>",
+            "quantity": 0,
+            "reference": "auto",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "DELETE",
+      "path": "/api/crates/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/crates/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Crate {id} not found",
+        "instance": "/api/crates/{id}",
+        "params": {
+          "type": "Warehouse.Crate"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "PATCH",
+      "path": "/api/shipments",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/shipments",
+        "instance": "/api/shipments",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/shipments",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "permissions": []
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/shipments/{id}/hold",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Shipment {id} not found",
+        "instance": "/api/shipments/{id}/hold",
+        "params": {
+          "type": "Warehouse.Shipment"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/shipments/{id}/hold",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Shipment {id} not found",
+        "instance": "/api/shipments/{id}/hold",
+        "params": {
+          "type": "Warehouse.Shipment"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/shipments/{id}/hold",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Shipment {id} not found",
+        "instance": "/api/shipments/{id}/hold",
+        "params": {
+          "type": "Warehouse.Shipment"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/shipments/{id}/restock",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "by is required",
+            "pointer": "/by"
+          }
+        ],
+        "instance": "/api/shipments/{id}/restock",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/crates",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/shipments",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "DELETE",
+      "path": "/api/crates/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/crates/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "DELETE",
+      "path": "/api/crates/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Warehouse.Shipment.rule.shipmentReferenceNeedsAt",
+            "message": "A shipment reference needs at least 3 characters",
+            "params": {
+              "reference": "AB"
+            },
+            "pointer": "/reference"
+          }
+        ],
+        "instance": "/api/shipments",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Warehouse.Shipment.rule.shipmentReferenceNeedsAt",
+            "message": "A shipment reference needs at least 3 characters",
+            "params": {
+              "reference": "AB"
+            },
+            "pointer": "/reference"
+          }
+        ],
+        "instance": "/api/shipments",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "DELETE",
+      "path": "/api/shipments/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/shipments/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "DELETE",
+      "path": "/api/shipments/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 35,
+      "method": "DELETE",
+      "path": "/api/crates/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/crates/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "DELETE",
+      "path": "/api/crates/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Crate {id} not found",
+        "instance": "/api/crates/{id}",
+        "params": {
+          "type": "Warehouse.Crate"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/crates",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "DELETE",
+      "path": "/api/crates/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/crates/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "DELETE",
+      "path": "/api/crates/{id}",
+      "status": 409,
+      "body": {
+        "code": "problem.version-conflict",
+        "detail": "Crate {id} was modified by another request",
+        "instance": "/api/crates/{id}",
+        "params": {
+          "type": "Warehouse.Crate"
+        },
+        "status": 409,
+        "title": "Conflict",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "DELETE",
+      "path": "/api/shipments/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/shipments/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "DELETE",
+      "path": "/api/shipments/{id}",
+      "status": 409,
+      "body": {
+        "code": "problem.version-conflict",
+        "detail": "Shipment {id} was modified by another request",
+        "instance": "/api/shipments/{id}",
+        "params": {
+          "type": "Warehouse.Shipment"
+        },
+        "status": 409,
+        "title": "Conflict",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/shipments/{id}/hold",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/shipments/{id}/hold",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/shipments/{id}/hold",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Shipment {id} not found",
+        "instance": "/api/shipments/{id}/hold",
+        "params": {
+          "type": "Warehouse.Shipment"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/shipments/{id}/restock",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/shipments/{id}/hold",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/shipments/{id}/hold",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/shipments/{id}/hold",
+      "status": 409,
+      "body": {
+        "code": "problem.version-conflict",
+        "detail": "Shipment {id} was modified by another request",
+        "instance": "/api/shipments/{id}/hold",
+        "params": {
+          "type": "Warehouse.Shipment"
+        },
+        "status": 409,
+        "title": "Conflict",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

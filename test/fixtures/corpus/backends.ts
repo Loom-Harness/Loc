@@ -27,3 +27,27 @@ export const BACKEND_LABEL: Record<Backend, string> = {
   python: "Python/FastAPI",
   vanilla: "Elixir (Phoenix/Ecto)",
 };
+
+/** A `platform:` value as source text.  Elixir renders its own LiveView ui, so
+ *  its deployable names the design it renders (`design:` is required on a
+ *  deployable that renders a ui); the other backends render none. */
+export function platformSource(platform: string): string {
+  return platform === "elixir" ? "elixir design: coreComponents" : platform;
+}
+
+/** The ` design: …` clause a frontend deployable rendering `framework` names (`web` renders React unless its ui names another):
+ *  the pack the framework's reference build uses (a theme on Feliz, nothing on
+ *  Flutter, which renders no pack). */
+export function designClauseFor(framework: string): string {
+  const design: Record<string, string> = {
+    web: "mantine",
+    react: "mantine",
+    vue: "vuetify",
+    svelte: "shadcnSvelte",
+    angular: "angularMaterial",
+    feliz: "corporate",
+    liveview: "coreComponents",
+    phoenixLiveView: "coreComponents",
+  };
+  return design[framework] === undefined ? "" : ` design: ${design[framework]}`;
+}

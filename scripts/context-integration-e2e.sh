@@ -24,7 +24,10 @@ FIXTURE="$REPO_ROOT/test/e2e/fixtures/context-integration/shop.ddd"
 OUT="$(mktemp -d)/proj"
 DDD="$(mktemp).ddd"
 # Swap the deployable platform for this backend; everything else is neutral.
-sed "s/platform: node/platform: ${BACKEND}/" "$FIXTURE" > "$DDD"
+# An elixir deployable renders a LiveView ui, so it names its design pack.
+DESIGN=""
+if [ "$BACKEND" = "elixir" ]; then DESIGN=" design: coreComponents"; fi
+sed "s/platform: node/platform: ${BACKEND}${DESIGN}/" "$FIXTURE" > "$DDD"
 node "$REPO_ROOT/bin/cli.js" generate system "$DDD" -o "$OUT"
 APP="$OUT/api"
 cd "$APP"

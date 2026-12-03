@@ -201,7 +201,7 @@ async function handleGenerateFromPath(
   // `migrations/`: rendered whole.  A model that moved past its head still
   // generates — the recorded chain is rendered and the unrecorded change is a
   // warning, because the playground gates its database on it instead.  No
-  // chain files ⇒ each module's initial migration, derived from the model.
+  // chain files ⇒ each chain's initial migration, derived from the model.
   const chainFiles = readChainFiles(workerVfs, entryPath);
   let migrationChain: MigrationChain | undefined;
   if (chainFiles) {
@@ -240,7 +240,7 @@ function unrecordedWarning(loom: EnrichedLoomModel, chain: MigrationChain): Buil
   // asks whether anything is left to record (as `generate system` does).
   const drifted = pendingMigrations(loom, chain, { allowDestructive: true })
     .filter((d) => d.steps.length > 0)
-    .map((d) => d.module);
+    .map((d) => `${d.chain} ${d.module}`);
   if (drifted.length === 0) return null;
   return {
     severity: "warning",

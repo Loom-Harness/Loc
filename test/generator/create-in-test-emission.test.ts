@@ -22,7 +22,7 @@
 // must synthesise `description: null` while TS leaves it out.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const FIXTURE = `
 system Demo {
@@ -49,7 +49,6 @@ system Demo {
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 3000 }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
-  deployable dotnetApi { platform: dotnet contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 8080 }
 }
 `;
 
@@ -65,9 +64,15 @@ function createLine(src: string, marker: RegExp): string {
   return line.trim();
 }
 
+/** The fixture's one backend, generated on node and dotnet. */
+const generated = generateSystemFilesOnBackends(FIXTURE, "honoApi", {
+  node: "honoApi",
+  dotnet: "dotnetApi",
+});
+
 describe("domain test-block aggregate create — backend emission", () => {
   it(".NET renders a named-arg Create(...) — the named inputs plus `null` for an omitted plain optional", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generated;
     const tests = findFile(files, /ProjectTests\.cs$/i);
     const line = createLine(tests, /Project\.Create\(/);
     // Named-arg factory call, not a `new { ... }` anonymous object.
@@ -84,7 +89,7 @@ describe("domain test-block aggregate create — backend emission", () => {
   });
 
   it("TS renders the object-literal create with the provided inputs", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generated;
     const tests = findFile(files, /project\.test\.ts$/i);
     const line = createLine(tests, /Project\.create\(/);
     // Object-literal factory argument (the TS factory's input shape), not a

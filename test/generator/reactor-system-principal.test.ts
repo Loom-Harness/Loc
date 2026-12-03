@@ -16,6 +16,7 @@
 import { describe, expect, it } from "vitest";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, gate: string) => `
 system S {
@@ -51,7 +52,7 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: Ord, kind: state, use: primary }
-  deployable api { platform: ${platform}, contexts: [Ord], dataSources: [st], port: 3000, auth: required }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Ord], dataSources: [st], port: 3000, auth: required }
 }`;
 
 const GATE = "currentUser.isSystem || currentUser.permissions.contains(permissions.close)";

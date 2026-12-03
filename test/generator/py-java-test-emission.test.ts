@@ -19,7 +19,7 @@
 //     `assertThrows(DomainException.class, () -> …)`.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 // A partial create (omits the optional `description`) + a money field read + a
 // precondition-op rejection.
@@ -49,7 +49,6 @@ system Demo {
   deployable pyApi   { platform: python contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 8000 }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
-  deployable javaApi { platform: java   contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 8080 }
 }
 `;
 
@@ -86,9 +85,12 @@ system Demo2 {
   deployable pyApi   { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 auth: required }
   storage loomDb { type: postgres }
   resource ordersState { for: Orders, kind: state, use: loomDb }
-  deployable javaApi { platform: java   contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
 }
 `;
+
+/** A fixture's one backend `pyApi`, generated on python and on java. */
+const onPythonAndJava = (source: string): Promise<Map<string, string>> =>
+  generateSystemFilesOnBackends(source, "pyApi", { python: "pyApi", java: "javaApi" });
 
 function findFile(files: Map<string, string>, pattern: RegExp): string {
   for (const [k, v] of files) if (pattern.test(k)) return v;
@@ -103,7 +105,7 @@ function line(src: string, marker: RegExp): string {
 
 describe("Python domain-test emitter (renderPyTestsFile)", () => {
   it("emits a pytest function with keyword-arg create + raises for toThrow", async () => {
-    const files = await generateSystemFiles(CORE);
+    const files = await onPythonAndJava(CORE);
     const src = findFile(files, /py_api\/tests\/test_project\.py$/);
 
     expect(src).toContain("import pytest");
@@ -126,7 +128,7 @@ describe("Python domain-test emitter (renderPyTestsFile)", () => {
   });
 
   it("coerces typed create inputs and checks a hoisted gate against the test principal", async () => {
-    const files = await generateSystemFiles(TYPED);
+    const files = await onPythonAndJava(TYPED);
     const src = findFile(files, /py_api\/tests\/test_order\.py$/);
 
     const create = line(src, /Order\.create\(/);
@@ -154,7 +156,7 @@ describe("Python domain-test emitter (renderPyTestsFile)", () => {
 
 describe("Java domain-test emitter (renderJavaTestsFile)", () => {
   it("emits a JUnit @Test with positional create (omitted optional → null) + assertThrows", async () => {
-    const files = await generateSystemFiles(CORE);
+    const files = await onPythonAndJava(CORE);
     const src = findFile(files, /ProjectTests\.java$/);
 
     expect(src).toContain("public class ProjectTests {");
@@ -175,7 +177,7 @@ describe("Java domain-test emitter (renderJavaTestsFile)", () => {
   });
 
   it("passes null for an omitted create-input and coerces the typed ones", async () => {
-    const files = await generateSystemFiles(TYPED);
+    const files = await onPythonAndJava(TYPED);
     const src = findFile(files, /OrderTests\.java$/);
 
     // Positional create: the guid-typed id coerced to the Id record

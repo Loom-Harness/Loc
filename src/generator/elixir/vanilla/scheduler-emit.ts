@@ -47,6 +47,7 @@ import { elixirString, snake, upperFirst } from "../../../util/naming.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
 import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
+import { chainFolder } from "../../_persistence/chain-folders.js";
 import { type ElixirChannelsCfg, elixirDispatchCall } from "../channels-emit.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
 
@@ -414,13 +415,18 @@ end
 
 /** The Ecto migration that provisions the durable-timer infrastructure — Oban's
  *  own tables plus the self-owned `_timer_runs` watermark.  Emitted only
- *  when this deployable owns a `cron:` timer.  An early version prefix so it
+ *  when this deployable owns a `cron:` timer, in the deployable's own
+ *  migration chain.  An early version prefix so it
  *  runs before the domain migrations (independent tables — order is immaterial,
  *  but a fixed early stamp keeps it deterministic and collision-free). */
-function renderTimerMigration(appModule: string): { path: string; content: string } {
+function renderTimerMigration(
+  appModule: string,
+  deployable: DeployableIR,
+): { path: string; content: string } {
   const version = "20000101000000";
   return {
-    path: `priv/repo/migrations/${version}_add_timer_infrastructure.exs`,
+    // The deployable's own migration chain: runtime tables, no context schema.
+    path: `priv/repo/migrations/${chainFolder({ kind: "deployable", name: deployable.name })}/${version}_add_timer_infrastructure.exs`,
     content: `defmodule ${appModule}.Repo.Migrations.AddTimerInfrastructure do
   # Auto-generated — durable timerSource infrastructure (scheduling.md).
   use Ecto.Migration
@@ -512,7 +518,7 @@ export function emitVanillaScheduler(
   }
 
   if (usesOban) {
-    const migration = renderTimerMigration(appModule);
+    const migration = renderTimerMigration(appModule, deployable);
     out.set(migration.path, migration.content);
   }
 

@@ -30,6 +30,7 @@ system Acme {
   resource sState { for: S, kind: state, use: primary }
   deployable phoenixApp {
     platform: elixir
+    design: coreComponents
     contexts: [S]
     dataSources: [sState]
     serves: SalesApi

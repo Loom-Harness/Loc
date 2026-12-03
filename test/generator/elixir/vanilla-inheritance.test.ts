@@ -40,6 +40,7 @@ system Parties {
   resource partiesState { for: Parties, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Parties]
     dataSources: [partiesState]
     serves: PartiesApi
@@ -64,6 +65,7 @@ system Assets {
   resource assetsState { for: Assets, kind: state, use: pg }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Assets]
     dataSources: [assetsState]
     serves: AssetsApi

@@ -39,17 +39,17 @@ describe("System builder — infra construct properties", () => {
   });
 
   it("reads and sets a deployable platform (preserving the rest)", () => {
-    expect(deployablePlatform(node("Deployable", "catalogWeb"))).toBe("node");
-    const out = setDeployablePlatform(acme, "catalogWeb", "feliz")!;
-    expect(out).toMatch(/deployable catalogWeb \{\s*platform: feliz/);
-    expect(out).toMatch(/deployable api \{\s*platform: dotnet/); // sibling untouched
+    expect(deployablePlatform(node("Deployable", "api"))).toBe("dotnet");
+    const out = setDeployablePlatform(acme, "api", "feliz")!;
+    expect(out).toMatch(/deployable api \{\s*platform: feliz/);
+    expect(out).toMatch(/deployable webApp \{\s*platform: web/); // sibling untouched
   });
 
   it("reads and sets a deployable port", () => {
-    expect(setDeployablePort(acme, "catalogWeb", 4321)).toMatch(/port: 4321/);
+    expect(setDeployablePort(acme, "api", 4321)).toMatch(/port: 4321/);
     // round-trips the read after a set
-    const set = setDeployablePort(acme, "catalogWeb", 4321)!;
-    expect(deployablePort(node("Deployable", "catalogWeb"))).toBeTypeOf("number");
+    const set = setDeployablePort(acme, "api", 4321)!;
+    expect(deployablePort(node("Deployable", "api"))).toBeTypeOf("number");
     void set;
   });
 

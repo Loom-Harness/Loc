@@ -39,6 +39,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { litExpr, memberExpr, paramRef, STRING_T } from "../_helpers/ir-builders.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.toast-message-unsupported";
 
@@ -68,7 +69,7 @@ system RtShop {
     dataSources: [st]
     port: 3000
   }
-  deployable webApp { platform: ${platform}  targets: backend  ui: WebApp { Fulfillment: backend }  port: 3001 }
+  deployable webApp { platform: ${platform}${designClauseFor(platform)}  targets: backend  ui: WebApp { Fulfillment: backend }  port: 3001 }
 }`;
 
 /** The subset — every renderer emits these. */

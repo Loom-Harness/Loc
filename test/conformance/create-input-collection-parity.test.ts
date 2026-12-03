@@ -35,6 +35,7 @@ import {
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `legs` is a value-object collection, `tags` a scalar one — the relaxation is
  *  deliberately about COLLECTIONS, not about value objects, so both must land
@@ -56,7 +57,7 @@ const FIXTURE = (platform: string) => `system S {
   api A from D
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 }`;
 
 async function voyage() {

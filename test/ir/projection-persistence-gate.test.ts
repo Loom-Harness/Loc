@@ -14,6 +14,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A one-context system with a folded projection, over a `platform` clause that
  *  may carry a `{ persistence: … }` realization block. */
@@ -43,7 +44,7 @@ system Shop {
   api A from Orders
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformClause}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
+  deployable d { platform: ${platformSource(platformClause)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
 }`;
 
 async function errorCodes(platformClause: string): Promise<string[]> {

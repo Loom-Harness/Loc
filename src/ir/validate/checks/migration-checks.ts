@@ -1,7 +1,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { contextHosts } from "../../plan/migration-chains.js";
 import type { AggregateIR, EnrichedLoomModel, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
-import { databaseModules, databaseOf } from "../../util/databases.js";
 import { sqlRenderableExpr, sqlTemporalArith } from "../../util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../../util/table-step-target.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -444,10 +444,9 @@ function isUuidLiteral(e: ExprIR): boolean {
 //     projection of that name (in that context).
 //   - `loom.migration-step-ambiguous`       — several declarations answer to
 //     the unqualified name; qualify the step.
-//   - `loom.migration-move-across-databases` — a move between two modules
-//     where some database that receives the target module's migrations never
-//     held the source module's tables (a database holds the modules every
-//     deployable on it hosts — `src/ir/util/databases.ts`).
+//   - `loom.migration-move-across-databases` — a move between two contexts
+//     hosted by different deployables: each deployable migrates its own
+//     database, so the target's database never held the source's tables.
 // ---------------------------------------------------------------------------
 
 export function validateTableSteps(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
@@ -500,32 +499,21 @@ export function validateTableSteps(loom: EnrichedLoomModel, diags: LoomDiagnosti
     }
     if (step.fromContext === undefined) continue;
     for (const sys of loom.systems) {
-      const moduleOf = (ctx: string) =>
-        sys.subdomains.find((m) => m.contexts.some((c) => c.name === ctx));
-      const toModule = moduleOf(r.target.ctx.name);
-      const fromModule = moduleOf(step.fromContext);
-      // A source context the model no longer declares leaves nothing to
-      // compare: the builder finds its tables in whichever module's chain
-      // still records them.
-      if (!toModule || !fromModule || toModule === fromModule) continue;
-      // A database holds the tables of every module its deployables host; a
-      // move needs the source tables in every database that receives the
-      // target module.
-      const stranded = sys.deployables.filter((d) => {
-        const db = databaseOf(sys, d);
-        if (!db) return false;
-        const modules = databaseModules(sys, db.name);
-        return modules.has(toModule.name) && !modules.has(fromModule.name);
-      });
-      if (stranded.length === 0) continue;
+      const hosts = contextHosts(sys);
+      const toHost = hosts.get(r.target.ctx.name);
+      const fromHost = hosts.get(step.fromContext);
+      // A source context the model no longer declares (or no backend hosts)
+      // leaves nothing to compare: the builder finds its tables in whichever
+      // chain still records them.
+      if (toHost === undefined || fromHost === undefined || toHost === fromHost) continue;
       diags.push({
         severity: "error",
         code: "loom.migration-move-across-databases",
         message: diagMessage("loom.migration-move-across-databases", {
           step: shown,
-          from: fromModule.name,
-          to: toModule.name,
-          deployables: stranded.map((d) => d.name).join(", "),
+          from: step.fromContext,
+          to: r.target.ctx.name,
+          deployables: toHost,
         }),
         source,
         origin: step.origin,

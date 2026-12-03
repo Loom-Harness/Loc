@@ -69,6 +69,7 @@ system Shop {
     }
     deployable web {
         platform: web
+        design: shadcnSvelte
         targets: api
         ui: WebApp { Sales: api }
         port: 3002
@@ -214,7 +215,7 @@ describe("svelte generator — project shape", () => {
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web, targets: api, ui: WebApp { Sales: api }, port: 3002 }
+        deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3002 }
       }
     `);
     const detail = out.get("web/src/routes/(app)/items/[id]/+page.svelte") ?? "";

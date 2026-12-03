@@ -137,8 +137,8 @@ test("hovering a declaration highlights the generated files it produced", async 
   // `crudish` token on the same line synthesises.
   await expect(banner).toHaveAttribute("data-construct", "Products.Product");
   // The acceptance bar: at least three generated files light up.  Acme
-  // deploys this one aggregate on `api` (.NET), `catalog_api` (.NET) and
-  // `catalog_web` (Hono), so the real number is far higher.
+  // deploys this aggregate on `api` (.NET): its entity, id, repository,
+  // controller, requests and responses, so the real number is far higher.
   const fileCount = Number(await banner.getAttribute("data-files"));
   expect(fileCount).toBeGreaterThanOrEqual(3);
   await expect(banner).toContainText("Products.Product");
@@ -149,7 +149,7 @@ test("hovering a declaration highlights the generated files it produced", async 
   // possible at all.  The tree is virtualized and `contracts/` and `docs/` sort first, so a
   // marked row has to be scrolled into existence before it can be counted.
   const tree = page.getByTestId("explorer-tree");
-  await revealTreeRow(page, tree, "product.ts");
+  await revealTreeRow(page, tree, "Product.cs");
   await expect(async () => {
     expect(await tree.locator("[data-corresponds]").count()).toBeGreaterThanOrEqual(1);
   }).toPass({ timeout: 10_000 });

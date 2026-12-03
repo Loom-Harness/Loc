@@ -26,6 +26,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { platformSource } from "../fixtures/corpus/backends.js";
 import { declareRunPrecondition } from "./support/run-precondition.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -78,7 +79,7 @@ system Ticker {
   storage pg { type: postgres }
   resource clockState { for: Clock, kind: state, use: pg }
   api A from Ops
-  deployable d { platform: ${platform}, contexts: [Clock], dataSources: [clockState], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Clock], dataSources: [clockState], serves: A, port: 4000 }
   timerSource sweep { for: SweepTick, every: 2s }
 }
 `;
@@ -120,9 +121,9 @@ function sh(cmd: string, cwd: string, timeout = 120_000): string {
   return execSync(cmd, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout });
 }
 
-/** The fixture's database: compose creates one per storage, named after it
- *  (`storage pg`). */
-const DB_NAME = "pg";
+/** The fixture's database: compose creates one per backend deployable, named
+ *  after it (`deployable d`). */
+const DB_NAME = "d";
 
 function psql(cwd: string, project: string, query: string): string {
   return sh(

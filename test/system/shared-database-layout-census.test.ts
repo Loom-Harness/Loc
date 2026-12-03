@@ -13,8 +13,8 @@
 //     `loom.<adapter>-shared-database` diagnostic.
 //   - Ecto writes its migrations in the Ecto DSL, not SQL, so it is held to the
 //     shared schema by the booted shared-database leg
-//     (`LOOM_BH_ELIXIR_SCHEMA=shared`): it runs as a non-owner on the schema a
-//     node owner creates, and its own migrations must create the identical
+//     (`LOOM_BH_ELIXIR_SCHEMA=shared`): it boots on the schema the same model's
+//     node migrations create, and its own migrations must create the identical
 //     catalog.
 //
 // What this asserts is wiring nothing boots: which DDL each emitter writes, and
@@ -37,6 +37,7 @@ import { memorySnapshotStore } from "../../src/system/snapshot.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const REPO = join(import.meta.dirname, "../..");
 
@@ -68,7 +69,7 @@ system Shared {
   api CatalogApi from Sales
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable api { platform: ${platform} contexts: [Catalog] dataSources: [catalogState] serves: CatalogApi port: 4000 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Catalog] dataSources: [catalogState] serves: CatalogApi port: 4000 }
 }`;
 
 /** Every (backend, persistence) pair the registry offers: each database-bearing

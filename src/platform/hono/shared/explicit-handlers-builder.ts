@@ -1,16 +1,24 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import {
+  renderCacheHit,
+  renderCacheStore,
+} from "../../../generator/typescript/emit/by-id-cache.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
+import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
+  byIdLoadScope,
   handlerNeedsCurrentUser,
   handlerScope,
   type ResourceCalls,
   resourceCalls,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
 import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
   handlerConcurrency,
@@ -19,9 +27,13 @@ import {
 } from "../../../ir/plan/route-concurrency.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../../ir/plan/route-success.js";
+import {
+  serverDefaultedFields,
+  serverDefaultsReadPrincipal,
+} from "../../../ir/plan/server-default.js";
 import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
-import { errorLadderLines } from "./error-ladder.js";
+import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
 import {
   failureArms,
@@ -31,6 +43,10 @@ import {
   renderHatchWrapper,
 } from "./hatch-wrapper.js";
 import { projectionWireName } from "./projection-builder.js";
+import { answersReferencedDelete } from "./referenced-delete.js";
+
+/** A route handler body's binding of the request principal. */
+const CURRENT_USER_BIND = `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`;
 
 // ---------------------------------------------------------------------------
 // Explicit application/transport layer → Hono emission
@@ -105,10 +121,13 @@ import {
 import type {
   ApiIR,
   CommandHandlerIR,
+  DeployableIR,
   EnrichedBoundedContextIR,
   EnumIR,
+  ExprIR,
   QueryHandlerIR,
   RouteIR,
+  SystemIR,
   TypeIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
@@ -147,6 +166,7 @@ import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
   QUERY_BOOL,
+  serverDefaultCoalesce,
   tsMoneyEntry,
   tsNeedsEncode,
   txWrapperCall,
@@ -192,6 +212,19 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 
 /** Kebab basename of a handler impl file (`PlaceOrder` → `place-order`). */
 const handlerKebab = (name: string): string => snake(name).replace(/_/g, "-");
+/** The system and deployable a route is served on. */
+export interface CacheHost {
+  readonly sys: SystemIR;
+  readonly deployable: DeployableIR;
+}
+
+/** The request id a cached handler route reads its entry under: the bound
+ *  param, or the record field the load reads. */
+function cachedIdExpr(cached: CachedHandlerRead): string {
+  const param = DOMAIN_NAMES.ts.binding(cached.id.param);
+  return cached.id.field === undefined ? param : `${param}.${cached.id.field}`;
+}
+
 /** The exported impl function name (`PlaceOrder` → `placeOrderImpl`). */
 const externImplFn = (name: string): string => `${DOMAIN_NAMES.ts.stem(name)}Impl`;
 /** Emitted impl file path (`out.set` key), rooted at the project src dir. */
@@ -382,7 +415,13 @@ function emitPagedRunHandler(
   out.push(
     ...renderWorkflowStmtChunks(
       gates,
-      honoWorkflowStmtTarget(ctx, paramExprs, "this"),
+      honoWorkflowStmtTarget(
+        ctx,
+        bodyGatePlan(gates, ctx, "request"),
+        paramExprs,
+        byIdLoadScope("query-handler"),
+        "this",
+      ),
       "    ",
     ).flat(),
   );
@@ -444,6 +483,10 @@ function emitRouteHandler(
   /** Receives each request component this route's body names, with the
    *  aggregate routes file that declares it. */
   requestImports: Map<string, string> = new Map(),
+  /** The system and deployable the route is served on: the cache plan reads
+   *  them to decide whether the route answers the cached by-id read.  Absent
+   *  for a dispatch entry, which is never the request door. */
+  cacheHost: CacheHost | undefined = undefined,
 ): string[] {
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
@@ -484,7 +527,9 @@ function emitRouteHandler(
     | {
         kind: "record";
         name: string;
-        fields: { field: string; type: TypeIR; patched?: boolean }[];
+        fields: { field: string; type: TypeIR; patched?: boolean; serverDefault?: ExprIR }[];
+        /** Filling a server-sourced default reads the principal. */
+        readsPrincipal: boolean;
       };
   const materialised: Materialised[] = [];
   // The derived request this route carries (`routedRequestSlot`): the route
@@ -507,6 +552,9 @@ function emitRouteHandler(
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
       for (const f of rec.fields) addSlot(f.name, f.type);
+      const serverDefaulted = new Map(
+        serverDefaultedFields(rec.fields).map((f) => [f.name, f.default]),
+      );
       materialised.push({
         kind: "record",
         name: p.name,
@@ -516,7 +564,9 @@ function emitRouteHandler(
           // A field the handler applies as a merge patch may be absent: the
           // record type says so whichever route (or the bus) builds it.
           patched: patchedFields.has(f.name),
+          serverDefault: serverDefaulted.get(f.name),
         })),
+        readsPrincipal: serverDefaultsReadPrincipal(rec.fields),
       });
     } else {
       addSlot(p.name, p.type);
@@ -537,6 +587,12 @@ function emitRouteHandler(
   // the `repo.toWire(...) as z.infer<typeof <Agg>Response>` body then agrees with
   // the schema under strict tsc (the scaffolded aggregate GET route's contract).
   const typedResponseName = hasReturn && ret && !ret.isCollection ? ret.respName : undefined;
+  // The cached by-id read this route answers (`cachedHandlerRead`).
+  const cached =
+    cacheHost && !h.extern
+      ? cachedHandlerRead(cacheHost.sys, ctx, h, cacheHost.deployable)
+      : undefined;
+  const cachedResponseType = typedResponseName ? `z.infer<typeof ${typedResponseName}>` : "unknown";
   // A plain scalar answer declares its own wire schema when the route takes
   // over a slot of the derived surface, so its 200 reads as the derived route's
   // does; any other route keeps the loose body.
@@ -651,6 +707,11 @@ function emitRouteHandler(
     const src = slotSource.get(name);
     return src === "path" ? `params.${name}` : src === "query" ? `__query.${name}` : `body.${name}`;
   };
+  // A server-sourced default (`now()` / `currentUser.*`) is filled HERE, where
+  // the record is built: the request door, as on the derived create route.  A
+  // `currentUser.*` default reads the principal, so it is bound first.
+  const principalAtDoor = materialised.some((m) => m.kind === "record" && m.readsPrincipal);
+  if (principalAtDoor) out.push(CURRENT_USER_BIND);
   for (const m of materialised) {
     if (m.kind === "scalar") {
       const p = h.params.find((pp) => pp.name === m.name)!;
@@ -663,7 +724,13 @@ function emitRouteHandler(
       const fields = m.fields
         .map((f) => {
           const value = wireToDomainExpr(wireSrc(f.field), f.type, ctx);
-          return `${f.field}: ${f.patched ? `${wireSrc(f.field)} === undefined ? undefined : ${value}` : value}`;
+          if (f.patched) {
+            return `${f.field}: ${wireSrc(f.field)} === undefined ? undefined : ${value}`;
+          }
+          if (f.serverDefault) {
+            return `${f.field}: ${serverDefaultCoalesce(wireSrc(f.field), value, f.serverDefault)}`;
+          }
+          return `${f.field}: ${value}`;
         })
         .join(", ");
       out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = { ${fields} };`);
@@ -673,11 +740,7 @@ function emitRouteHandler(
   // A body that reads `currentUser` (a `requires` gate — `scaffoldGet` splices
   // the aggregate's read gate in — or an expression) needs it bound, exactly as
   // the workflow and aggregate routes bind it.
-  if (handlerNeedsCurrentUser(h, ctx)) {
-    out.push(
-      `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
-    );
-  }
+  if (handlerNeedsCurrentUser(h, ctx) && !principalAtDoor) out.push(CURRENT_USER_BIND);
   // Extern handler: no DSL body — no workflow statements, no wire projection.
   // The generated wrapper (`handlerHatch`: gates, unit of work, call, commit,
   // events) runs the scaffold-once user impl as `(request, ctx)`.  The impl owns
@@ -726,11 +789,7 @@ function emitRouteHandler(
         out.push(`    return httpCtx.body(null, ${success.status});`);
       }
     } else {
-      if (hatch.ctx.principal) {
-        out.push(
-          `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
-        );
-      }
+      if (hatch.ctx.principal && !principalAtDoor) out.push(CURRENT_USER_BIND);
       out.push(...wrapper);
     }
     out.push(`  },`);
@@ -808,15 +867,12 @@ function emitRouteHandler(
   // the rows it already changed.  The body renders into `out` at the plain
   // indent and is re-indented into the transaction callback below.
   const writeScope = writeScopeContext(h.statements, ctx);
+  const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
+  const scope = handlerScope(h, role);
   // A body that owes history rows (an audited write, a provenanced save) runs in
   // one transaction too, so the rows commit with the change.
   const inTx =
-    bodyIsolation(
-      handlerScope(
-        h,
-        (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
-      ),
-    ).holdsTransaction || handlerWritesHistory(h, ctx);
+    bodyIsolation(handlerScope(h, role)).holdsTransaction || handlerWritesHistory(h, ctx);
   const head = out;
   out = [];
   const [handle, dispatcher] = inTx ? ["tx", "__deferred"] : ["db", "events"];
@@ -852,7 +908,19 @@ function emitRouteHandler(
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const chunks = renderWorkflowStmtChunks(
     h.statements,
-    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined, writeScope)),
+    announcer.wrap(
+      answersReferencedDelete(
+        honoWorkflowStmtTarget(
+          ctx,
+          bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
+          paramExprs,
+          byIdLoadScope(scope.kind),
+          "this",
+          undefined,
+          writeScope,
+        ),
+      ),
+    ),
     "    ",
   );
   chunks.forEach((chunk, i) => {
@@ -923,11 +991,27 @@ function emitRouteHandler(
             : `${wireRespH(retMasked, retRepoVar!, projected)}`
         : `${retExpr} as ${scalar?.ts ?? "unknown"}`;
     if (!inTx) out.push(...dispatchEmits);
-    out.push(
-      success.body === "id-object"
-        ? `    return httpCtx.json({ id: ${retExpr} as string }, ${success.status});`
-        : `    return httpCtx.json(${payload}, ${success.status});`,
-    );
+    const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
+    if (cached && inlineCache && success.body !== "id-object") {
+      // The route runs the body itself: a hit answers before the load, a
+      // miss stores the answer the body built.
+      out.unshift(
+        ...renderCacheHit(cached.read, inlineCache, cachedResponseType, "    ", "httpCtx"),
+      );
+      const etag =
+        routeCc?.sendsETag && cc
+          ? `versionETag(${DOMAIN_NAMES.ts.binding(cc.loadedVar)}.${cc.versionField})`
+          : "null";
+      out.push(`    const __out = ${payload};`);
+      out.push(...renderCacheStore(cached.read, inlineCache, "__out", etag, "    ", "httpCtx"));
+      out.push(`    return httpCtx.json(__out, ${success.status});`);
+    } else {
+      out.push(
+        success.body === "id-object"
+          ? `    return httpCtx.json({ id: ${retExpr} as string }, ${success.status});`
+          : `    return httpCtx.json(${payload}, ${success.status});`,
+      );
+    }
   } else {
     if (!inTx) out.push(...dispatchEmits);
     out.push(`    return httpCtx.body(null, ${success.status});`);
@@ -957,8 +1041,24 @@ function emitRouteHandler(
     const ccArg = routeCc ? ", __cc" : "";
     const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${ccArg})`;
     if (hasReturn) {
+      const cachedId = cached ? cachedIdExpr(cached) : undefined;
+      if (cached && cachedId) {
+        head.push(...renderCacheHit(cached.read, cachedId, cachedResponseType, "    ", "httpCtx"));
+      }
       head.push(`    const __result = await ${call};`);
       if (routeCc?.sendsETag) head.push(`    httpCtx.header("etag", versionETag(__cc.version!));`);
+      if (cached && cachedId) {
+        head.push(
+          ...renderCacheStore(
+            cached.read,
+            cachedId,
+            "__result",
+            routeCc?.sendsETag ? "versionETag(__cc.version!)" : "null",
+            "    ",
+            "httpCtx",
+          ),
+        );
+      }
       head.push(
         success.body === "id-object"
           ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
@@ -1005,6 +1105,11 @@ function concurrencyLines(
 }
 
 const ENTRY_RESULT_TS = "{ type: string } & Record<string, unknown>";
+
+/** What a routed handler's body answers: a read or a write (`BodyEntry`). */
+function handlerEntry(h: Handler, ctx: EnrichedBoundedContextIR): BodyEntry {
+  return (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
+}
 
 function dispatchName(record: string): string {
   return `dispatch${record}`;
@@ -1123,11 +1228,25 @@ function entryHandlerBody(
     );
   }
   const readPortArgs = readPortResolver(ctx);
+  const scope = handlerScope(
+    h,
+    (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
+  );
   const historyScope = { handle: "tx", repoVarByAgg, usingMikro };
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const body = renderWorkflowStmtChunks(
     h.statements,
-    announcer.wrap(honoWorkflowStmtTarget(ctx, paramExprs, "this", undefined)),
+    announcer.wrap(
+      answersReferencedDelete(
+        honoWorkflowStmtTarget(
+          ctx,
+          bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
+          paramExprs,
+          byIdLoadScope(scope.kind),
+          "this",
+        ),
+      ),
+    ),
     "        ",
   ).flatMap((chunk, i) =>
     cc && i === cc.loadIndex
@@ -1235,6 +1354,8 @@ export function buildExplicitRoutesFile(
   /** The hosting deployable: the hand-written handler's plan reads it to
    *  decide whether the caller is on `ctx`. */
   hatchHost: HatchHost | undefined = undefined,
+  /** The system and deployable the routes are served on (the by-id cache). */
+  cacheHost: CacheHost | undefined = undefined,
 ): string | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
   const routeBlocks: string[][] = [];
@@ -1339,7 +1460,17 @@ export function buildExplicitRoutesFile(
       );
     }
     routeBlocks.push(
-      emitRouteHandler(api, r, h, ctx, usingMikro, dispatchBlocks, hatchHost, requestImports),
+      emitRouteHandler(
+        api,
+        r,
+        h,
+        ctx,
+        usingMikro,
+        dispatchBlocks,
+        hatchHost,
+        requestImports,
+        cacheHost,
+      ),
     );
   }
   if (routeBlocks.length === 0) return undefined;
@@ -1403,15 +1534,19 @@ export function buildExplicitRoutesFile(
   // The ladder every domain router shares (`error-ladder.ts`).  This file
   // serves routes of possibly several contexts, and every context carries the
   // same app-wide status fold, so the first is representative.  An unfilled
-  // extern handler stub throws `NotImplementedError`: the implementation is
-  // absent (501), not a server fault.
+  // extern handler stub, or an extern operation a handler calls, throws
+  // `NotImplementedError`: the implementation is absent (501), not a server
+  // fault.
+  const ladderAggregates = contexts.flatMap((c) => c.aggregates);
   body.push(
     ...errorLadderLines({
-      aggregates: contexts.flatMap((c) => c.aggregates),
+      aggregates: ladderAggregates,
       contexts,
-      externBody: contexts.some((c) =>
-        [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])].some((h) => h.extern),
+      externBody: raisesNotImplemented(
+        ladderAggregates,
+        contexts.flatMap((c) => [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])]),
       ),
+      referencedDelete: handlersDeleteRows(contexts),
     }),
   );
   body.push("");
@@ -1716,6 +1851,7 @@ function handlerBodyImports(
     "NotImplementedError",
     "ConcurrencyError",
     "SavePreconditionError",
+    "ReferencedInUseError",
   ].filter((name) => new RegExp(`\\b${name}\\b`).test(symbolStr));
   const out: BodyImports = {
     errors: [],

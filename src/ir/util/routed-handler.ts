@@ -25,8 +25,10 @@
 
 import { resolveErrorStatus } from "../../util/error-defaults.js";
 import { lowerFirst, snake } from "../../util/naming.js";
+import { routedGates } from "../plan/gate-ladder.js";
+import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
-import { resolveRoute } from "../plan/route-handler.js";
+import { resolveRoute, routeHandler } from "../plan/route-handler.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
   ApiIR,
@@ -38,11 +40,9 @@ import type {
   RouteIR,
   TypeIR,
 } from "../types/loom-ir.js";
-import { operationIsGuarded, workflowCanAnswerNotFound } from "../types/queries.js";
+import { workflowCanAnswerNotFound } from "../types/queries.js";
 import { deriveContextOperations, explicitRouteSlot, routeSlot } from "./api-surface.js";
-import { canonicalCreate, canonicalDestroy } from "./canonical-lifecycle.js";
 import { requestRecordFor } from "./handler-contracts.js";
-import { lifecycleGates } from "./op-gates.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
@@ -266,9 +266,6 @@ export function routeReadsBody(
 interface BodyAnswers {
   /** A must-exist read or a `notFound` statement raises the not-found rung. */
   readonly notFound: boolean;
-  /** A `requires` gate (the body's own, a called operation's, a lifecycle
-   *  action's) refuses with the forbidden rung. */
-  readonly forbidden: boolean;
   /** An operation with a `when` gate refuses in the wrong state. */
   readonly stateGate: boolean;
   /** A repository delete raises the referenced-in-use conflict. */
@@ -282,13 +279,11 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
   if (h.extern) {
     return {
       notFound: true,
-      forbidden: false,
       stateGate: false,
       referencedInUse: false,
       saveErrors: [],
     };
   }
-  let forbidden = false;
   let stateGate = false;
   let referencedInUse = false;
   const saveErrors: number[] = [];
@@ -303,28 +298,19 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
     // One independent test per producer: each visits every reachable statement
     // and reacts to the kinds it knows.
     walkWorkflowStmtsDeep(top, (st) => {
-      if (st.kind === "requires") forbidden = true;
       if (st.kind === "op-call") {
         const op = aggregate(st.aggName)?.operations.find((o) => o.name === st.op);
-        if (op && operationIsGuarded(op)) forbidden = true;
         if (op?.when) stateGate = true;
         guardedWrite(st.aggName, "update");
-      }
-      if (st.kind === "factory-let") {
-        const agg = aggregate(st.aggName);
-        const create = agg?.persistedAs === "eventLog" ? agg.creates?.[0] : canonicalCreate(agg);
-        if (lifecycleGates(create).length > 0) forbidden = true;
       }
       if (st.kind === "repo-delete") {
         referencedInUse = true;
         guardedWrite(st.aggName, "delete");
-        if (lifecycleGates(canonicalDestroy(aggregate(st.aggName))).length > 0) forbidden = true;
       }
     });
   }
   return {
     notFound: workflowCanAnswerNotFound({ statements: h.statements }, ctx),
-    forbidden,
     stateGate,
     referencedInUse,
     saveErrors,
@@ -339,10 +325,13 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *     parse run only then);
  *   - the context's not-found status (`httpStatus NotFound` resolved), where
  *     the body loads a row that may be absent;
- *   - 403 where a `requires` gate guards the body, a called operation or a
- *     lifecycle action;
- *   - 409 where the route reads `If-Match` (`routeConcurrency`), where an
- *     operation's `when` refuses, and where a delete meets a reference;
+ *   - 403 where the body refuses a caller (`routedGates`: its own
+ *     `requires`, its call-site gates, a query's by-id read deny);
+ *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
+ *     operation's `when` refuses;
+ *   - the context's `ReferencedInUse` status where the body reaches a delete
+ *     of a row another row can still name, itself or through a `send`
+ *     (`referenced-delete.ts`);
  *   - 422 where any request part is parsed — a typed path / query param, a
  *     body field, or a paged run's `page` / `pageSize` — since a value that
  *     fails its type answers the shared wire-validation 422, and for every
@@ -359,13 +348,17 @@ export function routedErrorStatuses(
   const validates = paged || slots.length > 0;
   const isQuery = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR);
   const answers = bodyAnswers(h, ctx);
+  const routed = routeHandler(route, ctx);
+  const gated = routed !== undefined && routedGates(routed, ctx).length > 0;
   const overrides = ctx.structuralErrorStatuses;
   const statuses = [
     ...(hasBody ? [wireStatus("malformed-body"), wireStatus("unsupported-media-type")] : []),
     ...(answers.notFound ? [wireStatus("not-found", overrides)] : []),
-    ...(answers.forbidden ? [wireStatus("forbidden", overrides)] : []),
+    ...(gated ? [wireStatus("forbidden", overrides)] : []),
     ...(answers.stateGate ? [wireStatus("state-gate", overrides)] : []),
-    ...(answers.referencedInUse ? [wireStatus("referenced-in-use", overrides)] : []),
+    ...(answers.referencedInUse || (!h.extern && bodyReachesDelete(h.statements, [ctx]))
+      ? [referencedDeleteAnswer(ctx).status]
+      : []),
     ...answers.saveErrors,
     ...(validates ? [wireStatus("field-invalid")] : []),
     ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),

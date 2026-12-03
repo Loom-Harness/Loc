@@ -34,28 +34,30 @@ function deployable(name: string): { $type: string } {
 
 describe("System builder — deployable bindings", () => {
   it("reads contexts / serves / targets / ui kind", () => {
-    expect(deployableContexts(deployable("catalogWeb"))).toEqual(["Products", "Customers"]);
-    expect(deployableServes(deployable("catalogWeb"))).toEqual(["CatalogApi", "CustomerMgmtApi"]);
+    expect(deployableContexts(deployable("api"))).toEqual(["Products", "Orders", "Customers"]);
+    expect(deployableServes(deployable("api"))).toEqual([
+      "CatalogApi",
+      "SalesApi",
+      "CustomerMgmtApi",
+    ]);
     expect(deployableTargets(deployable("webApp"))).toBe("api");
     expect(uiKind(deployable("webApp"))).toBe("compose"); // `ui: WebApp { … }` — advanced, hidden from the picker
-    expect(uiKind(deployable("catalogWeb"))).toBe("none");
+    expect(uiKind(deployable("api"))).toBe("none");
   });
 
   it("edits the context set", () => {
-    const out = setDeployableContexts(acme, "catalogWeb", ["Products", "Customers", "Orders"])!;
+    const out = setDeployableContexts(acme, "api", ["Products", "Customers", "Orders"])!;
     expect(out).toMatch(/contexts:\s*\[Products,\s*Customers,\s*Orders\]/);
-    expect(setDeployableContexts(acme, "catalogWeb", ["Products"])).toMatch(
-      /contexts:\s*\[Products\]/,
-    );
+    expect(setDeployableContexts(acme, "api", ["Products"])).toMatch(/contexts:\s*\[Products\]/);
   });
 
   it("edits serves and targets", () => {
-    expect(setDeployableServes(acme, "catalogWeb", ["CatalogApi"])).toMatch(/serves: CatalogApi\b/);
-    expect(setDeployableTargets(acme, "webApp", "catalogApi")).toMatch(/targets: catalogApi/);
+    expect(setDeployableServes(acme, "api", ["CatalogApi"])).toMatch(/serves: CatalogApi\b/);
+    expect(setDeployableTargets(acme, "webApp", "billingApi")).toMatch(/targets: billingApi/);
   });
 
   it("sets a sugar ui binding", () => {
-    expect(setDeployableUi(acme, "catalogWeb", "WebApp")).toMatch(/ui: WebApp\b/);
+    expect(setDeployableUi(acme, "api", "WebApp")).toMatch(/ui: WebApp\b/);
   });
 
   it("returns null for an unknown deployable", () => {

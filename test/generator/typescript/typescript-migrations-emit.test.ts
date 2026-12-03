@@ -4,10 +4,11 @@ import { emitTypescriptMigrations } from "../../../src/generator/typescript/emit
 import type { MigrationsIR, SchemaSnapshot } from "../../../src/ir/types/migrations-ir.js";
 
 // ---------------------------------------------------------------------------
-// TS/Hono migrations emitter — emits Drizzle-format `<tag>.sql` files
-// with `--> statement-breakpoint` separators + a `meta/_journal.json`
-// index that both `drizzle-kit migrate` and Drizzle's runtime migrator
-// (`drizzle-orm/.../migrator`) consume.
+// TS/Hono migrations emitter — emits Drizzle-format `<tag>.sql` files with
+// `--> statement-breakpoint` separators, one folder per migration chain with
+// its own `meta/_journal.json` (the format Drizzle's journal reader,
+// `drizzle-orm/migrator`, consumes), plus `chains.json` naming the folders in
+// apply order and each chain's ledger schema.
 // ---------------------------------------------------------------------------
 
 function snap(): SchemaSnapshot {
@@ -16,9 +17,10 @@ function snap(): SchemaSnapshot {
 
 function ir(
   steps: MigrationsIR["steps"],
-  opts: { version?: string; name?: string; module?: string } = {},
+  opts: { version?: string; name?: string; module?: string; chain?: MigrationsIR["chain"] } = {},
 ): MigrationsIR {
   return {
+    chain: opts.chain ?? "context",
     module: opts.module ?? "Sales",
     storageName: "",
     baseline: snap(),
@@ -57,10 +59,10 @@ describe("typescript migrations emitter", () => {
       ],
       out,
     );
-    // The tag is module-qualified ("sales") so a backend hosting several
-    // modules doesn't collide every module's "Initial" onto one file.
-    expect(out.has("db/migrations/20260101000000_sales_initial.sql")).toBe(true);
-    const sql = out.get("db/migrations/20260101000000_sales_initial.sql")!;
+    // The file sits in its chain's folder; the tag stays module-qualified
+    // ("sales"), naming the chain in the file itself.
+    expect(out.has("db/migrations/contexts/Sales/20260101000000_sales_initial.sql")).toBe(true);
+    const sql = out.get("db/migrations/contexts/Sales/20260101000000_sales_initial.sql")!;
     expect(sql).toMatch(/CREATE TABLE "orders" \(/);
     expect(sql).toMatch(/PRIMARY KEY \("id"\)/);
     // Drizzle splits on the sentinel — both statements need to be
@@ -69,7 +71,7 @@ describe("typescript migrations emitter", () => {
     expect(sql.indexOf("DROP TABLE")).toBeGreaterThan(sql.indexOf("--> statement-breakpoint"));
   });
 
-  it("emits a Drizzle-format meta/_journal.json listing every chain generation", () => {
+  it("emits a Drizzle-format meta/_journal.json per chain listing its generations", () => {
     const out = new Map<string, string>();
     emitTypescriptMigrations(
       [
@@ -78,8 +80,8 @@ describe("typescript migrations emitter", () => {
       ],
       out,
     );
-    expect(out.has("db/migrations/meta/_journal.json")).toBe(true);
-    const journal = JSON.parse(out.get("db/migrations/meta/_journal.json")!);
+    expect(out.has("db/migrations/contexts/Sales/meta/_journal.json")).toBe(true);
+    const journal = JSON.parse(out.get("db/migrations/contexts/Sales/meta/_journal.json")!);
     expect(journal).toMatchObject({
       version: "7",
       dialect: "postgresql",
@@ -100,11 +102,12 @@ describe("typescript migrations emitter", () => {
     expect(journal.entries[0].when).toBeLessThan(journal.entries[1].when);
   });
 
-  it("skips empty-step migrations entirely (no .sql, no journal — only the runner)", () => {
+  it("skips empty-step migrations entirely (no .sql, no journal — the runner and an empty manifest)", () => {
     const out = new Map<string, string>();
     emitTypescriptMigrations(
       [
         {
+          chain: "context",
           module: "Sales",
           storageName: "",
           baseline: snap(),
@@ -118,13 +121,47 @@ describe("typescript migrations emitter", () => {
     );
     // `index.ts` imports `./db/migrate` whenever the project migrates at boot,
     // and `npm run db:migrate` runs it through `db/migrate-cli.ts`.
-    expect([...out.keys()]).toEqual(["db/migrate.ts", "db/migrate-cli.ts"]);
+    expect([...out.keys()]).toEqual([
+      "db/migrate.ts",
+      "db/migrate-cli.ts",
+      "db/migrations/chains.json",
+    ]);
+    expect(JSON.parse(out.get("db/migrations/chains.json")!)).toEqual({ chains: [] });
   });
 
-  it("keeps two modules' generations distinct (module-qualified tags)", () => {
+  it("gives each chain its own folder, journal and ledger schema, the deployable chain first", () => {
     const out = new Map<string, string>();
-    // Two modules in one deployable, each with its own "Initial".  Qualifying
-    // the tag with the module keeps them distinct.
+    emitTypescriptMigrations(
+      [
+        ir([{ op: "dropTable", name: "a" }], { module: "Billing", version: "20260101000000" }),
+        ir([{ op: "dropTable", name: "b" }], {
+          chain: "deployable",
+          module: "api",
+          version: "20260102000000",
+        }),
+        ir([{ op: "dropTable", name: "c" }], { module: "Sales", version: "20260103000000" }),
+      ],
+      out,
+    );
+    expect(JSON.parse(out.get("db/migrations/chains.json")!)).toEqual({
+      chains: [
+        { folder: "deployables/api", schema: "public" },
+        { folder: "contexts/Billing", schema: "billing" },
+        { folder: "contexts/Sales", schema: "sales" },
+      ],
+    });
+    for (const folder of ["deployables/api", "contexts/Billing", "contexts/Sales"]) {
+      const journal = JSON.parse(out.get(`db/migrations/${folder}/meta/_journal.json`)!);
+      expect(journal.entries, folder).toHaveLength(1);
+    }
+    // The runner keeps one ledger per chain, in the chain's schema.
+    expect(out.get("db/migrate.ts")).toContain('"__drizzle_migrations"');
+    expect(out.get("db/migrate.ts")).toContain("readChains(config.migrationsFolder)");
+  });
+
+  it("keeps two chains' generations apart (a folder and a journal each)", () => {
+    const out = new Map<string, string>();
+    // Two contexts in one deployable, each with its own "Initial".
     emitTypescriptMigrations(
       [
         ir([{ op: "dropTable", name: "a" }], {
@@ -141,23 +178,23 @@ describe("typescript migrations emitter", () => {
       ],
       out,
     );
-    const journal = JSON.parse(out.get("db/migrations/meta/_journal.json")!);
-    expect(journal.entries.map((e: { version: string; tag: string }) => e.tag)).toEqual([
+    const tags = (folder: string): string[] =>
+      JSON.parse(out.get(`db/migrations/${folder}/meta/_journal.json`)!).entries.map(
+        (e: { tag: string }) => e.tag,
+      );
+    expect(tags("contexts/ModuleA")).toEqual([
       "20260101000000_module_a_initial",
-      "20260102000000_module_b_initial",
       "20260103000000_module_a_add_something",
     ]);
-    const whens = journal.entries.map((e: { when: number }) => e.when);
-    for (let i = 1; i < whens.length; i++) {
-      expect(whens[i]).toBeGreaterThan(whens[i - 1]);
-    }
+    expect(tags("contexts/ModuleB")).toEqual(["20260102000000_module_b_initial"]);
   });
 
   // -------------------------------------------------------------------------
   // The journal's ORDERING KEY.
   //
-  // Drizzle's runtime migrator is a WATERMARK: it applies a journal entry only
-  // when `lastApplied.created_at < entry.when`, strictly.  So the key must be
+  // The runner is a WATERMARK per chain: it applies an entry of a chain's
+  // journal only when the chain ledger's `lastApplied.created_at < entry.when`,
+  // strictly.  So within a chain the key must be
   //
   //   (1) strictly increasing down the journal;
   //   (2) unchanged for an entry already applied;
@@ -180,13 +217,14 @@ describe("typescript migrations emitter", () => {
       { module: "ModuleA", version: "20260103000000", name: "AddNotes" },
     ];
 
+    /** Module A's chain journal. */
     function journalFor(gens: Gen[]): { tag: string; when: number }[] {
       const out = new Map<string, string>();
       emitTypescriptMigrations(
         gens.map((g, i) => ir([{ op: "dropTable", name: `t${i}` }], g)),
         out,
       );
-      return JSON.parse(out.get("db/migrations/meta/_journal.json")!).entries;
+      return JSON.parse(out.get("db/migrations/contexts/ModuleA/meta/_journal.json")!).entries;
     }
 
     it("(1) is strictly increasing", () => {
@@ -199,9 +237,9 @@ describe("typescript migrations emitter", () => {
     it("(2) does not renumber an already-applied entry when a generation is recorded", () => {
       const before = new Map(journalFor(deployed).map((e) => [e.tag, e.when]));
       const after = new Map(journalFor(evolved).map((e) => [e.tag, e.when]));
-      for (const tag of ["20260101000000_module_a_initial", "20260102000000_module_b_initial"]) {
-        expect(after.get(tag)).toBe(before.get(tag));
-      }
+      expect(after.get("20260101000000_module_a_initial")).toBe(
+        before.get("20260101000000_module_a_initial"),
+      );
     });
 
     it("(3) gives a newly recorded generation a `when` above every already-applied entry", () => {
@@ -222,7 +260,7 @@ describe("typescript migrations emitter", () => {
       // longer lists).  The next generation's even slot still clears it.
       const base = Date.UTC(2026, 0, 1, 0, 0, 0);
       const deployedWhens = journalFor(deployed).map((e) => e.when);
-      expect(deployedWhens).toEqual([base + 2, base + 4]);
+      expect(deployedWhens).toEqual([base + 2]);
       const oddWatermark = Math.max(...deployedWhens) + 1;
       const inserted = journalFor(evolved).find(
         (e) => e.tag === "20260103000000_module_a_add_notes",

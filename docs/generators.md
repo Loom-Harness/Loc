@@ -40,8 +40,8 @@ swap the repository/schema layer; both match their default on aggregate shape;
 the placement and migration limits are listed in
 [`platforms.md`](platforms.md) → "Realization axes".
 Schema evolution differs between them. **Dapper** applies the same versioned
-`MigrationsIR` chain as EF Core: `Migrations/*.cs`, run at boot by
-`DbSchema.EnsureAsync` behind `public._migrations`, and maps the schema
+`MigrationsIR` chains as EF Core: `Migrations/<chain>/*.cs`, run at boot by
+`DbSchema.EnsureAsync`, each chain behind its own `"<schema>"._migrations`, and maps the schema
 as the chain creates it (a value object as its leaf columns, a value-object
 list as its child table), so it shares a database with any other backend. See
 [`migrations.md`](migrations.md) → "`persistence: dapper`". **MikroORM** applies
@@ -153,7 +153,7 @@ For a context with aggregates `Order` (containing parts) and `Product`:
 │   └── product.ts
 ├── db/
 │   ├── schema.ts                    # Drizzle pgTable / enum value tuples
-│   ├── migrations/                  # <version>_<name>.sql + meta/_journal.json (the rendered migration chain)
+│   ├── migrations/                  # chains.json + one folder per chain: <version>_<name>.sql + meta/_journal.json
 │   └── repositories/
 │       ├── order-repository.ts      # findById / getById / save / find* / all() / toWire
 │       └── product-repository.ts
@@ -488,8 +488,7 @@ twins: hono `emptyBodyAsEmptyObject`, python `JsonBodyMiddleware`, java
   document.
 - `app.MapGet("/health", ...)` + `UseCors() / UseSwagger() / MapControllers()`
 - the boot migration (`Database.Migrate()`, or `DbSchema.EnsureAsync` under
-  Dapper) on the database's migrator; a deployable whose storage's database
-  another deployable migrates runs none — see
+  Dapper) of the deployable's own database — see
   [`migrations.md`](migrations.md#databases-and-who-migrates-them)
 
 ---
@@ -765,7 +764,7 @@ nested VO fields.
 
 ### Design pack selection
 
-The file map above is for the default `design: "mantine"`.  Picking a
+The file map above is for `design: mantine`.  Picking a
 different pack swaps the rendered component library, the
 `package.json` dep set, and the theme bootstrapping — the rest of the
 project (routing, RQ hooks, page objects, smoke tests) is identical.
@@ -786,15 +785,15 @@ project (routing, RQ hooks, page objects, smoke tests) is identical.
 | `coreComponents` | `designs/coreComponents/` | v3 | HEEx core components (baseline) — Phoenix LiveView only | `coreComponents@v3` |
 | `daisyui` | `designs/daisyui/` | v1 | HEEx + daisyUI (Tailwind) — Phoenix LiveView only | `daisyui@v1` |
 
-Pack selection per ui framework when `design:` is omitted:
+`design:` is required on every deployable that renders a ui (`loom.design-required`); no pack is defaulted. The reference pack of each ui framework:
 
-| Framework | Default family |
+| Framework | Reference family |
 |---|---|
-| `react` (a `web` deployable or an SPA-embedding backend whose ui states no framework) | `mantine` |
+| `react` (a `web` deployable or an SPA-embedding backend) | `mantine` (`shadcn` is the reference design) |
 | `vue` | `vuetify` |
 | `svelte` | `shadcnSvelte` |
 | `angular` | `angularMaterial` (`primeng` and `spartanNg` also available) |
-| `elixir` (ui `framework: phoenixLiveView`) | `coreComponents` (default; `daisyui` also available) |
+| `elixir` (ui `framework: phoenixLiveView`) | `coreComponents` (`daisyui` also available) |
 | `node`, backend-only `dotnet` | none (no UI mount) |
 
 Picking a pack also locks in a **stack** (a coherent React + router +
@@ -927,7 +926,7 @@ Angular 22 SPA** per `web` deployable whose ui is Angular — `bootstrapApplicat
 the same `vite preview`-style way as the other SPAs in docker.  Pages flow
 through the **same shared markup walker** the React / Vue / Svelte generators use
 (`src/generator/_walker/walker-core.ts`) with `angularTarget` + the
-`angularMaterial` design pack by default (`primeng` and `spartanNg` are the other angular-format packs).  See [`docs/old/plans/angular-frontend-plan.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/angular-frontend-plan.md).
+`angularMaterial` design pack (`primeng` and `spartanNg` are the other angular-format packs).  See [`docs/old/plans/angular-frontend-plan.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/angular-frontend-plan.md).
 
 Angular renders **idiomatic Angular**, not a transliterated React app: standalone
 `@Component`s, signals/`computed` for view state, typed Reactive Forms, and —
@@ -1296,10 +1295,10 @@ Expression rendering is the `PY_TARGET` leaf table over the shared
 comprehension-shaped collection ops, `re.search` regex, snake_case
 member folding.
 
-Conformance: a `pythonApi` deployable ships in `examples/showcase.ddd`
-and the e2e OpenAPI cross-check compares it pairwise against Hono /
-.NET / Phoenix / Java (strict in `conformance-parity.yml`, which runs
-`test/e2e/e2e.test.ts`).
+Conformance: the e2e OpenAPI cross-check generates `examples/showcase.ddd`
+on python as on every other backend, boots each as its own stack, and
+compares the served documents pairwise (strict in `conformance-parity.yml`,
+which runs `test/e2e/e2e.test.ts`).
 
 Resource verb clients (`objectStore` → boto3, `queue` → aio-pika,
 `api` → httpx, `mailer` → aiosmtplib) are emitted under
@@ -1604,11 +1603,18 @@ Postgres-backed emitters lives in
 
 | Backend | Emits | Applied by |
 | --- | --- | --- |
-| Phoenix | `priv/repo/migrations/<ts>_<name>.exs` (Ecto DSL) | `mix ecto.migrate` at boot via the existing release config |
-| Hono | `db/migrations/<version>_<name>.sql` + `db/migrations/meta/_journal.json` | the generated `db/migrate.ts`: `await migrate(db, { migrationsFolder })` in `index.ts` reads the journal + .sql files and tracks state in `__drizzle_migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx db/migrate-cli.ts`, a pool from `DATABASE_URL`); `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
-| Java | `src/main/resources/db/migration/V<version>.<n>__<Module>_<Name>.sql` (Flyway) | Flyway at boot |
-| Python | `migrations/<version>_<module>_<name>.sql` | `run_migrations()` in the `app/main.py` lifespan |
-| .NET | `Migrations/<Version>_<Name>.cs` (`migrationBuilder.Sql(@"...")`) | `db.Database.Migrate()` in `Program.cs` after `builder.Build()`; no `ModelSnapshot` is emitted — Loom owns SQL generation, so `dotnet ef migrations add` is never run and the runtime migrator is happy without one |
+Each backend writes one folder per migration chain (`<chain>` =
+`contexts/<Context>` or `deployables/<deployable>`) and keeps one migration
+history per chain, in the chain's schema — see
+[`migrations.md`](migrations.md#where-output-lands-and-boot-time-application).
+
+| Backend | Emits | Applied by |
+| --- | --- | --- |
+| Phoenix | `priv/repo/migrations/<chain>/<ts>_<name>.exs` (Ecto DSL) | `<App>.Release.migrate()` at boot via the release config (and the `mix ecto.migrate` alias): `Ecto.Migrator.run` per chain with `prefix:` the chain's schema |
+| Hono | `db/migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `db/migrations/chains.json` | the generated `db/migrate.ts`: `await migrate(db, { migrationsFolder })` in `index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__drizzle_migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx db/migrate-cli.ts`, a pool from `DATABASE_URL`); `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
+| Java | `src/main/resources/db/migration/<chain>/V<version>__<Module>_<Name>.sql` (Flyway) | one Flyway run per chain at boot |
+| Python | `migrations/<chain>/<version>_<module>_<name>.sql`, and `migrations/chains.json` | `run_migrations()` in the `app/main.py` lifespan |
+| .NET | `Migrations/<chain>/<Version>_<Name>.cs` (`migrationBuilder.Sql(@"...")`) + the chain's migrations DbContext | `Database.Migrate()` on each chain's DbContext in `Program.cs` after `builder.Build()`; no `ModelSnapshot` is emitted — Loom owns SQL generation, so `dotnet ef migrations add` is never run and the runtime migrator is happy without one |
 
 Phoenix stays in Ecto DSL because its output is Elixir.  The node, .NET (EF
 and Dapper), Java, Python and Elixir migration emitters render their Postgres

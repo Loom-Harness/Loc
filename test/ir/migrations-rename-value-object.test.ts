@@ -5,6 +5,7 @@ import { pendingMigrations } from "../../src/system/index.js";
 import type { MigrationWarning } from "../../src/system/migrations-builder.js";
 import { generateEvolvedSystemFiles, recordChain } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Renaming a value-object-typed field.  The relational backends store the
@@ -25,7 +26,7 @@ const system = (field: string, deployable: string, migration = "") => `system S 
   api A from HR
   storage pg { type: postgres }
   resource st { for: People, kind: state, use: pg }
-  deployable d { platform: ${deployable}  contexts: [People]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: ${platformSource(deployable)}  contexts: [People]  dataSources: [st]  serves: A  port: 4000 }
 }
 ${migration}`;
 
@@ -39,7 +40,7 @@ async function deltaSteps(migration: string, deployable = "node"): Promise<Migra
     [system("home", deployable), system("residence", deployable, migration)],
     { allowDestructive: false },
   );
-  const entries = chain.entries.filter((e) => e.module === "HR");
+  const entries = chain.entries.filter((e) => e.module === "People");
   expect(entries.length).toBe(2);
   return entries[1]!.steps;
 }
@@ -77,7 +78,7 @@ describe("value-object field rename — Person.home -> residence", () => {
       "valueobject Address { road: string  city: string  zip: string? }",
     );
     const chain = await recordChain([system("home", "node"), grown], { allowDestructive: false });
-    const steps = chain.entries.filter((e) => e.module === "HR")[1]!.steps;
+    const steps = chain.entries.filter((e) => e.module === "People")[1]!.steps;
     expect(renames(steps)).toEqual([
       "persons.home_city->residence_city",
       "persons.home_road->residence_road",

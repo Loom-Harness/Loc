@@ -35,6 +35,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Two aggregates, one referencing the other, both with a canonical destroy —
  *  and NO `unique (...)` key anywhere.  That combination is what the java gate
@@ -60,7 +61,7 @@ system Refd {
   storage primary { type: postgres }
   resource refdState { for: C, kind: state, use: primary }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [C]
     dataSources: [refdState]
     serves: RefdApi

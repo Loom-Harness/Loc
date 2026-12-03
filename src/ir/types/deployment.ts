@@ -18,11 +18,10 @@ export interface SubdomainIR {
   /** The subdomain's owning deployable.  Populated by `enrichLoomModel` —
    *  the first backend deployable (in declaration order) that hosts any
    *  context from this subdomain and whose platform `needsDb`.  It runs the
-   *  subdomain's singleton duties (timers) and its `state` binding names the
-   *  storage the module's migrations are recorded against.  Undefined when no
-   *  deployable matches (frontend-only subdomains, etc.).  Which deployables
-   *  carry and apply the migrations is a property of the DATABASE, not of the
-   *  subdomain — see `src/ir/util/databases.ts`. */
+   *  subdomain's singleton duties (timers).  Undefined when no deployable
+   *  matches (frontend-only subdomains, etc.).  Which deployable carries and
+   *  applies a context's migrations is its host — see
+   *  `src/ir/plan/migration-chains.ts`. */
   migrationsOwner?: string;
 }
 

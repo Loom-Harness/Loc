@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { TOOLCHAIN_VERSION } from "../../src/util/toolchain-version.js";
 import { generateBackendProject } from "./support/backend-project.js";
 import { requireDocker } from "./support/docker-probe.js";
 import { driveHandlerRoutes, expectHandlerObservability } from "./support/handler-obs.js";
@@ -28,6 +29,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
 
 const ENABLED = process.env.LOOM_OBS_E2E === "1";
+
+/** The token the booted app's `/metrics` and `/openapi.json` answer to. */
+const SCRAPE_TOKEN = "obs-scrape-token";
+const SCRAPE_AUTH = { authorization: `Bearer ${SCRAPE_TOKEN}` };
 
 /** Pick a port the OS just confirmed is free.  Race-window remains
  *  (port could be claimed between our close and the server's listen)
@@ -125,6 +130,7 @@ describe.skipIf(!ENABLED)(
             ...process.env,
             DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${pg.port}/app`,
             PORT: String(port),
+            SCRAPE_TOKEN,
           },
           stdio: ["ignore", "pipe", "pipe"],
           detached: true,
@@ -153,7 +159,7 @@ describe.skipIf(!ENABLED)(
         const id = await driveHandlerRoutes(base);
         await new Promise<void>((resolve) => setTimeout(resolve, 200));
 
-        const metrics = await (await fetch(`${base}/metrics`)).text();
+        const metrics = await (await fetch(`${base}/metrics`, { headers: SCRAPE_AUTH })).text();
         expectHandlerObservability(parseLines(stdout), metrics, id);
       } finally {
         try {
@@ -218,6 +224,7 @@ describe.skipIf(!ENABLED)(
             ...process.env,
             DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${pgPort}/app`,
             PORT: String(port),
+            SCRAPE_TOKEN,
             LOG_LEVEL: "debug", // pull in the /health probe's debug line
           },
           stdio: ["ignore", "pipe", "pipe"],
@@ -250,11 +257,58 @@ describe.skipIf(!ENABLED)(
         const r = await fetch(`http://127.0.0.1:${port}/health`);
         expect(r.status).toBe(200);
 
+        // The operations surfaces answer only the scrape token: no token, or a
+        // wrong one, is a 401 with a Bearer challenge.
+        const wrongTokens: Record<string, string>[] = [
+          {},
+          { authorization: "Bearer not-the-token" },
+        ];
+        for (const route of ["/metrics", "/openapi.json", "/info"]) {
+          for (const headers of wrongTokens) {
+            const refused = await fetch(`http://127.0.0.1:${port}${route}`, { headers });
+            expect(refused.status, `${route} ${JSON.stringify(headers)}`).toBe(401);
+            expect(refused.headers.get("www-authenticate")).toMatch(/^Bearer /);
+          }
+        }
+        const spec = await fetch(`http://127.0.0.1:${port}/openapi.json`, { headers: SCRAPE_AUTH });
+        expect(spec.status).toBe(200);
+        // `/info` names what is running.  Run from source (no image), there is
+        // no build hash; the schema is the migration this boot applied, read
+        // back from the database's migration ledger (one chain: the
+        // deployable's).
+        const info = await fetch(`http://127.0.0.1:${port}/info`, { headers: SCRAPE_AUTH });
+        expect(info.status).toBe(200);
+        // Expected: each chain the manifest lists, at its journal's last entry
+        // (this boot applied every one).
+        const migrations = path.join(outDir, "db/migrations");
+        const manifest = JSON.parse(
+          fs.readFileSync(path.join(migrations, "chains.json"), "utf8"),
+        ) as { chains: Array<{ folder: string }> };
+        const expected = {
+          deployable: null as string | null,
+          contexts: {} as Record<string, string | null>,
+        };
+        for (const { folder } of manifest.chains) {
+          const journal = JSON.parse(
+            fs.readFileSync(path.join(migrations, folder, "meta/_journal.json"), "utf8"),
+          ) as { entries: Array<{ tag: string }> };
+          const tag = journal.entries.at(-1)?.tag ?? null;
+          const [kind, name] = folder.split("/");
+          if (kind === "contexts" && name) expected.contexts[name] = tag;
+          else expected.deployable = tag;
+        }
+        expect(Object.keys(expected.contexts).length).toBeGreaterThan(0);
+        expect(await info.json()).toEqual({
+          build: null,
+          schema: expected,
+          toolchain: TOOLCHAIN_VERSION,
+        });
+
         // Prometheus scrape (M-T7.1): /metrics exposes the default runtime
         // metrics + the HTTP counter/histogram recorded for the /health
         // request above, labelled by the matched route TEMPLATE (not the
         // raw path) so cardinality stays bounded.
-        const m = await fetch(`http://127.0.0.1:${port}/metrics`);
+        const m = await fetch(`http://127.0.0.1:${port}/metrics`, { headers: SCRAPE_AUTH });
         expect(m.status).toBe(200);
         expect(m.headers.get("content-type")).toMatch(/text\/plain/);
         const metricsBody = await m.text();

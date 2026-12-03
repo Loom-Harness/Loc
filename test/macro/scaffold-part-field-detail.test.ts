@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 type Spelling = "field" | "contains" | "none";
 
@@ -31,13 +32,13 @@ const API =
 const web = (framework: string): Target => ({
   name: framework,
   ui: `ui Web with scaffold(subdomains: [Sales]) { framework: ${framework} }`,
-  deployables: `${API}\n  deployable web { platform: web  targets: api  ui: Web  port: 3001 }`,
+  deployables: `${API}\n  deployable web { platform: web${designClauseFor(framework)}  targets: api  ui: Web  port: 3001 }`,
 });
 
 const own = (platform: string): Target => ({
   name: platform,
   ui: "ui Web with scaffold(subdomains: [Sales]) { }",
-  deployables: `${API}\n  deployable web { platform: ${platform}  targets: api  ui: Web  port: 3001 }`,
+  deployables: `${API}\n  deployable web { platform: ${platform}${designClauseFor(platform)}  targets: api  ui: Web  port: 3001 }`,
 });
 
 const TARGETS: Target[] = [
@@ -51,7 +52,7 @@ const TARGETS: Target[] = [
     name: "phoenixLiveView",
     ui: "ui Web with scaffold(subdomains: [Sales]) { api S: SalesApi }",
     deployables:
-      "deployable api { platform: elixir  contexts: [Sales]  dataSources: [st]  serves: SalesApi  ui: Web { S: api }  port: 3000 }",
+      "deployable api { platform: elixir design: coreComponents  contexts: [Sales]  dataSources: [st]  serves: SalesApi  ui: Web { S: api }  port: 3000 }",
   },
 ];
 

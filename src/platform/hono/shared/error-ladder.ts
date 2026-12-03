@@ -19,9 +19,16 @@ import { savePreconditionArmLines } from "../../../generator/typescript/save-pre
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
-import type { AggregateIR, BoundedContextIR } from "../../../ir/types/loom-ir.js";
+import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  CommandHandlerIR,
+  QueryHandlerIR,
+} from "../../../ir/types/loom-ir.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
+import { referencedDeleteArmLines } from "./referenced-delete.js";
 
 type StructuralStatuses = BoundedContextIR["structuralErrorStatuses"];
 
@@ -37,6 +44,24 @@ export interface ErrorLadderScope {
   readonly aggregate?: string;
   /** The router raises the not-implemented stub's 501 (an extern body). */
   readonly externBody: boolean;
+  /** The router serves a command handler that reaches a delete, so it
+   *  answers the still-referenced refusal (`ReferencedInUseError`). */
+  readonly referencedDelete?: boolean;
+}
+
+/** Whether a router whose routes reach these aggregates' operations and these
+ *  handlers can see `NotImplementedError`: an `extern` operation's or `extern`
+ *  handler's scaffold-once stub is the only thing that throws it.  A router's
+ *  reach is every operation of every aggregate it can load — an explicit
+ *  handler calls an operation as freely as a derived route does — so the
+ *  not-implemented answer is 501 at whichever door the call came through. */
+export function raisesNotImplemented(
+  aggregates: readonly AggregateIR[],
+  handlers: readonly (CommandHandlerIR | QueryHandlerIR)[] = [],
+): boolean {
+  return (
+    aggregates.some((a) => a.operations.some((o) => o.extern)) || handlers.some((h) => h.extern)
+  );
 }
 
 /** The ladder: `app.onError((err, c) => { … });`, indented two spaces. */
@@ -73,6 +98,8 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   if (hasUniqueKeys) statuses.add(uniquenessStatus);
   if (canConflict) statuses.add(concurrencyStatus);
   if (scope.externBody) statuses.add(notImplementedStatus);
+  const referenced = referencedDeleteAnswer({ structuralErrorStatuses: structuralMap });
+  if (scope.referencedDelete) statuses.add(referenced.status);
   const union = [...statuses].sort((a, b) => a - b).join(" | ");
   const pgCode = (code: string): string =>
     `err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(code)})`;
@@ -120,10 +147,14 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
     `      return problem(${notFoundStatus}, ${JSON.stringify(wireTitle("not-found", structuralMap))}, err.message, ${JSON.stringify(wireCode("not-found"))});`,
   );
   lines.push(`    }`);
+  // A handler's delete hit a row another row still names: the request door's
+  // still-referenced refusal, answered as the derived destroy route answers it.
+  if (scope.referencedDelete) lines.push(...referencedDeleteArmLines(referenced, named));
   // A foreign_key_violation reaching the shared handler is a DANGLING
   // reference: a well-formed id for a row that is not there, refused on
   // semantic grounds as the domain floor.  The still-referenced DELETE trips
-  // the same SQLSTATE but is answered locally on the destroy route.
+  // the same SQLSTATE but is answered at the delete itself: locally on the
+  // destroy route, as `ReferencedInUseError` in a handler.
   if (hasDangling) {
     lines.push(`    if (${pgCode(PG_FOREIGN_KEY_VIOLATION)}) {`);
     lines.push(

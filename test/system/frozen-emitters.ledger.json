@@ -1,1 +1,59 @@
-[]
+[
+  {
+    "kind": "byte-identical",
+    "why": "design: is required, so each generator reads the declared design through requireDesign instead of defaulting a pack; corpus output is byte-identical (1185 cells; 610 of 613 frontend cells, the other three differ only in contracts/messages.en.json)",
+    "reviewUntil": "2027-01-01",
+    "files": {
+      "src/generator/angular/from-contract.ts": "7d25d574187aef7f9adb8309302be7b78bd1d7c2dbee4bb99d727d537ab3c207",
+      "src/generator/feliz/from-contract.ts": "008a3cd7adb3c2be52e277e64abf04d94e35548f82b3844bd720de04272cefe5",
+      "src/generator/svelte/from-contract.ts": "925bbda71ab93e94b0af77eace77aa05ee70283f1802f1932c5f0a7285cd2fbf",
+      "src/generator/vue/from-contract.ts": "ff3c97faeb5aecfbb7e8993b473729e858975d5dfd7eed3e4781b3bd69bcaeed"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable — the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
+    "reviewUntil": "2027-01-01",
+    "files": {
+      "src/generator/elixir/index.ts": "72159fe5710e11f7d45ad864d5c716f642998d95abeb752a040134b00112077e",
+      "src/platform/java.ts": "999abb0f6fce9eb967e97c5a21e92f04ae97d382d45db82e96bba22ff9eb1afb"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "#5380 (declared freeze exception): per-chain migration history and audit/provenance in the context schema; proven by each backend's migration-evolution leg",
+    "reviewUntil": "2027-01-01",
+    "files": {
+      "src/generator/dotnet/emit/audit.ts": "eb71c9800544e68b1c2e0e09bcd89233a32e1fed40176b30804e99372659791f",
+      "src/generator/dotnet/emit/dapper-migrations.ts": "dd63c2c82910b91a0e8237a79d61e016246fa1d4daf5f12590bac5caf91ec2db",
+      "src/generator/dotnet/emit/program.ts": "2cded9d9b61b9b020a3157f73c004d5c646bca658fc1a3956c50e50477074801",
+      "src/generator/dotnet/emit/provenance.ts": "3cd32e8fb33a6aa076bb2fb75c75bc0287057292de0b593bbfe46c7194dba7c3",
+      "src/generator/elixir/migrations-emit.ts": "800fe84c93242da95a3d9ed66c63d1ceddce5a30916d1990ee65e8fb8fa64865",
+      "src/generator/elixir/shell/config.ts": "189c6b9c430bd8954f00918ea7fff966f9ac411a028bf3dde0b2c104f55d75fc",
+      "src/generator/elixir/vanilla/audit-emit.ts": "569b271c057514daaf3bcc17983b8f2eb245ba0fd73578e3bbd317703ed37f18",
+      "src/generator/elixir/vanilla/index.ts": "cd2b165d85ea5b3dc0abe9d0f413a73c06b9cd7b5d15bfdcf46fd2f26e82edb6",
+      "src/generator/elixir/vanilla/provenance-emit.ts": "df73bf2c552ae96afa43870b152bab13369cb3045d027883d17041836d98db8d",
+      "src/generator/elixir/vanilla/scheduler-emit.ts": "a1ab25b6c21119f6244e1d6560200fd5047cef50786d64a54a08edfd749fe241",
+      "src/generator/elixir/vanilla/shell-emit.ts": "ba86b327ad982a915a7cb02d60ec6bd8a751e430498cd0fbb1c183c8757ed368",
+      "src/generator/java/emit/audit.ts": "74d7201c6d7363de535ee3b3b909fe6a991cd0f9640b4662c5eb85a541afba00",
+      "src/generator/java/emit/migrations.ts": "4f2919521665e3a0f026acdb28f6e84148026873eff9a79d468e168a3d761919",
+      "src/generator/java/emit/observability.ts": "58781fdbf972766912d464710703e9bffcc9cf4410cd1a204f36644899d47c4e",
+      "src/generator/java/emit/provenance.ts": "6acd246515b460933c46b000216a1087c31df9c1b18e11d2f979fa99b8ec1acd",
+      "src/generator/java/index.ts": "5281ea471cb44f07853468cc70d6604c29fa99ea1a3bb8783c586fe45216d1e7",
+      "src/generator/python/emit/audit.ts": "7fdf69a945e2a76b87d54af18473fc3a20b835fbdeb3b1bd19aabafc9351b795",
+      "src/generator/python/emit/provenance.ts": "2ed3a0009885ed8e16f2077c29ea08ea4c52d31422dcddd96ec727ab3ecb4af6",
+      "src/generator/python/index.ts": "eb102e59d6e8805181a6c7120c591636ff0d4ffa5d103c8570e46b026d0f0015"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "#5380 per-chain migrations, completed on the frozen backends: the integration test migrates each chain's own DbContext (AppDbContext owns no migrations), and the python runner's chain manifest is typed for mypy --strict; proven by context-integration (dotnet) and the python build leg",
+    "reviewUntil": "2027-01-02",
+    "files": {
+      "src/generator/dotnet/emit/integration-tests.ts": "7ce5148380d7d528fde1f093f3f646025e0e76c8e278660dd7497536691aecfb",
+      "src/generator/dotnet/emit/migrations.ts": "67a6f00d29c97671f915479dc68552b17cb19a54ea78324dd623a1b419d1402b",
+      "src/generator/dotnet/index.ts": "2b7c48553ea935b81750ab4df7b0924bc32ba233a2af2f3617eb6c3fb0b09a6f",
+      "src/generator/python/emit/migrations.ts": "aefac9dbab738bb3c1b75158b09ebb65f4c575a1383c2770ccf79598bd560922"
+    }
+  }
+]

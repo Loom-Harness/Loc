@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
   system S {
@@ -28,7 +29,7 @@ const src = (platform: string) => `
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: ${platform}  contexts: [C]  dataSources: [cState] }
+    deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] }
   }
 `;
 

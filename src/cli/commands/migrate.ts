@@ -1,12 +1,15 @@
 import type { Command } from "commander";
 import {
+  chainDirOf,
+  dropForkTails,
   EMPTY_CHAIN,
-  entryFileName,
+  entryChainKey,
+  entryPath,
   kebabName,
   MIGRATIONS_DIR,
-  type MigrationChain,
   MigrationChainError,
   MigrationDriftError,
+  MigrationMoveCycleError,
   parseChain,
   parseForkedChain,
   utcVersionNow,
@@ -43,6 +46,7 @@ export function isMigrationRefusal(err: unknown): err is Error {
     err instanceof MigrationDestructiveError ||
     err instanceof MigrationBackfillDiscardedError ||
     err instanceof MigrationShapeChangeError ||
+    err instanceof MigrationMoveCycleError ||
     err instanceof MigrationSqlScopeError
   );
 }
@@ -60,7 +64,7 @@ async function migrationCommand(file: string, body: () => Promise<boolean>): Pro
   }
 }
 
-/** `ddd migrate add` — diff the model against the chain's head and append
+/** `ddd migrate add` — diff the model against each chain's head and append
  *  the result.  Returns false on any error (already printed). */
 async function runMigrateAdd(
   name: string,
@@ -90,7 +94,7 @@ async function runMigrateAdd(
 }
 
 /** `ddd migrate status` — what the chain records against what the model
- *  describes.  Fails only when `migrations/` cannot be read as one chain. */
+ *  describes.  Fails only when `migrations/` cannot be read as its chains. */
 async function runMigrateStatus(
   file: string,
   options: { json?: boolean; allWarnings?: boolean },
@@ -99,11 +103,15 @@ async function runMigrateStatus(
   if (!loom) return false;
   return migrationCommand(file, async () => {
     const files = readChainFiles(file);
-    const fork = files ? parseForkedChain(files) : null;
-    if (fork) {
-      const [a, b] = fork.tails;
+    const forked = files ? parseForkedChain(files) : null;
+    if (forked) {
+      const heads = forked.forks.map((f) =>
+        f.tails[0].length === 0
+          ? `${MIGRATIONS_DIR}/${entryPath(f.tails[1][0]!)} shares its version with another chain's entry`
+          : `${MIGRATIONS_DIR}/${chainDirOf(f)}/ has two heads: ${entryPath(f.tails[0].at(-1)!)} and ${entryPath(f.tails[1].at(-1)!)}`,
+      );
       throw new MigrationChainError(
-        `the chain has two heads: ${entryFileName(a.at(-1)!)} and ${entryFileName(b.at(-1)!)}. ` +
+        `${heads.join("; ")}. ` +
           "Run `ddd migrate rebase <file.ddd>` to record the later one again on top of the other.",
       );
     }
@@ -127,17 +135,18 @@ async function runMigrateStatus(
     }
     if (!files) {
       console.log(
-        `No ${MIGRATIONS_DIR}/ yet: \`generate\` derives each module's initial migration from the model. ` +
+        `No ${MIGRATIONS_DIR}/ yet: \`generate\` derives each chain's initial migration from the model. ` +
           `Run \`ddd migrate add initial ${file}\` to start recording.`,
       );
     } else {
       const head = chain.entries.at(-1);
       console.log(
         `${MIGRATIONS_DIR}/: ${chain.entries.length} recorded migration(s)` +
-          (head ? `, head ${head.version} (${head.module} ${head.name})` : ""),
+          (head ? `, newest ${head.version} (${head.chain} ${head.module} ${head.name})` : ""),
       );
     }
-    const width = Math.max(0, ...modules.map((m) => m.module.length));
+    const label = (m: { chain: string; module: string }) => `${m.chain} ${m.module}`;
+    const width = Math.max(0, ...modules.map((m) => label(m).length));
     for (const m of modules) {
       const state =
         m.unrecordedSteps === 0
@@ -145,7 +154,7 @@ async function runMigrateStatus(
             ? `up to date at ${m.head.version} ${m.head.name}`
             : "no tables"
           : `${m.unrecordedSteps} unrecorded step(s)${m.head ? "" : " (its Initial)"}${m.destructive ? ", destructive" : ""}`;
-      console.log(`  ${m.module.padEnd(width)}  ${state}`);
+      console.log(`  ${label(m).padEnd(width)}  ${state}`);
     }
     if (files && modules.some((m) => m.unrecordedSteps > 0)) {
       console.log(
@@ -159,8 +168,10 @@ async function runMigrateStatus(
   });
 }
 
-/** `ddd migrate remove` — delete the chain's head entry, so the module's
- *  previous entry is the baseline again. */
+/** `ddd migrate remove` — delete the newest entry of any chain (always the
+ *  head of its own chain), so that chain's previous entry is its baseline
+ *  again.  Newest overall rather than per chain: it is the one a mistaken
+ *  `migrate add` just wrote, and it takes no chain name to pick. */
 async function runMigrateRemove(file: string): Promise<boolean> {
   return migrationCommand(file, async () => {
     const chain = readMigrationChain(file);
@@ -172,11 +183,15 @@ async function runMigrateRemove(file: string): Promise<boolean> {
     for (const removed of deleteChainEntries(file, [head])) {
       console.log(`  removed   ${relPath(removed)}`);
     }
-    const now = chain.entries.at(-2);
+    const key = entryChainKey(head);
+    const now = chain.entries
+      .slice(0, -1)
+      .filter((e) => entryChainKey(e) === key)
+      .at(-1);
     console.log(
       now
-        ? `Head is now ${now.version} (${now.module} ${now.name}).`
-        : `${MIGRATIONS_DIR}/ is now empty.`,
+        ? `${MIGRATIONS_DIR}/${chainDirOf(head)}/ head is now ${now.version} ${now.name}.`
+        : `${MIGRATIONS_DIR}/${chainDirOf(head)}/ is now empty.`,
     );
     console.log(
       "Remove only a migration no database has applied; an applied one stays, and a fix is a new migration.",
@@ -195,20 +210,28 @@ async function runMigrateRebase(
   if (!loom) return false;
   return migrationCommand(file, async () => {
     const files = readChainFiles(file) ?? [];
-    const fork = parseForkedChain(files);
-    if (!fork) {
+    const forked = parseForkedChain(files);
+    if (!forked) {
       parseChain(files);
-      console.log("The chain has one head; there is nothing to rebase.");
+      console.log("Every chain has one head; there is nothing to rebase.");
       return true;
     }
-    const pick = options.move ? fork.tails.findIndex((t) => t[0]!.version === options.move) : 1;
-    if (pick < 0) {
-      throw new MigrationChainError(
-        `--move ${options.move} names no tail's first migration; the tails start at ${fork.tails[0][0]!.version} and ${fork.tails[1][0]!.version}.`,
-      );
+    // Every forked chain drops the tail on the same side: the later-recorded
+    // one by default, or the side of the tail `--move` names.
+    let pick: 0 | 1 = 1;
+    if (options.move) {
+      const side = forked.forks
+        .flatMap((f) => f.tails.map((t, i) => (t[0]?.version === options.move ? i : -1)))
+        .find((i) => i >= 0);
+      if (side === undefined) {
+        const starts = forked.forks.flatMap((f) => f.tails.flatMap((t) => t[0]?.version ?? []));
+        throw new MigrationChainError(
+          `--move ${options.move} names no tail's first migration; the tails start at ${starts.join(", ")}.`,
+        );
+      }
+      pick = side === 0 ? 0 : 1;
     }
-    const moved = fork.tails[pick]!;
-    const kept: MigrationChain = { entries: [...fork.base, ...fork.tails[1 - pick]!] };
+    const { kept, moved } = dropForkTails(forked, pick);
     const allowDestructive = moved.some((e) => e.allowDestructive);
     const name =
       options.name ?? kebabName(moved.find((e) => e.name !== "Initial")?.name ?? "Initial");
@@ -239,12 +262,14 @@ async function runMigrateRebase(
 export function registerMigrateCommand(program: Command): void {
   const migrate = program
     .command("migrate")
-    .description("Record schema changes in the migration chain (migrations/ beside the .ddd)");
+    .description(
+      "Record schema changes in the migration chains (migrations/ beside the .ddd: one chain per context, one per deployable)",
+    );
 
   migrate
     .command("add <name> <file>")
     .description(
-      "Record the model's schema changes since the chain's head as a new migration named <name> (kebab-case). See docs/migrations.md.",
+      "Record the model's schema changes since each chain's head as a new migration named <name> (kebab-case) in every chain that changed. See docs/migrations.md.",
     )
     .option(
       "--allow-destructive",
@@ -264,7 +289,7 @@ export function registerMigrateCommand(program: Command): void {
   migrate
     .command("status <file>")
     .description(
-      "Show what the migration chain records against what the model describes: each module's head and any unrecorded schema change. Fails only when migrations/ cannot be read as one chain.",
+      "Show what the migration chains record against what the model describes: each context's and each deployable's chain head and any unrecorded schema change. Fails only when migrations/ cannot be read as its chains.",
     )
     .option("--json", "print the status as JSON")
     .option(ALL_WARNINGS_FLAG, ALL_WARNINGS_HELP)
@@ -275,7 +300,7 @@ export function registerMigrateCommand(program: Command): void {
   migrate
     .command("remove <file>")
     .description(
-      "Delete the chain's newest migration, so the next `migrate add` diffs against the one before it. Only for a migration no database has applied.",
+      "Delete the newest migration of any chain, so the next `migrate add` diffs that chain against the one before it. Only for a migration no database has applied.",
     )
     .action(async (file: string) => {
       process.exit((await runMigrateRemove(file)) ? 0 : 1);
@@ -284,7 +309,7 @@ export function registerMigrateCommand(program: Command): void {
   migrate
     .command("rebase <file>")
     .description(
-      "After a merge leaves the chain with two heads, delete the later-recorded branch's migrations and record the model's changes again on top of the other's.",
+      "After a merge leaves a chain with two heads, delete the later-recorded branch's migrations in every forked chain and record the model's changes again on top of the other's.",
     )
     .option("--move <version>", "move the branch whose first migration has this version instead")
     .option(

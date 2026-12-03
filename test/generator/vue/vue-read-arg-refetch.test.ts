@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // Read-argument live-refetch — Vue.
@@ -33,7 +34,7 @@ const SRC = (framework: string, stateName = "wanted") => `
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000 }
-    deployable web { platform: web, targets: api, ui: WebApp { Sub: api }, port: 3001 }
+    deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp { Sub: api }, port: 3001 }
   }
 `;
 

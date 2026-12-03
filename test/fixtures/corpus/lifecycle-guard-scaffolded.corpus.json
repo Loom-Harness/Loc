@@ -1,0 +1,252 @@
+{
+  "title": "lifecycle authorization gate through scaffolded handlers — a `create` / `destroy` handler runs the canonical lifecycle action's `requires` as the derived route does, while a workflow's in-process create does not",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the twin of `lifecycle-guard` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; the frozen backends do not render a handler's lifecycle gates",
+  "authzLadder": {
+    "//": [
+      "The denial half of the fixture's `test e2e`: each guarded lifecycle action, reached through its scaffolded handler (`POST /shipments` runs `let o = Shipment.create(…)`, `DELETE /…/{id}` runs `Repo.remove(o)`).  Neither handler body carries a `requires` of its own, so a handler that owes no lifecycle gate answers 201/204 to the unauthorized caller.",
+      "`unauthorized` carries `permissions: [\"ops.none\"]`: a claim that is PRESENT and grants nothing, so the 403 comes from the predicate rather than from an absent claim.",
+      "The INVALID-body arm: the wire rung precedes the gate, so both principals answer 422.",
+      "The `gate order` arms: a handler refuses in the derived route's order — a principal-only gate before the load, a row-reading one right after it, both ahead of the `If-Match` check — so the unauthorized caller gets 403 where the authorized one gets the 404 / 409 the gate hides."
+    ],
+    "seed": {
+      "path": "/api/crates",
+      "body": {
+        "label": "authz ladder probe"
+      }
+    },
+    "gated": [
+      {
+        "label": "guarded create handler (principal-only, no row yet)",
+        "method": "POST",
+        "path": "/api/shipments",
+        "body": {
+          "reference": "authz ladder probe"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "guarded destroy handler (principal-only, audited row)",
+        "method": "DELETE",
+        "path": "/api/crates/{id}"
+      },
+      {
+        "label": "guarded create handler, INVALID body — the wire rung precedes the gate",
+        "method": "POST",
+        "path": "/api/shipments",
+        "body": {
+          "reference": "AB"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 422,
+          "authorized": 422
+        }
+      },
+      {
+        "label": "guarded destroy handler (principal AND row, its own seeded shipment)",
+        "seed": {
+          "path": "/api/shipments",
+          "body": {
+            "reference": "ladder destroy"
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/shipments/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "gate order — destroy handler on a missing id answers the caller's 403, not 404 (principal-only gate)",
+        "method": "DELETE",
+        "path": "/api/crates/00000000-0000-4000-8000-0000000000c1",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (principal-only gate)",
+        "seed": {
+          "path": "/api/crates",
+          "body": {
+            "label": "ladder stale"
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/crates/{id}",
+        "headers": {
+          "if-match": "\"999\""
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 409
+        }
+      },
+      {
+        "label": "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (row-reading gate)",
+        "seed": {
+          "path": "/api/shipments",
+          "body": {
+            "reference": "ladder stale"
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/shipments/{id}",
+        "headers": {
+          "if-match": "\"999\""
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 409
+        }
+      },
+      {
+        "label": "gate order — operation handler on a missing id answers the caller's 403, not 404",
+        "method": "POST",
+        "path": "/api/shipments/00000000-0000-4000-8000-0000000000c2/hold",
+        "body": {},
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "gate order — operation handler with a stale If-Match answers the caller's 403, not 409",
+        "seed": [
+          {
+            "path": "/api/shipments",
+            "body": {
+              "reference": "ladder hold"
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/api/shipments/{id}/restock",
+            "body": {
+              "by": 1
+            }
+          }
+        ],
+        "method": "POST",
+        "path": "/api/shipments/{id}/hold",
+        "body": {},
+        "headers": {
+          "if-match": "\"999\""
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 409
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 204
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend's scaffolded handlers render no lifecycle gate: the unauthorized caller's create answers 201 and its destroys 204, so the authorized destroy that follows finds the row gone (404); with no gate ahead of the load or the If-Match check, the gate-order arms answer the 404 / 409 the gate should hide.",
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "the manage permission opens the handler gates": "expected the call to reject, but it resolved",
+          "guarded create handler (principal-only, no row yet) — authenticated-but-unauthorized": "expected 403, got 201",
+          "guarded destroy handler (principal-only, audited row) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal-only, audited row) — authorized": "expected 204, got 404",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authorized": "expected 204, got 404",
+          "gate order — destroy handler on a missing id answers the caller's 403, not 404 (principal-only gate) — authenticated-but-unauthorized": "expected 403, got 404",
+          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (principal-only gate) — authenticated-but-unauthorized": "expected 403, got 409",
+          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (row-reading gate) — authenticated-but-unauthorized": "expected 403, got 409",
+          "gate order — operation handler on a missing id answers the caller's 403, not 404 — authenticated-but-unauthorized": "expected 403, got 404",
+          "gate order — operation handler with a stale If-Match answers the caller's 403, not 409 — authenticated-but-unauthorized": "expected 403, got 409"
+        },
+        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend's scaffolded handlers render no lifecycle gate: the unauthorized caller's create answers 201 and its destroys 204, so the authorized destroy that follows finds the row gone (404); with no gate ahead of the load or the If-Match check, the gate-order arms answer the 404 / 409 the gate should hide.",
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "the manage permission opens the handler gates": "expected the call to reject, but it resolved",
+          "guarded create handler (principal-only, no row yet) — authenticated-but-unauthorized": "expected 403, got 201",
+          "guarded destroy handler (principal-only, audited row) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal-only, audited row) — authorized": "expected 204, got 404",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authorized": "expected 204, got 404",
+          "gate order — destroy handler on a missing id answers the caller's 403, not 404 (principal-only gate) — authenticated-but-unauthorized": "expected 403, got 404",
+          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (principal-only gate) — authenticated-but-unauthorized": "expected 403, got 409",
+          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (row-reading gate) — authenticated-but-unauthorized": "expected 403, got 409",
+          "gate order — operation handler on a missing id answers the caller's 403, not 404 — authenticated-but-unauthorized": "expected 403, got 404",
+          "gate order — operation handler with a stale If-Match answers the caller's 403, not 409 — authenticated-but-unauthorized": "expected 403, got 409"
+        },
+        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+      },
+      "java": {
+        "//": "A frozen backend's scaffolded handlers render no lifecycle gate: the unauthorized caller's create answers 201 and its destroys 204, so the authorized destroy that follows finds the row gone (404); with no gate ahead of the load or the If-Match check, the gate-order arms answer the 404 / 409 the gate should hide.",
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "the manage permission opens the handler gates": "expected the call to reject, but it resolved",
+          "guarded create handler (principal-only, no row yet) — authenticated-but-unauthorized": "expected 403, got 201",
+          "guarded destroy handler (principal-only, audited row) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal-only, audited row) — authorized": "expected 204, got 404",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authorized": "expected 204, got 404",
+          "gate order — destroy handler on a missing id answers the caller's 403, not 404 (principal-only gate) — authenticated-but-unauthorized": "expected 403, got 404",
+          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (principal-only gate) — authenticated-but-unauthorized": "expected 403, got 409",
+          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (row-reading gate) — authenticated-but-unauthorized": "expected 403, got 409",
+          "gate order — operation handler on a missing id answers the caller's 403, not 404 — authenticated-but-unauthorized": "expected 403, got 404",
+          "gate order — operation handler with a stale If-Match answers the caller's 403, not 409 — authenticated-but-unauthorized": "expected 403, got 409"
+        },
+        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+      },
+      "python": {
+        "//": "A frozen backend's scaffolded handlers render no lifecycle gate: the unauthorized caller's create answers 201 and its destroys 204, so the authorized destroy that follows finds the row gone (404); with no gate ahead of the load or the If-Match check, the gate-order arms answer the 404 / 409 the gate should hide.",
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "the manage permission opens the handler gates": "expected the call to reject, but it resolved",
+          "guarded create handler (principal-only, no row yet) — authenticated-but-unauthorized": "expected 403, got 201",
+          "guarded destroy handler (principal-only, audited row) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal-only, audited row) — authorized": "expected 204, got 404",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authenticated-but-unauthorized": "expected 403, got 204",
+          "guarded destroy handler (principal AND row, its own seeded shipment) — authorized": "expected 204, got 404",
+          "gate order — destroy handler on a missing id answers the caller's 403, not 404 (principal-only gate) — authenticated-but-unauthorized": "expected 403, got 404",
+          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (principal-only gate) — authenticated-but-unauthorized": "expected 403, got 409",
+          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (row-reading gate) — authenticated-but-unauthorized": "expected 403, got 409",
+          "gate order — operation handler on a missing id answers the caller's 403, not 404 — authenticated-but-unauthorized": "expected 403, got 404",
+          "gate order — operation handler with a stale If-Match answers the caller's 403, not 409 — authenticated-but-unauthorized": "expected 403, got 409"
+        },
+        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+      },
+      "elixir": {
+        "//": "The frozen destroy handlers take the `current_user` their missing gate would read, so the generated project fails `mix compile --warnings-as-errors` on the unused variable.",
+        "issue": "#6925",
+        "expect": "error",
+        "match": "variable \"current_user\" is unused",
+        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+      }
+    }
+  }
+}

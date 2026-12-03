@@ -27,7 +27,7 @@ system S {
   api A from D
   storage pg { type: postgres }
   resource st { for: Pay, kind: state, use: pg }
-  deployable api { platform: elixir contexts: [Pay] dataSources: [st] serves: A port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [Pay] dataSources: [st] serves: A port: 4000 }
 }
 `;
 

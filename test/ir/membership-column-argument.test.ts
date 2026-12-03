@@ -34,6 +34,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseErrorsOf, parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `platform:` clauses spanning both node adapters plus the other four
  *  backends — the refusal is target-neutral, so the sweep has to say so. */
@@ -64,7 +65,7 @@ system Shop {
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Sales]
     dataSources: [st]
     serves: SalesApi

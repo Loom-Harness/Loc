@@ -23,7 +23,7 @@ import {
 } from "../util/api-base.js";
 import { emissionSink } from "../util/emission-sink.js";
 import { resourceEnvUrlVar } from "../util/resource-env.js";
-import { RUNTIME_ENV } from "../util/runtime-wire-names.js";
+import { DEV_SCRAPE_TOKEN, RUNTIME_ENV } from "../util/runtime-wire-names.js";
 import {
   buildGatewayRoutes,
   GATEWAY_IMAGE,
@@ -237,6 +237,13 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
       // `env:` overlay (`http://<collector>:4318`).
       configEnv.push({ name: OTEL_SERVICE_NAME_ENV, value: slug });
       configEnv.push({ name: OTEL_ENDPOINT_ENV, value: "" });
+      // A live backend answers `/metrics` and `/openapi.json` only with the
+      // scrape token, so the token is a Secret like the database password
+      // (the same development value compose sets; replace it on deploy).
+      if (!platform.facts.frozen) {
+        const k = RUNTIME_ENV.scrapeToken;
+        secretEnv.push({ name: k, secretKey: `${name}-${kName(k)}`, value: DEV_SCRAPE_TOKEN });
+      }
     }
     // The env contract's `boot` and `deploy` tiers, minus what the groups
     // above already wire (an env(…)-bound OIDC issuer is boot-tier and has no
@@ -437,7 +444,10 @@ function renderDeployment(sys: SystemIR, w: WorkloadModel): string {
   // Prometheus scrape discovery (M-T7.1): the standard prometheus.io pod
   // annotations a Prometheus (agent/Operator with the pod-annotation
   // relabel config) uses to find + scrape this backend's /metrics.  Only
-  // backends emit metrics; static frontends get none.
+  // backends emit metrics; static frontends get none.  An annotation cannot
+  // carry the scrape token a live backend asks for: the scrape job sends it
+  // (`authorization` from the workload's Secret, or a ServiceMonitor's
+  // `bearerTokenSecret`), docs/observability.md.
   if (w.emitsMetrics) {
     lines.push("      annotations:");
     lines.push('        prometheus.io/scrape: "true"');

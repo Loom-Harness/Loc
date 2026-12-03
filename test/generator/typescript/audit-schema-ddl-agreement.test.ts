@@ -54,7 +54,8 @@ system AuditAgreement {
 
 /** `"col" TYPE NULL|NOT NULL` rows of the audit_records CREATE TABLE. */
 function sqlNullability(sql: string): Map<string, boolean> {
-  const m = sql.match(/CREATE TABLE "audit_records" \(([^;]*?)\);/s);
+  // In context Ordering's schema: the audit table is the context's.
+  const m = sql.match(/CREATE TABLE "ordering"\."audit_records" \(([^;]*?)\);/s);
   expect(m, "migration SQL contains CREATE TABLE audit_records").toBeTruthy();
   const out = new Map<string, boolean>();
   for (const line of (m as RegExpMatchArray)[1].split("\n")) {
@@ -68,7 +69,7 @@ function sqlNullability(sql: string): Map<string, boolean> {
 function drizzleNullability(schemaTs: string): Map<string, boolean> {
   // Lazy up to the first line-leading `}` — `[^}]*` would stop at the inner
   // brace of `timestamp("at", { withTimezone: true })` and drop 5 columns.
-  const m = schemaTs.match(/pgTable\("audit_records", \{([\s\S]*?)\n\}/);
+  const m = schemaTs.match(/orderingSchema\.table\("audit_records", \{([\s\S]*?)\n\}/);
   expect(m, "db/schema.ts contains the auditRecords pgTable").toBeTruthy();
   const out = new Map<string, boolean>();
   for (const line of (m as RegExpMatchArray)[1].split("\n")) {
@@ -83,10 +84,14 @@ describe("audit_records — drizzle table ≡ migration DDL", () => {
   it("agrees on nullability for every column (both directions)", async () => {
     const files = await generateSystemFiles(SRC);
     const sqlPath = [...files.keys()].find(
-      (p) => p.includes("/migrations/") && files.get(p)?.includes('CREATE TABLE "audit_records"'),
+      (p) =>
+        p.includes("/migrations/") &&
+        files.get(p)?.includes('CREATE TABLE "ordering"."audit_records"'),
     );
     const schemaPath = [...files.keys()].find(
-      (p) => p.endsWith("db/schema.ts") && files.get(p)?.includes('pgTable("audit_records"'),
+      (p) =>
+        p.endsWith("db/schema.ts") &&
+        files.get(p)?.includes('orderingSchema.table("audit_records"'),
     );
     expect(sqlPath, "an emitted migration creates audit_records").toBeTruthy();
     expect(schemaPath, "db/schema.ts declares auditRecords").toBeTruthy();
@@ -110,7 +115,9 @@ describe("audit_records — drizzle table ≡ migration DDL", () => {
 
   it("the one-sided lifecycle columns are nullable on BOTH paths", async () => {
     const files = await generateSystemFiles(SRC);
-    const schemaTs = [...files.values()].find((c) => c.includes('pgTable("audit_records"'));
+    const schemaTs = [...files.values()].find((c) =>
+      c.includes('orderingSchema.table("audit_records"'),
+    );
     const drizzle = drizzleNullability(schemaTs as string);
     // create has no before; destroy has no after — a NOT NULL here rejects
     // the audit insert and rolls the aggregate save back with it.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // C8 — backends no longer emit a blanket wildcard CORS.  They read a
 // `CORS_ORIGIN` allowlist (the compose stack pins it to the frontend origins
@@ -22,7 +23,7 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Orders]
     dataSources: [ordersState]
     serves: OrdersApi
@@ -57,6 +58,7 @@ system Shop {
   }
   deployable web {
     platform: web
+    design: mantine
     targets: api
     ui: Web { Sales: api }
     port: 5173

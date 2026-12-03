@@ -30,6 +30,7 @@ import {
   LONG_SAFE_MIN,
 } from "../../src/util/numeric-range.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system IntAgg {
   subdomain Sales { context Orders {
@@ -51,7 +52,7 @@ const SYSTEM = (platform: string) => `system IntAgg {
   api SalesApi from Sales
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable api { platform: ${platform} contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
 }`;
 
 async function build(platform: string): Promise<Map<string, string>> {

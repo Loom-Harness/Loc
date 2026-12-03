@@ -5,13 +5,9 @@ import { emitJavaMigrations } from "../../src/generator/java/emit/migrations.js"
 import { emitPythonMigrations } from "../../src/generator/python/emit/migrations.js";
 import { emitTypescriptMigrations } from "../../src/generator/typescript/emit/migrations.js";
 import type { MigrationsIR, SchemaSnapshot } from "../../src/ir/types/migrations-ir.js";
-import {
-  buildMigrations,
-  type MigrationWarning,
-  schemaFromModule,
-} from "../../src/system/migrations-builder.js";
-import { memorySnapshotStore } from "../../src/system/snapshot.js";
+import { type MigrationWarning, schemaFromModule } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 
 // B-20 (banking eval): a raw `sql before "…"` step is emitted AHEAD of the
 // generation's structural DDL, so a dedupe can precede the `unique (…)` index
@@ -43,7 +39,7 @@ ${opts.migration ?? ""}
 
 async function v1Baseline(softDelete = false): Promise<SchemaSnapshot> {
   const loom = await buildLoomModel(src({ softDelete }));
-  const gen = buildMigrations(loom.systems[0]!, memorySnapshotStore({}), {})[0]!;
+  const gen = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!;
   return gen.next;
 }
 
@@ -54,9 +50,9 @@ async function evolve(
 ): Promise<{ mig: MigrationsIR; warnings: MigrationWarning[] }> {
   const loom = await buildLoomModel(v2);
   const warnings: MigrationWarning[] = [];
-  const mig = buildMigrations(
+  const mig = contextDeltas(
     loom.systems[0]!,
-    memorySnapshotStore(baseline ? { Banking: baseline } : {}),
+    chainStore(loom.systems[0]!, baseline ? { Banking: baseline } : {}),
     {
       sqlSteps: loom.sqlMigrationSteps,
       renameIntents: loom.renameIntents,
@@ -91,9 +87,13 @@ describe("`sql before` ordering (B-20)", () => {
         migration: `migration "v2" { sql before "${DEDUPE}"  sql "UPDATE banking.accounts SET holder = holder" }`,
       }),
     );
-    const gen3 = buildMigrations(loom.systems[0]!, memorySnapshotStore({ Banking: mig.next }), {
-      sqlSteps: loom.sqlMigrationSteps,
-    })[0]!;
+    const gen3 = contextDeltas(
+      loom.systems[0]!,
+      chainStore(loom.systems[0]!, { Banking: mig.next }),
+      {
+        sqlSteps: loom.sqlMigrationSteps,
+      },
+    )[0]!;
     expect(gen3.steps).toEqual([]);
   });
 
@@ -150,7 +150,8 @@ describe("`sql before` ordering (B-20)", () => {
     };
     for (const [backend, files] of Object.entries(outputs)) {
       const paths = [...files.keys()].filter(
-        (p) => !/db\/migrate(-cli)?\.ts$|\.json$|\.conf$/.test(p),
+        (p) =>
+          !/db\/migrate(-cli)?\.ts$|\.json$|\.conf$|(Context|Deployable)Migrations\.cs$/.test(p),
       );
       paths.sort(backend === "flyway" ? byFlyway : undefined);
       const applied = paths.map((p) => files.get(p)!).join("\n");
@@ -211,7 +212,7 @@ describe("loom.migration-unique-on-existing-table (B-20b)", () => {
 
   it("does not warn when a column rename only rebuilds an existing unique index", async () => {
     const loom1 = await buildLoomModel(src({ unique: "unique (number)" }));
-    const base = buildMigrations(loom1.systems[0]!, memorySnapshotStore({}), {})[0]!.next;
+    const base = contextDeltas(loom1.systems[0]!, chainStore(loom1.systems[0]!, {}), {})[0]!.next;
     const v2 = src({
       unique: "unique (iban)",
       migration: `migration "r" { Account.number -> iban }`,
@@ -226,7 +227,7 @@ describe("loom.migration-unique-on-existing-table (B-20b)", () => {
     // derived-name index as dropIndex + addIndex over the renamed column — the
     // exemption (same column set, mapped through the rename) keeps it quiet.
     const loom1 = await buildLoomModel(src({ unique: "unique (number)" }));
-    const base = buildMigrations(loom1.systems[0]!, memorySnapshotStore({}), {})[0]!.next;
+    const base = contextDeltas(loom1.systems[0]!, chainStore(loom1.systems[0]!, {}), {})[0]!.next;
     const v2 = src({ unique: "unique (iban)" }).replace("number: string", "iban: string");
     const { mig, warnings } = await evolve(v2, base);
     expect(mig.steps.map((s) => s.op)).toEqual(["dropIndex", "renameColumn", "addIndex"]);

@@ -241,37 +241,50 @@ describe("provenanced — TypeScript emission", () => {
     const schema = files.get("api/db/schema.ts")!;
     expect(schema).toContain(", jsonb }");
     expect(schema).toContain('total_provenance: jsonb("total_provenance").$type<');
-    expect(schema).toContain('export const provenanceRecords = pgTable("provenance_records"');
+    // In the context's schema, behind the per-aggregate lookup the writers use.
+    expect(schema).toContain(
+      'export const cProvenanceRecords = cSchema.table("provenance_records"',
+    );
+    expect(schema).toContain(
+      "export const provenanceRecordsOf = {\n  C: {\n    Cart: cProvenanceRecords,",
+    );
   });
 
   // `db/schema.ts` (Drizzle) declares the co-located `<field>_provenance`
-  // column and the `provenanceRecords` table above; both must also exist in
+  // column and the `cProvenanceRecords` table above; both must also exist in
   // the SQL the boot-time `migrate(...)` applies.  They are ordinary
   // MigrationsIR DDL, so they arrive in the chain's own generations — never in
   // a separate out-of-chain migration.
   describe("provenanced — TypeScript migration", () => {
-    it("creates the co-located column + the history table in the module's Initial", async () => {
+    it("creates the co-located column and the history table in the context's Initial", async () => {
       const files = await generateSystemFiles(SYSTEM(""));
-      const initial = [...files.entries()].find(([k]) =>
-        /db\/migrations\/\d+_.*_initial\.sql$/.test(k),
-      )?.[1];
+      const initial = (chain: string) =>
+        [...files.entries()].find(([k]) =>
+          new RegExp(`db/migrations/[^/]+/[^/]+/\\d+_${chain}_initial\\.sql$`).test(k),
+        )?.[1];
       // Schema-qualified: the deployable binds a `resource` for context C, so
       // its tables live in the `c` Postgres schema — the shape a real user gets.
-      expect(initial).toMatch(/CREATE TABLE "c"\."carts" \([^;]*"total_provenance" JSONB NULL/);
-      expect(initial).toContain('CREATE TABLE "provenance_records" (');
-      expect(initial).toContain('"snapshot_id" TEXT NOT NULL');
-      // No out-of-chain migration beside it.
-      const sqlFiles = [...files.keys()].filter(
-        (k) => k.startsWith("api/db/migrations/") && k.endsWith(".sql"),
+      expect(initial("c")).toMatch(
+        /CREATE TABLE "c"\."carts" \([^;]*"total_provenance" JSONB NULL/,
       );
+      // The history table is the context's, in its schema and its chain.
+      expect(initial("c")).toContain('CREATE TABLE "c"."provenance_records" (');
+      expect(initial("c")).toContain('"snapshot_id" TEXT NOT NULL');
+      // No out-of-chain migration beside it, and no deployable chain: the
+      // deployable has no runtime table.
+      const sqlFiles = [...files.keys()]
+        .filter((k) => k.startsWith("api/db/migrations/") && k.endsWith(".sql"))
+        .sort();
       expect(sqlFiles).toHaveLength(1);
-      const journal = JSON.parse(files.get("api/db/migrations/meta/_journal.json")!);
-      expect(journal.entries.map((e: { tag: string }) => e.tag)).toEqual([
-        sqlFiles[0]!
-          .split("/")
-          .pop()!
-          .replace(/\.sql$/, ""),
-      ]);
+      const journal = JSON.parse(files.get("api/db/migrations/contexts/C/meta/_journal.json")!);
+      expect(journal.entries.map((e: { tag: string }) => e.tag)).toEqual(
+        sqlFiles.map((f) =>
+          f
+            .split("/")
+            .pop()!
+            .replace(/\.sql$/, ""),
+        ),
+      );
     });
 
     it("marking an existing field `provenanced` adds its column in a NEW generation", async () => {
@@ -284,17 +297,19 @@ describe("provenanced — TypeScript emission", () => {
       const v1 = await generateEvolvedSystemFiles([before]);
       const v2 = await generateEvolvedSystemFiles([before, after]);
       const migs = (files: Map<string, string>) =>
-        [...files.keys()].filter((k) => /^api\/db\/migrations\/[^/]+\.sql$/.test(k)).sort();
-      const [initial] = migs(v1);
+        [...files.keys()]
+          .filter((k) => /^api\/db\/migrations\/contexts\/C\/[^/]+\.sql$/.test(k))
+          .sort();
+      expect(migs(v1)).toHaveLength(1);
       expect(migs(v2)).toHaveLength(2);
-      expect(v2.get(initial!)).toBe(v1.get(initial!));
+      for (const initial of migs(v1)) expect(v2.get(initial)).toBe(v1.get(initial));
       const added = v2.get(migs(v2)[1]!)!;
       // `IF NOT EXISTS`: a database deployed while these columns came from a
       // hand-emitted migration outside the chain may already hold one.
       expect(added).toBe(
         'ALTER TABLE "c"."carts" ADD COLUMN IF NOT EXISTS "discount_provenance" JSONB NULL;\n',
       );
-      const journal = JSON.parse(v2.get("api/db/migrations/meta/_journal.json")!);
+      const journal = JSON.parse(v2.get("api/db/migrations/contexts/C/meta/_journal.json")!);
       const whens = journal.entries.map((e: { when: number }) => e.when);
       expect(whens).toEqual([...whens].sort((a, b) => a - b));
       expect(new Set(whens).size).toBe(whens.length);
@@ -303,7 +318,9 @@ describe("provenanced — TypeScript emission", () => {
     it("emits no provenance migration when nothing is provenanced", async () => {
       const src = SYSTEM("").replace("total: int provenanced", "total: int");
       const files = await generateSystemFiles(src);
-      const sql = [...files.entries()].filter(([k]) => /^api\/db\/migrations\/[^/]+\.sql$/.test(k));
+      const sql = [...files.entries()].filter(([k]) =>
+        /^api\/db\/migrations\/[^/]+\/[^/]+\/[^/]+\.sql$/.test(k),
+      );
       expect(sql).toHaveLength(1);
       expect(sql[0]![1]).not.toContain("provenance");
     });
@@ -311,7 +328,8 @@ describe("provenanced — TypeScript emission", () => {
     it("records the lineage column in the chain, without its derivation stamp", async () => {
       const before = SYSTEM("");
       const after = before.replace("discount: int", "discount: int provenanced");
-      const chain = await recordChain([before, after]);
+      const all = await recordChain([before, after]);
+      const chain = { entries: all.entries.filter((e) => e.chain === "context") };
       expect(chain.entries.map((e) => e.name)).toEqual(["Initial", "Gen1"]);
       // The committed entry file carries the column as plain schema …
       const carts = (i: number) =>
@@ -343,7 +361,7 @@ describe("provenanced — TypeScript emission", () => {
         /total_provenance/,
       );
       const chain = await recordChain([before, after]);
-      expect(chain.entries[1]!.steps).toEqual([
+      expect(chain.entries.filter((e) => e.chain === "context")[1]!.steps).toEqual([
         expect.objectContaining({ op: "dropColumn", table: "carts", name: "total_provenance" }),
       ]);
     });
@@ -355,7 +373,7 @@ describe("provenanced — TypeScript emission", () => {
     expect(routes).toContain("await db.transaction(async (tx) => {");
     expect(routes).toContain("const __prov = aggregate.drainProv();");
     expect(routes).toContain("for (const t of __prov) {");
-    expect(routes).toContain("tx.insert(schema.provenanceRecords).values({");
+    expect(routes).toContain("tx.insert(schema.provenanceRecordsOf.C.Cart).values({");
     // The lineage rides INSIDE the provenanced field's own response key as the
     // `Provenanced<T>` carrier (M-T6.12) — no trailing `total_provenance`
     // sibling — over the shared nullable lineage schema.
@@ -481,7 +499,7 @@ describe("provenanced — workflow capture", () => {
     // The saved aggregate's accumulated lineage is drained + persisted —
     // previously these writes were lost (no flush in the workflow path).
     expect(wf).toContain("for (const t of cart.drainProv()) {");
-    expect(wf).toContain(".insert(schema.provenanceRecords).values({");
+    expect(wf).toContain(".insert(schema.provenanceRecordsOf.C.Cart).values({");
     expect(wf).toContain("parentId: reqCtx?.parentId ?? null,");
     expect(wf).toContain("actorId: reqCtx?.actorId ?? null,");
     // Imports threaded by the body scan.
@@ -549,7 +567,7 @@ describe("provenanced — reactor capture", () => {
     // dropped), in a child frame so the rows carry their call-structure scope.
     expect(wf).toContain("await runInChildContext(async () => {");
     expect(wf).toContain("for (const t of ship.drainProv()) {");
-    expect(wf).toContain(".insert(schema.provenanceRecords).values({");
+    expect(wf).toContain(".insert(schema.provenanceRecordsOf.C.Shipment).values({");
     expect(wf).toContain("parentId: reqCtx?.parentId ?? null,");
     // The route-to-existing drop+log guard stays at function level, before the
     // frame opens (the early return must not be swallowed by the wrapper).

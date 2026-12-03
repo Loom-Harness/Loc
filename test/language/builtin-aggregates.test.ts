@@ -11,6 +11,7 @@ import { DEAD_LETTER_AGGREGATE } from "../../src/util/builtin-aggregates.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, buildLoomModelUnchecked, enrichedContexts } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (
   opts: { platform?: string; durable?: boolean; ctx?: string; top?: string } = {},
@@ -29,7 +30,7 @@ system S {
   api A from M
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${opts.platform ?? "node"} contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: ${platformSource(opts.platform ?? "node")} contexts: [C] dataSources: [st] serves: A port: 4000 }
 }`;
 
 const codes = async (src: string): Promise<string[]> =>
@@ -85,19 +86,30 @@ describe("built-in aggregates", () => {
     ]);
   });
 
-  it("a frozen deployable sharing a context with node neither renders nor refuses it", async () => {
-    const src = system({ platform: "elixir" }).replace(
-      "  deployable d {",
-      "  deployable owner { platform: node contexts: [C] dataSources: [st] serves: A port: 4999 }\n  deployable d {",
-    );
+  it("a frozen deployable beside node's dead letters neither renders nor refuses its own", async () => {
+    // Node hosts `C`; a frozen elixir deployable hosts `E`, which has a durable
+    // channel of its own.  Only node's output names the built-in.
+    const src = system({
+      top: `subdomain N {
+    context E {
+      aggregate Ticket with crudish { n: string  operation open() { emit Opened { ticket: id } } }
+      repository Tickets for Ticket { }
+      event Opened { ticket: Ticket id }
+      channel K { carries: Opened  delivery: queue  retention: work }
+    }
+  }
+  api B from N
+  resource et { for: E, kind: state, use: pg }
+  deployable e { platform: elixir design: coreComponents contexts: [E] dataSources: [et] serves: B port: 4001 }`,
+    });
     const files = await generateSystemFiles(src);
     const elixir = [...files].filter(
-      ([p, text]) => p.startsWith("d/") && /DeadLetter|dead_letter/.test(text),
+      ([p, text]) => p.startsWith("e/") && /DeadLetter|dead_letter/.test(text),
     );
     expect(elixir.map(([p]) => p)).toEqual([]);
-    expect(files.get("contracts/d.openapi.json") ?? "").not.toMatch(/dead_letters/);
-    expect(files.get("contracts/owner.openapi.json") ?? "").toMatch(/dead_letters/);
-    expect(files.get("owner/db/schema.ts") ?? "").toMatch(/deadLetters = pgTable\("_outbox"/);
+    expect(files.get("contracts/e.openapi.json") ?? "").not.toMatch(/dead_letters/);
+    expect(files.get("contracts/d.openapi.json") ?? "").toMatch(/dead_letters/);
+    expect(files.get("d/db/schema.ts") ?? "").toMatch(/deadLetters = pgTable\("_outbox"/);
   });
 
   it("refuses a write from Loom code (loom.builtin-readonly)", async () => {

@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
 system Repro {
@@ -74,7 +75,7 @@ system Repro {
   api A from Sales
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: ${platform}  contexts: [Shop]  dataSources: [st]  serves: A  port: 8080 }
+  deployable api { platform: ${platformSource(platform)}  contexts: [Shop]  dataSources: [st]  serves: A  port: 8080 }
 }
 `;
 
@@ -107,7 +108,11 @@ describe.each(ADAPTERS)("%s: .NET residual /warnaserror failures", (adapter, pla
       expect(t).toContain("var itemRepo = new ItemRepository(db, events);");
     } else {
       expect(t).toContain("using Microsoft.EntityFrameworkCore;");
-      expect(t).toContain("await db.Database.MigrateAsync();");
+      // Each migration chain migrates through its own DbContext; AppDbContext owns none.
+      expect(t).toMatch(
+        /GetRequiredService<global::[\w.]+\.Migrations\.\w+Migrations>\(__sp\)\.Database\.MigrateAsync\(\);/,
+      );
+      expect(t).not.toContain("await db.Database.MigrateAsync();");
       expect(t).toContain(
         "var itemRepo = new ItemRepository(db, events, NullLogger<ItemRepository>.Instance);",
       );

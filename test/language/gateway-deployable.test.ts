@@ -11,8 +11,9 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Deployable, Model, System } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 
-/** A node backend `api`, a second backend `api2`, two React uis and a Flutter
- *  ui; `deployables` adds the frontends and gateways under test. */
+/** A node backend `api`, a second backend `api2` hosting its own context (a
+ *  context belongs to exactly one deployable), two React uis and a Flutter ui;
+ *  `deployables` adds the frontends and gateways under test. */
 const sys = (deployables: string): string => `
 system P {
   subdomain D {
@@ -21,20 +22,28 @@ system P {
       repository Orders for Order
     }
   }
+  subdomain E {
+    context Billing {
+      aggregate Invoice with crudish { code: string }
+      repository Invoices for Invoice
+    }
+  }
   api OrdersApi from D
+  api BillingApi from E
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
+  resource bt { for: Billing, kind: state, use: pg }
   ui Back { page Home { route: "/"  body: Stack { Text { "back" } } } }
   ui Ops { framework: vue  page Home { route: "/"  body: Stack { Text { "ops" } } } }
   ui Mob { framework: flutter  page Home { route: "/"  body: Stack { Text { "mob" } } } }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
-  deployable api2 { platform: python contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3009 }
+  deployable api2 { platform: python contexts: [Billing] dataSources: [bt] serves: BillingApi port: 3009 }
 ${deployables}
 }`;
 
 const PARTS = `
-  deployable backoffice { platform: web targets: api ui: Back port: 3001 }
-  deployable ops { platform: web targets: api ui: Ops port: 3002 }`;
+  deployable backoffice { platform: web design: mantine targets: api ui: Back port: 3001 }
+  deployable ops { platform: web design: vuetify targets: api ui: Ops port: 3002 }`;
 
 /** The owner-accepted surface: two web deployables behind one front door. */
 const WELL_FORMED = sys(`${PARTS}
@@ -223,7 +232,7 @@ describe("gateway — the gathered deployables (IR)", () => {
   it("a Feliz or Flutter part sits under a base path, or at the root", async () => {
     const src = sys(`${PARTS}
   ui Fz { framework: feliz  page Home { route: "/"  body: Stack { Text { "fz" } } } }
-  deployable fz { platform: feliz targets: api ui: Fz port: 3003 }
+  deployable fz { platform: feliz design: corporate targets: api ui: Fz port: 3003 }
   deployable mob { platform: flutter targets: api ui: Mob port: 3004 }
   deployable site { platform: gateway port: 8080 gathers: [ backoffice at "/", fz at "/fz", mob at "/m" ] }
   deployable site2 { platform: gateway port: 8081 gathers: [ ops at "/ops" ] }`);
@@ -232,15 +241,15 @@ describe("gateway — the gathered deployables (IR)", () => {
 
   it("loom.gateway-targets-mixed: parts that target different backends", async () => {
     const src = sys(`
-  deployable backoffice { platform: web targets: api ui: Back port: 3001 }
-  deployable ops { platform: web targets: api2 ui: Ops port: 3002 }
+  deployable backoffice { platform: web design: mantine targets: api ui: Back port: 3001 }
+  deployable ops { platform: web design: vuetify targets: api2 ui: Ops port: 3002 }
   deployable site { platform: gateway port: 8080 gathers: [ backoffice at "/", ops at "/ops" ] }`);
     expect(await codes(src)).toEqual(["loom.gateway-targets-mixed"]);
   });
 
   it("an untargeted part is the frontend's own `loom.frontend-targets-missing`", async () => {
     const src = sys(`
-  deployable backoffice { platform: web ui: Back port: 3001 }
+  deployable backoffice { platform: web design: mantine ui: Back port: 3001 }
   deployable site { platform: gateway port: 8080 gathers: [ backoffice at "/" ] }`);
     expect(await codes(src)).toEqual(["loom.frontend-targets-missing"]);
   });

@@ -55,7 +55,8 @@ describe("java provenance runtime", () => {
   it("emits the provenance_records JPA entity + Spring Data repository", async () => {
     const entity = await file("/infrastructure/persistence/ProvenanceRecord.java");
     expect(entity).toContain("@Entity");
-    expect(entity).toContain('@Table(name = "provenance_records")');
+    // In the schema of the context whose fields it records.
+    expect(entity).toContain('@Table(name = "provenance_records", schema = "ordering")');
     expect(entity).toContain('@Column(name = "trace_id")');
     expect(entity).toContain("@JdbcTypeCode(SqlTypes.JSON)");
     const repo = await file("/infrastructure/persistence/ProvenanceRecordRepository.java");
@@ -85,16 +86,16 @@ describe("java provenance runtime", () => {
 
   it("takes the co-located column and the history table from the MigrationsIR chain", async () => {
     const f = await files();
-    const migrations = [...f.keys()].filter((k) => /db\/migration\/V[^/]+\.sql$/.test(k));
-    // Only the chain's own generation — no far-future late migration for
-    // Flyway to find out of order.
-    expect(migrations).toEqual([expect.stringMatching(/__Core_Initial\.sql$/)]);
+    const migrations = [...f.keys()].filter((k) => /db\/migration\/.*\/V[^/]+\.sql$/.test(k));
+    // Only the context chain's own generation — no far-future late migration
+    // for Flyway to find out of order, and the history table is the context's.
+    expect(migrations.sort()).toEqual([expect.stringMatching(/__Ordering_Initial\.sql$/)]);
     const initial = f.get(migrations[0]!)!;
     // In the resolved dataSource schema (matching the JPA @Table).
     expect(initial).toMatch(
       /CREATE TABLE "ordering"\."orders" \([^;]*"total_provenance" JSONB NULL/,
     );
-    expect(initial).toContain('CREATE TABLE "provenance_records"');
+    expect(initial).toContain('CREATE TABLE "ordering"."provenance_records"');
     expect(initial).toContain('CREATE INDEX "provenance_records_correlation_idx"');
   });
 
@@ -103,15 +104,14 @@ describe("java provenance runtime", () => {
     const before = await generateEvolvedSystemFiles([SOURCE]);
     const after = await generateEvolvedSystemFiles([SOURCE, v2]);
     const migs = (m: Map<string, string>) =>
-      [...m.keys()].filter((k) => /db\/migration\/V[^/]+\.sql$/.test(k)).sort();
-    const [initial] = migs(before);
-    // The applied V-file is untouched (Flyway checksums it) …
-    expect(after.get(initial!)).toBe(before.get(initial!));
-    const added = migs(after).filter((k) => k !== initial);
+      [...m.keys()].filter((k) => /db\/migration\/.*\/V[^/]+\.sql$/.test(k)).sort();
+    // The applied V-files are untouched (Flyway checksums them) …
+    for (const initial of migs(before)) expect(after.get(initial)).toBe(before.get(initial));
+    const added = migs(after).filter((k) => !migs(before).includes(k));
     expect(added).toHaveLength(1);
-    // … and the new one sorts above it.
-    const version = (k: string) => BigInt(/\/V(\d+)\./.exec(k)![1]!);
-    expect(version(added[0]!) > version(initial!)).toBe(true);
+    // … and the new one sorts above them.
+    const version = (k: string) => BigInt(/\/V(\d+)__/.exec(k)![1]!);
+    for (const initial of migs(before)) expect(version(added[0]!) > version(initial)).toBe(true);
     expect(after.get(added[0]!)).toContain(
       'ALTER TABLE "ordering"."orders" ADD COLUMN IF NOT EXISTS "discount_provenance" JSONB NULL;',
     );
@@ -124,7 +124,7 @@ describe("java provenance — no-op without a provenanced field", () => {
   it("keeps the SDK + flush + migration absent", async () => {
     const f = await generateSystemFiles(PLAIN);
     expect([...f.keys()].some((k) => k.endsWith("/domain/common/ProvLineage.java"))).toBe(false);
-    const ddl = [...f.entries()].filter(([k]) => /db\/migration\/V[^/]+\.sql$/.test(k));
+    const ddl = [...f.entries()].filter(([k]) => /db\/migration\/.*\/V[^/]+\.sql$/.test(k));
     expect(ddl.length).toBeGreaterThan(0);
     expect(ddl.some(([, sql]) => sql.includes("provenance"))).toBe(false);
     const repo = f.get([...f.keys()].find((k) => k.endsWith("/OrderRepositoryImpl.java"))!)!;

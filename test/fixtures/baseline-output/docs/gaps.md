@@ -14,7 +14,6 @@ _none_
 
 - `Sales.Orders.placeOrder` (workflow)
 - `api` (deployable)
-- `catalogApi` (deployable)
 
 ## Test cases without an executable test
 

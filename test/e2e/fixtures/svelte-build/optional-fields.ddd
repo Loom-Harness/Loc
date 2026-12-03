@@ -96,6 +96,7 @@ system OptFields {
 
   deployable web {
     platform: web
+    design: shadcnSvelte
     targets: api
     ui: WebApp { Tracking: api }
     port: 3001

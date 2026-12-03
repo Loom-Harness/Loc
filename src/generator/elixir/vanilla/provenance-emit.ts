@@ -66,13 +66,16 @@ export function emitVanillaProvenance(
   appModule: string,
   contexts: BoundedContextIR[],
   out: Map<string, string>,
+  /** The schema of the context whose fields the table records
+   *  (`historySchemas`); a deployable writes one such table. */
+  schema?: string,
 ): void {
   if (!contextsHaveProvenanced(contexts)) return;
-  out.set(`lib/${appName}/provenance.ex`, renderProvenanceModule(appModule));
+  out.set(`lib/${appName}/provenance.ex`, renderProvenanceModule(appModule, schema));
 }
 
 /** `<App>.Provenance` + the nested `Json` type + `Record` schema. */
-function renderProvenanceModule(appModule: string): string {
+function renderProvenanceModule(appModule: string, schema: string | undefined): string {
   return `# Auto-generated.
 ${exProvWireModule(appModule)}
 defmodule ${appModule}.Provenance.Json do
@@ -101,7 +104,7 @@ defmodule ${appModule}.Provenance.Record do
   @moduledoc "Append-only history row — one per provenanced write."
   use Ecto.Schema
 
-  @primary_key {:trace_id, :string, autogenerate: false}
+${schema !== undefined ? `  @schema_prefix ${JSON.stringify(schema)}\n` : ""}  @primary_key {:trace_id, :string, autogenerate: false}
   schema "provenance_records" do
     field :snapshot_id, :string
     field :target_type, :string

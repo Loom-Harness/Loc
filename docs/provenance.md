@@ -172,9 +172,10 @@ emitter with every other step:
   deployed while these columns came from a hand-written per-backend migration
   already hold them. Dropping `provenanced` drops the column as a destructive
   step.
-- **The history table.** `provenance_records` is a shared companion table
-  (`provenanceTableShape`, alongside the outbox and `audit_records`), present
-  when any context declares a `provenanced` field.
+- **The history table.** `provenance_records` is a companion table
+  (`provenanceTableShape`, alongside `audit_records`), one per context that
+  declares a `provenanced` field, in that context's schema and migration
+  chain.
 
 `dotnet`'s `persistence: dapper` path applies the same chain through its own
 runner (`DbSchema.cs`).

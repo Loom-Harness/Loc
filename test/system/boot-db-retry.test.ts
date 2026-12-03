@@ -48,7 +48,7 @@ system Acme {
   deployable pySvc     { platform: python contexts: [B] dataSources: [bState] port: 3001 }
   deployable netSvc    { platform: dotnet contexts: [C] dataSources: [cState] port: 3002 }
   deployable javaSvc   { platform: java   contexts: [D] dataSources: [dState] port: 3003 }
-  deployable exSvc     { platform: elixir contexts: [E] dataSources: [eState] port: 3004 }
+  deployable exSvc     { platform: elixir design: coreComponents contexts: [E] dataSources: [eState] port: 3004 }
 }
 `;
 
@@ -157,9 +157,9 @@ describe("generated stack survives a late database (#24)", async () => {
     expect(migrate).toContain('"db_connect_retry"');
     const run = migrate.slice(migrate.indexOf("async def run_migrations"));
     expect(run.indexOf("await wait_for_db(target)")).toBeGreaterThan(-1);
-    expect(run.indexOf("await wait_for_db(target)")).toBeLessThan(
-      run.indexOf("async with target.begin()"),
-    );
+    // Before the first connection the run opens: reading each chain's ledger.
+    expect(run.indexOf("await _pending(")).toBeGreaterThan(-1);
+    expect(run.indexOf("await wait_for_db(target)")).toBeLessThan(run.indexOf("await _pending("));
   });
 
   it(".NET probes the connection with transient-only retry before EF Migrate", () => {
@@ -171,7 +171,7 @@ describe("generated stack survives a late database (#24)", async () => {
     expect(program).toContain('"db_connect_retry"');
     const wait = program.indexOf("await WaitForDatabaseAsync(");
     expect(wait).toBeGreaterThan(-1);
-    expect(wait).toBeLessThan(program.indexOf("db.Database.Migrate();"));
+    expect(wait).toBeLessThan(program.indexOf("chain.Database.Migrate();"));
   });
 
   it("java keeps Hikari retrying the first connection for the shared budget", () => {

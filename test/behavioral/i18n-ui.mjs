@@ -200,10 +200,14 @@ async function runFrontend(framework) {
   try {
     // The fixture's ui renders React; every other frontend names its framework
     // on the ui (the deployable stays `platform: web`).
+    // The deployable names that framework's pack (`design:` is required).
+    const design = { react: "mantine", vue: "vuetify", svelte: "shadcnSvelte", angular: "angularMaterial" }[framework];
     const src =
       framework === "react"
         ? readFileSync(FIXTURE, "utf8")
-        : readFileSync(FIXTURE, "utf8").replace("  ui WebApp {\n", `  ui WebApp {\n    framework: ${framework}\n`);
+        : readFileSync(FIXTURE, "utf8")
+            .replace("  ui WebApp {\n", `  ui WebApp {\n    framework: ${framework}\n`)
+            .replace("design: mantine", `design: ${design}`);
     if (framework !== "react" && !src.includes(`framework: ${framework}\n`)) {
       throw new Error("fixture: no `ui WebApp {` declaration to retarget");
     }

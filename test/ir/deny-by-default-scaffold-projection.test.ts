@@ -20,6 +20,7 @@ import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const POLICY = `policy { read Order requires currentUser.role == "clerk" }`;
 
@@ -44,7 +45,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: pg }
   auth { enforcement: ${opts.enforcement ?? "denyByDefault"} oidc { issuer: "https://issuer.example", clientId: "web" } }
   deployable d {
-    platform: ${opts.platform ?? "node"}
+    platform: ${platformSource(opts.platform ?? "node")}
     contexts: [Orders]
     dataSources: [ordersState]
     serves: SalesApi

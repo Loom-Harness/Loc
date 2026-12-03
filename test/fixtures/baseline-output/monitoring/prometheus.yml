@@ -1,12 +1,12 @@
 # Auto-generated.
 #
-# No credentials: `GET /metrics` is on every backend's auth-bypass list,
-# beside /health and /ready (finding F-022 — this config and that
-# middleware are emitted by the same tool from the same model, so they
-# must agree; a gated /metrics answered every scrape below with 401).
-# The endpoint is an operations surface, not an API one: do not publish
-# the backend port straight to the internet, or put an authenticating
-# proxy in front of it.
+# A job with `authorization` scrapes a backend whose `GET /metrics` answers
+# only the scrape token (SCRAPE_TOKEN, set on that service in
+# docker-compose.yml); this config and that service are emitted from the
+# same model, so they agree.  The token here is a development value, like
+# the stack's database password: a real deployment replaces it in both
+# places.  A job without one scrapes a backend that leaves /metrics open:
+# do not publish that port straight to the internet.
 global:
   scrape_interval: 15s
 
@@ -15,11 +15,3 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["api:8080"]
-  - job_name: catalog_web
-    metrics_path: /metrics
-    static_configs:
-      - targets: ["catalog_web:3000"]
-  - job_name: catalog_api
-    metrics_path: /metrics
-    static_configs:
-      - targets: ["catalog_api:8080"]

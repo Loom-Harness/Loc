@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, it } from "vitest";
+import { modelOnBackend } from "../_helpers/backend-variant.js";
 import { CORPUS_DEPLOYABLE, materializeCorpusFixture } from "../fixtures/corpus/harness.js";
 import { gradleCmd, stopGradleDaemon } from "./support/gradle.js";
 
@@ -29,7 +30,8 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 
 const ENABLED = process.env.LOOM_JAVA_BUILD === "1";
 
-/** fixture → the deployable folder (serviceSlug of the deployable name). */
+/** fixture → the deployable folder (serviceSlug of the deployable name).  A
+ *  `variant:` fixture declares one backend `api` and is generated on java. */
 const FIXTURES: Array<[string, string]> = [
   // Core domain shapes: enums, VOs (embedded records), events, containment
   // collections, derived sums over BigDecimal, declared finds → @Query JPQL,
@@ -38,14 +40,14 @@ const FIXTURES: Array<[string, string]> = [
   // Natural-key reads (D-REPO-KEY-LOOKUP): `getBy` / `findBy` over declared
   // `unique (…)` tuples → one @Query method per used tuple, `getBy` raising
   // AggregateNotFoundException on a miss.
-  ["test/e2e/fixtures/elixir-vanilla-build/key-lookup.ddd", "java_api"],
+  ["variant:test/e2e/fixtures/elixir-vanilla-build/key-lookup.ddd", "api"],
   // The full showcase surface on java, straight from the conformance
   // fixture (no fork — the showcase-java.ddd twin was retired once the
   // union-find variant-match rendered on the optional twin, #1631): auth
   // (user block + requires), extern operations, workflows incl.
   // variant-match, views, finds, value objects, money option/derived,
   // capability stamps, softDelete, seeding, event sourcing.
-  ["examples/showcase.ddd", "java_api"],
+  ["variant:examples/showcase.ddd", "api"],
   // Paged finds: Paged<T> envelope, Spring Data Pageable count derivation.
   ["test/e2e/fixtures/java-build/paged.ddd", "paged_api"],
   // Retrievals + reified criteria: Specification factories, the
@@ -216,7 +218,9 @@ describe.skipIf(!ENABLED)(
         try {
           const src = fixture.startsWith("corpus:")
             ? materializeCorpusFixture(fixture.slice("corpus:".length), "java", outDir)
-            : fixture;
+            : fixture.startsWith("variant:")
+              ? modelOnBackend(fixture.slice("variant:".length), "java")
+              : fixture;
           execSync(
             `node ${cli} scaffold ${src} -o ${outDir} && node ${cli} generate system ${src} -o ${outDir}`,
             {

@@ -67,7 +67,7 @@ system Shop {
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: vuetify targets: api ui: WebApp { Sales: api } port: 3000 }
 }
 `;
 
@@ -131,7 +131,7 @@ describe("vue projection client", () => {
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: vuetify targets: api ui: WebApp { Sales: api } port: 3000 }
 }`;
     expect((await files(plain)).has("src/api/projections.ts")).toBe(false);
   });
@@ -183,9 +183,9 @@ describe("the shared projections module across React and Vue", () => {
     // the signal to widen `options` (svelte) or fork (angular/feliz/flutter) —
     // see the decision comment at the head of the module.
     const vue = (await files()).get("src/api/projections.ts")!;
-    const react = (await files(SRC.replace("    framework: vue\n", "")))!.get(
-      "src/api/projections.ts",
-    )!;
+    const react = (await files(
+      SRC.replace("    framework: vue\n", "").replace("design: vuetify", "design: mantine"),
+    ))!.get("src/api/projections.ts")!;
     expect(vue.replace("@tanstack/vue-query", "@tanstack/react-query")).toBe(react);
   });
 });

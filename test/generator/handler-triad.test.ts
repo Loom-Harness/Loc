@@ -25,11 +25,12 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = fileURLToPath(new URL("../fixtures/corpus/handler-triad.ddd", import.meta.url));
 
 function source(platform: string): string {
-  return readFileSync(FIXTURE, "utf8").replace("__PLATFORM__", platform);
+  return readFileSync(FIXTURE, "utf8").replace("__PLATFORM__", platformSource(platform));
 }
 
 async function files(platform: string): Promise<Map<string, string>> {

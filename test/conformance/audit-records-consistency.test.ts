@@ -27,6 +27,7 @@ import {
 } from "../../src/util/audit-records-table.js";
 import { expectEmitted } from "../_helpers/emitted.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** An audited aggregate on one backend + persistence adapter. */
 const sys = (platform: string): string => `
@@ -46,7 +47,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: O, kind: state, use: pg }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [O]
     dataSources: [st]
     serves: A
@@ -63,7 +64,10 @@ describe("audit_records agrees with the shared descriptor", () => {
     const sql = [...files.entries()].find(([p]) => p.includes("migrations") && p.endsWith(".sql"));
     expect(sql, "no migration emitted").toBeDefined();
     const ddl = sql![1];
-    const table = ddl.slice(ddl.indexOf(`CREATE TABLE "${AUDIT_RECORDS_TABLE}"`));
+    // In its context's schema: `CREATE TABLE "<schema>"."audit_records"`.
+    const at = ddl.indexOf(`."${AUDIT_RECORDS_TABLE}" (`);
+    expect(at, "no audit_records CREATE TABLE in the migration").toBeGreaterThan(-1);
+    const table = ddl.slice(at);
     const body = table.slice(0, table.indexOf(");"));
 
     for (const c of AUDIT_RECORD_COLUMNS) {
@@ -83,7 +87,8 @@ describe("audit_records agrees with the shared descriptor", () => {
   it("the Hono Drizzle table matches — the copy that broke behavioral", async () => {
     const files = await generateSystemFiles(sys("node"));
     const schema = expectEmitted(files, "d/db/schema.ts");
-    const block = schema.slice(schema.indexOf("export const auditRecords"));
+    // One table per context schema (`<schema>AuditRecords`).
+    const block = schema.slice(schema.search(/export const \w+AuditRecords = /));
     const table = block.slice(0, block.indexOf("}, (t)"));
 
     for (const c of AUDIT_RECORD_COLUMNS) {
@@ -154,7 +159,7 @@ describe("audit_records agrees with the shared descriptor", () => {
       .filter(([p]) => p.startsWith("d/Migrations/"))
       .map(([, c]) => c.replace(/""/g, "").replace(/"/g, ""))
       .join("\n");
-    const start = migrations.indexOf(`CREATE TABLE ${AUDIT_RECORDS_TABLE} (`);
+    const start = migrations.search(new RegExp(`CREATE TABLE \\w+\\.${AUDIT_RECORDS_TABLE} \\(`));
     expect(start, "no audit_records CREATE TABLE in the Dapper migrations").toBeGreaterThan(-1);
     const table = migrations.slice(start);
     const body = table.slice(0, table.indexOf(");"));

@@ -37,7 +37,7 @@ import {
   generatedRoutes,
 } from "../_helpers/emitted-declarations.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { BACKENDS, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
+import { BACKENDS, PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
 
 interface Case {
   readonly label: string;
@@ -55,7 +55,7 @@ function cases(): Case[] {
     for (const b of BACKENDS)
       out.push({
         label: `${ddd} [${b}]`,
-        source: text.replaceAll("__PLATFORM__", PLATFORM_CLAUSE[b]),
+        source: text.replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[b])),
       });
   }
   return out;

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // The `onCreate` lifecycle stamps on the DOCUMENT write path — all backends.
@@ -30,7 +31,7 @@ const FIXTURE = resolve(import.meta.dirname, "..", "fixtures", "corpus", "policy
 
 /** The corpus fixture is a `__PLATFORM__`-tokenized TEMPLATE, not a source. */
 const sourceFor = (platform: string): string =>
-  readFileSync(FIXTURE, "utf8").replaceAll("__PLATFORM__", platform);
+  readFileSync(FIXTURE, "utf8").replaceAll("__PLATFORM__", platformSource(platform));
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
   const key = [...files.keys()].find((k) => k.endsWith(suffix));

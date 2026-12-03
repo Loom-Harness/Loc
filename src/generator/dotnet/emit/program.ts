@@ -41,6 +41,7 @@ import { csFixedDetail, csSentence } from "../wire-policy-cs.js";
 import { emitsBaseReader } from "./base-reader.js";
 import { cachedRepositoryTypes, renderCacheRepositoryRegistration } from "./by-id-cache.js";
 import { DAPPER_PROJECT_DEPS, renderDapperConnectionSetup } from "./dapper.js";
+import type { EfMigrationChain } from "./migrations.js";
 import { handlersUseUnitOfWork } from "./persistence-ports.js";
 
 // Program.cs is top-level statements, not a class — so the renderer's
@@ -199,11 +200,10 @@ export function renderProgram(
      *  `PendingModelChangesWarning` that fires because our
      *  ModelSnapshot stub is intentionally empty. */
     hasMigrations?: boolean;
-    /** False on a deployable that shares its storage's database with the
-     *  deployable that migrates it: the schema is the migrator's, so this one
-     *  applies no migrations at boot and never runs `EnsureCreated()` (either
-     *  would race the migrator's DDL).  Defaults to true. */
-    migratesAtBoot?: boolean;
+    /** The migration chains' DbContexts, in apply order (`emitDotnetMigrations`):
+     *  each is registered through its extension and migrated at boot, against
+     *  its own `__EFMigrationsHistory`. */
+    efMigrationChains?: readonly EfMigrationChain[];
     /** When true (a `seed` block is present), adds a `Seed.RunSeeds(...)`
      *  startup call after `Database.Migrate()` (database-seeding.md). */
     hasSeeds?: boolean;
@@ -353,7 +353,23 @@ ${schemaOverrides.map((o) => `        ["${o.clrFullName}"] = "${o.schemaId}",\n`
   const usesStamping = !!options?.usesStamping;
   const hasEmbeddedSpa = !!options?.hasEmbeddedSpa;
   const hasMigrations = !!options?.hasMigrations;
-  const migratesAtBoot = options?.migratesAtBoot !== false;
+  const efChains = options?.efMigrationChains ?? [];
+  // Each migration chain's DbContext, registered through its own extension.
+  const efChainRegistrations =
+    !options?.usingDapper && efChains.length > 0
+      ? `\n\n// The migration chains: each DbContext migrates one chain against its own\n// __EFMigrationsHistory (a context's in the context's schema).\n${efChains
+          .map(
+            (c) =>
+              `${ns}.Migrations.${c.contextClass}Registration.${c.register}(builder.Services, builder.Configuration.GetConnectionString("Default"));`,
+          )
+          .join("\n")}`
+      : "";
+  const efChainResolves = efChains
+    .map(
+      (c) =>
+        `        migrationScope.ServiceProvider.GetRequiredService<global::${ns}.Migrations.${c.contextClass}>(),`,
+    )
+    .join("\n");
   // In-process dispatch (channels.md): when the deployable has channel-routed
   // subscriptions, register the Mediator-notification dispatcher (Scoped — it
   // depends on the scoped IMediator) so emitted events reach their reactor /
@@ -1026,7 +1042,7 @@ builder.Services.AddDbContext<AppDbContext>((sp, opts) =>
 });`
       : `builder.Services.AddDbContext<AppDbContext>(opts =>
     opts${CS.EfCore}.UseNpgsql(builder.Configuration.GetConnectionString("Default")));`
-}
+}${efChainRegistrations}
 
 // Mediator (martinothamar/Mediator) — source-generated, free to use.
 builder.Services.AddMediator(opts => opts.ServiceLifetime = ServiceLifetime.Scoped);
@@ -1268,13 +1284,8 @@ ${ns}.Resources.ApiClients.CallerContext = app.Services.GetRequiredService<Micro
 `
     : ""
 }${hangfireRecurringBlock}${
-  !migratesAtBoot
+  usingDapper
     ? `
-// This database belongs to a storage another deployable migrates: the
-// schema is that deployable's, applied before this one starts.
-`
-    : usingDapper
-      ? `
 ${renderDotnetBootDbWait()}
 await ${DOTNET_RUNTIME.waitForDatabase}(
     async () =>
@@ -1284,18 +1295,18 @@ await ${DOTNET_RUNTIME.waitForDatabase}(
     app.Services.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>().CreateLogger("Migrations"));
 
 // Dapper persistence: apply the pending versioned migrations (Migrations/)
-// before serving traffic.  Idempotent — applied ids are recorded in
-// public.${RUNTIME_TABLES.migrations}; a database the pre-migration DbSchema bootstrap
-// provisioned is baselined on its first boot here (see DbSchema.cs).
+// before serving traffic, chain by chain.  Idempotent — applied ids are
+// recorded in each chain's "<schema>".${RUNTIME_TABLES.migrations} (see DbSchema.cs).
 await ${ns}.Infrastructure.Persistence.DbSchema.EnsureAsync(
     app.Services.GetRequiredService<${CS.NpgsqlDataSource}>(),
     app.Services.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>().CreateLogger("Migrations"));
 `
-      : hasMigrations
-        ? `
+    : hasMigrations
+      ? `
 ${renderDotnetBootDbWait()}
-// Apply pending EF Core migrations before serving traffic.  Idempotent —
-// EF tracks applied versions in the __EFMigrationsHistory table.  Runs
+// Apply pending EF Core migrations before serving traffic, chain by chain:
+// the deployable's own chain, then each context's.  Idempotent — EF tracks
+// each chain's applied versions in that chain's __EFMigrationsHistory.  Runs
 // synchronously at startup so the schema is current on first request.
 // Bracketed with the catalog migration-lifecycle events (observability.md)
 // — same event names + level Hono/Python emit.  EF exposes the pending
@@ -1315,7 +1326,11 @@ using (var migrationScope = app.Services.CreateScope())
             await probe.CloseAsync();
         },
         migrationLog);
-    var pendingMigrations = db.Database.GetPendingMigrations().ToList();
+    var migrationChains = new Microsoft.EntityFrameworkCore.DbContext[]
+    {
+${efChainResolves}
+    };
+    var pendingMigrations = migrationChains.SelectMany(chain => chain.Database.GetPendingMigrations()).ToList();
     ${asMigrationStmt(
       renderDotnetLogCall("migrationsStarting", [
         { name: "count", valueExpr: "pendingMigrations.Count" },
@@ -1323,7 +1338,10 @@ using (var migrationScope = app.Services.CreateScope())
     )}
     try
     {
-        db.Database.Migrate();
+        foreach (var chain in migrationChains)
+        {
+            chain.Database.Migrate();
+        }
         foreach (var migrationId in pendingMigrations)
         {
             ${asMigrationStmt(
@@ -1350,7 +1368,7 @@ using (var migrationScope = app.Services.CreateScope())
     }
 }
 `
-        : ""
+      : ""
 }${seedBlock}
 // Catalog server-lifecycle events.  Same event names + level Hono and
 // Phoenix emit so a cross-backend dashboard pivots on one identity.
@@ -1521,14 +1539,13 @@ app.MapFallbackToFile("index.html");
     : ""
 }
 ${
-  usingDapper || hasMigrations || !migratesAtBoot
+  usingDapper || hasMigrations
     ? // Dapper applied its migrations via DbSchema.EnsureAsync at startup; a
       // migrations-bearing deployable applied them via Database.Migrate().
       // Either way EnsureCreated must NOT also run: mixing it with
       // Migrate() is the classic EF trap — whichever runs first creates
       // *a* table, and the other then sees a non-empty database and
-      // no-ops, leaving the schema half-built with no error.  A deployable
-      // whose database another deployable migrates leaves the schema alone.
+      // no-ops, leaving the schema half-built with no error.
       ""
     : `// Dev-friendly schema bootstrap: create the schema from the model on
 // first boot.  No other deployable migrates this database, so

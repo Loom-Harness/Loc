@@ -35,6 +35,7 @@ system P {
   resource s { for: C, kind: state, use: primary, index: [Thing.owner] }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [C]
     dataSources: [s]
     serves: PApi

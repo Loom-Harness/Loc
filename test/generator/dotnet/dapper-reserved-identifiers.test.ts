@@ -109,7 +109,7 @@ describe("Dapper quotes reserved-word identifiers", () => {
     // `\"` spelling here would put a literal backslash into the SQL.
     const files = await generateSystemFiles(SOURCE("dapper"));
     const src = [...files.entries()]
-      .filter(([p]) => /\/Migrations\/\d+_.*_Initial\.cs$/.test(p))
+      .filter(([p]) => /\/Migrations\/(?:[^/]+\/)*\d+_[^/]*_Initial\.cs$/.test(p))
       .map(([, c]) => c)
       .join("\n");
     expect(src).toContain('""order"" INTEGER NOT NULL');

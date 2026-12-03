@@ -34,6 +34,36 @@ import { expectReach } from "../_helpers/census-reach.js";
 //                   `operationGates(…)` / `lifecycleGates(…)`, or on a local
 //                   bound to one in the same file.
 //                   → take the rung's gates from the ladder (`ladderGates`).
+//   call-gate       a body statement target — a file that renders the
+//                   `op-call` / `factory-let` / `repo-delete` leaves
+//                   (`opCall` / `factoryLet` / `repoDelete`) — that reads
+//                   `operationGates` / `lifecycleGates` itself.  Which gates a
+//                   call owes depends on its door: a handler is the request
+//                   door and owes a create's or destroy's lifecycle gates, a
+//                   workflow or reactor body does not.  A target that picks
+//                   the gate list itself decides the door again, and drops a
+//                   lifecycle gate a handler owes.
+//                   → take the call's gates from `callGates(stmt, ctx, door)`.
+//   call-hoist      a body statement target that reads `callGates` itself.  At
+//                   the request door a call's row-independent gates run before
+//                   the by-id load of its row and its row-reading gates right
+//                   after it, ahead of the `If-Match` check — the derived
+//                   route's ladder.  A target that renders `callGates` at the
+//                   call runs every gate after the load and the version check,
+//                   so a refused caller learns the row is missing or stale.
+//                   → render the body's call gates from `bodyGatePlan`
+//                     (`beforeLoad` / `afterLoad` / `atCall`).
+//   read-gate       a body statement target — a file that renders the by-id
+//                   read leaves (`repoLet` / `ifLet`) — that reads the deny
+//                   stance (`byIdRouteFind` / `readsDefaultDenied`) or
+//                   `byIdReadGates` itself.  Whether a by-id read refuses
+//                   depends on its body: a query handler's read is the
+//                   derived `GET /<aggs>/{id}` and fails closed under
+//                   `denyByDefault`, a command handler's load and a workflow's
+//                   read do not.  A target that decides it again drops the
+//                   deny or refuses a write route's load.
+//                   → render a by-id read's gates from `bodyGatePlan`
+//                     (`beforeRead`).
 //
 // SCOPE.  Every `.ts` under `src/` except the plan (`src/ir/plan/`), the
 // definition site (`src/ir/util/op-gates.ts`) and the permission-query
@@ -54,6 +84,24 @@ const CLASSIFIERS = new Set([
   "polymorphicReadGates",
 ]);
 const GATE_LISTS = new Set(["operationGates", "lifecycleGates"]);
+/** The call-gate decision taken around the body gate plan. */
+const CALL_GATE_DECISIONS = new Set(["callGates"]);
+/** The workflow statement-target leaves that render an aggregate-changing call. */
+const CALL_LEAVES = new Set(["opCall", "factoryLet", "repoDelete"]);
+/** The by-id read's deny stance, and the read-gate decision taken around the
+ *  body gate plan. */
+const READ_GATE_DECISIONS = new Set(["byIdRouteFind", "readsDefaultDenied", "byIdReadGates"]);
+/** The workflow statement-target leaves that render a by-id read. */
+const READ_LEAVES = new Set(["repoLet", "ifLet"]);
+
+/** The frozen statement targets that still read an operation's gates at a
+ *  call site: frozen targets take no new rendering, so each keeps rendering
+ *  an op-call's gates and leaves a handler's lifecycle gates unrendered until
+ *  it is unfrozen. */
+const FROZEN_CALL_GATE =
+  "frozen target: renders an op-call's `operationGates` at the call site; a handler's " +
+  "`create` / `destroy` lifecycle gates (`callGates` at the request door) are rendered on " +
+  "the reference pair only";
 
 /** Sites that are not a ladder decision, each with the reason it stays. */
 const WAIVERS: Readonly<Record<string, { standing: string }>> = {
@@ -63,9 +111,12 @@ const WAIVERS: Readonly<Record<string, { standing: string }>> = {
       "always-true `requires true`, which Elixir's compiler rejects as a dead branch, and keeps " +
       "the mask write gates); their order comes from `mergePatchUpdateLadder`",
   },
+  "src/generator/dotnet/workflow-emit.ts::call-gate": { standing: FROZEN_CALL_GATE },
+  "src/generator/java/emit/workflow.ts::call-gate": { standing: FROZEN_CALL_GATE },
+  "src/generator/python/workflows-builder.ts::call-gate": { standing: FROZEN_CALL_GATE },
 };
 /** The waiver count may only fall. */
-const WAIVER_CEILING = 1;
+const WAIVER_CEILING = 4;
 
 function tsFiles(dir: string): string[] {
   const out: string[] = [];
@@ -80,7 +131,7 @@ function tsFiles(dir: string): string[] {
 }
 
 interface Violation {
-  rule: "classifier" | "hand-partition";
+  rule: "classifier" | "hand-partition" | "call-gate" | "call-hoist" | "read-gate";
   file: string;
   where: string;
   text: string;
@@ -111,10 +162,33 @@ function scanSource(file: string, text: string): Violation[] {
     ts.forEachChild(n, collect);
   };
   collect(sf);
+  // A body statement target: it renders one of the call (or read) leaves.
+  let callTarget = false;
+  let readTarget = false;
+  const findLeaves = (n: ts.Node): void => {
+    if (
+      (ts.isPropertyAssignment(n) || ts.isMethodDeclaration(n) || ts.isPropertySignature(n)) &&
+      ts.isIdentifier(n.name)
+    ) {
+      if (CALL_LEAVES.has(n.name.text)) callTarget = true;
+      if (READ_LEAVES.has(n.name.text)) readTarget = true;
+    }
+    ts.forEachChild(n, findLeaves);
+  };
+  findLeaves(sf);
   const out: Violation[] = [];
   const visit = (n: ts.Node): void => {
     if (ts.isIdentifier(n) && CLASSIFIERS.has(n.text)) {
       out.push({ rule: "classifier", file: rel, where: at(n), text: n.text });
+    }
+    if (callTarget && ts.isIdentifier(n) && GATE_LISTS.has(n.text)) {
+      out.push({ rule: "call-gate", file: rel, where: at(n), text: n.text });
+    }
+    if (callTarget && ts.isIdentifier(n) && CALL_GATE_DECISIONS.has(n.text)) {
+      out.push({ rule: "call-hoist", file: rel, where: at(n), text: n.text });
+    }
+    if (readTarget && ts.isIdentifier(n) && READ_GATE_DECISIONS.has(n.text)) {
+      out.push({ rule: "read-gate", file: rel, where: at(n), text: n.text });
     }
     if (
       ts.isCallExpression(n) &&
@@ -173,6 +247,63 @@ describe("gate-ladder census: no backend decides a gate's rung itself", () => {
       "const gates = lifecycleGates(d);\nconst pre = gates.filter((g) => isPre(g));",
     );
     expect(viaLocal.map((h) => h.rule)).toEqual(["hand-partition"]);
+  });
+
+  it("the call-gate detector fires on a statement target that reads an operation's gates itself", () => {
+    const hits = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { opCall: (st) => operationGates(lookup(st)).map(render) };",
+    );
+    expect(hits.map((h) => h.rule)).toEqual(["call-gate"]);
+    const lifecycle = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { factoryLet: (st) => lifecycleGates(canonicalCreate(agg(st))).map(render) };",
+    );
+    expect(lifecycle.map((h) => h.rule)).toEqual(["call-gate"]);
+  });
+
+  it("the call-hoist detector fires on a statement target that renders callGates at the call", () => {
+    const hits = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { repoDelete: (st) => callGates(st, ctx, door).map(render) };",
+    );
+    expect(hits.map((h) => h.rule)).toEqual(["call-hoist"]);
+    const viaPlan = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { repoDelete: (st) => plan.atCall(st).map(render) };",
+    );
+    expect(viaPlan).toEqual([]);
+  });
+
+  it("the read-gate detector fires on a statement target that decides a by-id read's deny itself", () => {
+    const stance = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { repoLet: (st) => (byIdRouteFind(repo(st))?.defaultDenied ? deny : []) };",
+    );
+    expect(stance.map((h) => h.rule)).toEqual(["read-gate"]);
+    const flag = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { ifLet: (st) => (repo(st).readsDefaultDenied ? deny : []) };",
+    );
+    expect(flag.map((h) => h.rule)).toEqual(["read-gate"]);
+    const decision = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { repoLet: (st) => byIdReadGates(st, ctx, door, entry).map(render) };",
+    );
+    expect(decision.map((h) => h.rule)).toEqual(["read-gate"]);
+    const viaPlan = scanSource(
+      "src/generator/x/seeded.ts",
+      "const t = { repoLet: (st) => plan.beforeRead(st).map(render) };",
+    );
+    expect(viaPlan).toEqual([]);
+  });
+
+  it("the call-gate detector is silent on a file that renders no call leaf", () => {
+    const hits = scanSource(
+      "src/generator/x/seeded.ts",
+      "const lines = operationGates(op).map(render);",
+    );
+    expect(hits).toEqual([]);
   });
 
   it("no source outside src/ir/plan/ classifies or partitions a gate list (use the ladders + ladderGates)", () => {

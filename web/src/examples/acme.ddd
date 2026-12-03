@@ -113,26 +113,6 @@ system Acme {
         port: 8080
     }
 
-    // Lightweight read-API on Hono — same Catalog data, no Sales code.
-    deployable catalogWeb {
-        platform: node
-        contexts: [Products]
-        dataSources: [productsState]
-        port: 3000
-      serves: CatalogApi
-    }
-
-    // Same Catalog surface on .NET — exists so the OpenAPI cross-check
-    // can diff `catalogApi` (.NET) against `catalogWeb` (Hono) and
-    // surface any drift between the platforms' route emission.
-    deployable catalogApi {
-        platform: dotnet
-        contexts: [Products]
-        dataSources: [productsState]
-        port: 8081
-      serves: CatalogApi
-    }
-
     ui WebApp with scaffold(subdomains: [Catalog, Sales]) {
     }
 
@@ -141,6 +121,7 @@ system Acme {
     // Sales aggregates against the same wire shape.
     deployable webApp {
         platform: web
+        design: mantine
         targets: api
         ui: WebApp
         port: 3001

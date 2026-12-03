@@ -4,6 +4,7 @@ import { isTenantScopedStream } from "../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import { createInputFields } from "../../ir/enrich/wire-projection.js";
 import { type CachedByIdRead, cachePlanFor } from "../../ir/plan/cache.js";
+import { historySchemas } from "../../ir/plan/history-tables.js";
 import {
   channelPlan,
   deployableNeedsInbox,
@@ -682,7 +683,14 @@ function emitProjectFromContexts(
     place("ProvLineage.java", "domain-common", renderProvLineageRecord(basePkg));
     place("ProvWire.java", "domain-common", javaProvWireClass(basePkg));
     place("Provenanced.java", "domain-common", renderProvenancedCarrier(basePkg));
-    place("ProvenanceRecord.java", "infra-persistence", renderProvenanceRecordEntity(basePkg));
+    place(
+      "ProvenanceRecord.java",
+      "infra-persistence",
+      renderProvenanceRecordEntity(
+        basePkg,
+        system ? historySchemas(contexts, system.sys, "provenance")[0] : undefined,
+      ),
+    );
     place(
       "ProvenanceRecordRepository.java",
       "infra-persistence",
@@ -710,7 +718,15 @@ function emitProjectFromContexts(
   // drift from the aggregate's list read.
   const servesHistory = contextsServeHistory(contexts);
   if (hasAudit) {
-    place("AuditRecord.java", "infra-persistence", renderAuditRecordEntity(basePkg, servesHistory));
+    place(
+      "AuditRecord.java",
+      "infra-persistence",
+      renderAuditRecordEntity(
+        basePkg,
+        servesHistory,
+        system ? historySchemas(contexts, system.sys, "audit")[0] : undefined,
+      ),
+    );
     place(
       "AuditRecordRepository.java",
       "infra-persistence",
@@ -1576,7 +1592,7 @@ function emitProjectFromContexts(
   // an unchanged schema emits no new steps, but the already-emitted V*.sql
   // files still need Flyway to run them.
   const allMigrations = system?.migrations ?? [];
-  emitJavaMigrations(allMigrations, out);
+  const flywayChains = emitJavaMigrations(allMigrations, out, system?.sys);
   // The provenance and audit DDL (the `<field>_provenance` columns, the
   // `provenance_records` / `audit_records` tables) is ordinary MigrationsIR, so
   // it rides the chain's own generations; a provenance or audit runtime keeps
@@ -1593,7 +1609,11 @@ function emitProjectFromContexts(
   // (Flyway is wired) — otherwise the FlywayConfigurationCustomizer bean would
   // reference an auto-config type that isn't on the classpath.
   if (hasMigrations) {
-    place("MigrationCatalogConfig.java", "config", renderMigrationCatalogCallback(basePkg));
+    place(
+      "MigrationCatalogConfig.java",
+      "config",
+      renderMigrationCatalogCallback(basePkg, flywayChains),
+    );
   }
 
   // TimerSource scheduling (scheduling.md, M-T4.1).  A timer's emit owner is

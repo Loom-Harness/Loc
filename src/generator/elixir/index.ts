@@ -4,6 +4,7 @@ import type { MigrationsIR } from "../../ir/types/migrations-ir.js";
 import type { StyleAdapter } from "../_adapters/index.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
+import { requireDesign } from "../_packs/require-design.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { generateVanillaElixirProject } from "./vanilla/index.js";
 
@@ -37,8 +38,9 @@ export interface GenerateElixirArgs {
   sys: SystemIR;
   /** Forwarded to an embedded frontend bundle. */
   frontendContract?: FrontendContract;
-  /** The migrations this deployable carries — every module of its database
-   *  (`carriedModules`).  Empty or absent → the emitter is a no-op. */
+  /** The migrations this deployable carries — its own chains
+   *  (`src/ir/plan/migration-chains.ts`).  Empty or absent → the emitter is
+   *  a no-op. */
   migrations?: MigrationsIR[];
   /** Compile-time --trace switch.  When true, the controllers emit a
    *  `wire_in` Logger.debug line at each CRUD action entry so the parsed
@@ -76,10 +78,12 @@ export type GenerateVanillaElixirArgs = GenerateElixirArgs & { pack: LoadedPack 
 export function generateElixirProject(args: GenerateElixirArgs): Map<string, string> {
   // Resolve the deployable's `design:` to its HEEx pack — same two-line seam
   // as the JSX-family generators (react/index.ts etc.).  Lowering qualifies
-  // and defaults the field (`coreComponents@v3`); the fallback here only
-  // covers IR built directly in tests.
+  // the declared field (`coreComponents@v3`).
   const pack = loadPack(
-    resolvePackDir(args.deployable.design ?? "coreComponents@v3", args.deployable.designBaseDir),
+    resolvePackDir(
+      requireDesign({ deployable: args.deployable.name, design: args.deployable.design }),
+      args.deployable.designBaseDir,
+    ),
   );
   return generateVanillaElixirProject({ ...args, pack });
 }

@@ -43,6 +43,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const rowModalSystem = (framework: string): string => `
   system Boards {
@@ -86,7 +87,7 @@ const rowModalSystem = (framework: string): string => `
       platform: node, contexts: [Sales], dataSources: [salesState],
       serves: SalesApi, port: 4400
     }
-    deployable web { platform: web, targets: api, ui: Web { Sales: api } }
+    deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { Sales: api } }
   }
 `;
 
@@ -168,7 +169,7 @@ describe("the sibling shape that MUST keep working — a single-record data bind
         platform: node, contexts: [Sales], dataSources: [salesState],
         serves: SalesApi, port: 4401
       }
-      deployable web { platform: web, targets: api, ui: Web { Sales: api } }
+      deployable web { platform: web design: mantine, targets: api, ui: Web { Sales: api } }
     }
   `;
 

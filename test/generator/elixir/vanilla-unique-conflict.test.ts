@@ -32,6 +32,7 @@ system Acme {
   resource usersState { for: Users, kind: state, use: primary }
   deployable api {
     platform: elixir
+    design: coreComponents
     contexts: [Users]
     dataSources: [usersState]
     serves: UsersApi

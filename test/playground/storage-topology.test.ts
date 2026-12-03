@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { bootPlan, DEFAULT_STORAGE } from "../../web/src/build/boot-plan.js";
 import { migrationPlan, recordMigration } from "../../web/src/build/evolution.js";
@@ -13,16 +11,13 @@ import type { BundleOk } from "../../web/src/bundle/protocol.js";
 import type { VfsEntry } from "../../web/src/vfs/types.js";
 
 // ---------------------------------------------------------------------------
-// One playground database per `storage`, not per deployable: the Node
-// deployables bound to one storage share its database, which holds the union
-// of the modules they host.
+// One playground database per Node deployable, as the generated compose file
+// gives each backend: a `storage` names the server, so two deployables bound
+// to one storage still keep databases of their own, each holding only the
+// chains it hosts.
 // ---------------------------------------------------------------------------
 
 const ENTRY = "/workspace/main.ddd";
-const sharedStorage = readFileSync(
-  path.resolve(__dirname, "../../web/src/examples/shared-storage-system.ddd"),
-  "utf8",
-);
 
 function tree(source: string, chain: VfsEntry[] = []): EvolutionTree {
   return { entryPath: ENTRY, files: [{ kind: "file", path: ENTRY, content: source }, ...chain] };
@@ -47,6 +42,20 @@ async function storages(source: string): Promise<StoragePlan[]> {
 const ids = (s: StoragePlan): string[] =>
   s.plan.kind === "chain" ? s.plan.units.map((u) => u.id) : [];
 
+const ONE_STORAGE = `subdomain Sales {
+  context Sales { aggregate Customer with crudish { name: string } }
+}
+subdomain Billing {
+  context Billing { aggregate Invoice with crudish { total: int } }
+}
+system Shop {
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary }
+  deployable sales { platform: node contexts: [Sales] dataSources: [salesState] port: 3000 }
+  deployable billing { platform: node contexts: [Billing] dataSources: [billingState] port: 3001 }
+}`;
+
 const TWO_STORAGES = `subdomain Sales {
   context Sales { aggregate Customer with crudish { name: string } }
 }
@@ -63,19 +72,19 @@ system Shop {
 }`;
 
 describe("migrationPlan storages", () => {
-  it("the shared-storage example: two Node deployables, one database", async () => {
-    const out = await storages(sharedStorage);
-    expect(out.map((s) => ({ key: s.key, deployables: s.deployables }))).toEqual([
-      { key: "primary", deployables: ["admin", "storefront"] },
+  it("two Node deployables on one storage: two databases, each with only its chains", async () => {
+    const out = await storages(ONE_STORAGE);
+    expect(out.map((s) => [s.key, s.deployables, ids(s)])).toEqual([
+      ["sales", ["sales"], ["20261108120000_sales_initial"]],
+      ["billing", ["billing"], ["20261109120000_billing_initial"]],
     ]);
-    expect(ids(out[0]!)).toEqual(["20261108120000_catalog_initial"]);
   });
 
-  it("separate storages get separate databases, each with only its modules", async () => {
+  it("separate storages get separate databases, each with only its chains", async () => {
     const out = await storages(TWO_STORAGES);
     expect(out.map((s) => [s.key, s.deployables, ids(s)])).toEqual([
-      ["salesDb", ["sales"], ["20261108120000_sales_initial"]],
-      ["billingDb", ["billing"], ["20261109120000_billing_initial"]],
+      ["sales", ["sales"], ["20261108120000_sales_initial"]],
+      ["billing", ["billing"], ["20261109120000_billing_initial"]],
     ]);
   });
 });

@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // A `web` deployable renders the framework its ui names; feliz and flutter are
 // their own platforms.
@@ -44,7 +45,7 @@ system Library {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000 }
-  deployable web { platform: ${platformOf(target)}, targets: api, ui: WebApp, port: 3001${design ? `, design: ${design}` : ""} }
+  deployable web { platform: ${platformOf(target)}, targets: api, ui: WebApp, port: 3001${design ? `, design: ${design}` : designClauseFor(platformOf(target))} }
 }
 `;
 
@@ -172,7 +173,7 @@ system Library {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable api { platform: node, contexts: [Projects], dataSources: [appState], serves: CoreApi, port: 3000 }
-  deployable web { platform: ${platformOf(target)}, targets: api, ui: WebApp { Core: api }, port: 3001 }
+  deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp { Core: api }, port: 3001 }
 }
 `;
 

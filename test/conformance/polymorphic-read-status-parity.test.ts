@@ -18,10 +18,13 @@ import { contextOperations } from "../../src/ir/plan/index.js";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const corpus = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
 const source = (fixture: string, platform: string): string =>
-  fs.readFileSync(path.join(corpus, `${fixture}.ddd`), "utf8").replace("__PLATFORM__", platform);
+  fs
+    .readFileSync(path.join(corpus, `${fixture}.ddd`), "utf8")
+    .replace("__PLATFORM__", platformSource(platform));
 
 const PLATFORMS = ["node", "dotnet", "python", "elixir", "java"] as const;
 type Platform = (typeof PLATFORMS)[number];

@@ -13,6 +13,7 @@
 import { describe, expect, it } from "vitest";
 import { opDialogChrome } from "../../../src/generator/_walker/i18n-chrome.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // A `web` deployable renders the framework its ui names; every other target is
 // its own platform.
@@ -21,7 +22,9 @@ const WEB_FRAMEWORKS = new Set(["react", "vue", "svelte", "angular"]);
 const SYS = (target: string, design: string | undefined) => {
   const elixir = target === "elixir";
   const web = WEB_FRAMEWORKS.has(target);
-  const designClause = design ? ` design: ${design}` : "";
+  const designClause = design
+    ? ` design: ${design}`
+    : designClauseFor(elixir ? "phoenixLiveView" : target);
   return `
 system Shop {
   subdomain Sales {

@@ -63,11 +63,13 @@ export function readFixture(
     | "journal-order-evolved"
     | "unique-evo-base"
     | "move-base"
-    | "move-evolved",
+    | "move-evolved"
+    | "move-evolved-target-first",
 ): string {
   return fs.readFileSync(path.join(fixtureDir, `${name}.ddd`), "utf8");
 }
 
+import { platformSource } from "../../fixtures/corpus/backends.js";
 // Re-exported so the sibling suites importing it from this harness keep working.
 // See `docker-probe.ts` for why the old inline `docker info` probe reported a
 // busy daemon as a missing one.
@@ -213,12 +215,12 @@ export function connFor(s: PgServer, db: string): PgConn {
   return { host: s.host, port: s.port, user: s.user, password: s.password, db };
 }
 
-// Migration-runner bookkeeping tables/schemas each backend maintains — excluded
-// from the fingerprint so CHECK 1 compares only the DOMAIN schema.  node:
-// `drizzle.__drizzle_migrations`; python and .NET Dapper: `_migrations`;
-// .NET EF: `__EFMigrationsHistory`; java: `flyway_schema_history`;
-// elixir/Ecto: `schema_migrations`.
-const TRACKING_SCHEMAS = ["pg_catalog", "information_schema", "drizzle"];
+// Migration-runner bookkeeping tables each backend maintains, one per chain in
+// the chain's schema — excluded from the fingerprint so CHECK 1 compares only
+// the DOMAIN schema.  node: `__drizzle_migrations`; python and .NET Dapper:
+// `_migrations`; .NET EF: `__EFMigrationsHistory`; java:
+// `flyway_schema_history`; elixir/Ecto: `schema_migrations`.
+const TRACKING_SCHEMAS = ["pg_catalog", "information_schema"];
 const TRACKING_TABLES = [
   "__drizzle_migrations",
   "_migrations",
@@ -226,6 +228,17 @@ const TRACKING_TABLES = [
   "flyway_schema_history",
   "schema_migrations",
 ];
+
+/** The schemas that hold a migration-runner history table, sorted. */
+export function historySchemas(s: PgServer, db: string): string[] {
+  const names = TRACKING_TABLES.map((t) => `'${t}'`).join(", ");
+  const out = psql(
+    s,
+    db,
+    `SELECT string_agg(DISTINCT table_schema, ',' ORDER BY table_schema) FROM information_schema.tables WHERE lower(table_name) IN (${names})`,
+  );
+  return out === "" ? [] : out.split(",");
+}
 
 /**
  * A normalized, ORDER-INDEPENDENT fingerprint of a database's domain schema:
@@ -312,7 +325,7 @@ const PLATFORM_CLAUSES: Readonly<Record<string, string>> = {
 };
 
 export function platformClause(platform: string): string {
-  return PLATFORM_CLAUSES[platform] ?? platform;
+  return PLATFORM_CLAUSES[platform] ?? platformSource(platform);
 }
 
 export function generate(
@@ -322,12 +335,13 @@ export function generate(
   opts: { allowDestructive?: boolean } = {},
 ): void {
   const dddPath = path.join(outDir, "app.ddd");
-  fs.writeFileSync(dddPath, source.replaceAll("__PLATFORM__", platformClause(platform)));
+  fs.writeFileSync(
+    dddPath,
+    source.replaceAll("__PLATFORM__", platformSource(platformClause(platform))),
+  );
   // One recorded generation per call, named by its position in the chain (a
   // call that changes nothing records nothing and leaves the name free).
-  const recorded = fs.existsSync(chainDir(outDir))
-    ? fs.readdirSync(chainDir(outDir)).filter((f) => f.endsWith(".json")).length
-    : 0;
+  const recorded = chainEntries(outDir).length;
   try {
     const flag = opts.allowDestructive ? " --allow-destructive" : "";
     execSync(`node ${cli} migrate add gen-${recorded + 1} ${dddPath}${flag}`, {
@@ -353,9 +367,34 @@ export function generate(
 // Boot readiness + REST assertion sequences (backend-agnostic).
 // ---------------------------------------------------------------------------
 
+/** Every file under a migrations root, as a path relative to it — one
+ *  folder per migration chain (`contexts/<Context>/`, `deployables/<name>/`),
+ *  plus the chain manifest — in the order a runner applies them: the
+ *  deployable's chain first, then the context chains, each in file order. */
+function migrationEntries(root: string): string[] {
+  const rank = (f: string) => (f.startsWith(`deployables${path.sep}`) ? 0 : 1);
+  return (fs.readdirSync(root, { recursive: true, withFileTypes: true }) as fs.Dirent[])
+    .filter((e) => e.isFile())
+    .map((e) => path.relative(root, path.join(e.parentPath, e.name)))
+    .filter((f) => !f.includes(`${path.sep}meta${path.sep}`))
+    .sort((x, y) => rank(x) - rank(y) || (x < y ? -1 : x > y ? 1 : 0));
+}
+
 /** The migration chain `generate` records into, beside `app.ddd`. */
 export function chainDir(outDir: string): string {
   return path.join(outDir, "migrations");
+}
+
+/** Every recorded chain entry under `outDir` (context and deployable chains
+ *  alike), as paths, oldest version first. */
+export function chainEntries(outDir: string): string[] {
+  const root = chainDir(outDir);
+  if (!fs.existsSync(root)) return [];
+  const version = (p: string): bigint => BigInt(path.basename(p).split("_")[0]!);
+  return (fs.readdirSync(root, { recursive: true }) as string[])
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => path.join(root, f))
+    .sort((a, b) => (version(a) < version(b) ? -1 : version(a) > version(b) ? 1 : 0));
 }
 
 export async function waitForReady(
@@ -573,6 +612,12 @@ export async function runMigrationEvolutionGate(driver: BackendDriver): Promise<
     generate(base, driver.platform, treeA);
     driver.install(appA);
     const v1 = await boot(appA, chain);
+    // Each migration chain keeps its own history, in the chain's schema: the
+    // fixture's one chain is context Catalog's, so its history is in `catalog`
+    // and nothing keeps one in `public`.
+    expect(historySchemas(server, "chain"), "the schemas holding a migration history").toEqual([
+      "catalog",
+    ]);
     const id = await seedV1Product(v1.base);
     v1.stop();
     await settle();
@@ -633,7 +678,7 @@ export async function runMoneyBoundsCatchUpGate(): Promise<void> {
   try {
     generate(base, "node", tree);
     const migDir = path.join(tree, "d", "db", "migrations");
-    const initial = fs.readdirSync(migDir).find((f) => f.endsWith(".sql"));
+    const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
     const initialSql = fs.readFileSync(path.join(migDir, initial), "utf8");
     if (!initialSql.includes("DECIMAL(19, 4)")) {
@@ -650,9 +695,14 @@ export async function runMoneyBoundsCatchUpGate(): Promise<void> {
     // …and the matching pre-#2575 baseline: strip the bounds from the money
     // column in the recorded chain entry's schema (schema/table/column
     // discovered from the entry itself, not hard-coded).
-    const entryFile = fs.readdirSync(chainDir(tree)).find((f) => f.endsWith(".json"));
-    if (!entryFile) throw new Error(`no recorded migration under ${chainDir(tree)}`);
-    const entryPath = path.join(chainDir(tree), entryFile);
+    const hasMoney = (p: string): boolean =>
+      JSON.parse(fs.readFileSync(p, "utf8")).schema?.tables?.some(
+        (t: { columns?: { type?: { kind?: string } }[] }) =>
+          t.columns?.some((c) => c.type?.kind === "decimal"),
+      ) ?? false;
+    const entryPath = chainEntries(tree).find(hasMoney);
+    if (!entryPath)
+      throw new Error(`no recorded migration with a money column under ${chainDir(tree)}`);
     const entry = JSON.parse(fs.readFileSync(entryPath, "utf8"));
     const snap = entry.schema;
     let stripped = 0;
@@ -705,8 +755,7 @@ export async function runMoneyBoundsCatchUpGate(): Promise<void> {
 
     // (b) With the flag: a delta migration exists and applies.
     generate(base, "node", tree, { allowDestructive: true });
-    const delta = fs
-      .readdirSync(migDir)
+    const delta = migrationEntries(migDir)
       .filter((f) => f.endsWith(".sql") && f !== initial)
       .sort();
     if (delta.length !== 1) {
@@ -764,7 +813,7 @@ export async function runValueCollectionEvolutionGate(): Promise<void> {
   try {
     generate(v1, "node", tree);
     const migDir = path.join(tree, "d", "db", "migrations");
-    const initial = fs.readdirSync(migDir).find((f) => f.endsWith(".sql"));
+    const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
 
     // The Initial migration is the control: it must already omit the phantom
@@ -791,8 +840,7 @@ export async function runValueCollectionEvolutionGate(): Promise<void> {
     // value-collection field is a pure table add and needs no flag.
     generate(v2, "node", tree);
 
-    const deltas = fs
-      .readdirSync(migDir)
+    const deltas = migrationEntries(migDir)
       .filter((f) => f.endsWith(".sql") && f !== initial)
       .sort();
     if (deltas.length !== 1) {
@@ -877,8 +925,7 @@ export async function runChildlessTphEvolutionGate(): Promise<void> {
   const freshTrees: string[] = [];
   let server: PgServer | undefined;
   const sqlFiles = (dir: string): string[] =>
-    fs
-      .readdirSync(dir)
+    migrationEntries(dir)
       .filter((f) => f.endsWith(".sql"))
       .sort();
   const migDirOf = (t: string): string => path.join(t, "d", "db", "migrations");
@@ -1007,7 +1054,7 @@ export async function runGuidBackfillEvolutionGate(): Promise<void> {
   try {
     generate(v1, "node", tree);
     const migDir = path.join(tree, "d", "db", "migrations");
-    const initial = fs.readdirSync(migDir).find((f) => f.endsWith(".sql"));
+    const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
     const pg = await startPgServer();
     server = pg;
@@ -1022,8 +1069,7 @@ export async function runGuidBackfillEvolutionGate(): Promise<void> {
 
     // Not destructive: generating v2 records the add without --allow-destructive.
     generate(v2, "node", tree);
-    const deltas = fs
-      .readdirSync(migDir)
+    const deltas = migrationEntries(migDir)
       .filter((f) => f.endsWith(".sql") && f !== initial)
       .sort();
     if (deltas.length !== 1) {
@@ -1082,7 +1128,7 @@ export async function runSingleChildUniqueGate(): Promise<void> {
   try {
     generate(v1, "node", tree);
     const migDir = path.join(tree, "d", "db", "migrations");
-    const before = new Set(fs.readdirSync(migDir).filter((f) => f.endsWith(".sql")));
+    const before = new Set(migrationEntries(migDir).filter((f) => f.endsWith(".sql")));
     const pg = await startPgServer();
     server = pg;
     resetDatabase(pg, "singlechild");
@@ -1099,8 +1145,7 @@ export async function runSingleChildUniqueGate(): Promise<void> {
     );
 
     generate(v2, "node", tree);
-    const deltas = fs
-      .readdirSync(migDir)
+    const deltas = migrationEntries(migDir)
       .filter((f) => f.endsWith(".sql") && !before.has(f))
       .sort();
     if (deltas.length === 0) throw new Error("expected a delta migration rebuilding the index");
@@ -1165,7 +1210,7 @@ export async function runReshapeFkGate(): Promise<void> {
   try {
     generate(v1, "node", tree);
     const migDir = path.join(tree, "d", "db", "migrations");
-    const before = new Set(fs.readdirSync(migDir).filter((f) => f.endsWith(".sql")));
+    const before = new Set(migrationEntries(migDir).filter((f) => f.endsWith(".sql")));
     const pg = await startPgServer();
     server = pg;
     resetDatabase(pg, "reshapefk");
@@ -1185,7 +1230,10 @@ export async function runReshapeFkGate(): Promise<void> {
     // always leaves pending, which `generate` waits for — both recorded, as an
     // operator does once the data move is done.
     const dddPath = path.join(tree, "app.ddd");
-    fs.writeFileSync(dddPath, v2.replaceAll("__PLATFORM__", platformClause("node")));
+    fs.writeFileSync(
+      dddPath,
+      v2.replaceAll("__PLATFORM__", platformSource(platformClause("node"))),
+    );
     for (const name of ["reshape", "drop-backup"]) {
       execSync(`node ${cli} migrate add ${name} ${dddPath} --allow-destructive`, {
         stdio: "pipe",
@@ -1196,8 +1244,7 @@ export async function runReshapeFkGate(): Promise<void> {
       `node ${cli} scaffold ${dddPath} -o ${tree} && node ${cli} generate system ${dddPath} -o ${tree}`,
       { stdio: "pipe", cwd: repoRoot },
     );
-    const deltas = fs
-      .readdirSync(migDir)
+    const deltas = migrationEntries(migDir)
       .filter((f) => f.endsWith(".sql") && !before.has(f))
       .sort();
     if (deltas.length === 0) throw new Error("expected a delta migration reshaping carts");
@@ -1240,7 +1287,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
   try {
     generate(v1, "node", tree);
     const migDir = path.join(tree, "d", "db", "migrations");
-    const initial = fs.readdirSync(migDir).find((f) => f.endsWith(".sql"));
+    const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
     const initialSql = fs.readFileSync(path.join(migDir, initial), "utf8");
 
@@ -1263,8 +1310,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     // naming `ADD COLUMN ord.orders.status NOT NULL (no default)`.
     generate(v2, "node", tree);
 
-    const deltas = fs
-      .readdirSync(migDir)
+    const deltas = migrationEntries(migDir)
       .filter((f) => f.endsWith(".sql") && f !== initial)
       .sort();
     if (deltas.length !== 1) {
@@ -1288,7 +1334,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     // the same", not "the string I expected came back".
     generate(v2, "node", freshTree);
     const freshMigDir = path.join(freshTree, "d", "db", "migrations");
-    const freshInitial = fs.readdirSync(freshMigDir).find((f) => f.endsWith(".sql"));
+    const freshInitial = migrationEntries(freshMigDir).find((f) => f.endsWith(".sql"));
     if (!freshInitial) throw new Error(`no initial migration emitted under ${freshMigDir}`);
     const freshSql = fs
       .readFileSync(path.join(freshMigDir, freshInitial), "utf8")
@@ -1355,8 +1401,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     // naturally inert, so the DEFAULT/DROP pair cannot churn on every regen.
     generate(v2, "node", tree);
     expect(
-      fs
-        .readdirSync(migDir)
+      migrationEntries(migDir)
         .filter((f) => f.endsWith(".sql"))
         .sort(),
     ).toEqual([initial, deltas[0]!].sort());
@@ -1393,8 +1438,8 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
 //       the process before it is healthy.
 //
 // Plus the structural invariant underneath both: an entry the database has
-// already applied keeps its exact `when`, so the journal and
-// `__drizzle_migrations` never stop agreeing about what has run.
+// already applied keeps its exact `when`, so each chain's journal and its
+// `<schema>.__drizzle_migrations` never stop agreeing about what has run.
 //
 // node/Drizzle only — it is the one backend whose migrator is a watermark
 // (`lastApplied.created_at < entry.when`) rather than an applied-set.
@@ -1404,11 +1449,28 @@ interface JournalEntry {
   idx: number;
   when: number;
   tag: string;
+  /** The chain's folder under `db/migrations/` and its ledger's schema. */
+  folder: string;
+  schema: string;
 }
 
+/** Every chain's journal entries, chain by chain in `chains.json` order. */
 function readJournal(appDir: string): JournalEntry[] {
-  const p = path.join(appDir, "db", "migrations", "meta", "_journal.json");
-  return JSON.parse(fs.readFileSync(p, "utf8")).entries as JournalEntry[];
+  const root = path.join(appDir, "db", "migrations");
+  const { chains } = JSON.parse(fs.readFileSync(path.join(root, "chains.json"), "utf8")) as {
+    chains: { folder: string; schema: string }[];
+  };
+  return chains.flatMap((c) =>
+    (
+      JSON.parse(fs.readFileSync(path.join(root, c.folder, "meta", "_journal.json"), "utf8"))
+        .entries as Omit<JournalEntry, "folder" | "schema">[]
+    ).map((e) => ({ ...e, folder: c.folder, schema: c.schema })),
+  );
+}
+
+/** The watermark one chain's ledger recorded. */
+function chainWatermark(server: PgServer, db: string, schema: string): string {
+  return psql(server, db, `SELECT max(created_at) FROM "${schema}".__drizzle_migrations`);
 }
 
 export async function runJournalOrderingGate(driver: BackendDriver): Promise<void> {
@@ -1445,28 +1507,42 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     const billingInitial = v1Journal.find((e) => e.tag.endsWith("_billing_initial"));
     expect(billingInitial, `journal: ${v1Journal.map((e) => e.tag).join(", ")}`).toBeDefined();
     expect(
-      fs.readFileSync(path.join(appDir, "db", "migrations", `${billingInitial!.tag}.sql`), "utf8"),
-      "the provenanced field's lineage column ships in the module's Initial",
+      fs.readFileSync(
+        path.join(appDir, "db", "migrations", billingInitial!.folder, `${billingInitial!.tag}.sql`),
+        "utf8",
+      ),
+      "the provenanced field's lineage column ships in the context's Initial",
     ).toContain('"total_provenance"');
     expect(
-      new Set(v1Journal.filter((e) => e.tag.endsWith("_initial")).map((e) => e.tag)).size,
-      "fixture must span two modules (two initial migrations)",
-    ).toBe(2);
+      ["_catalog_initial", "_billing_initial"].filter((t) =>
+        v1Journal.some((e) => e.tag.endsWith(t)),
+      ),
+      "fixture must span two contexts (two context-chain initial migrations)",
+    ).toHaveLength(2);
 
     const v1 = await boot(pg);
     const id = await seedV1Product(v1.base);
     v1.stop();
     await settle();
+    // Two context chains, two histories: each in its own context's schema.
+    expect(historySchemas(server, "journal"), "the schemas holding a migration history").toEqual([
+      "billing",
+      "catalog",
+    ]);
 
-    // What the database recorded as applied.  Drizzle writes `entry.when` into
-    // `__drizzle_migrations.created_at`, and compares the MAX of that column
-    // against every journal entry on the next boot.
-    const appliedBefore = psql(
-      server,
-      "journal",
-      `SELECT max(created_at) FROM drizzle.__drizzle_migrations`,
+    // What the database recorded as applied.  The runner writes `entry.when`
+    // into its chain's `<schema>.__drizzle_migrations.created_at`, and compares
+    // the MAX of that column against every entry of the chain's journal on the
+    // next boot.
+    const watermarkBefore = new Map(
+      [...new Set(v1Journal.map((e) => e.schema))].map((schema) => [
+        schema,
+        chainWatermark(server!, "journal", schema),
+      ]),
     );
-    expect(appliedBefore, "v1 recorded a migration watermark").not.toBe("");
+    for (const [schema, w] of watermarkBefore) {
+      expect(w, `v1 recorded a migration watermark for chain ${schema}`).not.toBe("");
+    }
 
     // --- v2: the first real evolution, against a database WITH data in it. ---
     generate(readFixture("journal-order-evolved"), driver.platform, tree);
@@ -1478,6 +1554,7 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     // entry's `when` shifted by one, so the journal stopped agreeing with
     // `__drizzle_migrations`.
     const before = new Map(v1Journal.map((e) => [e.tag, e.when]));
+    const appliedBefore = (e: JournalEntry): string => watermarkBefore.get(e.schema) ?? "";
     for (const e of v2Journal) {
       const prior = before.get(e.tag);
       if (prior === undefined) continue; // the newly inserted delta
@@ -1489,8 +1566,8 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     expect(inserted.length, "exactly one new journal entry for the nullable add").toBe(1);
     expect(
       inserted[0].when,
-      `inserted ${inserted[0].tag} must sort above the applied watermark ${appliedBefore}`,
-    ).toBeGreaterThan(Number(appliedBefore));
+      `inserted ${inserted[0].tag} must sort above its chain's applied watermark ${appliedBefore(inserted[0])}`,
+    ).toBeGreaterThan(Number(appliedBefore(inserted[0])));
 
     // (2) The boot itself is the assertion: an entry re-adding the existing
     // `total_provenance` column would exit the process.
@@ -1524,14 +1601,10 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     expect(row.name, "seeded name preserved").toBe(SEED.name);
     expect(row.notes, "the nullable add reads NULL on the pre-existing row").toBeNull();
 
-    // The journal and the database now agree: the watermark advanced to the
-    // newest entry.
-    const appliedAfter = psql(
-      server,
-      "journal",
-      `SELECT max(created_at) FROM drizzle.__drizzle_migrations`,
-    );
-    expect(Number(appliedAfter)).toBeGreaterThan(Number(appliedBefore));
+    // The journal and the database now agree: the inserted entry's chain
+    // watermark advanced to its newest entry.
+    const appliedAfter = chainWatermark(server, "journal", inserted[0].schema);
+    expect(Number(appliedAfter)).toBeGreaterThan(Number(appliedBefore(inserted[0])));
     v2.stop();
   } finally {
     for (const b of boots) b.stop();
@@ -1587,13 +1660,10 @@ const ACCOUNT_V1 = "aggregate Account with crudish {";
  *  predates the column" half of a catch-up scenario (the other half is
  *  dropping it from the database itself). */
 function dropBaselineColumn(tree: string, table: string, column: string): void {
-  const entries = fs
-    .readdirSync(chainDir(tree))
-    .filter((n) => n.endsWith(".json"))
-    .sort((a, b) => (BigInt(a.split("_")[0]!) < BigInt(b.split("_")[0]!) ? -1 : 1));
+  const entries = chainEntries(tree);
   type Entry = { schema: { tables?: { name: string; columns?: { name: string }[] }[] } };
-  for (const f of [...entries].reverse()) {
-    const p = path.join(chainDir(tree), f);
+  for (const p of [...entries].reverse()) {
+    const f = path.basename(p);
     const entry = JSON.parse(fs.readFileSync(p, "utf8")) as Entry;
     const t = entry.schema.tables?.find((x) => x.name === table);
     if (!t?.columns) continue;
@@ -1902,7 +1972,12 @@ function insertRow(
   psql(s, db, `INSERT INTO "${schema}"."${table}" (${cols}) VALUES (${vals})`);
 }
 
-export async function runCrossContextMoveGate(driver?: BackendDriver): Promise<void> {
+export async function runCrossContextMoveGate(
+  driver?: BackendDriver,
+  /** The v2 fixture: `move-evolved` (source A declared first) or
+   *  `move-evolved-target-first` (target B declared first). */
+  evolvedFixture: "move-evolved" | "move-evolved-target-first" = "move-evolved",
+): Promise<void> {
   if (driver && !driver.toolchain.check()) {
     throw new Error(
       `cross-context move ${driver.platform}: \`${driver.toolchain.name}\` not on PATH.`,
@@ -1912,17 +1987,32 @@ export async function runCrossContextMoveGate(driver?: BackendDriver): Promise<v
   const layout = MIGRATION_FILES[platform];
   if (!layout) throw new Error(`cross-context move: no migration layout for ${platform}`);
   const v1 = readFixture("move-base");
-  const v2 = readFixture("move-evolved");
+  const v2 = readFixture(evolvedFixture);
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), `loom-mev-move-${platform}-`));
   const fresh = fs.mkdtempSync(path.join(os.tmpdir(), `loom-mev-move-${platform}-fresh-`));
   let server: PgServer | undefined;
   const appDir = (root: string) => path.join(root, "d");
   const migDir = (root: string) => path.join(appDir(root), ...layout.dir);
-  const migFiles = (root: string) =>
-    fs
-      .readdirSync(migDir(root))
-      .filter((f) => f.endsWith(layout.ext))
-      .sort();
+  // Every chain folder's files, as paths relative to the migrations root, in
+  // the order the shipped runner applies them: chain by chain in the order
+  // `chains.json` lists (node), else the deployable's chain then the context
+  // chains by name; each chain's files in file order.
+  const migFiles = (root: string) => {
+    const manifest = path.join(migDir(root), "chains.json");
+    const order: string[] = fs.existsSync(manifest)
+      ? (
+          JSON.parse(fs.readFileSync(manifest, "utf8")) as { chains: { folder: string }[] }
+        ).chains.map((c) => c.folder.split("/").join(path.sep))
+      : [];
+    const rank = (f: string) => {
+      const folder = f.split(path.sep).slice(0, 2).join(path.sep);
+      const at = order.indexOf(folder);
+      return at >= 0 ? at : order.length + (f.startsWith(`deployables${path.sep}`) ? 0 : 1);
+    };
+    return (fs.readdirSync(migDir(root), { recursive: true }) as string[])
+      .filter((f) => f.endsWith(layout.ext) && f.split(path.sep).length === 3)
+      .sort((x, y) => rank(x) - rank(y) || (x < y ? -1 : x > y ? 1 : 0));
+  };
   // Apply the migrations `files` adds to the chain on `root`: the driver's own
   // out-of-band migrate when it has one, else the SQL files one by one.
   const apply = (root: string, db: string, files: string[]) => {
@@ -1985,7 +2075,9 @@ export async function runCrossContextMoveGate(driver?: BackendDriver): Promise<v
       psql(
         server,
         "move",
-        `SELECT string_agg(table_name, ',' ORDER BY table_name) FROM information_schema.tables WHERE table_schema = 'a'`,
+        // The source context's tables, its migration history aside: each
+        // chain keeps that in its own schema.
+        `SELECT string_agg(table_name, ',' ORDER BY table_name) FROM information_schema.tables WHERE table_schema = 'a' AND lower(table_name) NOT IN (${TRACKING_TABLES.map((t) => `'${t}'`).join(", ")})`,
       ),
     ).toBe("keeps");
     // The moved log still assigns its cursor — the sequence moved with it.
@@ -1997,7 +2089,18 @@ export async function runCrossContextMoveGate(driver?: BackendDriver): Promise<v
       data: '{"amount": 1}',
     });
 
-    // (b) The chain built the schema a fresh create of v2 builds.
+    // (b) The recorded chain replays on a FRESH database, chain by chain in the
+    // runner's order — the move's target chain after the source chain that
+    // creates the moved tables, whichever is declared first — and builds the
+    // schema the migrated database has.
+    resetDatabase(server, "movereplay");
+    apply(tree, "movereplay", migFiles(tree));
+    assertSchemaEquivalent(
+      fingerprintSchema(server, "move"),
+      fingerprintSchema(server, "movereplay"),
+    );
+
+    // (c) The chain built the schema a fresh create of v2 builds.
     generate(v2, platform, fresh);
     driver?.install(appDir(fresh));
     resetDatabase(server, "movefresh");

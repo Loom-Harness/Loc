@@ -23,6 +23,8 @@ import {
 } from "../../src/system/migrations-builder.js";
 import { canonicalSnapshot, memorySnapshotStore } from "../../src/system/snapshot.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // migrations-builder — schemaFromModule + diffSchema + buildMigrations.
@@ -752,9 +754,13 @@ system Shop {
 
   it("renames the root table + owned child tables and their FK columns — no data-losing drop", async () => {
     const { baseline, newLoom } = await buildBaselineAndNext();
-    const out = buildMigrations(newLoom.systems[0]!, memorySnapshotStore({ Sales: baseline }), {
-      tableRenameIntents: newLoom.tableRenameIntents,
-    });
+    const out = contextDeltas(
+      newLoom.systems[0]!,
+      chainStore(newLoom.systems[0]!, { Sales: baseline }),
+      {
+        tableRenameIntents: newLoom.tableRenameIntents,
+      },
+    );
     const steps = out[0]!.steps;
     const renamedTables = steps
       .filter((s): s is Extract<MigrationStep, { op: "renameTable" }> => s.op === "renameTable")
@@ -798,9 +804,13 @@ system Shop {
     const baked: SchemaSnapshot = {
       ...schemaFromModule(newLoom.systems[0]!.subdomains[0]!),
     };
-    const out = buildMigrations(newLoom.systems[0]!, memorySnapshotStore({ Sales: baked }), {
-      tableRenameIntents: newLoom.tableRenameIntents,
-    });
+    const out = contextDeltas(
+      newLoom.systems[0]!,
+      chainStore(newLoom.systems[0]!, { Sales: baked }),
+      {
+        tableRenameIntents: newLoom.tableRenameIntents,
+      },
+    );
     expect(out[0]!.steps).toEqual([]);
   });
 });
@@ -841,9 +851,9 @@ system Shop {
     const newLoom = await buildLoomModel(
       `${SRC("PurchaseOrder")}\nmigration "rename-order" { Order -> PurchaseOrder }`,
     );
-    const out = buildMigrations(
+    const out = contextDeltas(
       newLoom.systems[0]!,
-      memorySnapshotStore({ Sales: baseSales, Fulfilment: baseFulfilment }),
+      chainStore(newLoom.systems[0]!, { Sales: baseSales, Fulfilment: baseFulfilment }),
       { tableRenameIntents: newLoom.tableRenameIntents },
     );
     return out;
@@ -851,7 +861,7 @@ system Shop {
 
   it("renames the sibling join table's targetFk column across modules — no destructive step anywhere", async () => {
     const out = await build();
-    const fulfilment = out.find((m) => m.module === "Fulfilment")!;
+    const fulfilment = out.find((m) => m.module === "Shipping")!;
     // The join table `shipment_parcels` lives in Fulfilment; its `order_id`
     // targetFk cascades to `purchase_order_id` even though the rename intent
     // belongs to Sales.
@@ -912,7 +922,7 @@ migration "rename-qty" { Order.qty -> quantity }
       ...t,
       columns: t.columns.map((c) => (c.name === "quantity" ? { ...c, name: "qty" } : c)),
     }));
-    const out = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }), {
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
       renameIntents: loom.renameIntents,
     });
     const steps = out[0]!.steps;
@@ -930,7 +940,7 @@ migration "rename-qty" { Order.qty -> quantity }
     const baseline: SchemaSnapshot = {
       ...schemaFromModule(sys.subdomains[0]!),
     };
-    const out = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }), {
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
       renameIntents: loom.renameIntents,
     });
     expect(out[0]!.steps).toEqual([]);
@@ -969,7 +979,7 @@ migration "rename-credit" { Customer.creditLimit -> creditCap }
       ...t,
       columns: t.columns.map((c) => (c.name === "credit_cap" ? { ...c, name: "credit_limit" } : c)),
     }));
-    const out = buildMigrations(sys, memorySnapshotStore({ Registry: baseline }), {
+    const out = contextDeltas(sys, chainStore(sys, { Registry: baseline }), {
       renameIntents: loom.renameIntents,
     });
     const steps = out[0]!.steps;
@@ -989,11 +999,11 @@ migration "rename-credit" { Customer.creditLimit -> creditCap }
 });
 
 describe("buildMigrations", () => {
-  it("returns one entry per owned module, named Initial on its first run", async () => {
+  it("returns one context chain per hosted context, named Initial on its first run", async () => {
     const { sys } = await loadShop();
-    const out = buildMigrations(sys, memorySnapshotStore());
+    const out = contextDeltas(sys, chainStore(sys));
     expect(out).toHaveLength(1);
-    expect(out[0]!.module).toBe("Sales");
+    expect(out[0]!.module).toBe("Orders");
     expect(out[0]!.name).toBe("Initial");
     expect(out[0]!.steps.length).toBeGreaterThan(0);
   });
@@ -1002,7 +1012,7 @@ describe("buildMigrations", () => {
     const { sys, module } = await loadShop();
     const snap = schemaFromModule(module);
     const baseline: SchemaSnapshot = snap;
-    const out = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }));
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }));
     expect(out).toHaveLength(1);
     expect(out[0]!.steps).toEqual([]);
   });
@@ -1018,15 +1028,15 @@ describe("buildMigrations", () => {
     // Re-adding the non-optional `total` column is a NOT-NULL add on a
     // pre-existing table → destructive; allow it so this test exercises only
     // the delta.
-    const out = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }), {
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
       allowDestructive: true,
     });
     expect(out[0]!.steps.length).toBeGreaterThan(0);
     expect(out[0]!.name).not.toBe("Initial");
   });
 
-  it("skips modules with no migrationsOwner", async () => {
-    // Two modules, only one is reachable from a needsDb deployable.
+  it("skips contexts no needsDb deployable hosts", async () => {
+    // Two contexts, only one is hosted by a needsDb deployable.
     const loom = await buildLoomModel(`
 system Twin {
   subdomain A { context Ca { aggregate X { n: int } } }
@@ -1035,7 +1045,7 @@ system Twin {
 }
 `);
     const out = buildMigrations(loom.systems[0]!, memorySnapshotStore());
-    expect(out.map((m) => m.module)).toEqual(["A"]);
+    expect(out.map((m) => `${m.chain}:${m.module}`)).toEqual(["deployable:api", "context:Ca"]);
   });
 });
 
@@ -1049,7 +1059,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
   // `schemaOf` + the new context `contextSchemaOf`) is exercised together.
   async function sagaSchemas(src: string) {
     const loom = await buildLoomModel(src);
-    const out = buildMigrations(loom.systems[0]!, memorySnapshotStore());
+    const out = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!));
     return out[0]!.next.tables;
   }
 
@@ -1096,11 +1106,12 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
     expect(tables.find((t) => t.name === "ledgers")?.schema).toBe("sales");
   });
 
-  it("leaves saga tables unqualified when the context has no resource binding", async () => {
+  it("puts saga tables in the context's default schema when no resource binds one", async () => {
     const tables = await sagaSchemas(src(""));
-    // No binding → byte-identical unqualified output (public), like aggregates.
-    expect(tables.find((t) => t.name === "tally_events")?.schema).toBeUndefined();
-    expect(tables.find((t) => t.name === "ledgers")?.schema).toBeUndefined();
+    // Every table a context owns carries its schema, so it belongs to the
+    // context's chain; an aggregate's table follows its (missing) binding.
+    expect(tables.find((t) => t.name === "ord_events")?.schema).toBe("ord");
+    expect(tables.find((t) => t.name === "ledgers")?.schema).toBe("ord");
     expect(tables.find((t) => t.name === "orders")?.schema).toBeUndefined();
   });
 });
@@ -1252,8 +1263,8 @@ system Shop {
 }
 `);
     const sys = loom.systems[0]!;
-    const migs = buildMigrations(sys, memorySnapshotStore());
-    const sales = migs.find((mi) => mi.module === "Sales")!;
+    const migs = contextDeltas(sys, chainStore(sys));
+    const sales = migs.find((mi) => mi.module === "Orders")!;
     const carts = sales.next.tables.find((t) => t.name === "carts")!;
     // Binding override wins → document shape despite shape: relational header.
     expect(carts.columns.map((c) => c.name)).toEqual(["id", "data", "row_version"]);
@@ -1331,9 +1342,8 @@ system Shop {
     expect(diags.filter((d) => d.code === "loom.duplicate-table")).toEqual([]);
     // And the migration derives two correctly-qualified `orders` relations,
     // one per schema — the identity-based resolution (not name-only).
-    const migs = buildMigrations(loom.systems[0]!, memorySnapshotStore());
-    const commerce = migs.find((m) => m.module === "Commerce")!;
-    const orders = commerce.next.tables.filter((t) => t.name === "orders");
+    const migs = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!));
+    const orders = migs.flatMap((m) => m.next.tables).filter((t) => t.name === "orders");
     expect(orders.map((t) => t.schema).sort()).toEqual(["billing", "sales"]);
   });
 });
@@ -1848,7 +1858,7 @@ migration "add-status" { Order.status = quantity > 0 ? "open" : "pending" }
       ...t,
       columns: t.columns.filter((c) => c.name !== "status"),
     }));
-    const out = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }), {
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
       backfillIntents: loom.backfillIntents,
       sqlSteps: loom.sqlMigrationSteps,
     });
@@ -1878,7 +1888,7 @@ migration "add-status" { Order.status = quantity > 0 ? "open" : "pending" }
     const baseline: SchemaSnapshot = {
       ...schemaFromModule(sys.subdomains[0]!),
     };
-    const out = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }), {
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
       backfillIntents: loom.backfillIntents,
     });
     expect(out[0]!.steps).toEqual([]);
@@ -1964,7 +1974,7 @@ migration "fixup" { sql "UPDATE orders SET status = 'x' WHERE status IS NULL" }
       ...schemaFromModule(sys.subdomains[0]!),
     };
     // Generation 1 — the statement rides its own data migration.
-    const gen1 = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }), {
+    const gen1 = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
       sqlSteps: loom.sqlMigrationSteps,
     })[0]!;
     expect(gen1.steps).toEqual([
@@ -1973,7 +1983,7 @@ migration "fixup" { sql "UPDATE orders SET status = 'x' WHERE status IS NULL" }
     expect(gen1.name).toBe("DataMigration");
     expect(gen1.next.appliedDataMigrations).toEqual(["fixup#0"]);
     // Generation 2 — the ledger makes the block a no-op; the key is carried.
-    const gen2 = buildMigrations(sys, memorySnapshotStore({ Sales: gen1.next }), {
+    const gen2 = contextDeltas(sys, chainStore(sys, { Sales: gen1.next }), {
       sqlSteps: loom.sqlMigrationSteps,
     })[0]!;
     expect(gen2.steps).toEqual([]);
@@ -2019,9 +2029,9 @@ migration "evolve" {
   async function gen(src: string, baseline: SchemaSnapshot | null) {
     const loom = await buildLoomModel(src);
     const warnings: MigrationWarning[] = [];
-    const out = buildMigrations(
+    const out = contextDeltas(
       loom.systems[0]!,
-      memorySnapshotStore(baseline ? { Sales: baseline } : {}),
+      chainStore(loom.systems[0]!, baseline ? { Sales: baseline } : {}),
       {
         renameIntents: loom.renameIntents,
         tableRenameIntents: loom.tableRenameIntents,
@@ -2059,7 +2069,7 @@ migration "evolve" {
     expect(applied).toHaveLength(1);
     expect(applied[0]!.severity).toBe("suggestion");
     expect(applied[0]!.message).toContain('migration "evolve" is fully applied');
-    expect(applied[0]!.module).toBe("Sales");
+    expect(applied[0]!.module).toBe("Orders");
   });
 
   it("stays silent while one step is still unapplied (an unledgered sql step)", async () => {
@@ -2113,7 +2123,7 @@ migration "vendor-to-sponsor" { Vendor -> Sponsor }
     const baseline: SchemaSnapshot = {
       ...schemaFromModule(sys.subdomains[0]!),
     };
-    const gen1 = buildMigrations(sys, memorySnapshotStore({ Registry: baseline }), {
+    const gen1 = contextDeltas(sys, chainStore(sys, { Registry: baseline }), {
       tableRenameIntents: loom.tableRenameIntents,
     })[0]!;
     expect(gen1.steps).toEqual([
@@ -2121,7 +2131,7 @@ migration "vendor-to-sponsor" { Vendor -> Sponsor }
     ]);
     expect(gen1.next.appliedDataMigrations).toEqual(["vendor-to-sponsor#tph:Vendor->Sponsor"]);
     // Exactly once: the next generation is a no-op.
-    const gen2 = buildMigrations(sys, memorySnapshotStore({ Registry: gen1.next }), {
+    const gen2 = contextDeltas(sys, chainStore(sys, { Registry: gen1.next }), {
       tableRenameIntents: loom.tableRenameIntents,
     })[0]!;
     expect(gen2.steps).toEqual([]);
@@ -2139,9 +2149,13 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
     };
     const newLoom = await buildLoomModel(`${src(to)}\nmigration "reshape" { ${from} -> ${to} }`);
     const module = newLoom.systems[0]!.subdomains[0]!.name;
-    const out = buildMigrations(newLoom.systems[0]!, memorySnapshotStore({ [module]: baseline }), {
-      tableRenameIntents: newLoom.tableRenameIntents,
-    });
+    const out = contextDeltas(
+      newLoom.systems[0]!,
+      chainStore(newLoom.systems[0]!, { [module]: baseline }),
+      {
+        tableRenameIntents: newLoom.tableRenameIntents,
+      },
+    );
     return out[0]!;
   };
   const noDestructive = (steps: MigrationStep[]) =>
@@ -2256,9 +2270,13 @@ system Tally {
     const newLoom = await buildLoomModel(
       `${ES("Tally")}\nmigration "rename-tally" { Counter -> Tally }`,
     );
-    const gen1 = buildMigrations(newLoom.systems[0]!, memorySnapshotStore({ Core: baseline }), {
-      tableRenameIntents: newLoom.tableRenameIntents,
-    })[0]!;
+    const gen1 = contextDeltas(
+      newLoom.systems[0]!,
+      chainStore(newLoom.systems[0]!, { Core: baseline }),
+      {
+        tableRenameIntents: newLoom.tableRenameIntents,
+      },
+    )[0]!;
     // The events table is context-owned → context schema `core`; the fix-up
     // rewrites the aggregate-name discriminator, schema-qualified per the raw-SQL
     // gotcha.
@@ -2270,9 +2288,13 @@ system Tally {
     ]);
     expect(gen1.next.appliedDataMigrations).toEqual(["rename-tally#eventlog:Counter->Tally"]);
     // Exactly once — the next generation is a no-op.
-    const gen2 = buildMigrations(newLoom.systems[0]!, memorySnapshotStore({ Core: gen1.next }), {
-      tableRenameIntents: newLoom.tableRenameIntents,
-    })[0]!;
+    const gen2 = contextDeltas(
+      newLoom.systems[0]!,
+      chainStore(newLoom.systems[0]!, { Core: gen1.next }),
+      {
+        tableRenameIntents: newLoom.tableRenameIntents,
+      },
+    )[0]!;
     expect(gen2.steps).toEqual([]);
   });
 });
@@ -2303,11 +2325,11 @@ system Shop {
   it("raises the dedicated loom.migration-shape-change on a relational→document flip (no flag)", async () => {
     const baseline = await baselineFor("relational");
     const sys = await docSys();
-    expect(() => buildMigrations(sys, memorySnapshotStore({ Sales: baseline }))).toThrow(
+    expect(() => contextDeltas(sys, chainStore(sys, { Sales: baseline }))).toThrow(
       MigrationShapeChangeError,
     );
     try {
-      buildMigrations(sys, memorySnapshotStore({ Sales: baseline }));
+      contextDeltas(sys, chainStore(sys, { Sales: baseline }));
     } catch (e) {
       expect((e as MigrationShapeChangeError).code).toBe("loom.migration-shape-change");
     }
@@ -2315,7 +2337,7 @@ system Shop {
 
   it("under --allow-destructive: renames the old table to a backup (NO drop) + creates the new shape", async () => {
     const baseline = await baselineFor("relational");
-    const out = buildMigrations(await docSys(), memorySnapshotStore({ Sales: baseline }), {
+    const out = contextDeltas(await docSys(), chainStore(await docSys(), { Sales: baseline }), {
       allowDestructive: true,
     })[0]!;
     expect(
@@ -2340,15 +2362,15 @@ system Shop {
   it("the backup's cleanup drop is destructive-gated the next generation", async () => {
     const baseline = await baselineFor("relational");
     const sys = await docSys();
-    const gen1 = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }), {
+    const gen1 = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
       allowDestructive: true,
     })[0]!;
     // Gen 2: same document model, baseline now carries the backup — no reshape,
     // but dropping the backup trips the generic destructive gate.
-    expect(() => buildMigrations(sys, memorySnapshotStore({ Sales: gen1.next }))).toThrow(
+    expect(() => contextDeltas(sys, chainStore(sys, { Sales: gen1.next }))).toThrow(
       MigrationDestructiveError,
     );
-    const gen2 = buildMigrations(sys, memorySnapshotStore({ Sales: gen1.next }), {
+    const gen2 = contextDeltas(sys, chainStore(sys, { Sales: gen1.next }), {
       allowDestructive: true,
     })[0]!;
     expect(gen2.steps.some((s) => s.op === "dropTable" && s.name === "carts__pre_reshape")).toBe(
@@ -2364,10 +2386,10 @@ system Shop {
     };
     const sys = await docSys();
     // Degrades to the generic destructive gate, NOT the dedicated shape error.
-    expect(() => buildMigrations(sys, memorySnapshotStore({ Sales: unstamped }))).toThrow(
+    expect(() => contextDeltas(sys, chainStore(sys, { Sales: unstamped }))).toThrow(
       MigrationDestructiveError,
     );
-    expect(() => buildMigrations(sys, memorySnapshotStore({ Sales: unstamped }))).not.toThrow(
+    expect(() => contextDeltas(sys, chainStore(sys, { Sales: unstamped }))).not.toThrow(
       MigrationShapeChangeError,
     );
   });
@@ -2391,10 +2413,10 @@ system Fleet {
       ...schemaFromModule(tph.systems[0]!.subdomains[0]!),
     };
     const tpc = (await buildLoomModel(HIER("ownTable"))).systems[0]!;
-    expect(() => buildMigrations(tpc, memorySnapshotStore({ Registry: baseline }))).toThrow(
+    expect(() => contextDeltas(tpc, chainStore(tpc, { Registry: baseline }))).toThrow(
       MigrationShapeChangeError,
     );
-    const out = buildMigrations(tpc, memorySnapshotStore({ Registry: baseline }), {
+    const out = contextDeltas(tpc, chainStore(tpc, { Registry: baseline }), {
       allowDestructive: true,
     })[0]!;
     // The one shared `parties` table backs up; each concrete table is created.
@@ -2439,7 +2461,7 @@ system Shop {
       (await buildLoomModel(WITH_CHILDREN("relational"))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;
-    const out = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }), {
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
       allowDestructive: true,
     })[0]!;
     const renames = out.steps
@@ -2473,7 +2495,7 @@ system Shop {
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;
     let err: MigrationShapeChangeError | undefined;
     try {
-      buildMigrations(sys, memorySnapshotStore({ Sales: baseline }));
+      contextDeltas(sys, chainStore(sys, { Sales: baseline }));
     } catch (e) {
       err = e as MigrationShapeChangeError;
     }
@@ -2489,13 +2511,13 @@ system Shop {
       (await buildLoomModel(WITH_CHILDREN("relational"))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;
-    const gen1 = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }), {
+    const gen1 = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
       allowDestructive: true,
     })[0]!;
-    expect(() => buildMigrations(sys, memorySnapshotStore({ Sales: gen1.next }))).toThrow(
+    expect(() => contextDeltas(sys, chainStore(sys, { Sales: gen1.next }))).toThrow(
       MigrationDestructiveError,
     );
-    const gen2 = buildMigrations(sys, memorySnapshotStore({ Sales: gen1.next }), {
+    const gen2 = contextDeltas(sys, chainStore(sys, { Sales: gen1.next }), {
       allowDestructive: true,
     })[0]!;
     const drops = gen2.steps
@@ -2514,7 +2536,7 @@ system Shop {
       (await buildLoomModel(WITH_CHILDREN("relational", ORDER))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;
-    const out = buildMigrations(sys, memorySnapshotStore({ Sales: baseline }), {
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
       allowDestructive: true,
     })[0]!;
     expect(out.steps.some((s) => s.op === "dropTable" && s.name === "orders")).toBe(true);
@@ -2968,7 +2990,7 @@ ${extra}
     const baseline: SchemaSnapshot = {
       ...(await snapOf(BASE)),
     };
-    const steps = buildMigrations(sys, memorySnapshotStore({ S: baseline }), {
+    const steps = contextDeltas(sys, chainStore(sys, { S: baseline }), {
       backfillIntents: loom.backfillIntents,
     })[0]!.steps;
     expect(steps.map((s) => s.op)).toEqual(["addColumn", "alterColumnDefault"]);
@@ -2979,9 +3001,13 @@ ${extra}
     const expr = await buildLoomModel(
       src('name: string  status: string = "pending"', 'migration "m1" { A.status = name }'),
     );
-    const exprSteps = buildMigrations(expr.systems[0]!, memorySnapshotStore({ S: baseline }), {
-      backfillIntents: expr.backfillIntents,
-    })[0]!.steps;
+    const exprSteps = contextDeltas(
+      expr.systems[0]!,
+      chainStore(expr.systems[0]!, { S: baseline }),
+      {
+        backfillIntents: expr.backfillIntents,
+      },
+    )[0]!.steps;
     expect(exprSteps.map(renderPgStep)).toEqual([
       `ALTER TABLE "as" ADD COLUMN "status" TEXT NULL;`,
       [
@@ -3365,7 +3391,7 @@ system M {
     const sys = loom.systems[0]!;
     const baseline = v1Baseline(schemaFromModule(sys.subdomains[0]!));
     expect(() =>
-      buildMigrations(sys, memorySnapshotStore({ S: baseline }), {
+      contextDeltas(sys, chainStore(sys, { S: baseline }), {
         backfillIntents: loom.backfillIntents,
         sqlSteps: loom.sqlMigrationSteps,
       }),
@@ -3376,7 +3402,7 @@ system M {
     const loom = await buildLoomModel(V2_SRC);
     const sys = loom.systems[0]!;
     const baseline = v1Baseline(schemaFromModule(sys.subdomains[0]!));
-    const out = buildMigrations(sys, memorySnapshotStore({ S: baseline }), {
+    const out = contextDeltas(sys, chainStore(sys, { S: baseline }), {
       backfillIntents: loom.backfillIntents,
       sqlSteps: loom.sqlMigrationSteps,
       allowDestructive: true,
@@ -3579,7 +3605,9 @@ system M {
       ...schemaFromModule(v1.systems[0]!.subdomains[0]!),
     };
     const warnings: MigrationWarning[] = [];
-    const out = buildMigrations(v2.systems[0]!, memorySnapshotStore({ S: baseline }), { warnings });
+    const out = contextDeltas(v2.systems[0]!, chainStore(v2.systems[0]!, { S: baseline }), {
+      warnings,
+    });
 
     // The guess was made — no flag needed, because the collapse is
     // non-destructive.
@@ -3587,7 +3615,7 @@ system M {
     // …and it was announced.
     expect(warnings.map((w) => w.code)).toEqual(["loom.migration-rename-inferred"]);
     expect(warnings[0]!.message).toContain("bin_code -> supplier_ref");
-    expect(warnings[0]!.message).toContain('migration for module "S"');
+    expect(warnings[0]!.message).toContain('migration for module "C"');
   });
 
   it("omitting the sink changes nothing about the steps — the warning is additive", async () => {
@@ -3597,10 +3625,10 @@ system M {
       ...schemaFromModule(v1.systems[0]!.subdomains[0]!),
     };
     const withSink: MigrationWarning[] = [];
-    const a = buildMigrations(v2.systems[0]!, memorySnapshotStore({ S: baseline }), {
+    const a = contextDeltas(v2.systems[0]!, chainStore(v2.systems[0]!, { S: baseline }), {
       warnings: withSink,
     });
-    const b = buildMigrations(v2.systems[0]!, memorySnapshotStore({ S: baseline }), {});
+    const b = contextDeltas(v2.systems[0]!, chainStore(v2.systems[0]!, { S: baseline }), {});
     expect(b[0]!.steps).toEqual(a[0]!.steps);
     expect(withSink).toHaveLength(1);
   });
@@ -3608,23 +3636,25 @@ system M {
 
 describe("buildMigrations — consumer inbox for a durable channel declared in another context", () => {
   // The consumer's handlers claim in the inbox on every backend whose
-  // deployable hosts the durable channel, so the consumer module's migration
-  // creates the inbox although the channel is declared by a context of ANOTHER
-  // module.  The saga table carries no dedupe column.
+  // deployable hosts the durable channel, so the consumer's host records the
+  // inbox in its deployable chain although the channel is declared by ANOTHER
+  // context.  The saga table carries no dedupe column.
   const SRC = readFileSync("test/fixtures/corpus/saga-durable-cross-context.ddd", "utf8").replace(
     "__PLATFORM__",
-    "node",
+    platformSource("node"),
   );
 
-  it("creates the inbox in the consumer module, and no last_event_id on its saga table", async () => {
+  it("creates the inbox in the host's chain, and no last_event_id on its saga table", async () => {
     const loom = await buildLoomModel(SRC);
-    const out = buildMigrations(loom.systems[0]!, memorySnapshotStore({}), {});
-    const admin = out.find((d) => d.module === "Admin")!;
-    const created = admin.steps.filter(
-      (s): s is Extract<MigrationStep, { op: "createTable" }> => s.op === "createTable",
-    );
-    expect(created.map((s) => s.table.name)).toContain(INBOX_TABLE);
-    const feed = created.find((s) => s.table.name.endsWith("feeds"))!;
+    const out = buildMigrations(loom.systems[0]!, memorySnapshotStore());
+    const createdIn = (chain: string, module: string) =>
+      out
+        .find((d) => d.chain === chain && d.module === module)!
+        .steps.filter(
+          (s): s is Extract<MigrationStep, { op: "createTable" }> => s.op === "createTable",
+        );
+    expect(createdIn("deployable", "d").map((s) => s.table.name)).toContain(INBOX_TABLE);
+    const feed = createdIn("context", "AdminFeed").find((s) => s.table.name.endsWith("feeds"))!;
     expect(feed.table.columns.map((c) => c.name)).not.toContain("last_event_id");
   });
 });

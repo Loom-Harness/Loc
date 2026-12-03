@@ -30,7 +30,7 @@ const SRC = `system Warehouse {
   api OrdersApi from Core
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: elixir, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
 }`;
 
 async function files(): Promise<Map<string, string>> {
@@ -50,7 +50,7 @@ describe("vanilla elixir relational part-in-part", () => {
     // FK-topological order: the grandchild `tags` migration timestamp trails its
     // parent `lines` migration (else `references(:lines)` runs before `lines` exists).
     const linesMig = [...all.keys()].find((p) => /migrations\/.*create_lines\.exs$/.test(p))!;
-    const ts = (p: string) => Number(p.match(/migrations\/(\d+)_/)![1]);
+    const ts = (p: string) => Number(p.match(/\/(\d+)_create_\w+\.exs$/)![1]);
     expect(ts(tagPath)).toBeGreaterThan(ts(linesMig));
   });
 

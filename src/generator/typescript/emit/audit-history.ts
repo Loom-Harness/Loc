@@ -43,6 +43,7 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { renderTsExpr } from "../render-expr.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
+import { historyRowOf, historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
  *  file. */
@@ -243,18 +244,23 @@ export function renderHistoryEntryMapper(
  *
  *  Ordered oldest-first: a timeline reads forwards, and `at` + the
  *  `(target_type, target_id)` index make it the natural scan order. */
-export function historySelectStatement(agg: EnrichedAggregateIR, usingMikro: boolean): string[] {
+export function historySelectStatement(
+  context: string,
+  agg: EnrichedAggregateIR,
+  usingMikro: boolean,
+): string[] {
   if (usingMikro) {
     return [
-      `const __rows = await db.find(AuditRecordRow, { targetType: ${JSON.stringify(agg.name)}, targetId: id }, { orderBy: { at: "asc" } });`,
+      `const __rows = await db.find(${historyRowOf("audit", context, agg.name)}, { targetType: ${JSON.stringify(agg.name)}, targetId: id }, { orderBy: { at: "asc" } });`,
     ];
   }
+  const table = historyTableOf("audit", context, agg.name, "schema");
   return [
     `const __rows = await db`,
     `  .select()`,
-    `  .from(schema.auditRecords)`,
-    `  .where(and(eq(schema.auditRecords.targetType, ${JSON.stringify(agg.name)}), eq(schema.auditRecords.targetId, id)))`,
-    `  .orderBy(schema.auditRecords.at);`,
+    `  .from(${table})`,
+    `  .where(and(eq(${table}.targetType, ${JSON.stringify(agg.name)}), eq(${table}.targetId, id)))`,
+    `  .orderBy(${table}.at);`,
   ];
 }
 

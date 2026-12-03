@@ -12,18 +12,19 @@ import {
   sourceBands,
   sourceSpanFor,
 } from "../../web/src/build/correspondence.js";
+import { onBackend } from "../_helpers/backend-system.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
 // Source ↔ output correspondence — the headless gate for M-T8.20 slice 3.
 //
 // The claim the feature makes is "hover a declaration and watch it light up
-// ACROSS EVERY TARGET", so the fixture has to be a system that actually ships
-// several: `web/src/examples/acme.ddd` deploys the same `aggregate Product`
-// on .NET (`api/`, `catalog_api/`) AND Hono (`catalog_web/`), plus a React
-// frontend (`web_app/`) whose pages the `scaffold` macro synthesises.  A
-// single-backend fixture would let the mapping be accidentally
-// TypeScript-shaped and still pass.
+// ACROSS EVERY TARGET".  `web/src/examples/acme.ddd` deploys `aggregate
+// Product` on its one backend `api` (.NET) plus a React frontend (`web_app/`)
+// whose pages the `scaffold` macro synthesises.  A context belongs to exactly
+// one backend, so the Hono side is the same model generated with `api` on
+// node: both generations map one declaration, and a mapping that was
+// accidentally TypeScript-shaped would fail the .NET one.
 //
 // Both directions are driven against a REAL sourcemap from a real generate —
 // never a hand-written fixture — so a change to what the recorder records
@@ -43,8 +44,11 @@ interface Fixture {
   files: Map<string, string>;
 }
 
-async function fixture(file: string): Promise<Fixture> {
-  const source = readFileSync(file, "utf-8");
+async function fixture(file: string, platform?: "node"): Promise<Fixture> {
+  const shipped = readFileSync(file, "utf-8");
+  // `onBackend` only rewrites the deployable's `platform:` clause, below every
+  // declaration these tests hover, so lines and offsets above it are shared.
+  const source = platform ? onBackend(shipped, "api", platform) : shipped;
   // Through the shared helper, so the fixture is gated on phases ①/④/⑦ —
   // asserting on output no `ddd generate` could produce would prove nothing.
   const files = await generateSystemFiles(source, { sourcemap: true });
@@ -69,28 +73,34 @@ function deployableOf(file: string): string {
 }
 
 describe("correspondence — `.ddd` position → generated files (across targets)", () => {
-  it("maps `aggregate Product` onto BOTH .NET deployables and the Hono one", async () => {
-    const { map, dddPath, source } = await fixture(ACME);
-    const at = correspondenceAt(map, dddPath, lineOf(source, "aggregate Product"), source);
+  it("maps `aggregate Product` onto the .NET backend and, generated on node, the Hono one", async () => {
+    const dotnet = await fixture(ACME);
+    const node = await fixture(ACME, "node");
+    const hover = (f: Fixture) =>
+      correspondenceAt(f.map, f.dddPath, lineOf(f.source, "aggregate Product"), f.source);
+    const atDotnet = hover(dotnet);
+    const atNode = hover(node);
 
-    expect(at).not.toBeNull();
+    expect(atDotnet).not.toBeNull();
+    expect(atNode).not.toBeNull();
     // The label is the declaration the cursor points at — NOT the narrower
     // `Products.Product.update` the `crudish` token on the same line
     // synthesises (see `labelOf`).
-    expect(at!.construct).toBe("Products.Product");
+    expect(atDotnet!.construct).toBe("Products.Product");
+    expect(atNode!.construct).toBe("Products.Product");
 
-    const files = at!.files.map((f) => f.file);
-    // .NET — the shared `api` deployable and the Catalog-only `catalog_api`.
-    expect(files).toContain("api/Domain/Products/Product.cs");
-    expect(files).toContain("catalog_api/Domain/Products/Product.cs");
+    // .NET — the aggregate emitted as C#.
+    const dotnetFiles = atDotnet!.files.map((f) => f.file);
+    expect(dotnetFiles).toContain("api/Domain/Products/Product.cs");
     // Hono — the same aggregate emitted as TypeScript.
-    expect(files).toContain("catalog_web/domain/product.ts");
-    expect(files).toContain("catalog_web/http/product.routes.ts");
+    const nodeFiles = atNode!.files.map((f) => f.file);
+    expect(nodeFiles).toContain("api/domain/product.ts");
+    expect(nodeFiles).toContain("api/http/product.routes.ts");
 
-    // The "across every target" claim, asserted rather than assumed: at
-    // least three separate deployable projects light up from one hover.
-    const deployables = new Set(files.map(deployableOf));
-    expect(deployables.size).toBeGreaterThanOrEqual(3);
+    // The "across every target" claim, asserted rather than assumed: each
+    // generation lights up its own target language only.
+    expect(dotnetFiles.every((f) => !f.endsWith(".ts"))).toBe(true);
+    expect(nodeFiles.every((f) => !f.endsWith(".cs"))).toBe(true);
   });
 
   it("maps the `ui WebApp` declaration onto the React frontend's pages", async () => {
@@ -165,10 +175,10 @@ describe("correspondence — `.ddd` position → generated files (across targets
 
 describe("correspondence — generated position → `.ddd` span (the reverse)", () => {
   it("resolves a line of the Hono aggregate back to the declaration it came from", async () => {
-    const { map, source } = await fixture(ACME);
+    const { map, source } = await fixture(ACME, "node");
     const declLine = lineOf(source, "aggregate Product");
 
-    const back = sourceSpanFor(map, "catalog_web/domain/product.ts", 5, undefined, source);
+    const back = sourceSpanFor(map, "api/domain/product.ts", 5, undefined, source);
     expect(back).not.toBeNull();
     expect(back!.construct).toBe("Products.Product");
     expect(back!.startLine).toBe(declLine);
@@ -178,15 +188,23 @@ describe("correspondence — generated position → `.ddd` span (the reverse)", 
   });
 
   it("resolves a line of the .NET aggregate back to the SAME `.ddd` span", async () => {
-    const { map, dddPath, source } = await fixture(ACME);
-    const hono = sourceSpanFor(map, "catalog_web/domain/product.ts", 5, undefined, source);
-    const dotnet = sourceSpanFor(map, "api/Domain/Products/Product.cs", 5, undefined, source);
+    const onDotnet = await fixture(ACME);
+    const onNode = await fixture(ACME, "node");
+    const hono = sourceSpanFor(onNode.map, "api/domain/product.ts", 5, undefined, onNode.source);
+    const dotnet = sourceSpanFor(
+      onDotnet.map,
+      "api/Domain/Products/Product.cs",
+      5,
+      undefined,
+      onDotnet.source,
+    );
+    expect(hono).not.toBeNull();
     expect(dotnet).not.toBeNull();
     // One declaration, two targets, one span — this is the round-trip the
     // whole feature rests on.
     expect(dotnet!.span).toEqual(hono!.span);
-    expect(dotnet!.path).toBe(hono!.path);
-    expect(dotnet!.path.endsWith(dddPath.split("/").pop()!)).toBe(true);
+    expect(dotnet!.path.endsWith(onDotnet.dddPath.split("/").pop()!)).toBe(true);
+    expect(hono!.path.endsWith(onNode.dddPath.split("/").pop()!)).toBe(true);
   });
 
   it("round-trips: every forward highlight resolves back to the hovered line", async () => {
@@ -208,17 +226,15 @@ describe("correspondence — generated position → `.ddd` span (the reverse)", 
   });
 
   it("answers null for an unmapped generated file and an unmapped line", async () => {
-    const { map, source } = await fixture(ACME);
+    const { map, source } = await fixture(ACME, "node");
     expect(sourceSpanFor(map, "docker-compose.yml", 1, undefined, source)).toBeNull();
-    expect(
-      sourceSpanFor(map, "catalog_web/domain/product.ts", 100_000, undefined, source),
-    ).toBeNull();
+    expect(sourceSpanFor(map, "api/domain/product.ts", 100_000, undefined, source)).toBeNull();
   });
 });
 
 describe("correspondence — colour bands (the godbolt toggle)", () => {
   it("gives one band per construct in the source, and the same hue on both sides", async () => {
-    const { map, dddPath, source } = await fixture(ACME);
+    const { map, dddPath, source } = await fixture(ACME, "node");
     const bands = sourceBands(map, dddPath, source);
     const product = bands.find((b) => b.construct === "Products.Product");
     expect(product).toBeDefined();
@@ -228,7 +244,7 @@ describe("correspondence — colour bands (the godbolt toggle)", () => {
       expect(bands[i]!.startLine).toBeGreaterThanOrEqual(bands[i - 1]!.startLine);
     }
 
-    const generated = generatedBands(map, "catalog_web/domain/product.ts");
+    const generated = generatedBands(map, "api/domain/product.ts");
     expect(generated.some((b) => b.construct === "Products.Product")).toBe(true);
     // The mapping IS the colour: one construct, one hue, both sides.
     expect(constructHue("Products.Product")).toBe(constructHue("Products.Product"));
@@ -239,9 +255,9 @@ describe("correspondence — colour bands (the godbolt toggle)", () => {
   });
 
   it("lists every mapped generated file", async () => {
-    const { map } = await fixture(ACME);
+    const { map } = await fixture(ACME, "node");
     const listed = mappedFiles(map);
-    expect(listed).toContain("catalog_web/domain/product.ts");
+    expect(listed).toContain("api/domain/product.ts");
     expect(listed).toEqual([...listed].sort());
   });
 });

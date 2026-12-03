@@ -1,0 +1,151 @@
+// The canonical `create` / `destroy` AUTHORIZATION GATE served through
+// handlers — the twin of `lifecycle-guard.ddd`, spelled with
+// `context … with scaffoldHandlers` + `api … with scaffoldApi(of: …)` instead
+// of the derived routes of `api … from …`.
+//
+// A scaffolded handler is the request door: `POST /shipments` runs
+// `let o = Shipment.create(…)`, `DELETE /shipments/{id}` runs
+// `let o = Shipments.get(id)  Shipments.remove(o)`.  Neither body carries a
+// `requires` of its own — the gates live on the aggregate's lifecycle actions,
+// and the handler owes them exactly as the derived route does (`callGates`):
+//
+//   * `create` — principal-only, checked before the factory.  → 403.
+//   * `Shipment.destroy` — principal AND row (`quantity == 0`), checked on the
+//     loaded row before the delete.  → 403 for a restocked row.
+//   * `Crate.destroy` — principal-only, on an `audited` aggregate.
+//   * `Shipment.hold` — principal-only, on an operation the handler calls on
+//     the row it loads.
+//
+// The handler refuses in the derived route's order (the gate ladder): a
+// principal-only gate runs before the load, a row-reading one right after it,
+// both ahead of the `If-Match` check — so a refused caller gets
+// 403 for a missing id and a stale `If-Match` alike (the `authzLadder`'s
+// "gate order" arms).
+//
+// `Crate`'s create is UNGATED — the control that keeps a "gate every create"
+// emitter from passing.  The `Receiving` workflow is the IN-PROCESS control:
+// it creates a gated `Shipment` from an event, with no request principal, and
+// must not be refused — a workflow or reactor body is not the request door.
+system LifecycleGuardScaffolded {
+  user { id: string  permissions: string[] }
+
+  subdomain Ops {
+    permissions { manage }
+
+    context Warehouse with scaffoldHandlers {
+      aggregate Shipment {
+        reference: string
+        quantity: int = 0
+        held: bool = false
+
+        invariant shipmentReferenceNeedsAt: reference.length >= 3
+
+        // Principal-only guard: no `this` exists yet.
+        create(reference: string) {
+          requires currentUser.permissions.contains(permissions.manage)
+        }
+
+        // Principal AND row: the loaded aggregate is the receiver.
+        destroy {
+          requires currentUser.permissions.contains(permissions.manage) && quantity == 0
+        }
+
+        operation restock(by: int) {
+          precondition by > 0
+          quantity := quantity + by
+        }
+
+        // Principal-only operation gate.
+        operation hold() {
+          requires currentUser.permissions.contains(permissions.manage)
+          held := true
+        }
+      }
+
+      repository Shipments for Shipment { }
+
+      event CrateReady { crate: Crate id }
+      channel Lifecycle {
+        carries: CrateReady
+        delivery: broadcast
+        retention: ephemeral
+      }
+
+      aggregate Crate audited {
+        label: string
+
+        // No create guard — the ungated control.
+        create(label: string) { }
+
+        // Starts the workflow below, which creates a GUARDED Shipment.
+        operation release() {
+          emit CrateReady { crate: id }
+        }
+
+        // Principal-ONLY destroy guard: the gate never reads the loaded row.
+        destroy {
+          requires currentUser.permissions.contains(permissions.manage)
+        }
+      }
+
+      repository Crates for Crate { }
+
+      // The in-process door: a subscriber creates the guarded aggregate with
+      // no request principal, and is not refused.
+      workflow Receiving {
+        crateId: Crate id
+        create(e: CrateReady) by e.crate {
+          let ship = Shipment.create(reference: "auto")
+        }
+      }
+    }
+  }
+
+  // The AUTHORIZED half of every gate.  The denial half is this fixture's
+  // `authzLadder` (its `.corpus.json`): an always-deny gate fails this block,
+  // a no-op gate fails the ladder's `unauthorized` arms.
+  test e2e "the manage permission opens the handler gates, and the ungated control needs none" against d {
+    // ── GATE 1: principal-only CREATE through the create handler ────────────
+    let ship = api.shipments.create({ reference: "SH-1" })
+    expect(api.shipments.getById(ship).reference).toBe("SH-1")
+
+    // ── The UNGATED control ─────────────────────────────────────────────────
+    let crate = api.crates.create({ label: "C-1" })
+    expect(api.crates.getById(crate).label).toBe("C-1")
+
+    // ── GATE 2: principal AND row through the destroy handler ──────────────
+    // Principal half true, row half false → 403, and the row stays.
+    api.shipments.restock(ship, { by: 3 })
+    api.shipments.hold(ship, { })
+    expect(api.shipments.getById(ship).held).toBe(true)
+    expect(api.shipments.destroy(ship)).toThrow(403)
+    expect(api.shipments.getById(ship).reference).toBe("SH-1")
+
+    // Both halves true → it destroys.
+    let zeroed = api.shipments.create({ reference: "SH-2" })
+    api.shipments.destroy(zeroed)
+    expect(api.shipments.getById(zeroed)).toThrow(404)
+
+    // ── The IN-PROCESS door: the subscriber's create is not gated ───────────
+    api.crates.release(crate, { })
+    expect(api.crates.all().total).toBe(1)
+    expect(api.shipments.all().total).toBe(2)
+
+    // ── GATE 3: principal-only destroy, on the audited aggregate ────────────
+    api.crates.destroy(crate)
+    expect(api.crates.getById(crate)).toThrow(404)
+  }
+
+  api WarehouseApi with scaffoldApi(of: Ops)
+  storage primary { type: postgres }
+  resource warehouseState { for: Warehouse, kind: state, use: primary }
+
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Warehouse]
+    dataSources: [warehouseState]
+    serves: WarehouseApi
+    port: 4000
+    auth: required
+  }
+}

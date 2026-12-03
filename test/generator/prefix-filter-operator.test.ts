@@ -30,6 +30,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string, extra = ""): string => `
 system Tree {
@@ -52,7 +53,7 @@ system Tree {
   storage primary { type: postgres }
   resource docsState { for: Docs, kind: state, use: primary }
   deployable d {
-    platform: ${platform}${extra}
+    platform: ${platformSource(platform)}${extra}
     contexts: [Docs]
     dataSources: [docsState]
     serves: DocsApi

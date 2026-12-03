@@ -4,6 +4,7 @@ import { aggregateTableName } from "../../ir/enrich/storage-names.js";
 import { eventLogCarriesTenant, eventsKeepOriginFrame } from "../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import { type CachedByIdRead, cachePlanFor } from "../../ir/plan/cache.js";
+import { historySchemas } from "../../ir/plan/history-tables.js";
 import {
   channelPlan,
   deployableNeedsInbox,
@@ -11,6 +12,7 @@ import {
   hasDurableEvents,
   workflowsDedupe,
 } from "../../ir/plan/index.js";
+import { chainHistories } from "../../ir/plan/migration-chains.js";
 import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../ir/plan/test-principal.js";
 import { unionInstanceName } from "../../ir/stdlib/unions.js";
@@ -43,7 +45,6 @@ import {
 import { apiResourceBindings } from "../../ir/util/api-resource-binding.js";
 import { aggHasAuditedTarget } from "../../ir/util/audit-capability.js";
 import { directParentName } from "../../ir/util/containment-parent.js";
-import { migratesAtBoot } from "../../ir/util/databases.js";
 import { discardedAggregates } from "../../ir/util/discards.js";
 import { aggregateHasFileField } from "../../ir/util/file-field.js";
 import {
@@ -186,7 +187,11 @@ import type { OpFragment } from "./emit/entity.js";
 import { renderExternHookImpl } from "./emit/extern.js";
 import { renderId } from "./emit/ids.js";
 import { renderHttpMetrics } from "./emit/metrics.js";
-import { emitDotnetMigrations } from "./emit/migrations.js";
+import {
+  type EfMigrationChain,
+  efMigrationChainsOf,
+  emitDotnetMigrations,
+} from "./emit/migrations.js";
 import {
   renderOutboxDelivery,
   renderOutboxDispatcher,
@@ -843,7 +848,10 @@ function emitProjectFromContexts(
     // (`emitDapperMigrations`) — every table the repositories and the workflow /
     // saga / outbox / projection / audit / provenance surfaces read is in that
     // chain, so this adapter keeps no DDL of its own.
-    out.set("Infrastructure/Persistence/DbSchema.cs", renderDapperMigrationRunner(ns));
+    out.set(
+      "Infrastructure/Persistence/DbSchema.cs",
+      renderDapperMigrationRunner(ns, chainHistories(system.sys, system.migrations ?? [])),
+    );
     // The connection lease every Dapper repository opens + the ambient
     // unit-of-work transaction it enlists in, so a `transactional` workflow's
     // saves share ONE connection + transaction (dapper-session.ts).
@@ -928,7 +936,10 @@ function emitProjectFromContexts(
       out.set("Infrastructure/Persistence/ProvenanceRecord.cs", renderProvenanceRecord(ns));
       out.set(
         "Infrastructure/Persistence/Configurations/ProvenanceRecordConfiguration.cs",
-        renderProvenanceRecordConfiguration(ns),
+        renderProvenanceRecordConfiguration(
+          ns,
+          historySchemas(contexts, system.sys, "provenance")[0],
+        ),
       );
     }
     // Persisted workflow-correlation state POCOs + EF configs (one per
@@ -995,6 +1006,10 @@ function emitProjectFromContexts(
             dbContextSrc,
           ),
         interceptor: out.has("Infrastructure/Persistence/AuditableInterceptor.cs"),
+        efChains:
+          system.deployable.persistence === "dapper"
+            ? []
+            : efMigrationChainsOf(system.migrations ?? [], system.sys),
         ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
       },
     );
@@ -1014,7 +1029,7 @@ function emitProjectFromContexts(
     if (!usingDapper) {
       out.set(
         "Infrastructure/Persistence/Configurations/AuditRecordConfiguration.cs",
-        renderAuditRecordConfiguration(ns),
+        renderAuditRecordConfiguration(ns, historySchemas(contexts, system.sys, "audit")[0]),
       );
     }
     out.set("Application/Common/IAuditWriter.cs", renderAuditWriterInterface(ns, usingDapper));
@@ -1105,14 +1120,14 @@ function emitProjectFromContexts(
   // Dapper column layout and run by `DbSchema.EnsureAsync` instead of
   // `Database.Migrate()` (Program.cs branches on `usingDapper` first).
   if (usingDapper && system.migrations && system.migrations.length > 0) {
-    emitDapperMigrations(system.migrations, ns, out);
+    emitDapperMigrations(system.migrations, ns, out, system.sys);
   }
   // The co-located `<field>_provenance` columns are ordinary MigrationsIR
   // columns, so both runners pick them up from the chain's own generations.
   const hasMigrations = !usingDapper && !!(system.migrations && system.migrations.length > 0);
-  if (hasMigrations) {
-    emitDotnetMigrations(system.migrations!, ns, out);
-  }
+  const efMigrationChains = hasMigrations
+    ? emitDotnetMigrations(system.migrations!, ns, out, system.sys)
+    : [];
   // First-boot seed data (database-seeding.md) — emits
   // Infrastructure/Persistence/Seed.cs when the served contexts declare any
   // `seed` block.  Through the domain `Create` (D-SEED-PATH), ship-once per
@@ -1207,9 +1222,7 @@ function emitProjectFromContexts(
     // the other four frameworks use).  Every non-feliz framework stays `vite`.
     spaBuildKind: system.deployable.uiFramework === "feliz" ? "feliz" : "vite",
     hasMigrations,
-    // A deployable that shares its storage's database with an earlier one
-    // leaves the schema to that database's migrator.
-    migratesAtBoot: migratesAtBoot(system.sys, system.deployable),
+    efMigrationChains,
     hasSeeds,
     emitTrace,
     usingDapper,
@@ -1814,7 +1827,7 @@ function emitProject(
      *  .NET-SDK+Node stage, since Feliz builds via `dotnet fable` + `vite`). */
     spaBuildKind?: "vite" | "feliz";
     hasMigrations?: boolean;
-    migratesAtBoot?: boolean;
+    efMigrationChains?: readonly EfMigrationChain[];
     hasSeeds?: boolean;
     emitTrace?: boolean;
     usingDapper?: boolean;
@@ -1905,7 +1918,6 @@ function emitProject(
   const usesStamping = !!options?.usesStamping;
   const hasEmbeddedSpa = !!options?.hasEmbeddedSpa;
   const hasMigrations = !!options?.hasMigrations;
-  const migratesAtBoot = options?.migratesAtBoot;
   const hasSeeds = !!options?.hasSeeds;
   const emitTrace = !!options?.emitTrace;
   const usingDapper = !!options?.usingDapper;
@@ -1939,7 +1951,7 @@ function emitProject(
       usesStamping,
       hasEmbeddedSpa,
       hasMigrations,
-      migratesAtBoot,
+      efMigrationChains: options?.efMigrationChains,
       hasSeeds,
       emitTrace,
       usingDapper,

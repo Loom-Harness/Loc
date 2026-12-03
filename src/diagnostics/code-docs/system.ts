@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.anonymous-route-tenant-data": "17-auth.md#anonymous-routes--requires-true",
   "loom.api-call-principal-unsupported": "../auth.md#calling-an-api-that-requires-auth",
   "loom.cache-read-uncached": "../resources.md#the-by-id-read-cache--kind-cache",
   "loom.cache-writer-not-evicting": "../resources.md#the-by-id-read-cache--kind-cache",
@@ -54,6 +55,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.datasource-context-unlisted": "14-apis-storage-resources-channels.md#resource",
   "loom.datasource-duplicate": "14-apis-storage-resources-channels.md#resource",
   "loom.datasource-multiple-storages": "14-apis-storage-resources-channels.md#resource",
+  "loom.deployable-shares-context": "02-systems-and-topology.md#deployable",
   "loom.serves-on-frontend":
     "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
   "loom.serves-unknown-api":

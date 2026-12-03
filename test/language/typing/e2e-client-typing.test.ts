@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { isExpression, type Model } from "../../../src/language/generated/ast.js";
 import { tyKey, typingSession } from "../../../src/language/typing/index.js";
 import { parseString } from "../../_helpers/index.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function typeOfText(src: string, text: string): Promise<string> {
   const model = (await parseString(src, { validate: false })).model as Model;
@@ -139,7 +140,7 @@ describe("the e2e api client's request bodies, typed as what the client sends", 
     // macro-built reference is never linked.
     const src = readFileSync("test/fixtures/corpus/scaffold-get-find.ddd", "utf8").replace(
       "__PLATFORM__",
-      "node",
+      platformSource("node"),
     );
     expect(await typeOfText(src, `api.shop.getOrderByCode({ code: "C2" }).code`)).toBe("p:string");
   });

@@ -76,6 +76,7 @@ const SRC = `system Shop {
 
   deployable web {
     platform: web
+    design: mantine
     targets: api
     // the compose binding carries per-param wiring the picker can't express
     ui: WebApp { Catalog: api, Sales: api }

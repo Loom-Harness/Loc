@@ -56,7 +56,8 @@ system Acme {
 /** `(column name → nullable)` for the `provenance_records` CREATE TABLE in the
  *  emitted SQL migrations — the real-Postgres side. */
 function columnsFromSql(sql: string): Map<string, boolean> {
-  const body = /CREATE TABLE "provenance_records" \(\n([\s\S]*?)\n\);/.exec(sql)?.[1];
+  // In context S's schema: the history table is the context's.
+  const body = /CREATE TABLE "s"\."provenance_records" \(\n([\s\S]*?)\n\);/.exec(sql)?.[1];
   expect(body, "provenance_records CREATE TABLE in the emitted migrations").toBeDefined();
   const out = new Map<string, boolean>();
   for (const line of (body as string).split("\n")) {
@@ -75,7 +76,7 @@ function columnsFromSql(sql: string): Map<string, boolean> {
  *  is NOT NULL iff it carries `.notNull()` or `.primaryKey()`. */
 function columnsFromDrizzle(schema: string): Map<string, boolean> {
   const body =
-    /export const provenanceRecords = pgTable\("provenance_records", \{([\s\S]*?)\n\}/.exec(
+    /export const sProvenanceRecords = sSchema\.table\("provenance_records", \{([\s\S]*?)\n\}/.exec(
       schema,
     )?.[1];
   expect(body, "provenanceRecords pgTable in db/schema.ts").toBeDefined();
@@ -128,10 +129,11 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
     const sqlFiles = [...files.keys()].filter(
       (p) => p.includes("db/migrations/") && p.endsWith(".sql"),
     );
-    // One generation, no out-of-chain migration beside it.
-    expect(sqlFiles).toEqual([expect.stringMatching(/_sales_initial\.sql$/)]);
+    // The context chain's one generation, no out-of-chain migration beside
+    // it: the history table is the context's, in its schema.
+    expect(sqlFiles.sort()).toEqual([expect.stringMatching(/_s_initial\.sql$/)]);
     const initial = files.get(sqlFiles[0]!)!;
-    expect(initial).toContain('CREATE TABLE "provenance_records"');
+    expect(initial).toContain('CREATE TABLE "s"."provenance_records"');
     expect(initial).toContain('CREATE INDEX "provenance_records_correlation_idx"');
     // The co-located lineage column is a nullable jsonb on the aggregate's own
     // table, on both runtime paths: the SQL CREATE and the Drizzle `orders`

@@ -59,6 +59,13 @@ system Shop {
 }
 `;
 
+/** Every chain file under `<dir>/migrations/`, as its path inside it. */
+const chainFiles = (dir: string): string[] =>
+  (fs.readdirSync(path.join(dir, "migrations"), { recursive: true }) as string[])
+    .map((f) => f.split(path.sep).join("/"))
+    .filter((f) => f.endsWith(".json"))
+    .sort();
+
 describe("migrate add — destructive-change gate", () => {
   it("aborts a NOT-NULL-add delta without --allow-destructive, then records it with the flag", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-destructive-"));
@@ -69,7 +76,7 @@ describe("migrate add — destructive-change gate", () => {
     fs.writeFileSync(dddPath, V1);
     const first = runCli(["migrate", "add", "initial", dddPath]);
     expect(first.status).toBe(0);
-    expect(fs.readdirSync(path.join(tmp, "migrations"))).toHaveLength(1);
+    expect(chainFiles(tmp)).toHaveLength(1);
 
     // 2) V2 adds the required column → recording it aborts as destructive,
     //    and nothing is written.
@@ -78,7 +85,7 @@ describe("migrate add — destructive-change gate", () => {
     expect(blocked.status).not.toBe(0);
     expect(blocked.stderr).toMatch(/destructive/i);
     expect(blocked.stderr).toMatch(/status/);
-    expect(fs.readdirSync(path.join(tmp, "migrations"))).toHaveLength(1);
+    expect(chainFiles(tmp)).toHaveLength(1);
 
     // …and generate refuses the unrecorded change.
     const unrecorded = runCli(["generate", "system", dddPath, "-o", out]);
@@ -90,7 +97,7 @@ describe("migrate add — destructive-change gate", () => {
     //    path.
     const allowed = runCli(["migrate", "add", "add-status", dddPath, "--allow-destructive"]);
     expect(allowed.status).toBe(0);
-    const entries = fs.readdirSync(path.join(tmp, "migrations")).sort();
+    const entries = chainFiles(tmp).sort();
     expect(entries).toHaveLength(2);
     expect(
       JSON.parse(fs.readFileSync(path.join(tmp, "migrations", entries[1]!), "utf8"))
@@ -98,8 +105,7 @@ describe("migrate add — destructive-change gate", () => {
     ).toBe(true);
     expect(runCli(["generate", "system", dddPath, "-o", out]).status).toBe(0);
     const migDir = path.join(out, "api", "db", "migrations");
-    const delta = fs
-      .readdirSync(migDir)
+    const delta = (fs.readdirSync(migDir, { recursive: true }) as string[])
       .filter((f) => f.endsWith("_add_status.sql"))
       .map((f) => fs.readFileSync(path.join(migDir, f), "utf8"))
       .join("\n");

@@ -217,6 +217,9 @@ export const ENTRY_KIND_PROBES = {
   ready: { none: "infrastructure: anonymous by its declared role; not a model rule" },
   metrics: { none: "infrastructure: the scrape token is a deployment secret, not a model rule" },
   openapi: { none: "infrastructure: gated like /metrics; not a model rule" },
+  info: {
+    none: "infrastructure: gated like /metrics; it reports the generation, not a model rule",
+  },
   testReset: { none: "the harness contract's optional reset entry (H5), not a model rule" },
   authMe: {
     none: "sign-in infrastructure outside the reference document; its 401 is the authn probes' on every api entry",
@@ -382,7 +385,11 @@ class Generator {
 
   run(): void {
     for (const entry of this.entries) {
+      // An entry refusing every caller (a deny-by-default gate) has no granted
+      // path to observe: its deny probe and authn are all it can be probed for.
+      const denied = this.refusingGates(entry).some((g) => isLiteralFalse(g.expr));
       for (const family of familiesOf(entry.kind)) {
+        if (denied && family !== "authn" && family !== "requires") continue;
         try {
           this.family(entry, family);
         } catch (err) {
@@ -464,8 +471,10 @@ class Generator {
     return t.via === "http" ? operationOf(this.a.openapi, t.method, t.path) : undefined;
   }
 
+  /** The gates that can refuse a caller.  A `requires true` refuses none: it
+   *  opens its route to every caller, the anonymous one included. */
   private refusingGates(entry: Entry): RuleGate[] {
-    return this.rulesOf(entry).gates.filter((g) => !g.folds);
+    return this.rulesOf(entry).gates.filter((g) => !g.folds && !isLiteralTrue(g.expr));
   }
 
   // ── principals ──
@@ -1050,7 +1059,11 @@ class Generator {
 
   private requires(entry: Entry): void {
     if (entry.trigger.via !== "http") return;
-    const gates = this.refusingGates(entry);
+    // A deny gate refuses whatever the other gates decide, so it is the only
+    // gate whose refusal can be observed.
+    const all = this.refusingGates(entry);
+    const denies = all.filter((g) => isLiteralFalse(g.expr));
+    const gates = denies.length > 0 ? denies : all;
     if (gates.length === 0) return;
     const owner = this.aggregateOf(entry);
     const { method, path } = entry.trigger;
@@ -1060,8 +1073,11 @@ class Generator {
         ? `deny-by-default: ${owner?.agg.name ?? entryLabel(entry)} has no ${entry.kind === "destroy" ? "write" : "read"} gate under \`enforcement: denyByDefault\``
         : `requires: ${ownerLabel(entry)} requires ${gate.source ?? printGateExpr(gate.expr)}`;
       const rule: ProbeRule = { kind: deny ? "deny-by-default" : "requires", statement };
-      // The refused principal passes every other gate on the way.
-      const others = this.grantAll(entry).filter((w) => w.expr !== gate.expr);
+      // The refused principal passes every other gate on the way; a gate the
+      // ladder repeats (a handler's own `requires` and the same one on the
+      // operation it calls) is the same gate, so it is compared as written.
+      const refusedAs = printGateExpr(gate.expr);
+      const others = this.grantAll(entry).filter((w) => printGateExpr(w.expr) !== refusedAs);
       const setupGates = owner ? this.grantAll(this.createEntry(owner.agg.name)) : [];
       const refused = this.principal([...others, { expr: gate.expr, want: false }], "A");
       const granted = deny
@@ -1566,6 +1582,10 @@ function dedupe(xs: unknown[]): unknown[] {
     seen.add(k);
     return true;
   });
+}
+
+function isLiteralTrue(e: ExprIR): boolean {
+  return e.kind === "literal" && e.lit === "bool" && e.value === "true";
 }
 
 function isLiteralFalse(e: ExprIR): boolean {

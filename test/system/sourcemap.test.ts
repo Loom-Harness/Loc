@@ -29,16 +29,18 @@ function wireSourceOf(origin: WireOriginRef | undefined): WireSourceRef | undefi
   return wireSourceOf(origin.from);
 }
 
-const BRACKETED: string[] = ["node", "dotnet", "elixir", "python", "java"];
+const BRACKETED: Backend[] = ["node", "dotnet", "elixir", "python", "java"];
 
 const AGGREGATE_NAMES = ["Order", "Product"];
 
 // One module, two aggregates (fields + operations), a valueobject, and an
-// event — served by all five backend platforms so the fan-out slices can
-// reuse this fixture unmodified.  The Phoenix deployable also mounts a
-// scaffolded ui, so its pages carry a `macro` origin (the case the fan-out
-// slices need to prove alongside the `source` case).
-const SOURCE = `
+// event — one model, generated once per backend platform (a context belongs to
+// exactly one deployable) so the fan-out slices can reuse this fixture
+// unmodified.  The Phoenix deployable also mounts a scaffolded ui, so its pages
+// carry a `macro` origin (the case the fan-out slices need to prove alongside
+// the `source` case).  Every variant shares HEAD, so a span inside it is the
+// same offset in each.
+const HEAD = `
 system SourceMapDemo {
   subdomain Sales {
     context Orders {
@@ -146,15 +148,43 @@ system SourceMapDemo {
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi from Sales
   ui SalesUi with scaffold(subdomains: [Sales]) { }
-
-  deployable honoApi    { platform: node                          contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
-  deployable dotnetApi  { platform: dotnet                        contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable pythonApi  { platform: python                        contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }
-  deployable javaApi    { platform: java                          contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }
-  deployable phoenixApi { platform: elixir contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000 }
-  deployable reactApp   { platform: web targets: honoApi ui: SalesUi port: 3001 }
-}
 `;
+
+type Backend = "node" | "dotnet" | "python" | "java" | "elixir";
+const BACKENDS: readonly Backend[] = ["node", "dotnet", "python", "java", "elixir"];
+
+/** The one backend deployable hosting `Orders`, per platform.  The node
+ *  variant also carries the React frontend, which targets it. */
+const DEPLOYABLES: Record<Backend, string> = {
+  node: [
+    "  deployable honoApi  { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }",
+    "  deployable reactApp { platform: web design: mantine targets: honoApi ui: SalesUi port: 3001 }",
+  ].join("\n"),
+  dotnet:
+    "  deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }",
+  python:
+    "  deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
+  java: "  deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
+  elixir:
+    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000 }",
+};
+
+const sourceOn = (platform: Backend): string => `${HEAD}\n${DEPLOYABLES[platform]}\n}\n`;
+
+/** The node variant — the one every node- and React-only assertion reads. */
+const SOURCE = sourceOn("node");
+
+/** The `--sourcemap` generation of the model on `platform`, once per run. */
+const flagOnCache = new Map<Backend, Promise<Map<string, string>>>();
+function flagOn(platform: string): Promise<Map<string, string>> {
+  const backend = platform as Backend;
+  let files = flagOnCache.get(backend);
+  if (!files) {
+    files = generateSystemFiles(sourceOn(backend), { sourcemap: true });
+    flagOnCache.set(backend, files);
+  }
+  return files;
+}
 
 // Deployable names run through `serviceSlug` (camelCase -> snake_case,
 // src/system/index.ts) before becoming the output path prefix.
@@ -245,9 +275,11 @@ function stripAllowImportingTsExtensions(content: string): string {
 }
 
 describe("debug/sourcemap.json", () => {
-  it("is absent by default, and output is otherwise byte-identical to a --sourcemap run", async () => {
-    const withoutFlag = await generateSystemFiles(SOURCE);
-    const { files: withFlag } = await generateSystemFilesWithSourceText(SOURCE, {
+  it.each(
+    BACKENDS,
+  )("is absent by default, and output is otherwise byte-identical to a --sourcemap run (%s)", async (platform) => {
+    const withoutFlag = await generateSystemFiles(sourceOn(platform));
+    const { files: withFlag } = await generateSystemFilesWithSourceText(sourceOn(platform), {
       sourcemap: true,
     });
 
@@ -305,8 +337,8 @@ describe("debug/sourcemap.json", () => {
     }
   });
 
-  it("emits a well-formed artifact when the flag is on", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+  it.each(BACKENDS)("emits a well-formed artifact when the flag is on (%s)", async (platform) => {
+    const files = await flagOn(platform);
     const raw = files.get("debug/sourcemap.json");
     expect(raw).toBeDefined();
     expect(raw!.endsWith("\n")).toBe(true);
@@ -424,8 +456,11 @@ describe("debug/sourcemap.json", () => {
     ).toBeDefined();
   });
 
-  it("every recorded region resolves to a real source span and a sane target range", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+  it.each(
+    BACKENDS,
+  )("every recorded region resolves to a real source span and a sane target range (%s)", async (platform) => {
+    const source = sourceOn(platform);
+    const files = await flagOn(platform);
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       sources: string[];
@@ -464,13 +499,13 @@ describe("debug/sourcemap.json", () => {
         expect(spanStart, `${path}: span start negative`).toBeGreaterThanOrEqual(0);
         expect(spanStart, `${path}: span start >= end`).toBeLessThan(spanEnd);
         expect(spanEnd, `${path}: span end beyond source length`).toBeLessThanOrEqual(
-          SOURCE.length,
+          source.length,
         );
 
         if (region.construct) {
           const aggName = AGGREGATE_NAMES.find((n) => region.construct!.endsWith(`.${n}`));
           if (aggName) {
-            const text = SOURCE.slice(spanStart, spanEnd);
+            const text = source.slice(spanStart, spanEnd);
             expect(
               text,
               `${path}: construct ${region.construct} span doesn't mention ${aggName}`,
@@ -484,7 +519,7 @@ describe("debug/sourcemap.json", () => {
   it.each(
     BRACKETED,
   )("bracketed platform %s maps at least one file per aggregate", async (platform) => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await flagOn(platform);
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       files: Record<string, { construct?: string }[]>;
@@ -611,7 +646,7 @@ describe("debug/sourcemap.json", () => {
     tokens,
     wholeFile,
   }) => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await flagOn(platform);
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       files: Record<
@@ -780,7 +815,7 @@ describe("debug/sourcemap.json", () => {
     file,
     wholeFile,
   }) => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await flagOn(platform);
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       files: Record<
@@ -932,7 +967,7 @@ describe("debug/sourcemap.json", () => {
     construct,
     wholeFile,
   }) => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await flagOn(platform);
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       files: Record<
@@ -1007,7 +1042,7 @@ describe("debug/sourcemap.json", () => {
     platform,
     file,
   }) => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await flagOn(platform);
     const map = JSON.parse(files.get("debug/sourcemap.json")!) as {
       files: Record<
         string,
@@ -1109,7 +1144,7 @@ describe("debug/sourcemap.json", () => {
     token,
     wholeFile,
   }) => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await flagOn(platform);
     const map = JSON.parse(files.get("debug/sourcemap.json")!) as {
       files: Record<
         string,
@@ -1168,7 +1203,7 @@ describe("debug/sourcemap.json", () => {
   // REACTOR_STMT_CASES / merged-event-sourced-bodies / STMT_CASES cases
   // above, each carrying an `elixir` row.
   it("elixir's per-context module carries no stray confirmOrder-construct regions outside the dedicated workflow file", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await flagOn("elixir");
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       files: Record<string, { target: [number, number]; construct?: string }[]>;
@@ -1397,7 +1432,9 @@ describe("Source Map v3 sidecars", () => {
 
 describe("JSR-45 SMAP sidecars (java)", () => {
   it("emits a .smap sidecar for the java backend's Order.java naming the Loom stratum", async () => {
-    const { files } = await generateSystemFilesWithSourceText(SOURCE, { sourcemap: true });
+    const { files } = await generateSystemFilesWithSourceText(sourceOn("java"), {
+      sourcemap: true,
+    });
 
     const javaPath = "java_api/src/main/java/com/loom/javaapi/features/orders/Order.java";
     expect(files.has(javaPath), `expected ${javaPath} in output`).toBe(true);
@@ -1428,13 +1465,13 @@ describe("JSR-45 SMAP sidecars (java)", () => {
   });
 
   it("without sourceTexts, flag-on emits no .smap sidecars (honest skip)", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await flagOn("java");
 
     expect([...files.keys()].some((p) => p.endsWith(".smap"))).toBe(false);
   });
 
   it("emits the fenced injectSmap Gradle block in java_api/build.gradle.kts whenever the recorder is present, even without sourceTexts", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await flagOn("java");
 
     const content = files.get("java_api/build.gradle.kts")!;
     expect(content).toContain("// loom:sourcemap-begin");

@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
 valueobject UnLocode {
@@ -70,7 +71,7 @@ system Kernel {
   storage primary { type: postgres }
   resource routingState { for: Routing, kind: state, use: primary }
   deployable d {
-    platform: ${platform}
+    platform: ${platformSource(platform)}
     contexts: [Routing]
     dataSources: [routingState]
     serves: FreightApi
