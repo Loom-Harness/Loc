@@ -118,6 +118,10 @@ const GATE_WAIVERS: Record<string, string> = {
   "audit-history-guarded: POST /api/employees/{employee}/promote-now": "#6905",
   "can-scaffold: POST /api/tickets/{id}/reassign": "#6905",
   "field-mask: GET /api/employees/by_national_id": "#6905",
+  // A scaffolded merge-patch update runs the mask's write gate: the route
+  // answers 403, and its x-rules state no gate.
+  "merge-patch-gate-scaffolded: POST /api/budgets/{id}/update": "#6926",
+  "merge-patch-gate-scaffolded: POST /api/vaults/{id}/update": "#6926",
   "inheritance-read-gates: GET /api/crews": "#6864",
   "inheritance-read-gates: GET /api/vehicles": "#6864",
   "inheritance-read-gates: GET /api/vehicles/{id}": "#6864",

@@ -17,6 +17,10 @@
 //     leaves out keeps the stored value, and `null` clears an optional one.
 //     A handler that reads the record any other way keeps every field
 //     required, because nothing would fill the absent ones.
+//   - such a call judges the update's gates as the derived route does: a
+//     parameter gate reads the merged argument, and a mask write gate runs
+//     only when the body carries the masked key (`patchGatePresenceArg`), so
+//     a caller who cannot read the field may still patch the others.
 //
 // Every backend reads these; none re-derives them.
 
@@ -35,6 +39,7 @@ import { deriveContextOperations } from "../util/api-surface.js";
 import { declaredRequestFor } from "../util/declared-request.js";
 import { requestRecordFor } from "../util/handler-contracts.js";
 import { mergePatchFields } from "../util/merge-patch.js";
+import { maskWritePresenceParam, type RequiresStmtIR } from "../util/op-gates.js";
 import { routedParamSource } from "../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 
@@ -97,6 +102,27 @@ export function mergePatchArgs(
   }
   const slot = record ? requestSlotOf(ctx, record) : undefined;
   return slot?.kind === "operation" && slot.operation === op ? out : undefined;
+}
+
+/** For an operation call that applies a merge patch (`mergePatchArgs`), the
+ *  index of the argument whose PRESENCE conditions gate `g` of the called
+ *  operation, or undefined when the gate runs unconditionally.  A mask write
+ *  gate guards a field the patch writes only when the body carries its key;
+ *  an absent key keeps the stored value, which every caller may keep.  The
+ *  condition reads the request field itself, not the merged argument. */
+export function patchGatePresenceArg(
+  ctx: BoundedContextIR,
+  st: Extract<WorkflowStmtIR, { kind: "op-call" }>,
+  g: RequiresStmtIR,
+): number | undefined {
+  if (!mergePatchArgs(ctx, st)) return undefined;
+  const op = ctx.aggregates
+    .find((a) => a.name === st.aggName)
+    ?.operations.find((o) => o.name === st.op);
+  const key = op ? maskWritePresenceParam(op, g) : undefined;
+  if (!op || key === undefined) return undefined;
+  const i = op.params.findIndex((p) => p.name === key);
+  return i >= 0 ? i : undefined;
 }
 
 /** The request records whose body a handler applies as a merge patch: the
