@@ -1494,6 +1494,9 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
 
   it("a live backend reads a plain body's own copies where the plan says (ownCopyAggregates)", () => {
     const hits = violations.filter((v) => v.rule === "own-reads");
+    expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
+  });
+
   it("a workflow run is the plan's: which bodies keep one, and where its table lives (workflowRun)", () => {
     const hits = violations.filter((v) => v.rule === "run");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
