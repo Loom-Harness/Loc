@@ -1,4 +1,3 @@
-import { isServerSourcedDefault } from "../../../generator/_frontend/server-default.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
@@ -97,6 +96,10 @@ import {
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
+import {
+  serverDefaultedFields,
+  serverDefaultsReadPrincipal,
+} from "../../../ir/plan/server-default.js";
 import { getByIdSendsETag } from "../../../ir/plan/version-rung.js";
 import {
   PAGED_DEFAULT_PAGE,
@@ -791,6 +794,11 @@ export function buildRoutesFile(
         optional: !!f.optional,
         default: wireCreateDefault(f),
       }));
+  // The create fields the door fills per request from a server-sourced default
+  // (`now()` / `currentUser.*`): wire-optional, coalesced at the factory call.
+  const serverDefaulted = new Map(
+    serverDefaultedFields(requiredFields).map((f) => [f.name, f.default]),
+  );
   if (emitCreate) {
     // Collision-aware: `Create<Agg>Request` is minted by its own rule, and a
     // workflow named `create<Agg>` spells the same string (F-026).
@@ -813,7 +821,7 @@ export function buildRoutesFile(
           // omitted row to the server's boot time.  Instead the field is
           // wire-OPTIONAL and the create handler coalesces the per-request
           // value (`body.X ?? <now()/currentUser.*>`) — see the factory call.
-          const serverSourced = d !== undefined && isServerSourcedDefault(d);
+          const serverSourced = serverDefaulted.has(f.name);
           // A non-nullable bool's `.default(false)` normally comes from
           // `zodFor` (the implicit bool rule).  When the field carries an
           // EXPLICIT default we drop that baked-in `.default(false)` and let
@@ -1119,14 +1127,11 @@ export function buildRoutesFile(
     // freshly-evaluated default (`body.X ?? new Date()`, `?? currentUser.*`).
     // This makes the default authoritative server-side (a raw client that omits
     // it still gets the real value) and fixes the boot-time-frozen `now()`.
-    const serverDefaulted = requiredFields.filter(
-      (f) => f.default !== undefined && isServerSourcedDefault(f.default),
-    );
     // A `currentUser.*` default needs the ambient principal bound (a bare
     // `now()` does not); so does the canonical create's `requires` gate, and
     // ONE binding serves both.
     if (
-      serverDefaulted.some((f) => !(f.default!.kind === "literal" && f.default!.lit === "now")) ||
+      serverDefaultsReadPrincipal(requiredFields) ||
       lifecycleGatesUseCurrentUser(canonicalCreate(agg))
     ) {
       lines.push(currentUserBindLine("      "));
@@ -1146,12 +1151,8 @@ export function buildRoutesFile(
     const createArgs = requiredFields
       .map((f) => {
         const wire = wireToDomainExpr(`body.${f.name}`, f.type, ctx);
-        if (f.default !== undefined && isServerSourcedDefault(f.default)) {
-          // `renderTsExpr` yields the DOMAIN-typed value (`new Date()`, not the
-          // wire ISO string), matching the factory's expected type.
-          return `${f.name}: body.${f.name} !== undefined ? ${wire} : ${renderTsExpr(f.default)}`;
-        }
-        return `${f.name}: ${wire}`;
+        const d = serverDefaulted.get(f.name);
+        return `${f.name}: ${d ? serverDefaultCoalesce(`body.${f.name}`, wire, d) : wire}`;
       })
       .join(", ");
     lines.push(`      const created = ${agg.name}.create({ ${createArgs} });`);
@@ -3113,6 +3114,14 @@ export function preconditionsAsInvariants(op: OperationIR): InvariantIR[] {
 // `wireToCommandArgument` (see dotnet/dto-mapping.ts) so request
 // handling stays symmetric across backends.
 // ---------------------------------------------------------------------------
+
+/** A request field filled from its server-sourced default when the body omits
+ *  it: the body's value when sent, else the default evaluated for this request.
+ *  `renderTsExpr` yields the DOMAIN-typed value (`new Date()`, not the wire ISO
+ *  string), matching the factory's and the command record's expected type. */
+export function serverDefaultCoalesce(wireSrc: string, wire: string, dflt: ExprIR): string {
+  return `${wireSrc} !== undefined ? ${wire} : ${renderTsExpr(dflt)}`;
+}
 
 export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR): string {
   const info = wireTypeInfo(t, "request");

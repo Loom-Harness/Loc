@@ -21,6 +21,10 @@ import {
 } from "../../../ir/plan/route-concurrency.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../../ir/plan/route-success.js";
+import {
+  serverDefaultedFields,
+  serverDefaultsReadPrincipal,
+} from "../../../ir/plan/server-default.js";
 import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
@@ -33,6 +37,9 @@ import {
   renderHatchWrapper,
 } from "./hatch-wrapper.js";
 import { projectionWireName } from "./projection-builder.js";
+
+/** A route handler body's binding of the request principal. */
+const CURRENT_USER_BIND = `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`;
 
 // ---------------------------------------------------------------------------
 // Explicit application/transport layer → Hono emission
@@ -109,6 +116,7 @@ import type {
   CommandHandlerIR,
   EnrichedBoundedContextIR,
   EnumIR,
+  ExprIR,
   QueryHandlerIR,
   RouteIR,
   TypeIR,
@@ -149,6 +157,7 @@ import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
   QUERY_BOOL,
+  serverDefaultCoalesce,
   tsMoneyEntry,
   tsNeedsEncode,
   txWrapperCall,
@@ -492,7 +501,9 @@ function emitRouteHandler(
     | {
         kind: "record";
         name: string;
-        fields: { field: string; type: TypeIR; patched?: boolean }[];
+        fields: { field: string; type: TypeIR; patched?: boolean; serverDefault?: ExprIR }[];
+        /** Filling a server-sourced default reads the principal. */
+        readsPrincipal: boolean;
       };
   const materialised: Materialised[] = [];
   // The derived request this route carries (`routedRequestSlot`): the route
@@ -515,6 +526,9 @@ function emitRouteHandler(
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
       for (const f of rec.fields) addSlot(f.name, f.type);
+      const serverDefaulted = new Map(
+        serverDefaultedFields(rec.fields).map((f) => [f.name, f.default]),
+      );
       materialised.push({
         kind: "record",
         name: p.name,
@@ -524,7 +538,9 @@ function emitRouteHandler(
           // A field the handler applies as a merge patch may be absent: the
           // record type says so whichever route (or the bus) builds it.
           patched: patchedFields.has(f.name),
+          serverDefault: serverDefaulted.get(f.name),
         })),
+        readsPrincipal: serverDefaultsReadPrincipal(rec.fields),
       });
     } else {
       addSlot(p.name, p.type);
@@ -659,6 +675,11 @@ function emitRouteHandler(
     const src = slotSource.get(name);
     return src === "path" ? `params.${name}` : src === "query" ? `__query.${name}` : `body.${name}`;
   };
+  // A server-sourced default (`now()` / `currentUser.*`) is filled HERE, where
+  // the record is built: the request door, as on the derived create route.  A
+  // `currentUser.*` default reads the principal, so it is bound first.
+  const principalAtDoor = materialised.some((m) => m.kind === "record" && m.readsPrincipal);
+  if (principalAtDoor) out.push(CURRENT_USER_BIND);
   for (const m of materialised) {
     if (m.kind === "scalar") {
       const p = h.params.find((pp) => pp.name === m.name)!;
@@ -671,7 +692,13 @@ function emitRouteHandler(
       const fields = m.fields
         .map((f) => {
           const value = wireToDomainExpr(wireSrc(f.field), f.type, ctx);
-          return `${f.field}: ${f.patched ? `${wireSrc(f.field)} === undefined ? undefined : ${value}` : value}`;
+          if (f.patched) {
+            return `${f.field}: ${wireSrc(f.field)} === undefined ? undefined : ${value}`;
+          }
+          if (f.serverDefault) {
+            return `${f.field}: ${serverDefaultCoalesce(wireSrc(f.field), value, f.serverDefault)}`;
+          }
+          return `${f.field}: ${value}`;
         })
         .join(", ");
       out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = { ${fields} };`);
@@ -681,11 +708,7 @@ function emitRouteHandler(
   // A body that reads `currentUser` (a `requires` gate — `scaffoldGet` splices
   // the aggregate's read gate in — or an expression) needs it bound, exactly as
   // the workflow and aggregate routes bind it.
-  if (handlerNeedsCurrentUser(h, ctx)) {
-    out.push(
-      `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
-    );
-  }
+  if (handlerNeedsCurrentUser(h, ctx) && !principalAtDoor) out.push(CURRENT_USER_BIND);
   // Extern handler: no DSL body — no workflow statements, no wire projection.
   // The generated wrapper (`handlerHatch`: gates, unit of work, call, commit,
   // events) runs the scaffold-once user impl as `(request, ctx)`.  The impl owns
@@ -734,11 +757,7 @@ function emitRouteHandler(
         out.push(`    return httpCtx.body(null, ${success.status});`);
       }
     } else {
-      if (hatch.ctx.principal) {
-        out.push(
-          `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
-        );
-      }
+      if (hatch.ctx.principal && !principalAtDoor) out.push(CURRENT_USER_BIND);
       out.push(...wrapper);
     }
     out.push(`  },`);
