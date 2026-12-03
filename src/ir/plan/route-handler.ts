@@ -40,7 +40,7 @@ export function routeHandler(route: RouteIR, ctx: CommandBusContext): RoutedHand
 }
 
 /** The `commandHandler` / `queryHandler` named `name` in `ctx`. */
-function declaredHandler(name: string, ctx: CommandBusContext): RoutedHandler | undefined {
+export function declaredHandler(name: string, ctx: CommandBusContext): RoutedHandler | undefined {
   const cmd = (ctx.commandHandlers ?? []).find((h) => h.name === name);
   if (cmd) return { handler: cmd, kind: "command" };
   const qry = (ctx.queryHandlers ?? []).find((h) => h.name === name);
