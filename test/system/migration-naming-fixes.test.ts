@@ -15,8 +15,6 @@
 
 import { describe, expect, it } from "vitest";
 import type { MigrationStep, SchemaSnapshot } from "../../src/ir/types/migrations-ir.js";
-import { buildMigrations } from "../../src/system/migrations-builder.js";
-import { memorySnapshotStore } from "../../src/system/snapshot.js";
 import {
   legacyWorkflowStateTableName,
   plural,
@@ -24,6 +22,7 @@ import {
   workflowStateTableName,
 } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 
 const SOURCE = `
 system R { subdomain S { context A {
@@ -82,7 +81,7 @@ describe("D13a — saga table name for an already-plural `-ies` workflow", () =>
   });
 
   it("a fresh project creates `replicate_policies`", async () => {
-    const [m] = buildMigrations(await sys(), memorySnapshotStore());
+    const [m] = contextDeltas(await sys(), chainStore(await sys()));
     const names = m!.next.tables.map((t) => t.name);
     expect(names).toContain("replicate_policies");
     expect(names).not.toContain("replicate_policieses");
@@ -92,7 +91,7 @@ describe("D13a — saga table name for an already-plural `-ies` workflow", () =>
 
 describe("D13b — no plain index beside a unique one on the same columns", () => {
   it("a fresh project emits only the unique index on `r2s(p)`", async () => {
-    const [m] = buildMigrations(await sys(), memorySnapshotStore());
+    const [m] = contextDeltas(await sys(), chainStore(await sys()));
     expect(indexNames(m!.next, "r2s")).toEqual(["r2s_p_uq"]);
   });
 });
@@ -100,10 +99,10 @@ describe("D13b — no plain index beside a unique one on the same columns", () =
 describe("D13 — the delta over a pre-fix snapshot is RENAME + DROP INDEX only", () => {
   it("renames the saga table and drops the redundant index, nothing else", async () => {
     const s = await sys();
-    const [fresh] = buildMigrations(s, memorySnapshotStore());
+    const [fresh] = contextDeltas(s, chainStore(s));
     const baseline = preFixSnapshot(fresh!.next);
     // Default policy (no --allow-destructive): a destructive step would throw.
-    const [m] = buildMigrations(s, memorySnapshotStore({ S: baseline }));
+    const [m] = contextDeltas(s, chainStore(s, { S: baseline }));
     const steps: MigrationStep[] = m!.steps;
     // Table renames lead the delta: every later step names a table by its new name.
     expect(steps).toEqual([
@@ -113,7 +112,7 @@ describe("D13 — the delta over a pre-fix snapshot is RENAME + DROP INDEX only"
     expect(steps.some((x) => x.op === "dropTable" || x.op === "createTable")).toBe(false);
     // The next snapshot records the corrected names, so the following
     // regeneration is a no-op.
-    const [again] = buildMigrations(s, memorySnapshotStore({ S: m!.next }));
+    const [again] = contextDeltas(s, chainStore(s, { S: m!.next }));
     expect(again!.steps).toEqual([]);
   });
 });

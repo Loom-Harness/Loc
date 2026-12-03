@@ -220,7 +220,7 @@ test.describe("on an OPFS cluster", () => {
     const dialog = page.getByTestId("record-migration-dialog");
     await expect(dialog).toContainText("Record the initial migration");
     await expect(dialog.getByTestId("record-migration-summary")).toContainText(
-      /Starts migrations\/ with each module's Initial migration: creates \d+ tables? in module/,
+      /Starts migrations\/ with each chain's Initial migration: creates \d+ tables? in chains? /,
     );
     await expect(dialog.getByTestId("record-migration-sql")).toContainText("CREATE TABLE");
     await recordFromDialog(page, "initial");

@@ -86,16 +86,20 @@ describe("java provenance runtime", () => {
   it("takes the co-located column and the history table from the MigrationsIR chain", async () => {
     const f = await files();
     const migrations = [...f.keys()].filter((k) => /db\/migration\/V[^/]+\.sql$/.test(k));
-    // Only the chain's own generation — no far-future late migration for
-    // Flyway to find out of order.
-    expect(migrations).toEqual([expect.stringMatching(/__Core_Initial\.sql$/)]);
-    const initial = f.get(migrations[0]!)!;
+    // Only the chains' own generations — no far-future late migration for
+    // Flyway to find out of order: the deployable's carries the history table.
+    expect(migrations.sort()).toEqual([
+      expect.stringMatching(/__api_Initial\.sql$/),
+      expect.stringMatching(/__Ordering_Initial\.sql$/),
+    ]);
+    const runtime = f.get(migrations[0]!)!;
+    const initial = f.get(migrations[1]!)!;
     // In the resolved dataSource schema (matching the JPA @Table).
     expect(initial).toMatch(
       /CREATE TABLE "ordering"\."orders" \([^;]*"total_provenance" JSONB NULL/,
     );
-    expect(initial).toContain('CREATE TABLE "provenance_records"');
-    expect(initial).toContain('CREATE INDEX "provenance_records_correlation_idx"');
+    expect(runtime).toContain('CREATE TABLE "provenance_records"');
+    expect(runtime).toContain('CREATE INDEX "provenance_records_correlation_idx"');
   });
 
   it("marking an existing field `provenanced` adds its column in a NEW Flyway version", async () => {
@@ -104,14 +108,13 @@ describe("java provenance runtime", () => {
     const after = await generateEvolvedSystemFiles([SOURCE, v2]);
     const migs = (m: Map<string, string>) =>
       [...m.keys()].filter((k) => /db\/migration\/V[^/]+\.sql$/.test(k)).sort();
-    const [initial] = migs(before);
-    // The applied V-file is untouched (Flyway checksums it) …
-    expect(after.get(initial!)).toBe(before.get(initial!));
-    const added = migs(after).filter((k) => k !== initial);
+    // The applied V-files are untouched (Flyway checksums them) …
+    for (const initial of migs(before)) expect(after.get(initial)).toBe(before.get(initial));
+    const added = migs(after).filter((k) => !migs(before).includes(k));
     expect(added).toHaveLength(1);
-    // … and the new one sorts above it.
+    // … and the new one sorts above them.
     const version = (k: string) => BigInt(/\/V(\d+)\./.exec(k)![1]!);
-    expect(version(added[0]!) > version(initial!)).toBe(true);
+    for (const initial of migs(before)) expect(version(added[0]!) > version(initial)).toBe(true);
     expect(after.get(added[0]!)).toContain(
       'ALTER TABLE "ordering"."orders" ADD COLUMN IF NOT EXISTS "discount_provenance" JSONB NULL;',
     );

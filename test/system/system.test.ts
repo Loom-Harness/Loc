@@ -105,17 +105,19 @@ describe("system / module / deployable", () => {
     expect(compose).toMatch(/wget -qO- http:\/\/localhost:3000\/ready/);
   });
 
-  // Wiring nothing in the fast tier boots: the behaviour (a write through one
-  // deployable is a read through the other) is `test/e2e/shared-storage-e2e.test.ts`.
-  it("provisions one postgres database per storage, shared by the deployables bound to it", async () => {
+  // Wiring nothing in the fast tier boots.
+  it("provisions one postgres database per backend deployable, even on one storage", async () => {
     const files = await generateSystemFiles(SPLIT);
     // Init script runs on first boot of an empty pgdata volume — and, being
     // idempotent, again on every `up` via the db-bootstrap one-shot (B-26).
     const init = files.get("db-init/00-create-databases.sql")!;
-    expect(init).toContain(
-      `SELECT 'CREATE DATABASE "primary_sql"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'primary_sql')\\gexec`,
-    );
     for (const db of ["api", "catalog_api", "catalog_web"]) {
+      expect(init).toContain(
+        `SELECT 'CREATE DATABASE "${db}"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${db}')\\gexec`,
+      );
+    }
+    // The storage names the server, not a database; the frontend has none.
+    for (const db of ["primary_sql", "web_app"]) {
       expect(init).not.toContain(`CREATE DATABASE "${db}"`);
     }
     // No bare (non-idempotent) CREATE DATABASE statement survives.
@@ -123,9 +125,15 @@ describe("system / module / deployable", () => {
     const compose = files.get("docker-compose.yml")!;
     // Postgres mounts the init script.
     expect(compose).toMatch(/\.\/db-init:\/docker-entrypoint-initdb\.d:ro/);
-    // Every deployable bound to `primary_sql` connects to its database.
-    expect(compose.match(/Database=primary_sql;/g)).toHaveLength(2);
-    expect(compose).toMatch(/postgres:postgres@db:5432\/primary_sql"/);
+    // Every deployable connects to its own database, and none waits on
+    // another to migrate: each migrates its own at boot.
+    expect(compose).toMatch(/Database=api;/);
+    expect(compose).toMatch(/Database=catalog_api;/);
+    expect(compose).toMatch(/postgres:postgres@db:5432\/catalog_web"/);
+    const block = (svc: string): string =>
+      compose.match(new RegExp(`\\n  ${svc}:\\n(?: {4}.*\\n)+`))![0];
+    expect(block("catalog_api")).not.toMatch(/\n {4}depends_on:\n(?: {6}.*\n)*? {6}api:\n/);
+    expect(block("catalog_web")).not.toMatch(/\n {4}depends_on:\n(?: {6}.*\n)*? {6}api:\n/);
   });
 
   it("re-provisions every deployable's database on each `up` via the db-bootstrap one-shot (B-26)", async () => {

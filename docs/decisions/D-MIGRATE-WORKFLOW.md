@@ -13,25 +13,29 @@ every PR that touched Initial DDL, was itself a source of churn.
 
 **Decision.**
 
-1. **The chain.** `migrations/` beside the entry `.ddd` holds one JSON file per
-   (generation, module): its backend-neutral `MigrationsIR` steps and the
-   module's schema after them (`src/system/migration-chain.ts`). Each backend's
+1. **The chains.** `migrations/` beside the entry `.ddd` holds one directory
+   per chain — `contexts/<Context>/` for a context's tables,
+   `deployables/<deployable>/` for a deployable's runtime tables
+   (`src/ir/plan/migration-chains.ts`) — and one JSON file per generation of
+   it: its backend-neutral `MigrationsIR` steps and the chain's schema after
+   them (`src/system/migration-chain.ts`). Each backend's
    migration files are rendered from the whole chain on every
    `generate system`; nothing migration-related is written under `-o`, which is
    fully disposable. Committed with the model.
 2. **Recording is explicit.** `ddd migrate add <name> <file.ddd>` diffs the
-   model against the chain's head and appends. `generate system` refuses a
+   model against each chain's head and appends. `generate system` refuses a
    model with an unrecorded schema change (`MigrationDriftError`). A source
    with **no** `migrations/` has nothing recorded: `generate` emits each
-   module's initial migration from the model, with no drift check — so
+   chain's initial migration from the model, with no drift check — so
    examples and fixtures carry no migration state.
-3. **Versions** are the UTC clock at `migrate add`, moved above the head (and
-   above `head + INITIAL_RESERVATION` after an `Initial`, which expands into
-   many Ecto files) — unique across modules and strictly increasing, which is
-   what Drizzle's watermark, Flyway's out-of-order refusal and Ecto's file
-   versions each need. Every entry names its parent; **two heads** (two
-   branches that each recorded a migration) refuse to be read until one is
-   re-recorded on top of the other.
+3. **Versions** are the UTC clock at `migrate add`, moved above the newest
+   entry of any chain (and above `newest + INITIAL_RESERVATION` after an
+   `Initial`, which expands into many Ecto files) — unique across every chain
+   and increasing along each, which is what Drizzle's watermark, Flyway's
+   out-of-order refusal and Ecto's file versions each need. Every entry names
+   its parent in its own chain; **two heads** (two branches that each recorded
+   into one chain) refuse to be read until one is re-recorded on top of the
+   other (`ddd migrate rebase`).
 4. **The destructive decision is made once, at `migrate add`**
    (`--allow-destructive`), and recorded in the entry; `generate` has no such
    flag.

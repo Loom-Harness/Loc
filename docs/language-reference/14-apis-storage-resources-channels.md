@@ -368,7 +368,7 @@ resource ordersState {
 ```
 
 ```sql
--- orders_svc/db/migrations/20260101000000_sales_initial.sql
+-- orders_svc/db/migrations/20260101000000_orders_initial.sql
 CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```

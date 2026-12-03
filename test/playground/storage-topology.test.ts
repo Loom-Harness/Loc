@@ -11,9 +11,10 @@ import type { BundleOk } from "../../web/src/bundle/protocol.js";
 import type { VfsEntry } from "../../web/src/vfs/types.js";
 
 // ---------------------------------------------------------------------------
-// One playground database per `storage`, not per deployable: the Node
-// deployables bound to one storage share its database, which holds the union
-// of the modules they host.
+// One playground database per Node deployable, as the generated compose file
+// gives each backend: a `storage` names the server, so two deployables bound
+// to one storage still keep databases of their own, each holding only the
+// chains it hosts.
 // ---------------------------------------------------------------------------
 
 const ENTRY = "/workspace/main.ddd";
@@ -71,22 +72,19 @@ system Shop {
 }`;
 
 describe("migrationPlan storages", () => {
-  it("two Node deployables on one storage: one database", async () => {
+  it("two Node deployables on one storage: two databases, each with only its chains", async () => {
     const out = await storages(ONE_STORAGE);
-    expect(out.map((s) => ({ key: s.key, deployables: s.deployables }))).toEqual([
-      { key: "primary", deployables: ["sales", "billing"] },
-    ]);
-    expect(ids(out[0]!)).toEqual([
-      "20261108120000_sales_initial",
-      "20261109120000_billing_initial",
+    expect(out.map((s) => [s.key, s.deployables, ids(s)])).toEqual([
+      ["sales", ["sales"], ["20261108120000_sales_initial"]],
+      ["billing", ["billing"], ["20261109120000_billing_initial"]],
     ]);
   });
 
-  it("separate storages get separate databases, each with only its modules", async () => {
+  it("separate storages get separate databases, each with only its chains", async () => {
     const out = await storages(TWO_STORAGES);
     expect(out.map((s) => [s.key, s.deployables, ids(s)])).toEqual([
-      ["salesDb", ["sales"], ["20261108120000_sales_initial"]],
-      ["billingDb", ["billing"], ["20261109120000_billing_initial"]],
+      ["sales", ["sales"], ["20261108120000_sales_initial"]],
+      ["billing", ["billing"], ["20261109120000_billing_initial"]],
     ]);
   });
 });

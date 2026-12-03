@@ -212,7 +212,7 @@ describe("the migration badge", () => {
       destructive: false,
       action: "record",
     });
-    expect(describePendingMigration(initial)?.hint).toContain("modules Sales, Billing, Shipping");
+    expect(describePendingMigration(initial)?.hint).toContain("chains Sales, Billing, Shipping");
   });
 
   it("counts unrecorded changes in the CLI's words and flags a destructive one", () => {

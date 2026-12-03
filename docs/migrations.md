@@ -24,17 +24,21 @@ refusal.
 
 ## The shape
 
-One `MigrationsIR` is produced **per generation of an owning module** — one per
-entry of the [migration chain](#the-migration-chain--migrations-beside-the-source):
+One `MigrationsIR` is produced **per generation of a migration chain** — one per
+entry of the [migration chains](#the-migration-chain--migrations-beside-the-source).
+A system records one chain per context (its schema-stamped tables) and one per
+backend deployable (its runtime tables) — `migrationChains`
+(`src/ir/plan/migration-chains.ts`):
 
 ```ts
 interface MigrationsIR {
-  module: string;        // owning module
+  chain: "context" | "deployable";
+  module: string;        // the chain's name: the context's or the deployable's
   storageName: string;   // physical storage binding (pg, analyticsDb), or ""
-  baseline: SchemaSnapshot | null;   // the module's schema before; null for its Initial
-  next: SchemaSnapshot;              // the module's schema after
+  baseline: SchemaSnapshot | null;   // the chain's schema before; null for its Initial
+  next: SchemaSnapshot;              // the chain's schema after
   steps: MigrationStep[];            // ordered ops baseline → next
-  version: string;       // chain version — unique across modules, strictly increasing
+  version: string;       // version — unique across every chain, increasing along each
   name: string;          // "Initial", or the `migrate add` name ("AddOrderStatus")
 }
 ```
@@ -58,14 +62,21 @@ schema.
 ## Phase ⑨ derivation
 
 `buildMigrations(sys, snapshots)` (called by `ddd migrate add` and by the
-system orchestrator, not by `ir/`) walks every module:
+system orchestrator, not by `ir/`) walks every chain `migrationChains(sys)`
+names — per needsDb backend deployable in declaration order, its deployable
+chain, then one chain per context it hosts (a context no backend hosts records
+nothing):
 
-1. Skip modules with no `migrationsOwner` (frontend-only subdomains emit nothing).
-2. Build `next = schemaFromModule(module, shapeOf, schemaOf)` — the table list
-   the current source describes.
-3. Read `baseline` from the `SnapshotStore` — the module's schema at the head of
-   the migration chain (`headSnapshots`), or nothing when the module has no entry.
-4. `steps = diffSchema(baseline, next)` — a pure diff. Same snapshot in ⇒ empty
+1. Build `next = schemaFromModule(…)` — the table list the current source
+   describes: a context chain's tables are every table its context owns (each
+   stamped with the context's schema), a deployable chain's are the runtime
+   tables its hosted contexts need (`_outbox`, `_inbox`, `_timer`,
+   `audit_records`, `provenance_records` — none of them carries a context
+   schema).
+2. Read `baseline` from the `SnapshotStore` — the chain's schema at its head
+   (`headSnapshots`, keyed `<kind>:<name>`), or nothing when the chain has no
+   entry.
+3. `steps = diffSchema(baseline, next)` — a pure diff. Same snapshot in ⇒ empty
    steps.
 
 The result is a `MigrationDelta` — a `MigrationsIR` without a version. Only the
@@ -441,9 +452,9 @@ bad one is a phase-⑦ error:
   of that name (in that context).
 - **`loom.migration-step-ambiguous`** — an unqualified name that more than one
   context declares; qualify the step.
-- **`loom.migration-move-across-databases`** — a move between two modules where a
-  database that receives the target module's migrations never held the source
-  module's tables (a database holds the modules its deployables host — see
+- **`loom.migration-move-across-databases`** — a move between two contexts
+  hosted by different deployables: each deployable migrates its own database,
+  so the target's database never held the source's tables (see
   [Databases and who migrates them](#databases-and-who-migrates-them)).
 
 What each target takes along:
@@ -495,15 +506,15 @@ execute("ALTER TABLE \"a\".\"notes\" SET SCHEMA \"b\"")
 rename table(:notes, prefix: "b"), to: table(:memos, prefix: "b")
 ```
 
-**A move between modules is recorded in the target module's chain** — the
-module whose schema gains the tables. Its generation (an `Initial` when the
-module is new) carries the `SET SCHEMA` steps; on Ecto, a first generation that
-takes tables over writes them to a `<module>_take_over_tables` file ahead of
-its per-table creates. The source module records a generation too, holding one
-comment per table it hands off, so its schema in the chain stops listing them;
-it never drops them. A move can only find tables that a module still in the
-model records, so keep the source module (or its other contexts) in the model
-until the move is recorded.
+**A move between contexts is recorded in the target context's chain** — the
+chain whose schema gains the tables. Its generation (an `Initial` when the
+context is new) carries the `SET SCHEMA` steps; on Ecto, a first generation that
+takes tables over writes them to a `<context>_take_over_tables` file ahead of
+its per-table creates. The source context's chain records a generation too,
+holding one comment per table it hands off, so its schema in the chain stops
+listing them; it never drops them. A move can only find tables that a chain of
+the current model records, so keep the source context in the model until the
+move is recorded.
 
 Without the step, a rename or a move is a drop + create, and the destructive
 gate refuses it. Its message names the table step as the remedy whenever a
@@ -693,10 +704,11 @@ This is the intended pressure valve, not a gap awaiting syntax
 to the model, and the raw step is already a ledgered `sqlExec` step of the
 shared chain, run once and in order.
 
-A raw step is pinned to the module its block's *other* steps name; a block
-with only `sql` steps targets the system's single owner module, and an
-ambiguous scope (a block spanning modules, or no affinity in a multi-module
-system) aborts with `MigrationSqlScopeError` — split the block per module.
+A raw step is pinned to the context chain its block's *other* steps name; a
+block with only `sql` steps targets the system's single context chain, and an
+ambiguous scope (a block spanning contexts, or no affinity in a system with
+several contexts) aborts with `MigrationSqlScopeError` — split the block per
+context. A deployable chain never takes a raw step.
 
 **No transform clause — expand→migrate→contract.** A type change with a value
 mapping needs no dedicated syntax, because backfills may reference sibling
@@ -947,7 +959,7 @@ python runner's `_migrations`), so a failure leaves no history row — and
 it is therefore safe to **replace it**, as long as no database has applied it:
 
 1. `ddd migrate remove app.ddd` — once per entry the failed generation
-   recorded (one per module it changed); each run deletes the newest.
+   recorded (one per chain it changed); each run deletes the newest.
 2. Amend the `.ddd` (e.g. add the `sql before` dedupe).
 3. `ddd migrate add <name>` again, then `ddd generate system`.
 
@@ -1098,37 +1110,55 @@ CREATE TABLE "carts" ("id" UUID NOT NULL, "data" JSONB NOT NULL, "version" INTEG
 ## The migration chain — `migrations/` beside the source
 
 Every generation a model has recorded lives beside its entry `.ddd`, in
-`migrations/`, one JSON file per (generation, module):
+`migrations/`: one directory per chain, one JSON file per generation of it.
 [`src/system/migration-chain.ts`](../src/system/migration-chain.ts) owns the
 format and every rule, `src/cli/migrate.ts` only moves the files. Each entry
-carries the backend-neutral `steps` **and** the module's schema after them, so
-`generate system` renders the migration files — the whole chain,
-every run — from `migrations/` alone. The output tree holds no migration state,
-can be deleted, and regenerates byte-identically anywhere: CI, a fresh clone, a
-second environment.
+carries the backend-neutral `steps` **and** its chain's schema after them, so
+`generate system` renders the migration files — every chain, every run — from
+`migrations/` alone. The output tree holds no migration state, can be deleted,
+and regenerates byte-identically anywhere: CI, a fresh clone, a second
+environment.
+
+The chains are the plan fact `migrationChains`
+([`src/ir/plan/migration-chains.ts`](../src/ir/plan/migration-chains.ts)):
+
+- **A context chain**, `contexts/<Context>/`, for every context a backend
+  deployable hosts: every table stamped with the context's schema —
+  aggregates, parts, joins, value collections, workflow state, projections,
+  the `<ctx>_events` log.
+- **A deployable chain**, `deployables/<deployable>/`, for each needsDb
+  deployable: every table with no context schema — `_outbox`, `_inbox`,
+  `_timer`, `audit_records`, `provenance_records`. A deployable with none of
+  them records no entry.
 
 ```text
 app.ddd
 migrations/
-  20261025141500_sales_initial.json
-  20261026141500_billing_initial.json
-  20261102093000_sales_rename_order_qty.json
+  contexts/
+    Sales/
+      20261025141500_initial.json
+      20261102093000_rename_order_qty.json
+    Billing/
+      20261026141500_initial.json
+  deployables/
+    api/
+      20261027141500_initial.json
 ```
 
 ```bash
-ddd migrate add initial app.ddd             # first recorded generation: each module's Initial
-ddd migrate add rename-order-qty app.ddd    # every later schema change, kebab-case name
-ddd migrate status app.ddd [--json]         # each module's head, what is not recorded yet, and whether recording it is destructive
-ddd migrate remove app.ddd                  # delete the newest entry (one no database has applied)
-ddd migrate rebase app.ddd                  # after a merge leaves two heads, re-record one on top of the other
-ddd generate system app.ddd -o out          # renders the chain; never records anything
+ddd migrate add initial app.ddd             # first recorded generation: each chain's Initial
+ddd migrate add rename-order-qty app.ddd    # every later schema change, kebab-case name, in each chain it touches
+ddd migrate status app.ddd [--json]         # each chain's head, what is not recorded yet, and whether recording it is destructive
+ddd migrate remove app.ddd                  # delete the newest entry of any chain (one no database has applied)
+ddd migrate rebase app.ddd                  # after a merge leaves a chain with two heads, re-record one on top of the other
+ddd generate system app.ddd -o out          # renders the chains; never records anything
 ```
 
 **Commit `migrations/`.** It is the record a database's migration history
 is checked against.
 
 **The playground keeps the same files** in its workspace, beside the entry
-`.ddd`. Its generate renders the chain; drift is a warning there rather than a
+`.ddd`. Its generate renders the chains; drift is a warning there rather than a
 refusal, because the playground gates its database instead: Boot applies the
 recorded entries its in-browser database has not applied (the same SQL the
 generated Hono backend's `db/migrations/` carries) and leaves the database as
@@ -1139,114 +1169,95 @@ entries (`migrate add`); see [playground.md](playground.md).
 
 **Agents get the same two verbs as tools.** `loom_migration_status` and
 `loom_migration_record` ([mcp.md](mcp.md)) are `migrate status` and
-`migrate add` over a source plus the chain's files, on the same cores; the
+`migrate add` over a source plus the chains' files, on the same cores; the
 record returns the new entries rather than writing them, and refuses a
 destructive change until `allowDestructive: true` acknowledges it.
 
 **A model with no `migrations/` has nothing recorded.** `generate system`
-then emits each owning module's initial migration, derived from the model and
+then emits each chain's initial migration, derived from the model and
 numbered from `BASE_VERSION`, with nothing to drift from — every example and
 fixture in this repository works that way. The first `migrate add` starts the
-chain, and from then on `generate system` refuses a model that has moved past
-the chain's head (`MigrationDriftError`, naming the modules) until the change
+chains, and from then on `generate system` refuses a model that has moved past
+a chain's head (`MigrationDriftError`, naming the chains) until the change
 is recorded.
 
 **Versions.** An entry's version is the UTC clock at `migrate add`
-(`YYYYMMDDHHMMSS`), moved above the head when the clock is behind it, and above
-`head + INITIAL_RESERVATION` (one "day", `1_000_000`) when the head is a
-module's `Initial` — one initial expands into many files on Ecto, which numbers
-one per table from the generation's version. So a version is unique across
-modules and strictly increasing along the chain, and Drizzle's watermark,
-Flyway's out-of-order refusal and Ecto's per-file versions each
-see a new generation above everything it already applied.
+(`YYYYMMDDHHMMSS`), moved above the newest entry of **any** chain when the
+clock is behind it, and above `newest + INITIAL_RESERVATION` (one "day",
+`1_000_000`) when that entry is a chain's `Initial` — one initial expands into
+many files on Ecto, which numbers one per table from the generation's version.
+So a version is unique across every chain and increasing along each, and a
+deployable's chains, rendered into one migration directory per backend, order
+by version: Drizzle's watermark, Flyway's out-of-order refusal and Ecto's
+per-file versions each see a new generation above everything it already
+applied. Reading the chains refuses two entries sharing a version, and an
+entry on the version a concurrent index build reserves (`version + 1`).
 
-**One list.** Every entry names the entry recorded just before it, of any
-module, by id (`<version>_<module>_<name>`, its file name without `.json`) —
+**One list per chain.** Every entry names the entry of its own chain recorded
+just before it, by id (`<version>_<name>`, its file name without `.json`) —
 an id rather than a version, because two branches recording on top of the same
-head can draw the same version. Two entries naming the same predecessor are
-**two heads**: what two branches that each recorded a migration look like once
-merged. `generate system` and `migrate status` then refuse the chain
+head can draw the same version. Two branches that recorded into different
+chains merge cleanly. Two entries of one chain naming the same predecessor are
+**two heads**: what two branches that each recorded into that chain look like
+once merged. `generate system` and `migrate status` then refuse the chains
 (`MigrationChainError`) and point at `ddd migrate rebase`, which deletes the
-later-recorded branch's entries (`--move <version>` picks the other) and
-records the merged model's changes again on top of the remaining head, under the
-moved migration's name (`--name` to change it) and with its
-`--allow-destructive` decision. The same error covers a missing predecessor, an
-entry numbered at or below the one it follows, a file name that does not match
-its contents, two entries of one module sharing a name, and unparseable JSON (an
-unresolved merge conflict).
+later-recorded branch's entries in every forked chain (`--move <version>` picks
+the other side) and records the merged model's changes again on top of the
+remaining heads, under the moved migration's name (`--name` to change it) and
+with its `--allow-destructive` decision. The same error covers a missing
+predecessor, an entry numbered at or below the one it follows, a file whose
+path does not match its contents, two entries of one chain sharing a name, and
+unparseable JSON (an unresolved merge conflict).
 
 ## Databases and who migrates them
 
-A database belongs to a `storage`, not to a deployable
-([`src/ir/util/databases.ts`](../src/ir/util/databases.ts)):
+Every `needsDb` deployable owns one database, named after itself
+([`src/ir/util/databases.ts`](../src/ir/util/databases.ts)). A `storage`
+names the Postgres server, not the database: the compose stack runs one `db`
+service, and `db-init` creates one database per backend deployable.
 
-- Every `needsDb` deployable whose `state` data source binds a postgres
-  `storage` runs on that storage's database — so deployables bound to one
-  storage read and write the same rows.  A deployable that binds none gets a
-  database of its own, named after itself.
-- A database holds the tables of every module any deployable on it hosts.
-- Each database has exactly **one migrator**: the first `needsDb` deployable on
-  it, in declaration order.  Only it applies migrations at boot.
-- Every deployable on the database **carries** the migrations of all of the
-  database's modules (`migrationsForDeployable` in
-  [`system/index.ts`](../src/system/index.ts)), so the migrator lands the union of
-  the tables and the others still know the schema they read — their integration
-  tests build it in a scratch database from those files.
+- A deployable's database holds its deployable chain's tables and the tables
+  of every context it hosts. Every context is hosted by exactly one backend
+  deployable (`loom.deployable-shares-context`), so no two deployables share
+  a table.
+- Every deployable carries and applies its own chains at boot
+  (`migrationsForDeployable` in [`system/index.ts`](../src/system/index.ts)) —
+  each backend's runner (Drizzle, EF Core, Dapper, Flyway, the Python runner,
+  Ecto) owns the one history table of its database.
 
 ```ddd
 storage primary { type: postgres }
 resource catalogState { for: Catalog, kind: state, use: primary }
 resource ordersState  { for: Orders,  kind: state, use: primary }
-deployable writer { platform: node   contexts: [Catalog]         dataSources: [catalogState]              port: 3000 }
-deployable reader { platform: python contexts: [Catalog, Orders] dataSources: [catalogState, ordersState] port: 3002 }
+deployable writer { platform: node   contexts: [Catalog] dataSources: [catalogState] port: 3000 }
+deployable reader { platform: python contexts: [Orders]  dataSources: [ordersState]  port: 3002 }
 ```
 
 ```yaml
 # docker-compose.yml (excerpt)
-  writer:                       # the migrator: carries and applies Catalog + Orders
+  writer:                       # applies deployables/writer + contexts/Catalog
     environment:
-      DATABASE_URL: "postgres://postgres:postgres@db:5432/primary"
-  reader:                       # carries the same chain, applies none of it
-    depends_on:
-      writer:
-        condition: service_healthy
+      DATABASE_URL: "postgres://postgres:postgres@db:5432/writer"
+  reader:                       # applies deployables/reader + contexts/Orders
     environment:
-      DATABASE_URL: "postgresql+asyncpg://postgres:postgres@db:5432/primary"
+      DATABASE_URL: "postgresql+asyncpg://postgres:postgres@db:5432/reader"
 ```
 
-One migrator per database keeps each backend's history table sound: Drizzle,
-EF Core, Dapper, Flyway, the Python runner and Ecto each record applied ids in
-one table and expect to own it, so two runners on one database would race the
-same DDL or refuse each other's history.  The other deployables skip the boot
-run, each in its own way:
-
-| Backend | Not the migrator |
-|---|---|
-| Hono (drizzle) | `index.ts` makes no boot `migrate(...)` call |
-| .NET (EF Core / Dapper) | `Program.cs` runs neither `Database.Migrate()` / `DbSchema.EnsureAsync` nor `EnsureCreated()` |
-| Java | compose sets `SPRING_FLYWAY_ENABLED=false`; the project's own tests still run Flyway |
-| Python | the lifespan does not call `run_migrations()` |
-| Phoenix | `rel/overlays/bin/server` starts the release without `Release.migrate()` |
-
-In compose they start once the migrator is healthy (`depends_on … service_healthy`),
-and every backend reports healthy only after its boot migration.  Kubernetes has no
-such ordering: the other deployables answer errors until the migrator has run.
-<!-- tracked: #6018 — a booted shared-database stack, per backend, whose migrator's compose healthcheck passes only once its boot migration has applied -->
-
-Every deployable on a shared database maps the tables the same way.  The rule is [D-ONE-SCHEMA](decisions/D-ONE-SCHEMA.md): every deployable on a
-database maps the one schema the chain derives, whichever backend created it.  A
-database an older generator migrated is not converted: regenerate it.
+```sql
+-- db-init/00-create-databases.sql (excerpt)
+SELECT 'CREATE DATABASE "writer"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'writer')\gexec
+SELECT 'CREATE DATABASE "reader"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'reader')\gexec
+```
 
 `migrationsOwner` ([`enrichments.ts`](../src/ir/enrich/enrichments.ts),
-`assignMigrationsOwner`) is the per-module owning deployable: the first `needsDb`
-deployable hosting a context of the module.  It runs the module's singleton duties
-(timers), and its `state` binding names the storage the module's migrations record.
-A module with no owner (frontend-only) gets no migrations.
+`assignMigrationsOwner`) is the per-subdomain deployable that runs the
+subdomain's singleton duties (timers); the `_timer` claim table sits in that
+deployable's chain. The migration pipeline never reads it for anything else.
 
 ## How IR maps to tables
 
-`schemaFromModule` collects every aggregate in the module (alphabetical) and
-produces tables. The shape depends on the aggregate's saving shape, persistence
+`schemaFromModule` collects every aggregate of a chain's contexts
+(alphabetical) and produces tables. The shape depends on the aggregate's saving shape, persistence
 mode, and inheritance:
 
 **Aggregate → table.** `aggregate Order` → table `orders` (`plural(snake(name))`),
@@ -1468,7 +1479,7 @@ triple; `shape: embedded` → a queryable root row with one JSONB column per
 containment; `persistedAs: eventLog` and `eventSourced` workflows → an append-only
 `<name>_events` stream keyed by `(stream_id, version)`. Correlation-bearing
 workflows get a state table; a durable channel adds the shared `_outbox`
-table. A module whose folds or workflow handlers can receive a durably
+table. A deployable hosting a context whose folds or workflow handlers can receive a durably
 delivered event gets the shared consumer inbox, `_inbox (consumer,
 event_id, received_at)` ([D-CONSUMER-INBOX](decisions/D-CONSUMER-INBOX.md)).
 The Node behavioral harness proves every ORM-mapped column is migrated on each
@@ -1522,19 +1533,23 @@ seed SQL is bit-identical cross-backend).
 | Java / Spring | `src/main/resources/db/migration/V<v>.<n>__<Mod>_<Name>.sql` | Flyway |
 | Python / FastAPI | `migrations/<tag>.sql` | `run_migrations()` from the FastAPI lifespan; `_migrations` tracking table |
 
-Files use a module-qualified tag (`<version>_<module>_<name>`): the version is
-already unique, but every module's first generation is named `"Initial"`, and
-the module keeps a filename saying which module it migrates (Ecto's migration
-module is `<Module><Name>` for the same reason — its names are app-wide). Down
+Files use a chain-qualified tag (`<version>_<chain>_<name>`, the chain being a
+context or a deployable name): the version is already unique, but every
+chain's first generation is named `"Initial"`, and the chain keeps a filename
+saying which chain it migrates. Ecto's migration module is `<Chain><Name>` for
+the same reason — its names are app-wide — with a `Deployable` suffix on a
+deployable chain's, so a context and a deployable of one name never produce
+one module. Down
 migrations are no-ops everywhere (operators roll forward, not back).
 
 The fixed **companion tables** — the transactional outbox (`_outbox`), the
 command-audit log (`audit_records`) and the provenance history
 (`provenance_records`) — are ordinary `MigrationsIR` tables, derived once by
 `outboxTableShape` / `auditTableShape` / `provenanceTableShape` in
-`src/system/migrations-builder.ts` and gated on the module actually using the
-feature. They are machinery, not domain: cross-context (rows carry a
-`target_type`), so they take no context schema. Emitting them from one shape is
+`src/system/migrations-builder.ts` and gated on a hosted context actually
+using the feature. They are machinery, not domain: cross-context (rows carry a
+`target_type`), so they take no context schema and live in the deployable's
+chain. Emitting them from one shape is
 deliberate — each was once hand-written per backend, and both consolidations
 turned up live defects the duplicated copies had been hiding.
 

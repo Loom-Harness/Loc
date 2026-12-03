@@ -1,20 +1,18 @@
 // Shared storage, end to end: deployables bound to one `storage` run on its
-// database.
+// Postgres server, each on a database of its own.
 //
 // The fixture puts two backends of DIFFERENT families on `storage primary`:
 // `writer` (node) hosts Catalog, `reader` (python) hosts Orders.  A third,
 // `loner` (node), hosts Notes on `storage separate`.  A context belongs to
 // exactly one deployable, so each backend hosts its own.  The stack is the
 // generated `docker-compose.yml`, booted as emitted, so what is under test is
-// the whole wiring: `db-init/` creating the databases, every deployable's
-// `DATABASE_URL`, who migrates, and the `depends_on` that orders the boots.
+// the whole wiring: `db-init/` creating one database per backend, every
+// deployable's `DATABASE_URL`, and each migrating its own database at boot.
 //
 // What each assertion proves:
 //   - an Order POSTed through `reader` lands, and `loner` serves its own Notes:
 //     every deployable boots on a database that holds its context's tables;
-//   - both modules' `default` seed datasets land: the ship-once marker is keyed
-//     by context, so `writer` seeding Catalog's `default` does not mark Orders'
-//     `default` as applied.
+//   - both contexts' `default` seed datasets land, each in its own database.
 //
 // Opt-in: LOOM_SHARED_STORAGE_E2E=1 (npm run test:shared-storage, before the multi-backend harness).  Needs
 // docker.  The images build with `--network host` and the caller's proxy env,

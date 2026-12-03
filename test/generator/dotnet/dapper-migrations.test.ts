@@ -52,12 +52,12 @@ describe("Dapper: the migration chain, emitted", () => {
   it("emits a versioned migration class per generation and a runner in place of the bootstrap", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
     const migrations = [...files.keys()].filter((p) => p.startsWith("d/Migrations/"));
-    expect(migrations).toEqual(["d/Migrations/20260101000000_Sales_Initial.cs"]);
+    expect(migrations).toEqual(["d/Migrations/20260101000000_Orders_Initial.cs"]);
     const initial = files.get(migrations[0]!)!;
     expect(initial).toContain(
-      "public sealed class M20260101000000_Sales_Initial : global::D.Infrastructure.Persistence.SchemaMigration",
+      "public sealed class M20260101000000_Orders_Initial : global::D.Infrastructure.Persistence.SchemaMigration",
     );
-    expect(initial).toContain('public override string Id => "20260101000000_Sales_Initial";');
+    expect(initial).toContain('public override string Id => "20260101000000_Orders_Initial";');
     // No database predates the chain, so nothing is baselined: an Initial
     // carries no table list and the runner never adopts existing tables.
     expect(initial).not.toContain("CreatesTables");
@@ -85,7 +85,7 @@ describe("Dapper: the migration chain, emitted", () => {
   it("leaves the EF adapter's output alone — still EF migrations, no runner", async () => {
     const files = await generateSystemFiles(SOURCE("efcore"));
     expect(files.has("d/Infrastructure/Persistence/DbSchema.cs")).toBe(false);
-    const ef = files.get("d/Migrations/20260101000000_Sales_Initial.cs")!;
+    const ef = files.get("d/Migrations/20260101000000_Orders_Initial.cs")!;
     expect(ef).toContain("migrationBuilder.Sql(");
     expect(unverb(ef)).toContain('"total_amount"');
   });

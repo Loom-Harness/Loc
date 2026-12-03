@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
 // MigrationsIR — platform-neutral schema delta.
 //
-// One `MigrationsIR` per generation of an owning module — every entry of
-// the committed migration chain (`src/system/migration-chain.ts`).
-// `baseline` is the module's schema before the generation, `next` the
+// One `MigrationsIR` per generation of a chain — every entry of the
+// committed migration chain (`src/system/migration-chain.ts`).
+// `baseline` is the chain's schema before the generation, `next` the
 // schema after it, and `steps` the ordered op list that closes the gap.  Backends only translate steps to their native syntax — they
 // never re-derive the schema from the IR.
 //
@@ -431,26 +431,29 @@ export type MigrationStep =
   | { op: "sqlExec"; sql: string };
 
 export interface MigrationsIR {
-  /** Owning module name.  The system orchestrator distributes each
-   *  MigrationsIR to every needsDb deployable that includes the module
-   *  (per-deployable compose databases ⇒ each owns its own migration files). */
+  /** Which chain the generation belongs to: a context's (its schema-stamped
+   *  tables) or a deployable's (its runtime tables, which carry no context
+   *  schema).  See `src/ir/plan/migration-chains.ts`. */
+  chain: "context" | "deployable";
+  /** The chain's name — the context's or the deployable's.  The system
+   *  orchestrator hands each generation to the chain's host deployable. */
   module: string;
-  /** Optional storage binding name (`pg`, `analyticsDb`).  Empty string when
-   *  the deployable used the bare `contexts: [Sales]` form. */
+  /** The primary `state` storage binding of the chain's contexts (`pg`,
+   *  `analyticsDb`); empty string when none binds one. */
   storageName: string;
-  /** The module's schema before this generation; `null` for its initial one. */
+  /** The chain's schema before this generation; `null` for its initial one. */
   baseline: SchemaSnapshot | null;
-  /** The module's schema after this generation. */
+  /** The chain's schema after this generation. */
   next: SchemaSnapshot;
   /** Ordered ops from baseline → next.  An emitter skips a generation with
    *  no steps. */
   steps: MigrationStep[];
   /** The generation's version in the migration chain — a decimal integer,
-   *  strictly increasing along the chain and unique across every module, so
-   *  it orders migration files in a directory several modules share.  See
+   *  strictly increasing along its chain and unique across every chain, so
+   *  it orders migration files in a directory several chains share.  See
    *  `src/system/migration-chain.ts`. */
   version: string;
-  /** Migration name (PascalCase) — `"Initial"` for a module's first
+  /** Migration name (PascalCase) — `"Initial"` for a chain's first
    *  generation, otherwise the name given to `ddd migrate add`. */
   name: string;
 }

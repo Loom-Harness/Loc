@@ -108,43 +108,41 @@ from workflows — see [`resources.md`](resources.md)).  The remaining
 types parse + validate but don't yet activate generator output.  A
 `config { k: v }` map carries vendor parameters, validated per sourceType.
 
-### One database per postgres storage
+### One database per backend deployable
 
-A postgres `storage` is one database.  Every backend deployable whose `state`
-binding uses it runs on that database, so deployables bound to one storage share
-their rows: a write through one is a read through the other.  The generated
-compose file creates one database per storage (`db-init/00-create-databases.sql`)
-and gives each deployable its storage's `DATABASE_URL`; a backend that binds no
-postgres storage gets a database of its own.
+Every backend deployable owns one database, named after itself.  A postgres
+`storage` names the server the databases live on: the generated compose file
+runs one `db` service, creates one database per backend deployable
+(`db-init/00-create-databases.sql`) and gives each deployable its own
+`DATABASE_URL`.  A context is hosted by exactly one backend deployable, so no
+two deployables share a table; one reaches another's data through its api.
 
 ```ddd
 storage primary { type: postgres }
 resource catalogState { for: Catalog, kind: state, use: primary }
+resource ordersState  { for: Orders,  kind: state, use: primary }
 deployable admin      { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000 }
-deployable storefront { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3002 }
+deployable storefront { platform: node contexts: [Orders]  dataSources: [ordersState]  port: 3002 }
 ```
 
 ```sql
 -- db-init/00-create-databases.sql
-SELECT 'CREATE DATABASE "primary"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'primary')\gexec
+SELECT 'CREATE DATABASE "admin"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'admin')\gexec
+SELECT 'CREATE DATABASE "storefront"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'storefront')\gexec
 ```
 
 ```yaml
   admin:
     environment:
-      DATABASE_URL: "postgres://postgres:postgres@db:5432/primary"
+      DATABASE_URL: "postgres://postgres:postgres@db:5432/admin"
   storefront:
-    depends_on:
-      admin:
-        condition: service_healthy
     environment:
-      DATABASE_URL: "postgres://postgres:postgres@db:5432/primary"
+      DATABASE_URL: "postgres://postgres:postgres@db:5432/storefront"
 ```
 
-The first deployable on a database migrates it, for every module any deployable
-on it hosts; the rest wait for it and apply nothing.  Give two deployables two
-storages when they should not share data.  The playground boots the same
-topology.  The migration side is
+Each deployable migrates its own database at boot: its own runtime tables and
+the tables of every context it hosts.  The playground boots the same topology.
+The migration side is
 [`migrations.md`](migrations.md#databases-and-who-migrates-them).
 
 
@@ -514,7 +512,7 @@ There is **one** codegen path: the walker.
 | `resource X { for: C, kind: objectStore\|queue\|api, use: Y }` | Per-backend client module + dev-compose sidecar; consumed from workflows via the verb vocabulary.  See [`resources.md`](resources.md). |
 | UI `api X: Y` parameter + body refs | Walker hook injection (slices 11.24–11.25) |
 | Deployable `serves:` / `ui: X { ... }` | Validator + composition checks (slice 11.26) |
-| Deployable `contexts:` / `dataSources:` | IR-level coverage validator (every hosted (context, kind) pair must have a matching binding; every listed binding must cover at least one aggregate).  The `state` bindings place each backend on its storage's database (one migrator per database). |
+| Deployable `contexts:` / `dataSources:` | IR-level coverage validator (every hosted (context, kind) pair must have a matching binding; every listed binding must cover at least one aggregate).  Each backend runs on a database of its own, on the server its `state` bindings' storage names. |
 
 
 ## Slice trail

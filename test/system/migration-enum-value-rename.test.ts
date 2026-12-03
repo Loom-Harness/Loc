@@ -18,13 +18,10 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { MigrationStep, SchemaSnapshot } from "../../src/ir/types/migrations-ir.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { evolveSystem, migrationIntents } from "../../src/system/migration-diff.js";
-import {
-  buildMigrations,
-  type MigrationDelta,
-  type MigrationWarning,
-} from "../../src/system/migrations-builder.js";
+import type { MigrationDelta, MigrationWarning } from "../../src/system/migrations-builder.js";
 import { canonicalSnapshot, memorySnapshotStore } from "../../src/system/snapshot.js";
 import { buildLoomModel, generateEvolvedSystemFiles } from "../_helpers/index.js";
+import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { parseErrorsOf, parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -59,12 +56,12 @@ async function evolve(v1: string, v2: string) {
   const heads: Record<string, SchemaSnapshot> = {};
   const store = memorySnapshotStore(heads);
   const m1 = await buildLoomModel(v1);
-  const first = buildMigrations(m1.systems[0]!, store, migrationIntents(m1));
-  for (const d of first) heads[d.module] = canonicalSnapshot(d.next);
+  const first = contextDeltas(m1.systems[0]!, store, migrationIntents(m1));
+  for (const d of first) heads[`${d.chain}:${d.module}`] = canonicalSnapshot(d.next);
   const m2 = await buildLoomModel(v2);
   const warnings: MigrationWarning[] = [];
   const refusals: Error[] = [];
-  const second = buildMigrations(m2.systems[0]!, store, {
+  const second = contextDeltas(m2.systems[0]!, store, {
     ...migrationIntents(m2),
     warnings,
     destructiveRefusals: refusals as never,
@@ -184,17 +181,17 @@ describe("enum value rename — the migration chain", () => {
     const v2 = `${SYS(V2)}\n${RENAME}`;
     const { second, heads, store } = await evolve(SYS(V1), v2);
     expect(second[0]!.next.appliedDataMigrations).toEqual(["rename-draft#0"]);
-    for (const d of second) heads[d.module] = canonicalSnapshot(d.next);
+    for (const d of second) heads[`${d.chain}:${d.module}`] = canonicalSnapshot(d.next);
     const m = await buildLoomModel(v2);
     const warnings: MigrationWarning[] = [];
-    const third = buildMigrations(m.systems[0]!, store, { ...migrationIntents(m), warnings });
+    const third = contextDeltas(m.systems[0]!, store, { ...migrationIntents(m), warnings });
     expect(third.flatMap((d) => d.steps)).toEqual([]);
     expect(warnings.map((w) => w.code)).toEqual(["loom.migration-block-applied"]);
   });
 
   it("an Initial generation records the step without an UPDATE (no row exists)", async () => {
     const m = await buildLoomModel(`${SYS(V2)}\n${RENAME}`);
-    const [initial] = buildMigrations(m.systems[0]!, memorySnapshotStore(), migrationIntents(m));
+    const [initial] = contextDeltas(m.systems[0]!, chainStore(m.systems[0]!), migrationIntents(m));
     expect(execs([initial!])).toEqual([]);
     expect(initial!.next.appliedDataMigrations).toEqual(["rename-draft#0"]);
   });
@@ -263,7 +260,8 @@ describe("enum value rename — `ddd diff` classification", () => {
   async function classify(v1: string, v2: string) {
     const m1 = await buildLoomModel(v1);
     const seed: Record<string, SchemaSnapshot> = {};
-    for (const d of buildMigrations(m1.systems[0]!, memorySnapshotStore())) seed[d.module] = d.next;
+    for (const d of contextDeltas(m1.systems[0]!, chainStore(m1.systems[0]!)))
+      seed[`${d.chain}:${d.module}`] = d.next;
     const m2 = await buildLoomModel(v2);
     return evolveSystem(m2, m2.systems[0]!, null, memorySnapshotStore(seed));
   }

@@ -40,7 +40,7 @@ async function deltaSteps(migration: string, deployable = "node"): Promise<Migra
     [system("home", deployable), system("residence", deployable, migration)],
     { allowDestructive: false },
   );
-  const entries = chain.entries.filter((e) => e.module === "HR");
+  const entries = chain.entries.filter((e) => e.module === "People");
   expect(entries.length).toBe(2);
   return entries[1]!.steps;
 }
@@ -78,7 +78,7 @@ describe("value-object field rename — Person.home -> residence", () => {
       "valueobject Address { road: string  city: string  zip: string? }",
     );
     const chain = await recordChain([system("home", "node"), grown], { allowDestructive: false });
-    const steps = chain.entries.filter((e) => e.module === "HR")[1]!.steps;
+    const steps = chain.entries.filter((e) => e.module === "People")[1]!.steps;
     expect(renames(steps)).toEqual([
       "persons.home_city->residence_city",
       "persons.home_road->residence_road",

@@ -4,9 +4,9 @@ import type {
   SchemaSnapshot,
   TableShape,
 } from "../../src/ir/types/migrations-ir.js";
-import { buildMigrations, MigrationDestructiveError } from "../../src/system/migrations-builder.js";
-import { memorySnapshotStore } from "../../src/system/snapshot.js";
+import { MigrationDestructiveError } from "../../src/system/migrations-builder.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // A `sharedTable` base with no shared-table subtype owns an ordinary table with
@@ -47,7 +47,7 @@ system Plant {
 
 async function snapshotOf(source: string): Promise<SchemaSnapshot> {
   const loom = await buildLoomModel(source);
-  return buildMigrations(loom.systems[0]!, memorySnapshotStore({}), {})[0]!.next;
+  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
 }
 
 async function evolve(
@@ -57,7 +57,7 @@ async function evolve(
 ): Promise<readonly MigrationStep[]> {
   const base = await snapshotOf(v1);
   const loom = await buildLoomModel(v2);
-  return buildMigrations(loom.systems[0]!, memorySnapshotStore({ Shop: base }), {
+  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, { Shop: base }), {
     allowDestructive,
   })[0]!.steps;
 }

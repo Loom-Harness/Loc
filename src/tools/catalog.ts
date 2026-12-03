@@ -119,7 +119,7 @@ function optBoolean(args: Record<string, unknown>, key: string): boolean | undef
 const MIGRATIONS_SCHEMA = {
   type: "array",
   description:
-    "The files of the model's committed migrations/ directory ({ name, content } each — `name` is the file name, e.g. 20260101000000_sales_initial.json). Omit when the model has no migrations/ directory yet.",
+    "The files of the model's committed migrations/ directory ({ name, content } each — `name` is the path inside migrations/, e.g. contexts/Sales/20260101000000_initial.json). Omit when the model has no migrations/ directory yet.",
   items: {
     type: "object",
     properties: { name: { type: "string" }, content: { type: "string" } },
@@ -360,7 +360,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "loom_diff",
     description:
-      "The evolution diff between a previous `.ddd` source (`baseline`) and the new one (`source`) — the same signals the playground's Migrations dock surfaces for a human. Returns (a) the schema migrations the change implies per module, rendered to Postgres SQL, with each migration's `destructive` data-loss flag (the `--allow-destructive` gate), and (b) the wire-contract delta classified breaking vs additive. `breaking` is true on ANY breaking wire change or destructive migration; each change's `class` (compatible / breaking-for-clients / breaking-for-data) and the report's `breakingForClients` / `breakingForData` say who it breaks — the same verdict `ddd diff` gives. Omit `baseline` to derive the first-run (\"Initial\") migration with the wire diff skipped. A broken `source` returns ok:false with diagnostics — repair with loom_validate first.",
+      "The evolution diff between a previous `.ddd` source (`baseline`) and the new one (`source`) — the same signals the playground's Migrations dock surfaces for a human. Returns (a) the schema migrations the change implies per migration chain, rendered to Postgres SQL, with each migration's `destructive` data-loss flag (the `--allow-destructive` gate), and (b) the wire-contract delta classified breaking vs additive. `breaking` is true on ANY breaking wire change or destructive migration; each change's `class` (compatible / breaking-for-clients / breaking-for-data) and the report's `breakingForClients` / `breakingForData` say who it breaks — the same verdict `ddd diff` gives. Omit `baseline` to derive the first-run (\"Initial\") migration with the wire diff skipped. A broken `source` returns ok:false with diagnostics — repair with loom_validate first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -388,7 +388,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "loom_migration_status",
     description:
-      "What the model's committed migration chain records against what the model describes — the toolkit twin of `ddd migrate status`. Per owning module: the chain's head entry, `unrecordedSteps` (schema changes no migration records yet) and `destructive` (recording them loses or refuses data, so it needs the explicit acknowledgement). `unrecorded: true` means a migration must be recorded (loom_migration_record) before a database can be brought to the model; nothing records or applies one implicitly. Pass the chain's files as `migrations`; omit them when the model has no `migrations/` directory yet (then every module's schema is unrecorded and records as its `Initial`). Writes nothing.",
+      "What the model's committed migration chain records against what the model describes — the toolkit twin of `ddd migrate status`. Per chain (one per context, one per backend deployable for its runtime tables): the chain's head entry, `unrecordedSteps` (schema changes no migration records yet) and `destructive` (recording them loses or refuses data, so it needs the explicit acknowledgement). `unrecorded: true` means a migration must be recorded (loom_migration_record) before a database can be brought to the model; nothing records or applies one implicitly. Pass the chain's files as `migrations`; omit them when the model has no `migrations/` directory yet (then every chain's schema is unrecorded and records as its `Initial`). Writes nothing.",
     inputSchema: {
       type: "object",
       properties: {
@@ -403,7 +403,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "loom_migration_record",
     description:
-      "Record the model's schema changes since the chain's head as a new named migration — the toolkit twin of `ddd migrate add <name> [--allow-destructive]`. Returns the new chain files (`{ name, path, content }`, path `migrations/<name>`) for you to add to the model's `migrations/` directory; writes nothing. A destructive change (a dropped column or table, a NOT NULL add with no backfill, a narrowing type, a reshape) is REFUSED (`ok: false`, `needsAcknowledgement: true`) unless `allowDestructive` is true — set it only once the data loss is intended, never as a default. `files` is empty (still ok) when nothing changed since the head. Check loom_migration_status first.",
+      "Record the model's schema changes since each chain's head as a new named migration — the toolkit twin of `ddd migrate add <name> [--allow-destructive]`. Returns the new chain files (`{ name, path, content }`, path `migrations/<name>`, where `name` is `contexts/<Context>/…` or `deployables/<deployable>/…`) for you to add to the model's `migrations/` directory; writes nothing. A destructive change (a dropped column or table, a NOT NULL add with no backfill, a narrowing type, a reshape) is REFUSED (`ok: false`, `needsAcknowledgement: true`) unless `allowDestructive` is true — set it only once the data loss is intended, never as a default. `files` is empty (still ok) when nothing changed since the head. Check loom_migration_status first.",
     inputSchema: {
       type: "object",
       properties: {

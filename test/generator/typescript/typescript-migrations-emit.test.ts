@@ -19,6 +19,7 @@ function ir(
   opts: { version?: string; name?: string; module?: string } = {},
 ): MigrationsIR {
   return {
+    chain: "context",
     module: opts.module ?? "Sales",
     storageName: "",
     baseline: snap(),
@@ -105,6 +106,7 @@ describe("typescript migrations emitter", () => {
     emitTypescriptMigrations(
       [
         {
+          chain: "context",
           module: "Sales",
           storageName: "",
           baseline: snap(),

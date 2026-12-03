@@ -38,8 +38,9 @@ export interface GenerateElixirArgs {
   sys: SystemIR;
   /** Forwarded to an embedded frontend bundle. */
   frontendContract?: FrontendContract;
-  /** The migrations this deployable carries — every module of its database
-   *  (`carriedModules`).  Empty or absent → the emitter is a no-op. */
+  /** The migrations this deployable carries — its own chains
+   *  (`src/ir/plan/migration-chains.ts`).  Empty or absent → the emitter is
+   *  a no-op. */
   migrations?: MigrationsIR[];
   /** Compile-time --trace switch.  When true, the controllers emit a
    *  `wire_in` Logger.debug line at each CRUD action entry so the parsed

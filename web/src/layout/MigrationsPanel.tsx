@@ -248,7 +248,7 @@ function ChainBar({ ctx, e }: { ctx: LayoutCtx; e: EvolutionOk }): JSX.Element {
 
 /** Whether recording `e` would write anything.  With a chain, the listed
  *  migrations ARE what recording writes.  Without one, recording starts the
- *  chain from every current table (each module's Initial, never
+ *  chain from every current table (each chain's Initial, never
  *  destructive), whatever the diff against the last save. */
 export function recordableOf(e: EvolutionOk): boolean {
   return e.chain === null ? e.tables.length > 0 : !e.chain.forkHeads && e.chain.unrecordedSteps > 0;

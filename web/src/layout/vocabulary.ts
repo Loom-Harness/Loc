@@ -141,20 +141,20 @@ export const PENDING_MIGRATION = {
   record: "Record migration…",
   apply: "Apply",
   /** Tooltip / sentence per state. */
-  initialHint: (modules: string[]): string =>
-    `The database is created from recorded migrations, and none are recorded yet. Record the initial migration — every table of ${modules.length === 1 ? "module" : "modules"} ${modules.join(", ")} — then apply it.`,
-  unrecordedHint: (steps: number, modules: string[], destructive: boolean): string =>
-    `${countOf(steps, "schema change")} in ${modules.length === 1 ? "module" : "modules"} ${modules.join(", ")} ${steps === 1 ? "is" : "are"} not recorded in migrations/ (what ddd migrate status lists). Record ${steps === 1 ? "it" : "them"}, then apply.${destructive ? " One of them is destructive and needs the --allow-destructive acknowledgement." : ""}`,
+  initialHint: (chains: string[]): string =>
+    `The database is created from recorded migrations, and none are recorded yet. Record the initial migration — every table of ${chains.length === 1 ? "chain" : "chains"} ${chains.join(", ")} — then apply it.`,
+  unrecordedHint: (steps: number, chains: string[], destructive: boolean): string =>
+    `${countOf(steps, "schema change")} in ${chains.length === 1 ? "chain" : "chains"} ${chains.join(", ")} ${steps === 1 ? "is" : "are"} not recorded in migrations/ (what ddd migrate status lists). Record ${steps === 1 ? "it" : "them"}, then apply.${destructive ? " One of them is destructive and needs the --allow-destructive acknowledgement." : ""}`,
   notAppliedHint: (units: string[]): string =>
     `Recorded, not applied: the running database has not applied ${units.join(", ")}. Apply regenerates, bundles and boots, which applies ${units.length === 1 ? "it" : "them"} and keeps the rows.`,
   /** The Record dialog. */
   dialogTitleInitial: "Record the initial migration",
   dialogTitle: "Record migration",
   dialogLoading: "Deriving the migration the chain would record…",
-  dialogInitialSummary: (tables: number, modules: string[]): string =>
-    `Starts migrations/ with each module's Initial migration: creates ${countOf(tables, "table")} in ${modules.length === 1 ? "module" : "modules"} ${modules.join(", ")}.`,
-  dialogSummary: (steps: number, modules: string[]): string =>
-    `Records ${countOf(steps, "step")} in ${modules.length === 1 ? "module" : "modules"} ${modules.join(", ")} as the chain's next entry.`,
+  dialogInitialSummary: (tables: number, chains: string[]): string =>
+    `Starts migrations/ with each chain's Initial migration: creates ${countOf(tables, "table")} in ${chains.length === 1 ? "chain" : "chains"} ${chains.join(", ")}.`,
+  dialogSummary: (steps: number, chains: string[]): string =>
+    `Records ${countOf(steps, "step")} in ${chains.length === 1 ? "chain" : "chains"} ${chains.join(", ")} as the chain's next entry.`,
   dialogNothing: "Nothing to record — the chain records the model.",
   dialogTablesHeading: "Tables",
   dialogApplyNext: "Recorded. Apply boots the backend, which applies it to the database.",
@@ -324,7 +324,7 @@ export const MIGRATIONS = {
   diffFailed: "Diff failed.",
   noChangesSinceRecorded: "No schema changes since the last recorded migration.",
   /** The chain status line (`ddd migrate status`). */
-  noChain: "No migrations/ yet — recording starts the chain with each module's Initial migration.",
+  noChain: "No migrations/ yet — recording starts the chain with each chain's Initial migration.",
   noChainNothingToRecord: "No migrations/ yet.",
   chainStatus: (entries: number, head: string, unrecorded: number): string =>
     `${entries} recorded · head ${head} · ${unrecorded === 0 ? "nothing unrecorded" : `${unrecorded} unrecorded step${unrecorded === 1 ? "" : "s"}`}`,

@@ -205,9 +205,9 @@ export interface PlatformSurface extends PlatformDescriptor {
     contexts: EnrichedBoundedContextIR[];
     deployable: DeployableIR;
     sys: SystemIR;
-    /** The migrations this deployable carries: every module of its
-     *  database (`carriedModules` in `src/ir/util/databases.ts`).  Only the
-     *  database's migrator applies them at boot (`migratesAtBoot`).
+    /** The migrations this deployable carries and applies at boot: its
+     *  deployable chain and the chain of every context it hosts
+     *  (`src/ir/plan/migration-chains.ts`), in version order.
      *  When absent / empty, the platform emits no migration files.
      *  Frontend platforms (web / feliz / flutter) ignore this arg. */
     migrations?: MigrationsIR[];

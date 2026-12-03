@@ -134,15 +134,20 @@ describe("python provenance runtime (W2)", () => {
   it("takes the co-located column and the history table from the MigrationsIR chain", async () => {
     const files = await generateSystemFiles(SOURCE);
     const sql = [...files.keys()].filter((k) => /\/migrations\/[^/]+\.sql$/.test(k));
-    // Only the chain's own generation — no out-of-chain late migration.
-    expect(sql).toEqual([expect.stringMatching(/_ordering_initial\.sql$/)]);
-    const initial = files.get(sql[0]!)!;
+    // Only the chains' own generations — no out-of-chain late migration: the
+    // deployable's carries the history table.
+    expect(sql.sort()).toEqual([
+      expect.stringMatching(/_d_initial\.sql$/),
+      expect.stringMatching(/_ordering_initial\.sql$/),
+    ]);
+    const runtime = files.get(sql[0]!)!;
+    const initial = files.get(sql[1]!)!;
     // The orders table lives in the `ordering` schema.
     expect(initial).toMatch(
       /CREATE TABLE "ordering"\."orders" \([^;]*"total_provenance" JSONB NULL/,
     );
-    expect(initial).toContain('CREATE TABLE "provenance_records"');
-    expect(initial).toContain('CREATE INDEX "provenance_records_correlation_idx"');
+    expect(runtime).toContain('CREATE TABLE "provenance_records"');
+    expect(runtime).toContain('CREATE INDEX "provenance_records_correlation_idx"');
   });
 
   it("marking an existing field `provenanced` adds its column in a NEW migration", async () => {
@@ -151,9 +156,8 @@ describe("python provenance runtime (W2)", () => {
     const after = await generateEvolvedSystemFiles([SOURCE, v2]);
     const migs = (m: Map<string, string>) =>
       [...m.keys()].filter((k) => /\/migrations\/[^/]+\.sql$/.test(k)).sort();
-    const [initial] = migs(before);
-    expect(after.get(initial!)).toBe(before.get(initial!));
-    const added = migs(after).filter((k) => k !== initial);
+    for (const initial of migs(before)) expect(after.get(initial)).toBe(before.get(initial));
+    const added = migs(after).filter((k) => !migs(before).includes(k));
     expect(added).toHaveLength(1);
     expect(after.get(added[0]!)).toBe(
       'ALTER TABLE "ordering"."orders" ADD COLUMN IF NOT EXISTS "discount_provenance" JSONB NULL;\n',

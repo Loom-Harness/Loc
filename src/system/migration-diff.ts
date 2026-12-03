@@ -1,7 +1,9 @@
+import { chainKey } from "../ir/plan/migration-chains.js";
 import type { EnrichedLoomModel } from "../ir/types/loom-ir.js";
 import type { SchemaSnapshot } from "../ir/types/migrations-ir.js";
 import {
   type ChainEntry,
+  entryChainKey,
   headSnapshots,
   type MigrationChain,
   recordGeneration,
@@ -44,8 +46,8 @@ export function migrationIntents(loom: EnrichedLoomModel) {
   };
 }
 
-/** The schema changes `loom` has made since `chain`'s head — one delta per
- *  owning module of every system, empty where nothing changed.  What
+/** The schema changes `loom` has made since the chains' heads — one delta per
+ *  migration chain of every system, empty where nothing changed.  What
  *  `ddd migrate add` records, and what `generate system` refuses to render
  *  past.  Pure: the caller reads the chain and writes the entries. */
 export function pendingMigrations(
@@ -89,10 +91,13 @@ export function recordPendingMigrations(
   });
 }
 
-/** One owning module's line in a migration status. */
+/** One migration chain's line in a migration status. */
 export interface ModuleMigrationStatus {
+  /** The chain's kind: a context's tables, or a deployable's runtime tables. */
+  chain: "context" | "deployable";
+  /** The chain's name — the context's or the deployable's. */
   module: string;
-  /** The module's newest recorded entry, if any. */
+  /** The chain's newest recorded entry, if any. */
   head?: { version: string; name: string };
   /** Steps the model has that the chain does not record yet. */
   unrecordedSteps: number;
@@ -112,7 +117,7 @@ export function refusalText(err: Error & { readonly code?: unknown }): string {
 
 /** What the chain records against what the model describes. */
 export interface MigrationStatus {
-  /** One line per owning module of every system, in module order. */
+  /** One line per migration chain of every system, in chain order. */
   modules: ModuleMigrationStatus[];
   /** The `loom.migration-block-applied` advisories: `migration` blocks the
    *  chain has fully applied, which the source may drop. */
@@ -120,7 +125,7 @@ export interface MigrationStatus {
 }
 
 /** `ddd migrate status` and the `loom_migration_status` tool, on one core:
- *  each owning module's head and the steps recording would write, with the
+ *  each chain's head and the steps recording would write, with the
  *  destructive gate's verdict on them.  Throws any derivation refusal other
  *  than the destructive gate. */
 export function migrationStatus(loom: EnrichedLoomModel, chain: MigrationChain): MigrationStatus {
@@ -128,9 +133,11 @@ export function migrationStatus(loom: EnrichedLoomModel, chain: MigrationChain):
   const refusals: (MigrationDestructiveError | MigrationShapeChangeError)[] = [];
   const deltas = pendingMigrations(loom, chain, { warnings, destructiveRefusals: refusals });
   const modules = deltas.map((d): ModuleMigrationStatus => {
-    const head = chain.entries.filter((e) => e.module === d.module).at(-1);
+    const key = chainKey(d.chain, d.module);
+    const head = chain.entries.filter((e) => entryChainKey(e) === key).at(-1);
     const messages = refusals.filter((r) => r.module === d.module).map(refusalText);
     return {
+      chain: d.chain,
       module: d.module,
       ...(head ? { head: { version: head.version, name: head.name } } : {}),
       unrecordedSteps: d.steps.length,
@@ -146,10 +153,10 @@ export function migrationStatus(loom: EnrichedLoomModel, chain: MigrationChain):
 
 /** One system's evolution from a baseline to the current model. */
 export interface SystemEvolution {
-  /** Every owning module's delta, in module order — a module with nothing to
-   *  migrate carries an empty `steps`. */
+  /** Every chain's delta, in chain order — a chain with nothing to migrate
+   *  carries an empty `steps`. */
   deltas: MigrationDelta[];
-  /** Module → the destructive gate's refusal message(s), for every module
+  /** Chain name → the destructive gate's refusal message(s), for every chain
    *  whose delta it refused.  Those deltas are derived with the gate off, so
    *  the caller still shows the steps the change implies. */
   destructive: ReadonlyMap<string, string>;
@@ -163,7 +170,7 @@ export interface SystemEvolution {
 /** Diff `curSys` against a baseline.  The schema baseline is `chainHeads`
  *  when the model has a committed chain — the migrations then are exactly
  *  what `ddd migrate add` would record — and otherwise the baseline system's
- *  own schema (none ⇒ every module reads `Initial`).  The wire contract is
+ *  own schema (none ⇒ every chain reads `Initial`).  The wire contract is
  *  always diffed against `baseSys`.  Throws any derivation refusal other than
  *  the destructive gate. */
 export function evolveSystem(
@@ -176,11 +183,13 @@ export function evolveSystem(
   if (!store) {
     const seed: Record<string, SchemaSnapshot> = {};
     if (baseSys) {
-      for (const bm of buildMigrations(baseSys, memorySnapshotStore())) seed[bm.module] = bm.next;
+      for (const bm of buildMigrations(baseSys, memorySnapshotStore())) {
+        seed[chainKey(bm.chain, bm.module)] = bm.next;
+      }
     }
     store = memorySnapshotStore(seed);
   }
-  // The destructive gate decides what is breaking-for-data: every module it
+  // The destructive gate decides what is breaking-for-data: every chain it
   // refuses lands in `refusals` and is derived as under `--allow-destructive`,
   // so the caller still sees the steps the change implies.
   const refusals: (MigrationDestructiveError | MigrationShapeChangeError)[] = [];

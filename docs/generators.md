@@ -488,8 +488,7 @@ twins: hono `emptyBodyAsEmptyObject`, python `JsonBodyMiddleware`, java
   document.
 - `app.MapGet("/health", ...)` + `UseCors() / UseSwagger() / MapControllers()`
 - the boot migration (`Database.Migrate()`, or `DbSchema.EnsureAsync` under
-  Dapper) on the database's migrator; a deployable whose storage's database
-  another deployable migrates runs none — see
+  Dapper) of the deployable's own database — see
   [`migrations.md`](migrations.md#databases-and-who-migrates-them)
 
 ---

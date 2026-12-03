@@ -4,7 +4,7 @@ import * as path from "node:path";
 import {
   type ChainEntry,
   EMPTY_CHAIN,
-  entryFileName,
+  entryPath,
   MIGRATIONS_DIR,
   type MigrationChain,
   parseChain,
@@ -22,9 +22,9 @@ function migrationsDir(sourceFile: string): string {
   return path.join(path.dirname(path.resolve(sourceFile)), MIGRATIONS_DIR);
 }
 
-/** The committed chain for `sourceFile`, or `undefined` when the source has
+/** The committed chains for `sourceFile`, or `undefined` when the source has
  *  no `migrations/` directory (nothing recorded yet).  Throws
- *  `MigrationChainError` when the directory cannot be read as one chain. */
+ *  `MigrationChainError` when the directory cannot be read as its chains. */
 export function readMigrationChain(sourceFile: string): MigrationChain | undefined {
   const dir = migrationsDir(sourceFile);
   if (!fs.existsSync(dir)) return undefined;
@@ -41,7 +41,7 @@ function readChainDir(dir: string): MigrationChain {
   return parseChain(readDirFiles(dir));
 }
 
-/** The `.json` files of `sourceFile`'s `migrations/`, as `parseChain` /
+/** The `.json` files under `sourceFile`'s `migrations/`, as `parseChain` /
  *  `parseForkedChain` take them; `undefined` when the directory is absent. */
 export function readChainFiles(
   sourceFile: string,
@@ -50,32 +50,44 @@ export function readChainFiles(
   return fs.existsSync(dir) ? readDirFiles(dir) : undefined;
 }
 
+/** Every `.json` file under `dir`, keyed by its `/`-separated path relative to
+ *  `dir` — the chain directories (`contexts/<Context>/`, `deployables/<d>/`)
+ *  and any stray file `parseChain` should refuse. */
 function readDirFiles(dir: string): { name: string; content: string }[] {
-  return fs
-    .readdirSync(dir)
-    .filter((name) => name.endsWith(".json"))
-    .sort()
-    .map((name) => ({ name, content: fs.readFileSync(path.join(dir, name), "utf8") }));
+  const out: { name: string; content: string }[] = [];
+  const walk = (rel: string): void => {
+    for (const ent of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const child = rel ? `${rel}/${ent.name}` : ent.name;
+      if (ent.isDirectory()) walk(child);
+      else if (ent.name.endsWith(".json")) {
+        out.push({ name: child, content: fs.readFileSync(path.join(dir, child), "utf8") });
+      }
+    }
+  };
+  walk("");
+  return out.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
-/** Delete `entries`' files from `sourceFile`'s `migrations/`.  Returns the
- *  deleted paths. */
+/** Delete `entries`' files from `sourceFile`'s `migrations/`, and any chain
+ *  directory left empty.  Returns the deleted paths. */
 export function deleteChainEntries(sourceFile: string, entries: readonly ChainEntry[]): string[] {
   const dir = migrationsDir(sourceFile);
   return entries.map((e) => {
-    const file = path.join(dir, entryFileName(e));
+    const file = path.join(dir, entryPath(e));
     fs.rmSync(file);
+    const chainDir = path.dirname(file);
+    if (fs.readdirSync(chainDir).length === 0) fs.rmdirSync(chainDir);
     return file;
   });
 }
 
-/** Write `entries` into `sourceFile`'s `migrations/`, creating it.  Returns
- *  the written paths. */
+/** Write `entries` into `sourceFile`'s `migrations/`, creating their chain
+ *  directories.  Returns the written paths. */
 export function writeChainEntries(sourceFile: string, entries: readonly ChainEntry[]): string[] {
   const dir = migrationsDir(sourceFile);
-  fs.mkdirSync(dir, { recursive: true });
   return entries.map((e) => {
-    const file = path.join(dir, entryFileName(e));
+    const file = path.join(dir, entryPath(e));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, serializeEntry(e));
     return file;
   });

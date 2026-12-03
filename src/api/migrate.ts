@@ -17,7 +17,7 @@ import type { JsonDiagnostic } from "../diagnostics/contract.js";
 import { diagMessage } from "../diagnostics/messages.js";
 import type { EnrichedLoomModel } from "../ir/types/loom-ir.js";
 import {
-  entryFileName,
+  entryPath,
   MIGRATIONS_DIR,
   type MigrationChain,
   MigrationChainError,
@@ -38,7 +38,8 @@ import { loadMigratableSource } from "./evolve.js";
 
 export type { ModuleMigrationStatus } from "../system/migration-diff.js";
 
-/** One file of a `migrations/` directory: its file name and JSON content. */
+/** One file of a `migrations/` directory: its path inside it and JSON
+ *  content. */
 export interface ChainFile {
   name: string;
   content: string;
@@ -48,15 +49,15 @@ export interface ChainFile {
 export interface MigrationStatusReport {
   ok: boolean;
   /** A chain was supplied (the model has a `migrations/` directory).  Without
-   *  one every module's schema is unrecorded and starts with its `Initial`. */
+   *  one every chain's schema is unrecorded and starts with its `Initial`. */
   recorded: boolean;
-  /** Recorded entries in the chain. */
+  /** Recorded entries across every chain. */
   entries: number;
-  /** The chain's newest entry, if any. */
-  head: { version: string; module: string; name: string } | null;
-  /** Each owning module's head, unrecorded steps and destructive verdict. */
+  /** The newest entry of any chain, if any. */
+  head: { version: string; chain: "context" | "deployable"; module: string; name: string } | null;
+  /** Each chain's head, unrecorded steps and destructive verdict. */
   modules: ModuleMigrationStatus[];
-  /** Some module has steps the chain does not record — recording is due
+  /** Some chain has steps it does not record — recording is due
    *  before a boot can bring a database to the model. */
   unrecorded: boolean;
   /** Recording the unrecorded steps needs the explicit destructive
@@ -70,7 +71,8 @@ export interface MigrationStatusReport {
 
 /** One chain file a recording wrote. */
 export interface RecordedFile {
-  /** The file name inside `migrations/` — what the `migrations` input of the
+  /** The path inside `migrations/` (`contexts/<Context>/<version>_<name>.json`
+   *  or `deployables/<deployable>/…`) — what the `migrations` input of the
    *  next call takes. */
   name: string;
   /** `migrations/<name>`, relative to the directory holding the `.ddd`. */
@@ -180,7 +182,9 @@ export function migrationStatusModels(
     ok: true,
     recorded: chainFiles !== undefined,
     entries: chain.entries.length,
-    head: head ? { version: head.version, module: head.module, name: head.name } : null,
+    head: head
+      ? { version: head.version, chain: head.chain, module: head.module, name: head.name }
+      : null,
     modules: status.modules,
     unrecorded: status.modules.some((m) => m.unrecordedSteps > 0),
     destructive: status.modules.some((m) => m.destructive),
@@ -242,8 +246,8 @@ export function recordMigrationModels(
     return {
       ok: true,
       files: entries.map((e) => ({
-        name: entryFileName(e),
-        path: `${MIGRATIONS_DIR}/${entryFileName(e)}`,
+        name: entryPath(e),
+        path: `${MIGRATIONS_DIR}/${entryPath(e)}`,
         content: serializeEntry(e),
       })),
       needsAcknowledgement: false,
@@ -272,7 +276,7 @@ export function recordMigrationModels(
  * Returns the new `migrations/` files for the host to write; writes nothing.
  * A destructive change is refused (`needsAcknowledgement: true`) unless
  * `allowDestructive` is set.  A name that is not kebab-case or is already
- * taken by the module is refused with `loom.migration-name-invalid`.
+ * taken in a chain it records into is refused with `loom.migration-name-invalid`.
  */
 export async function recordMigration(
   source: string,

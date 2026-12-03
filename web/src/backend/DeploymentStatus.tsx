@@ -49,7 +49,7 @@ export function DeploymentStatus({ rows }: { rows: readonly DeployableRow[] }): 
           )}
           {r.storage && (
             <Text size="xs" c="dimmed" data-testid={`deployable-storage-${r.slug}`}>
-              storage {r.storage}
+              database {r.storage}
             </Text>
           )}
         </Group>
@@ -75,7 +75,7 @@ export function StorageSelect({
   return (
     <Select
       size="xs"
-      label="Storage"
+      label="Database"
       value={value ?? storages[0] ?? null}
       onChange={onChange}
       data={[...storages]}
