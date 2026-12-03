@@ -211,6 +211,7 @@ async function boot(c) {
   return {
     base: `http://127.0.0.1:${started.port}`,
     workDir,
+    scrapeToken: process.env.SCRAPE_TOKEN,
     drainErrors: () => errs.drain(),
     stop: async () => {
       await started.stop();
@@ -225,5 +226,7 @@ async function boot(c) {
 // is pino's own off switch, read by the emitted logger at module init, so it
 // has to be set before the bundle is imported.
 process.env.LOG_LEVEL ??= "silent";
+// The served spec answers only the scrape token; the app reads it at boot.
+process.env.SCRAPE_TOKEN ??= "schemathesis-scrape-token";
 
 await fuzzLeg({ backend: "node", cases: CASES, work: WORK, boot });

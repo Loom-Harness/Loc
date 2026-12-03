@@ -246,8 +246,14 @@ export type EntryTrigger =
  *  - `anonymous` — no principal: the deployable does not require sign-in, the
  *    route answers before sign-in (health, the OIDC handshake), or every gate
  *    the route has is `requires true` (`admitsAnonymous`).
+ *  - `scrape` — no principal, but the request carries the scrape token: the
+ *    operations surfaces (`SCRAPE_PATHS`) on a live backend.
  *  - `system` — the system principal: a non-HTTP entry. */
-export type EntryPrincipal = "caller" | "anonymous" | "system";
+export type EntryPrincipal = "caller" | "anonymous" | "scrape" | "system";
+
+/** The operations surfaces a live backend answers only with the scrape token
+ *  (`SCRAPE_TOKEN`): the metrics exposition and the OpenAPI document. */
+export const SCRAPE_PATHS = ["/metrics", "/openapi.json"] as const;
 
 /** The tenant frame an entry's reads and writes run in.
  *
@@ -338,8 +344,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   const signIn = requiresSignIn(d, sys);
   const caller: EntryPrincipal = signIn ? "caller" : "anonymous";
   // A frozen backend still signs the caller in on a `requires true` route (a
-  // known difference that fails closed), so only a live one opens it.
-  const opensAnonymous = isLivePlatform(d.platform);
+  // known difference that fails closed) and leaves its operations surfaces
+  // open, so only a live one opens the one and gates the other.
+  const live = isLivePlatform(d.platform);
   const tenancyOn = !!sys.tenancy;
   const callerTenant: EntryTenancy = tenancyOn ? "callerTenant" : "none";
   const entries: Entry[] = [];
@@ -352,8 +359,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     > & { checks?: readonly LadderCheck[] } = {},
   ): void => {
     const gates = rest.gates ?? [];
-    const principal =
-      rest.principal ?? (opensAnonymous && admitsAnonymous(gates) ? "anonymous" : caller);
+    const principal = rest.principal ?? (live && admitsAnonymous(gates) ? "anonymous" : caller);
     entries.push({
       kind,
       role: ENTRY_KINDS[kind].role,
@@ -372,8 +378,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   // reset answer before sign-in on every backend.
   http("health", "get", "/health", { principal: "anonymous" });
   http("ready", "get", "/ready", { principal: "anonymous" });
-  http("metrics", "get", "/metrics", { principal: "anonymous" });
-  http("openapi", "get", "/openapi.json", { principal: "anonymous" });
+  const scrape = live ? "scrape" : "anonymous";
+  http("metrics", "get", SCRAPE_PATHS[0], { principal: scrape });
+  http("openapi", "get", SCRAPE_PATHS[1], { principal: scrape });
   http("testReset", "post", RUNTIME_ROUTES.testReset, { principal: "anonymous" });
 
   if (signIn) {
@@ -802,14 +809,16 @@ function workflowGates(statements: readonly WorkflowStmtIR[]): ExprIR[] {
 }
 
 /** The `METHOD path` of every HTTP entry `surface` answers without sign-in, in
- *  surface order: the probes, the sign-in handshake, the test reset and every
- *  route `admitsAnonymous` opens.  A backend's authentication middleware lets
+ *  surface order: the probes, the operations surfaces (which check the scrape
+ *  token instead), the sign-in handshake, the test reset and every route
+ *  `admitsAnonymous` opens.  A backend's authentication middleware lets
  *  exactly these through and its served OpenAPI marks no security on them;
  *  `path` is the OpenAPI spelling (`/api/orders/{id}`). */
 export function anonymousRoutes(surface: EntrySurface): string[] {
   const out: string[] = [];
   for (const e of surface.entries) {
-    if (e.principal !== "anonymous" || e.trigger.via !== "http" || e.trigger.subtree) continue;
+    if (e.principal === "caller" || e.principal === "system") continue;
+    if (e.trigger.via !== "http" || e.trigger.subtree) continue;
     const key = `${e.trigger.method.toUpperCase()} ${e.trigger.path}`;
     if (!out.includes(key)) out.push(key);
   }

@@ -10,6 +10,7 @@ import type {
   PlatformAdapterDefaults,
   PlatformAdapters,
 } from "../../../generator/_adapters/index.js";
+import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { serviceSlug } from "../../../util/service-slug.js";
 import { TARGET_CAPABILITIES } from "../../../util/target-capabilities.js";
 import {
@@ -78,7 +79,8 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
         backendEnvContract(
           args,
           surface.composeService({ ...args, slug: serviceSlug(args.deployable.name) }),
-          ["NODE_ENV"],
+          // Unset, `/metrics` and `/openapi.json` refuse every request.
+          ["NODE_ENV", RUNTIME_ENV.scrapeToken],
         ),
       listen: "dual-stack",
       log: { format: "loom-json", levelEnv: "LOG_LEVEL" },

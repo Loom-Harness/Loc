@@ -4,6 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { factsFor } from "../../src/platform/metadata.js";
+import { DEV_SCRAPE_TOKEN } from "../../src/util/runtime-wire-names.js";
 import {
   type AnyBackendPlatform,
   BACKEND_PLATFORMS,
@@ -360,7 +362,11 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
         const v = requireBooted(platform);
         let spec: OpenApiSpec;
         try {
-          spec = await fetchSpec(`${apiOrigin(v)}/openapi.json`);
+          // A live backend serves it behind the scrape token the compose stack sets.
+          spec = await fetchSpec(
+            `${apiOrigin(v)}/openapi.json`,
+            factsFor(platform)?.frozen === false ? DEV_SCRAPE_TOKEN : undefined,
+          );
         } catch (err) {
           // /health succeeded but the spec endpoint didn't — most likely a
           // server-side rendering exception (e.g. an OpenApiSpex schema error).
@@ -688,7 +694,7 @@ function runAsync(cmd: string, timeoutMs: number): Promise<number> {
   });
 }
 
-async function fetchSpec(url: string): Promise<OpenApiSpec> {
+async function fetchSpec(url: string, scrapeToken?: string): Promise<OpenApiSpec> {
   // Retry on transient socket errors: undici pools a keep-alive connection per
   // origin from the /health polls, and an idle pooled socket may have been
   // closed server-side by the time the spec is fetched (`UND_ERR_SOCKET: other
@@ -697,7 +703,12 @@ async function fetchSpec(url: string): Promise<OpenApiSpec> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const r = await fetch(url, { headers: { connection: "close" } });
+      const r = await fetch(url, {
+        headers: {
+          connection: "close",
+          ...(scrapeToken ? { authorization: `Bearer ${scrapeToken}` } : {}),
+        },
+      });
       if (!r.ok) throw new Error(`GET ${url} → ${r.status}`);
       return (await r.json()) as OpenApiSpec;
     } catch (err) {
