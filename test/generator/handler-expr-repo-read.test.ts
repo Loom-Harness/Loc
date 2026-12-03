@@ -17,7 +17,7 @@ import {
   formatUnbound,
   unboundSymbols,
 } from "../_helpers/emitted-binding.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 
 const SRC = `
 system S {
@@ -48,16 +48,18 @@ system S {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
-  deployable apy { platform: python, contexts: [Shop], dataSources: [st], serves: A, port: 3001 }
-  deployable aj { platform: java, contexts: [Shop], dataSources: [st], serves: A, port: 3002 }
-  deployable ad { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 3003 }
-  deployable ae { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 3004 }
 }
 `;
 
 let files: Map<string, string>;
 beforeAll(async () => {
-  files = await generateSystemFiles(SRC);
+  files = await generateSystemFilesOnBackends(SRC, "api", {
+    node: "api",
+    python: "apy",
+    java: "aj",
+    dotnet: "ad",
+    elixir: "ae",
+  });
 }, 120_000);
 
 function file(path: string): string {

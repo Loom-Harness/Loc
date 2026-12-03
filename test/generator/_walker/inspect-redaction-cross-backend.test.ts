@@ -35,7 +35,7 @@
 //   Each must redact independently.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
 
 // Deployable names use a `*Api` suffix instead of bare `dotnet` /
 // `elixir` — the bare platform keywords clash with the grammar when
@@ -62,22 +62,27 @@ const REDACTION_SOURCE = `
     api PeopleApi from M
     storage primary { type: postgres }
     resource peopleState { for: People, kind: state, use: primary }
-    deployable honoApi { platform: node, contexts: [People], dataSources: [peopleState], port: 3000 }
-    deployable dotnetApi { platform: dotnet, contexts: [People], dataSources: [peopleState], port: 3001 }
-    deployable elixirApi {
-      platform: elixir
-      design: coreComponents
+    deployable honoApi {
+      platform: node
       contexts: [People]
       dataSources: [peopleState]
       serves: PeopleApi
-      port: 3002
+      port: 3000
     }
   }
 `;
 
+/** REDACTION_SOURCE generated once per backend, each under its own directory. */
+const generateRedaction = () =>
+  generateSystemFilesOnBackends(REDACTION_SOURCE, "honoApi", {
+    node: "honoApi",
+    dotnet: "dotnetApi",
+    elixir: "elixirApi",
+  });
+
 describe("cross-backend inspect redaction — `sensitive(...)` renders as `<redacted>`", () => {
   it("TS aggregate inspect getter: redacts ssn + nested VO phone, never references field values", async () => {
-    const files = await generateSystemFiles(REDACTION_SOURCE);
+    const files = await generateRedaction();
     const personTs = files.get("hono_api/domain/person.ts")!;
     expect(personTs, "TS Person domain file missing — system emission shape changed").toBeDefined();
 
@@ -101,7 +106,7 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
   });
 
   it(".NET aggregate Inspect property: redacts ssn + nested VO phone, never references field values", async () => {
-    const files = await generateSystemFiles(REDACTION_SOURCE);
+    const files = await generateRedaction();
     const personCs = files.get("dotnet_api/Domain/Persons/Person.cs")!;
     expect(personCs, ".NET Person.cs missing — system emission shape changed").toBeDefined();
 
@@ -125,7 +130,7 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
   });
 
   it("Elixir vanilla Inspect impl: redacts ssn + nested VO phone, never references field values", async () => {
-    const files = await generateSystemFiles(REDACTION_SOURCE);
+    const files = await generateRedaction();
     const personEx = files.get("elixir_api/lib/elixir_api/people/person.ex")!;
     expect(personEx, "Elixir Person.ex missing — system emission shape changed").toBeDefined();
 
@@ -191,7 +196,7 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
     // individually, the structural envelopes can desync (one backend
     // skips a field, another reorders).  Pin that the human-readable
     // labels appear in the SAME ORDER across both.
-    const files = await generateSystemFiles(REDACTION_SOURCE);
+    const files = await generateRedaction();
     const ts = files.get("hono_api/domain/person.ts")!;
     const cs = files.get("dotnet_api/Domain/Persons/Person.cs")!;
     const ex = files.get("elixir_api/lib/elixir_api/people/person.ex")!;

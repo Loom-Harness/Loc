@@ -14,7 +14,7 @@
 // untouched.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const FIXTURE = `
 system DtMatch {
@@ -40,12 +40,18 @@ system DtMatch {
   storage db { type: postgres }
   resource st { for: Fulfilment, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Fulfilment] dataSources: [st] serves: A port: 3000 }
-  deployable dotnetApi { platform: dotnet contexts: [Fulfilment] dataSources: [st] serves: A port: 8080 }
-  deployable javaApi   { platform: java   contexts: [Fulfilment] dataSources: [st] serves: A port: 8082 }
-  deployable pyApi     { platform: python contexts: [Fulfilment] dataSources: [st] serves: A port: 8083 }
-  deployable exApi     { platform: elixir design: coreComponents contexts: [Fulfilment] dataSources: [st] serves: A port: 4000 }
 }
 `;
+
+/** The one backend deployable, generated once per backend platform. */
+const onEveryBackend = (source: string): Promise<Map<string, string>> =>
+  generateSystemFilesOnBackends(source, "honoApi", {
+    node: "honoApi",
+    dotnet: "dotnetApi",
+    java: "javaApi",
+    python: "pyApi",
+    elixir: "exApi",
+  });
 
 function findFile(files: Map<string, string>, pattern: RegExp): string {
   for (const [k, v] of files) if (pattern.test(k)) return v;
@@ -65,7 +71,7 @@ const OTHER = "2027-01-01T00:00:00Z";
 
 describe("a datetime matcher's ISO-8601 expected value compares as a date", () => {
   it("TS: epoch milliseconds — toBe would compare Date identity", async () => {
-    const src = findFile(await generateSystemFiles(FIXTURE), /widget\.test\.ts$/i);
+    const src = findFile(await onEveryBackend(FIXTURE), /widget\.test\.ts$/i);
     expect(lineWith(src, AT)).toMatch(
       /\.toBe\(new Date\("2026-02-02T12:30:00Z"\)\.getTime\(\)\);$/,
     );
@@ -76,21 +82,21 @@ describe("a datetime matcher's ISO-8601 expected value compares as a date", () =
   });
 
   it("Python: == datetime.fromisoformat(…)", async () => {
-    const src = findFile(await generateSystemFiles(FIXTURE), /test_widget\.py$/i);
+    const src = findFile(await onEveryBackend(FIXTURE), /test_widget\.py$/i);
     expect(lineWith(src, AT)).toMatch(/== datetime\.fromisoformat\("2026-02-02T12:30:00Z"\)$/);
     expect(lineWith(src, OTHER)).toMatch(/^assert not \(.*== datetime\.fromisoformat\(/);
     expect(lineWith(src, '"W1"')).toMatch(/== "W1"$/);
   });
 
   it(".NET: Should().Be(DateTime.Parse(…))", async () => {
-    const src = findFile(await generateSystemFiles(FIXTURE), /WidgetTests\.cs$/i);
+    const src = findFile(await onEveryBackend(FIXTURE), /WidgetTests\.cs$/i);
     expect(lineWith(src, AT)).toMatch(/\.Should\(\)\.Be\(DateTime\.Parse\("2026-02-02T12:30:00Z"/);
     expect(lineWith(src, OTHER)).toMatch(/\.Should\(\)\.NotBe\(DateTime\.Parse\(/);
     expect(lineWith(src, '"W1"')).toMatch(/\.Should\(\)\.Be\("W1"\);$/);
   });
 
   it("Java: compareTo(Instant.parse(…))", async () => {
-    const src = findFile(await generateSystemFiles(FIXTURE), /WidgetTests\.java$/i);
+    const src = findFile(await onEveryBackend(FIXTURE), /WidgetTests\.java$/i);
     expect(lineWith(src, AT)).toMatch(
       /^assertEquals\(0, \(w\.scheduledAt\(\)\)\.compareTo\(Instant\.parse\("2026-02-02T12:30:00Z"\)\)\);$/,
     );
@@ -99,7 +105,7 @@ describe("a datetime matcher's ISO-8601 expected value compares as a date", () =
   });
 
   it("Elixir: DateTime.compare(…) == :eq — raises on a stored binary", async () => {
-    const src = findFile(await generateSystemFiles(FIXTURE), /widget_test\.exs$/i);
+    const src = findFile(await onEveryBackend(FIXTURE), /widget_test\.exs$/i);
     expect(lineWith(src, AT)).toMatch(
       /^assert DateTime\.compare\(w\.scheduled_at, elem\(DateTime\.from_iso8601\("2026-02-02T12:30:00Z"\), 1\)\) == :eq$/,
     );
@@ -111,7 +117,7 @@ describe("a datetime matcher's ISO-8601 expected value compares as a date", () =
 describe("an ordering matcher builds the literal the same way", () => {
   it("node: both sides as epoch milliseconds", async () => {
     const src = findFile(
-      await generateSystemFiles(
+      await onEveryBackend(
         FIXTURE.replace(
           `expect(w.scheduledAt).not.toBe("${OTHER}")`,
           `expect(w.scheduledAt).toBeGreaterThan("${OTHER}")`,

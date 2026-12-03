@@ -15,16 +15,16 @@
 // The NEGATIVE case carries equal weight: a param-less route parses nothing and
 // must not declare 422, or the cure is the opposite contract lie.
 //
-// The deployables are generated from the backend registry, so a backend added
-// there lands in this fixture and fails here until it has an extractor below.
+// The fixture is generated once per backend in the registry, so a backend added
+// there lands in this file and fails here until it has an extractor below.
 
 import { describe, expect, it } from "vitest";
 import { defaultBuiltInBackends } from "../../src/platform/registry.js";
 import { snake } from "../../src/util/naming.js";
+import type { AnyBackendPlatform } from "../_helpers/backend-system.js";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FAMILIES = [...new Set(defaultBuiltInBackends().map((b) => b.manifest.family))].sort();
 
@@ -79,16 +79,17 @@ system RoutedDecl {
   }
   storage pg { type: postgres }
   resource st { for: R, kind: state, use: pg }
-${FAMILIES.map(
-  (f, i) =>
-    `  deployable ${f}Api { platform: ${platformSource(f)}, contexts: [R], dataSources: [st], serves: RApi, port: ${4000 + i} }`,
-).join("\n")}
+  deployable api { platform: node, contexts: [R], dataSources: [st], serves: RApi, port: 4000 }
 }
 `;
 
 let cache: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  cache ??= await generateSystemFiles(SRC);
+  cache ??= await generateSystemFilesOnBackends(
+    SRC,
+    "api",
+    Object.fromEntries(FAMILIES.map((f) => [f, `${f}Api`])) as Record<AnyBackendPlatform, string>,
+  );
   return cache;
 }
 

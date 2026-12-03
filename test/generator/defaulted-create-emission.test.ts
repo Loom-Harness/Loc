@@ -28,7 +28,11 @@ import { describe, expect, it } from "vitest";
 import { hasCreate, isConstructible } from "../../src/ir/enrich/wire-projection.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { canonicalCreate, emitsRestCreate } from "../../src/ir/util/canonical-lifecycle.js";
-import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import {
+  buildLoomModel,
+  generateSystemFiles,
+  generateSystemFilesOnBackends,
+} from "../_helpers/index.js";
 
 const FIXTURE = `
 system Demo {
@@ -46,8 +50,6 @@ system Demo {
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
-  deployable dotnetApi  { platform: dotnet         contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 8080 }
-  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 4000 }
 }
 `;
 
@@ -112,7 +114,11 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
   });
 
   it("Hono: defaulted fields become optional create input via zod `.default(…)`", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateSystemFilesOnBackends(FIXTURE, "honoApi", {
+      node: "honoApi",
+      dotnet: "dotnetApi",
+      elixir: "phoenixApi",
+    });
     const routes = findFile(files, /counter\.routes\.ts$/i)!;
     // Non-empty request schema carrying count + label (not the old `z.object({})`).
     expect(routes).toMatch(
@@ -141,7 +147,11 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
   });
 
   it(".NET: defaulted fields become optional request params via record defaults", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateSystemFilesOnBackends(FIXTURE, "honoApi", {
+      node: "honoApi",
+      dotnet: "dotnetApi",
+      elixir: "phoenixApi",
+    });
     const dto = findFile(files, /Counters\/Requests\/CounterRequests\.cs$/)!;
     // Each `= default` becomes a record default value (dropping `[Required]`),
     // so STJ applies it when the field is omitted from the request.
@@ -160,7 +170,11 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
   });
 
   it("Phoenix: defaulted fields carry an Ecto `default:` so they are optional input", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generateSystemFilesOnBackends(FIXTURE, "honoApi", {
+      node: "honoApi",
+      dotnet: "dotnetApi",
+      elixir: "phoenixApi",
+    });
     const schema = findFile(files, /counter\.ex$/i)!;
     // Ecto applies the schema default when the field is omitted from the
     // changeset, so it drops from the required-set — mirroring the Hono/.NET
@@ -197,13 +211,15 @@ system Flags {
   storage primarySql { type: postgres }
   resource settingsState { for: Settings, kind: state, use: primarySql }
   deployable honoApi   { platform: node   contexts: [Settings] dataSources: [settingsState] serves: SettingsApi port: 3000 }
-  deployable dotnetApi { platform: dotnet contexts: [Settings] dataSources: [settingsState] serves: SettingsApi port: 8080 }
 }
 `;
 
 describe("bool create default reaches the wire (B14)", () => {
   it("Hono: `bool = true` emits `.default(true)`, a bare bool stays `.default(false)`", async () => {
-    const files = await generateSystemFiles(BOOL_FIXTURE);
+    const files = await generateSystemFilesOnBackends(BOOL_FIXTURE, "honoApi", {
+      node: "honoApi",
+      dotnet: "dotnetApi",
+    });
     const routes = findFile(files, /toggle\.routes\.ts$/i)!;
     // UNCOERCED `z.boolean()`: `z.coerce.boolean()` is `Boolean(input)`, so it
     // accepts an omitted key as `false` — an implicit wire default that made the
@@ -220,7 +236,10 @@ describe("bool create default reaches the wire (B14)", () => {
   });
 
   it(".NET: `bool = true` becomes a record default, sorted after required params", async () => {
-    const files = await generateSystemFiles(BOOL_FIXTURE);
+    const files = await generateSystemFilesOnBackends(BOOL_FIXTURE, "honoApi", {
+      node: "honoApi",
+      dotnet: "dotnetApi",
+    });
     const dto = findFile(files, /Toggles\/Requests\/ToggleRequests\.cs$/)!;
     // The defaulted param must trail the required ones (C# CS1737), and carry
     // the declared `= true` — not a silent `false`.

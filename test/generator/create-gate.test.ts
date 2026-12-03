@@ -10,7 +10,7 @@
 // create-gate-frontend.test.ts).
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 // `Product` is crudish (constructible).  `Ledger` is non-constructible
 // under the Stage-4 invariant gate: its invariant (`balance >= 0`)
@@ -40,7 +40,6 @@ system Demo {
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
-  deployable dotnetApi { platform: dotnet contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 8080 }
 }
 `;
 
@@ -49,9 +48,15 @@ function findFile(files: Map<string, string>, pattern: RegExp): string | undefin
   return undefined;
 }
 
+/** The fixture's one backend, generated on node and dotnet. */
+const generated = generateSystemFilesOnBackends(FIXTURE, "honoApi", {
+  node: "honoApi",
+  dotnet: "dotnetApi",
+});
+
 describe("create gate — non-constructible aggregates emit no create", () => {
   it("Hono: Product has a POST create route; Ledger has none", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generated;
     const product = findFile(files, /product\.routes\.ts$/i)!;
     const ledger = findFile(files, /ledger\.routes\.ts$/i)!;
     // Product (crudish) carries the create surface.
@@ -66,7 +71,7 @@ describe("create gate — non-constructible aggregates emit no create", () => {
   });
 
   it(".NET: Product emits Create command/DTO/factory; Ledger emits none", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generated;
     // Product's create CQRS artifacts exist.
     expect(findFile(files, /Commands\/CreateProductCommand\.cs$/)).toBeDefined();
     const productDomain = findFile(files, /Domain\/Products\/Product\.cs$/)!;

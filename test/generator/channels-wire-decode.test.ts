@@ -19,7 +19,7 @@
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const FIXTURE = `
 system Ops {
@@ -318,10 +318,6 @@ system Multi {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   deployable prodNode { platform: node   contexts: [Producer] dataSources: [pState] channels: [lifecycleBus] port: 3000 }
   deployable consNode { platform: node   contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3001 }
-  deployable consNet  { platform: dotnet contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3002 }
-  deployable consPy   { platform: python contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3003 }
-  deployable consEx   { platform: elixir design: coreComponents contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3004 }
-  deployable consJv   { platform: java   contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3005 }
 }
 `;
 
@@ -342,11 +338,20 @@ const DATETIME_DECODE: ReadonlyArray<readonly [string, string, string]> = [
   ],
 ];
 
+/** `MULTI` with its one consumer generated on each backend. */
+const multiFiles = generateSystemFilesOnBackends(MULTI, "consNode", {
+  node: "consNode",
+  dotnet: "consNet",
+  python: "consPy",
+  elixir: "consEx",
+  java: "consJv",
+});
+
 describe("F-019 — every backend revives a carried datetime", () => {
   it.each(
     DATETIME_DECODE,
   )("%s converts it rather than passing the string through", async (_backend, path, expected) => {
-    const files = await generateSystemFiles(MULTI);
+    const files = await multiFiles;
     const codec = files.get(path);
     expect(codec, `missing emitted codec at ${path}`).toBeDefined();
     expect(codec).toContain(expected);

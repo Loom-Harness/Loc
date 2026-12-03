@@ -9,6 +9,7 @@ import {
   overlaySourcemapArtifacts,
   stripSourcemapArtifacts,
 } from "../../web/src/build/strip-sourcemap.js";
+import { onBackend } from "../_helpers/backend-system.js";
 import { generateSystemFiles, generateSystemFilesWithSourceText } from "../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -55,8 +56,15 @@ function toVirtualFiles(map: Map<string, string>): VirtualFile[] {
   return out;
 }
 
-async function generateAcmeOffAndOn(): Promise<{ off: VirtualFile[]; on: VirtualFile[] }> {
-  const source = readFileSync(ACME_DDD, "utf-8");
+/** Acme's one backend `api` is .NET; `"node"` generates the same model with
+ *  that backend on node, the one that emits `.ts.map` sidecars. */
+type AcmeBackend = "dotnet" | "node";
+const ACME_BACKENDS: readonly AcmeBackend[] = ["dotnet", "node"];
+
+async function generateAcmeOffAndOn(
+  platform: AcmeBackend = "dotnet",
+): Promise<{ off: VirtualFile[]; on: VirtualFile[] }> {
+  const source = onBackend(readFileSync(ACME_DDD, "utf-8"), "api", platform);
   const off = toVirtualFiles(await generateSystemFiles(source));
   // `inlineSources: true` mirrors `web/src/build/build.worker.ts` — the
   // playground has no filesystem behind `sources`, so its sidecars must carry
@@ -69,8 +77,10 @@ async function generateAcmeOffAndOn(): Promise<{ off: VirtualFile[]; on: Virtual
 }
 
 describe("the flag-off generate — the view/persist path's actual byte-identical guarantee", () => {
-  it("never carries any sourcemap artifact — acme.ddd (node + dotnet + react deployables)", async () => {
-    const { off } = await generateAcmeOffAndOn();
+  it.each(
+    ACME_BACKENDS,
+  )("never carries any sourcemap artifact — acme.ddd (%s backend + react frontend)", async (platform) => {
+    const { off } = await generateAcmeOffAndOn(platform);
     expect(off.some((f) => f.path.endsWith(".ts.map"))).toBe(false);
     expect(off.some((f) => f.path.endsWith(".java.smap"))).toBe(false);
     expect(off.some((f) => f.path === "debug/sourcemap.json")).toBe(false);
@@ -78,15 +88,19 @@ describe("the flag-off generate — the view/persist path's actual byte-identica
     for (const f of off) expect(f.content).not.toContain("//# sourceMappingURL=");
   });
 
-  it("the flag genuinely changes output (sanity — the on/off generates aren't accidentally identical)", async () => {
-    const { off, on } = await generateAcmeOffAndOn();
+  it.each(
+    ACME_BACKENDS,
+  )("the flag genuinely changes output on %s (sanity — the on/off generates aren't accidentally identical)", async (platform) => {
+    const { off, on } = await generateAcmeOffAndOn(platform);
     expect(on.length).toBeGreaterThan(off.length);
   });
 });
 
 describe("overlaySourcemapArtifacts — reconstructing the mapped tree from a real off/on diff", () => {
-  it("overlaying the on-generate onto the off-generate (no hand edits) exactly reconstructs the on-generate", async () => {
-    const { off, on } = await generateAcmeOffAndOn();
+  it.each(
+    ACME_BACKENDS,
+  )("overlaying the on-generate onto the off-generate (no hand edits) exactly reconstructs the on-generate (%s)", async (platform) => {
+    const { off, on } = await generateAcmeOffAndOn(platform);
     // `merged === off` simulates "nothing hand-edited since the last
     // generate" — the common case.  The overlay should losslessly
     // reconstruct `on`: every path/content pair matches.
@@ -95,7 +109,7 @@ describe("overlaySourcemapArtifacts — reconstructing the mapped tree from a re
   });
 
   it("a mapped .ts.map sidecar chains to .ddd, and its .ts file carries the sourceMappingURL directive, after overlay", async () => {
-    const { off, on } = await generateAcmeOffAndOn();
+    const { off, on } = await generateAcmeOffAndOn("node");
     const overlaid = overlaySourcemapArtifacts(off, off, on);
     const mapFiles = overlaid.filter((f) => f.path.endsWith(".ts.map"));
     expect(mapFiles.length).toBeGreaterThan(0);

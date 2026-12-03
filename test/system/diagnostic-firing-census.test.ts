@@ -1345,6 +1345,23 @@ system S {
   resource st { for: Vault, kind: state, use: pg }
   deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
+  "loom.deployable-shares-context": `
+system P {
+  subdomain D {
+    context Orders {
+      aggregate Order with crudish { name: string }
+      repository Orders for Order
+    }
+  }
+  api OrdersApi from D
+  storage pg { type: postgres }
+  storage pg2 { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  resource st2 { for: Orders, kind: state, use: pg2 }
+  deployable a { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
+  deployable b { platform: node contexts: [Orders] dataSources: [st2] serves: OrdersApi port: 3001 }
+}`,
+
   "loom.derived-type-mismatch": orderTypes("derived bad: int = name"),
   "loom.design-pack-custom-unchecked": topology(
     'deployable web { platform: web targets: api ui: WebApp design: "./design/bespoke" port: 3001 }',

@@ -1,15 +1,22 @@
-import { execSync } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  type AnyBackendPlatform,
+  BACKEND_PLATFORMS,
+  onBackend,
+  renameDeployable,
+} from "../_helpers/backend-system.js";
 import { withoutNodeAuthDeclarations } from "../_helpers/openapi-auth-waiver.js";
 import {
   collectOps,
   diffSpecs,
   isCleanDiff,
   type OpenApiSpec,
+  type ParityDiff,
 } from "../_helpers/openapi-normalize.js";
 import {
   type BackendCapture,
@@ -24,18 +31,55 @@ import { installGeneratedProject } from "./support/npm-install.js";
 import { declareRunPrecondition } from "./support/run-precondition.js";
 
 // ---------------------------------------------------------------------------
-// E2E smoke: generate the acme system, `docker compose build && up`, poll
-// /health on every deployable, then `down`.
+// The conformance harness: one model, shown on every backend.
 //
-// Slow (~1-2 min depending on network).  Opt-in: only runs when
-// `LOOM_E2E=1` is set in the environment.  `npm run test:e2e` sets it for
-// you.
+// `examples/showcase.ddd` declares ONE backend deployable, `api`.  A context
+// belongs to exactly one backend deployable, so the harness runs the same
+// model as N separate stacks: it re-targets `api` at each backend platform
+// (`onBackend`), generates each variant into its own out dir, and boots the
+// variants one after another as separate compose projects (`loom-e2e-<platform>`)
+// — their host ports (db, keycloak, api) collide, so they never run at once.
+// Each variant renames the deployable per backend (`VARIANT_NAMES`), so its
+// compose service, project directory and contract carry that name's slug.
 //
-// In sandboxed environments where outbound HTTPS goes through a TLS-
-// intercepting proxy, set `LOOM_E2E_CA_DIR=<dir-with-*.crt>` to inject
-// the proxy CA into each Dockerfile before building.  In a normal
-// environment this is unnecessary — the generated Dockerfiles work
-// as-is.
+// Per stack: `docker compose up`, poll /health, then run every per-backend
+// check — the DSL-emitted `test e2e` suite and the Playwright UI suites (full
+// tier only), the served OpenAPI document against the reference contract, the
+// guarded-workflow 403 runtime-authorization check — collect what the
+// cross-backend comparisons need, and `down -v` before the next stack.  The
+// images of every variant are built first, concurrently (builds do not bind
+// ports).  After the last stack: pairwise parity over the served documents and
+// the response differential report.
+//
+// The reference contract is each variant's generated
+// `contracts/<slug>.openapi.json`; the compiler renders the same document for
+// every variant, which the harness asserts before comparing served documents
+// against it.
+//
+// Env knobs:
+//   LOOM_E2E=1                 run at all (`npm run test:e2e` sets it).  With it
+//                              set, a missing docker daemon FAILS the suite —
+//                              `LOOM_E2E_ALLOW_NO_DOCKER=1` opts out locally.
+//   LOOM_E2E_PARITY_ONLY=1     per-PR tier: build + boot only the backend service
+//                              (and what it depends on), skip the DSL `test e2e`
+//                              suite, the Playwright UI suites and the frontend
+//                              builds they need.
+//   LOOM_E2E_STRICT_PARITY=1   every OpenAPI divergence (served ↔ reference,
+//                              served ↔ served) is a hard assertion; unset, the
+//                              divergences are only logged (local default).
+//   LOOM_E2E_SKIP_PHOENIX=1    drop the elixir variant (local opt-out for the
+//                              slowest backend).
+//   LOOM_E2E_PLATFORMS=a,b     run only these backend platforms (node, dotnet,
+//                              python, java, elixir); default all five.
+//   LOOM_DIFF_REPORT=1         capture the cross-backend response differential
+//                              (non-blocking) to /tmp/loom-differential-report.md.
+//   LOOM_E2E_CA_DIR=<dir>      copy the `*.crt` files there into every
+//                              deployable's `certs/` before building — for a
+//                              TLS-intercepting proxy.  Unset = no-op.
+//
+// On a boot / health / spec-fetch / authorization failure the stack's
+// `compose ps -a` + `logs --tail=400` go to stderr and are appended to
+// /tmp/loom-e2e-diagnostics.log, which the workflows re-print after the run.
 // ---------------------------------------------------------------------------
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -43,30 +87,58 @@ const repoRoot = path.resolve(here, "..", "..");
 const cli = path.join(repoRoot, "bin", "cli.js");
 const example = path.join(repoRoot, "examples", "showcase.ddd");
 
+/** The one backend deployable of `examples/showcase.ddd`. */
+const BACKEND = "api";
+
+/** What each variant names that deployable, so its project, compose service
+ *  and contract land under a per-backend slug.  A .NET deployable named `api`
+ *  gets the root namespace `Api`, which its own `Api.Api` controller namespace
+ *  shadows, so no variant keeps the bare name. */
+const VARIANT_NAMES: Readonly<Record<AnyBackendPlatform, string>> = {
+  node: "honoApi",
+  dotnet: "dotnetApi",
+  python: "pythonApi",
+  java: "javaApi",
+  elixir: "phoenixApi",
+};
+
+/** A deployable name's compose-service / directory slug (`dotnetApi` → `dotnet_api`). */
+const slugOf = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+
+const DIAGNOSTICS_LOG = "/tmp/loom-e2e-diagnostics.log";
+
 const ENABLED = process.env.LOOM_E2E === "1";
-
-// Cross-backend OpenAPI parity defaults to REPORT-ONLY locally (diffs
-// log without failing).  The `conformance-parity.yml` CI job sets
-// `LOOM_E2E_STRICT_PARITY=1` so each divergence becomes a hard
-// `expect(...).toBe(...)` assertion — the gate that catches generator
-// drift between Hono / .NET / Phoenix at PR time.
 const STRICT_PARITY = process.env.LOOM_E2E_STRICT_PARITY === "1";
-
-// Parity-only mode (per-PR CI tier): build + boot only the five backends
-// and run only the OpenAPI parity check — skip the behavioral DSL suite and
-// the Playwright UI run (and the React frontend builds they need).  The
-// full nightly tier leaves this unset.
 const PARITY_ONLY = process.env.LOOM_E2E_PARITY_ONLY === "1";
-
-// Phoenix is now part of the 5-backend showcase parity set: the vanilla gaps that
-// kept it out (aggregate-`function` calls, `currentUser` threading through the pure
-// core + guarded-op domain tests, relational nested-part persistence, OpenAPI-spec
-// emission, and the project-wide WorkflowsController — vanilla-phoenix-gaps.md
-// §11a–g) are closed, and `examples/showcase.ddd` carries the elixir `phoenixApi`
-// deployable again.  `LOOM_E2E_SKIP_PHOENIX=1` remains as a local opt-out (e.g. a
-// fast run that skips the slowest backend); it is NOT set in conformance-parity.yml,
-// so the per-PR gate includes phoenix by default.
 const SKIP_PHOENIX = process.env.LOOM_E2E_SKIP_PHOENIX === "1";
+
+/** The backend platforms this run boots, in boot order. */
+const PLATFORMS: readonly AnyBackendPlatform[] = selectPlatforms();
+
+function selectPlatforms(): AnyBackendPlatform[] {
+  const asked = (process.env.LOOM_E2E_PLATFORMS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
+  for (const p of asked) {
+    if (!(BACKEND_PLATFORMS as readonly string[]).includes(p)) {
+      throw new Error(
+        `LOOM_E2E_PLATFORMS names '${p}', which is not a backend platform (${BACKEND_PLATFORMS.join(", ")})`,
+      );
+    }
+  }
+  const chosen = asked.length > 0 ? (asked as AnyBackendPlatform[]) : [...BACKEND_PLATFORMS];
+  return chosen.filter((p) => !(SKIP_PHOENIX && p === "elixir"));
+}
+
+/** How long each backend may take to answer /health once its container is up. */
+const HEALTH_BUDGET_MS: Readonly<Record<AnyBackendPlatform, number>> = {
+  node: 60_000,
+  python: 120_000,
+  dotnet: 120_000,
+  elixir: 180_000,
+  java: 180_000,
+};
 
 const RUN = declareRunPrecondition({
   suite: "e2e",
@@ -75,505 +147,449 @@ const RUN = declareRunPrecondition({
   requirements: [{ name: "a reachable docker daemon", ok: hasDocker() }],
 });
 
-// A lane that ASKED for this tier and then skipped it is the worst outcome:
-// it reports green having proven nothing.  That is not hypothetical here —
-// before the shared probe landed (`support/docker-probe.ts`, which separates
-// "no docker" from "could not tell"), the nightly's five-second `docker info`
-// timed out under load, was read as absence, skipped the whole describe, and
-// finished GREEN in five minutes.  Runs 33953650250 (2026-09-05) and
-// 34020901813 (2026-09-06) are those five-minute greens; the first run after
-// the probe was fixed found a `tsc` break in the generated console_web that
-// had been there the whole time.
-//
-// So when `LOOM_E2E=1` is set, absence of docker is a FAILURE, not a skip.
-// `LOOM_E2E_ALLOW_NO_DOCKER=1` opts out for a deliberate local run.
-//
-// The guard itself now lives in `support/run-precondition.ts` and is declared
-// by the `declareRunPrecondition` call above: this suite hand-rolled it for
-// months while its four `*-oidc-e2e` siblings went without one, which is the
-// drift a shared helper that also COMPUTES `RUN` makes impossible.
+// When `LOOM_E2E=1` is set, absence of docker is a FAILURE, not a skip: a lane
+// that asked for this tier and then skipped it reports green having proven
+// nothing.  `declareRunPrecondition` declares that guard.
 
-describe.skipIf(!RUN)("e2e: docker compose smoke", () => {
-  let outDir: string;
+/** One generated variant: the showcase with `api` on `platform`. */
+interface Variant {
+  platform: AnyBackendPlatform;
+  /** The backend's compose service and project directory (its slug). */
+  service: string;
+  outDir: string;
+  project: string;
+  /** `docker compose -p <project> -f <outDir>/docker-compose.yml` */
+  compose: string;
+}
+
+describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack each", () => {
+  let workDir: string;
+  const variants = new Map<AnyBackendPlatform, Variant>();
+  /** Served OpenAPI documents, collected per stack for the cross-backend checks. */
+  const served = new Map<AnyBackendPlatform, OpenApiSpec>();
+  /** Response captures for the differential report (LOOM_DIFF_REPORT=1). */
+  const captures: BackendCapture[] = [];
+  /** Platforms whose stack came up and answered /health. */
+  const booted = new Set<AnyBackendPlatform>();
+
+  const variant = (platform: AnyBackendPlatform): Variant => {
+    const v = variants.get(platform);
+    if (!v) throw new Error(`no generated variant for ${platform}`);
+    return v;
+  };
+  const requireBooted = (platform: AnyBackendPlatform): Variant => {
+    if (!booted.has(platform)) {
+      throw new Error(`the ${platform} stack did not boot — see the boot case's failure above`);
+    }
+    return variant(platform);
+  };
 
   beforeAll(() => {
-    outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-e2e-"));
-    execSync(
-      `node ${cli} scaffold ${example} -o ${outDir} && node ${cli} generate system ${example} -o ${outDir}`,
-      {
-        stdio: "inherit",
-      },
-    );
-    writeExternUserModules(outDir);
-    injectProxyCAsIfPresent(outDir);
-  }, 60_000);
+    try {
+      fs.rmSync(DIAGNOSTICS_LOG, { force: true });
+    } catch {
+      /* ignore */
+    }
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-e2e-"));
+    const showcase = fs.readFileSync(example, "utf8");
+    for (const platform of PLATFORMS) {
+      const dir = path.join(workDir, platform);
+      const outDir = path.join(dir, "out");
+      fs.mkdirSync(dir, { recursive: true });
+      const source = path.join(dir, "showcase.ddd");
+      const name = VARIANT_NAMES[platform];
+      fs.writeFileSync(
+        source,
+        renameDeployable(onBackend(showcase, BACKEND, platform), BACKEND, name),
+      );
+      execSync(
+        `node ${cli} scaffold ${source} -o ${outDir} && node ${cli} generate system ${source} -o ${outDir}`,
+        { stdio: "inherit" },
+      );
+      writeExternUserModules(outDir);
+      injectProxyCAsIfPresent(outDir);
+      const project = `loom-e2e-${platform}`;
+      variants.set(platform, {
+        platform,
+        service: slugOf(name),
+        outDir,
+        project,
+        compose: `docker compose -p ${project} -f ${outDir}/docker-compose.yml`,
+      });
+    }
+  }, 60_000 * Math.max(1, PLATFORMS.length));
 
   afterAll(() => {
+    for (const v of variants.values()) composeDown(v);
     try {
-      execSync(`docker compose -f ${outDir}/docker-compose.yml down -v`, {
-        stdio: "inherit",
-      });
+      fs.rmSync(workDir, { recursive: true, force: true });
     } catch {
       /* ignore */
     }
-    try {
-      fs.rmSync(outDir, { recursive: true, force: true });
-    } catch {
-      /* ignore */
-    }
-  }, 60_000);
+  }, 60_000 * Math.max(1, PLATFORMS.length));
 
-  it("builds every deployable, brings up the system, and serves /health", async () => {
-    // In parity-only mode (per-PR CI tier) build + boot just the five
-    // backends + their db — the SPA frontends are slow to build and the
-    // OpenAPI parity check doesn't need them.  The full run builds all.
-    const services = PARITY_ONLY
-      ? ` dotnet_api hono_api${SKIP_PHOENIX ? "" : " phoenix_api"} python_api java_api`
-      : "";
-    execSync(`docker compose -f ${outDir}/docker-compose.yml build${services}`, {
-      stdio: "inherit",
-      timeout: 600_000,
+  it("the compiler renders the same reference contract for every variant", () => {
+    expect(PLATFORMS.length, "LOOM_E2E_PLATFORMS selects at least one backend").toBeGreaterThan(0);
+    const [first, ...rest] = PLATFORMS.map((p) => ({ p, doc: referenceContract(variant(p)) }));
+    expect(collectOps(first!.doc).size, "the reference contract has operations").toBeGreaterThan(0);
+    // `info.title` names the deployable, which each variant names after its
+    // backend; everything else is the one contract.
+    const untitled = (d: OpenApiSpec) => {
+      const { info, ...rest } = d as OpenApiSpec & { info?: Record<string, unknown> };
+      return { ...rest, info: { ...info, title: undefined } };
+    };
+    for (const { p, doc } of rest) {
+      expect(untitled(doc), `${p}'s reference contract ≡ ${first!.p}'s`).toEqual(
+        untitled(first!.doc),
+      );
+    }
+  });
+
+  it("builds every variant's images", async () => {
+    // PARITY_ONLY builds just the backend (the SPA frontends are slow to build
+    // and the OpenAPI parity check doesn't need them); the full tier builds all.
+    const results = await Promise.all(
+      [...variants.values()].map(async (v) => ({
+        platform: v.platform,
+        code: await runAsync(`${v.compose} build${PARITY_ONLY ? ` ${v.service}` : ""}`, 1_500_000),
+      })),
+    );
+    expect(
+      results.filter((r) => r.code !== 0),
+      "variants whose `compose build` failed",
+    ).toEqual([]);
+  }, 1_800_000);
+
+  for (const platform of PLATFORMS) {
+    describe(`the ${platform} stack`, () => {
+      afterAll(() => {
+        composeDown(variant(platform));
+      }, 120_000);
+
+      it(`${platform}: brings up the stack and serves /health`, async () => {
+        const v = variant(platform);
+        const services = PARITY_ONLY ? ` ${v.service}` : "";
+        try {
+          execSync(`${v.compose} up -d${services}`, { stdio: "inherit", timeout: 180_000 });
+        } catch (err) {
+          dumpComposeDiagnostics(v, "post-up-failure");
+          throw err;
+        }
+        try {
+          await pollHealthy(`${apiOrigin(v)}/health`, HEALTH_BUDGET_MS[platform]);
+        } catch (err) {
+          // Containers are up (up -d succeeded), but the backend didn't get
+          // to "responding on /health" within its budget.
+          dumpComposeDiagnostics(v, "post-health-timeout");
+          throw err;
+        }
+        booted.add(platform);
+      }, 600_000);
+
+      it.skipIf(PARITY_ONLY)(
+        `${platform}: the generated DSL-level e2e suite runs against the live stack`,
+        async () => {
+          const v = requireBooted(platform);
+          const e2eDir = path.join(v.outDir, "e2e");
+          // A system with no `test e2e` blocks has nothing to verify.
+          if (!fs.existsSync(e2eDir)) return;
+          installGeneratedProject(e2eDir, { timeout: 180_000 });
+          // When the system requires auth (it ships a Keycloak realm import),
+          // the generated harness must present a real bearer token or every
+          // request 401s before reaching its create/validation/not-found path.
+          // The harness sends no Authorization header when the var is unset.
+          const authEnv: NodeJS.ProcessEnv = { ...process.env };
+          if (fs.existsSync(path.join(v.outDir, "keycloak", "realm.json"))) {
+            authEnv.E2E_BEARER_TOKEN = await keycloakPasswordGrantToken(v.outDir);
+          }
+          execSync(`npx vitest run`, {
+            cwd: e2eDir,
+            stdio: "inherit",
+            timeout: 120_000,
+            env: authEnv,
+          });
+        },
+        600_000,
+      );
+
+      it.skipIf(PARITY_ONLY)(
+        `${platform}: the generated Playwright UI suites run against the live frontends`,
+        () => {
+          const v = requireBooted(platform);
+          // Every frontend deployable ships a Playwright smoke spec; a UI spec
+          // is there when the system declared `test e2e … against <frontend>`.
+          const frontendDirs = fs
+            .readdirSync(v.outDir, { withFileTypes: true })
+            .filter((d) => d.isDirectory())
+            .map((d) => path.join(v.outDir, d.name))
+            .filter((p) => fs.existsSync(path.join(p, "e2e", "playwright.config.ts")));
+          for (const dir of frontendDirs) {
+            const e2eDir = path.join(dir, "e2e");
+            // The frontend's e2e/ has its own package.json with @playwright/test
+            // as a dev dep, keeping it out of the runtime image.
+            installGeneratedProject(e2eDir, { timeout: 180_000 });
+            // PLAYWRIGHT_BROWSERS_PATH points at a per-host shared cache so
+            // repeat runs skip the 100 MB download.
+            const env = {
+              ...process.env,
+              PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH ?? "/opt/pw-browsers",
+            };
+            execSync(`npx playwright install chromium`, {
+              cwd: e2eDir,
+              stdio: "inherit",
+              env,
+              timeout: 300_000,
+            });
+            execSync(`npx playwright test`, {
+              cwd: e2eDir,
+              stdio: "inherit",
+              env,
+              timeout: 300_000,
+            });
+          }
+        },
+        900_000,
+      );
+
+      it(`${platform}: the served OpenAPI document matches the reference contract`, async () => {
+        // The reference is the compiler's `contracts/<slug>.openapi.json`,
+        // rendered from the plan facts every backend renders its routes from.
+        // Hono serves via @hono/zod-openapi, .NET via Swashbuckle, Phoenix via
+        // OpenApiSpex, Python via FastAPI, Java via springdoc-openapi — every
+        // one at the root path /openapi.json.
+        const v = requireBooted(platform);
+        let spec: OpenApiSpec;
+        try {
+          spec = await fetchSpec(`${apiOrigin(v)}/openapi.json`);
+        } catch (err) {
+          // /health succeeded but the spec endpoint didn't — most likely a
+          // server-side rendering exception (e.g. an OpenApiSpex schema error).
+          dumpComposeDiagnostics(v, "post-spec-fetch");
+          throw err;
+        }
+        served.set(platform, spec);
+
+        // Sanity: the backend publishes a non-empty contract.
+        expect(collectOps(spec).size, `${platform} emits at least one operation`).toBeGreaterThan(
+          0,
+        );
+
+        // `diffSpecs` is pure — see test/_helpers/openapi-normalize.test.ts
+        // for the unit-test coverage of each divergence class.
+        const diff = diffSpecs(
+          { name: "reference", spec: referenceContract(v) },
+          { name: platform, spec },
+        );
+        // The reference declares auth, as node does; the other four do not yet:
+        // dated waiver, #6790.  The declaring side is the reference here.
+        assertParity(diff, "reference", platform, "node");
+
+        if (process.env.LOOM_DIFF_REPORT === "1") {
+          // Non-blocking: only ever warns, never throws.  showcase gates its
+          // reads (`auth: required`), so an unauthenticated capture 401s on
+          // every collection and diffs nothing — a false green; capture with a
+          // real token so the reads are the SEEDED (populated, deterministic)
+          // collections, falling back to unauthenticated if the grant fails.
+          try {
+            let token: string | undefined;
+            try {
+              token = await keycloakPasswordGrantToken(v.outDir);
+            } catch (e) {
+              console.warn(`[differential] ${platform}: token grant failed; unauthenticated:`, e);
+            }
+            captures.push(await captureReads(platform, apiOrigin(v), spec, token));
+          } catch (err) {
+            console.warn(`[differential] ${platform}: capture failed (ignored):`, err);
+          }
+        }
+      }, 120_000);
+
+      // Runtime authorization — distinct from the OpenAPI parity above.
+      // showcase's `registerProject` workflow guards on
+      // `currentUser.permissions.contains(permissions.manageProjects)`, and
+      // showcase ships OIDC-only auth: the test mints a REAL token from the
+      // stack's Keycloak via password grant (demo/demo).  The demo user's realm
+      // roles (user/agent) map onto `currentUser.permissions` and do NOT
+      // contain "Projects.manageProjects", so every backend must DENY the
+      // verified, authenticated request with 403 — not 401 (verification
+      // failed), not 400/422 (validation), not 500 (a guard crash).  Runs in
+      // parity-only mode too.
+      it(`${platform}: a guarded workflow denies with 403 (runtime authorization)`, async () => {
+        const v = requireBooted(platform);
+        const url = `${apiOrigin(v)}/api/workflows/register_project`;
+        const body = JSON.stringify({ name: "Parity Test", visibility: "Public" });
+
+        // An unverifiable token must be rejected 401 by the OIDC verifier
+        // BEFORE any guard runs — the verifier half of this check.
+        const unverified = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: "Bearer e2e-stub-token" },
+          body,
+        });
+        await unverified.text();
+        expect(unverified.status, `${platform} must 401 an unverifiable bearer token`).toBe(401);
+
+        const token = await keycloakPasswordGrantToken(v.outDir);
+        const r = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+          body,
+        });
+        const text = (await r.text()).slice(0, 1000);
+        if (r.status !== 403) {
+          // A guard crash returns a generic 500 body that hides the cause, so
+          // dump the body AND the container logs (the .NET DomainExceptionFilter
+          // logs the real exception before returning 500; Phoenix prints an
+          // Elixir stacktrace).
+          dumpComposeDiagnostics(v, "workflow-403", { status: r.status, body: text });
+        }
+        expect(r.status, `${platform} guarded-workflow status (body: ${text})`).toBe(403);
+      }, 60_000);
     });
-    try {
-      execSync(`docker compose -f ${outDir}/docker-compose.yml up -d${services}`, {
-        stdio: "inherit",
-        timeout: 120_000,
-      });
-    } catch (err) {
-      // `afterAll` immediately tears the stack down via `down -v` and
-      // removes outDir, taking the containers' stdout/stderr with them.
-      // Dump state + tail before we re-throw — both to console.error
-      // (vitest's per-test capture) and to a fixed file path that survives
-      // the cleanup so the workflow's post-failure step can surface it.
-      const capture = (cmd: string): string => {
-        try {
-          return execSync(cmd, {
-            stdio: ["ignore", "pipe", "pipe"],
-            encoding: "utf8",
-            timeout: 30_000,
-          });
-        } catch (e: unknown) {
-          const ex = e as { stdout?: string; stderr?: string; message?: string };
-          return `[capture failed] ${ex.message ?? "unknown"}\nstdout: ${ex.stdout ?? ""}\nstderr: ${ex.stderr ?? ""}`;
-        }
-      };
-      const sections = [
-        "===== compose ps -a (post-failure) =====",
-        capture(`docker compose -f ${outDir}/docker-compose.yml ps -a`),
-        "===== compose logs --tail=400 (post-failure) =====",
-        capture(`docker compose -f ${outDir}/docker-compose.yml logs --tail=400`),
-        "===== end compose diagnostics =====",
-      ];
-      const body = sections.join("\n");
-      // 1) inline so a developer running the test locally sees it.
-      console.error("\n" + body + "\n");
-      // 2) persisted so CI's post-failure step can re-print it even after
-      //    the e2e test's afterAll deletes outDir.
-      try {
-        fs.writeFileSync("/tmp/loom-e2e-diagnostics.log", body);
-      } catch {
-        /* ignore */
-      }
-      throw err;
+  }
+
+  it("cross-backend: every pair of served OpenAPI documents agrees", () => {
+    for (const p of PLATFORMS) {
+      expect(served.has(p), `${p} served an OpenAPI document (see its stack's cases)`).toBe(true);
     }
-
-    // showcase.ddd ships one backend per platform, all serving the same
-    // modules so their OpenAPI specs are comparable.  Hono boots in
-    // sub-second; .NET takes a few seconds (cold restore + EnsureCreated);
-    // Phoenix is slowest (mix release boot + Ecto migrate).
-    try {
-      await pollHealthy("http://localhost:3000/health", 60_000); // honoApi
-      await pollHealthy("http://localhost:8000/health", 120_000); // pythonApi
-      await pollHealthy("http://localhost:8080/health", 120_000); // dotnetApi
-      if (!SKIP_PHOENIX) {
-        await pollHealthy("http://localhost:4000/health", 180_000); // phoenixApi
-      }
-      await pollHealthy("http://localhost:8081/health", 180_000); // javaApi
-    } catch (err) {
-      // Same forensic capture as the up -d catch: containers are up
-      // (up -d succeeded), but one didn't get to "responding on
-      // /health" within its budget.  Dump ps + logs so the next round
-      // shows the actual crash/stall reason.
-      const capture = (cmd: string): string => {
-        try {
-          return execSync(cmd, {
-            stdio: ["ignore", "pipe", "pipe"],
-            encoding: "utf8",
-            timeout: 30_000,
-          });
-        } catch (e: unknown) {
-          const ex = e as { stdout?: string; stderr?: string; message?: string };
-          return `[capture failed] ${ex.message ?? "unknown"}\nstdout: ${ex.stdout ?? ""}\nstderr: ${ex.stderr ?? ""}`;
-        }
-      };
-      const sections = [
-        "===== compose ps -a (post-health-timeout) =====",
-        capture(`docker compose -f ${outDir}/docker-compose.yml ps -a`),
-        "===== compose logs --tail=400 (post-health-timeout) =====",
-        capture(`docker compose -f ${outDir}/docker-compose.yml logs --tail=400`),
-        "===== end compose diagnostics =====",
-      ];
-      const body = sections.join("\n");
-      console.error("\n" + body + "\n");
-      try {
-        fs.writeFileSync("/tmp/loom-e2e-diagnostics.log", body);
-      } catch {
-        /* ignore */
-      }
-      throw err;
-    }
-  }, 900_000);
-
-  it.skipIf(PARITY_ONLY)(
-    "generated DSL-level e2e suite runs against the live system",
-    async () => {
-      const e2eDir = path.join(outDir, "e2e");
-      if (!fs.existsSync(e2eDir)) {
-        // System has no `test e2e` blocks — nothing to verify.
-        return;
-      }
-      // Install vitest in the e2e folder, run the generated suite.
-      installGeneratedProject(e2eDir, { timeout: 180_000 });
-      // When the generated system requires auth (it ships a Keycloak realm
-      // import), the generated harness must present a real bearer token or
-      // every request 401s before reaching its create/validation/not-found
-      // path.  Mint the same demo/demo token the runtime-authorization test
-      // uses and hand it to the suite via E2E_BEARER_TOKEN (the harness sends
-      // no Authorization header when the var is unset, so auth-less systems
-      // are unaffected).
-      const authEnv: NodeJS.ProcessEnv = { ...process.env };
-      if (fs.existsSync(path.join(outDir, "keycloak", "realm.json"))) {
-        authEnv.E2E_BEARER_TOKEN = await keycloakPasswordGrantToken(outDir);
-      }
-      execSync(`npx vitest run`, {
-        cwd: e2eDir,
-        stdio: "inherit",
-        timeout: 120_000,
-        env: authEnv,
-      });
-    },
-    600_000,
-  );
-
-  it.skipIf(PARITY_ONLY)(
-    "generated Playwright UI suite runs against the live web_app",
-    async () => {
-      // Find any react deployable that ships a Playwright e2e suite.
-      // The smoke spec is always present; a UI spec is only there
-      // when the system declared `test e2e ... against <react>` blocks.
-      const reactDirs = fs
-        .readdirSync(outDir, { withFileTypes: true })
-        .filter((d) => d.isDirectory())
-        .map((d) => path.join(outDir, d.name))
-        .filter((p) => fs.existsSync(path.join(p, "e2e", "playwright.config.ts")));
-      if (reactDirs.length === 0) {
-        // No react deployable in this system.
-        return;
-      }
-      for (const dir of reactDirs) {
-        const e2eDir = path.join(dir, "e2e");
-        // The frontend's e2e/ has its own package.json with
-        // @playwright/test as a dev dep — keeping it out of the
-        // runtime image.  Install it here.
-        installGeneratedProject(e2eDir, { timeout: 180_000 });
-        // Browser binaries — `playwright install --with-deps` would
-        // also pull system packages, but the proxy CA setup in this
-        // sandbox already covers them.  PLAYWRIGHT_BROWSERS_PATH
-        // points at a per-host shared cache so repeat runs skip the
-        // 100 MB download.
-        const env = {
-          ...process.env,
-          PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH ?? "/opt/pw-browsers",
-        };
-        execSync(`npx playwright install chromium`, {
-          cwd: e2eDir,
-          stdio: "inherit",
-          env,
-          timeout: 300_000,
-        });
-        execSync(`npx playwright test`, {
-          cwd: e2eDir,
-          stdio: "inherit",
-          env,
-          timeout: 300_000,
-        });
-      }
-    },
-    900_000,
-  );
-
-  it("cross-check: every backend's served OpenAPI document against the reference contract", async () => {
-    // All five backends serve the same modules from showcase.ddd, so their
-    // OpenAPI documents describe the same contract.  The reference is the
-    // compiler's: `contracts/<deployable>.openapi.json`, rendered from the
-    // plan facts every backend renders its routes from.  Each backend's
-    // served document is compared against its own deployable's reference.
-    // Hono via @hono/zod-openapi, .NET via Swashbuckle, Phoenix via
-    // OpenApiSpex, Python via FastAPI, Java via springdoc-openapi.
-    const referenceOf = (deployable: string): OpenApiSpec =>
-      JSON.parse(
-        fs.readFileSync(path.join(outDir, "contracts", `${deployable}.openapi.json`), "utf8"),
-      ) as OpenApiSpec;
-    let specs: Record<string, OpenApiSpec>;
-    try {
-      specs = {
-        // Every backend now serves the spec at the aligned root path /openapi.json.
-        node: await fetchSpec("http://localhost:3000/openapi.json"),
-        dotnet: await fetchSpec("http://localhost:8080/openapi.json"),
-        python: await fetchSpec("http://localhost:8000/openapi.json"),
-        java: await fetchSpec("http://localhost:8081/openapi.json"),
-      };
-      // The vanilla Phoenix backend isn't showcase-complete yet (see
-      // SKIP_PHOENIX above) — only fetch/compare its spec when it was built.
-      if (!SKIP_PHOENIX) {
-        specs.phoenix = await fetchSpec("http://localhost:4000/openapi.json");
-      }
-    } catch (err) {
-      // /health succeeded but a spec endpoint didn't.  Most likely cause is
-      // a server-side rendering exception (e.g. an OpenApiSpex schema error
-      // in Phoenix).  Dump the same diagnostic surface as the up -d and
-      // /health catches so the next round shows the actual stack trace.
-      const capture = (cmd: string): string => {
-        try {
-          return execSync(cmd, {
-            stdio: ["ignore", "pipe", "pipe"],
-            encoding: "utf8",
-            timeout: 30_000,
-          });
-        } catch (e: unknown) {
-          const ex = e as { stdout?: string; stderr?: string; message?: string };
-          return `[capture failed] ${ex.message ?? "unknown"}\nstdout: ${ex.stdout ?? ""}\nstderr: ${ex.stderr ?? ""}`;
-        }
-      };
-      const sections = [
-        "===== compose ps -a (post-spec-fetch) =====",
-        capture(`docker compose -f ${outDir}/docker-compose.yml ps -a`),
-        "===== compose logs --tail=400 (post-spec-fetch) =====",
-        capture(`docker compose -f ${outDir}/docker-compose.yml logs --tail=400`),
-        "===== end compose diagnostics =====",
-      ];
-      const body = sections.join("\n");
-      console.error("\n" + body + "\n");
-      try {
-        fs.writeFileSync("/tmp/loom-e2e-diagnostics.log", body);
-      } catch {
-        /* ignore */
-      }
-      throw err;
-    }
-
-    // Sanity: every backend must publish a non-empty contract.
-    for (const [name, spec] of Object.entries(specs)) {
-      expect(collectOps(spec).size, `${name} emits at least one operation`).toBeGreaterThan(0);
-    }
-
-    // Every backend against the reference.  Two backends that both match the
-    // reference agree with each other, so the reference pairs are the whole
-    // check.
-    //
-    // `diffSpecs` is pure — see test/_helpers/openapi-normalize.test.ts
-    // for the unit-test coverage of each divergence class.
-    let cleanOverall = true;
-    for (const [otherName, spec] of Object.entries(specs)) {
-      const refName = "reference";
-      const diff = diffSpecs(
-        { name: refName, spec: referenceOf(REFERENCE_DEPLOYABLE[otherName] as string) },
-        { name: otherName, spec },
-      );
-
-      if (!isCleanDiff(diff)) {
-        cleanOverall = false;
-        console.warn(`[parity] ${refName} ↔ ${otherName} divergence (finding):`);
-        if (diff.onlyOther.length) console.warn(`  ops only on ${otherName}:`, diff.onlyOther);
-        if (diff.onlyRef.length) console.warn(`  ops only on ${refName}:`, diff.onlyRef);
-        if (diff.cardMismatches.length) console.warn("  cardinality:", diff.cardMismatches);
-        if (diff.onlySchemasOther.length)
-          console.warn(`  schemas only on ${otherName}:`, diff.onlySchemasOther);
-        if (diff.onlySchemasRef.length)
-          console.warn(`  schemas only on ${refName}:`, diff.onlySchemasRef);
-        if (diff.fieldDiffs.length) console.warn("  fields:", diff.fieldDiffs);
-        if (diff.requiredDiffs.length) console.warn("  required:", diff.requiredDiffs);
-        if (diff.propertyTypeDiffs.length)
-          console.warn("  property types:", diff.propertyTypeDiffs);
-        if (diff.propertyFormatDiffs.length)
-          console.warn("  property formats:", diff.propertyFormatDiffs);
-        if (diff.paramTypeDiffs.length) console.warn("  path-param types:", diff.paramTypeDiffs);
-        if (diff.queryParamDiffs.length) console.warn("  query params:", diff.queryParamDiffs);
-        if (diff.requestBodyDiffs.length)
-          console.warn("  request-body schemas:", diff.requestBodyDiffs);
-        if (diff.responseBodyDiffs.length)
-          console.warn("  response-body schemas:", diff.responseBodyDiffs);
-        if (diff.operationIdDiffs.length) console.warn("  operationIds:", diff.operationIdDiffs);
-        if (diff.enumValueDiffs.length) console.warn("  enum value-sets:", diff.enumValueDiffs);
-        if (diff.errorResponseDiffs.length)
-          console.warn("  error responses:", diff.errorResponseDiffs);
-        if (diff.successStatusDiffs.length)
-          console.warn("  success statuses:", diff.successStatusDiffs);
-        if (diff.unionDiffs.length) console.warn("  unions:", diff.unionDiffs);
-      }
-
-      const pair = `${refName} ↔ ${otherName}`;
-      if (STRICT_PARITY) {
-        expect(diff.onlyRef, `ops only on ${refName} (${pair})`).toEqual([]);
-        expect(diff.onlyOther, `ops only on ${otherName} (${pair})`).toEqual([]);
-        expect(diff.cardMismatches, `cardinality drift (${pair})`).toEqual([]);
-        expect(diff.onlySchemasRef, `schemas only on ${refName} (${pair})`).toEqual([]);
-        expect(diff.onlySchemasOther, `schemas only on ${otherName} (${pair})`).toEqual([]);
-        expect(diff.fieldDiffs, `field-set drift (${pair})`).toEqual([]);
-        expect(diff.requiredDiffs, `required-set drift (${pair})`).toEqual([]);
-        expect(diff.propertyTypeDiffs, `property-type drift (${pair})`).toEqual([]);
-        expect(diff.propertyFormatDiffs, `property-format drift (${pair})`).toEqual([]);
-        expect(diff.paramTypeDiffs, `path-param type drift (${pair})`).toEqual([]);
-        expect(diff.queryParamDiffs, `query-param drift (${pair})`).toEqual([]);
-        expect(diff.requestBodyDiffs, `request-body schema drift (${pair})`).toEqual([]);
-        expect(diff.responseBodyDiffs, `response-body schema drift (${pair})`).toEqual([]);
-        expect(diff.operationIdDiffs, `operationId drift (${pair})`).toEqual([]);
-        expect(diff.enumValueDiffs, `enum value-set drift (${pair})`).toEqual([]);
-        // The reference declares auth, as node does; the other four do not
-        // yet: dated waiver, #6790.  The waiver's declaring side is the
-        // reference here.
-        expect(
-          withoutNodeAuthDeclarations(diff.errorResponseDiffs, "node"),
-          `error-response drift (${pair})`,
-        ).toEqual([]);
-        expect(diff.successStatusDiffs, `success-status drift (${pair})`).toEqual([]);
-        expect(diff.unionDiffs, `union drift (${pair})`).toEqual([]);
+    // node is put on the reference side of any pair it is in: it is the side
+    // that declares auth, which the dated #6790 waiver covers.
+    const order = [...served.keys()].sort((a, b) => (a === "node" ? -1 : b === "node" ? 1 : 0));
+    let clean = true;
+    for (let i = 0; i < order.length; i++) {
+      for (let j = i + 1; j < order.length; j++) {
+        const ref = order[i]!;
+        const other = order[j]!;
+        const diff = diffSpecs(
+          { name: ref, spec: served.get(ref)! },
+          { name: other, spec: served.get(other)! },
+        );
+        clean = assertParity(diff, ref, other, ref) && clean;
       }
     }
-
-    if (cleanOverall) {
+    if (clean) {
       console.info(
-        "[parity] every backend agrees with the reference contract (ops / cardinality / schemas / fields / required).",
+        `[parity] every backend agrees with the reference contract and with each other (${order.join(", ")}).`,
       );
     }
+  });
 
-    // ── M-T9.11 slice (a): cross-backend response differential (NON-BLOCKING) ──
-    // The stack is booted right here with all five backends up, so this is the
-    // cheapest place to hang the runtime-value sensor the spec-diff above is
-    // blind to.  Default OFF (LOOM_DIFF_REPORT unset) so it can NEVER perturb
-    // the existing parity nightly; when on, it GETs each backend's collection
-    // (param-less GET) endpoints, normalizes the bodies, diffs all pairs, and
-    // writes a bucketed report — it only ever console.warns + writes a file,
-    // it never throws.  This is the "read the first report to size the fix"
-    // step: every bucket it prints is a candidate RS-rule.
-    if (process.env.LOOM_DIFF_REPORT === "1") {
+  // Cross-backend response differential (NON-BLOCKING, LOOM_DIFF_REPORT=1):
+  // the runtime-value sensor the spec diff is blind to.  Each stack captured
+  // its collection (param-less GET) reads above; this diffs all pairs and
+  // writes a bucketed report.  It only ever warns + writes a file.
+  it.skipIf(process.env.LOOM_DIFF_REPORT !== "1")(
+    "cross-backend: response differential report (non-blocking)",
+    () => {
       try {
-        // showcase gates its reads (`auth: required`), so an unauthenticated
-        // capture 401s on every collection and diffs nothing — a false green.
-        // Reuse the same real Keycloak token the authz test below mints so the
-        // capture reads the SEEDED (populated, deterministic) collections.
-        // Best-effort: if the grant fails, fall back to an unauth capture
-        // rather than failing this non-blocking block.
-        let token: string | undefined;
-        try {
-          token = await keycloakPasswordGrantToken(outDir);
-        } catch (e) {
-          console.warn("[differential] token grant failed; capturing unauthenticated:", e);
-        }
-        const md = await captureDifferentialReport(specs, token);
+        const md = renderReport(diffAllPairs(captures));
         fs.writeFileSync("/tmp/loom-differential-report.md", md);
         console.warn(`\n${md}`);
       } catch (err) {
-        console.warn("[differential] non-blocking capture failed (ignored):", err);
+        console.warn("[differential] non-blocking report failed (ignored):", err);
       }
-    }
-  }, 120_000);
-
-  // Runtime authorization parity — distinct from the OpenAPI parity above.
-  // showcase's `registerProject` workflow guards on
-  // `currentUser.permissions.contains(permissions.manageProjects)`.  Since
-  // #1623 showcase ships OIDC-only auth (no dev stub): the test mints a REAL
-  // token from the bundled Keycloak via password grant (demo/demo — the
-  // same fixture user auth-oidc-dotnet-e2e.test.ts exercises).  The demo
-  // user's realm roles (user/agent) map onto `currentUser.permissions` and
-  // do NOT contain "Projects.manageProjects", so every backend must DENY
-  // the verified, authenticated request with 403 — not 401 (verification
-  // failed), not 400/422 (validation), not 500 (a guard crash).
-  //
-  // Runs in parity-only mode too (the five backends are already booted).
-  // History: Hono once 500'd (unbound currentUser, #759), Phoenix once
-  // 500'd (`.length` field access #759, then uncaught `throw` #771).  This
-  // test dumps each backend's response body + container logs on any non-403
-  // so the real server-side error surfaces in CI.
-  it("cross-backend: a guarded workflow denies with 403 (runtime authorization)", async () => {
-    const targets: Record<string, string> = {
-      node: "http://localhost:3000/api/workflows/register_project",
-      dotnet: "http://localhost:8080/api/workflows/register_project",
-      // phoenix dropped when SKIP_PHOENIX (not built/booted) — see above.
-      ...(SKIP_PHOENIX ? {} : { phoenix: "http://localhost:4000/api/workflows/register_project" }),
-      python: "http://localhost:8000/api/workflows/register_project",
-      java: "http://localhost:8081/api/workflows/register_project",
-    };
-
-    // An unverifiable token must be rejected 401 by every backend's OIDC
-    // verifier BEFORE any guard runs — the verifier-parity half of this test.
-    for (const [name, url] of Object.entries(targets)) {
-      const r = await fetch(url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: "Bearer e2e-stub-token",
-        },
-        body: JSON.stringify({ name: "Parity Test", visibility: "Public" }),
-      });
-      await r.text();
-      expect(r.status, `${name} must 401 an unverifiable bearer token`).toBe(401);
-    }
-
-    const token = await keycloakPasswordGrantToken(outDir);
-    const statuses: Record<string, number> = {};
-    const bodies: Record<string, string> = {};
-    for (const [name, url] of Object.entries(targets)) {
-      const r = await fetch(url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ name: "Parity Test", visibility: "Public" }),
-      });
-      statuses[name] = r.status;
-      bodies[name] = (await r.text()).slice(0, 1000);
-    }
-
-    const allDeny = Object.values(statuses).every((s) => s === 403);
-    if (!allDeny) {
-      // A guard-crash returns a generic 500 body that hides the cause, so
-      // dump the response bodies AND the container logs (the .NET
-      // DomainExceptionFilter logs the real exception before returning
-      // 500; Phoenix prints an Elixir stacktrace).  Persist to the same
-      // diagnostics file the workflow's post-failure step surfaces.
-      dumpComposeDiagnostics(outDir, "workflow-403", {
-        statuses,
-        bodies,
-      });
-    }
-
-    // Every backend must deny with 403 — not 400 (domain/validation) and
-    // not 500 (a guard crash).  Asserting each at once names which
-    // backend diverged in the failure message.
-    for (const [name, status] of Object.entries(statuses)) {
-      expect(
-        status,
-        `${name} guarded-workflow status (all: ${JSON.stringify(statuses)}; body: ${bodies[name]})`,
-      ).toBe(403);
-    }
-  }, 60_000);
+    },
+  );
 });
 
-/** Mint a real access token from the bundled dev Keycloak via the password
- *  grant (fixture user demo/demo, client `<realm>-app` — the realm import
- *  the generator writes to <outDir>/keycloak/realm.json).  The Keycloak
- *  HOST port is derived from the generated docker-compose.yml (the
- *  generator picks the first free port ≥8081, so it shifts with the
- *  deployable set — 8082 for showcase).  Retries while Keycloak finishes
- *  its realm import: the backends' /health gate proves the container is
+/** Log a spec diff and, under STRICT_PARITY, assert every divergence class
+ *  empty.  `authDeclaringSide` names the side the #6790 waiver treats as the
+ *  one declaring auth (`"node"` when that is the reference contract or node).
+ *  Returns whether the diff was clean. */
+function assertParity(
+  diff: ParityDiff,
+  refName: string,
+  otherName: string,
+  authDeclaringSide: string,
+): boolean {
+  const clean = isCleanDiff(diff);
+  if (!clean) {
+    console.warn(`[parity] ${refName} ↔ ${otherName} divergence (finding):`);
+    if (diff.onlyOther.length) console.warn(`  ops only on ${otherName}:`, diff.onlyOther);
+    if (diff.onlyRef.length) console.warn(`  ops only on ${refName}:`, diff.onlyRef);
+    if (diff.cardMismatches.length) console.warn("  cardinality:", diff.cardMismatches);
+    if (diff.onlySchemasOther.length)
+      console.warn(`  schemas only on ${otherName}:`, diff.onlySchemasOther);
+    if (diff.onlySchemasRef.length)
+      console.warn(`  schemas only on ${refName}:`, diff.onlySchemasRef);
+    if (diff.fieldDiffs.length) console.warn("  fields:", diff.fieldDiffs);
+    if (diff.requiredDiffs.length) console.warn("  required:", diff.requiredDiffs);
+    if (diff.propertyTypeDiffs.length) console.warn("  property types:", diff.propertyTypeDiffs);
+    if (diff.propertyFormatDiffs.length)
+      console.warn("  property formats:", diff.propertyFormatDiffs);
+    if (diff.paramTypeDiffs.length) console.warn("  path-param types:", diff.paramTypeDiffs);
+    if (diff.queryParamDiffs.length) console.warn("  query params:", diff.queryParamDiffs);
+    if (diff.requestBodyDiffs.length)
+      console.warn("  request-body schemas:", diff.requestBodyDiffs);
+    if (diff.responseBodyDiffs.length)
+      console.warn("  response-body schemas:", diff.responseBodyDiffs);
+    if (diff.operationIdDiffs.length) console.warn("  operationIds:", diff.operationIdDiffs);
+    if (diff.enumValueDiffs.length) console.warn("  enum value-sets:", diff.enumValueDiffs);
+    if (diff.errorResponseDiffs.length) console.warn("  error responses:", diff.errorResponseDiffs);
+    if (diff.successStatusDiffs.length)
+      console.warn("  success statuses:", diff.successStatusDiffs);
+    if (diff.unionDiffs.length) console.warn("  unions:", diff.unionDiffs);
+  }
+
+  const pair = `${refName} ↔ ${otherName}`;
+  if (STRICT_PARITY) {
+    expect(diff.onlyRef, `ops only on ${refName} (${pair})`).toEqual([]);
+    expect(diff.onlyOther, `ops only on ${otherName} (${pair})`).toEqual([]);
+    expect(diff.cardMismatches, `cardinality drift (${pair})`).toEqual([]);
+    expect(diff.onlySchemasRef, `schemas only on ${refName} (${pair})`).toEqual([]);
+    expect(diff.onlySchemasOther, `schemas only on ${otherName} (${pair})`).toEqual([]);
+    expect(diff.fieldDiffs, `field-set drift (${pair})`).toEqual([]);
+    expect(diff.requiredDiffs, `required-set drift (${pair})`).toEqual([]);
+    expect(diff.propertyTypeDiffs, `property-type drift (${pair})`).toEqual([]);
+    expect(diff.propertyFormatDiffs, `property-format drift (${pair})`).toEqual([]);
+    expect(diff.paramTypeDiffs, `path-param type drift (${pair})`).toEqual([]);
+    expect(diff.queryParamDiffs, `query-param drift (${pair})`).toEqual([]);
+    expect(diff.requestBodyDiffs, `request-body schema drift (${pair})`).toEqual([]);
+    expect(diff.responseBodyDiffs, `response-body schema drift (${pair})`).toEqual([]);
+    expect(diff.operationIdDiffs, `operationId drift (${pair})`).toEqual([]);
+    expect(diff.enumValueDiffs, `enum value-set drift (${pair})`).toEqual([]);
+    expect(
+      withoutNodeAuthDeclarations(diff.errorResponseDiffs, authDeclaringSide),
+      `error-response drift (${pair})`,
+    ).toEqual([]);
+    expect(diff.successStatusDiffs, `success-status drift (${pair})`).toEqual([]);
+    expect(diff.unionDiffs, `union drift (${pair})`).toEqual([]);
+  }
+  return clean;
+}
+
+/** The compiler's reference contract for a variant. */
+function referenceContract(v: Variant): OpenApiSpec {
+  return JSON.parse(
+    fs.readFileSync(path.join(v.outDir, "contracts", `${v.service}.openapi.json`), "utf8"),
+  ) as OpenApiSpec;
+}
+
+/** The host port a service publishes, read off the variant's
+ *  docker-compose.yml (the first `- "<host>:<container>"` in its block). */
+function hostPort(outDir: string, service: string): string {
+  const compose = fs.readFileSync(path.join(outDir, "docker-compose.yml"), "utf8");
+  const block =
+    new RegExp(`(^|\\n)\\s{2}${service}:\\n([\\s\\S]*?)(\\n\\s{2}\\S|$)`).exec(compose)?.[2] ?? "";
+  const port = /- "(\d+):\d+"/.exec(block)?.[1];
+  if (!port) throw new Error(`could not derive the ${service} host port from docker-compose.yml`);
+  return port;
+}
+
+/** The origin the variant's backend is published on. */
+function apiOrigin(v: Variant): string {
+  return `http://localhost:${hostPort(v.outDir, v.service)}`;
+}
+
+/** Mint a real access token from the stack's dev Keycloak via the password
+ *  grant (fixture user demo/demo, client `<realm>-app` — the realm import the
+ *  generator writes to <outDir>/keycloak/realm.json).  The Keycloak host port
+ *  is read off docker-compose.yml (the generator picks the first free port
+ *  ≥8081, so it shifts with the deployable set).  Retries while Keycloak
+ *  finishes its realm import: the backend's /health proves the container is
  *  up, not that the token endpoint is serving yet. */
 async function keycloakPasswordGrantToken(outDir: string): Promise<string> {
-  const compose = fs.readFileSync(path.join(outDir, "docker-compose.yml"), "utf8");
-  const kcBlock = /(^|\n)\s{2}keycloak:\n([\s\S]*?)(\n\s{2}\S|$)/.exec(compose)?.[2] ?? "";
-  const port = /- "(\d+):8080"/.exec(kcBlock)?.[1];
-  if (!port) throw new Error("could not derive the keycloak host port from docker-compose.yml");
+  const port = hostPort(outDir, "keycloak");
   const realmJson = JSON.parse(
     fs.readFileSync(path.join(outDir, "keycloak", "realm.json"), "utf8"),
   ) as { realm: string };
@@ -610,15 +626,11 @@ async function keycloakPasswordGrantToken(outDir: string): Promise<string> {
   throw new Error(`keycloak token grant never succeeded: ${String(lastError)}`);
 }
 
-/** Capture compose ps + logs (and any extra context) to console.error and
- *  to /tmp/loom-e2e-diagnostics.log, which the parity workflow's
- *  post-failure step re-prints after this suite's afterAll deletes outDir.
- *  Mirrors the inline capture blocks in the health/boot paths. */
-function dumpComposeDiagnostics(
-  outDir: string,
-  tag: string,
-  extra?: Record<string, unknown>,
-): void {
+/** Capture the stack's compose ps + logs (and any extra context) to
+ *  console.error and append them to /tmp/loom-e2e-diagnostics.log, which the
+ *  workflows' post-failure step re-prints after `afterAll` deletes the out
+ *  dirs.  Appended, not overwritten: each stack's failure is kept. */
+function dumpComposeDiagnostics(v: Variant, tag: string, extra?: Record<string, unknown>): void {
   const capture = (cmd: string): string => {
     try {
       return execSync(cmd, {
@@ -631,34 +643,57 @@ function dumpComposeDiagnostics(
       return `[capture failed] ${ex.message ?? "unknown"}\nstdout: ${ex.stdout ?? ""}\nstderr: ${ex.stderr ?? ""}`;
     }
   };
+  const label = `${v.platform} ${tag}`;
   const sections = [
-    `===== ${tag}: context =====`,
+    `===== ${label}: context =====`,
     extra ? JSON.stringify(extra, null, 2) : "(none)",
-    `===== ${tag}: compose ps -a =====`,
-    capture(`docker compose -f ${outDir}/docker-compose.yml ps -a`),
-    `===== ${tag}: compose logs --tail=400 =====`,
-    capture(`docker compose -f ${outDir}/docker-compose.yml logs --tail=400`),
-    `===== end ${tag} diagnostics =====`,
+    `===== ${label}: compose ps -a =====`,
+    capture(`${v.compose} ps -a`),
+    `===== ${label}: compose logs --tail=400 =====`,
+    capture(`${v.compose} logs --tail=400`),
+    `===== end ${label} diagnostics =====`,
   ];
   const body = sections.join("\n");
   console.error("\n" + body + "\n");
   try {
-    fs.writeFileSync("/tmp/loom-e2e-diagnostics.log", body);
+    fs.appendFileSync(DIAGNOSTICS_LOG, `${body}\n`);
   } catch {
     /* ignore */
   }
 }
 
+/** `down -v` a variant's stack; idempotent, never throws. */
+function composeDown(v: Variant): void {
+  try {
+    execSync(`${v.compose} down -v --remove-orphans`, { stdio: "inherit", timeout: 120_000 });
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Run a shell command without blocking the event loop (so several variants
+ *  build at once); resolves with its exit code, output inherited. */
+function runAsync(cmd: string, timeoutMs: number): Promise<number> {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, { shell: true, stdio: "inherit" });
+    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve(code ?? 1);
+    });
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolve(1);
+    });
+  });
+}
+
 async function fetchSpec(url: string): Promise<OpenApiSpec> {
-  // Retry on transient socket errors.  The smoke test polls `/health` on
-  // these origins early in this same process, so undici pools a keep-alive
-  // connection per backend; by the time the parity check runs (after the
-  // minutes-long DSL-e2e + Playwright subprocesses) an idle pooled socket
-  // may have been closed server-side, and the first reuse throws
-  // `UND_ERR_SOCKET: other side closed` before the request reaches the
-  // backend.  `connection: close` keeps each attempt from re-pooling, and a
-  // fresh attempt opens a new socket.  Real failures (non-2xx, malformed
-  // JSON, a genuinely-down backend) still surface after the retries.
+  // Retry on transient socket errors: undici pools a keep-alive connection per
+  // origin from the /health polls, and an idle pooled socket may have been
+  // closed server-side by the time the spec is fetched (`UND_ERR_SOCKET: other
+  // side closed`).  `connection: close` keeps each attempt from re-pooling.
+  // Real failures (non-2xx, malformed JSON, a down backend) still surface.
   let lastErr: unknown;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
@@ -673,24 +708,6 @@ async function fetchSpec(url: string): Promise<OpenApiSpec> {
   throw lastErr;
 }
 
-/** The showcase deployable each backend's served document is compared against. */
-const REFERENCE_DEPLOYABLE: Readonly<Record<string, string>> = {
-  node: "hono_api",
-  dotnet: "dotnet_api",
-  python: "python_api",
-  java: "java_api",
-  phoenix: "phoenix_api",
-};
-
-/** Base origin per backend — the same ports pollHealthy/fetchSpec use above. */
-const DIFF_BASES: Readonly<Record<string, string>> = {
-  node: "http://localhost:3000",
-  dotnet: "http://localhost:8080",
-  python: "http://localhost:8000",
-  java: "http://localhost:8081",
-  phoenix: "http://localhost:4000",
-};
-
 /** Collection (findAll) endpoints from a spec: GET paths with no path param
  *  and no infra prefix.  The read surface the differential compares. */
 function collectionPaths(spec: OpenApiSpec): string[] {
@@ -702,32 +719,27 @@ function collectionPaths(spec: OpenApiSpec): string[] {
   return out.sort();
 }
 
-/** GET every collection endpoint of every up backend, normalize the body, and
- *  render the pairwise bucketed report.  Best-effort per request — a single
- *  non-200 or non-array read is skipped, never fatal. */
-async function captureDifferentialReport(
-  specs: Record<string, OpenApiSpec>,
+/** GET every collection endpoint of one backend and normalize the bodies.
+ *  Best-effort per request — a non-200 or failed read is skipped. */
+async function captureReads(
+  backend: string,
+  origin: string,
+  spec: OpenApiSpec,
   token?: string,
-): Promise<string> {
+): Promise<BackendCapture> {
   const headers: Record<string, string> = { connection: "close" };
   if (token) headers.authorization = `Bearer ${token}`;
-  const captures: BackendCapture[] = [];
-  for (const [backend, spec] of Object.entries(specs)) {
-    const base = DIFF_BASES[backend];
-    if (!base) continue;
-    const reads: Record<string, Json> = {};
-    for (const p of collectionPaths(spec)) {
-      try {
-        const r = await fetch(base + p, { headers });
-        if (!r.ok) continue;
-        reads[p] = normalizeBody((await r.json()) as Json);
-      } catch {
-        /* backend didn't serve this read — skip, don't fail the report */
-      }
+  const reads: Record<string, Json> = {};
+  for (const p of collectionPaths(spec)) {
+    try {
+      const r = await fetch(origin + p, { headers });
+      if (!r.ok) continue;
+      reads[p] = normalizeBody((await r.json()) as Json);
+    } catch {
+      /* backend didn't serve this read — skip, don't fail the report */
     }
-    captures.push({ backend, reads });
   }
-  return renderReport(diffAllPairs(captures));
+  return { backend, reads };
 }
 
 async function pollHealthy(url: string, timeoutMs: number): Promise<void> {
@@ -749,30 +761,20 @@ async function pollHealthy(url: string, timeoutMs: number): Promise<void> {
 }
 
 /**
- * In sandboxed environments where the docker daemon's outbound HTTPS
- * is intercepted by a TLS-rewriting proxy, the build step needs the
- * proxy CA installed inside the build context.  Each generated
- * Dockerfile already declares `COPY certs/ /usr/local/share/...` and
- * the generator emits an empty `<deployable>/certs/.gitkeep`, so we
- * just drop the proxy's `*.crt` files into every deployable's
- * `certs/` directory.  No regex rewriting, no per-platform hacks —
- * an empty `certs/` is a no-op at build time.
- *
- * Driven by `LOOM_E2E_CA_DIR=<path-with-*.crt>`.  Unset = no-op.
+ * Behind a TLS-intercepting proxy the image builds need the proxy CA inside
+ * the build context.  Each generated Dockerfile declares `COPY certs/ …` and
+ * the generator emits an empty `<deployable>/certs/.gitkeep`, so this drops
+ * the `*.crt` files of `LOOM_E2E_CA_DIR` into every deployable's `certs/`.  An
+ * empty `certs/` is a no-op at build time.  Unset = no-op.
  */
 function injectProxyCAsIfPresent(outDir: string): void {
   const caDir = process.env.LOOM_E2E_CA_DIR;
   if (!caDir || !fs.existsSync(caDir)) return;
   const crts = fs.readdirSync(caDir).filter((f) => f.endsWith(".crt"));
   if (crts.length === 0) return;
-
-  const subdirs = fs
-    .readdirSync(outDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name);
-
-  for (const sub of subdirs) {
-    const certsDir = path.join(outDir, sub, "certs");
+  for (const d of fs.readdirSync(outDir, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue;
+    const certsDir = path.join(outDir, d.name, "certs");
     if (!fs.existsSync(certsDir)) continue; // not a generated deployable
     for (const crt of crts) {
       fs.copyFileSync(path.join(caDir, crt), path.join(certsDir, crt));

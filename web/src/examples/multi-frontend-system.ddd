@@ -1,8 +1,6 @@
 // Four frontends — a React back office, an Angular operations console, a Vue
-// shop and a SvelteKit kiosk — over two backends sharing one `storage`.
-// `backoffice` and `ops` target `admin`; `shopfront` and `kiosk` target
-// `storefront`.  Both backends bind `primary`, so a product created in the
-// back office is listed in the shop and the kiosk.
+// shop and a SvelteKit kiosk — over one backend, `admin`, so a product created
+// in the back office is listed in the shop and the kiosk.
 //
 // The playground previews every frontend: the picker above the preview
 // switches between them, and each one's API calls go to the backend its
@@ -84,14 +82,6 @@ system MultiFrontend {
     serves: CatalogApi
   }
 
-  deployable storefront {
-    platform: node
-    contexts: [Catalog]
-    dataSources: [catalogState]
-    port: 3002
-    serves: CatalogApi
-  }
-
   deployable backoffice {
     platform: web
     design: mantine
@@ -104,7 +94,7 @@ system MultiFrontend {
   deployable shopfront {
     platform: web
     design: vuetify
-    targets: storefront
+    targets: admin
     ui: Shop
     port: 3003
   }
@@ -121,7 +111,7 @@ system MultiFrontend {
   deployable kiosk {
     platform: web
     design: shadcnSvelte
-    targets: storefront
+    targets: admin
     ui: Kiosk
     port: 3004
   }

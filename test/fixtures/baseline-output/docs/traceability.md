@@ -28,12 +28,12 @@ Entitles:
 - `Sales.Orders.placeOrder` (workflow)
 - `api` (deployable)
 
-### SOL-002 — The catalog is served by the Product aggregate on its own deployable
+### SOL-002 — The catalog is served by the Product aggregate
 for: `US-002`
 
 Entitles:
 - `Catalog.Products.Product` (aggregate)
-- `catalogApi` (deployable)
+- `api` (deployable)
 
 ## Test cases
 

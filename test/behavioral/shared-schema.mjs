@@ -1,48 +1,34 @@
-// The shared-database leg (`LOOM_BH_ELIXIR_SCHEMA=shared`).
+// The shared-schema leg (`LOOM_BH_ELIXIR_SCHEMA=shared`).
 //
-// Deployables bound to one postgres storage share its database, and only the
-// first of them applies migrations: every other backend reads and writes
-// tables a DIFFERENT backend created.  So every backend must map the shared
-// migration schema column for column.  The SQL backends render that schema
+// Every backend maps the one schema the migration chain derives, column for
+// column, whichever backend created it.  The SQL backends render that schema
 // through one renderer (`src/generator/sql-pg.ts`), so their own boots already
 // prove it; the Ecto emitter renders it in its own DSL, so this leg proves
 // Elixir in both directions, on every behavioural case:
 //
-//   1. the case gains a node deployable, declared FIRST on the same storage, so
-//      node owns the database's migrations and the elixir deployable is a
-//      non-owner — exactly the topology a user writes;
-//   2. the database is created by the node project's SQL chain, and the elixir
+//   1. the case is also generated with its elixir deployable re-targeted at
+//      node — the same model on the backend whose migrations are the SQL
+//      renderer's;
+//   2. the database is created by that node project's SQL chain, and the elixir
 //      app boots on it without migrating and runs the case's emitted api suite
 //      (reads and writes on tables Ecto did not create);
 //   3. the elixir project's own `mix ecto.migrate` runs into a second database,
 //      and the two catalogs must be identical — so the other four backends,
-//      proven on the shared schema by their own legs, also map the schema
-//      elixir creates when it is the owner.
+//      proven on the SQL schema by their own legs, also map the schema elixir
+//      creates.
 //
-// Every case runs; a refusal of the topology fails the case at generation.
+// Every case runs; a refusal of the node variant fails the case at generation.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 
-/** The emitted suite repeats a `test e2e` against every deployable serving its
- *  api, so it carries a copy against the node owner too; the leg dispatches
- *  every request to the elixir app, so it drops those copies by this name. */
-export const OWNER_TEST_NAME = / against \w+_schema_owner$/;
-
-/** `source` with a node deployable that owns the database declared before the
- *  elixir one: a copy of the elixir deployable's block, renamed, on platform
- *  node and its own port.  Declared first, it is the database's migrator. */
-export function withSchemaOwner(source) {
-  const block = /\n([ \t]*)deployable\s+(\w+)\s*\{[^{}]*platform:\s*elixir\b[^{}]*\}/.exec(source);
-  if (!block) throw new Error("shared-schema: no `platform: elixir` deployable block to copy");
-  const [whole, indent, name] = block;
-  const owner = whole
-    .replace(`deployable ${name}`, `deployable ${name}SchemaOwner`)
-    .replace(/platform:\s*elixir\b/, "platform: node")
-    .replace(/port:\s*\d+/, "port: 4999");
-  if (owner === whole) throw new Error(`shared-schema: could not copy deployable ${name}`);
-  return source.replace(whole, `${owner}\n${indent}${whole.slice(1)}`);
+/** `source` with its elixir deployable re-targeted at node: the same model,
+ *  generated on the backend whose migrations the SQL renderer writes. */
+export function onNode(source) {
+  const head = /(\bdeployable\s+\w+\s*\{[^{}]*?platform:\s*)elixir\b/;
+  if (!head.test(source)) throw new Error("shared-schema: no `platform: elixir` deployable to re-target");
+  return source.replace(head, "$1node");
 }
 
 /** Apply the node project's migration chain (the shared schema, rendered by

@@ -344,9 +344,9 @@ The Postgres is **PGlite** — a WebAssembly Postgres — one database per
 `storage` the system's Node deployables bind, not one per deployable. Each
 runs in a storage host worker under the infra worker
 (`src/runtime/storage-host.worker.ts`), and every deployable bound to the
-storage connects to it over a `MessagePort` of its own, so two backends on one
-`storage` read and write the same rows (the Shared storage example). Each
-storage holds the union of the schemas of the modules its deployables host.
+storage connects to it over a `MessagePort` of its own. Each storage holds the
+schemas of the contexts its deployables host; a context belongs to one
+deployable, so no two deployables write the same tables.
 
 The port carries one message per SQL statement each way
 (`src/runtime/storage-wire.ts`). The deployable side, `StorageClient`, is the

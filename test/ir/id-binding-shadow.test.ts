@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
 // ---------------------------------------------------------------------------
@@ -251,10 +251,6 @@ system IdShadow {
   resource workState { for: Work, kind: state, use: pg }
   api WorkApi from Ops
   deployable honoApi    { platform: node   contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
-  deployable dotnetApi  { platform: dotnet contexts: [Work] dataSources: [workState] serves: WorkApi port: 8080 }
-  deployable javaApi    { platform: java   contexts: [Work] dataSources: [workState] serves: WorkApi port: 8081 }
-  deployable pyApi      { platform: python contexts: [Work] dataSources: [workState] serves: WorkApi port: 8000 }
-  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Work] dataSources: [workState] serves: WorkApi port: 4000 }
 }
 `;
 
@@ -271,8 +267,9 @@ system IdShadow {
  *  `this._id|self._id|this.Id` — read as clean. */
 const UNBOUND_RECEIVER = /this\._id|self\._id|\b(?:this|self|record)\.(?:_?id|_?Id)\b/;
 
-/** One entry per deployable in `FIVE_BACKENDS`: the emitted directory prefix
- *  (`serviceSlug` of the deployable name) and how THAT backend renders the one
+/** One entry per backend the one deployable of `FIVE_BACKENDS` is generated
+ *  on: the emitted directory prefix (`serviceSlug` of that variant's deployable name)
+ *  and how THAT backend renders the one
  *  statement under test — `let wo = WorkOrders.get(id)`.
  *
  *  Spelled per backend rather than as one loose pattern because the two loose
@@ -292,7 +289,13 @@ const BACKENDS: readonly { dir: string; read: RegExp }[] = [
 
 describe("the emitted workflow binds the `id` parameter on every backend (F-025)", () => {
   it("no backend renders an implicit receiver where the parameter was meant", async () => {
-    const files = await generateSystemFiles(FIVE_BACKENDS);
+    const files = await generateSystemFilesOnBackends(FIVE_BACKENDS, "honoApi", {
+      node: "honoApi",
+      dotnet: "dotnetApi",
+      java: "javaApi",
+      python: "pyApi",
+      elixir: "phoenixApi",
+    });
 
     const offenders: string[] = [];
     const covered = new Set<string>();

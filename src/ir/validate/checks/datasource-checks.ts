@@ -14,6 +14,7 @@ import type {
   AggregateIR,
   BoundedContextIR,
   DataSourceIR,
+  DeployableIR,
   EnrichedAggregateIR,
   ExprIR,
   FunctionIR,
@@ -174,6 +175,39 @@ export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnosti
         origin: dep.origin,
       });
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A context belongs to exactly one deployable.  Its tables, its migration
+// chain and its runtime rows live in that deployable's database (a database
+// per deployable, a schema per context), so a second backend hosting it would
+// hold a second, diverging copy of the context.  Another deployable reads the
+// context through its api or receives its events.
+// ---------------------------------------------------------------------------
+
+export function validateContextSingleHost(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const hosts = new Map<string, DeployableIR[]>();
+  for (const dep of sys.deployables) {
+    if (!platformOwnsBackend(dep.platform)) continue;
+    for (const ctx of dep.contextNames) {
+      const list = hosts.get(ctx) ?? hosts.set(ctx, []).get(ctx)!;
+      if (!list.includes(dep)) list.push(dep);
+    }
+  }
+  for (const [ctxName, deps] of hosts) {
+    if (deps.length < 2) continue;
+    const second = deps[1]!;
+    diags.push({
+      severity: "error",
+      code: "loom.deployable-shares-context",
+      message: diagMessage("loom.deployable-shares-context", {
+        ctxName,
+        deployables: deps.map((d) => `'${d.name}'`).join(", "),
+      }),
+      source: `${sys.name}/${second.name}`,
+      origin: second.origin,
+    });
   }
 }
 

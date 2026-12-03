@@ -14,22 +14,8 @@ Authoritative source is the `.ddd` model; the validators (`src/ir/validate/valid
 | Orders | state | ordersState | primarySql | postgres | orders _(default)_ | — |
 | Products | state | productsState | primarySql | postgres | products _(default)_ | — |
 
-### catalogWeb — `platform: node`
-
-| Context | Kind | Resource | Storage | Storage type | Schema | TablePrefix |
-| --- | --- | --- | --- | --- | --- | --- |
-| Customers | state | customersState | primarySql | postgres | customers _(default)_ | — |
-| Products | state | productsState | primarySql | postgres | products _(default)_ | — |
-
-### catalogApi — `platform: dotnet`
-
-| Context | Kind | Resource | Storage | Storage type | Schema | TablePrefix |
-| --- | --- | --- | --- | --- | --- | --- |
-| Customers | state | customersState | primarySql | postgres | customers _(default)_ | — |
-| Products | state | productsState | primarySql | postgres | products _(default)_ | — |
-
 ## Per storage
 
 | Storage | Type | Used by |
 | --- | --- | --- |
-| primarySql | postgres | api → Products (state); api → Orders (state); api → Customers (state); catalogWeb → Products (state); catalogWeb → Customers (state); catalogApi → Products (state); catalogApi → Customers (state) |
+| primarySql | postgres | api → Products (state); api → Orders (state); api → Customers (state) |

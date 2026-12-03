@@ -198,6 +198,8 @@ export const messages = {
     resources: unknown;
   }) =>
     `Deployable '${p.name}' binds ${p.resources} to ${p.storages} — two '${p.type}' storages. A deployable has one '${p.type}' connection, so the second storage would be ignored. Bind every state, snapshot and eventLog resource of '${p.name}' to one '${p.type}' storage, or move the contexts that need another one to their own deployable.`,
+  "loom.deployable-shares-context": (p: { ctxName: unknown; deployables: unknown }) =>
+    `Context '${p.ctxName}' is hosted by ${p.deployables}. A context belongs to exactly one deployable: its tables, migrations and rows live in that deployable's database. Host it on one; another deployable calls its api or receives its events.`,
   "loom.serves-on-frontend": (p: { backends: unknown; platform: unknown }) =>
     `'serves:' is only valid on a backend deployable (${p.backends}). Got platform '${p.platform}'.`,
   "loom.serves-unknown-api": (p: { name: unknown; apiName: unknown }) =>

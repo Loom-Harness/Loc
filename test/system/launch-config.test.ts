@@ -18,6 +18,8 @@ const SLUG_FOR: Record<string, string> = {
   java: "java_api",
 };
 
+// A context belongs to exactly one deployable, so each debuggable backend
+// hosts its own context (and serves its own subdomain's api).
 const THREE_BACKEND_SOURCE = `
 system Debug {
   subdomain Sales {
@@ -28,12 +30,32 @@ system Debug {
       repository Orders for Order {}
     }
   }
+  subdomain Finance {
+    context Billing {
+      aggregate Invoice {
+        code: string
+      }
+      repository Invoices for Invoice {}
+    }
+  }
+  subdomain Logistics {
+    context Shipping {
+      aggregate Parcel {
+        code: string
+      }
+      repository Parcels for Parcel {}
+    }
+  }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
+  resource billingState { for: Billing, kind: state, use: pg }
+  resource shippingState { for: Shipping, kind: state, use: pg }
   api OrdersApi from Sales
+  api BillingApi from Finance
+  api ShippingApi from Logistics
   deployable honoApi   { platform: node   contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 3000 }
-  deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8080 }
-  deployable javaApi   { platform: java   contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8081 }
+  deployable dotnetApi { platform: dotnet contexts: [Billing] dataSources: [billingState] serves: BillingApi port: 8080 }
+  deployable javaApi   { platform: java   contexts: [Shipping] dataSources: [shippingState] serves: ShippingApi port: 8081 }
 }
 `;
 
@@ -47,12 +69,22 @@ system Debug2 {
       repository Orders for Order {}
     }
   }
+  subdomain Finance {
+    context Billing {
+      aggregate Invoice {
+        code: string
+      }
+      repository Invoices for Invoice {}
+    }
+  }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
+  resource billingState { for: Billing, kind: state, use: pg }
   api OrdersApi from Sales
   ui SalesUi with scaffold(subdomains: [Sales]) { }
+  ui FinanceUi with scaffold(subdomains: [Finance]) { }
   deployable pyApi      { platform: python contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8000 }
-  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000 }
+  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi port: 4000 }
   deployable webApp     { platform: web design: mantine targets: pyApi ui: SalesUi port: 3001 }
 }
 `;

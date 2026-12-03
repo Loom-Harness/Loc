@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
 // A string `.length` counts Unicode CODE POINTS, on every backend, in both
@@ -45,16 +45,19 @@ const SOURCE = `
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable nodeApi { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
-    deployable dotnetApi { platform: dotnet contexts: [Cat] dataSources: [st] serves: CatApi port: 8081 }
-    deployable javaApi { platform: java contexts: [Cat] dataSources: [st] serves: CatApi port: 8082 }
-    deployable pythonApi { platform: python contexts: [Cat] dataSources: [st] serves: CatApi port: 8083 }
-    deployable elixirApi { platform: elixir design: coreComponents contexts: [Cat] dataSources: [st] serves: CatApi port: 8084 }
   }
 `;
 
 let cache: Map<string, string> | undefined;
 async function gen(): Promise<Map<string, string>> {
-  if (!cache) cache = await generateSystemFiles(SOURCE);
+  if (!cache)
+    cache = await generateSystemFilesOnBackends(SOURCE, "nodeApi", {
+      node: "nodeApi",
+      dotnet: "dotnetApi",
+      java: "javaApi",
+      python: "pythonApi",
+      elixir: "elixirApi",
+    });
   return cache;
 }
 

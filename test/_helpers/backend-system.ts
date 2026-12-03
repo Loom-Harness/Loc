@@ -3,6 +3,8 @@
 // generation path the CLI has.  No toolchain imports: the e2e build gates use
 // these to write the fixture they hand to `bin/cli.js generate system`.
 
+import { platformSource } from "../fixtures/corpus/backends.js";
+
 export type BackendPlatform = "node" | "dotnet";
 
 /** The deployable a wrapped fixture emits into — `<out>/<deployable>/`. */
@@ -125,4 +127,55 @@ export function backendSystemFor(source: string, platform: BackendPlatform): Wra
   return /^\s*system\s+[A-Z]\w*/m.test(source)
     ? specialisePlatform(source, platform)
     : withBackendSystem(source, platform);
+}
+
+/** Every backend platform a model can be re-targeted at. */
+export const BACKEND_PLATFORMS = ["node", "dotnet", "python", "java", "elixir"] as const;
+export type AnyBackendPlatform = (typeof BACKEND_PLATFORMS)[number];
+
+/**
+ * Re-target deployable `deployable` of `source` at `platform`.  A context
+ * belongs to exactly one deployable, so a model shown on several backends is
+ * one model with one backend, generated once per backend: this rewrites that
+ * deployable's `platform:` clause and leaves every other line untouched.
+ * Throws when the deployable or its platform clause is not found, so a fixture
+ * that renames its backend fails loudly instead of silently staying on one
+ * platform.
+ */
+export function onBackend(
+  source: string,
+  deployable: string,
+  platform: AnyBackendPlatform,
+): string {
+  // A Phoenix deployable renders pages, so it names its design pack; the
+  // clause goes with the platform and leaves with it.
+  const head = new RegExp(
+    `(\\bdeployable\\s+${deployable}\\s*\\{[^}]*?\\bplatform:\\s*)(\\w+)(\\s+design:\\s*\\w+)?`,
+  );
+  if (!head.test(source)) {
+    throw new Error(`onBackend: no \`deployable ${deployable} { platform: … }\` in the source`);
+  }
+  return source.replace(head, `$1${platformSource(platform)}`);
+}
+
+/** Rename deployable `from` to `to` in every position that names a deployable:
+ *  its declaration, `targets:`, `against`, a ui binding's values and an
+ *  `entitles [ … ]` list.  Nowhere else — `api.orders.create(…)` in a test body
+ *  is the generated client, and `kind: api` a resource kind. */
+export function renameDeployable(source: string, from: string, to: string): string {
+  if (from === to) return source;
+  const word = new RegExp(`\\b${from}\\b`, "g");
+  return source
+    .replace(
+      new RegExp(`(\\b(?:deployable|against)\\s+|\\btargets:\\s*)${from}\\b`, "g"),
+      `$1${to}`,
+    )
+    .replace(
+      /(\bui:\s*\w+\s*\{)([^}]*)\}/g,
+      (_m, head: string, body: string) => `${head}${body.replace(word, to)}}`,
+    )
+    .replace(
+      /(\bentitles\s*\[)([^\]]*)\]/g,
+      (_m, head: string, body: string) => `${head}${body.replace(word, to)}]`,
+    );
 }

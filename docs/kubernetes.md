@@ -291,8 +291,10 @@ Two tiers:
   builds container images), so it is **not** per-PR — the `k8s-e2e.yml`
   workflow **fans it across every backend** as a matrix (one cell per backend,
   in parallel): hono / dotnet / python / java over the dedicated,
-  auth-free `scripts/k8s-e2e/k8s-smoke.ddd` (a trivial `Widget` CRUD), plus
-  phoenix over `examples/tasks-vanilla.ddd`. Runs nightly, on the
+  auth-free `scripts/k8s-e2e/k8s-smoke.ddd` (a trivial `Widget` CRUD on one
+  backend deployable, re-targeted at the cell's backend by
+  `scripts/k8s-e2e/backend-variant.mjs`), plus phoenix over
+  `examples/tasks-vanilla.ddd`. Runs nightly, on the
   `e2e-k8s` PR label, or by manual dispatch. Run locally with
   `kind create cluster && npm run test:k8s-e2e`. (Making the Elixir deployable
   deployable at all — a Dockerfile, a release that runs `Ecto.Migrator` at boot,

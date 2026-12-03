@@ -22,11 +22,12 @@ import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
-/** One aggregate carrying the guarded form and its unguarded twin, served by
- *  all five domain-logic backends. */
+/** One aggregate carrying the guarded form and its unguarded twin, on one
+ *  backend deployable that `generate` re-targets at each of the five
+ *  domain-logic backends. */
 const SRC = `
 system Notes {
   subdomain Core {
@@ -46,12 +47,17 @@ system Notes {
   storage pg { type: postgres }
   resource notesState { for: Notes, kind: state, use: pg }
   deployable nodeApi   { platform: node,   contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3000 }
-  deployable dotnetApi { platform: dotnet, contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3001 }
-  deployable javaApi   { platform: java,   contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3002 }
-  deployable pyApi     { platform: python, contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3003 }
-  deployable exApi     { platform: elixir design: coreComponents, contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3004 }
 }
 `;
+
+const generate = (): Promise<Map<string, string>> =>
+  generateSystemFilesOnBackends(SRC, "nodeApi", {
+    node: "nodeApi",
+    dotnet: "dotnetApi",
+    java: "javaApi",
+    python: "pyApi",
+    elixir: "exApi",
+  });
 
 /** A bare (non-call) member on an optional receiver — the narrowness control.
  *  Lowered only; a bare `.length` on a `string?` is its own gap, not F2's. */
@@ -125,12 +131,12 @@ describe("F2 — the recommended form compiles on all five backends", () => {
   };
 
   it("generates", async () => {
-    files = await generateSystemFiles(SRC);
+    files = await generate();
     expect(files.size).toBeGreaterThan(0);
   });
 
   it("node — `.toUpperCase()` / `.trim()`, never the raw `.toUpper()`", async () => {
-    files ??= await generateSystemFiles(SRC);
+    files ??= await generate();
     const src = emitted("node_api/domain/note.ts");
     expect(src).toContain(
       'get safeUpper(): string { return this._note2 !== null ? this._note2.toUpperCase() : "none"; }',
@@ -142,7 +148,7 @@ describe("F2 — the recommended form compiles on all five backends", () => {
   });
 
   it("dotnet — `ToUpperInvariant()`, the SAME spelling the unguarded receiver gets", async () => {
-    files ??= await generateSystemFiles(SRC);
+    files ??= await generate();
     const src = emitted("Domain/Notes/Note.cs");
     // The invariant spelling, completed for ß (RS-44) — the same on both.
     const upper = '.ToUpperInvariant().Replace("\\u00DF", "SS", StringComparison.Ordinal)';
@@ -154,7 +160,7 @@ describe("F2 — the recommended form compiles on all five backends", () => {
   });
 
   it("java — `toUpperCase(Locale.ROOT)`, never `.toUpper()`", async () => {
-    files ??= await generateSystemFiles(SRC);
+    files ??= await generate();
     const src = emitted("features/notes/Note.java");
     expect(src).toContain(
       'return this.note2 != null ? this.note2.toUpperCase(java.util.Locale.ROOT) : "none";',
@@ -163,7 +169,7 @@ describe("F2 — the recommended form compiles on all five backends", () => {
   });
 
   it("python — `.upper()` / `.strip()`, never `.to_upper()` / `.trim()`", async () => {
-    files ??= await generateSystemFiles(SRC);
+    files ??= await generate();
     const src = emitted("py_api/app/domain/note.py");
     expect(src).toContain('return (self._note2.upper() if self._note2 is not None else "none")');
     expect(src).toContain('return (self._note2.strip() if self._note2 is not None else "none")');
@@ -172,7 +178,7 @@ describe("F2 — the recommended form compiles on all five backends", () => {
   });
 
   it("elixir — `String.upcase/1` / `String.trim/1`, never a dotted `.to_upper()`", async () => {
-    files ??= await generateSystemFiles(SRC);
+    files ??= await generate();
     const src = emitted("controllers/note_controller.ex");
     expect(src).toContain("String.upcase(record.note2)");
     expect(src).toContain("String.trim(record.note2)");

@@ -11,7 +11,7 @@
 // null-safe (records/getters return the value type), so they're unchanged.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 // A single containment set through an op, then read; plus an optional scalar.
 const FIXTURE = `
@@ -40,7 +40,6 @@ system NS {
   deployable nodeApi { platform: node   contexts: [Shop] dataSources: [shopState] serves: A port: 4000 }
   storage loomDb { type: postgres }
   resource shopState { for: Shop, kind: state, use: loomDb }
-  deployable pyApi   { platform: python contexts: [Shop] dataSources: [shopState] serves: A port: 8000 }
 }
 `;
 
@@ -49,9 +48,15 @@ function findFile(files: Map<string, string>, pattern: RegExp): string {
   throw new Error(`no generated file matched ${pattern}; have:\n${[...files.keys()].join("\n")}`);
 }
 
+/** The fixture's one backend, generated on node and python. */
+const generated = generateSystemFilesOnBackends(FIXTURE, "nodeApi", {
+  node: "nodeApi",
+  python: "pyApi",
+});
+
 describe("null-safe nullable-field reads in domain tests", () => {
   it("TS: a single-containment read gets a non-null assertion (`!`)", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generated;
     const src = findFile(files, /node_api\/.*domain\/order\.test\.ts$/);
     expect(src).toContain('expect(o.shipment!.carrier).toBe("UPS")');
     expect(src).toContain('expect(o.shipment!.trackingCode).toBe("1Z999")');
@@ -60,7 +65,7 @@ describe("null-safe nullable-field reads in domain tests", () => {
   });
 
   it("Python: a single-containment read is wrapped in `cast(Shipment, …)`", async () => {
-    const files = await generateSystemFiles(FIXTURE);
+    const files = await generated;
     const src = findFile(files, /py_api\/.*test_order\.py$/);
     expect(src).toContain("from typing import cast");
     // Shipment is auto-imported alongside Order for the cast target type.

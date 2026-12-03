@@ -22,7 +22,13 @@ import {
   recordGeneration,
 } from "../../src/system/migration-chain.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
-import { type BackendPlatform, backendSystemFor } from "./backend-system.js";
+import {
+  type AnyBackendPlatform,
+  type BackendPlatform,
+  backendSystemFor,
+  onBackend,
+  renameDeployable,
+} from "./backend-system.js";
 import { extractErrors, parseString } from "./parse.js";
 import { overridesBeside, overridesOf } from "./source-overrides.js";
 
@@ -140,6 +146,34 @@ export async function generateSystemFiles(
   return withHatchStubs(
     generateSystems(await assertGeneratable(source), withOverrides(source, options)),
   );
+}
+
+/**
+ * One model, shown on several backends.  A context belongs to exactly one
+ * deployable, so a fixture that compares backends declares ONE backend
+ * deployable and is generated once per backend: each variant re-targets
+ * `deployable` at a platform and renames it (`names[platform]`), so its files
+ * land under that name's slug — the paths a test reads are the paths it would
+ * read had every backend been declared side by side.  Each variant is a model a
+ * user can write, and goes through `generateSystemFiles`' phase checks.
+ *
+ * Files outside the renamed deployable's directory (compose, docs, contracts)
+ * differ per variant; the merged map keeps the first variant's copy.
+ */
+export async function generateSystemFilesOnBackends(
+  source: string,
+  deployable: string,
+  names: Partial<Record<AnyBackendPlatform, string>>,
+  options: GenerateSystemOptions = {},
+): Promise<Map<string, string>> {
+  const merged = new Map<string, string>();
+  for (const [platform, name] of Object.entries(names) as [AnyBackendPlatform, string][]) {
+    const variant = renameDeployable(onBackend(source, deployable, platform), deployable, name);
+    for (const [k, v] of await generateSystemFiles(variant, options)) {
+      if (!merged.has(k)) merged.set(k, v);
+    }
+  }
+  return merged;
 }
 
 /** `options` carrying the source-language text of the translator tree beside the

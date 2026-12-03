@@ -2,81 +2,118 @@
 // pinned without booting anything (the booted leg is
 // `multi-backend-e2e.test.ts`, opt-in).
 
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { OUTCOMES } from "../behavioral/case-loop.mjs";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
+import { compareWire, composeFacts, normaliseBody } from "./harness.mjs";
 import {
   CHECKS,
-  dropE2eBlocks,
-  expandFixture,
   MEMBER_KEYS,
   MEMBERS,
-  orderedPairs,
-  rotations,
-  serviceOf,
+  platformDeployable,
+  projectOf,
+  selectMembers,
+  variantFor,
 } from "./topology.mjs";
 
 const CORPUS_DIR = join(process.cwd(), "test", "fixtures", "corpus");
+const CLI = join(process.cwd(), "bin", "cli.js");
 const fixtures = CORPUS.filter((f) => f.multiBackend);
 
-describe("expandFixture — one deployable per member, on the fixture's own stores", () => {
+describe("variantFor — the same model, one backend per variant", () => {
   const src = readFileSync(join(CORPUS_DIR, "multi-backend-store.ddd"), "utf8");
-  const order = ["elixir", "node", "dapper"];
-  const out = expandFixture(src, order);
-  // A platform clause can carry its own `{ … }`, so each block runs to the
-  // next deployable (or the end of the system).
-  const blocks = out
-    .split(/\n[ \t]*deployable\s+/)
-    .slice(1)
-    .map((b) => [b, /^(\w+)/.exec(b)![1], b] as const);
+  const dir = mkdtempSync(join(tmpdir(), "loom-mb-topology-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("declares the members in the given order — the first is the database's migrator", () => {
-    expect(blocks.map((b) => b[1])).toEqual(order.map(serviceOf));
+  for (const m of MEMBERS) {
+    it(`${m.key}: re-targets the one deployable and changes nothing else, and parses clean`, () => {
+      const v = variantFor(src, m.key);
+      expect(v.deployable).toBe("d");
+      expect(v.source).not.toContain("__PLATFORM__");
+      expect(v.source).toBe(
+        src.replace(
+          "platform: __PLATFORM__",
+          `platform: ${m.clause === "elixir" ? "elixir design: coreComponents" : m.clause}`,
+        ),
+      );
+      const file = join(dir, `${m.key}.ddd`);
+      writeFileSync(file, v.source);
+      const r = spawnSync("node", [CLI, "parse", file], { encoding: "utf8" });
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      expect(`${r.stdout}${r.stderr}`).toMatch(/(^|\s)0 error\(s\)/);
+    });
+  }
+
+  it("refuses an unknown member, and a fixture without exactly one __PLATFORM__ deployable", () => {
+    expect(() => variantFor(src, "cobol")).toThrow(/unknown member/);
+    expect(() => platformDeployable("system S { }")).toThrow(/exactly one/);
+    const two = `${src}\n  deployable e { platform: __PLATFORM__ }`;
+    expect(() => platformDeployable(two)).toThrow(/exactly one/);
   });
 
-  it("gives each its platform clause and port, and keeps every other line of the block", () => {
-    for (const [i, key] of order.entries()) {
-      const m = MEMBERS.find((x) => x.key === key)!;
-      expect(blocks[i][2]).toContain(`platform: ${m.clause}`);
-      expect(blocks[i][2]).toContain(`port: ${m.port}`);
-      expect(blocks[i][2]).toContain("dataSources: [ordersState, ordersCache]");
-    }
-    expect(out).not.toContain("__PLATFORM__");
-  });
-
-  it("drops the per-backend e2e blocks, whole", () => {
-    expect(src).toMatch(/test e2e "/);
-    expect(out).not.toMatch(/test e2e/);
-    expect(out.trimEnd().endsWith("}")).toBe(true);
-    expect(dropE2eBlocks('x\n  test e2e "a" against d {\n  f({ a: 1 })\n }\ny')).toBe("x\ny");
-  });
-
-  it("refuses an unknown or repeated member, and a fixture without exactly one __PLATFORM__ deployable", () => {
-    expect(() => expandFixture(src, ["cobol"])).toThrow(/unknown member/);
-    expect(() => expandFixture(src, ["node", "node"])).toThrow(/twice/);
-    expect(() => expandFixture("system S { }", ["node"])).toThrow(/exactly one/);
-  });
-
-  it("publishes every member on its own port", () => {
-    expect(new Set(MEMBERS.map((m) => m.port)).size).toBe(MEMBERS.length);
+  it("boots each member under its own compose project", () => {
+    expect(new Set(MEMBER_KEYS.map(projectOf)).size).toBe(MEMBER_KEYS.length);
   });
 });
 
-describe("the matrix shape", () => {
-  it("rotates the owner through every member", () => {
-    const r = rotations(["a", "b", "c"]);
-    expect(r).toEqual([
-      ["a", "b", "c"],
-      ["b", "a", "c"],
-      ["c", "a", "b"],
-    ]);
+describe("member selection", () => {
+  it("defaults to every member, and keeps golden order whatever order the list is spelled in", () => {
+    expect(selectMembers(undefined)).toEqual(MEMBER_KEYS);
+    expect(selectMembers("elixir, node")).toEqual(["node", "elixir"]);
   });
 
-  it("pairs every ordered (writer, reader) of distinct members", () => {
-    expect(orderedPairs(["a", "b", "c"])).toHaveLength(6);
-    expect(orderedPairs(MEMBER_KEYS.slice(0, 5))).toHaveLength(20);
+  it("refuses an unknown or empty list", () => {
+    expect(() => selectMembers("node,cobol")).toThrow(/unknown cobol/);
+    expect(() => selectMembers(" , ")).toThrow(/no members/);
+  });
+});
+
+describe("the wire comparison", () => {
+  it("normalises ids and uuid-shaped strings, keeps everything else", () => {
+    expect(
+      normaliseBody({
+        id: "x-1",
+        ref: "0b9f3c3e-6a7e-4c8f-9b8e-2f1d3c4b5a69",
+        lines: [{ id: 7, qty: 2 }],
+        n: null,
+      }),
+    ).toEqual({ id: "<id>", ref: "<id>", lines: [{ id: 7, qty: 2 }], n: null });
+  });
+
+  it("names each differing, missing or extra step by member", () => {
+    const golden = [
+      { step: "a", status: 200, body: { x: 1 } },
+      { step: "b", status: 201, body: {} },
+    ];
+    expect(compareWire("java", golden, golden)).toEqual([]);
+    const got = compareWire("java", golden, [
+      { step: "a", status: 200, body: { x: 2 } },
+      { step: "c", status: 200, body: {} },
+    ]);
+    expect(got.map((f) => f.name)).toEqual(["java: a", "java: b", "java: c"]);
+    expect(got[0].error).toContain("$.body.x: 1 ≠ 2");
+  });
+
+  it("reads the published port and the database off the emitted compose service", () => {
+    const compose = [
+      "services:",
+      "  db:",
+      "    image: postgres",
+      "  d:",
+      "    environment:",
+      '      DATABASE_URL: "postgres://postgres:postgres@db:5432/primary"',
+      "    ports:",
+      '      - "4000:3000"',
+      "  hot:",
+      '    ports: ["1:2"]',
+      "",
+    ].join("\n");
+    expect(composeFacts(compose, "d")).toEqual({ port: 4000, database: "primary" });
+    expect(() => composeFacts(compose, "e")).toThrow(/no compose service/);
   });
 });
 
@@ -119,7 +156,7 @@ describe("multiBackend sidecar rows", () => {
         if (typeof re === "string") expect(() => new RegExp(re)).not.toThrow();
   });
 
-  it("a member row is a generation refusal; a check row is a set of failing cells", () => {
+  it("a member row is a generate/build/boot error; a check row is a set of failing cells", () => {
     expect(
       rows
         .filter((r) =>

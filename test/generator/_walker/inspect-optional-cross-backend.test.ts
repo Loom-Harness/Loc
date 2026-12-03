@@ -26,7 +26,7 @@
 // below and by `dotnet build /warnaserror` in the LOOM_DOTNET_BUILD tier.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
 
 const OPTIONAL_SOURCE = `
   system Directory {
@@ -48,11 +48,17 @@ const OPTIONAL_SOURCE = `
     storage primary { type: postgres }
     resource peopleState { for: People, kind: state, use: primary }
     deployable honoApi { platform: node, contexts: [People], dataSources: [peopleState], port: 3000 }
-    deployable dotnetApi { platform: dotnet, contexts: [People], dataSources: [peopleState], port: 3001 }
-    deployable javaApi { platform: java, contexts: [People], dataSources: [peopleState], port: 3003 }
-    deployable pythonApi { platform: python, contexts: [People], dataSources: [peopleState], port: 3004 }
   }
 `;
+
+/** OPTIONAL_SOURCE generated once per backend, each under its own directory. */
+const generateOptional = () =>
+  generateSystemFilesOnBackends(OPTIONAL_SOURCE, "honoApi", {
+    node: "honoApi",
+    dotnet: "dotnetApi",
+    java: "javaApi",
+    python: "pythonApi",
+  });
 
 /** The one line carrying the synthesized structural debug form. */
 function inspectLine(source: string, marker: string): string {
@@ -63,7 +69,7 @@ function inspectLine(source: string, marker: string): string {
 
 describe("cross-backend inspect: an optional scalar prints its VALUE, not `[string?]`", () => {
   it("node: guards each optional leaf and never falls back to the type shorthand", async () => {
-    const files = await generateSystemFiles(OPTIONAL_SOURCE);
+    const files = await generateOptional();
     const person = files.get("hono_api/domain/person.ts")!;
     const line = inspectLine(person, "get inspect()");
 
@@ -88,7 +94,7 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
   });
 
   it(".NET: unwraps the nullable before a culture-aware ToString (CS1501 guard)", async () => {
-    const files = await generateSystemFiles(OPTIONAL_SOURCE);
+    const files = await generateOptional();
     const person = files.get("dotnet_api/Domain/Persons/Person.cs")!;
     const line = inspectLine(person, "public string Inspect");
 
@@ -110,7 +116,7 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
   });
 
   it("java: guards each optional leaf", async () => {
-    const files = await generateSystemFiles(OPTIONAL_SOURCE);
+    const files = await generateOptional();
     const person = files.get(
       "java_api/src/main/java/com/loom/javaapi/features/persons/Person.java",
     )!;
@@ -126,7 +132,7 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
   });
 
   it("python: guards each optional leaf with `is None`", async () => {
-    const files = await generateSystemFiles(OPTIONAL_SOURCE);
+    const files = await generateOptional();
     const person = files.get("python_api/app/domain/person.py")!;
     expect(person, "python person.py missing — system emission shape changed").toBeDefined();
     const line = inspectLine(person, 'return "Person(');

@@ -31,7 +31,7 @@
 // fix did not disturb the create-INPUT half of the same emitters.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 
 const FIXTURE = `
 system D2 {
@@ -48,11 +48,7 @@ system D2 {
   }
   storage primary { type: postgres }
   resource s { for: D, kind: state, use: primary }
-  deployable nodeApi   { platform: node    contexts: [D], dataSources: [s], port: 3000 }
-  deployable pyApi     { platform: python  contexts: [D], dataSources: [s], port: 3001 }
-  deployable dotnetApi { platform: dotnet  contexts: [D], dataSources: [s], port: 3002 }
-  deployable javaApi   { platform: java    contexts: [D], dataSources: [s], port: 3003 }
-  deployable elixirApi { platform: elixir design: coreComponents  contexts: [D], dataSources: [s], port: 3004 }
+  deployable nodeApi { platform: node contexts: [D], dataSources: [s], port: 3000 }
 }
 `;
 
@@ -130,7 +126,13 @@ const REGRESSIONS: Record<Backend, { nm: RegExp; im: RegExp; mm: RegExp }> = {
   elixir: { nm: /field :nm, :integer, default: 0/, im: /default: ""/, mm: /default: nil/ },
 };
 
-const FILES = generateSystemFiles(FIXTURE);
+const FILES = generateSystemFilesOnBackends(FIXTURE, "nodeApi", {
+  node: "nodeApi",
+  python: "pyApi",
+  dotnet: "dotnetApi",
+  java: "javaApi",
+  elixir: "elixirApi",
+});
 
 async function siteFor(backend: Backend): Promise<string> {
   const { file, region } = SITES[backend];

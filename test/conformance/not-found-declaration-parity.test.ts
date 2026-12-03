@@ -32,10 +32,10 @@
 
 import { describe, expect, it } from "vitest";
 import { elixirOperationsAt } from "../_helpers/elixir-openapi-ops.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
 
-/** One context, five deployables, three workflows chosen to span the predicate:
+/** One context, generated on each of the five backends, three workflows chosen to span the predicate:
  *
  *   `spend`      loads by a client-supplied id (`getById`)  → declares 404
  *   `spendByRef` reads a criterion, `notFound` on a miss    → declares 404
@@ -90,17 +90,19 @@ system NotFoundDecl {
   api NApi with scaffoldGetApi(of: Wallet, key: "ownerRef"), scaffoldGetApi(of: WalletsMaybeByRef) from N
   storage pg { type: postgres }
   resource st { for: N, kind: state, use: pg }
-  deployable nodeApi { platform: node,   contexts: [N], dataSources: [st], serves: NApi, port: 3000 }
-  deployable pyApi   { platform: python, contexts: [N], dataSources: [st], serves: NApi, port: 3001 }
-  deployable netApi  { platform: dotnet, contexts: [N], dataSources: [st], serves: NApi, port: 3002 }
-  deployable javaApi { platform: java,   contexts: [N], dataSources: [st], serves: NApi, port: 3003 }
-  deployable exApi   { platform: elixir design: coreComponents, contexts: [N], dataSources: [st], serves: NApi, port: 3004 }
+  deployable nodeApi { platform: node, contexts: [N], dataSources: [st], serves: NApi, port: 3000 }
 }
 `;
 
 let cache: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  cache ??= await generateSystemFiles(SRC);
+  cache ??= await generateSystemFilesOnBackends(SRC, "nodeApi", {
+    node: "nodeApi",
+    python: "pyApi",
+    dotnet: "netApi",
+    java: "javaApi",
+    elixir: "exApi",
+  });
   return cache;
 }
 
@@ -263,17 +265,11 @@ describe("F13 (runtime) — every backend ANSWERS the not-found rung on a miss",
   it("dotnet's dapper adapter too", async () => {
     // `persistence: dapper` builds its own method bodies rather than riding
     // the EF terminal; a `null` from a declared `Task<Wallet>` is CS8603 under
-    // `dotnet build /warnaserror`.  The dapper variant is generated from a
-    // ONE-DEPLOYABLE source: `SRC`'s five deployables share context `N`, and
-    // `loom.dapper-unsupported#schema-split` refuses a self-provisioning adapter
-    // beside a migration-chain one on one context.
-    const dapperSrc = SRC.split("\n")
-      .filter((l) => !/^ {2}deployable (?!netApi)/.test(l))
-      .join("\n")
-      .replace(
-        "deployable netApi  { platform: dotnet,",
-        "deployable netApi  { platform: dotnet { persistence: dapper },",
-      );
+    // `dotnet build /warnaserror`.
+    const dapperSrc = SRC.replace(
+      "deployable nodeApi { platform: node,",
+      "deployable nodeApi { platform: dotnet { persistence: dapper },",
+    );
     const files = await generateSystemFiles(dapperSrc);
     const key = [...files.keys()].find((k) => /Repositories\/WalletRepository\.cs$/.test(k));
     expect(key, "no dapper wallet repository emitted").toBeDefined();

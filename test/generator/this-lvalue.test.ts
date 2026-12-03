@@ -27,7 +27,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { isAggregate } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
-import { generateSystemFiles, parseString } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends, parseString } from "../_helpers/index.js";
 
 /** The whole point: the parameter and the field share a name. */
 const SHADOWED = `
@@ -51,9 +51,6 @@ system Shop {
   storage db { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
-  deployable dotnetApi { platform: dotnet contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 8080 }
-  deployable javaApi   { platform: java   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 8081 }
-  deployable pyApi     { platform: python contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 8082 }
 }
 `;
 
@@ -68,6 +65,15 @@ const UNPREFIXED = SHADOWED.replace("this.name := name", "name := name").replace
   "this.total := 0.50",
   "total := 0.50",
 );
+
+/** A spelling of the model, its one backend generated on each platform. */
+const onEveryBackend = (source: string): Promise<Map<string, string>> =>
+  generateSystemFilesOnBackends(source, "honoApi", {
+    node: "honoApi",
+    dotnet: "dotnetApi",
+    java: "javaApi",
+    python: "pyApi",
+  });
 
 function fileAt(files: Map<string, string>, path: string): string {
   const v = files.get(path);
@@ -100,9 +106,9 @@ describe("G3 — `this.` on the left of `:=`", () => {
 
   beforeAll(async () => {
     [shadowed, renamed, unprefixed] = await Promise.all([
-      generateSystemFiles(SHADOWED),
-      generateSystemFiles(RENAMED),
-      generateSystemFiles(UNPREFIXED),
+      onEveryBackend(SHADOWED),
+      onEveryBackend(RENAMED),
+      onEveryBackend(UNPREFIXED),
     ]);
   }, 120_000);
 

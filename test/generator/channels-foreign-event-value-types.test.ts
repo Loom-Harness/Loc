@@ -19,7 +19,7 @@
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const FIXTURE = `
 system Acme {
@@ -73,15 +73,17 @@ system Acme {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   deployable salesApi { platform: node   contexts: [Orders]   dataSources: [ordersState]   channels: [lifecycleBus] port: 3000 }
   deployable shipApi  { platform: node   contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
-  deployable shipNet  { platform: dotnet contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3002 }
-  deployable shipPy   { platform: python contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3003 }
-  deployable shipJava { platform: java   contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3004 }
 }
 `;
 
 let cached: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  cached ??= await generateSystemFiles(FIXTURE);
+  cached ??= await generateSystemFilesOnBackends(FIXTURE, "shipApi", {
+    node: "shipApi",
+    dotnet: "shipNet",
+    python: "shipPy",
+    java: "shipJava",
+  });
   return cached;
 }
 

@@ -4,8 +4,6 @@ import { describe, it, expect } from "vitest";
 // Override per environment; defaults match the docker-compose ports.
 const ENDPOINTS: Record<string, string> = {
   api: process.env.E2E_API_BASE ?? "http://localhost:8080",
-  catalog_web: process.env.E2E_CATALOG_WEB_BASE ?? "http://localhost:3000",
-  catalog_api: process.env.E2E_CATALOG_API_BASE ?? "http://localhost:8081",
   web_app: process.env.E2E_WEB_APP_BASE ?? "http://localhost:3001",
 };
 
@@ -297,22 +295,6 @@ async function __getQuery(url: string, params: Record<string, unknown>): Promise
 describe("Acme e2e", () => {
   it("create a product, look it up by id against api", async () => {
     const base = ENDPOINTS.api;
-    await __resetState(base);
-    const p = await __post(`${base}/api/products`, ({ sku: "WIDGET-1", price: ({ amount: 9.99, currency: "USD" }) }));
-    const read = await __get(`${base}/api/products/${p.id}`);
-    expect(read.sku).toBe("WIDGET-1");
-  });
-
-  it("create a product, look it up by id against catalog_web", async () => {
-    const base = ENDPOINTS.catalog_web;
-    await __resetState(base);
-    const p = await __post(`${base}/api/products`, ({ sku: "WIDGET-1", price: ({ amount: 9.99, currency: "USD" }) }));
-    const read = await __get(`${base}/api/products/${p.id}`);
-    expect(read.sku).toBe("WIDGET-1");
-  });
-
-  it("create a product, look it up by id against catalog_api", async () => {
-    const base = ENDPOINTS.catalog_api;
     await __resetState(base);
     const p = await __post(`${base}/api/products`, ({ sku: "WIDGET-1", price: ({ amount: 9.99, currency: "USD" }) }));
     const read = await __get(`${base}/api/products/${p.id}`);

@@ -100,6 +100,7 @@ import {
   validateComponentChildrenSupport,
   validateComposeUniqueness,
   validateContextFilterSupport,
+  validateContextSingleHost,
   validateCrossContextRepositoryProjections,
   validateCurrentUserNeedsAuthUi,
   validateDapperSupport,
@@ -271,6 +272,7 @@ export function validateLoomModel(
     validateDuplicateTables(sys, diags);
     validateDataSourceCoverage(sys, diags);
     validateSingleStoragePerType(sys, diags);
+    validateContextSingleHost(sys, diags);
     validateCacheReads(sys, diags);
     validateCacheTopology(sys, diags);
     validateFileFieldObjectStorage(sys, diags);

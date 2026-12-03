@@ -55,6 +55,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.datasource-context-unlisted": "14-apis-storage-resources-channels.md#resource",
   "loom.datasource-duplicate": "14-apis-storage-resources-channels.md#resource",
   "loom.datasource-multiple-storages": "14-apis-storage-resources-channels.md#resource",
+  "loom.deployable-shares-context": "02-systems-and-topology.md#deployable",
   "loom.serves-on-frontend":
     "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
   "loom.serves-unknown-api":
