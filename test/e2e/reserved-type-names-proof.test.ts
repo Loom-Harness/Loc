@@ -9,6 +9,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { plural } from "../../src/util/naming.js";
 import {
   RESERVED_TYPE_NAMES,
+  type ReservedPersistence,
   type ReservedTypeBinding,
   type ReservedTypeTarget,
 } from "../../src/util/reserved-type-names.js";
@@ -65,22 +66,42 @@ import { installGeneratedProject } from "./support/npm-install.js";
 // ---------------------------------------------------------------------------
 
 const ENABLED = process.env.LOOM_RESERVED_NAMES_PROOF === "1";
-/** One build of one backend: the target, and for .NET each persistence
- *  adapter, since the Dapper repositories bind names EF does not (the nested
- *  `Row` class, `Map<Part>`, the row mapper). */
-type Leg = ReservedTypeTarget | "dotnet-dapper";
-const ALL_LEGS: readonly Leg[] = ["node", "dotnet", "dotnet-dapper", "java", "python", "elixir"];
+/** One build of one backend: the target, and for .NET and node each
+ *  persistence adapter, since the Dapper repositories bind names EF does not
+ *  (the nested `Row` class, `Map<Part>`, the row mapper) and MikroORM's
+ *  contexts carry an `entities.ts` drizzle's do not. */
+type Leg = ReservedTypeTarget | "dotnet-dapper" | "node-mikroorm";
+const ALL_LEGS: readonly Leg[] = [
+  "node",
+  "node-mikroorm",
+  "dotnet",
+  "dotnet-dapper",
+  "java",
+  "python",
+  "elixir",
+];
 /** The table target a leg proves. */
-const legTarget = (leg: Leg): ReservedTypeTarget => (leg === "dotnet-dapper" ? "dotnet" : leg);
+const legTarget = (leg: Leg): ReservedTypeTarget =>
+  leg === "dotnet-dapper" ? "dotnet" : leg === "node-mikroorm" ? "node" : leg;
+/** The persistence adapter a leg builds, when not its target's default. */
+const legPersistence = (leg: Leg): ReservedPersistence | undefined =>
+  leg === "dotnet-dapper"
+    ? "dapper"
+    : leg === "node-mikroorm"
+      ? "mikroorm"
+      : leg === "node"
+        ? "drizzle"
+        : undefined;
 /** Whether `binding` binds its name in the code a leg generates: the leg's
  *  target, and the binding's persistence adapter when it names one. */
 const bindsOn = (binding: ReservedTypeBinding, leg: Leg): boolean =>
   binding.target === legTarget(leg) &&
-  (binding.persistence === undefined ||
-    (leg === "dotnet-dapper") === (binding.persistence === "dapper"));
+  (binding.persistence === undefined || binding.persistence === legPersistence(leg));
 /** The deployable's `platform:` clause for a leg. */
-const legPlatform = (leg: Leg): string =>
-  leg === "dotnet-dapper" ? "dotnet { persistence: dapper }" : leg;
+const legPlatform = (leg: Leg): string => {
+  const persistence = legPersistence(leg);
+  return persistence && leg !== "node" ? `${legTarget(leg)} { persistence: ${persistence} }` : leg;
+};
 const TARGETS = new Set<string>(
   process.env.LOOM_RESERVED_NAMES_TARGETS?.split(",").filter(Boolean) ?? ALL_LEGS,
 );
@@ -116,7 +137,11 @@ const RICH = [
 
 /** One model declaring every name in `names` as `variant`. */
 export function proofModel(leg: Leg, variant: Variant, names: readonly string[]): string {
-  const rich = RICH.map((f) => `        ${f}`).join("\n");
+  // MikroORM's emitted string-array column does not type-check (a filed
+  // bug), so its leg leaves the array field out of the rich shape.
+  const rich = RICH.filter((f) => leg !== "node-mikroorm" || !f.endsWith("[]"))
+    .map((f) => `        ${f}`)
+    .join("\n");
   const decls: string[] = [];
   if (variant === "valueobject") {
     for (const n of names) decls.push(`      valueobject ${n} { v: string }`);
@@ -158,9 +183,15 @@ export function proofModel(leg: Leg, variant: Variant, names: readonly string[])
       decls.push(`      repository ${n}Repo for ${n} { }`);
     }
   }
-  // Elixir's checks run at generation, where a clash is a clobbered output
-  // path; scaffolded handlers make the context emit its dispatch module too.
-  const handlers = leg === "elixir" ? " with scaffoldHandlers" : "";
+  // Scaffolded handlers make the context emit its dispatch (and on node its
+  // bus) module, and a domain service its services module, so a name those
+  // modules bind clashes here.  Elixir's checks run at generation, where a
+  // clash is a clobbered output path.
+  const node = legTarget(leg) === "node";
+  const handlers = leg === "elixir" || node ? " with scaffoldHandlers" : "";
+  if (node) {
+    decls.push("      domainService ZqCalc {\n        operation zero(): int { return 0 }\n      }");
+  }
   return `system Proof {
   subdomain S {
     context C${handlers} {
@@ -182,7 +213,6 @@ ${decls.join("\n")}
 }
 
 const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), "loom-reserved-proof-"));
-let nodeModules: string | undefined;
 
 interface Outcome {
   readonly ok: boolean;
@@ -240,9 +270,9 @@ async function generateAndBuild(
     }
     const proj = path.join(outDir, "d");
     switch (leg) {
-      case "node": {
-        nodeModules ??= installNodeDeps(proj);
-        fs.symlinkSync(nodeModules, path.join(proj, "node_modules"), "dir");
+      case "node":
+      case "node-mikroorm": {
+        fs.symlinkSync(installNodeDeps(proj), path.join(proj, "node_modules"), "dir");
         return run("npx tsc --noEmit", proj);
       }
       case "java": {
@@ -267,10 +297,12 @@ function installNodeDeps(proj: string): string {
   const pkg = fs.readFileSync(path.join(proj, "package.json"), "utf8");
   const sig = createHash("sha256").update(pkg).digest("hex").slice(0, 12);
   const dir = path.join(workRoot, `deps-${sig}`);
+  const modules = path.join(dir, "node_modules");
+  if (fs.existsSync(modules)) return modules;
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "package.json"), pkg);
   installGeneratedProject(dir, { timeout: 600_000 });
-  return path.join(dir, "node_modules");
+  return modules;
 }
 
 /** `names` in chunks of at most `size`, keeping apart two names that clash

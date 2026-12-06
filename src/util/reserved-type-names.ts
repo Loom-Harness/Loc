@@ -47,6 +47,9 @@ export type ReservedTypeTarget = "node" | "dotnet" | "java" | "python" | "elixir
 export type ReservedCategory = "language" | "generated" | "import-style";
 
 /** One binding of a reserved name in one target's generated code. */
+/** A persistence adapter that binds names its target's default does not. */
+export type ReservedPersistence = "dapper" | "drizzle" | "mikroorm";
+
 export interface ReservedTypeBinding {
   readonly target: ReservedTypeTarget;
   /** What binds the name there — the global, or the generated type, module or
@@ -54,7 +57,7 @@ export interface ReservedTypeBinding {
   readonly binder: string;
   /** The one persistence adapter whose generated code binds the name, when
    *  the target's others do not (the compile proof builds each adapter). */
-  readonly persistence?: "dapper";
+  readonly persistence?: ReservedPersistence;
 }
 
 /** Parked work behind an `import-style` entry: the emitter fix that frees the
@@ -79,7 +82,7 @@ export interface ReservedTypeName {
 const n = (
   target: ReservedTypeTarget,
   binder: string,
-  persistence?: "dapper",
+  persistence?: ReservedPersistence,
 ): ReservedTypeBinding => (persistence ? { target, binder, persistence } : { target, binder });
 
 const tsGlobal = (name: string): ReservedTypeName => ({
@@ -169,7 +172,13 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
   {
     name: "Entities",
     category: "generated",
-    bindings: [contextModule("Entities", "entities.ts")],
+    bindings: [
+      n(
+        "node",
+        "the generated module <context>/entities.ts, which an aggregate Entities would write",
+        "mikroorm",
+      ),
+    ],
   },
   domainModule("Errors", undefined, "app/domain/errors.py"),
   domainModule("Events", "<context>/events.ts", "app/domain/events.py"),
@@ -212,7 +221,13 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
   {
     name: "Schema",
     category: "generated",
-    bindings: [contextModule("Schema", "schema.ts")],
+    bindings: [
+      n(
+        "node",
+        "the generated module <context>/schema.ts, which an aggregate Schema would write",
+        "drizzle",
+      ),
+    ],
   },
   {
     name: "Services",

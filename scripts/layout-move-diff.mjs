@@ -273,9 +273,12 @@ function chunks(norm) {
     if (line !== "") cur.push(line);
   }
   if (cur.length) out.push(cur.join("\n"));
-  // A generated file's header line and the empty-module marker are the same
-  // in every file; how many files carry them is the layout's business.
-  return out.filter((c) => !/^(?:\/\/ Auto-generated\.[^\n]*|export \{\};)$/.test(c)).map(sha);
+  // A generated file's header comment (its `// Auto-generated.` line and the
+  // comment lines under it) and the empty-module marker repeat in every file
+  // a barrel splits into; how many files carry them is the layout's business.
+  return out
+    .filter((c) => !/^(?:\/\/ Auto-generated\.[^\n]*(?:\n\/\/[^\n]*)*|export \{\};)$/.test(c))
+    .map(sha);
 }
 
 function lineDiff(a, b) {

@@ -35,7 +35,7 @@ export async function withHonoProject<T>(
     // The node deployable is the directory that carries the generated `host/app.ts`.
     const prefix = [...files.keys()]
       .find((p) => p.endsWith("/host/app.ts"))
-      ?.replace(/http\/index\.ts$/, "");
+      ?.replace(/host\/app\.ts$/, "");
     if (!prefix) throw new Error("no node deployable emitted");
     for (const [path, content] of files) {
       if (!path.startsWith(prefix)) continue;
