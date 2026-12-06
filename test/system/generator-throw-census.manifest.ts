@@ -1543,6 +1543,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "emit.ts places derived routes through `placeArtifact`, which fills in the api unit from `routesApiOf` (never undefined: the first served api, else the implicit one) for every `http-routes` artifact; only a direct caller that omits it reaches this. (src/platform/hono/shared/emit.ts placeArtifact)",
   },
+  "src/generator/typescript/layout.ts#pathForCategory$2": {
+    invariant:
+      "Every node emit site tags a `HonoArtifactCategory`; only a threaded style adapter returning another category reaches this, and it names the artifact rather than writing to an undefined path. (src/generator/typescript/layout.ts HonoArtifactCategory)",
+  },
   "src/generator/typescript/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
     note: "The only BinOps without a MONEY_METHOD entry are && and ||, which the type validator rejects unless both operands are bool, so a money operand never reaches them.",

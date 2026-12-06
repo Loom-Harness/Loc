@@ -211,6 +211,10 @@ function pathForCategory(a: HonoArtifact): string {
       if (!a.api)
         throw new Error(`context layout: routes of '${a.aggregateName}' have no api unit`);
       return apiFiles(a.api).aggregateRoutes(a.aggregateName);
+    default: {
+      const unknown: never = a.category;
+      throw new Error(`context layout: artifact '${a.name}' has an unknown category '${unknown}'.`);
+    }
   }
 }
 

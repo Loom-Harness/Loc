@@ -59,10 +59,10 @@ const SENTINEL_NAME = "sentinel-marker.txt";
 const SENTINEL_BODY = "// sentinel-style-output";
 
 /** A style whose per-aggregate emit returns one marker artifact, filed under
- *  `category` — a category the backend's layout routes by its bare name, so
+ *  `category` (plus whatever routing fields the backend's layout reads), so
  *  the per-aggregate repeats land on one path with identical content (the
  *  write-once sink accepts them). */
-function sentinelStyle(category = "sentinel"): StyleAdapter {
+function sentinelStyle(category = "sentinel", routing: Record<string, string> = {}): StyleAdapter {
   return {
     name: "sentinel",
     emitEndpoint: () => [],
@@ -71,18 +71,25 @@ function sentinelStyle(category = "sentinel"): StyleAdapter {
     // `emitDi` output into config/config.exs).
     emitDi: () => ["# sentinel-di-line"],
     emitForAggregate: (): readonly EmittedArtifact[] => [
-      { name: SENTINEL_NAME, content: SENTINEL_BODY, category },
+      { name: SENTINEL_NAME, content: SENTINEL_BODY, category, ...routing },
     ],
   };
 }
 
 /** Backends whose orchestrator dispatches per-aggregate through the
- *  resolved style (dotnet, node), with a layout category each routes by the
- *  artifact's bare name and the path it lands on. */
+ *  resolved style (dotnet, node), with a layout category each routes, the
+ *  routing fields it reads (dotnet: the bare name; node: a per-aggregate
+ *  file of the context), and the path it lands on. */
 describe.each([
-  ["dotnet", dotnetPlatform as PlatformSurface, "id", `Domain/Ids/${SENTINEL_NAME}`],
-  ["node", honoPlatform as PlatformSurface, "migration", `migrations/${SENTINEL_NAME}`],
-])("style threading — %s", (platform, surface, category, sentinelPath) => {
+  ["dotnet", dotnetPlatform as PlatformSurface, "id", {}, `Domain/Ids/${SENTINEL_NAME}`],
+  [
+    "node",
+    honoPlatform as PlatformSurface,
+    "domain-test",
+    { aggregateName: "Sentinel", context: "Orders" },
+    "orders/sentinel.test.ts",
+  ],
+] as const)("style threading — %s", (platform, surface, category, routing, sentinelPath) => {
   it("routes per-aggregate emission through the THREADED style", async () => {
     const { contexts, deployable, sys } = await emitInputs(platform);
     const files = surface.emitProject({
@@ -90,7 +97,7 @@ describe.each([
       deployable,
       sys,
       migrations: [],
-      styleAdapter: sentinelStyle(category),
+      styleAdapter: sentinelStyle(category, routing),
     });
     // The injected style's output reached the file map — proving
     // emitProject → generator → EmitCtx → dispatch.
