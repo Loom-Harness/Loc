@@ -258,7 +258,7 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
         return own.replace(/@[^:@]+:\d+/, `@${host}:${hostPort}`);
       };
       void svcBlock;
-      const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["index.ts"], {
+      const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["host/index.ts"], {
         cwd: join(dir, "out", app),
         detached: true,
         env: {

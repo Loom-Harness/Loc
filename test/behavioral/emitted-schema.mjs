@@ -1,9 +1,9 @@
 // The ONE way a PGlite-backed harness gives a generated Hono deployable its
 // database: apply the deployable's EMITTED migrations (each chain folder
-// `db/migrations/chains.json` lists, in its order, with its `*.sql` +
+// `migrations/chains.json` lists, in its order, with its `*.sql` +
 // `meta/_journal.json`) through drizzle's journal reader — exactly what the
-// generated `index.ts` does at boot (`migrate(db, { migrationsFolder:
-// "./db/migrations" })`, node-postgres flavour there, pglite flavour here;
+// generated `platform/migrate.ts` does at boot (`migrate(db, { migrationsFolder:
+// "./migrations" })`, node-postgres flavour there, pglite flavour here;
 // both read the same manifest, journals + SQL).
 //
 // It replaces `synthDDL(schema)` (web/src/runtime/ddl.ts), which derived DDL
@@ -33,7 +33,7 @@ export function migrationsFolderOf(deplDir) {
 }
 
 /** The deployable's chain folders, in the order the shipped runner applies
- *  them (`db/migrations/chains.json`). */
+ *  them (`migrations/chains.json`). */
 export function chainFoldersOf(deplDir) {
   const dir = migrationsFolderOf(deplDir);
   const { chains } = JSON.parse(readFileSync(join(dir, "chains.json"), "utf8"));

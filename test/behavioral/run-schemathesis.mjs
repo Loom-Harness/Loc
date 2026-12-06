@@ -85,7 +85,7 @@ function findNodeDeployable(genDir) {
  *  the app cannot stay behind `app.fetch`. */
 function entrySource({ deplDir, authMode }) {
   const J = JSON.stringify;
-  // Same verifier re-registration run.mjs does: `createApp` (http/index.ts) does
+  // Same verifier re-registration run.mjs does: `createApp` (host/app.ts) does
   // NOT register one — only the generated boot module (index.ts) does — so an
   // `auth: required` deployable would throw "No user verifier is registered" on
   // the first request and every finding would collapse into that one 500.
