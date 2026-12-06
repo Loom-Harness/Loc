@@ -1,0 +1,50 @@
+// A workflow body without `transactional` writes once, at its end, yet a row
+// it has removed reads as absent for the rest of the body: the read answers
+// from the body's own copies, not from the database the delete has not reached.
+system WorkflowReadsAfterDelete {
+  subdomain Shop {
+    context Shop {
+      aggregate Order with crudish {
+        code: string
+        operation boom() {
+          precondition code == "never"
+        }
+      }
+      repository Orders for Order { }
+
+      // A deleted row reads as absent: `boom` never runs.
+      workflow DeleteThenRead {
+        create(o: Order id) {
+          let gone = Orders.get(o)
+          Orders.remove(gone)
+          if let back = Orders.find(o) { back.boom() }
+        }
+      }
+    }
+  }
+
+  api ShopApi from Shop
+  storage pg { type: postgres }
+  resource shopState { for: Shop, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a workflow body reads a row it removed as absent" against d {
+    let kept = api.orders.create({ code: "k" })
+    let d = api.orders.create({ code: "d" })
+    api.deleteThenRead.run({ o: d.id })
+    expect(api.orders.all().total).toBe(1)
+
+    // The remaining derived routes.
+    expect(api.orders.boom(kept, {})).toThrow(422)
+    api.orders.update(kept, { code: "k2" })
+    expect(api.orders.getById(kept).code).toBe("k2")
+    api.orders.destroy(kept)
+    expect(api.orders.all().total).toBe(0)
+  }
+}
