@@ -169,13 +169,11 @@ export const apiModules = (api: string) => {
  *  derives for its contexts still form one api. */
 const IMPLICIT_API = "Api";
 
-/** The api whose unit holds the routes derived for `context`'s aggregates:
- *  the first served api exposing it, else the first served api, else the
- *  implicit api of a deployable that serves none. */
+/** The api whose unit holds the routes derived for `context`'s aggregates
+ *  (`codeLayout(...).derivedRoutesApi`), or the implicit api of a deployable
+ *  that serves none. */
 export function routesApiOf(layout: CodeLayout, context: string): string {
-  return (
-    (layout.apis.find((a) => a.exposes.includes(context)) ?? layout.apis[0])?.name ?? IMPLICIT_API
-  );
+  return layout.derivedRoutesApi(context) ?? IMPLICIT_API;
 }
 
 /** Categories every hono artifact placed through `pathFor` carries. */
