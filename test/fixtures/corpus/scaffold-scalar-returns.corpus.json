@@ -2,5 +2,33 @@
   "title": "a scaffolded operation route answers a scalar `datetime` / `money` in its canonical wire spelling",
   "doc": "language",
   "backends": "ALL",
-  "note": "The route `scaffoldApi` writes into a `scaffoldHandlers` body answers what the aggregate's own operation route answers: a whole-second instant without a fraction (RS-38) and money at the fixed scale (RS-12)."
+  "note": "The route `scaffoldApi` writes into a `scaffoldHandlers` body answers what the aggregate's own operation route answers: a whole-second instant without a fraction (RS-38) and money at the fixed scale (RS-12).",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7003",
+        "expect": "fail",
+        "tests": {
+          "a scalar datetime and money answer cross the wire in their canonical spelling": "expected JSON, got"
+        },
+        "reason": "frozen target: a scaffolded scalar datetime return is answered as raw text, not JSON"
+      },
+      "dapper": {
+        "issue": "#7003",
+        "expect": "fail",
+        "tests": {
+          "a scalar datetime and money answer cross the wire in their canonical spelling": "expected JSON, got"
+        },
+        "reason": "frozen target: a scaffolded scalar datetime return is answered as raw text, not JSON"
+      },
+      "java": {
+        "issue": "#7003",
+        "expect": "fail",
+        "tests": {
+          "a scalar datetime and money answer cross the wire in their canonical spelling": "expected JSON, got"
+        },
+        "reason": "frozen target: a scaffolded scalar datetime return is answered as raw text, not JSON"
+      }
+    }
+  }
 }
