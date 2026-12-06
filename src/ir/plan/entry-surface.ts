@@ -51,6 +51,7 @@ import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.j
 import { realtimeEventTypes } from "../util/channels.js";
 import { aggregateHasFileField } from "../util/file-field.js";
 import { lifecycleGates, operationGates } from "../util/op-gates.js";
+import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
@@ -74,6 +75,7 @@ import {
   routedGates,
 } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
+import { type HandlerAction, handlerAction } from "./handler-action.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
 import { contextOperations } from "./repo-polymorphic.js";
 import { resolveRoute } from "./route-handler.js";
@@ -543,23 +545,43 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (!resolved) continue;
       const ctx = resolved.context;
       const handler = resolved.routed.handler;
+      const method = route.method.toLowerCase() as HttpMethod;
+      const path = `${API_BASE_PATH}${route.path}`;
+      // A handler whose body is one aggregate action is that action's route:
+      // the same gates, tenancy stance, ladder and row scope.
+      const action = handlerAction(handler, ctx);
+      if (action) {
+        const agg = action.aggregate;
+        const ref = actionRef(action, ctx);
+        http(action.kind, method, path, {
+          tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
+          gates: operationEntryGates(ref, agg),
+          owner: {
+            context: ctx.name,
+            aggregate: agg.name,
+            ...("operation" in action ? { operation: action.operation.name } : {}),
+            api: api.name,
+            handler: handler.name,
+          },
+          rowScopes: aggregateRouteTargets(ctx.name, agg.name, routeShape(action.kind)),
+          checks: operationEntryLadder(ref, agg),
+          maskPoints:
+            action.kind === "create" ? [] : responsePoints(handler.returnType, ctx, contexts),
+        });
+        continue;
+      }
       // Every gate the route refuses with 403 — the body's own `requires`,
       // its call-site gates and, on a query, its by-id read deny — on the
       // `domain` rung, the same list its declared statuses read.
       const gates = routedGates(resolved.routed, ctx).map((g) => g.expr);
-      http(
-        "explicitRoute",
-        route.method.toLowerCase() as HttpMethod,
-        `${API_BASE_PATH}${route.path}`,
-        {
-          tenancy: callerTenant,
-          gates,
-          owner: { context: ctx.name, api: api.name, handler: handler.name },
-          rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
-          checks: bodyLadder(gates),
-          maskPoints: responsePoints(handler.returnType, ctx, contexts),
-        },
-      );
+      http("explicitRoute", method, path, {
+        tenancy: callerTenant,
+        gates,
+        owner: { context: ctx.name, api: api.name, handler: handler.name },
+        rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
+        checks: bodyLadder(gates),
+        maskPoints: responsePoints(handler.returnType, ctx, contexts),
+      });
     }
   }
 
@@ -705,7 +727,7 @@ function ownedTimers(d: DeployableIR, sys: SystemIR) {
 /** The gates a derived aggregate operation evaluates: the operation's own
  *  `requires`, the canonical lifecycle action's on create / destroy, the read
  *  gate on a read. */
-function operationEntryGates(op: ApiOperationIR, agg: AggregateIR | undefined): ExprIR[] {
+function operationEntryGates(op: ActionRef, agg: AggregateIR | undefined): ExprIR[] {
   if (op.operation) return operationGates(op.operation).map((g) => g.expr);
   if (op.kind === "create" && agg) return lifecycleGates(canonicalCreate(agg)).map((g) => g.expr);
   if (op.kind === "destroy" && agg) return lifecycleGates(canonicalDestroy(agg)).map((g) => g.expr);
@@ -713,8 +735,37 @@ function operationEntryGates(op: ApiOperationIR, agg: AggregateIR | undefined): 
   return [];
 }
 
+/** What the gates and ladder of an aggregate route read: its kind and the
+ *  operation or find behind it. */
+type ActionRef = Pick<ApiOperationIR, "kind" | "operation" | "find">;
+
+/** The {@link ActionRef} of a handler's aggregate action: the by-id read of a
+ *  `getById` carries the repository's by-id read gate, as the derived route's
+ *  does. */
+function actionRef(action: HandlerAction, ctx: BoundedContextIR): ActionRef {
+  switch (action.kind) {
+    case "operation":
+    case "gateProbe":
+      return { kind: action.kind, operation: action.operation };
+    case "find":
+      return { kind: "find", find: action.find };
+    case "getById": {
+      const repo = ctx.repositories.find((r) => r.aggregateName === action.aggregate.name);
+      const find = byIdRouteFind(repo);
+      return find ? { kind: "getById", find } : { kind: "getById" };
+    }
+    case "create":
+    case "destroy":
+      return { kind: action.kind };
+    default: {
+      const never: never = action;
+      return never;
+    }
+  }
+}
+
 /** The ladder a derived aggregate route renders, by its kind. */
-function operationEntryLadder(op: ApiOperationIR, agg: AggregateIR): LadderCheck[] {
+function operationEntryLadder(op: ActionRef, agg: AggregateIR): LadderCheck[] {
   switch (op.kind) {
     case "create":
       return createLadder(canonicalCreate(agg));

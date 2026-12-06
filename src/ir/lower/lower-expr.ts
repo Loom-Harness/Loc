@@ -2171,6 +2171,7 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   const bool: TypeIR = { kind: "primitive", name: "bool" };
   const parts = ordered.map((p) => rebindThis(p, receiver, receiverType));
   if (parts.length === 0) return lit("bool", "true");
+  const can = { aggName: agg.name, op: op.name };
   const joined = parts
     .map((p): ExprIR => ({ kind: "paren", inner: p }))
     .reduce(
@@ -2184,7 +2185,7 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
         resultType: bool,
       }),
     );
-  return { kind: "paren", inner: joined };
+  return { kind: "paren", inner: joined, can };
 }
 
 /** `e` with its `this` rebound to `receiver`: `this` → the receiver, a bare

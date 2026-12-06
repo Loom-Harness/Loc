@@ -273,7 +273,15 @@ export type ExprIR = (
       forWrite?: true;
       read?: ExistsReadIR;
     }
-  | { kind: "paren"; inner: ExprIR }
+  | {
+      kind: "paren";
+      inner: ExprIR;
+      /** Set on the parenthesised conjunction a permission query `can o.op()`
+       *  lowers to: the aggregate and operation whose gates it answers.  The
+       *  gates are inlined, so this is the one place the query's target
+       *  survives lowering (`src/ir/plan/handler-action.ts` reads it). */
+      can?: { readonly aggName: string; readonly op: string };
+    }
   | { kind: "unary"; op: "-" | "!"; operand: ExprIR }
   /**
    * `left ?? fallback` — `left` when it is present, else `fallback`.  `left`
