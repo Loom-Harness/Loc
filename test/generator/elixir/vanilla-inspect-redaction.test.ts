@@ -36,7 +36,7 @@ const PATH = "elixir_api/lib/elixir_api/people/person.ex";
 describe("vanilla elixir — sensitive(...) Inspect redaction", () => {
   it("emits a `defimpl Inspect` redacting a top-level sensitive field", async () => {
     const files = await generateSystemFiles(
-      SYS(`aggregate Person { fullName: string  ssn: string sensitive(pii) }`),
+      SYS(`aggregate Person { fullName: string  ssn: string sensitive(pii) internal }`),
     );
     const ex = files.get(PATH)!;
     expect(ex).toBeDefined();

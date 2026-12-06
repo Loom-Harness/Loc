@@ -154,7 +154,7 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
           context People {
             aggregate Person {
               fullName: string
-              ssn: string sensitive(pii)
+              ssn: string sensitive(pii) internal
               nickname: string?
               score: int?
               derived display: string = fullName

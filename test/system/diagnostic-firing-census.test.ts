@@ -4190,7 +4190,7 @@ system S {
   // response DTO serves `ssn` in cleartext to every caller (M-T3.8).  The
   // second field pins the suppression side — `mask unless` IS wired, so a
   // masked sensitive field must not warn.
-  "loom.sensitive-wire-unsupported": repoOnly(`    aggregate Person with crudish {
+  "loom.sensitive-served-unmasked": repoOnly(`    aggregate Person with crudish {
       ssn: string sensitive(pii)
       salary: money sensitive(pii) mask unless currentUser.role == "hr"
     }

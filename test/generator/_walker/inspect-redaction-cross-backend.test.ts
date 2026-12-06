@@ -52,7 +52,7 @@ const REDACTION_SOURCE = `
         }
         aggregate Person {
           fullName: string
-          ssn: string sensitive(pii)
+          ssn: string sensitive(pii) internal
           contact: ContactInfo
           derived display: string = fullName
         }
