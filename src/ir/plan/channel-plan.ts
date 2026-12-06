@@ -70,6 +70,9 @@ export interface ChannelPlan {
    *  consume it back for its browser stream to see it, on every replica
    *  (ruling 797: the browser backplane is a broadcast channel). */
   streamedFromBroker: ReadonlySet<string>;
+  /** The deployable runs a broker consumer loop: a hosted reactor consumes
+   *  a broker-routed event, or its browser stream does. */
+  runsBrokerConsumer: boolean;
   /** The deployable runs an outbox tier (capture and relay): it hosts a
    *  durable event, and either some hosted reactor, event-triggered `create`
    *  or projection fold consumes events in-process (the relay redelivers to
@@ -179,6 +182,7 @@ export function channelPlan(
     brokerConsumedEvents,
     consumesFromBroker,
     streamedFromBroker,
+    runsBrokerConsumer: consumesFromBroker || streamedFromBroker.size > 0,
     hasOutbox,
     outboxEvents,
     producerOnly,

@@ -1433,9 +1433,10 @@ export function generateTypeScriptForContexts(
   // Persistence-neutral: the SSE
   // module reads no `db` at all — `realtimeTee(inner)` decorates a dispatcher and
   // `realtimeRoutes()` takes no handle — so the wire is adapter-independent.
-  const realtimeFile = buildRealtimeFile(merged, system.sys);
-  if (realtimeFile) out.set("http/realtime.ts", realtimeFile);
-  const realtimeServed = realtimeFile !== null;
+  {
+    const realtimeFile = buildRealtimeFile(merged, system.sys);
+    if (realtimeFile) out.set("http/realtime.ts", realtimeFile);
+  }
 
   // Adapter dispatch context — routes-file emission routes through the
   // layered StyleAdapter, and every per-aggregate file through the byLayer
@@ -1874,8 +1875,7 @@ export function generateTypeScriptForContexts(
   // A deployable that streams a broker-carried event to browsers consumes it
   // too: its own replicas' browsers get it through the consumer, as every
   // other replica's do.
-  const hasChannelConsumers =
-    chPlan.consumesFromBroker || (chPlan.streamedFromBroker.size > 0 && realtimeServed);
+  const hasChannelConsumers = chPlan.runsBrokerConsumer;
   // A tick whose channel this deployable binds to a broker is published
   // through the tee like any other event, so a consumer on another deployable
   // receives it; otherwise the scheduler keeps dispatching in-process.
