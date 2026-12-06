@@ -29,7 +29,7 @@ system S {
   deployable d { platform: ${platform}  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 4000 }
 }`;
 
-const refusals = async (src: string): Promise<[string, string | undefined][]> => {
+const refusals = async (src: string): Promise<[string | undefined, string | undefined][]> => {
   const diags: LoomDiagnostic[] = [];
   for (const sys of (await buildLoomModel(src)).systems)
     validateFrozenTargets(sys, diags, ["read:afterDelete@workflow"]);
