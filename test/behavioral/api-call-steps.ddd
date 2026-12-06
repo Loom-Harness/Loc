@@ -1,6 +1,8 @@
 // Ruling 783 — the api-call-step checks (api-call-steps.mjs): a workflow on
 // `shipping` asks `orders` through its api.  The call is a durable step: it
-// carries an effect key, and `orders` answers each key once.
+// carries an effect key, and `orders` answers each key once.  The reactor
+// `fulfil` keeps a run that resumes forward after a crash (row 223): it makes
+// two calls, then writes a row, each segment committed with the run's record.
 system ApiCallSteps {
   subdomain Orders {
     context Orders {
@@ -18,6 +20,15 @@ system ApiCallSteps {
         status: string
       }
       repository Shipments for Shipment { }
+      event ShipmentRequested { code: string }
+      channel Requests { carries: ShipmentRequested  delivery: queue  retention: work }
+      workflow fulfil {
+        on(e: ShipmentRequested) {
+          let first = orders.createOrder({ code: e.code, status: "Draft" })
+          let second = orders.createOrder({ code: e.code + "-B", status: "after " + first.id })
+          let s = Shipment.create(orderCode: e.code + "-B", status: "Fulfilled " + second.id)
+        }
+      }
       // The call creates a row in the callee; the body's own write commits
       // after it.  A crash between the two is what the checks kill.
       workflow placeOrder {

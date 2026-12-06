@@ -20,6 +20,21 @@
 //   final-4xx    any other 4xx is tried once and fails the body,
 //                naming the step and the status                      → `remoteCallRetry` + `apiStepFinalFailure` (788)
 //
+// The reactor `fulfil` keeps a run (`reactionRun`): segment 0 commits with
+// the inbox claim, then each call is made and the segment after it commits
+// with the run's record.
+//
+//   resume       a reactor that died after its first call's segment
+//                committed is resumed by the sweep at position 1: the
+//                first call is never sent again, the second is sent
+//                with the key it carried before, and the run ends done
+//                with one row of each, never turned backward           → recordSegment + the forward claim and sweep (rows 223, 665)
+//   run-key      the calls are keyed `<run id>:<step>:<position>`      → `EFFECT_KEY_BASES` (run)
+//   redelivered  the same event delivered again starts no second
+//                run and makes no call                                 → the inbox claim in segment 0
+//   run-failed   a call that fails for good ends the run failed,
+//                naming the step                                       → `apiStepFinalFailure` (788)
+//
 //   node api-call-steps.mjs        (from test/behavioral, after `npm ci`)
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
@@ -46,6 +61,8 @@ import * as ordersSchema from ${J(join(ordersDir, "db/schema.ts"))};
 import * as shippingSchema from ${J(join(shippingDir, "db/schema.ts"))};
 import { createApp as createOrders } from ${J(join(ordersDir, "http/index.ts"))};
 import { createApp as createShipping } from ${J(join(shippingDir, "http/index.ts"))};
+import { fulfilOnShipmentRequested, startRunSweep } from ${J(join(shippingDir, "http/workflows.ts"))};
+import { NoopDomainEventDispatcher } from ${J(join(shippingDir, "domain/events.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -147,6 +164,70 @@ export async function run() {
     check("final-4xx: any other 4xx is tried once and fails the body",
       refused.status >= 400 && seen.F1?.length === 1 && shipped === 0 && (await ordersCoded("F1")) === 0,
       { status: refused.status, body: refusedBody, attempts: seen.F1, shipped });
+
+    // The reactor.  A handle whose \`transaction()\` call numbered \`dieAt\`
+    // never returns: the process died there.
+    process.env.WORKFLOW_RUN_LEASE_MS = "200";
+    const dyingAt = (dieAt) => {
+      let n = 0;
+      return new Proxy(shippingHandle, {
+        get(target, prop, receiver) {
+          const member = Reflect.get(target, prop, receiver);
+          if (prop !== "transaction") return member;
+          return async (...args) => {
+            n += 1;
+            if (n === dieAt) return new Promise(() => {});
+            return member.apply(target, args);
+          };
+        },
+      });
+    };
+    const runs = async () =>
+      (await shippingDb.query("select id, status, direction, seq, steps, failure from _workflow_run where workflow = 'fulfil' order by started_at")).rows;
+    const until = async (pred, ms = 10000) => {
+      const end = Date.now() + ms;
+      while (!(await pred())) {
+        if (Date.now() > end) return false;
+        await sleep(20);
+      }
+      return true;
+    };
+    const fulfilled = async (code) =>
+      (await shippingDb.query("select 1 from shipping.shipments where order_code = $1 and status like 'Fulfilled %'", [code])).rows.length;
+    const requested = (code, id) => ({ type: "ShipmentRequested", code, __eventId: id });
+
+    // resume: transactions 1 (segment 0) and 2 (segment 1) commit; the third
+    // (segment 2, after the second call answered) never returns.
+    void fulfilOnShipmentRequested(dyingAt(3), NoopDomainEventDispatcher, requested("Z1", "00000000-0000-4000-8000-0000000000a1"));
+    await until(async () => (seen["Z1-B"]?.length ?? 0) >= 1);
+    const stopSweep = startRunSweep(shippingHandle, NoopDomainEventDispatcher, { intervalMs: 20, owner: "sweeper" });
+    const resumed = await until(async () => (await runs())[0]?.status === "done");
+    stopSweep();
+    const [run1] = await runs();
+    check("resume: the sweep resumes a crashed reactor at its recorded position; the first call is not sent again",
+      resumed && run1?.direction === "forward" && seen.Z1?.length === 1 && seen["Z1-B"]?.length === 2 && new Set(seen["Z1-B"]).size === 1 &&
+        (await ordersCoded("Z1")) === 1 && (await ordersCoded("Z1-B")) === 1 && (await fulfilled("Z1-B")) === 1,
+      { run: run1, calls: { first: seen.Z1, second: seen["Z1-B"] }, orders: [await ordersCoded("Z1"), await ordersCoded("Z1-B")], shipped: await fulfilled("Z1-B") });
+
+    // run-key
+    check("run-key: the reactor's calls are keyed <run id>:<step>:<position>",
+      run1 !== undefined && seen.Z1?.[0] === run1.id + ":orders.createOrder:0" && seen["Z1-B"]?.[0] === run1.id + ":orders.createOrder:1",
+      { run: run1?.id, keys: [seen.Z1, seen["Z1-B"]] });
+
+    // redelivered
+    await fulfilOnShipmentRequested(shippingHandle, NoopDomainEventDispatcher, requested("Z1", "00000000-0000-4000-8000-0000000000a1"));
+    check("redelivered: the same event again starts no second run and makes no call",
+      (await runs()).length === 1 && seen.Z1?.length === 1 && seen["Z1-B"]?.length === 2,
+      { runs: (await runs()).length, calls: [seen.Z1?.length, seen["Z1-B"]?.length] });
+
+    // run-failed
+    faults["Y1-B"] = [409];
+    const failedReaction = await fulfilOnShipmentRequested(shippingHandle, NoopDomainEventDispatcher, requested("Y1", "00000000-0000-4000-8000-0000000000b1")).then(() => "ok", (e) => String(e));
+    const failedRun = (await runs()).at(-1);
+    check("run-failed: a call that fails for good ends the run failed, naming the step",
+      failedReaction !== "ok" && failedRun?.status === "failed" && failedRun.failure?.step === "orders.createOrder" &&
+        seen["Y1-B"]?.length === 1 && (await fulfilled("Y1-B")) === 0,
+      { error: failedReaction, run: failedRun, calls: seen["Y1-B"] });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

@@ -28,6 +28,31 @@
 // next undo and none runs twice.  An undo that keeps failing is retried by the
 // one retry policy and then parks the run as `failed-to-undo`.
 //
+// A reaction keeps a run too when its body asks another deployable through its
+// api (ruling 783: an api call inside a workflow is a durable step).  Such a run
+// goes FORWARD after a crash (row 223), never backward (`reactionRun`):
+//
+//   * the body splits at each api-call step into SEGMENTS.  Segment 0 is the
+//     statements before the first call; it commits in one transaction with the
+//     consumer-inbox claim and the run's first row, so a redelivered event
+//     finds the claim and starts no second run.  Segment k (from 1) is call k
+//     made outside any transaction, keyed under the run id at position k - 1,
+//     then the statements up to the next call, committed in one transaction
+//     that also records the segment on the run (its `seq` moves to k + 1);
+//   * the values a later segment reads (`RunSegment.saves`: the event, the
+//     answers and every other binding still read) are saved with the segment
+//     that commits them, so the run can go on after the process is gone;
+//   * the sweep that claims such a run re-enters the body at the recorded
+//     position (row 665: resume by jumping): `seq - 1` calls have answered and
+//     committed, nothing before them runs again, and the next call sends the
+//     key it sent before the crash;
+//   * a call that fails for good, or any segment that fails, fails the run
+//     (row 788): it ends `failed` and names the step.  A segment holds no undo.
+//
+// This first form records no path: an api call under a branch or a loop, a
+// `step` block, a stateful workflow and an aggregate read before a call and
+// used after it are refused (`reactionRunGaps`).
+//
 // Every backend renders these answers; none decides which bodies keep a run,
 // which values an undo saves or how a run is claimed
 // (`test/system/workflow-plan-census.test.ts`, rule `run`).
@@ -43,8 +68,11 @@ import type {
 } from "../types/loom-ir.js";
 import { walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { commandWorkflowsOf } from "../util/workflow-command-route.js";
+import { type ApiCallStep, apiCallStepOf, apiCallSteps } from "./effect-key.js";
 import { nestedSaveScopes } from "./workflow-saves.js";
+import { isStatelessWorkflow } from "./workflow-stateless.js";
 import { type SendIR, type StepBlockIR, workflowSteps } from "./workflow-steps.js";
+import { subscriptionHandler } from "./workflow-subscriptions.js";
 import { workflowRunsInTransaction } from "./workflow-transaction.js";
 
 // ---------------------------------------------------------------------------
@@ -80,6 +108,16 @@ export interface WorkflowRun {
    *  is undone (row 406). */
   readonly onCrash: "undo";
 }
+
+/** What the sweep does with a run whose process died, by its handler: a
+ *  command `create` is undone (row 406), a reaction goes on forward (row 223).
+ *  The claim reads this off the run row's `handler`. */
+export function runOnCrash(handler: string): "undo" | "resume" {
+  return handler === CREATE_HANDLER ? "undo" : "resume";
+}
+
+/** The `handler` of a command `create`'s run. */
+export const CREATE_HANDLER = "create";
 
 /** The run of the workflow's command `create`, or `undefined` when its body
  *  commits at most once: a `transactional` body, or one with no step that
@@ -235,13 +273,17 @@ export const RUN_LEASE_INDEX = {
 
 /** The sweep's claim: the oldest in-flight run whose lease expired, taken by
  *  `owner` for `leaseMs` milliseconds (each a parameter spelling of the
- *  rendering backend), its attempt counted and its direction set backward.
+ *  rendering backend), its attempt counted.  A command `create`'s run turns
+ *  backward to be undone; a reaction's keeps going forward (`runOnCrash`).
  *  Returns the claimed row, or none. */
 export function runClaimSql(owner: string, leaseMs: string): string {
   const t = RUNTIME_TABLES.workflowRun;
+  const undone = `handler = '${CREATE_HANDLER}'`;
   return [
     `update ${t} set lease_owner = ${owner}, lease_until = now() + (${leaseMs} * interval '1 millisecond'),`,
-    `attempts = attempts + 1, status = '${RUN_STATUS.undoing}', direction = 'backward', updated_at = now()`,
+    `attempts = attempts + 1,`,
+    `status = case when ${undone} then '${RUN_STATUS.undoing}' else status end,`,
+    `direction = case when ${undone} then 'backward' else direction end, updated_at = now()`,
     `where id = (select id from ${t} where ${RUN_LEASE_INDEX.predicate} and lease_until < now()`,
     `order by lease_until limit 1 for update skip locked) returning *`,
   ].join(" ");
@@ -252,7 +294,250 @@ export function contextKeepsRuns(
   ctx: EnrichedBoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): boolean {
-  return commandWorkflowsOf(ctx).some((wf) => workflowRun(wf, ctx, contexts) !== undefined);
+  return (
+    commandWorkflowsOf(ctx).some((wf) => workflowRun(wf, ctx, contexts) !== undefined) ||
+    ctx.workflows.some((wf) =>
+      (wf.subscriptions ?? []).some((on) => reactionRun(wf, on.event, on.param, ctx) !== undefined),
+    )
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The run of a reaction that asks another deployable
+// ---------------------------------------------------------------------------
+
+/** A value a reaction run saves at a segment boundary: the event, an api
+ *  call's answer, or another `let` a later segment reads. */
+export interface ResumeValue {
+  readonly name: string;
+  readonly source: "param" | "let";
+  readonly type: TypeIR;
+  /** The api-call step whose answer the value is. */
+  readonly answerOf?: ApiCallStep;
+}
+
+/** One segment of a reaction run: the call that opens it (none for segment 0)
+ *  and the statements committed with it. */
+export interface RunSegment {
+  /** The name the run records the segment by: the handler for segment 0, the
+   *  call's step name for every other. */
+  readonly name: string;
+  readonly call?: {
+    readonly step: ApiCallStep;
+    /** The top-level statement that makes the call (and binds its answer). */
+    readonly stmt: WorkflowStmtIR;
+    /** The call's effect-key position: its index among the body's calls. */
+    readonly position: number;
+  };
+  /** The statements committed in the segment's transaction, after its call. */
+  readonly statements: readonly WorkflowStmtIR[];
+  /** The values the segment reads that an earlier segment bound. */
+  readonly inputs: readonly ResumeValue[];
+  /** The values the run saves when the segment commits: bound by it or
+   *  before it, and read by a later segment. */
+  readonly saves: readonly ResumeValue[];
+  /** The rows the segment writes as it commits: the body's exit saves of the
+   *  rows it binds (a row never outlives its segment). */
+  readonly rowSaves: readonly { name: string; aggName: string; repoName: string }[];
+}
+
+/** The run of a reaction whose body makes api calls. */
+export interface ReactionRun {
+  /** `on:<Event>`: the run row's `handler`. */
+  readonly handler: string;
+  readonly onCrash: "resume";
+  readonly segments: readonly RunSegment[];
+  /** Every value some segment saves, once each. */
+  readonly values: readonly ResumeValue[];
+}
+
+/** The `handler` of the run of `wf`'s `on(<event>)` reactor. */
+export function reactionHandler(event: string): string {
+  return `on:${event}`;
+}
+
+/** The position a reactor run re-enters at, as an expression over the
+ *  rendering backend's spelling of the run's `seq`: the number of calls that
+ *  have answered and committed (segment 0 is the first commit). */
+export function resumePosition(seq: string): string {
+  return `${seq} - 1`;
+}
+
+/** Why a reaction that makes api calls cannot keep a run in this form. */
+export type ReactionRunGap =
+  /** An api call under a branch or a loop, or inside a larger expression:
+   *  the run records no path yet (row 665). */
+  | "placement"
+  /** The workflow keeps state: the state row would have to commit with every
+   *  segment. */
+  | "stateful"
+  /** A `step` block: its own commit and undo would sit inside a segment. */
+  | "step-block"
+  /** An aggregate read before a call and used after it: a segment would act
+   *  on a row read in an earlier transaction. */
+  | "aggregate-live";
+
+/** The gaps of a reaction body that makes api calls, each with the statement
+ *  (or the value) it is about.  Empty for a body that makes none, or for a
+ *  `transactional` workflow (its calls run inside its one transaction). */
+export function reactionRunGaps(
+  wf: WorkflowIR,
+  event: string,
+  param: string,
+  ctx?: BoundedContextIR,
+): { gap: ReactionRunGap; stmt?: WorkflowStmtIR; name?: string }[] {
+  const body = reactionBody(wf, event, param, ctx);
+  if (body === undefined) return [];
+  const out: { gap: ReactionRunGap; stmt?: WorkflowStmtIR; name?: string }[] = [];
+  if (!isStatelessWorkflow(wf)) out.push({ gap: "stateful" });
+  const topCalls = new Set(body.filter((st) => topLevelCall(st) !== undefined));
+  for (const st of body) {
+    walkWorkflowStmtsDeep(st, (n) => {
+      if (n.kind === "step") out.push({ gap: "step-block", stmt: n });
+    });
+    if (topCalls.has(st)) continue;
+    if (apiCallSteps([st]).length > 0) out.push({ gap: "placement", stmt: st });
+  }
+  if (out.length > 0) return out;
+  const live = new Set<string>();
+  for (const seg of segmentsOf(wf, event, param, body)) {
+    for (const v of seg.saves) {
+      // An api call's answer is the callee's wire record, not a row read here.
+      if (v.answerOf || live.has(v.name)) continue;
+      if (
+        v.type.kind === "entity" &&
+        (v.type.declKind === "aggregate" || v.type.declKind === "part")
+      ) {
+        live.add(v.name);
+        out.push({ gap: "aggregate-live", name: v.name });
+      }
+    }
+  }
+  return out;
+}
+
+/** The run of `wf`'s `on(<param>: <event>)` reactor, or `undefined` when it
+ *  keeps none: its body makes no api call, the workflow is `transactional`,
+ *  or the body has a gap (`reactionRunGaps`, refused by the validator). */
+export function reactionRun(
+  wf: WorkflowIR,
+  event: string,
+  param: string,
+  ctx?: BoundedContextIR,
+): ReactionRun | undefined {
+  const body = reactionBody(wf, event, param, ctx);
+  if (body === undefined || reactionRunGaps(wf, event, param, ctx).length > 0) return undefined;
+  const exitSaves = subscriptionHandler(wf, { trigger: "on", event, param })?.saves ?? [];
+  const segments = segmentsOf(wf, event, param, body, exitSaves);
+  const values = new Map<string, ResumeValue>();
+  for (const seg of segments)
+    for (const v of seg.saves) if (!values.has(v.name)) values.set(v.name, v);
+  return {
+    handler: reactionHandler(event),
+    onCrash: "resume",
+    segments,
+    values: [...values.values()],
+  };
+}
+
+/** The statements of `wf`'s `on(<param>: <event>)` reactor when it makes an
+ *  api call and does not hold one transaction. */
+function reactionBody(
+  wf: WorkflowIR,
+  event: string,
+  param: string,
+  ctx?: BoundedContextIR,
+): WorkflowStmtIR[] | undefined {
+  const handler = subscriptionHandler(wf, { trigger: "on", event, param });
+  if (handler === undefined || apiCallSteps(handler.statements).length === 0) return undefined;
+  if (workflowRunsInTransaction(wf, ctx)) return undefined;
+  return handler.statements;
+}
+
+/** The api-call step a top-level statement is as a whole: the value of a
+ *  `let`, or a bare call statement. */
+function topLevelCall(st: WorkflowStmtIR): ApiCallStep | undefined {
+  if (st.kind === "expr-let") return apiCallStepOf(st.expr);
+  if (st.kind === "resource-call") return apiCallStepOf(st.call);
+  return undefined;
+}
+
+/** The type a top-level binding holds: a loaded or created row is its
+ *  aggregate. */
+function bindingType(st: WorkflowStmtIR): TypeIR | undefined {
+  if (st.kind === "expr-let") return st.type;
+  if (st.kind === "repo-let" || st.kind === "factory-let")
+    return { kind: "entity", name: st.aggName, declKind: "aggregate" };
+  return undefined;
+}
+
+/** The body split at its top-level calls, each segment with what it reads
+ *  from before it and what the run saves when it commits. */
+function segmentsOf(
+  wf: WorkflowIR,
+  event: string,
+  param: string,
+  body: readonly WorkflowStmtIR[],
+  exitSaves: readonly { name: string; aggName: string; repoName: string }[] = [],
+): RunSegment[] {
+  type Raw = { name: string; call?: RunSegment["call"]; stmts: WorkflowStmtIR[] };
+  const raws: Raw[] = [{ name: reactionHandler(event), stmts: [] }];
+  let position = 0;
+  for (const st of body) {
+    const step = topLevelCall(st);
+    if (step === undefined) {
+      (raws[raws.length - 1] as Raw).stmts.push(st);
+      continue;
+    }
+    raws.push({ name: step.name, call: { step, stmt: st, position }, stmts: [] });
+    position += 1;
+  }
+  // Every value by name: the event, then each top-level binding.
+  const known = new Map<string, ResumeValue>([
+    [
+      param,
+      { name: param, source: "param", type: { kind: "entity", name: event, declKind: "event" } },
+    ],
+  ]);
+  const boundIn = raws.map((r) => {
+    const names: string[] = [];
+    for (const st of r.call ? [r.call.stmt, ...r.stmts] : r.stmts) {
+      for (const name of boundNames(st)) {
+        names.push(name);
+        if (known.has(name)) continue;
+        const type = bindingType(st);
+        if (type === undefined)
+          throw new Error(`workflow ${wf.name}: the run of on(${event}) cannot save '${name}'`);
+        const answerOf = r.call && st === r.call.stmt ? r.call.step : undefined;
+        known.set(name, { name, source: "let", type, ...(answerOf ? { answerOf } : {}) });
+      }
+    }
+    return names;
+  });
+  const readsOf = raws.map((r) => {
+    const reads = new Set<string>();
+    for (const st of r.call ? [r.call.stmt, ...r.stmts] : r.stmts)
+      walkWorkflowStmtExprsDeep(st, (e) => {
+        if (e.kind === "ref" && REF_SOURCES.has(e.refKind)) reads.add(e.name);
+      });
+    return reads;
+  });
+  const visible = new Set<string>([param]);
+  return raws.map((r, k) => {
+    const inputs = [...visible].filter((n) => (readsOf[k] as Set<string>).has(n));
+    for (const n of boundIn[k] as string[]) visible.add(n);
+    const later = new Set(readsOf.slice(k + 1).flatMap((rs) => [...rs]));
+    const saves = [...visible].filter((n) => later.has(n));
+    const value = (n: string): ResumeValue => known.get(n) as ResumeValue;
+    return {
+      name: r.name,
+      ...(r.call ? { call: r.call } : {}),
+      statements: r.stmts,
+      inputs: k === 0 ? [] : inputs.map(value),
+      saves: saves.map(value),
+      rowSaves: exitSaves.filter((x) => (boundIn[k] as string[]).includes(x.name)),
+    };
+  });
 }
 
 /** The statements that change state or an aggregate BETWEEN the recorded
