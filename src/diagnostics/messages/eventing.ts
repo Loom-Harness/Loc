@@ -306,4 +306,14 @@ export const messages = {
     `queryHandler '${p.handler}' reads '${p.repoName}.events(…)', but '${p.aggName}' keeps no ` +
     `event stream: only an aggregate declared \`persistedAs: eventLog\` stores its events. ` +
     `Read its state with \`get\` / \`all\`, or its audit trail with \`history\`.`,
+  "loom.applier-mask-unmasked-source": (p: {
+    aggregate: unknown;
+    field: unknown;
+    event: unknown;
+    eventField: unknown;
+  }) =>
+    `'${p.aggregate}.${p.field}' is masked, but its applier assigns it from ` +
+    `'${p.event}.${p.eventField}', which carries no mask: the event answers that value in ` +
+    `clear on '${p.aggregate}'s event stream (\`events(id)\`). Give '${p.event}.${p.eventField}' ` +
+    `the same \`mask unless\` if the value is sensitive.`,
 } satisfies Record<string, MessageEntry>;

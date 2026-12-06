@@ -717,6 +717,27 @@ system S {
       apply(e: Opened) { touch() }
     }
     repository Accounts for Account`),
+  // A masked state field folded from an event field that carries no mask.
+  "loom.applier-mask-unmasked-source": `
+system S {
+  user { id: string  permissions: string[] }
+  subdomain Sub {
+    permissions { audit }
+    context C {
+      event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog {
+        balance: int mask unless currentUser.permissions.contains(permissions.audit)
+        create open(amount: int) { emit Deposited { account: id, amount: amount } }
+        apply(e: Deposited) { balance := e.amount }
+      }
+      repository Accounts for Account
+    }
+  }
+  api A from Sub
+  storage pg { type: postgres }
+  resource log { for: C, kind: eventLog, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }
+}`,
   // An `emit` in a CONTEXT integration test: no backend's integration-test
   // renderer has an arm for it, and before #3133 every one crashed generate.
   // A `return` in an applier: a fold yields nothing, and the Phoenix fold
