@@ -171,7 +171,7 @@ const BOOTS: Record<string, { env: string; tool?: string; readyMs: number; boot:
     readyMs: 180_000,
     boot: async (appDir, pg, port) => {
       execSync("dotnet restore", { cwd: appDir, stdio: "pipe", timeout: 300_000 });
-      return spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
+      return spawn("dotnet", ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"], {
         cwd: appDir,
         env: {
           ...process.env,

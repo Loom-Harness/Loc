@@ -156,7 +156,7 @@ describe.skipIf(!RUN)(
       // Hoisted so the audience row can boot a SECOND instance of the same
       // build with one env var changed (CR1-b / P0-4) — env is fixed at boot.
       startBackend = (port, extraEnv) =>
-        spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
+        spawn("dotnet", ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"], {
           cwd: apiDir,
           env: {
             ...process.env,

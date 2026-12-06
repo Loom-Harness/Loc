@@ -140,7 +140,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics — dotnet${SUFFIX} leg`, ()
   const boot = (app: string, port: number, db: string): void => {
     // `dotnet run` spawns the server as a grandchild — detached process group
     // so teardown can kill the whole tree (see channels-e2e-dotnet.test.ts).
-    const child = spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
+    const child = spawn("dotnet", ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"], {
       cwd: join(dir, "out", app),
       detached: true,
       env: {

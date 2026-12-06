@@ -157,7 +157,7 @@ describe.skipIf(!ENABLED)(
         });
 
         // 5. Boot the server.
-        dotnetChild = spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
+        dotnetChild = spawn("dotnet", ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"], {
           cwd: outDir,
           env: {
             ...process.env,

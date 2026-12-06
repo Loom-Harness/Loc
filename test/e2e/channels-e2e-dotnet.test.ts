@@ -170,7 +170,7 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, dotnet c
       CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
       PORT: String(SALES_PORT),
     });
-    boot("ship_api", "dotnet", ["run", "--no-restore", "--no-launch-profile"], {
+    boot("ship_api", "dotnet", ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"], {
       ConnectionStrings__Default: pgConn("ship_api"),
       CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
       ASPNETCORE_URLS: `http://0.0.0.0:${SHIP_PORT}`,

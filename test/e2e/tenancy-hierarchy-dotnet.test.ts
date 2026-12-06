@@ -70,7 +70,7 @@ describe.skipIf(!ENABLED)(
         const conn = `Host=${pg.host};Port=${pg.port};Database=${pg.db};Username=${pg.user};Password=${pg.password}`;
 
         const port = await freePort();
-        child = spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
+        child = spawn("dotnet", ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"], {
           cwd: appDir,
           env: {
             ...process.env,

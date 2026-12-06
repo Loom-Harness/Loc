@@ -76,7 +76,7 @@ describe.skipIf(!ENABLED)(
         execSync("dotnet restore", { cwd: apiDir, stdio: "pipe", timeout: 300_000 });
 
         const port = await freePort();
-        child = spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
+        child = spawn("dotnet", ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"], {
           cwd: apiDir,
           env: {
             ...process.env,
