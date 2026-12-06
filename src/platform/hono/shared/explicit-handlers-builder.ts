@@ -1756,10 +1756,11 @@ export function buildContextDispatchFile(
   imports.push(
     tsImportSlot("~/domain/ids"),
     ...(/\bdeferredDispatcher\(/.test(bodyStr)
-      ? ['import { deferredDispatcher } from "../domain/events";']
+      ? [EVENTS_WITH_DEFERRED.replace(", type DomainEventDispatcher", "")]
       : []),
-    ...(/\bEvents\./.test(bodyStr) ? ['import type * as Events from "../domain/events";'] : []),
-    ...(usingMikro ? [] : [tsImportSlot("~/db/schema")]),
+    ...(/\bEvents\./.test(bodyStr) ? [EVENTS_NAMESPACE] : []),
+    // The database handle's type is a symbol too; only the schema slot stays.
+    ...dbImports(usingMikro).filter((l) => !l.startsWith("import type {")),
     ...bodyImports.aggs,
     ...bodyImports.repos,
     ...bodyImports.valueObjects,
@@ -1859,6 +1860,12 @@ interface BodyImports {
   resources: string[];
 }
 
+/** The `domain/events` imports a module holding handler bodies writes. */
+const EVENTS_WITH_DEFERRED =
+  'import { deferredDispatcher, type DomainEventDispatcher } from "../domain/events";';
+const EVENTS_TYPE_ONLY = 'import type { DomainEventDispatcher } from "../domain/events";';
+const EVENTS_NAMESPACE = 'import type * as Events from "../domain/events";';
+
 function handlerBodyImports(
   bodyStr: string,
   /** The body with its symbols spelled: the names a model type can also take
@@ -1909,10 +1916,9 @@ function handlerBodyImports(
   // An expected-failure handler buffers its aggregate events
   // (`deferredDispatcher`) and may collect workflow emits (`Events.`).
   const usesDeferred = /\bdeferredDispatcher\(/.test(bodyStr);
-  const withDeferred =
-    'import { deferredDispatcher, type DomainEventDispatcher } from "../domain/events";';
-  const typeOnly = 'import type { DomainEventDispatcher } from "../domain/events";';
-  const eventsNsLine = 'import type * as Events from "../domain/events";';
+  const withDeferred = EVENTS_WITH_DEFERRED;
+  const typeOnly = EVENTS_TYPE_ONLY;
+  const eventsNsLine = EVENTS_NAMESPACE;
   const eventsNs = /\bEvents\./.test(bodyStr) ? `\n${eventsNsLine}` : "";
   out.events.push(`${usesDeferred ? withDeferred : typeOnly}${eventsNs}`);
   out.db.push(...dbImports(usingMikro));
