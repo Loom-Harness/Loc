@@ -25,6 +25,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 
 export function applyPolicyReadGates(
@@ -146,15 +147,24 @@ function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
 }
 
 /** Put the aggregate's `policy { read X requires … }` gate ahead of every
- *  hand-written handler whose body reads X. */
+ *  hand-written handler whose body reads X.  A handler whose body is one
+ *  aggregate write (an operation or a destroy, `handlerAction`) is that write
+ *  behind a route: its write gates and row scope decide it, as they decide the
+ *  aggregate's own route for it, so the read policy is not put ahead of it. */
 export function applyHandlerReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
   handlers: H[],
   gates: PolicyReadGateIR[] | undefined,
+  ctx: HandlerActionContext,
 ): H[] {
   if (!gates || gates.length === 0) return handlers;
   const byAggregate = new Map<string, PolicyReadGateIR>();
   for (const g of gates) if (!byAggregate.has(g.aggregate)) byAggregate.set(g.aggregate, g);
-  return handlers.map((h) => withReadGates(h, byAggregate));
+  return handlers.map((h) => {
+    const action = handlerAction(h, ctx);
+    return action?.kind === "operation" || action?.kind === "destroy"
+      ? h
+      : withReadGates(h, byAggregate);
+  });
 }
 
 /** Put a workflow's instance read gate (`workflow W requires <expr>`, the gate

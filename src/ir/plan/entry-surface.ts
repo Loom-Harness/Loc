@@ -50,12 +50,12 @@ import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
 import { aggregateHasFileField } from "../util/file-field.js";
+import { type HandlerAction, handlerAction } from "../util/handler-action.js";
 import { lifecycleGates, operationGates } from "../util/op-gates.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
-
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import { mountedSurfaceView } from "./derived-surface.js";
@@ -75,7 +75,6 @@ import {
   routedGates,
 } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
-import { type HandlerAction, handlerAction } from "./handler-action.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
 import { contextOperations } from "./repo-polymorphic.js";
 import { resolveRoute } from "./route-handler.js";

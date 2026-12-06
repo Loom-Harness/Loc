@@ -1,4 +1,4 @@
-// The handler-action plan (`src/ir/plan/handler-action.ts`): a handler whose
+// The handler-action plan (`src/ir/util/handler-action.ts`): a handler whose
 // body is one aggregate action is that action, whoever wrote the body.  The
 // entry surface gives such a route the action's entry kind, gates and tenancy
 // stance, so the route a `scaffoldApi` writes into a `scaffoldHandlers` body
@@ -6,8 +6,8 @@
 
 import { describe, expect, it } from "vitest";
 import { type Entry, entrySurface, httpEntries } from "../../../src/ir/plan/entry-surface.js";
-import { handlerAction } from "../../../src/ir/plan/handler-action.js";
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
+import { handlerAction } from "../../../src/ir/util/handler-action.js";
 import { buildLoomModel } from "../../_helpers/index.js";
 
 const MODEL = (handlers: string) => `
@@ -23,6 +23,7 @@ system Shop {
         operation close() requires currentUser.role == "agent" when !closed { closed := true }
       }
       repository Orders for Order
+      policy { read Order requires currentUser.role == "clerk" }
       ${handlers}
     }
   }
@@ -92,6 +93,16 @@ describe("a route into an action handler is that action's entry", () => {
     expect(e.owner).toMatchObject({ aggregate: "Order", operation: "close" });
     expect(e.ladder.some((r) => r.step === "requires")).toBe(true);
     expect(e.ladder.some((r) => r.step === "domain")).toBe(false);
+  });
+
+  it("lets the write gates alone decide a write, and the read policy a read", async () => {
+    const { at, handler } = await load();
+    // The operation's own `requires`, not the read policy.
+    expect(at("post", "/api/orders/{id}/close").gates).toHaveLength(1);
+    expect(at("delete", "/api/orders/{id}").gates).toEqual([]);
+    expect(handler("DestroyOrder").statements.some((s) => s.kind === "requires")).toBe(false);
+    // The by-id read keeps the read policy.
+    expect(at("get", "/api/orders/{id}").gates).toHaveLength(1);
   });
 
   it("reads the by-id row in the aggregate's tenancy stance", async () => {

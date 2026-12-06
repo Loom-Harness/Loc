@@ -15,6 +15,10 @@
 // macro wrote it: an unfolded `scaffoldHandlers` body is the same action.  A
 // body that does anything more (a second load, an emit, a `requires` of its
 // own, a criterion read) is no single action and answers undefined.
+//
+// A one-action write (operation, destroy) is governed by its write gates and
+// row scope, as the aggregate's own route for it is: the read policy does not
+// decide it (`applyHandlerReadGates` leaves it out).
 
 import type {
   AggregateIR,
@@ -26,7 +30,7 @@ import type {
   QueryHandlerIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { walkExprDeep } from "../util/walk.js";
+import { walkExprDeep } from "./walk.js";
 
 /** The aggregate action a handler body is. */
 export type HandlerAction =
@@ -40,13 +44,19 @@ export type HandlerAction =
     }
   | { readonly kind: "find"; readonly aggregate: AggregateIR; readonly find: FindIR };
 
+/** What {@link handlerAction} reads of the handler's context. */
+export type HandlerActionContext = Pick<BoundedContextIR, "aggregates" | "repositories">;
+
 /** The aggregate action `handler`'s body is, in `ctx`, or undefined when the
  *  body is not exactly one action. */
 export function handlerAction(
   handler: CommandHandlerIR | QueryHandlerIR,
-  ctx: BoundedContextIR,
+  ctx: HandlerActionContext,
 ): HandlerAction | undefined {
-  const stmts = handler.statements;
+  // The read gate enrichment prepends for `policy { read X requires … }`
+  // (`readGateOf`) is the by-id read's or find's own gate, not a step of the
+  // body.
+  const stmts = handler.statements.filter((s) => !(s.kind === "requires" && s.readGateOf));
   const aggNamed = (name: string): AggregateIR | undefined =>
     ctx.aggregates.find((a) => a.name === name && !a.isAbstract);
   const [first, second, ...rest] = stmts;
