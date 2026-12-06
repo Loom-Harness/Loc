@@ -1,0 +1,41 @@
+// shape: an operation answering a scalar `datetime` or `money`, served by the
+// route `scaffoldApi` writes into the handler `scaffoldHandlers` writes.  The
+// answer crosses the wire in its canonical spelling, as the aggregate's own
+// operation route answers it: a whole-second instant without a fraction
+// (RS-38), and money at the fixed four-place scale (RS-12).
+system ScaffoldScalarReturns {
+  subdomain Shop {
+    context Orders with scaffoldHandlers {
+      aggregate Order with crudish {
+        placedAt: datetime
+        price: money
+
+        operation placed(): datetime {
+          return placedAt
+        }
+
+        operation total(): money {
+          return price
+        }
+      }
+      repository Orders for Order { }
+    }
+  }
+
+  api ShopApi with scaffoldApi(of: Shop)
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a scalar datetime and money answer cross the wire in their canonical spelling" against d {
+    let o = api.orders.create({ placedAt: "2026-11-23T00:53:39Z", price: "1.5" })
+    expect(api.orders.placed(o)).toBe("2026-11-23T00:53:39Z")
+    expect(api.orders.total(o)).toBe("1.5000")
+  }
+}

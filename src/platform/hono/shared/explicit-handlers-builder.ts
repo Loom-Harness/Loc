@@ -1,9 +1,12 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { numericEncode } from "../../../generator/_numeric/target.js";
+import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
 import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -989,7 +992,7 @@ function emitRouteHandler(
           : typedResponseName
             ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
             : `${wireRespH(retMasked, retRepoVar!, projected)}`
-        : `${retExpr} as ${scalar?.ts ?? "unknown"}`;
+        : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? "unknown"}`;
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {
@@ -1999,4 +2002,21 @@ function projectionReturn(h: Handler): { name: string; many: boolean } | undefin
   const el = rt?.kind === "array" ? rt.element : rt;
   if (el?.kind !== "entity" || el.declKind !== "projection") return undefined;
   return { name: el.name, many: rt?.kind === "array" };
+}
+
+/** `v` spelled on the wire when the handler answers a scalar `money` or
+ *  `datetime`: the fixed money scale (RS-12) and the canonical instant
+ *  (RS-4/RS-38), as an operation route's scalar return answers.  A JS `Date`
+ *  serializes through `toISOString()`, which pads a whole second to `.000`,
+ *  and decimal.js `.toJSON()` drops trailing zeros: neither is the wire
+ *  spelling.  Any other answer is `v` as it is.  The body builds the answer
+ *  once, so a route that dispatches into the body answers it as it is. */
+function encodedScalar(t: TypeIR | undefined, v: string): string {
+  const scalar = t?.kind === "optional" ? t.inner : t;
+  if (scalar?.kind !== "primitive") return v;
+  if (scalar.name === "money") {
+    return `(${v} === null ? null : ${numericEncode(TS_NUMERIC, "money", "dto-map", v)})`;
+  }
+  if (scalar.name === "datetime") return `(${v} === null ? null : ${tsInstantWire(v)})`;
+  return v;
 }
