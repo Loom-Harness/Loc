@@ -95,6 +95,7 @@ import {
   validateAuditedOperationSupport,
   validateAuth,
   validateAuthUiFramework,
+  validateBrowserBackplane,
   validateChannelWiring,
   validateColumnlessProjectionSources,
   validateComponentChildrenSupport,
@@ -277,6 +278,7 @@ export function validateLoomModel(
     validateCacheTopology(sys, diags);
     validateFileFieldObjectStorage(sys, diags);
     validateChannelWiring(sys, diags);
+    validateBrowserBackplane(sys, diags);
     validateSavingShapeSupport(sys, diags);
     validateVanillaDocumentScope(sys, diags);
     validateElixirInvariantCoverage(sys, diags);

@@ -64,6 +64,12 @@ export interface ChannelPlan {
   /** The deployable runs a broker consumer: it wires a binding and consumes
    *  some event that binding carries. */
   consumesFromBroker: boolean;
+  /** Broker-carried events the deployable streams to browsers: carried by a
+   *  hosted `delivery: broadcast` channel and by a wired binding.  The
+   *  producer hands such an event to the broker only, so the deployable must
+   *  consume it back for its browser stream to see it, on every replica
+   *  (ruling 797: the browser backplane is a broadcast channel). */
+  streamedFromBroker: ReadonlySet<string>;
   /** The deployable runs an outbox tier (capture and relay): it hosts a
    *  durable event, and either some hosted reactor, event-triggered `create`
    *  or projection fold consumes events in-process (the relay redelivers to
@@ -144,6 +150,12 @@ export function channelPlan(
   const consumed = consumedEventNames({ contextNames: [...ctxByName.keys()] }, ctxByName);
   const brokerConsumedEvents = new Set([...consumed].filter((ev) => brokerEvents.has(ev)));
   const consumesFromBroker = brokerConsumedEvents.size > 0;
+  const streamedFromBroker = new Set(
+    hostedChannels
+      .filter((ch) => ch.delivery === "broadcast")
+      .flatMap((ch) => ch.carries)
+      .filter((ev) => brokerEvents.has(ev)),
+  );
 
   const hasOutbox = hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0);
   const outboxEvents: ReadonlySet<string> = hasOutbox ? hostedDurable : new Set();
@@ -166,6 +178,7 @@ export function channelPlan(
     durableBrokerEvents,
     brokerConsumedEvents,
     consumesFromBroker,
+    streamedFromBroker,
     hasOutbox,
     outboxEvents,
     producerOnly,
