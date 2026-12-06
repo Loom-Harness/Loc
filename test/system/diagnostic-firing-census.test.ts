@@ -4677,6 +4677,11 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 4000 }
 }`,
+  "loom.test-verifies-without-expect": requirements(
+    'requirement R13 { type: UserStory title: "t" }\n' +
+      "testCase T13 verifies R13 {}\n" +
+      'system Q { subdomain E { context F { aggregate G { n: int  test "g" verifies T13 {} } } } }',
+  ),
   "loom.theme-color-invalid": themed('neutral: "not-a-hex"'),
   "loom.theme-color-scheme-invalid": themed('colorScheme: "sepia"'),
   // Mantine honours `fontFamily`; Helvetica Neue is not a Fontsource family.

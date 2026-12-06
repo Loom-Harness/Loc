@@ -131,6 +131,9 @@ export interface TraceabilityIR {
   codeElements: Record<string, CodeRefKind>;
   /** Code qualified name → TestCase ids that `cover` it. */
   testsByCodeElement: Record<string, string[]>;
+  /** Each code symbol a solution entitles that no test case verifying the
+   *  solution's requirement (or one of its descendants) covers. */
+  untestedEntitlements: UntestedEntitlement[];
   /** Code qualified name → ids of executable tests (TestIR /
    *  TestE2EIR names) whose `verifies` testCase covers it. */
   execTestsByCodeElement: Record<string, string[]>;
@@ -142,6 +145,14 @@ export interface TraceabilityIR {
    *  verification rollup joins results to testCases through this
    *  (names alone are unique only within an aggregate). */
   execTests: ExecTestRef[];
+}
+
+/** A requirement's entitled code symbol no test of that requirement covers. */
+export interface UntestedEntitlement {
+  requirement: string;
+  solution: string;
+  target: string;
+  kind: CodeRefKind;
 }
 
 /** One executable test located for the verification join.  `suite`

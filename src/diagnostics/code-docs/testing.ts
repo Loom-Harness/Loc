@@ -30,6 +30,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.requirement-priority-not-int": "19-requirements-traceability.md#requirement",
   "loom.requirement-parent-cycle": "19-requirements-traceability.md#relations-summary",
   "loom.requirement-value-invalid": "19-requirements-traceability.md#requirement",
+  "loom.test-verifies-without-expect": "19-requirements-traceability.md#verifies-from-tests",
   "loom.requirement-target-ambiguous":
     "19-requirements-traceability.md#code-references-entitles--covers",
   "loom.test-statement-invalid": "18-testing.md#test---an-in-process-unit-test",
