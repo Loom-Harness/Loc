@@ -37,5 +37,10 @@ system ScaffoldScalarReturns {
     let o = api.orders.create({ placedAt: "2026-11-23T00:53:39Z", price: "1.5" })
     expect(api.orders.placed(o)).toBe("2026-11-23T00:53:39Z")
     expect(api.orders.total(o)).toBe("1.5000")
+    api.orders.updateOrder({ id: o.id, placedAt: "2026-11-23T00:53:40Z", price: "2" })
+    expect(api.orders.getById(o).price).toBe("2.0000")
+    expect(api.orders.all().total).toBe(1)
+    api.orders.destroy(o)
+    expect(api.orders.getById(o)).toThrow(404)
   }
 }

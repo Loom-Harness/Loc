@@ -27,6 +27,69 @@
     },
     {
       "seq": 3,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "placedAt": "<timestamp>",
+        "price": "2.0000",
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "placedAt": "<timestamp>",
+            "price": "2.0000",
+            "rowVersion": 4
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -40,7 +103,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 9,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -54,7 +117,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 10,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -68,7 +131,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 11,
       "method": "POST",
       "path": "/api/orders/{id}/placed",
       "status": 404,
@@ -85,7 +148,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 12,
       "method": "POST",
       "path": "/api/orders/{id}/placed",
       "status": 404,
@@ -102,7 +165,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 13,
       "method": "POST",
       "path": "/api/orders/{id}/placed",
       "status": 404,
