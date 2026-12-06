@@ -20,9 +20,6 @@ import {
 } from "../../../ir/plan/effect-key.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 
-/** The module path of the middleware. */
-export const IDEMPOTENCY_MODULE = "http/idempotency.ts";
-
 /** A query: literal SQL chunks and the parameters between them. */
 type Query = readonly (string | { readonly p: string })[];
 

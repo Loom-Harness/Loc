@@ -606,7 +606,7 @@ export function renderHttpIndex(
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
       options?.idempotencyKeys
-        ? `  app.use("*", ${ref(tsNamed("~/http/idempotency", "idempotencyKeys"))}(db));`
+        ? `  app.use("*", ${ref(tsNamed("./idempotency", "idempotencyKeys"))}(db));`
         : null,
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",

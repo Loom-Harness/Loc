@@ -234,7 +234,7 @@ import {
   dispatchModuleName,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
-import { IDEMPOTENCY_MODULE, renderIdempotencyModule } from "./idempotency-builder.js";
+import { renderIdempotencyModule } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -1431,8 +1431,6 @@ export function generateTypeScriptForContexts(
       idempotencyKeys: keepsKeys,
     }),
   );
-  if (keepsKeys)
-    out.set(IDEMPOTENCY_MODULE, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
   // channel makes its carried events UI-observable at GET /realtime/events;
   // createApp's dispatcher tee (see routes emit) copies dispatched events
@@ -1478,6 +1476,13 @@ export function generateTypeScriptForContexts(
       }
     }
   };
+  // The callee's key store, beside the app shell that mounts it.
+  if (keepsKeys)
+    placeArtifact({
+      name: "idempotency",
+      category: "http-idempotency",
+      content: renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"),
+    });
   const place = (
     category: HonoArtifactCategory,
     aggregateName: string,

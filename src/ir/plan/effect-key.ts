@@ -47,7 +47,6 @@ export const EFFECT_KEY_HEADER = RUNTIME_HEADERS.idempotencyKey;
 /** Where the base of an effect key comes from, in the order a body takes the
  *  first one it has. */
 export const EFFECT_KEY_BASES = ["run", "message", "request-key", "execution"] as const;
-export type EffectKeyBase = (typeof EFFECT_KEY_BASES)[number];
 
 /** The effect key of the call numbered `position` (from 0) under `base`:
  *  `<base>:<step>:<position>`.  Every backend renders this spelling. */
@@ -79,7 +78,7 @@ export function apiCallStepName(resource: string, operationId: string): string {
 
 /** The api-call step a call expression is, or `undefined` for any other
  *  expression. */
-export function apiCallStepOf(e: ExprIR): ApiCallStep | undefined {
+function apiCallStepOf(e: ExprIR): ApiCallStep | undefined {
   if (e.kind !== "call" || (e as { callKind?: string }).callKind !== "remote-api-op")
     return undefined;
   const call = e as RemoteCall;
