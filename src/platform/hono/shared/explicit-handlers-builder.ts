@@ -931,6 +931,10 @@ function emitRouteHandler(
           "this",
           undefined,
           writeScope,
+          // A save inside a branch (a matched operation result's success arm)
+          // drains its lineage where the binding is in scope, as a derived
+          // operation route's save does.
+          handle,
         ),
       ),
     ),
@@ -1265,6 +1269,9 @@ function entryHandlerBody(
           paramExprs,
           byIdLoadScope(scope.kind),
           "this",
+          undefined,
+          undefined,
+          "tx",
         ),
       ),
     ),
