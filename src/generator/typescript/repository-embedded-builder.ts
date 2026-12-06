@@ -29,6 +29,7 @@ import {
   stampInsertCall,
   stampUpdateCall,
 } from "./emit/audit-stamp.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import {
@@ -74,7 +75,6 @@ import {
 } from "./saved-version.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 
 const N = DOMAIN_NAMES.ts;
 

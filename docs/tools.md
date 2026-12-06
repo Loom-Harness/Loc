@@ -333,7 +333,7 @@ Pin when you've made a change you want to survive regeneration:
 - `drizzle.config.ts` — alternate connection-string source, custom
   migration directory.
 
-Don't pin Loom's domain artefacts (`domain/*`, `db/schema.ts`,
+Don't pin Loom's domain artefacts (a node context's folder, its `schema.ts`,
 `Infrastructure/Persistence/Configurations/*`, controllers, repository
 implementations, command/query handlers).  Those are auto-derived from
 the `.ddd` source — pinning them defeats the point of the generator.
@@ -344,7 +344,7 @@ the `.ddd` source — pinning them defeats the point of the generator.
 whether it would be `write`-en or `skip`-ped via `.loomignore`:
 
 ```
-  write               domain/order.ts  (4.3 KB)
+  write               orders/order.ts  (4.3 KB)
   skip (.loomignore)  Program.cs  (1.0 KB)
   unchanged           Sales.csproj  (1.2 KB)
 Would write 18 file(s) in ./out, unchanged: 1, skipped (.loomignore): 1
@@ -387,7 +387,7 @@ looked like before.
 
   ```
   main.ddd: 1 escape-hatch file(s) the model calls for do not exist yet:
-    api/domain/order.ts
+    api/orders/order.ts
   Run `ddd scaffold main.ddd -o out` to write them (only missing files are written), then generate again.
   ```
 
@@ -616,7 +616,7 @@ There is no separate `db:generate` / `dotnet ef migrations add` step
 
 | Backend | Files emitted | Applied by |
 |---|---|---|
-| Hono (Drizzle) | `<deployable>/db/migrations/<chain>/<ts>_<name>.sql` + `<chain>/meta/_journal.json`, listed in `db/migrations/chains.json` | `migrate()` from the generated `db/migrate.ts` (Drizzle's migrator, one `__drizzle_migrations` ledger per chain in the chain's schema, plus the non-transactional `CREATE INDEX CONCURRENTLY` files, see [migrations.md](migrations.md#locks-on-a-populated-table)) called from `index.ts` at startup; `npm run db:migrate` runs the same `migrate()` out of band (`tsx db/migrate-cli.ts` against `DATABASE_URL`). |
+| Hono (Drizzle) | `<deployable>/migrations/<chain>/<ts>_<name>.sql` + `<chain>/meta/_journal.json`, listed in `migrations/chains.json` | `migrate()` from the generated `platform/migrate.ts` (Drizzle's migrator, one `__drizzle_migrations` ledger per chain in the chain's schema, plus the non-transactional `CREATE INDEX CONCURRENTLY` files, see [migrations.md](migrations.md#locks-on-a-populated-table)) called from `host/index.ts` at startup; `npm run db:migrate` runs the same `migrate()` out of band (`tsx platform/migrate-cli.ts` against `DATABASE_URL`). |
 | .NET (EF Core) | `<deployable>/Migrations/<chain>/<Ts>_<Module>_<Name>.cs` with `b.Sql(...)` raw-SQL `Up` / `Down` bodies, plus the chain's migrations DbContext | `Database.Migrate()` on each chain's DbContext in `Program.cs` at startup (idempotent — each chain's `__EFMigrationsHistory`, in the chain's schema, tracks what's been applied). |
 | Phoenix (Ecto) | `<deployable>/priv/repo/migrations/<chain>/<ts>_<name>.exs` Ecto migrations | the release entrypoint `rel/overlays/bin/server` runs `./bin/<app> eval "<App>.Release.migrate()"` before `start`, one `Ecto.Migrator.run` per chain with its schema as prefix; `mix ecto.migrate` is an alias for the same. |
 | Python (SQLAlchemy) | `<deployable>/migrations/<chain>/<version>_<module>_<name>.sql` raw-SQL files, listed in `migrations/chains.json` | `run_migrations()` from the FastAPI lifespan applies each chain's pending files in order, tracking applied tags in the chain's `"<schema>"._migrations` table (the Drizzle-runtime-migrator pattern). |

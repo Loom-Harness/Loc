@@ -8,6 +8,12 @@ import {
   mikroBypassedFilters,
   whereToMikroFilter,
 } from "../../../generator/typescript/emit/mikroorm.js";
+import {
+  authModule,
+  barrel,
+  NODE_MODULES,
+  repositoryModule,
+} from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
   isInstantWireType,
@@ -73,12 +79,6 @@ import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/ut
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { wireToDomainExpr, zodFor } from "./routes-builder.js";
-import {
-  authModule,
-  barrel,
-  NODE_MODULES,
-  repositoryModule,
-} from "../../../generator/typescript/layout.js";
 
 const N = DOMAIN_NAMES.ts;
 

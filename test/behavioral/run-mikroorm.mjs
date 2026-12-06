@@ -361,7 +361,7 @@ async function runCase(c) {
  *  declare it, so boot creates it.  Probed on the booted database for every
  *  deployable that maps the outbox table. */
 async function outboxIndexProbe(deplDir) {
-  const entities = join(deplDir, "db", "entities.ts");
+  const entities = join(deplDir, "host", "entities.ts");
   if (!existsSync(entities) || !readFileSync(entities, "utf8").includes('"_outbox"')) return [];
   const client = new pg.Client({ connectionString: DATABASE_URL });
   await client.connect();

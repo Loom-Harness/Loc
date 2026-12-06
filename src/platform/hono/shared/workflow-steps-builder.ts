@@ -6,6 +6,7 @@ import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/runtime-names/ts.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
+import { authModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import type { RunStep } from "../../../ir/plan/workflow-run.js";
 import { STEP_PROBLEM_MEMBER, type WorkflowStep } from "../../../ir/plan/workflow-steps.js";
@@ -18,7 +19,6 @@ import type {
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
-import { authModule } from "../../../generator/typescript/layout.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` and `step` → Hono.

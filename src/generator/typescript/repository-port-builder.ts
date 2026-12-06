@@ -28,11 +28,11 @@ import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
 import { resolveMarkers } from "../_imports/symbol.js";
 import { tsImportSlot } from "../_imports/ts.js";
-import { aggregateModule, authModule, barrel } from "./layout.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { aggregateModule, authModule, barrel } from "./layout.js";
 import { refsTsSymbol } from "./ts-symbols.js";
 
-const N = DOMAIN_NAMES.ts;
+const _N = DOMAIN_NAMES.ts;
 
 /** The module every importer reads the repository ports by — its own
  *  context's ports from inside a context, the host's outside one. */

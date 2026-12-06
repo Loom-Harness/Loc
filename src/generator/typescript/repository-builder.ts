@@ -17,6 +17,7 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import {
@@ -39,7 +40,6 @@ import { saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 
 const N = DOMAIN_NAMES.ts;
 

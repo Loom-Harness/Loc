@@ -42,7 +42,7 @@ export function walk(dir, pred, out = []) {
 /** The one `platform: node` deployable dir: has both host/app.ts and host/schema.ts. */
 export function findNodeDeployable(genDir) {
   const hits = walk(genDir, (p) => p.endsWith("/host/app.ts")).map((p) => resolve(p, "..", ".."));
-  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "db", "schema.ts")));
+  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "host", "schema.ts")));
   if (dirs.length !== 1) {
     throw new Error(
       `expected exactly one node (Hono) deployable, found ${dirs.length}: ${dirs.join(", ")}`,
@@ -227,9 +227,9 @@ function serverEntrySource({ deplDir, devStub = false, oidc = false }) {
   // against the issuer the caller put in OIDC_ISSUER before building — its
   // module-level config is read when the bundle is imported.
   const auth = devStub
-    ? `import { registerDevStubVerifier } from ${J(join(deplDir, "auth", "dev-stub.ts"))};\nregisterDevStubVerifier(true);\n`
+    ? `import { registerDevStubVerifier } from ${J(join(deplDir, "platform", "auth", "dev-stub.ts"))};\nregisterDevStubVerifier(true);\n`
     : oidc
-      ? `import { registerOidcVerifier } from ${J(join(deplDir, "auth", "oidc.ts"))};\nregisterOidcVerifier();\n`
+      ? `import { registerOidcVerifier } from ${J(join(deplDir, "platform", "auth", "oidc.ts"))};\nregisterOidcVerifier();\n`
       : "";
   return `
 ${auth}${MIGRATOR_IMPORT}

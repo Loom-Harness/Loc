@@ -28,11 +28,11 @@
 //     room from the verified principal at connect (never a client-supplied
 //     value); an unauthenticated connection joins no room.
 
+import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import type { EnrichedBoundedContextIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
-import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 
 export function buildRealtimeFile(
   ctx: EnrichedBoundedContextIR,

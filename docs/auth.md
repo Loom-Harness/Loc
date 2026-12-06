@@ -415,7 +415,7 @@ What gets emitted:
 A `queryHandler` runs it with `Orders.all(OrdersMine())`:
 
 ```ts
-// db/repositories/order-repository.ts (Hono)
+// <context>/order.repository.ts (Hono)
 const ordersMineCriterion = () => eq(schema.orders.customerId, requireCurrentUser().customerId);
 
 async runFindAllByOrdersMine(page?: { offset?: number; limit?: number }): Promise<Order[]> {
@@ -606,12 +606,12 @@ operation cancel(reason: string) requires currentUser.role == "manager" && reaso
 ```
 
 ```ts
-// generated (Hono) — http/order.routes.ts, post-load and pre-call
+// generated (Hono) — <api>/order.routes.ts, post-load and pre-call
 const aggregate = await repo.getById(Ids.OrderId(id));
 if (!(currentUser.role === "manager" && body.reason !== "")) throw new ForbiddenError("Forbidden: currentUser.role == \"manager\" && reason != \"\"");
 aggregate.cancel(body.reason);
 
-// domain/order.ts — no gate, no principal parameter
+// <context>/order.ts — no gate, no principal parameter
 public cancel(reason: string): void {
   this._status = "cancelled";
   this._assertInvariants();
@@ -1360,7 +1360,7 @@ aggregate Employee with crudish {
 ```
 
 ```ts
-// generated (Hono) — http/employee.routes.ts: gated on the KEY, not its value
+// generated (Hono) — <api>/employee.routes.ts: gated on the KEY, not its value
 if (body.salary !== undefined && !((currentUser.permissions).includes("hr.unmask"))) throw new ForbiddenError("Forbidden: mask unless — only a caller who can read Employee.salary may change it");
 aggregate.update((body.name === undefined ? aggregate.name : body.name), (body.salary === undefined ? aggregate.salary : body.salary));
 ```
@@ -1579,11 +1579,11 @@ under `auth/`:
 | --- | --- |
 | `auth/user-types.ts` | `User` interface matching the user block |
 | `auth/verifier.ts` | `registerUserVerifier(...)` registry + `verifyUserOrThrow(req)` helper |
-| `auth/middleware.ts` | Hono middleware mounted in `http/index.ts` |
+| `platform/auth/middleware.ts` | Hono middleware mounted in `host/app.ts` |
 | `auth/dev-stub.ts` | The [dev stub](#dev-stub-verifier-x-dev-claims) — registered by `boot.ts` without an `auth { oidc }` block (on only under `DEV_AUTH=1`); under one, used only by the playground preview, and only when its Auth tab selects the dev stub |
 | `auth/oidc.ts` + `auth/handshake.ts` | With an `auth { oidc }` block: the generated OIDC verifier and the `/api/auth/*` handshake |
 
-`http/index.ts` mounts `app.use("*", authMiddleware)` after
+`host/app.ts` mounts `app.use("*", authMiddleware)` after
 `cors()`.  `boot.ts` registers the verifier — the OIDC one under an
 `auth { oidc }` block, otherwise the dev stub — so the app never needs a
 hand-written verifier to boot; without an `oidc` block it must **replace the

@@ -8,6 +8,7 @@ import {
   SCHEMA_NAMES,
 } from "../../../generator/_symbols/plan.js";
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
+import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import {
   needsWireProjection,
   RAW_INSTANT_FN,
@@ -74,7 +75,6 @@ import {
 } from "../../../util/channels.js";
 import { plural, snake } from "../../../util/naming.js";
 import { emitWireSchema, zodFor, zodForResponse } from "./routes-builder.js";
-import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 
 const N = DOMAIN_NAMES.ts;
 

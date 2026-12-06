@@ -39,8 +39,8 @@ import { resourceEnvUrlVar, resourceSidecarUrl } from "../../../util/resource-en
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../_obs/render-hono.js";
-import { T } from "../ts-symbols.js";
 import { NODE_FILES, NODE_MODULES, obsModule, repositoryModule } from "../layout.js";
+import { T } from "../ts-symbols.js";
 
 /** Where the module lives, relative to the project root. */
 export const BY_ID_CACHE_PATH = NODE_FILES.byIdCache;

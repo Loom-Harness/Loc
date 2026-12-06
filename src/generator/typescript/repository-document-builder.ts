@@ -29,6 +29,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
@@ -51,7 +52,6 @@ import {
 } from "./saved-version.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 
 const N = DOMAIN_NAMES.ts;
 

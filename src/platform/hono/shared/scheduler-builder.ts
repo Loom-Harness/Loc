@@ -26,12 +26,12 @@
 
 import { tsImportSlot } from "../../../generator/_imports/ts.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
+import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { EventIR, FieldIR, TimerSourceIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
-import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 
 /** The value expression a scheduler tick uses to fill one tick-event field.  A
  *  tick is infrastructure-emitted, so every field is synthesised: `at`-style

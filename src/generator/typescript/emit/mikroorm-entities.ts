@@ -53,6 +53,7 @@ import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { TIMER_CLAIM_TABLE } from "../../../util/timer.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
+import { authModule, NODE_MODULES } from "../layout.js";
 import { docFieldType } from "../repository-document-builder.js";
 import {
   HISTORY_ROWS_OF,
@@ -67,7 +68,6 @@ import {
   tphConcreteAggregates,
 } from "./mikroorm-schema-filters.js";
 import { usesRawFragment } from "./mikroorm-shared.js";
-import { authModule, NODE_MODULES } from "../layout.js";
 
 /** Row-entity class name for an aggregate (the MikroORM persistence model). */
 

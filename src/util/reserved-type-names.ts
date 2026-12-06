@@ -103,8 +103,14 @@ const domainModule = (
   ],
 });
 
+/** The generated module an aggregate of `name` would write over: node puts an
+ *  aggregate's class at `<context>/<name>.ts`, beside the context's own
+ *  modules (`src/generator/typescript/layout.ts`). */
+const contextModule = (name: string, file: string) =>
+  n("node", `the generated module <context>/${file}, which an aggregate ${name} would write`);
+
 const EVENTS_MODULE: Readonly<Partial<Record<ReservedTypeTarget, string>>> = {
-  node: "domain/events.ts",
+  node: "host/events.ts",
   python: "app/domain/events.py",
   java: "<project>.domain.events",
 };
@@ -130,7 +136,10 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
   {
     name: "Bus",
     category: "generated",
-    bindings: [n("elixir", "the generated context bus module <App>.<Context>.Bus")],
+    bindings: [
+      contextModule("Bus", "bus.ts"),
+      n("elixir", "the generated context bus module <App>.<Context>.Bus"),
+    ],
   },
   {
     name: "Create",
@@ -146,7 +155,10 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
   {
     name: "Dispatch",
     category: "generated",
-    bindings: [n("elixir", "the generated context dispatch module <App>.<Context>.Dispatch")],
+    bindings: [
+      contextModule("Dispatch", "dispatch.ts"),
+      n("elixir", "the generated context dispatch module <App>.<Context>.Dispatch"),
+    ],
   },
   eventsRuntime(
     "DomainEvent",
@@ -154,8 +166,13 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
     "the type every event of the context has",
   ),
   eventsRuntime("DomainEventDispatcher", ["node", "python"], "the dispatcher boundary"),
-  domainModule("Errors", "domain/errors.ts", "app/domain/errors.py"),
-  domainModule("Events", "domain/events.ts", "app/domain/events.py"),
+  {
+    name: "Entities",
+    category: "generated",
+    bindings: [contextModule("Entities", "entities.ts")],
+  },
+  domainModule("Errors", undefined, "app/domain/errors.py"),
+  domainModule("Events", "<context>/events.ts", "app/domain/events.py"),
   {
     name: "FileRef",
     category: "generated",
@@ -171,7 +188,7 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
       ),
     ],
   },
-  domainModule("Ids", "domain/ids.ts", "app/domain/ids.py"),
+  domainModule("Ids", "<context>/ids.ts", "app/domain/ids.py"),
   tsGlobal("JSON"),
   tsGlobal("Math"),
   eventsRuntime("NoopDomainEventDispatcher", ["python"], "the default dispatcher"),
@@ -185,8 +202,23 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
     bindings: [n("elixir", "the generated module <App>.ProblemDetails")],
   },
   tsGlobal("Promise"),
+  {
+    name: "Public",
+    category: "generated",
+    bindings: [contextModule("Public", "public.ts")],
+  },
   tsGlobal("Record"),
   domainModule("RepositoryPorts", undefined, "app/domain/repository_ports.py"),
+  {
+    name: "Schema",
+    category: "generated",
+    bindings: [contextModule("Schema", "schema.ts")],
+  },
+  {
+    name: "Services",
+    category: "generated",
+    bindings: [contextModule("Services", "services.ts")],
+  },
   tsGlobal("String"),
   tsGlobal("Symbol"),
   domainModule("ValueObjects", undefined, "app/domain/value_objects.py"),

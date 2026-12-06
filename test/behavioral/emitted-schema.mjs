@@ -23,7 +23,7 @@ import { join } from "node:path";
  *  (a node deployable with a database always emits one — a missing folder is
  *  a generator defect, never a reason to fall back to a synthesised schema). */
 export function migrationsFolderOf(deplDir) {
-  const dir = join(deplDir, "db", "migrations");
+  const dir = join(deplDir, "migrations");
   if (!existsSync(join(dir, "chains.json"))) {
     throw new Error(
       `no emitted migrations at ${dir} (chains.json missing) — the harness applies the shipped migrations and has no fallback`,

@@ -20,7 +20,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { operationBodyUsesCurrentUser } from "../../../ir/util/op-gates.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
-import { escapeTsIdent, lowerFirst } from "../../../util/naming.js";
+import { escapeTsIdent } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import {
@@ -32,9 +32,9 @@ import {
 import { type AssertionTarget, renderAssertion } from "../../_test/assertion-target.js";
 import { type PrincipalTarget, renderTestPrincipal } from "../../_test/principal-target.js";
 import { DOMAIN_REJECTION_ERRORS } from "../../_test/throw-kind.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES } from "../layout.js";
 import { renderTsExpr, type TsRenderContext } from "../render-expr.js";
 import { refsTsSymbol, T } from "../ts-symbols.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES } from "../layout.js";
 
 /** TypeScript leaves for the shared test-literal coercion rule
  *  (`_test/arg-coercion.ts`).  `Ids.<X>Id(…)` is the brand constructor the

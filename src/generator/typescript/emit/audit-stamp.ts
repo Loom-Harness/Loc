@@ -34,11 +34,10 @@ import { missingClaimMessage, requiredClaimStamps } from "../../../ir/util/princ
 import { stampsReadAggregate } from "../../../ir/util/stamp-self-read.js";
 import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst } from "../../../util/naming.js";
 import { tsImportSlot } from "../../_imports/ts.js";
+import { aggregateModule, authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr, type TsRenderContext } from "../render-expr.js";
 import { T, TT } from "../ts-symbols.js";
-import { aggregateModule, authModule, NODE_MODULES, obsModule } from "../layout.js";
 
 /** The name every save site binds the domain instance to, and the helper's
  *  second parameter — stamp values reading the aggregate render against it. */

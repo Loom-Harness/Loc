@@ -10,6 +10,7 @@ import {
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
+import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import type {
   AuthIR,
@@ -41,7 +42,6 @@ import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../../util/security-headers.js";
-import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
 
 // ---------------------------------------------------------------------------
 // Hono-side auth scaffolding emitted per deployable when `auth: required`.

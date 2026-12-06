@@ -32,11 +32,11 @@
 // the concrete's discriminator, which is what a polymorphic read of the
 // hierarchy applies.
 
-import { authModule, barrel } from "./layout.js";
 import { polymorphicReadFor } from "../../ir/enrich/read-scope.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
+import { authModule, barrel } from "./layout.js";
 import {
   aggregateHasReadScope,
   type DrizzleScopeConjunct,

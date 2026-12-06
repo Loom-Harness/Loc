@@ -46,6 +46,7 @@ import { floorRuleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
+import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import {
   declarationSubRegion,
@@ -56,7 +57,6 @@ import {
 } from "../render-stmt.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
-import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 
 /** One operation body's exact emitted text plus its per-statement
  *  sub-regions — surfaced by `renderAggregate` (when `opFragments` is

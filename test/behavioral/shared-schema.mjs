@@ -35,7 +35,7 @@ export function onNode(source) {
  *  `sql-pg.ts`) to `pgUrl`, chain by chain in manifest order, each in journal
  *  order. */
 export async function applySharedSchema(nodeProjectDir, pgUrl) {
-  const root = join(nodeProjectDir, "db", "migrations");
+  const root = join(nodeProjectDir, "migrations");
   const { chains } = JSON.parse(readFileSync(join(root, "chains.json"), "utf8"));
   const client = new pg.Client({ connectionString: pgUrl });
   await client.connect();

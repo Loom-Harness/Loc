@@ -1,4 +1,3 @@
-import { barrel } from "../layout.js";
 // -------------------------------------------------------------------------
 // MikroORM emission — thin barrel.  Packet 2.6 (wave-2) split the former
 // 3.5k-line monolith by shape (relational / document / embedded / event-

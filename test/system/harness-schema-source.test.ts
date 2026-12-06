@@ -110,7 +110,7 @@ describe("harness schema source — the emitted migrations, not the ORM schema",
     // The generated node index.ts migrates `./db/migrations`; the helper must
     // read the same folder through drizzle's own reader, not a re-implementation.
     const helper = readFileSync(join(REPO, "test/behavioral/emitted-schema.mjs"), "utf8");
-    expect(helper).toContain('join(deplDir, "db", "migrations")');
+    expect(helper).toContain('join(deplDir, "migrations")');
     expect(helper).toContain('from "drizzle-orm/migrator"');
     const emitter = readFileSync(join(REPO, "src/platform/hono/shared/emit.ts"), "utf8");
     expect(emitter).toContain('migrationsFolder: "./db/migrations"');

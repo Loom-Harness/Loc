@@ -36,6 +36,7 @@ import { repoVerbMethod, repoVerbOpAt } from "../../../util/repository-contract.
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js";
 import { renderTestPrincipal } from "../../_test/principal-target.js";
+import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { T } from "../ts-symbols.js";
 import {
@@ -49,7 +50,6 @@ import {
   TS_TEST_LITERAL,
   testBodyValueImports,
 } from "./tests.js";
-import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
 
 /** A repository find on `agg` named `name`, or undefined. */
 function findRepoQuery(name: string, aggName: string, ctx: BoundedContextIR): FindIR | undefined {

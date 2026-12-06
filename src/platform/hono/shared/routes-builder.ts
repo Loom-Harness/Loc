@@ -53,6 +53,14 @@ import {
   historyRowOf,
   historyTableOf,
 } from "../../../generator/typescript/emit/history-tables.js";
+import {
+  aggregateModule,
+  authModule,
+  barrel,
+  NODE_MODULES,
+  obsModule,
+  repositoryModule,
+} from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -195,14 +203,6 @@ import { routeSegmentFor } from "../../../util/storage-names.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { referencedDeleteTest } from "./referenced-delete.js";
-import {
-  aggregateModule,
-  authModule,
-  barrel,
-  NODE_MODULES,
-  obsModule,
-  repositoryModule,
-} from "../../../generator/typescript/layout.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.

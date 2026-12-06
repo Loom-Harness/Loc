@@ -359,7 +359,7 @@ export async function run() {
  *  database this app boots on, and this app's own `ecto.migrate` into a second
  *  database must create the identical catalog. */
 async function sharedSchemaMigrate(nodeGenDir, deplDir, pgUrl, menv) {
-  const manifests = walk(nodeGenDir, (p) => p.endsWith(join("db", "migrations", "chains.json")));
+  const manifests = walk(nodeGenDir, (p) => p.endsWith(join("migrations", "chains.json")));
   if (manifests.length !== 1) throw new Error(`shared-schema: expected one node project, found ${manifests.length}`);
   await applySharedSchema(dirname(dirname(dirname(manifests[0]))), pgUrl);
   const ectoUrl = new URL(pgUrl);

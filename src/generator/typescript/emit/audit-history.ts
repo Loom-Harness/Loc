@@ -41,10 +41,10 @@ import {
 } from "../../../ir/util/audit-history.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
+import { authModule, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
 import { historyRowOf, historyTableOf } from "./history-tables.js";
-import { authModule, obsModule } from "../layout.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
  *  file. */

@@ -38,9 +38,9 @@ import {
   usedAggregates,
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
+import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { refsTsSymbol, TT } from "../ts-symbols.js";
-import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
 
 export function emitTypescriptSeeds(
   ctx: EnrichedBoundedContextIR,

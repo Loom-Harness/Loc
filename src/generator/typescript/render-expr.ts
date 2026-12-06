@@ -39,8 +39,8 @@ import {
 import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { renderTypeWith, type TypeTarget } from "../_type/target.js";
-import { T, TT } from "./ts-symbols.js";
 import { repositoryModule } from "./layout.js";
+import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
 // Expression renderer for the TypeScript backend.

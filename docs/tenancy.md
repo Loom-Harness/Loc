@@ -141,7 +141,7 @@ aggregate Organization { name: string }   // you write only this
 ```
 
 ```ts
-// node — db/repositories/organization-repository.ts (generated)
+// node — <context>/organization.repository.ts (generated)
 async all(): Promise<Organization[]> {
   const rootRows = await this.db.select().from(schema.organizations)
     .where(eq(schema.organizations.id, requireCurrentUser().tenantId));
@@ -483,7 +483,7 @@ export function ledgerStreamScope(use: ScopeUse = {}): SQL | undefined {
   );
 }
 
-// db/repositories/ledger-repository.ts — findById
+// <context>/ledger.repository.ts — findById
 .where(and(eq(schema.invoicingEvents.streamType, "Ledger"), eq(schema.invoicingEvents.streamId, id as string), ledgerStreamScope()))
 
 // save — a new stream is stamped, an append carries the stream's tenant
@@ -819,7 +819,7 @@ export function noteScope(use: ScopeUse = {}): SQL | undefined {
   );
 }
 
-// db/repositories/note-repository.ts — the load every mutation runs first
+// <context>/note.repository.ts — the load every mutation runs first
 async getById(id: Ids.NoteId): Promise<Note> {
   const inScope = await this.db.select({ id: schema.notes.id }).from(schema.notes).where(and(eq(schema.notes.id, id), and(isNull(schema.notes.id), isNotNull(schema.notes.id)))).limit(1);
   if (inScope.length === 0) throw new AggregateNotFoundError(`Note ${id} not found`);
@@ -968,7 +968,7 @@ const user: User = { ...homeUser, operatingOrg, operatingAncestors: await operat
 eq(schema.accounts.tenantId, requireCurrentUser().operatingOrg)
 // db/audit-stamp.ts — so does the stamp
 return { ...row, tenantId: currentUser.operatingOrg };
-// domain/account.ts — probe()
+// <context>/account.ts — probe()
 this._lineage = (currentUser.operatingAncestors).length;
 this._underOrg = (currentUser.operatingAncestors).includes(org);
 ```

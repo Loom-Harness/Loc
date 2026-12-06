@@ -1789,7 +1789,7 @@ the conforming backends, and the fix that established it.
   (`commandBodyOptional`, `src/ir/util/command-body.ts`):
 
   ```ts
-  // node — http/appointment.routes.ts
+  // node — <api>/appointment.routes.ts
   body: { content: { "application/json": { schema: ConfirmAppointmentRequest } }, required: false },
   ```
   ```python
@@ -2166,7 +2166,7 @@ the conforming backends, and the fix that established it.
   `src/ir/util/merge-patch.ts`); each backend reads it:
 
   ```ts
-  // node — http/memo.routes.ts
+  // node — <api>/memo.routes.ts
   const UpdateMemoRequest = z.object({
     title: z.string().refine((s: string) => !s.includes("\u0000")).optional(),
     note: z.string().nullish(),

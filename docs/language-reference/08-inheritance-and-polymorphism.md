@@ -26,7 +26,7 @@ The base materialises as a host-language type carrying the shared fields — but
 ::: tabs backend
 == node
 ```ts
-// domain/party.ts — a type alias over the concretes, no class of its own
+// <context>/party.ts — a type alias over the concretes, no class of its own
 // Polymorphic Party — the tagged union of its concrete subtypes
 // (discriminated by the shared table's `kind` column at the data layer).
 export type Party = Customer | Supplier;
@@ -103,7 +103,7 @@ The merged wire shape, on `Customer`, is `id, name, email, creditLimit, version`
 ::: tabs backend
 == node
 ```ts
-// http/customer.routes.ts — id → base (name, email) → own (creditLimit) → version
+// <api>/customer.routes.ts — id → base (name, email) → own (creditLimit) → version
 export const CustomerResponse = z.object({
   id: z.string(),
   name: z.string(),
@@ -308,7 +308,7 @@ The reader is routed as `GET /api/<bases>` (plus `GET /api/<bases>/{id}` under T
 ::: tabs backend
 == node
 ```ts
-// db/repositories/party-repository.ts — same shape under TPH and TPC:
+// <context>/party.repository.ts — same shape under TPH and TPC:
 // delegate to each concrete repo, union the results
 export class PartyRepository {
   constructor(db: Db, events: DomainEventDispatcher) {

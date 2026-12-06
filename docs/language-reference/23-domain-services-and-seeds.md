@@ -48,7 +48,7 @@ The pure tier is a stateless static/module function everywhere; the reading tier
 ::: tabs backend
 == node
 ```ts
-// domain/services.ts — one namespace per service
+// <context>/services.ts — one namespace per service
 export namespace FeeQuote {
   export function forAmount(amount: Money): Money {
       return new Money(amount.amount, amount.currency);
@@ -169,7 +169,7 @@ workflow MoveMoney transactional {
 ```
 
 ```ts
-// http/workflows.ts (node) — the reading call threads the port; the mutating call is followed by the saves
+// host/workflows.ts (node) — the reading call threads the port; the mutating call is followed by the saves
 if (!((await Registration.isHolderFree(accounts, holder)))) throw new DomainError("Business rule violated");
 // …
 Transfer.run(s, d, amount);

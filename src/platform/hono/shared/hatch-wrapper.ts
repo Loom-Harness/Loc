@@ -12,6 +12,7 @@ import { refType, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
+import { authModule, barrel, repositoryModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -26,7 +27,6 @@ import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { txWrapperCall } from "./routes-builder.js";
 import { entryErrorAnswer, honoWorkflowStmtTarget } from "./workflow-builder.js";
-import { authModule, barrel, repositoryModule } from "../../../generator/typescript/layout.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 

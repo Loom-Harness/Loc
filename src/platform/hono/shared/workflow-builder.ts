@@ -203,6 +203,16 @@ const wfDbType = (usingMikro: boolean): string =>
 
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import {
+  aggregateModule,
+  authModule,
+  barrel,
+  NODE_MODULES,
+  obsModule,
+  repositoryModule,
+  resourceModule,
+  routesModule,
+} from "../../../generator/typescript/layout.js";
+import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
   deliveryPickSql,
@@ -227,16 +237,6 @@ import {
   type StepRendering,
   stepHelperLines,
 } from "./workflow-steps-builder.js";
-import {
-  aggregateModule,
-  authModule,
-  barrel,
-  NODE_MODULES,
-  obsModule,
-  repositoryModule,
-  resourceModule,
-  routesModule,
-} from "../../../generator/typescript/layout.js";
 
 export type { SentRecord } from "./workflow-steps-builder.js";
 

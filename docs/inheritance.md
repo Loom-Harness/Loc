@@ -204,7 +204,7 @@ export const VehicleRowSchema = new EntitySchema<VehicleRow>({
 });
 export const CarRowSchema = new EntitySchema<CarRow, VehicleRow>({ class: CarRow, extends: VehicleRow, properties: { seats: { … } } });
 
-// db/repositories/car-repository.ts — no `kind`, no capability conjunct
+// <context>/car.repository.ts — no `kind`, no capability conjunct
 em.findOne(CarRow, { plate: p })
 em.findOne(CarRow, { plate: p }, { filters: { "softDeletable": false } })   // ignoring softDeletable
 ```

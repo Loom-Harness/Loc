@@ -89,7 +89,7 @@ function findNodeDeployable(genDir) {
   const hits = walk(genDir, (p) => p.endsWith("/host/app.ts")).map((p) =>
     resolve(p, "..", ".."),
   );
-  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "db", "schema.ts")));
+  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "host", "schema.ts")));
   if (dirs.length !== 1) {
     throw new Error(
       `expected exactly one node (Hono) deployable, found ${dirs.length}: ${dirs.join(", ")}`,
@@ -117,7 +117,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   let authImport = "";
   let authRegister = "";
   if (authMode === "oidc") {
-    authImport = `import { registerOidcVerifier } from ${J(join(deplDir, "auth", "oidc.ts"))};`;
+    authImport = `import { registerOidcVerifier } from ${J(join(deplDir, "platform", "auth", "oidc.ts"))};`;
     authRegister = "registerOidcVerifier();";
   } else if (authMode === "devstub") {
     // The GENERATED registrar, not a copy of it (#2548).  This used to inline
@@ -130,7 +130,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
     // `auth/dev-stub.ts` — the module `index.ts` itself calls — makes the boot
     // path the harness takes and the boot path a real deployment takes register
     // the same thing, the way the OIDC arm above already does.
-    authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "auth", "dev-stub.ts"))};`;
+    authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "platform", "auth", "dev-stub.ts"))};`;
     authRegister = "registerDevStubVerifier(true);";
   }
   const bearerEnv = bearerToken ? `, E2E_BEARER_TOKEN: ${J(bearerToken)}` : "";
@@ -398,9 +398,9 @@ async function runCase(c) {
     //     verifier + forward a mock-issuer bearer token.
     //   • auth/verifier.ts only → dev-stub (`auth: required`, no block).
     //   • neither → auth-less.
-    const authMode = existsSync(join(deplDir, "auth", "oidc.ts"))
+    const authMode = existsSync(join(deplDir, "platform", "auth", "oidc.ts"))
       ? "oidc"
-      : existsSync(join(deplDir, "auth", "verifier.ts"))
+      : existsSync(join(deplDir, "platform", "auth", "verifier.ts"))
         ? "devstub"
         : "none";
     const bearerToken = authMode === "oidc" ? oidc?.token ?? null : null;
@@ -413,11 +413,11 @@ async function runCase(c) {
     // `db/seed.ts` exists iff the system declares `seed` datasets — same
     // derived-from-the-file-map rule as the tiers above, so a system without
     // seeds boots byte-identically to before.
-    const seedPath = join(deplDir, "db", "seed.ts");
+    const seedPath = join(deplDir, "host", "seed.ts");
     const seedFile = existsSync(seedPath) ? seedPath : null;
     // Channel-bound deployables boot through the generated `bootApp` (see
     // entrySource): the transports exist only there.
-    const channelsPath = join(deplDir, "http", "channels.ts");
+    const channelsPath = join(deplDir, "host", "channels.ts");
     const bootPath = join(deplDir, "host/boot.ts");
     const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\(db, \(handle\)/.test(readFileSync(bootPath, "utf8"));
     const channelBoot =
@@ -427,7 +427,7 @@ async function runCase(c) {
       relayBoot;
     // The outbox a channel-bound deployable's relay drains: its table as the
     // generated schema names it, its pending rows as every backend selects them.
-    const schemaSrc = channelBoot ? readFileSync(join(deplDir, "db", "schema.ts"), "utf8") : "";
+    const schemaSrc = channelBoot ? readFileSync(join(deplDir, "host", "schema.ts"), "utf8") : "";
     const outboxTable = /pgTable\("([^"]*outbox[^"]*)"/.exec(schemaSrc)?.[1];
     const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot } : null;
     const entry = join(workDir, "entry.mts");

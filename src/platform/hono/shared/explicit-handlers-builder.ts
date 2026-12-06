@@ -4,6 +4,18 @@ import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import {
+  aggregateModule,
+  authModule,
+  barrel,
+  contextFiles,
+  dispatchModule,
+  handlerImplModule,
+  NODE_MODULES,
+  repositoryModule,
+  resourceModule,
+  routesModule,
+} from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -44,18 +56,6 @@ import {
 } from "./hatch-wrapper.js";
 import { projectionWireName } from "./projection-builder.js";
 import { answersReferencedDelete } from "./referenced-delete.js";
-import {
-  aggregateModule,
-  authModule,
-  barrel,
-  contextFiles,
-  dispatchModule,
-  handlerImplModule,
-  NODE_MODULES,
-  repositoryModule,
-  resourceModule,
-  routesModule,
-} from "../../../generator/typescript/layout.js";
 
 /** A route handler body's binding of the request principal. */
 /** The route's masking principal read off the Hono context, which a dispatch

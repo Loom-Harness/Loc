@@ -1,7 +1,7 @@
-import { barrel } from "../layout.js";
 import type { BoundedContextIR, EventIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { tsImportSlot } from "../../_imports/ts.js";
+import { barrel } from "../layout.js";
 import { renderTsType } from "../render-expr.js";
 import { T } from "../ts-symbols.js";
 

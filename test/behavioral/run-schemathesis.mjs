@@ -71,7 +71,7 @@ function findNodeDeployable(genDir) {
   const hits = walk(genDir, (p) => p.endsWith("/host/app.ts")).map((p) =>
     resolve(p, "..", ".."),
   );
-  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "db", "schema.ts")));
+  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "host", "schema.ts")));
   if (dirs.length !== 1) {
     throw new Error(
       `expected exactly one node (Hono) deployable, found ${dirs.length}: ${dirs.join(", ")}`,
@@ -95,7 +95,7 @@ function entrySource({ deplDir, authMode }) {
     // The GENERATED registrar (#2548) — same reason as run.mjs: a hand-written
     // identity is one this backend never actually serves, and here it would
     // also mean fuzzing `/api/auth/me` against a shape the emitter never emits.
-    authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "auth", "dev-stub.ts"))};`;
+    authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "platform", "auth", "dev-stub.ts"))};`;
     authRegister = "registerDevStubVerifier(true);";
   }
   return `
@@ -174,9 +174,9 @@ async function boot(c) {
     { stdio: "pipe" },
   );
   const deplDir = findNodeDeployable(genDir);
-  const authMode = existsSync(join(deplDir, "auth", "oidc.ts"))
+  const authMode = existsSync(join(deplDir, "platform", "auth", "oidc.ts"))
     ? "oidc"
-    : existsSync(join(deplDir, "auth", "verifier.ts"))
+    : existsSync(join(deplDir, "platform", "auth", "verifier.ts"))
       ? "devstub"
       : "none";
   if (authMode === "oidc") {

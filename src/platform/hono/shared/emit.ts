@@ -42,7 +42,7 @@ import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
-import { finalizeTsModule, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
 import { renderHonoBaseLogCall } from "../../../generator/_obs/render-hono.js";
@@ -74,8 +74,6 @@ import {
   aggregateIsAudited,
   renderAuditStampHelper,
 } from "../../../generator/typescript/emit/audit-stamp.js";
-import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
-import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
@@ -95,10 +93,7 @@ import {
   type OpFragment,
   renderAggregate,
   renderContextIntegrationTest,
-  renderEnumsAndValueObjects,
-  renderEvents,
   renderHttpIndex,
-  renderIds,
   renderRuntimeSchema,
   renderSchema,
   renderServiceTestsFile,
@@ -109,6 +104,25 @@ import {
   buildExternSubclassFile,
   externReexportFile,
 } from "../../../generator/typescript/extern-builder.js";
+import {
+  apiFiles,
+  apiModules,
+  authModule,
+  barrel,
+  contextFiles,
+  contextLayoutAdapter,
+  contextModules,
+  dispatchModule,
+  type HonoArtifact,
+  type HonoArtifactCategory,
+  NODE_FILES,
+  NODE_MODULES,
+  nodeModuleResolver,
+  obsModule,
+  resourceFile,
+  resourceModule,
+  routesApiOf,
+} from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
   type ReadScopeSpec,
@@ -135,7 +149,9 @@ import {
   forwardsCallerCredential,
 } from "../../../ir/enrich/hosting-facts.js";
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
+import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
+import { codeLayout } from "../../../ir/plan/code-layout.js";
 import { handlerFor } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import {
@@ -185,7 +201,8 @@ import {
 import { mergeContexts } from "../../../ir/util/merge-contexts.js";
 import { orgContextPlan } from "../../../ir/util/org-context.js";
 import { contextsHaveProvenancedField } from "../../../ir/util/prov-id.js";
-import { valueObjectPool } from "../../../ir/util/reachable-types.js";
+// Hono-framework builders now live in this package (P2b) — siblings.
+import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
   resolveContextSchema,
@@ -211,41 +228,16 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-// Hono-framework builders now live in this package (P2b) — siblings.
-import { enumPool } from "../../../ir/util/reachable-types.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
-import {
-  aggregateModule,
-  apiFiles,
-  apiModules,
-  authFile,
-  authModule,
-  barrel,
-  busModule,
-  contextFiles,
-  contextLayoutAdapter,
-  contextModules,
-  dispatchModule,
-  type HonoArtifact,
-  type HonoArtifactCategory,
-  NODE_FILES,
-  NODE_MODULES,
-  nodeModuleResolver,
-  obsModule,
-  repositoryModule,
-  resourceFile,
-  resourceModule,
-  routesApiOf,
-} from "../../../generator/typescript/layout.js";
-import { codeLayout } from "../../../ir/plan/code-layout.js";
 import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitAuthFiles } from "./auth-emit.js";
+import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { raisesNotImplemented } from "./error-ladder.js";
 import {
   buildContextBusFile,

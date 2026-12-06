@@ -1,4 +1,3 @@
-import { authModule, NODE_MODULES } from "../layout.js";
 import { foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
 import {
   aggregateTableName,
@@ -44,6 +43,7 @@ import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { TS_RUNTIME } from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
+import { authModule, NODE_MODULES } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import {
   HISTORY_TABLES_OF,

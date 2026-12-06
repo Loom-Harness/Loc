@@ -155,12 +155,12 @@ aggregate Order with crudish {
 ::: tabs backend
 == node
 ```ts
-// http/order.routes.ts — z.discriminatedUnion keyed on "type"
+// <api>/order.routes.ts — z.discriminatedUnion keyed on "type"
 export const stringOrOutOfStock = z.discriminatedUnion("type", [
   z.object({ type: z.literal("string"), value: z.string() }),
   z.object({ type: z.literal("OutOfStock"), sku: z.string() }),
 ]).openapi("stringOrOutOfStock");
-// domain/order.ts — the body returns the tagged value
+// <context>/order.ts — the body returns the tagged value
 public reserve(sku: string): ({ type: "string"; value: string } | { type: "OutOfStock"; sku: string }) {
   return { type: "OutOfStock", ...(({ sku: sku })) };
 }
@@ -265,7 +265,7 @@ For the `reserve(): string or OutOfStock` above, the error variant becomes a `40
 ::: tabs backend
 == node
 ```ts
-// http/order.routes.ts — the reserve handler
+// <api>/order.routes.ts — the reserve handler
 const result = aggregate.reserve(body.sku);
 await repo.save(aggregate);
 if (result.type === "OutOfStock") {

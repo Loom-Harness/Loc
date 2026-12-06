@@ -6,8 +6,8 @@
 
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { inRowTenant } from "../row-tenant.js";
 import { barrel, NODE_MODULES } from "../layout.js";
+import { inRowTenant } from "../row-tenant.js";
 
 // ---------------------------------------------------------------------------
 // mikro-orm.config.ts — the standard MikroORM config module.

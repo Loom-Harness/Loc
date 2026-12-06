@@ -151,7 +151,7 @@ playground surfaces this explicitly instead of failing silently.
 A `platform: mock` deployable is a Hono backend too, so it bundles and boots in
 a worker like any other, and a frontend that `targets:` it previews against it
 (the Mock backend example). Its project has no database layer (no
-`db/schema.ts`), and the playground goes by that, not by the platform name:
+schema module), and the playground goes by that, not by the platform name:
 
 - The bundle entry re-exports `bootApp` and `createApp` only — no schema, no
   drizzle, no PGlite (`makeEntryStdin`, `schemaEntryFor`) — and the bundle gets
@@ -376,7 +376,7 @@ system has several. Its schema comes only from
 the workspace's **recorded migration chain** (`migrations/<contexts|deployables>/<chain>/*.json`, below), the
 way a deployed backend's does. On every Boot the build worker renders the
 chain to the migration files the generated Hono backend carries in
-`db/migrations/` (`migrationPlan` in `src/build/evolution.ts`, over the same
+`migrations/` (`migrationPlan` in `src/build/evolution.ts`, over the same
 `migrationUnits` renderer `ddd generate system` uses), and the runtime applies
 the units after the last one the database applied, which
 `__loom.schema_meta` records as `chain_head` (`src/runtime/migrate.ts`). A

@@ -47,12 +47,12 @@ import { lowerFirst } from "../../../util/naming.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbols/plan.js";
+import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
 import { renderTsType, type TsRenderContext } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { PORT_POOL_MODULE, repoPortName } from "../repository-port-builder.js";
 import { refsTsSymbol } from "../ts-symbols.js";
 import { renderOperationReturnType } from "./aggregate.js";
-import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
 
 /** Emit the `domain/services.ts` file for a context's domain services, or
  *  `undefined` when the context declares none. */

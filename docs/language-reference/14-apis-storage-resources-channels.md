@@ -41,11 +41,11 @@ The contract mounts under `/api/<aggregate-plural>`; CRUD routes are derived fro
 ::: tabs backend
 == node
 ```ts
-// http/index.ts — the api's aggregates each mount a sub-router under /api
+// host/app.ts — the api's aggregates each mount a sub-router under /api
 app.route("/api/orders", orderRoutes(new OrderRepository(db, events)));
 app.route("/api/realtime", realtimeRoutes());   // present only when a channel is declared
 
-// http/order.routes.ts — derived CRUD, one createRoute() per operation
+// <api>/order.routes.ts — derived CRUD, one createRoute() per operation
 createRoute({ method: "post", path: "/",      operationId: "createOrder", /* … */ });
 createRoute({ method: "get",  path: "/{id}",  operationId: "getOrder",    /* … */ });
 createRoute({ method: "get",  path: "/",      operationId: "listOrders",  /* … */ });

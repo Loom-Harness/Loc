@@ -905,7 +905,7 @@ source generator.
 
 ```
 http/workflows.ts             — POST /workflows/<snake_workflow> per workflow
-http/index.ts                 — mounts the workflows router under /workflows
+host/app.ts                   — mounts the workflows router under /workflows
 ```
 
 A plain workflow's handler reads through repositories on the request's `db`

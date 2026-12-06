@@ -4,11 +4,11 @@ import { lowerFirst } from "../../../util/naming.js";
 import { ruleCode, ruleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { barrel, NODE_MODULES } from "../layout.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { refsTsSymbol, T } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
-import { barrel, NODE_MODULES } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Enums + value objects emitted into one file.  Enums become
@@ -89,27 +89,31 @@ export function valueTypesNamed(valueObjects: readonly ValueObjectIR[]): Set<str
       case "valueobject":
       case "enum":
         out.add(t.name);
-        return;
+        break;
       case "array":
-        return visit(t.element);
+        visit(t.element);
+        break;
       case "optional":
-        return visit(t.inner);
+        visit(t.inner);
+        break;
       case "genericInstance":
-        return visit(t.arg);
+        visit(t.arg);
+        break;
       case "union":
-        return t.variants.forEach(visit);
+        for (const v of t.variants) visit(v);
+        break;
       case "action":
         if (t.arg) visit(t.arg);
-        return;
+        break;
       case "id":
       case "entity":
       case "primitive":
       case "none":
       case "slot":
-        return;
+        break;
       default: {
         const never: never = t;
-        return never;
+        throw new Error(`unhandled type ${String(never)}`);
       }
     }
   };

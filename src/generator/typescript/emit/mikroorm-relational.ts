@@ -36,6 +36,7 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
@@ -101,7 +102,6 @@ import {
   tsParamType,
   usesRawFragment,
 } from "./mikroorm-shared.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 
 const N = DOMAIN_NAMES.ts;
 

@@ -41,7 +41,7 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
   it("still refuses to boot without the OIDC env, and with it registers", async () => {
     await withHonoProject(OIDC_SYSTEM, (dir) => {
       // Importing the module exits nothing; registering the verifier is the boot step.
-      const code = `import { registerOidcVerifier } from "./auth/oidc.ts";\nregisterOidcVerifier();\nconsole.log("registered");\n`;
+      const code = `import { registerOidcVerifier } from "./platform/auth/oidc.ts";\nregisterOidcVerifier();\nconsole.log("registered");\n`;
       const bare = runScript(dir, code);
       expect(bare.status).not.toBe(0);
       expect(bare.output).toContain("config_missing");

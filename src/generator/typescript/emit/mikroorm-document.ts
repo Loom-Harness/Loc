@@ -21,6 +21,7 @@ import { lines } from "../../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
   docTypeAlias,
@@ -49,7 +50,6 @@ import { mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
 import { maskUserImport, tsParamType, usesRawFragment } from "./mikroorm-shared.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 
 const N = DOMAIN_NAMES.ts;
 

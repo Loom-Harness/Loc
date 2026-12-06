@@ -37,9 +37,9 @@ import { decodeField, type WireValueObjectFields } from "../../_channels/wire-co
 import { tsImportSlot } from "../../_imports/ts.js";
 import { freshName, TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
+import { authModule, barrel, obsModule } from "../layout.js";
 import { T, TT } from "../ts-symbols.js";
 import { TS_WIRE_DECODE } from "../wire-codec.js";
-import { authModule, barrel, obsModule } from "../layout.js";
 
 /** The per-binding driver pick in `createChannelTransports` — a direct
  *  call when one driver is wired, a transport-discriminated ternary chain

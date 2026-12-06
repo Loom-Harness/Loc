@@ -43,11 +43,6 @@ import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
-import { savePreconditionArmLines } from "../save-precondition-arm.js";
-import { T, TT } from "../ts-symbols.js";
-import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
-import { BUILD_HASH_FILE } from "./build-info.js";
-import { MIGRATION_LEDGER_TABLE, MIGRATIONS_DIR } from "./migrations.js";
 import {
   authModule,
   barrel,
@@ -58,6 +53,11 @@ import {
   resourceModule,
   routesModule,
 } from "../layout.js";
+import { savePreconditionArmLines } from "../save-precondition-arm.js";
+import { T, TT } from "../ts-symbols.js";
+import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
+import { BUILD_HASH_FILE } from "./build-info.js";
+import { MIGRATION_LEDGER_TABLE, MIGRATIONS_DIR } from "./migrations.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the

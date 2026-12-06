@@ -18,9 +18,9 @@ import type {
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { snake } from "../../../util/naming.js";
 import { tsImportSlot } from "../../_imports/ts.js";
+import { authModule } from "../layout.js";
 import { renderTsType } from "../render-expr.js";
 import { TT } from "../ts-symbols.js";
-import { authModule } from "../layout.js";
 
 /**
  * The `User` type-only import a `mask unless` aggregate's repository needs.

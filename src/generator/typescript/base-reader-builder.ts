@@ -47,6 +47,14 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
+import {
+  aggregateModule,
+  authModule,
+  barrel,
+  NODE_MODULES,
+  repositoryModule,
+  routesModule,
+} from "./layout.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
 import {
@@ -58,14 +66,6 @@ import {
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
-import {
-  aggregateModule,
-  authModule,
-  barrel,
-  NODE_MODULES,
-  repositoryModule,
-  routesModule,
-} from "./layout.js";
 
 const N = DOMAIN_NAMES.ts;
 

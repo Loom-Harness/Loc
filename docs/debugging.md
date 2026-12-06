@@ -199,7 +199,7 @@ the frame files it saw, what the map covers, and the usual cause:
 ```
 ddd trace: no frame matched the sourcemap (0 of 3 stack frame(s)).
   frame files: /app/dist/index.js
-  out/debug/sourcemap.json covers 19 generated file(s), e.g. api/domain/issue.ts, …
+  out/debug/sourcemap.json covers 19 generated file(s), e.g. api/<context>/issue.ts, …
   A BUNDLED frame (dist/…, *.min.js, a single-file build) names the bundle, not the
   generated file the map is keyed by. Run the process from the generated sources, or
   resolve the bundle's own source map first (`node --enable-source-maps`), …
@@ -223,7 +223,7 @@ layer finer regions on top of it. So:
 
 | A `.ddd` line holding… | resolves to |
 |---|---|
-| an `operation` header | the method's real generated line — `domain/order.ts:155` |
+| an `operation` header | the method's real generated line — `orders/order.ts:155` |
 | a statement inside an operation, or a workflow body | its own generated line (`file:line`), plus a `:column` on TS/Hono |
 | a **property, `invariant`, or `derived` field** of an aggregate | `file:1` — the enclosing whole-file region, once per file the construct fanned out into (42 of them for one property, on `examples/acme.ddd`) |
 | a repository `find` declaration | `file:1`, likewise |
@@ -242,7 +242,7 @@ four backends).
 
 ```bash
 node bin/cli.js breakpoints app.ddd --line 42 --map out/debug/sourcemap.json
-# hono_api/domain/order.ts:55:12
+# hono_api/<context>/order.ts:55:12
 ```
 
 A `.ddd` line that fans out to several generated files lists them all,
@@ -252,7 +252,7 @@ a valid answer, not a failure).
 **Enclosing regions are dropped when the line maps something of its own.** A
 statement inside an operation is *also* covered by its aggregate's whole-file
 regions, so the raw fan-out answered `label := note` with the real
-`domain/order.ts:29:18` plus `order.test.ts:1`, `order.ts:1` and
+`orders/order.ts:29:18` plus `order.test.ts:1`, `order.ts:1` and
 `order.routes.ts:1` — breakpoint sites on an import statement. Those coarse
 targets are listed only for a line that has no finer mapping (an
 `aggregate Order {` header, a plain property), where they are the answer.
@@ -261,8 +261,8 @@ targets are listed only for a line that has no finer mapping (an
 operation body records a region of its own carrying the member's origin
 (`declarationSubRegion`, `src/generator/_trace/sourcemap.ts`), so
 `operation complete(note: string) when status == InProgress {` resolves to the
-method's real generated line — `domain/workOrder.ts:155`, not
-`domain/workOrder.ts:1`, which is what an engineer asking for a breakpoint on
+method's real generated line — `<context>/workOrder.ts:155`, not
+`<context>/workOrder.ts:1`, which is what an engineer asking for a breakpoint on
 that line meant (finding F-021). Statement lines inside the member are
 unaffected: their own regions are narrower in origin terms and still win,
 column and all.

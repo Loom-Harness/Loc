@@ -4,8 +4,6 @@ import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lowerFirst } from "../../util/naming.js";
 import { tsImportSlot } from "../_imports/ts.js";
 import { renderOperationReturnType } from "./emit/aggregate.js";
-import { renderTsType } from "./render-expr.js";
-import { TT } from "./ts-symbols.js";
 import {
   aggregateBaseModule,
   aggregateExternModule,
@@ -13,6 +11,8 @@ import {
   barrel,
   NODE_MODULES,
 } from "./layout.js";
+import { renderTsType } from "./render-expr.js";
+import { TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
 // Extern operation seam — the TS/Hono domain extension point

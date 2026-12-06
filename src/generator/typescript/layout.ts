@@ -25,9 +25,9 @@
 //   <root>      package.json, tsconfig, tsup/vitest/drizzle config, Dockerfile
 // ---------------------------------------------------------------------------
 
-import type { EmitCtx, EmittedArtifact } from "../_adapters/index.js";
 import type { CodeLayout } from "../../ir/plan/code-layout.js";
 import { lowerFirst, snake } from "../../util/naming.js";
+import type { EmitCtx, EmittedArtifact } from "../_adapters/index.js";
 
 /** A context or api folder: the name in kebab case (`CustomerMgmt` →
  *  `customer-mgmt`, `SalesApi` → `sales-api`). */

@@ -50,7 +50,7 @@ import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { createApp } from ${J(join(deplDir, "host/app.ts"))};
 import { createInProcessDispatcher, startOutboxRelay } from ${J(join(deplDir, "host/workflows.ts"))};
-import { projectionTee } from ${J(join(deplDir, "http/projections.ts"))};
+import { projectionTee } from ${J(join(deplDir, "host/projections.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

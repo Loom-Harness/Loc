@@ -459,7 +459,7 @@ The node read, for `Item with tenantOwned` and a `cost` masked unless
 `currentUser.role == "manager"`:
 
 ```ts
-// http/item.routes.ts — GET /{id}
+// <api>/item.routes.ts — GET /{id}
 const __scope = JSON.stringify([requireCurrentUser().operatingOrg, requireCurrentUser().role]);
 const __hit = await itemCache.read(id, __scope);
 if (__hit) {

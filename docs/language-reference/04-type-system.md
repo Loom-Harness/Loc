@@ -66,7 +66,7 @@ The host-language field/column declarations:
 ::: tabs backend
 == node
 ```ts
-// db/schema.ts — Drizzle pg-core. money carries explicit precision (see below).
+// <context>/schema.ts — Drizzle pg-core. money carries explicit precision (see below).
 qty: integer("qty").notNull(),
 bigQty: bigint("big_qty", { mode: "number" }).notNull(),
 rate: numeric("rate").notNull(),
@@ -200,7 +200,7 @@ The column pins precision `19, 4` where the ORM exposes it (the shared DDL alway
 ::: tabs backend
 == node
 ```ts
-// db/schema.ts — explicit precision/scale, unlike a bare `decimal`
+// <context>/schema.ts — explicit precision/scale, unlike a bare `decimal`
 total: numeric("total", { precision: 19, scale: 4 }).notNull(),
 ```
 == dotnet
@@ -230,13 +230,13 @@ The contrast that matters is the **wire** type. On the response DTO `total` is a
 ::: tabs backend
 == node
 ```ts
-// http/order.routes.ts — money field is z.string(), not z.number()
+// <api>/order.routes.ts — money field is z.string(), not z.number()
 export const OrderResponse = z.object({
   rate: z.number(),     // decimal → number
   total: z.string(),    // money   → string
   // …
 });
-// db/repositories/order-repository.ts — toWire(): rate: root.rate, total: root.total.toFixed(4)
+// <context>/order.repository.ts — toWire(): rate: root.rate, total: root.total.toFixed(4)
 ```
 == dotnet
 ```csharp
@@ -338,11 +338,11 @@ criterion PatientsBornBefore(cutoff: date) of Patient = this.birthDate < cutoff
 ::: tabs backend
 == node
 ```ts
-// db/schema.ts — `mode: "string"`: the default Date mode would build a JS Date at LOCAL midnight
+// <context>/schema.ts — `mode: "string"`: the default Date mode would build a JS Date at LOCAL midnight
 birthDate: date("birth_date", { mode: "string" }).notNull(),
-// http/patient.routes.ts — the request schema refuses a non-date as a 422
+// <api>/patient.routes.ts — the request schema refuses a non-date as a 422
 birthDate: z.string().date(),
-// domain/patient.ts
+// <context>/patient.ts
 get birthYear(): number { return Number((this._birthDate).slice(0, 4)); }
 get daysToVisit(): number { return Math.round((Date.parse(this._nextVisit === null ? this._birthDate : this._nextVisit) - Date.parse(this._birthDate)) / 86400000); }
 ```
@@ -394,7 +394,7 @@ aggregate Order {
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts — milliseconds arithmetic on Date
+// <context>/order.ts — milliseconds arithmetic on Date
 get dueAt(): Date { return new Date((this._placedAt).getTime() + (((3) * 86400000))); }
 get overdue(): boolean { return ((new Date()).getTime() - (this._placedAt).getTime()) > ((48) * 3600000); }
 ```
@@ -443,9 +443,9 @@ aggregate Order {
 ::: tabs backend
 == node
 ```ts
-// db/schema.ts
+// <context>/schema.ts
 attachment: jsonb("attachment").notNull(),
-// http/order.routes.ts — the FileRef wire record, expanded inline
+// <api>/order.routes.ts — the FileRef wire record, expanded inline
 attachment: z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() }),
 ```
 == dotnet
@@ -535,9 +535,9 @@ The host member is a wrapped id, not a raw `Guid`/`UUID`:
 ::: tabs backend
 == node
 ```ts
-// db/schema.ts — plain uuid column; the id branding lives in the domain layer
+// <context>/schema.ts — plain uuid column; the id branding lives in the domain layer
 customer: uuid("customer").notNull(),
-// db/repositories/order-repository.ts rehydrates it: customer: Ids.CustomerId(root.customer)
+// <context>/order.repository.ts rehydrates it: customer: Ids.CustomerId(root.customer)
 ```
 == dotnet
 ```csharp
@@ -588,7 +588,7 @@ aggregate Order {
 ::: tabs backend
 == node
 ```ts
-tags: text("tags").array().notNull(),   // db/schema.ts
+tags: text("tags").array().notNull(),   // <context>/schema.ts
 // OrderResponse: tags: z.array(z.string())
 ```
 == dotnet
@@ -786,12 +786,12 @@ No backend serializes its framework-native paging type — each maps to the one 
 ::: tabs backend
 == node
 ```ts
-// http/order.routes.ts
+// <api>/order.routes.ts
 export const OrderPaged = z.object({
   items: z.array(OrderResponse), page: z.number().int(), pageSize: z.number().int(),
   total: z.number().int(), totalPages: z.number().int(),
 }).openapi("OrderPaged");
-// db/repositories/order-repository.ts — count() + limit/offset, totalPages = ceil(total / pageSize)
+// <context>/order.repository.ts — count() + limit/offset, totalPages = ceil(total / pageSize)
 ```
 == dotnet
 ```csharp
