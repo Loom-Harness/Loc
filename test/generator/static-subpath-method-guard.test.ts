@@ -140,20 +140,28 @@ describe("the shared derivation", () => {
 });
 
 describe("each backend mounts the guard ahead of routing", () => {
-  it("node — a middleware inside the aggregate router", async () => {
+  it("node — one middleware on the root app, ahead of every router", async () => {
+    // Wiring (string tier): the order of registration is what makes the guard
+    // run before the `/{id}` param validator, and nothing a booted request
+    // answers says which router carried the guard.
     const files = await generateSystemFiles(src("node"));
-    const routes = fileEndingWith(files, "http/customer.routes.ts");
-    expect(routes).toContain(
-      'const staticSubpathMethods: Record<string, string[]> = { by_email: ["GET"] }',
+    const index = fileEndingWith(files, "http/index.ts");
+    expect(index).toContain(
+      'const staticSubpathMethods: Record<string, string[]> = { "/api/customers/by_email": ["GET"] }',
     );
-    expect(routes).toContain('app.use("/:__seg"');
-    // Before the `/{id}` route it protects — `app.use` runs in registration
-    // order, so a guard emitted after the route never sees the request.
-    const guard = routes.indexOf('app.use("/:__seg"');
-    const byId = routes.indexOf('path: "/{id}"');
+    const guard = index.indexOf('app.use("/api/*"');
     expect(guard, "the guard is not emitted").toBeGreaterThan(-1);
-    expect(byId, "the /{id} route is not emitted").toBeGreaterThan(-1);
-    expect(guard).toBeLessThan(byId);
+    // Hono runs handlers in registration order: a guard registered after a
+    // router never sees the request that router's `/{id}` route captures.
+    for (const mount of [
+      'app.route("/api", aRoutes(',
+      'app.route("/api/customers", customerRoutes(',
+    ]) {
+      const at = index.indexOf(mount);
+      expect(at, `${mount} is not mounted`).toBeGreaterThan(-1);
+      expect(guard).toBeLessThan(at);
+    }
+    expect(fileEndingWith(files, "http/customer.routes.ts")).not.toContain("staticSubpathMethods");
   });
 
   it("python — ASGI middleware, added first so it is innermost", async () => {
