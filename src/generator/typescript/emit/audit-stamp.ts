@@ -201,7 +201,7 @@ export function renderAuditStampHelper(
   );
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    sections.some((s) => s.needsContext) ? `import { requestContext } from "../obs/als";` : null,
+    tsImportSlot("~/obs/als"),
     anyPrincipal ? tsImportSlot("~/auth/user-types") : null,
     anyGuard ? `import { ForbiddenError } from "../domain/errors";` : null,
     ...instanceTypes.map(
@@ -221,7 +221,6 @@ function renderAggregateStamps(
   systemId: string,
 ): {
   body: string[];
-  needsContext: boolean;
   needsPrincipal: boolean;
   needsForbidden: boolean;
 } {
@@ -288,12 +287,6 @@ function renderAggregateStamps(
         ]
       : [];
   return {
-    needsContext:
-      tenantlessGuard.length > 0 ||
-      actorBinding(insert).length > 0 ||
-      actorBinding(update).length > 0 ||
-      insertNeedsPrincipal ||
-      updateNeedsPrincipal,
     needsPrincipal: insertNeedsPrincipal || updateNeedsPrincipal,
     needsForbidden: insertGuards.length > 0 || tenantlessGuard.length > 0,
     body: [
@@ -301,7 +294,7 @@ function renderAggregateStamps(
       "// a save with no user behind it is stamped by `causedBy`, else the system id.",
       `export function ${stampInsertFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("insert")}): T {`,
       ...(tenantlessGuard.length > 0 || actorBinding(insert).length > 0 || insertNeedsPrincipal
-        ? ["  const ctx = requestContext();"]
+        ? [`  const ctx = ${T.requestContext}();`]
         : []),
       ...tenantlessGuard,
       ...actorBinding(insert),
@@ -314,7 +307,7 @@ function renderAggregateStamps(
       "// are dropped from the result so the upsert's `set` leaves them immutable.",
       `export function ${stampUpdateFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("update")}): Partial<T> {`,
       ...(actorBinding(update).length > 0 || updateNeedsPrincipal
-        ? ["  const ctx = requestContext();"]
+        ? [`  const ctx = ${T.requestContext}();`]
         : []),
       ...actorBinding(update),
       `  ${stripBinding}`,

@@ -1,5 +1,34 @@
 {
   "title": "`principalCopy` — the audit actor is `{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }` and nothing else; a save with no user behind it is stamped by `causedBy`",
   "doc": "auth",
-  "backends": "ALL"
+  "backends": "ALL",
+  "apiCaller": {
+    "//": "The fixture's subject is the audit row of an audited command, the stamps of a reactor's save and of a seed; the CRUD surface `crudish` derives around Receipt, Topic and the registry is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "createOrg": "tenantRegistryRow",
+      "getOrgById": "tenantRegistryRow",
+      "destroyOrg": "tenantRegistryRow",
+      "updateOrg": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow",
+      "allNote": "autoFindAll",
+      "createReceipt": "create",
+      "getReceiptById": "getById",
+      "destroyReceipt": "destroy",
+      "updateReceipt": "crudishUpdate",
+      "createTopic": "create",
+      "getTopicById": "getById",
+      "destroyTopic": "destroy",
+      "updateTopic": "crudishUpdate"
+    },
+    "unattributed": [
+      "api.notes.history (no derived operation)"
+    ]
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the `seed { Topic { … } }` row: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
 }

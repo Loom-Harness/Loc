@@ -19,6 +19,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PRINCIPAL_COPY_FIELDS } from "../../src/ir/plan/principal-copy.js";
+import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 const SRC_DIR = path.resolve(__dirname, "../../src");
@@ -67,7 +68,9 @@ system S {
 
 describe("principalCopy census", () => {
   it("spells the copy's fields only in the plan", () => {
-    const spellers = tsFiles(SRC_DIR)
+    const files = tsFiles(SRC_DIR);
+    expectReach("src/ TypeScript files", files.length, 1000);
+    const spellers = files
       .filter((f) => /\bhomeOrg\b/.test(fs.readFileSync(f, "utf8")))
       .map((f) => path.relative(SRC_DIR, f).split(path.sep).join("/"));
     expect(spellers.sort()).toEqual(Object.keys(HOME_ORG_SPELLERS).sort());

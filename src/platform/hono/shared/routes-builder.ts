@@ -77,7 +77,6 @@ import {
   versionCheckField,
 } from "../../../ir/enrich/version-check.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
-import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import {
   canOpLadder,
@@ -590,12 +589,7 @@ export function buildRoutesFile(
     // Needs the schema tables (runtime value), a UUID, and the db/events
     // types for the transactional repo (mirrors the workflow routes' imports).
     lines.push(`import { randomUUID } from "node:crypto";`);
-    if (fileHasAudit)
-      lines.push(
-        auditSensitiveFields(agg).length > 0
-          ? `import { auditActor, auditSnapshots } from "../audit/actor";`
-          : `import { auditActor } from "../audit/actor";`,
-      );
+    if (fileHasAudit) lines.push(`import { auditActor } from "../audit/actor";`);
     if (usingMikro) {
       // MikroORM edition: `db` is the EntityManager and the history rows are
       // its Row entities (`em.insert(<Row>, …)`), so pull the entity classes +
@@ -1107,7 +1101,12 @@ export function buildRoutesFile(
       lines.push(`          targetType: "${agg.name}",`);
       lines.push(`          targetId: created.id as string,`);
       lines.push(`          actor,`);
-      for (const m of auditSnapshotMembers(agg, "null", "repoTx.toWire(created)"))
+      for (const m of auditSnapshotMembers(
+        agg,
+        "null",
+        "repoTx.toWire(created)",
+        `${T.auditSnapshots}`,
+      ))
         lines.push(`          ${m}`);
       lines.push(`          at: new Date(),`);
       lines.push(`          status: "ok",`);
@@ -1361,7 +1360,8 @@ export function buildRoutesFile(
       lines.push(`            targetType: "${agg.name}",`);
       lines.push(`            targetId: id,`);
       lines.push(`            actor,`);
-      for (const m of auditSnapshotMembers(agg, "before", "null")) lines.push(`            ${m}`);
+      for (const m of auditSnapshotMembers(agg, "before", "null", `${T.auditSnapshots}`))
+        lines.push(`            ${m}`);
       lines.push(`            at: new Date(),`);
       lines.push(`            status: "ok",`);
       lines.push(`            correlationId: reqCtx?.correlationId ?? null,`);
@@ -1835,7 +1835,8 @@ function auditProvTxLines(args: {
     out.push(`        targetType: "${agg.name}",`);
     out.push(`        targetId: id,`);
     out.push(`        actor,`);
-    for (const m of auditSnapshotMembers(agg, "before", "after")) out.push(`        ${m}`);
+    for (const m of auditSnapshotMembers(agg, "before", "after", `${T.auditSnapshots}`))
+      out.push(`        ${m}`);
     out.push(`        at: new Date(),`);
     out.push(`        status: "ok",`);
     out.push(`        correlationId: reqCtx?.correlationId ?? null,`);

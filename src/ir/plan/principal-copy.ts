@@ -45,7 +45,7 @@ export type PrincipalCopyField = (typeof PRINCIPAL_COPY_FIELDS)[number];
 
 /** The id the system principal carries in the copy and in a `createdBy` /
  *  `updatedBy` stamp with no user behind it (ruling 252). */
-export const SYSTEM_PRINCIPAL_ID = "00000000-0000-0000-0000-000000000000";
+const SYSTEM_PRINCIPAL_ID = "00000000-0000-0000-0000-000000000000";
 
 /** The system id as a value of the principal id type `idType`: the all-zero
  *  uuid for a string or guid id, zero for a numeric one. */

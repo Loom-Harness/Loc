@@ -60,8 +60,6 @@ const NO_READER_ALLOWED: Readonly<Record<string, string>> = {
     "consumed in the IR by `checkMissingEffectMarker` (src/ir/validate/checks/ui-action-body-checks.ts): an awaited call is the handled form of a mutating command; the walkers read the awaited operation off the `variant-match` subject",
   capabilityOrigin:
     "consumed in the IR by `inheritBaseCapabilities` (src/ir/enrich/inherited-capabilities.ts): a concrete re-applying its base's capability inherits that capability's save-time preconditions once; no target needs the origin to render the guard",
-  sensitivity:
-    "consumed in the IR by `fieldRedactedInInspect` (src/ir/enrich/mask-taint.ts): `synthesizeInspect` redacts the leaf for every target, and Phoenix's Inspect-impl gate calls the same predicate",
   foldTenantClaim:
     "read through `foldTenancyFor` in `src/ir/enrich/fold-tenancy.ts` (an enrich helper the scan does not cover), which every backend's projection emitter and the migrations builder import",
   loweringViolations:
