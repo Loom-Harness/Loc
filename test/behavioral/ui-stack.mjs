@@ -39,9 +39,9 @@ export function walk(dir, pred, out = []) {
   return out;
 }
 
-/** The one `platform: node` deployable dir: has both http/index.ts and db/schema.ts. */
+/** The one `platform: node` deployable dir: has both host/app.ts and host/schema.ts. */
 export function findNodeDeployable(genDir) {
-  const hits = walk(genDir, (p) => p.endsWith("/http/index.ts")).map((p) => resolve(p, "..", ".."));
+  const hits = walk(genDir, (p) => p.endsWith("/host/app.ts")).map((p) => resolve(p, "..", ".."));
   const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "db", "schema.ts")));
   if (dirs.length !== 1) {
     throw new Error(
@@ -233,8 +233,8 @@ function serverEntrySource({ deplDir, devStub = false, oidc = false }) {
       : "";
   return `
 ${auth}${MIGRATOR_IMPORT}
-import { createApp } from ${J(join(deplDir, "http/index.ts"))};
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
+import { createApp } from ${J(join(deplDir, "host/app.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import { createServer } from "node:http";

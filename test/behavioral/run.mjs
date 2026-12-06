@@ -84,9 +84,9 @@ function walk(dir, pred, out = []) {
   return out;
 }
 
-/** The one `platform: node` deployable dir: has both http/index.ts and db/schema.ts. */
+/** The one `platform: node` deployable dir: has both host/app.ts and host/schema.ts. */
 function findNodeDeployable(genDir) {
-  const hits = walk(genDir, (p) => p.endsWith("/http/index.ts")).map((p) =>
+  const hits = walk(genDir, (p) => p.endsWith("/host/app.ts")).map((p) =>
     resolve(p, "..", ".."),
   );
   const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "db", "schema.ts")));
@@ -162,8 +162,8 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   const seedImport = seedFile && !channelBoot ? `import { runSeeds } from ${J(seedFile)};` : "";
   const seedRun = seedFile && !channelBoot ? "await runSeeds(db);" : "";
   const appImport = channelBoot
-    ? `import { bootApp } from ${J(join(deplDir, "boot.ts"))};`
-    : `import { createApp } from ${J(join(deplDir, "http/index.ts"))};`;
+    ? `import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};`
+    : `import { createApp } from ${J(join(deplDir, "host/app.ts"))};`;
   const bootedDecl = channelBoot ? "\n  let booted;" : "";
   // A producer-only deployable's broker publisher connects asynchronously
   // and nothing holds boot for it, so the harness gives it a moment before
@@ -198,7 +198,7 @@ import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))
 import { createHarness, runTests } from ${J(join(REPO, "web/src/testing/harness.ts"))};
 import { computeVerification } from ${J(join(REPO, "src/verify/verification.ts"))};
 ${appImport}
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 ${authImport}
 ${authMode === "oidc" ? `import { probeCodeFlow } from ${J(join(REPO, "test/support/oidc-code-flow.mjs"))};` : ""}
 ${seedImport}
@@ -418,7 +418,7 @@ async function runCase(c) {
     // Channel-bound deployables boot through the generated `bootApp` (see
     // entrySource): the transports exist only there.
     const channelsPath = join(deplDir, "http", "channels.ts");
-    const bootPath = join(deplDir, "boot.ts");
+    const bootPath = join(deplDir, "host/boot.ts");
     const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\(db, \(handle\)/.test(readFileSync(bootPath, "utf8"));
     const channelBoot =
       (existsSync(channelsPath) &&

@@ -48,6 +48,16 @@ import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
 import { MIGRATION_LEDGER_TABLE, MIGRATIONS_DIR } from "./migrations.js";
+import {
+  authModule,
+  barrel,
+  NODE_MODULES,
+  obsFile,
+  obsModule,
+  repositoryModule,
+  resourceModule,
+  routesModule,
+} from "../layout.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the
@@ -201,8 +211,8 @@ export function renderHttpIndex(
   // routes (byte-identical).
   const fileUpload = options?.fileUpload;
   const fileStore = fileUpload && {
-    get: ref(tsNamed(`~/resources/${fileUpload.sourceType}`, `${fileUpload.resource}$getBytes`)),
-    put: ref(tsNamed(`~/resources/${fileUpload.sourceType}`, `${fileUpload.resource}$putBytes`)),
+    get: ref(tsNamed(resourceModule(fileUpload.sourceType), `${fileUpload.resource}$getBytes`)),
+    put: ref(tsNamed(resourceModule(fileUpload.sourceType), `${fileUpload.resource}$putBytes`)),
   };
   // Persistence selection (D-REALIZATION-AXES) — the `db` handle createApp
   // threads is drizzle's `NodePgDatabase` by default, or a MikroORM
@@ -212,8 +222,8 @@ export function renderHttpIndex(
   // no domain module, repository, or routes — so they're never mounted here.
   const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
   const aggregateImports = aggregates.flatMap((a) => [
-    `import { ${lowerFirst(a.name)}Routes } from "./${lowerFirst(a.name)}.routes";`,
-    `import { ${a.name}Repository } from "../db/repositories/${lowerFirst(a.name)}-repository";`,
+    `import { ${lowerFirst(a.name)}Routes } from "${routesModule(a.name)}";`,
+    `import { ${a.name}Repository } from "${repositoryModule(a.name)}";`,
   ]);
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
@@ -247,7 +257,7 @@ export function renderHttpIndex(
   // first request (auth enabled, etc.), and by the root framework-fault
   // handlers below (which fire for requests no sub-router claimed, so the
   // per-request child logger the sub-routers use was never bound).
-  const baseLoggerImport = `import { baseLogger } from "../obs/log";`;
+  const baseLoggerImport = `import { baseLogger } from "${obsModule("log")}";`;
   const hasWorkflows = ctx.workflows.length > 0;
   // In-process event dispatch (channels.md): when this deployable has any
   // channel-routed subscription, the generated `http/workflows.ts` exports
@@ -336,13 +346,13 @@ export function renderHttpIndex(
   // stays constructible with no verifier, which is what reading the served
   // document needs.
   const authImport = [
-    tsImportSlot("~/auth/middleware"),
-    tsImportSlot("~/auth/verifier"),
-    tsImportSlot("~/auth/handshake"),
+    tsImportSlot(authModule("middleware")),
+    tsImportSlot(authModule("verifier")),
+    tsImportSlot(authModule("handshake")),
   ];
   const authMount = authRequired
     ? options?.forwardCallerCredential
-      ? `  app.use("*", ${T.authMiddleware});\n  app.use("*", ${ref(tsNamed("~/resources/api-clients", "forwardCallerCredential"))});`
+      ? `  app.use("*", ${T.authMiddleware});\n  app.use("*", ${ref(tsNamed(resourceModule("api-clients"), "forwardCallerCredential"))});`
       : `  app.use("*", ${T.authMiddleware});`
     : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
@@ -511,37 +521,37 @@ export function renderHttpIndex(
       'import { secureHeaders } from "hono/secure-headers";',
       'import { TrieRouter } from "hono/router/trie-router";',
       'import type { ContentfulStatusCode } from "hono/utils/http-status";',
-      'import { emptyBodyAsEmptyObject, frameworkProblemBody, problemParams } from "./problem-details";',
+      `import { emptyBodyAsEmptyObject, frameworkProblemBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
       tsImportSlot("drizzle-orm"),
-      'import { requestIdMiddleware } from "../obs/request-id";',
+      `import { requestIdMiddleware } from "${obsModule("request-id")}";`,
       // `recordDomainFault` joins `registry` here for the root DOMAIN ladder
       // (M-T6.28): a fault answered by the floor must count exactly as the same
       // fault answered by a sub-router, or the fault counters under-report by
       // whichever router forgot its ladder.
-      'import { recordDomainFault, registry } from "../obs/metrics";',
-      `import { ${rootLadderErrorClasses.join(", ")} } from "../domain/errors";`,
+      `import { recordDomainFault, registry } from "${obsModule("metrics")}";`,
+      `import { ${rootLadderErrorClasses.join(", ")} } from "${NODE_MODULES.errors}";`,
       baseLoggerImport,
       ...authImport,
       ...aggregateImports,
       ...baseImports,
-      tsImportSlot("~/http/workflows"),
-      tsImportSlot("~/http/realtime"),
-      tsImportSlot("~/http/projections"),
-      tsImportSlot("~/http/query-projections"),
+      tsImportSlot(NODE_MODULES.workflows),
+      tsImportSlot(NODE_MODULES.realtime),
+      tsImportSlot(NODE_MODULES.projections),
+      tsImportSlot(NODE_MODULES.queryProjections),
       ...explicitRouterImports,
       ...(fileUpload
         ? [
-            tsImportSlot(`~/resources/${fileUpload.sourceType}`),
+            tsImportSlot(resourceModule(fileUpload.sourceType)),
             tsImportSlot("node:crypto", { order: ["randomUUID"], exclusive: true }),
           ]
         : []),
       tsImportSlot("@mikro-orm/postgresql"),
       tsImportSlot("drizzle-orm/node-postgres"),
-      tsImportSlot("~/db/schema"),
-      tsImportSlot("~/db/seed"),
+      tsImportSlot(barrel("schema")),
+      tsImportSlot(NODE_MODULES.seed),
       'import { timingSafeEqual } from "node:crypto";',
       'import { promises as fs } from "node:fs";',
-      tsImportSlot("~/domain/events", {
+      tsImportSlot(barrel("events"), {
         inlineType: true,
       }),
       // (NoopDomainEventDispatcher stays imported on the no-dispatch path —
@@ -561,7 +571,7 @@ export function renderHttpIndex(
       `  events: ${TT.DomainEventDispatcher} = ${defaultEventsExpr},`,
       `): ${T.OpenAPIHono} {`,
       ...(options?.byIdCache
-        ? [`  ${ref(tsNamed("~/cache/by-id-cache", "installByIdCacheEviction"))}();`]
+        ? [`  ${ref(tsNamed(NODE_MODULES.byIdCache, "installByIdCacheEviction"))}();`]
         : []),
       `  const app = new ${T.OpenAPIHono}();`,
       "  // Per-request correlation id + structured request_start /",
@@ -576,7 +586,7 @@ export function renderHttpIndex(
       "  // allowed (with credentials, so the session cookie flows cross-origin).",
       "  // When unset, the fallback is permissive '*' ONLY for an auth-less",
       "  // system; an auth-bearing system denies cross-origin by default (a",
-      "  // session cookie reflected against '*' is unsafe).  Pin http/index.ts",
+      "  // session cookie reflected against '*' is unsafe).  Pin host/app.ts",
       "  // in .loomignore to override.",
       '  const corsAllowlist = (process.env.CORS_ORIGIN ?? "")',
       '    .split(",")',
@@ -648,7 +658,7 @@ export function renderHttpIndex(
       "  };",
       ...SCRAPE_PATHS.map((p) => `  app.use(${JSON.stringify(p)}, scrapeGate);`),
       "  // Prometheus scrape target — the text exposition of the registry in",
-      "  // obs/metrics.ts (default process/runtime metrics + the HTTP",
+      `  // ${obsFile("metrics")} (default process/runtime metrics + the HTTP`,
       "  // counter/histogram recorded by the request-id middleware).  Sits",
       "  // behind the scrape token; a Prometheus server or the OTel collector",
       "  // scrapes it on the deployable's port.",

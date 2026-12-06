@@ -15,7 +15,11 @@
 //               reverse);
 //   path-bearing a build/config file (Dockerfile, csproj, package.json, mix.exs,
 //               yml, …) whose text names paths: it is expected to change, and
-//               its line diff is printed for review;
+//               its line diff is printed for review.  A code file that matches
+//               a counterpart only once every token naming a file or folder of
+//               either tree (`db/migrations`, `http/index.ts`) is reduced to a
+//               placeholder — a comment or string that spells a moved path —
+//               is path-bearing too, with its line diff;
 //   CHANGED     anything else — a real content change the layout move did not
 //               explain.  Exit 1.
 //
@@ -177,6 +181,36 @@ function collectQualifiers(files) {
   return { csNs, javaPkg, pyMod, exMod };
 }
 
+/** Every multi-segment path a cell's files are or sit under, project-relative
+ *  (the deployable folder dropped), with and without its extension. */
+function collectPaths(files) {
+  const out = new Set();
+  for (const p of files.keys()) {
+    const segs = p.split("/").slice(1);
+    for (let i = 1; i <= segs.length; i++) {
+      const sub = segs.slice(0, i).join("/");
+      // A folder (any prefix short of the file) is a path when spelled with
+      // its trailing slash; a file or nested folder also bare.
+      if (i < segs.length) out.add(`${sub}/`);
+      if (i >= 2) {
+        out.add(sub);
+        out.add(sub.replace(/\.[^./]+$/, ""));
+      }
+    }
+  }
+  return [...out].sort((a, b) => b.length - a.length);
+}
+
+/** `text` with every token that names one of `paths` reduced to `<path>`. */
+function reducePaths(text, paths) {
+  if (paths.length === 0) return text;
+  const re = new RegExp(
+    `(?<![\\w.-])(?:\\.{1,2}/)*(?:${paths.map(escapeRe).join("|")})(?![\\w-])`,
+    "g",
+  );
+  return text.replace(re, "<path>");
+}
+
 function normalise(p, text, q) {
   const e = ext(p);
   let t = text;
@@ -216,6 +250,7 @@ function normalise(p, text, q) {
       );
     }
   }
+  if (q.paths) t = reducePaths(t, q.paths);
   // Blank-line runs left by dropped lines carry no meaning.
   return `${t
     .replace(/[ \t]+$/gm, "")
@@ -238,7 +273,9 @@ function chunks(norm) {
     if (line !== "") cur.push(line);
   }
   if (cur.length) out.push(cur.join("\n"));
-  return out.map(sha);
+  // A generated file's header line and the empty-module marker are the same
+  // in every file; how many files carry them is the layout's business.
+  return out.filter((c) => !/^(?:\/\/ Auto-generated\.[^\n]*|export \{\};)$/.test(c)).map(sha);
 }
 
 function lineDiff(a, b) {
@@ -275,7 +312,16 @@ export function explainCell(before, after) {
   }
   for (const [p, t] of after) if (before.get(p) !== t) newA.set(p, t);
 
-  // Non-code files are compared at their own path only.
+  // Non-code files: identical content at another path is a move; anything
+  // else is compared at its own path.
+  for (const [p, t] of [...goneB]) {
+    if (isCode(p)) continue;
+    const to = [...newA].find(([p2, t2]) => !isCode(p2) && t2 === t && !before.has(p2))?.[0];
+    if (to === undefined) continue;
+    goneB.delete(p);
+    newA.delete(to);
+    r.moved.push(`${p} -> ${to}`);
+  }
   for (const [p, t] of [...goneB]) {
     if (isCode(p)) continue;
     goneB.delete(p);
@@ -305,25 +351,47 @@ export function explainCell(before, after) {
     else r.unchanged++;
   }
 
-  // Regrouping: the remaining files' declaration chunks as multisets.
+  // Files that match only once moved-path text is reduced: path-bearing.
+  const qp = { ...q, paths: collectPaths(new Map([...before, ...after])) };
+  const pathB = new Map([...normB].map(([p]) => [p, normalise(p, goneB.get(p), qp)]));
+  const pathA = new Map([...normA].map(([p]) => [p, normalise(p, newA.get(p), qp)]));
+  const byPathHashA = new Map();
+  for (const [p, n] of pathA) byPathHashA.set(sha(n), [...(byPathHashA.get(sha(n)) ?? []), p]);
+  for (const [p, n] of [...pathB]) {
+    const cands = byPathHashA.get(sha(n));
+    if (!cands?.length) continue;
+    const to = cands.includes(p) ? p : cands[0];
+    cands.splice(cands.indexOf(to), 1);
+    r.pathBearing.push({
+      path: to === p ? p : `${p} -> ${to}`,
+      diff: lineDiff(normB.get(p), normA.get(to)),
+    });
+    normB.delete(p);
+    normA.delete(to);
+    pathB.delete(p);
+    pathA.delete(to);
+  }
+
+  // Regrouping: the remaining files' declaration chunks (moved-path text
+  // reduced) as multisets.
   const bag = new Map();
   const addAll = (m, d) => {
     for (const [, n] of m) for (const c of chunks(n)) bag.set(c, (bag.get(c) ?? 0) + d);
   };
-  addAll(normB, 1);
-  addAll(normA, -1);
+  addAll(pathB, 1);
+  addAll(pathA, -1);
   const unbalanced = [...bag.values()].some((v) => v !== 0);
   if (!unbalanced) {
-    if (normB.size || normA.size)
+    if (pathB.size || pathA.size)
       r.regrouped.push(
-        `${[...normB.keys()].join(", ") || "∅"} => ${[...normA.keys()].join(", ") || "∅"}`,
+        `${[...pathB.keys()].join(", ") || "∅"} => ${[...pathA.keys()].join(", ") || "∅"}`,
       );
   } else {
     // Name the files carrying an unmatched chunk on either side.
     const bad = new Set([...bag].filter(([, v]) => v !== 0).map(([c]) => c));
-    for (const [p, n] of normB) {
+    for (const [p, n] of pathB) {
       if (chunks(n).some((c) => bad.has(c))) {
-        const counterpart = normA.get(p);
+        const counterpart = pathA.get(p);
         r.changed.push({
           path: p,
           diff:
@@ -333,8 +401,8 @@ export function explainCell(before, after) {
         });
       }
     }
-    for (const [p, n] of normA) {
-      if (normB.has(p)) continue;
+    for (const [p, n] of pathA) {
+      if (pathB.has(p)) continue;
       if (chunks(n).some((c) => bad.has(c)))
         r.changed.push({ path: p, diff: ["(new file; chunks not found on the before side)"] });
     }

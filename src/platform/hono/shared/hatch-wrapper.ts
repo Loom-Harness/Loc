@@ -26,6 +26,7 @@ import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { txWrapperCall } from "./routes-builder.js";
 import { entryErrorAnswer, honoWorkflowStmtTarget } from "./workflow-builder.js";
+import { authModule, barrel, repositoryModule } from "../../../generator/typescript/layout.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -219,7 +220,7 @@ export function renderHatchContract(
   const hasUser = hatch.ctx.principal;
   const repos = hatch.ctx.repositories.map(
     (r) =>
-      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(tsNamed(`~/db/repositories/${DOMAIN_NAMES.ts.stem(r.aggName)}-repository`, `${r.aggName}Repository`))}`,
+      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(tsNamed(`${repositoryModule(r.aggName)}`, `${r.aggName}Repository`))}`,
   );
   const decl = [
     `/** What the hand-written body reaches: this context's repositories (inside the`,
@@ -228,8 +229,8 @@ export function renderHatchContract(
     repos.length > 0
       ? `  repositories: { ${repos.join("; ")} };`
       : `  repositories: Record<string, never>;`,
-    `  emit(event: ${refType(tsNamespace("~/domain/events", "Events"))}.DomainEvent): void;`,
-    ...(hasUser ? [`  currentUser?: ${refType(tsNamed("~/auth/user-types", "User"))};`] : []),
+    `  emit(event: ${refType(tsNamespace(barrel("events"), "Events"))}.DomainEvent): void;`,
+    ...(hasUser ? [`  currentUser?: ${refType(tsNamed(authModule("user-types"), "User"))};`] : []),
     `}`,
   ].join("\n");
   let requestType: string;

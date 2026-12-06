@@ -317,7 +317,7 @@ describe.skipIf(!ENABLED)(
         expect(adapterSrc).toContain("docsFiles$putBytes");
         expect(adapterSrc).toContain("docsFiles$getBytes");
         // The global upload/download routes were mounted in createApp.
-        const indexSrc = fs.readFileSync(path.join(proj, "http", "index.ts"), "utf8");
+        const indexSrc = fs.readFileSync(path.join(proj, "host", "app.ts"), "utf8");
         expect(indexSrc).toContain('app.post("/files"');
         expect(indexSrc).toContain('app.get("/files/:key"');
         // The File field serialises as the fixed FileRef object in the aggregate

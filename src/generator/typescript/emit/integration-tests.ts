@@ -49,6 +49,7 @@ import {
   TS_TEST_LITERAL,
   testBodyValueImports,
 } from "./tests.js";
+import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
 
 /** A repository find on `agg` named `name`, or undefined. */
 function findRepoQuery(name: string, aggName: string, ctx: BoundedContextIR): FindIR | undefined {
@@ -306,7 +307,7 @@ export function renderContextIntegrationTest(
   );
   // Value objects, enums, `Ids` and `Decimal` the body constructs or names —
   // the same body-derived set the aggregate-level unit tests import.
-  const value = testBodyValueImports(bodyStr, ctx, "../domain");
+  const value = testBodyValueImports(bodyStr, ctx);
   // A context that runs workflows wires the SYNCHRONOUS in-process dispatcher
   // so a `save`'s emitted event fires its reactors inline (a placed order
   // reserves stock before the next read) — when the deployable emits one;
@@ -324,17 +325,15 @@ export function renderContextIntegrationTest(
   lines.push(
     `import { migrate } from ${JSON.stringify(opts.migrator ?? "drizzle-orm/node-postgres/migrator")};`,
   );
-  lines.push(`import * as schema from "../db/schema";`);
+  lines.push(`import * as schema from "${barrel("schema")}";`);
   if (cascade) {
-    lines.push(`import { createInProcessDispatcher } from "../http/workflows";`);
+    lines.push(`import { createInProcessDispatcher } from "${NODE_MODULES.workflows}";`);
   } else {
-    lines.push(`import { NoopDomainEventDispatcher } from "../domain/events";`);
+    lines.push(`import { NoopDomainEventDispatcher } from "${barrel("events")}";`);
   }
   for (const a of usedAggs) {
-    lines.push(`import { ${a.name} } from "../domain/${lowerFirst(a.name)}";`);
-    lines.push(
-      `import { ${a.name}Repository } from "../db/repositories/${lowerFirst(a.name)}-repository";`,
-    );
+    lines.push(`import { ${a.name} } from "${aggregateModule(a.name)}";`);
+    lines.push(`import { ${a.name}Repository } from "${repositoryModule(a.name)}";`);
   }
   lines.push(...value.domain);
   const uses = {
@@ -367,7 +366,7 @@ export function renderContextIntegrationTest(
     `  pool = new Pool({ connectionString: process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/postgres" });`,
   );
   lines.push(
-    `  await migrate(drizzle(pool, { schema }), { migrationsFolder: "./db/migrations" });`,
+    `  await migrate(drizzle(pool, { schema }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
   );
   lines.push(`});`);
   lines.push("");

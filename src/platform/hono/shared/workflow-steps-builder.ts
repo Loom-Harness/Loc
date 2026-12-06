@@ -18,6 +18,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
+import { authModule } from "../../../generator/typescript/layout.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` and `step` → Hono.
@@ -53,7 +54,7 @@ function savedInput(i: RunStep["undoInputs"][number]): string {
 /** The database handle an undo function and the run helpers take. */
 const RUN_DB_TYPE = "NodePgDatabase<typeof schema>";
 /** The principal an undo function's sends are checked against. */
-const RUN_USER_TYPE = `import("../auth/user-types").User`;
+const RUN_USER_TYPE = `import("${authModule("user-types")}").User`;
 
 /** The record a send dispatches to: its declared fields and whether its
  *  `dispatch<Record>` takes the caller's user. */

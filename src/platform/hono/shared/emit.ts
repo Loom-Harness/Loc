@@ -74,6 +74,8 @@ import {
   aggregateIsAudited,
   renderAuditStampHelper,
 } from "../../../generator/typescript/emit/audit-stamp.js";
+import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
+import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
@@ -97,6 +99,7 @@ import {
   renderEvents,
   renderHttpIndex,
   renderIds,
+  renderRuntimeSchema,
   renderSchema,
   renderServiceTestsFile,
   renderTestsFile,
@@ -108,7 +111,6 @@ import {
 } from "../../../generator/typescript/extern-builder.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
-  READ_SCOPES_PATH,
   type ReadScopeSpec,
   renderReadScopesFile,
   wantsReadScope,
@@ -122,7 +124,6 @@ import {
   drizzleScopeFnName,
 } from "../../../generator/typescript/repository-find-predicate.js";
 import {
-  PORT_POOL_PATH,
   portMembersFromSource,
   type RepoPortSpec,
   renderRepositoryPortsFile,
@@ -211,16 +212,36 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 // Hono-framework builders now live in this package (P2b) — siblings.
+import { enumPool } from "../../../ir/util/reachable-types.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
 import {
-  byLayerLayoutAdapter,
+  aggregateModule,
+  apiFiles,
+  apiModules,
+  authFile,
+  authModule,
+  barrel,
+  busModule,
+  contextFiles,
+  contextLayoutAdapter,
+  contextModules,
+  dispatchModule,
   type HonoArtifact,
   type HonoArtifactCategory,
-} from "./adapters/by-layer-layout.js";
+  NODE_FILES,
+  NODE_MODULES,
+  nodeModuleResolver,
+  obsModule,
+  repositoryModule,
+  resourceFile,
+  resourceModule,
+  routesApiOf,
+} from "../../../generator/typescript/layout.js";
+import { codeLayout } from "../../../ir/plan/code-layout.js";
 import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
@@ -230,7 +251,6 @@ import {
   buildContextBusFile,
   buildContextDispatchFile,
   buildExplicitRoutesFile,
-  dispatchModuleName,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
@@ -542,7 +562,7 @@ import { z } from "zod";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
-${errorImports.length > 0 ? `import { ${errorImports.join(", ")} } from "../domain/errors";\n` : ""}${valueObjectInvariants || domainFloorCodes ? domainFloorProblemTs(valueObjectInvariants, domainFloorCodes) : ""}
+${errorImports.length > 0 ? `import { ${errorImports.join(", ")} } from "${NODE_MODULES.errors}";\n` : ""}${valueObjectInvariants || domainFloorCodes ? domainFloorProblemTs(valueObjectInvariants, domainFloorCodes) : ""}
 /** The wire schema for a \`guid\`-valued id — the canonical dashed-hex uuid
  *  form, and nothing more.
  *
@@ -809,7 +829,7 @@ ${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonP
  *  reaching a router (hono's default \`text/plain\` 404), or reaching one and
  *  falling past every domain arm into the generic 500 — reporting a CLIENT
  *  fault as a server fault.  Both are a second error contract on a wire that
- *  already committed to \`application/problem+json\`.  Shared by http/index.ts's
+ *  already committed to \`application/problem+json\`.  Shared by host/app.ts's
  *  root handlers and every router's \`HTTPException\` arm so they can't drift. */
 export function frameworkProblemBody(status: number, detail: string, instance: string): string {
   const title = REASON_PHRASES[status] ?? "Error";
@@ -986,7 +1006,18 @@ export function generateTypeScriptForContexts(
 ): Map<string, string> {
   const emitTrace = !!options.emitTrace;
   const sourcemap = options.sourcemap;
-  const out = new TsOutputMap("platform/hono/shared/emit");
+  // Where each piece of code lives: one folder per hosted context, one per
+  // served api, beside host/ platform/ kernel/ (generator/typescript/layout.ts).
+  const layout = codeLayout({
+    deployable: system.deployable,
+    contexts,
+    subdomains: system.sys.subdomains,
+    apis: system.sys.apis,
+  });
+  const out = new TsOutputMap(
+    "hono/shared/emit",
+    nodeModuleResolver(contexts, (c) => routesApiOf(layout, c)),
+  );
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
   // A hand-written handler's plan reads the host to decide whether the caller
   // is on its `ctx`.
@@ -1020,7 +1051,7 @@ export function generateTypeScriptForContexts(
   // .NET path already merges this way via a synthetic `merged`
   // context; we mirror that here so `domain/ids.ts`,
   // `domain/value-objects.ts`, `domain/events.ts`, `db/schema.ts`,
-  // `http/workflows.ts` and `http/index.ts` all
+  // `host/workflows.ts` and `host/app.ts` all
   // reflect the FULL aggregate / VO / enum / event set.
   // Union the hosted contexts into one synthetic context (ambient enums / VOs
   // deduped by name — see src/ir/util/merge-contexts.ts) so the shared domain /
@@ -1090,11 +1121,27 @@ export function generateTypeScriptForContexts(
     ...hostedContextIdTypeSources([merged]),
     ...userClaimIdTypeSources(system.sys.user),
   ]);
-  out.set("domain/ids.ts", renderIds(merged, foreignIdNames));
-  out.set("domain/value-objects.ts", renderEnumsAndValueObjects(merged));
-  const servicesFile = renderDomainServices(merged);
-  if (servicesFile) out.set("domain/services.ts", servicesFile);
-  out.set("domain/events.ts", renderEvents(merged));
+  for (const [path, content] of renderContextBarrels({
+    contexts,
+    merged,
+    foreignIdNames,
+    foreignEvents: foreignConsumedEvents,
+    keepEventFrame: eventsKeepOriginFrame(merged),
+    layout,
+  })) {
+    out.set(path, content);
+  }
+  const servicesOf = contexts.flatMap((c) => {
+    const file = renderDomainServices(c);
+    return file ? [{ c, file }] : [];
+  });
+  for (const { c, file } of servicesOf) out.set(contextFiles(c.name).services, file);
+  if (servicesOf.length > 0) {
+    out.set(
+      NODE_FILES.hostServices,
+      `// Auto-generated.\n${servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`).join("\n")}\n`,
+    );
+  }
   // `ConcurrencyError` only when some aggregate in this deployable declares
   // `versioned` OR is event-sourced — mirrors the emitProvenance / emitAudit
   // presence-gating above so a concurrency-free project's errors file stays
@@ -1116,7 +1163,7 @@ export function generateTypeScriptForContexts(
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = hasDomainFloorMessages(merged);
   out.set(
-    "domain/errors.ts",
+    NODE_FILES.errors,
     errorsTs(
       emitConcurrency,
       emitNotImplemented,
@@ -1133,7 +1180,7 @@ export function generateTypeScriptForContexts(
   // catalog `code` a client localizes it by, so there is no backend message
   // catalog.
   out.set(
-    "http/problem-details.ts",
+    NODE_FILES.problemDetails,
     problemDetailsTs(
       anyRouteReadsIfMatch(merged.aggregates),
       emitVoInvariant,
@@ -1141,7 +1188,7 @@ export function generateTypeScriptForContexts(
       aggregateRouteTypes(contexts),
     ),
   );
-  if (emitProvenance) out.set("domain/provenance.ts", PROVENANCE_TS);
+  if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
   // Per-aggregate dataSource lookup — feeds `pgSchema(...)` /
   // `<schema>.table(...)` / `tablePrefix` routing in `renderSchema`.
   // Returns `undefined` for systems without a matching binding, which
@@ -1210,8 +1257,16 @@ export function generateTypeScriptForContexts(
   const mikroShapeOf = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
+    // The MikroORM persistence model stays one deployable-wide module; each
+    // context's `entities` barrel re-exports it.
+    for (const c of contexts) {
+      out.set(
+        contextFiles(c.name).entities,
+        withReexports("// Auto-generated.\n", [NODE_MODULES.hostEntities]),
+      );
+    }
     out.set(
-      "db/entities.ts",
+      NODE_FILES.hostEntities,
       renderMikroEntities(merged.aggregates, merged, mikroShapeOf, {
         audit: auditTargets,
         provenance: provenanceTargets,
@@ -1230,19 +1285,68 @@ export function generateTypeScriptForContexts(
         inbox: inboxPurge,
       }),
     );
-    out.set("mikro-orm.config.ts", renderMikroConfig(searchPathSchemas(system.migrations ?? [])));
+    out.set(NODE_FILES.mikroConfig, renderMikroConfig(searchPathSchemas(system.migrations ?? [])));
   } else {
-    out.set(
-      "db/schema.ts",
-      renderSchema(merged, {
-        audit: auditTargets,
-        provenance: provenanceTargets,
+    // One schema per context (its own tables), the platform's (the
+    // deployable's runtime and history tables, the values of enums no hosted
+    // context declares), and the host's namespace of all of them.
+    const enumOwner = new Map(
+      contexts.flatMap((c) =>
+        c.enums.filter((e) => !e.systemLevel).map((e) => [e.name, c.name] as const),
+      ),
+    );
+    const ownEnums = new Set(enumOwner.keys());
+    const contextSchemas = contexts.map((c) => {
+      const text = renderSchema(c, {
         workflowRuns,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
         resolveStreamContext,
-      }),
+        context: {
+          ownEnum: (n) => enumOwner.get(n) === c.name,
+          enumModule: (n) => {
+            const owner = enumOwner.get(n);
+            return owner ? contextModules(owner).schema : NODE_MODULES.platformSchema;
+          },
+        },
+      });
+      return { c, text };
+    });
+    const sharedEnums = enumPool(merged).filter(
+      (e) =>
+        !ownEnums.has(e.name) &&
+        contextSchemas.some(({ text }) =>
+          new RegExp(`\\b${lowerFirst(e.name)}Values\\b`).test(text),
+        ),
+    );
+    out.set(
+      NODE_FILES.platformSchema,
+      asModule(
+        renderRuntimeSchema({
+          enums: sharedEnums,
+          outbox: hasDurableEvents(merged),
+          workflowRuns,
+          audit: auditTargets,
+          provenance: provenanceTargets,
+        }),
+      ),
+    );
+    for (const { c, text } of contextSchemas) {
+      out.set(
+        contextFiles(c.name).schema,
+        withReexports(text, [
+          NODE_MODULES.platformSchema,
+          ...contexts.filter((o) => o !== c).map((o) => contextModules(o.name).schema),
+        ]),
+      );
+    }
+    out.set(
+      NODE_FILES.hostSchema,
+      withReexports("// Auto-generated.\n", [
+        NODE_MODULES.platformSchema,
+        ...contexts.map((c) => contextModules(c.name).schema),
+      ]),
     );
   }
   // resourceName → sourceType, so a body that issues a resource-op can import
@@ -1271,7 +1375,7 @@ export function generateTypeScriptForContexts(
     for (const e of dispatch?.entries ?? []) {
       const payload = ctx.payloads.find((p) => p.name === e.record);
       sentRecords.set(`${ctx.name}.${e.record}`, {
-        module: `~/http/${dispatchModuleName(ctx.name)}`,
+        module: dispatchModule(ctx.name),
         fn: e.fn,
         usesUser: e.usesUser,
         fields: payload?.fields ?? [],
@@ -1303,12 +1407,12 @@ export function generateTypeScriptForContexts(
       sentRecords,
       delivery,
     );
-    out.set("http/workflows.ts", workflowsContent);
+    out.set(NODE_FILES.workflows, workflowsContent);
     if (sourcemap && workflowOpFragments) {
       for (const frag of workflowOpFragments) {
         sourcemap.fragment(
-          "http/workflows.ts",
-          out.get("http/workflows.ts")!,
+          NODE_FILES.workflows,
+          out.get(NODE_FILES.workflows)!,
           spellMarkers(frag.fragmentText),
           frag.subRegions,
         );
@@ -1317,12 +1421,12 @@ export function generateTypeScriptForContexts(
   }
   if (merged.projections.some(isMaterializedProjection)) {
     out.set(
-      "http/projections.ts",
+      NODE_FILES.projections,
       buildProjectionsFile(merged, usingMikro, chPlan.receivesDurable, system.sys, delivery),
     );
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
-  if (inboxPurge) out.set("http/inbox-purge.ts", buildInboxPurgeFile(usingMikro));
+  if (inboxPurge) out.set(NODE_FILES.inboxPurge, buildInboxPurgeFile(usingMikro));
   // Query-time projections (read-path-architecture.md rev.13) — the always-
   // current read model of the query-time projection read.  Emitted to a distinct
   // file (`http/query-projections.ts`, mounted under `/projections`) since the
@@ -1346,7 +1450,7 @@ export function generateTypeScriptForContexts(
           })
         : [];
     };
-    out.set("http/query-projections.ts", buildQueryProjectionsFile(merged, usingMikro, readsOf));
+    out.set(NODE_FILES.queryProjections, buildQueryProjectionsFile(merged, usingMikro, readsOf));
   }
   // Explicit transport layer (unfoldable-api-derivation.md, A2): one router
   // file per served api whose `route <M> <p> -> <Ctx>.<Handler>` list resolves
@@ -1355,12 +1459,7 @@ export function generateTypeScriptForContexts(
   for (const { ctx, dispatch } of dispatchFiles) {
     if (!dispatch) continue;
     out.set(dispatch.path, dispatch.content);
-    const bus = buildContextBusFile(
-      ctx,
-      dispatchModuleName(ctx.name),
-      dispatch.entries,
-      usingMikro,
-    );
+    const bus = buildContextBusFile(ctx, dispatch.entries, usingMikro);
     out.set(bus.path, bus.content);
   }
   const explicitRouters: { fn: string; module: string; mountPath: string }[] = [];
@@ -1378,10 +1477,10 @@ export function generateTypeScriptForContexts(
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);
-    out.set(`http/${slug}-routes.ts`, content);
+    out.set(apiFiles(api.name).routes, content);
     explicitRouters.push({
       fn: `${slug}Routes`,
-      module: `~/http/${slug}-routes`,
+      module: apiModules(api.name).routes,
       mountPath: API_BASE_PATH,
     });
   }
@@ -1404,7 +1503,7 @@ export function generateTypeScriptForContexts(
     if (objStore && st) fileUpload = { resource: objStore.name, sourceType: st };
   }
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
-  // imported by `http/index.ts` so its eviction wraps every repository.
+  // imported by `host/app.ts` so its eviction wraps every repository.
   const cachedReads = system
     ? contexts.flatMap((ctx) => cachePlanFor(system.sys, ctx, system.deployable).cached)
     : [];
@@ -1412,8 +1511,10 @@ export function generateTypeScriptForContexts(
     ? renderByIdCacheModule(system.sys, system.deployable, cachedReads)
     : null;
   if (byIdCacheModule) out.set(BY_ID_CACHE_PATH, byIdCacheModule);
+  // The api unit holding each aggregate's derived routes.
+  const routesApi = (ctxName: string): string => routesApiOf(layout, ctxName);
   out.set(
-    "http/index.ts",
+    NODE_FILES.hostApp,
     renderHttpIndex(merged, {
       byIdCache: byIdCacheModule !== null,
       authRequired,
@@ -1435,7 +1536,7 @@ export function generateTypeScriptForContexts(
   // `realtimeRoutes()` takes no handle — so the wire is adapter-independent.
   {
     const realtimeFile = buildRealtimeFile(merged, system.sys);
-    if (realtimeFile) out.set("http/realtime.ts", realtimeFile);
+    if (realtimeFile) out.set(NODE_FILES.realtime, realtimeFile);
   }
 
   // Adapter dispatch context — routes-file emission routes through the
@@ -1452,13 +1553,19 @@ export function generateTypeScriptForContexts(
   // Per-aggregate placement: every per-aggregate file routes through the
   // byLayer layout, the one layout this backend emits.
   const placeArtifact = (
-    artifact: HonoArtifact,
+    ctxName: string,
+    placed: HonoArtifact,
     origin?: OriginRef,
     construct?: string,
     opFragments?: OpFragment[],
   ): void => {
-    const finalPath = byLayerLayoutAdapter.pathFor(artifact, emitCtx);
-    out.set(finalPath, finalizeTsModule(artifact.content, { path: finalPath }));
+    const artifact: HonoArtifact = {
+      ...placed,
+      context: placed.context ?? ctxName,
+      ...(placed.category === "http-routes" ? { api: placed.api ?? routesApi(ctxName) } : {}),
+    };
+    const finalPath = contextLayoutAdapter.pathFor(artifact, emitCtx);
+    out.set(finalPath, artifact.content);
     const content = out.get(finalPath)!;
     sourcemap?.file(finalPath, content, origin, construct);
     // Statement-granular sub-regions (source-map) — layered onto
@@ -1472,6 +1579,7 @@ export function generateTypeScriptForContexts(
     }
   };
   const place = (
+    ctxName: string,
     category: HonoArtifactCategory,
     aggregateName: string,
     content: string,
@@ -1480,7 +1588,8 @@ export function generateTypeScriptForContexts(
     opFragments?: OpFragment[],
   ): void => {
     placeArtifact(
-      { name: "", content, category, aggregateName } as HonoArtifact,
+      ctxName,
+      { name: "", content, category, aggregateName, context: ctxName } as HonoArtifact,
       origin,
       construct,
       opFragments,
@@ -1536,17 +1645,41 @@ export function generateTypeScriptForContexts(
       // importing `<Agg>` from `domain/<agg>`, and no path is generated under
       // one model and the user's under another.
       if (agg.operations.some((o) => o.extern)) {
-        place("domain-aggregate-base", agg.name, aggContent, agg.origin, construct, opFragments);
         place(
+          ctx.name,
+          "domain-aggregate-base",
+          agg.name,
+          aggContent,
+          agg.origin,
+          construct,
+          opFragments,
+        );
+        place(
+          ctx.name,
           "domain-aggregate-extern",
           agg.name,
           hatchStub(buildExternSubclassFile(agg, ctx), `${ctx.name}.${agg.name}`),
           agg.origin,
           construct,
         );
-        place("domain-aggregate", agg.name, externReexportFile(agg), agg.origin, construct);
+        place(
+          ctx.name,
+          "domain-aggregate",
+          agg.name,
+          externReexportFile(agg),
+          agg.origin,
+          construct,
+        );
       } else {
-        place("domain-aggregate", agg.name, aggContent, agg.origin, construct, opFragments);
+        place(
+          ctx.name,
+          "domain-aggregate",
+          agg.name,
+          aggContent,
+          agg.origin,
+          construct,
+          opFragments,
+        );
       }
       // Persistence routing.  Event-sourced (`persistedAs: eventLog`) wins
       // over the saving-shape axis — its repository appends to / folds the
@@ -1575,7 +1708,14 @@ export function generateTypeScriptForContexts(
             : shape === "embedded"
               ? buildEmbeddedRepositoryFile(agg, repo, ctx, emitTrace)
               : buildRepositoryFile(agg, repo, ctx, emitTrace, foreignProbesFor(agg, ctx));
-      place("drizzle-repository", agg.name, repoContent, repo?.origin ?? agg.origin, construct);
+      place(
+        ctx.name,
+        "drizzle-repository",
+        agg.name,
+        repoContent,
+        repo?.origin ?? agg.origin,
+        construct,
+      );
       // Relational / embedded reads are SQL over the aggregate's table, so they scope
       // through the generated helper; a document or event-sourced read evaluates
       // in-process and never calls one.
@@ -1601,11 +1741,11 @@ export function generateTypeScriptForContexts(
       const style = emitCtx.styleAdapter ?? layeredStyleAdapter;
       const artifacts = style.emitForAggregate?.(agg, emitCtx) ?? [];
       for (const artifact of artifacts) {
-        placeArtifact(artifact as HonoArtifact, agg.origin, construct);
+        placeArtifact(ctx.name, artifact as HonoArtifact, agg.origin, construct);
       }
       const testsFile = renderTestsFile(agg, ctx, testPrincipalShape(system.sys));
       if (testsFile) {
-        place("domain-test", agg.name, testsFile, agg.origin, construct);
+        place(ctx.name, "domain-test", agg.name, testsFile, agg.origin, construct);
       }
     }
     // Value-object and domain-service unit tests (test-placement.md) —
@@ -1614,11 +1754,13 @@ export function generateTypeScriptForContexts(
     // declares a `test`, so a test-free project stays byte-identical.
     for (const vo of ctx.valueObjects) {
       const voTests = renderVoTestsFile(vo, ctx, testPrincipalShape(system.sys));
-      if (voTests) place("domain-test", vo.name, voTests, vo.origin, `${ctx.name}.${vo.name}`);
+      if (voTests)
+        place(ctx.name, "domain-test", vo.name, voTests, vo.origin, `${ctx.name}.${vo.name}`);
     }
     for (const svc of ctx.domainServices) {
       const svcTests = renderServiceTestsFile(svc, ctx, testPrincipalShape(system.sys));
-      if (svcTests) place("domain-test", svc.name, svcTests, undefined, `${ctx.name}.${svc.name}`);
+      if (svcTests)
+        place(ctx.name, "domain-test", svc.name, svcTests, undefined, `${ctx.name}.${svc.name}`);
     }
     // Context INTEGRATION test (test-placement.md) — an in-process,
     // repository-backed cross-aggregate test file reading a PG_URL, no HTTP.
@@ -1627,10 +1769,12 @@ export function generateTypeScriptForContexts(
     // subscriptions or durable events, not for every workflow-hosting one.
     const integrationTests = renderContextIntegrationTest(ctx, {
       inProcessDispatcher: /^export function createInProcessDispatcher\(/m.test(
-        out.get("http/workflows.ts") ?? "",
+        out.get(NODE_FILES.workflows) ?? "",
       ),
       // The project's own runner whenever it ships one (see `hasMigrations`).
-      ...(!usingMikro && (system.migrations?.length ?? 0) > 0 ? { migrator: "../db/migrate" } : {}),
+      ...(!usingMikro && (system.migrations?.length ?? 0) > 0
+        ? { migrator: NODE_MODULES.migrate }
+        : {}),
       // The auth layer is emitted below under the same condition.
       ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
     });
@@ -1652,6 +1796,7 @@ export function generateTypeScriptForContexts(
       if (!usingMikro && wantsReadScope(base, ctx)) scopeSpecs.push({ agg: base, ctx });
       const baseConstruct = `${ctx.name}.${base.name}`;
       place(
+        ctx.name,
         "domain-aggregate",
         base.name,
         buildBaseUnionFile(base, concretes),
@@ -1659,6 +1804,7 @@ export function generateTypeScriptForContexts(
         baseConstruct,
       );
       place(
+        ctx.name,
         "drizzle-repository",
         base.name,
         usingMikro
@@ -1669,6 +1815,7 @@ export function generateTypeScriptForContexts(
       );
       if (routedPolymorphicRead(base, ctx)) {
         place(
+          ctx.name,
           "http-routes",
           base.name,
           buildBaseRoutesFile(base, read, masked, ctx),
@@ -1690,6 +1837,7 @@ export function generateTypeScriptForContexts(
       const masked = new Set(polymorphicReadMasked(base, ctx));
       const baseConstruct = `${ctx.name}.${base.name}`;
       place(
+        ctx.name,
         "domain-aggregate",
         base.name,
         buildBaseUnionFile(base, concretes, "ownTable"),
@@ -1697,6 +1845,7 @@ export function generateTypeScriptForContexts(
         baseConstruct,
       );
       place(
+        ctx.name,
         "drizzle-repository",
         base.name,
         buildTpcBaseReaderFile(base, concretes, read, masked, usingMikro ? "mikroorm" : "drizzle"),
@@ -1705,6 +1854,7 @@ export function generateTypeScriptForContexts(
       );
       if (routedPolymorphicRead(base, ctx)) {
         place(
+          ctx.name,
           "http-routes",
           base.name,
           buildBaseRoutesFile(base, read, masked, ctx),
@@ -1736,7 +1886,7 @@ export function generateTypeScriptForContexts(
   {
     const audited = merged.aggregates.filter((a) => !a.isAbstract && aggregateIsAudited(a));
     if (audited.length > 0) {
-      out.set("db/audit-stamp.ts", renderAuditStampHelper(audited));
+      out.set(NODE_FILES.auditStamp, renderAuditStampHelper(audited));
     }
   }
   // Entity history (docs/audit.md) — the shape + helpers the per-aggregate
@@ -1745,12 +1895,15 @@ export function generateTypeScriptForContexts(
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
   if (emitAudit && contexts.some((c) => c.repositories.some((r) => r.historyFind !== undefined))) {
-    out.set("audit/history.ts", renderAuditHistoryModule());
+    out.set(NODE_FILES.auditHistory, renderAuditHistoryModule());
   }
   // The audit row's `actor` projection — one copy for every audit write site
   // (routes and workflow bodies alike).
   if (emitAudit) {
-    out.set("audit/actor.ts", renderAuditActorModule(authRequired ? system.sys.user : undefined));
+    out.set(
+      NODE_FILES.auditActor,
+      renderAuditActorModule(authRequired ? system.sys.user : undefined),
+    );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system
   // orchestrator hands us a migrations slice, on both persistence adapters
@@ -1787,7 +1940,7 @@ export function generateTypeScriptForContexts(
     if (usingMikro) emitMikroSeeds(merged, out);
     else emitTypescriptSeeds(merged, out, seedSchemaFor);
   }
-  const hasSeeds = out.has("db/seed.ts");
+  const hasSeeds = out.has(NODE_FILES.seed);
   // decimal.js is conditional: only depended on when at least one
   // aggregate in any of the served contexts uses a `money` field.
   // Server bundle size matters; client-side React always ships the
@@ -1822,11 +1975,11 @@ export function generateTypeScriptForContexts(
     const adapter = resourceAdapterFor(sourceType);
     if (!adapter) continue;
     out.set(
-      `resources/${sourceType}.ts`,
+      resourceFile(sourceType),
       `${adapter.emitClientModule(group, system.sys.storages, resourceCtx).join("\n")}\n`,
     );
     Object.assign(resourceDeps, adapter.emitProjectDeps(resourceCtx));
-    resourceImports.push(`import "./resources/${sourceType}";`);
+    resourceImports.push(`import "${resourceModule(sourceType)}";`);
   }
   // Typed in-system api clients (M-T4.8).  Emitted alongside the
   // sourceType-keyed adapters above, NOT through them: an api-bound resource
@@ -1835,10 +1988,7 @@ export function generateTypeScriptForContexts(
   const apiBindings = apiResourceBindings(system.deployable, system.sys);
   const apiClient = emitApiClientModule(apiBindings, system.sys);
   if (apiClient.length > 0) {
-    out.set(
-      "resources/api-clients.ts",
-      finalizeTsModule(`${apiClient.join("\n")}\n`, { path: "resources/api-clients.ts" }),
-    );
+    out.set(resourceFile("api-clients"), `${apiClient.join("\n")}\n`);
   }
 
   // TimerSource scheduling (scheduling.md, M-T4.1).  A timer's emit owner is
@@ -1854,7 +2004,7 @@ export function generateTypeScriptForContexts(
   const hasTimers = ownedTimers.length > 0;
   if (hasTimers) {
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
-    out.set("scheduler.ts", renderTimerScheduler(ownedTimers, eventByName, usingMikro));
+    out.set(NODE_FILES.scheduler, renderTimerScheduler(ownedTimers, eventByName, usingMikro));
   }
 
   // Broker transport (channels.md; M-T4.4).  A deployable that wires
@@ -1865,7 +2015,7 @@ export function generateTypeScriptForContexts(
   const hasChannels = channelBindings.length > 0;
   if (hasChannels) {
     out.set(
-      "http/channels.ts",
+      NODE_FILES.channels,
       renderChannelsModule(channelBindings, merged.events, valueObjectPool(merged), authRequired),
     );
   }
@@ -1904,7 +2054,7 @@ export function generateTypeScriptForContexts(
       withKafkaChannels: hasChannels && channelBindings.some((b) => b.transport === "kafka"),
       resourceDeps,
       hasSeeds,
-      hasMigrations: out.has("db/migrate-cli.ts"),
+      hasMigrations: out.has(NODE_FILES.migrateCli),
       persistence: usingMikro ? "mikroorm" : "drizzle",
       // (Node debug wiring): a `debug` script only when
       // `--sourcemap` is on — see the `addTsExtensionsForNodeDebug` call
@@ -1917,7 +2067,7 @@ export function generateTypeScriptForContexts(
   // the project uses money so non-money projects' tsc surface stays
   // identical.
   if (projectUsesMoney) {
-    out.set("lib/schemas.ts", LIB_SCHEMAS_MONEY_TS);
+    out.set(NODE_FILES.libSchemas, LIB_SCHEMAS_MONEY_TS);
   }
   out.set("tsconfig.json", projectTsconfigJson(!!sourcemap));
   out.set("tsup.config.ts", TSUP_CONFIG);
@@ -1972,29 +2122,29 @@ export function generateTypeScriptForContexts(
     // hosted context reacts to an event; a timer owner whose only consumer
     // sits on another deployable has none, and boot takes the Noop instead.
     inProcessDispatcherEmitted: /^export function createInProcessDispatcher\(/m.test(
-      out.get("http/workflows.ts") ?? "",
+      out.get(NODE_FILES.workflows) ?? "",
     ),
     // `http/projections.ts` exports `projectionTee` when a hosted context has a
     // folded projection; every dispatcher boot builds must fold through it.
     projectionTeeEmitted: /^export function projectionTee\(/m.test(
-      out.get("http/projections.ts") ?? "",
+      out.get(NODE_FILES.projections) ?? "",
     ),
     orgRegistry: authRequired ? hostedOrgRegistry(system.sys, system.deployable) : undefined,
   };
-  out.set("boot.ts", renderProjectBootTs(entryConfig));
-  out.set("index.ts", renderProjectIndexTs(entryConfig));
+  out.set(NODE_FILES.hostBoot, renderProjectBootTs(entryConfig));
+  out.set(NODE_FILES.hostIndex, renderProjectIndexTs(entryConfig));
   // Exact-`decimal` arithmetic precision: configured once at boot (and in the
   // vitest setup) so every module's `Decimal` sees it.
   if (projectImportsDecimalJs) {
-    out.set(DECIMAL_SETUP_PATH, DECIMAL_SETUP_TS);
+    out.set(NODE_FILES.decimalSetup, DECIMAL_SETUP_TS);
     // Both entry modules import it: the deployed server loads index.ts, the
     // browser playground loads boot.ts without it.
-    for (const entry of ["index.ts", "boot.ts"]) {
+    for (const entry of [NODE_FILES.hostIndex, NODE_FILES.hostBoot]) {
       out.replace(
         entry,
         (out.get(entry) as string).replace(
           "// Auto-generated.\n",
-          `// Auto-generated.\nimport "./${DECIMAL_SETUP_PATH.replace(/\.ts$/, "")}";\n`,
+          `// Auto-generated.\nimport "${NODE_MODULES.decimalSetup}";\n`,
         ),
       );
     }
@@ -2007,12 +2157,59 @@ export function generateTypeScriptForContexts(
   // interfaces the concrete repositories `implements` and the domain services
   // depend on (in place of the concrete class).  A raw `out.set` at a fixed
   // `domain/` path (like `domain/ids.ts`).
-  const portsFile = renderRepositoryPortsFile(portSpecs, merged);
-  if (portsFile) out.set(PORT_POOL_PATH, portsFile);
-  // The pooled drizzle read-scope helpers (`<agg>Scope`) every repository read and
-  // write site, the polymorphic base readers and the projection routes call.
-  const readScopesFile = renderReadScopesFile(scopeSpecs);
-  if (readScopesFile) out.set(READ_SCOPES_PATH, readScopesFile);
+  //
+  // Each context's ports and drizzle read-scope helpers (`<agg>Scope`, which
+  // every repository read and write site, the polymorphic base readers and
+  // the projection routes call), re-exporting the other contexts'; the host
+  // re-exports them all.
+  const portsOf = contexts.flatMap((c) => {
+    const names = new Set(c.aggregates.map((a) => a.name));
+    const file = renderRepositoryPortsFile(
+      portSpecs.filter((p) => names.has(p.aggName)),
+      c,
+    );
+    return file ? [{ c, file }] : [];
+  });
+  const scopesOf = contexts.flatMap((c) => {
+    const file = renderReadScopesFile(scopeSpecs.filter((p) => p.ctx === c));
+    return file ? [{ c, file }] : [];
+  });
+  const pooled = (
+    list: readonly { c: EnrichedBoundedContextIR; file: string }[],
+    kind: "repositoryPorts" | "readScopes",
+    host: string,
+    extra: readonly string[] = [],
+  ): void => {
+    const module = (c: EnrichedBoundedContextIR): string => contextModules(c.name)[kind];
+    for (const { c, file } of list) {
+      out.set(
+        contextFiles(c.name)[kind],
+        withReexports(
+          file,
+          list.filter((o) => o.c !== c).map((o) => module(o.c)),
+        ),
+      );
+    }
+    if (list.length > 0) {
+      out.set(
+        host,
+        withReexports(
+          `// Auto-generated.\n${extra.map((l) => `${l}\n`).join("")}`,
+          list.map((o) => module(o.c)),
+        ),
+      );
+    }
+  };
+  pooled(portsOf, "repositoryPorts", NODE_FILES.hostRepositoryPorts);
+  // Every context's helpers declare the same `ScopeUse`; the host names one.
+  pooled(
+    scopesOf,
+    "readScopes",
+    NODE_FILES.hostReadScopes,
+    scopesOf.length > 1
+      ? [`export type { ScopeUse } from "${contextModules(scopesOf[0]!.c.name).readScopes}";`]
+      : [],
+  );
   // (Node debug wiring, https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/dap-node-debug.md):
   // ONLY under `--sourcemap` — suffix every relative import with its real
   // `.ts`/`.tsx` extension so plain `node --enable-source-maps index.ts`
@@ -2116,7 +2313,7 @@ function projectPackageJson(
         // no-transaction-marked `CREATE INDEX CONCURRENTLY` file.  Emitted
         // only when the project has a migration chain to apply.
         "db:generate": "drizzle-kit generate",
-        ...(opts.hasMigrations ? { "db:migrate": "tsx db/migrate-cli.ts" } : {}),
+        ...(opts.hasMigrations ? { "db:migrate": `tsx ${NODE_FILES.migrateCli}` } : {}),
         "db:push": "drizzle-kit push",
         "db:studio": "drizzle-kit studio",
       };
@@ -2128,7 +2325,7 @@ function projectPackageJson(
         type: "module",
         private: true,
         scripts: {
-          dev: "tsx index.ts",
+          dev: `tsx ${NODE_FILES.hostIndex}`,
           build: "tsup",
           typecheck: "tsc --noEmit",
           test: "vitest run",
@@ -2138,10 +2335,12 @@ function projectPackageJson(
           // exist.  A separate CLI file: the importable db/seed.ts must carry
           // no self-executing entry (a run-directly guard misfires once tsup
           // bundles it into dist/index.js, seeding before migrations).
-          ...(opts.hasSeeds ? { "db:seed": "tsx db/seed-cli.ts" } : {}),
+          ...(opts.hasSeeds ? { "db:seed": `tsx ${NODE_FILES.seedCli}` } : {}),
           // (Node debug wiring, --sourcemap only): plain
           // Node, no tsx/tsup loader — see the `debugScript` jsdoc above.
-          ...(opts.debugScript ? { debug: "node --enable-source-maps index.ts" } : {}),
+          ...(opts.debugScript
+            ? { debug: `node --enable-source-maps ${NODE_FILES.hostIndex}` }
+            : {}),
         },
         dependencies: {
           ...dependencies,
@@ -2177,8 +2376,8 @@ const DRIZZLE_CONFIG = `// Auto-generated.  Drizzle Kit configuration — adjust
 import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({
-  schema: "./db/schema.ts",
-  out: "./db/migrations",
+  schema: "./${NODE_FILES.hostSchema}",
+  out: "./${NODE_FILES.migrations}",
   dialect: "postgresql",
   dbCredentials: {
     url: process.env.DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/postgres",
@@ -2288,7 +2487,6 @@ export function projectTsconfigJson(debugImports: boolean): string {
  *  rounds a product/quotient that .NET (`decimal`, 28-29 digits) and Python
  *  (`decimal` context, 28) keep exact; 28 is the floor all backends agree on. */
 const DECIMAL_PRECISION = 28;
-const DECIMAL_SETUP_PATH = "lib/decimal-setup.ts";
 const DECIMAL_SETUP_TS = `// Auto-generated.  Do not edit by hand.
 // decimal.js computes with 20 significant digits by default; the other
 // backends keep 28, so configure the shared Decimal constructor to match.
@@ -2308,7 +2506,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),${
-      withDecimalSetup ? `\n    setupFiles: ["./${DECIMAL_SETUP_PATH}"],` : ""
+      withDecimalSetup ? `\n    setupFiles: ["./${NODE_FILES.decimalSetup}"],` : ""
     }
   },
 });
@@ -2322,7 +2520,7 @@ export const TSUP_CONFIG = `// Auto-generated.  tsup bundles index.ts → dist/i
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["index.ts"],
+  entry: ["${NODE_FILES.hostIndex}"],
   format: ["esm"],
   target: "node24",
   outDir: "dist",
@@ -2347,7 +2545,7 @@ function renderHonoBootMigrate(): string {
   return lines(
     "",
     "// Apply pending schema migrations before serving traffic.  The runtime",
-    "// migrator (db/migrate.ts) applies each chain db/migrations/chains.json",
+    `// migrator (${NODE_FILES.migrate}) applies each chain ${NODE_FILES.chains}`,
     "// lists, tracking each in its own `<schema>.__drizzle_migrations`;",
     "// idempotent across boots.  Bracketed with the catalog migration",
     "// lifecycle events (observability.md) — the migrator runs the",
@@ -2397,7 +2595,7 @@ function renderHonoBootMigrate(): string {
     renderHonoBaseLogCall("migrationsStarting"),
     `for (let attempt = 1, maxAttempts = ${maxAttempts}; ; attempt++) {`,
     "  try {",
-    `    await ${T.migrate}(db, { migrationsFolder: "./db/migrations" });`,
+    `    await ${T.migrate}(db, { migrationsFolder: "./${NODE_FILES.migrations}" });`,
     `    ${renderHonoBaseLogCall("migrationsComplete")}`,
     "    break;",
     "  } catch (err) {",
@@ -2505,7 +2703,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // OIDC verifier — unless the host asks for the dev stub (the playground,
   // which reaches no IdP); otherwise we register a permissive dev stub so the
   // stack boots out of the box (replace in production with a real verifier).
-  const devStubDoc = `// Dev-stub verifier (auth/dev-stub.ts) — when on, accepts every request as a\n// built-in identity filling every field the \`user { … }\` block declares.\n// Dev-only: the Loom playground (or curl) can override the claims by\n// sending a base64-encoded JSON object in \`${RUNTIME_HEADERS.devClaims}\`; absent the\n// header the built-in identity is used.  REPLACE for production by calling\n// registerUserVerifier(...) with a real JWT-decoding implementation.\n`;
+  const devStubDoc = `// Dev-stub verifier (platform/auth/dev-stub.ts) — when on, accepts every request as a\n// built-in identity filling every field the \`user { … }\` block declares.\n// Dev-only: the Loom playground (or curl) can override the claims by\n// sending a base64-encoded JSON object in \`${RUNTIME_HEADERS.devClaims}\`; absent the\n// header the built-in identity is used.  REPLACE for production by calling\n// registerUserVerifier(...) with a real JWT-decoding implementation.\n`;
   const devStubRegistration = `${T.registerDevStubVerifier}(true);\n${T.baseLogger}.warn({ event: "auth_dev_stub_registered" });\n`;
   // Without an `auth { oidc }` block the dev stub answers only when the host
   // asks for it (the playground) or ${DEV_AUTH_ENV}=1 is set (the generated dev
@@ -2541,8 +2739,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         const table = lowerFirst(plural(reg.name));
         const walk = registryAncestorsSql(reg.tableSql, "${org}");
         const canRead = usingMikro
-          ? `(await db.fork().findOne(${ref(tsNamed("~/db/entities", `${reg.name}Row`))}, { id: org })) !== null`
-          : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed("~/db/read-scopes", drizzleScopeFnName({ name: reg.name })))}())).limit(1)).length > 0`;
+          ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org })) !== null`
+          : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}())).limit(1)).length > 0`;
         const walkCall = usingMikro
           ? `((await db.fork().getConnection().execute(${JSON.stringify(registryAncestorsSql(reg.tableSql, "?"))}, [org])) as { id: string }[]).map((r) => r.id)`
           : `((await db.execute(${T.sql}\`${walk}\`)) as unknown as { rows: { id: string }[] }).rows.map((r) => r.id)`;
@@ -2553,7 +2751,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
           "// ambient frame holds the caller's HOME principal), and `ancestors` walks",
           "// `parent` upward — `UNION`, so a cycle terminates.",
           `const ORG_ID = /${UUID_PATTERN}/i;`,
-          `${ref(tsNamed("~/auth/middleware", "registerOrgRegistry"))}({`,
+          `${ref(tsNamed(authModule("middleware"), "registerOrgRegistry"))}({`,
           "  async canRead(org) {",
           "    if (!ORG_ID.test(org)) return false;",
           `    return ${canRead};`,
@@ -2742,7 +2940,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
 // between migrations and \`serve()\`; the browser playground's runtime worker
 // runs the same function against PGlite.  Start-up wiring belongs here, never
 // in index.ts, so the two hosts cannot drift apart.
-import { createApp } from "./http/index";
+import { createApp } from "${NODE_MODULES.hostApp}";
 
 /** How the host wants the app booted.  Every option defaults to the deployed
  *  behaviour; the browser playground sets them because it has no IdP, no
@@ -2792,23 +2990,23 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   const resourceImportBlock = resourceImports.length > 0 ? `${resourceImports.join("\n")}\n` : "";
   // `db/migrate.ts` — Drizzle's migrator plus the non-transactional files a
   // `CREATE INDEX CONCURRENTLY` needs (`emitTypescriptMigrations`).
-  const migImport = `${tsImportSlot("~/db/migrate")}\n`;
+  const migImport = `${tsImportSlot(NODE_MODULES.migrate)}\n`;
   const migCall = runMigrationsAtBoot ? renderHonoBootMigrate() : "";
   // Persistence wiring (D-REALIZATION-AXES `persistence:`) — drizzle (pg pool +
   // boot-time migrate) vs mikroorm (MikroORM.init + the same boot-time migrate).
   const importHeader = usingMikro
     ? `import { serve } from "@hono/node-server";
-import { bootApp } from "./boot";
+import { bootApp } from "${NODE_MODULES.hostBoot}";
 ${MIKRO_INDEX_IMPORTS.join("\n")}
-${migImport}import { baseLogger } from "./obs/log";
-import { shutdownTracing } from "./obs/tracing";`
+${migImport}import { baseLogger } from "${obsModule("log")}";
+import { shutdownTracing } from "${obsModule("tracing")}";`
     : `import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { serve } from "@hono/node-server";
-import * as schema from "./db/schema";
-import { bootApp } from "./boot";
-${migImport}import { baseLogger } from "./obs/log";
-import { shutdownTracing } from "./obs/tracing";`;
+import * as schema from "${NODE_MODULES.hostSchema}";
+import { bootApp } from "${NODE_MODULES.hostBoot}";
+${migImport}import { baseLogger } from "${obsModule("log")}";
+import { shutdownTracing } from "${obsModule("tracing")}";`;
   const connectionBlock = usingMikro
     ? `// Persistence connection — owned by the mikroorm PersistenceAdapter\n// (MikroORM.init → EntityManager as \`db\`).\n${mikroConnectionSetup().join("\n")}`
     : `// Persistence connection — owned by the drizzle PersistenceAdapter\n// (DATABASE_URL guard → pg pool → pool-error logging → drizzle db).\n${DRIZZLE_CONNECTION_SETUP.join("\n")}`;
@@ -2849,13 +3047,13 @@ process.on("SIGINT", () => void shutdown("SIGINT"));
 // Multi-stage Dockerfile: build stage installs all deps and compiles
 // TypeScript; runtime stage uses a smaller production-only image.
 /** The runtime stage's copy of the drizzle migration folder.  Present iff the
- *  project emits `db/migrations` — the same `hasMigrations` predicate that
+ *  project emits `migrations/` — the same `hasMigrations` predicate that
  *  emits the boot-time `migrate(...)` call in index.ts.  A node deployable that
  *  owns no module's migrations emits none, and an unconditional `COPY` of a missing
- *  path fails `docker build` outright (`"/app/db/migrations": not found`). */
+ *  path fails `docker build` outright (`"/app/migrations": not found`). */
 const MIGRATIONS_COPY = `# The runtime migrator reads chains.json, each chain's meta/_journal.json
 # and its migration SQL from disk; without these the process crashes on boot.
-COPY --from=build /app/db/migrations ./db/migrations
+COPY --from=build /app/${NODE_FILES.migrations} ./${NODE_FILES.migrations}
 `;
 
 /** The generated Dockerfile; `copyMigrations` mirrors `hasMigrations`. */
@@ -2910,7 +3108,7 @@ EXPOSE 3000
 # --enable-source-maps: the runtime entry is the BUNDLE (dist/index.js), so
 # without it every stack-trace frame names dist/index.js and \`ddd trace\`
 # resolves none of them ("no frame matched the sourcemap").  With it, V8 reads
-# the emitted dist/index.js.map and frames come back as the real \`api/domain/
+# the emitted dist/index.js.map and frames come back as the real \`api/<context>/
 # <agg>.ts:<line>\`, which is what the debug/sourcemap.json keys are cut
 # against.  The flag costs a one-off map parse on first throw.
 CMD ["node", "--enable-source-maps", "dist/index.js"]

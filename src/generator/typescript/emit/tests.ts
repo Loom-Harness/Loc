@@ -34,6 +34,7 @@ import { type PrincipalTarget, renderTestPrincipal } from "../../_test/principal
 import { DOMAIN_REJECTION_ERRORS } from "../../_test/throw-kind.js";
 import { renderTsExpr, type TsRenderContext } from "../render-expr.js";
 import { refsTsSymbol, T } from "../ts-symbols.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES } from "../layout.js";
 
 /** TypeScript leaves for the shared test-literal coercion rule
  *  (`_test/arg-coercion.ts`).  `Ids.<X>Id(…)` is the brand constructor the
@@ -59,7 +60,7 @@ export const TEST_PRINCIPAL_CALL = "testPrincipal()";
 const GATE_CTX: TsRenderContext = {
   thisName: "this",
   principalExpr: TEST_PRINCIPAL_CALL,
-  serviceName: (service) => ref(tsNamed("~/domain/services", service)),
+  serviceName: (service) => ref(tsNamed(barrel("services"), service)),
 };
 
 /** TypeScript spelling of the shared test principal (`testPrincipal`,
@@ -116,7 +117,7 @@ export function renderTestsFile(
     ctx,
     {
       symbols: [agg.name, ...agg.parts.map((p) => p.name)],
-      modulePath: `./${lowerFirst(agg.name)}`,
+      modulePath: aggregateModule(agg.name),
     },
     principal,
   );
@@ -144,7 +145,7 @@ export function renderServiceTestsFile(
     svc.name,
     svc.tests,
     ctx,
-    { symbols: [svc.name], modulePath: "./services" },
+    { symbols: [svc.name], modulePath: barrel("services") },
     principal,
   );
 }
@@ -160,7 +161,6 @@ export function renderServiceTestsFile(
 export function testBodyValueImports(
   bodyStr: string,
   ctx: BoundedContextIR,
-  domainDir: string,
 ): { decimal: string[]; domain: string[] } {
   const refs = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(bodyStr);
   const voNames = valueObjectPool(ctx)
@@ -171,13 +171,13 @@ export function testBodyValueImports(
     .filter(refs);
   const domain: string[] = [];
   if (voNames.length > 0) {
-    domain.push(`import { ${voNames.join(", ")} } from "${domainDir}/value-objects";`);
+    domain.push(`import { ${voNames.join(", ")} } from "${barrel("value-objects")}";`);
   }
   if (enumNames.length > 0) {
-    domain.push(`import { ${enumNames.join(", ")} } from "${domainDir}/value-objects";`);
+    domain.push(`import { ${enumNames.join(", ")} } from "${barrel("value-objects")}";`);
   }
-  domain.push(tsImportSlot("~/domain/ids"));
-  domain.push(tsImportSlot("~/domain/services"));
+  domain.push(tsImportSlot(barrel("ids")));
+  domain.push(tsImportSlot(barrel("services")));
   const decimal = refsTsSymbol(bodyStr, "Decimal") ? [`import Decimal from "decimal.js";`] : [];
   return { decimal, domain };
 }
@@ -228,13 +228,13 @@ function renderTestsCore(
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { describe, it, expect } from "vitest";`);
-  const value = testBodyValueImports(bodyStr, ctx, ".");
+  const value = testBodyValueImports(bodyStr, ctx);
   lines.push(...value.decimal);
   if (subjectImport && subjectNames.length > 0) {
     lines.push(`import { ${subjectNames.join(", ")} } from "${subjectImport.modulePath}";`);
   }
   for (const name of siblingAggs) {
-    lines.push(`import { ${name} } from "./${lowerFirst(name)}";`);
+    lines.push(`import { ${name} } from "${aggregateModule(name)}";`);
   }
   lines.push(...value.domain);
   const uses = {
@@ -282,7 +282,7 @@ export function domainRejectionPrelude(
   uses: { rejection: boolean; gate: boolean } = { rejection: true, gate: false },
 ): string[] {
   return [
-    tsImportSlot("~/domain/errors"),
+    tsImportSlot(NODE_MODULES.errors),
     ...(uses.rejection ? ["", ...domainRejectionHelper()] : []),
     ...(uses.gate ? ["", ...requireGateHelper()] : []),
   ];
@@ -358,7 +358,7 @@ function renderTest(
 }
 
 /** The generated `User` type a test principal is built as. */
-const PRINCIPAL_TYPE = 'import("../auth/user-types").User';
+const PRINCIPAL_TYPE = `import("${authModule("user-types")}").User`;
 
 /** Render a test-body expression, threading a synthetic actor into calls of
  *  currentUser-gated operations (whose method signature gained a trailing

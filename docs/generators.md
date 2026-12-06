@@ -128,175 +128,43 @@ which carry no row there.
 
 ### File map
 
-For a context with aggregates `Order` (containing parts) and `Product`:
+Context-first: one folder per hosted context and one per served api, beside
+the shared units `host/`, `platform/` and `kernel/`.  For a deployable hosting
+`Orders` (aggregate `Order` with parts) and `Products`, serving `SalesApi` and
+`CatalogApi`:
 
 ```
 <deployable>/
 ├── package.json                     # deps: hono, @hono/node-server, @hono/zod-openapi, zod, drizzle-orm, pg
-├── tsconfig.json
-├── index.ts                         # pg Pool → drizzle → migrations → bootApp(db) → @hono/node-server.serve → shutdown
-├── boot.ts                          # bootApp(db, opts) → { app, stop }: seeds, verifier, dispatchers, channel transports + consumers, outbox relay, timers (the playground runs it too)
-├── scheduler.ts                     # timerSource jobs (when the deployable owns any) — see "Timer sources"
-├── drizzle.config.ts                # Drizzle Kit config (db:generate, db:push, db:studio)
-├── tsup.config.ts + vitest.config.ts # bundle / test config
-├── Dockerfile                       # multi-stage node build; runtime serves the bundled `dist/index.js` with source maps
-├── .dockerignore
+├── tsconfig.json  drizzle.config.ts  tsup.config.ts  vitest.config.ts  Dockerfile  .dockerignore
 ├── certs/.gitkeep                   # proxy-CA escape hatch (drop *.crt files here at build time)
-├── domain/
-│   ├── ids.ts                       # branded id types: OrderId, OrderLineId, ProductId, …
-│   ├── value-objects.ts             # enums + value-object classes with invariant ctors
-│   ├── events.ts                    # discriminated event union + dispatcher type + Noop dispatcher
-│   ├── errors.ts                    # DomainError, AggregateNotFoundError
-│   ├── repository-ports.ts          # repository interfaces the domain depends on
+├── migrations/                      # chains.json + contexts/<Context>/ and deployables/<deployable>/ chains
+├── host/
+│   ├── index.ts                     # pg Pool → drizzle → migrations → bootApp(db) → serve → shutdown
+│   ├── boot.ts                      # bootApp(db, opts) → { app, stop }: seeds, verifier, dispatchers, consumers, relay, timers
+│   ├── app.ts                       # Hono app: middleware, /health, mounts every api unit's routers, /openapi.json
+│   ├── workflows.ts  channels.ts  projections.ts  scheduler.ts  seed.ts   # the deployable's pooled runtime, when used
+│   └── ids.ts  value-objects.ts  events.ts  schema.ts  …                  # deployable-wide barrels; events.ts holds the DomainEvent union + dispatcher
+├── platform/                        # problem-details.ts, migrate.ts, schema.ts (outbox, runs, history tables), obs/, auth/, audit/, cache/, resources/, lib/
+├── kernel/                          # errors.ts, root-level value objects and enums, foreign id brands
+├── orders/
+│   ├── public.ts                    # the published part: every aggregate's id + the `published` declarations
+│   ├── ids.ts  value-objects.ts  events.ts  schema.ts  repository-ports.ts   # the context's own, re-exporting the others'
 │   ├── order.ts                     # Order class + OrderLine part class(es)
 │   ├── order.test.ts                # vitest from `test "name" { … }` blocks (when present)
-│   └── product.ts
-├── db/
-│   ├── schema.ts                    # Drizzle pgTable / enum value tuples
-│   ├── migrations/                  # chains.json + one folder per chain: <version>_<name>.sql + meta/_journal.json
-│   └── repositories/
-│       ├── order-repository.ts      # findById / getById / save / find* / all() / toWire
-│       └── product-repository.ts
-├── obs/                             # als, log, metrics, request-id, tracing
-└── http/
-    ├── index.ts                     # Hono app composer: CORS, /health, sub-routers, /openapi.json
-    ├── problem-details.ts           # RFC 7807 error mapping
-    ├── order.routes.ts              # OpenAPIHono router with createRoute() + Zod request/response schemas
-    └── product.routes.ts
+│   ├── order.repository.ts          # findById / getById / save / find* / all() / toWire
+│   └── dispatch.ts  bus.ts          # the context's command handlers and typed bus (when it has any)
+├── products/ …
+├── sales-api/
+│   ├── order.routes.ts              # OpenAPIHono router with createRoute() + Zod request/response schemas
+│   └── routes.ts                    # the api's explicit `route`s (when it declares any)
+└── catalog-api/product.routes.ts
 ```
 
-### Timer sources (`timerSource`)
+A context's derived routes live in the first served api that exposes it; a
+deployable that serves no api puts them in `api/`.  The layout is decided in
+one module, `src/generator/typescript/layout.ts`.
 
-A system-scope `timerSource { for: <Event>, cron: "…" | every: <dur> }`
-(scheduling.md) fires a plain domain event on a wall-clock cadence; workflows
-react through the existing `on`/`create … by` triggers. When a deployable owns a
-timer (its subdomain is the for-event's `migrationsOwner`), the Hono backend
-emits `scheduler.ts` and wires it at boot. **Phase 2** splits the two cadences by
-where durability matters:
-
-- **`cron:` timers → pg-boss** (a Postgres-backed durable job queue). pg-boss
-  owns single-fire across replicas natively (no advisory lock), persists each
-  run, and **retries a failed body with backoff** (`retryLimit: 3`,
-  `retryBackoff: true`). The schedule (`boss.schedule`) and worker (`boss.work`)
-  live in the app's own Postgres.
-- **Missed-window catch-up.** pg-boss does *not* back-fill a cron boundary that
-  elapsed while every replica was down (its `shouldSendIt` only sends when the
-  last boundary is < 60s old). A self-owned `_timer_runs` watermark (created
-  by the scheduler on boot, like pg-boss creates its own schema — *not* in the
-  domain MigrationsIR) drives a **coalesce-once catch-up**: on the *first* boot
-  it records a baseline without retro-firing (a fresh deploy must not replay
-  history); on a later boot, if the previous boundary is > 60s old and later than
-  the last recorded run, it replays that boundary **exactly once** (a 20-minute
-  outage over four 5-minute boundaries fires one catch-up, not four).
-- **`every:` (sub-minute) timers → in-process**: a `setInterval` poll at half
-  the period with a `running` no-overlap guard. Each poll claims the current
-  period in the `_timer` row (`timerClaimSql`, [D-TIMER-SINGLE-FIRE](decisions/D-TIMER-SINGLE-FIRE.md)),
-  and only the poll that advances the row dispatches, so the tick fires once
-  per period across replicas. Durability is meaningless for a high-frequency
-  poll (resume-at-next-period is correct) and pg-boss cron is minute-granularity.
-- **Dispatch.** The tick event is constructed (id fields minted, `at` stamped)
-  and dispatched through the same in-process dispatcher the sagas use, so an
-  `on`/`create` reactor fires with no new machinery.
-- **Observability.** `timer_fired` / `timer_skipped_overlap` /
-  `timer_lock_contended` / `timer_emit_failed` / `timer_catchup` on the catalog.
-- **`infra: "in-process"`** (`startTimerScheduler`'s option, passed through from
-  `bootApp` — the browser playground sets it): `cron:` timers run on an
-  in-memory stand-in for pg-boss that fires each boundary in this process
-  (`timer_cron_in_process`, warn — not durable, no retry, no single-fire).
-  `every:` ticks claim their period exactly as deployed; the claim is one
-  autocommitted statement, so PGlite's single connection runs it without
-  deadlocking the tick's writes.
-
-**Delivery semantics (multi-pod).** Still **at-least-once**: pg-boss gives
-single-fire per boundary and durable retry, but a clock-skewed peer or a
-catch-up replay can re-deliver, so **tick reactors must be idempotent** (the
-same contract event reactors already carry). Exactly-once-per-instant is not a
-goal — at-least-once + idempotent reactors is the contract.
-
-A deployable owning no timer emits no `scheduler.ts`, no `pg-boss` dep, and no
-boot wiring — byte-identical to before.
-
-**Durable drivers.** The claim path above is the *in-process* tier — correct
-for `every:` (sub-minute) cadences, at most once per period. `cron:` timers get a **durable, store-coordinated** driver per
-backend, so a boundary missed while every replica was down is replayed once on
-recovery (missed-run catch-up) and fires exactly once across replicas
-(single-fire), with retries. Each backend uses its ecosystem's Postgres-native
-job store: **node → pg-boss**, **.NET → Hangfire**, **Java → JobRunr**,
-**Python → procrastinate**, **Elixir → Oban**. The `every:` tier is the
-in-process poll + the `_timer` period claim: node, .NET, Java, Python and
-Elixir render the one claim statement from `timerClaimSql`
-(`src/util/timer.ts`) against the one `MigrationsIR` table.
-
-### Per-aggregate detail
-
-**`domain/<aggregate>.ts`** — class with:
-
-- Private state fields, private constructor for rehydration
-- `static <Agg>.create(input)` factory: allocates a fresh id, calls
-  the constructor, runs invariants
-- `static <Agg>._create(state)` for the repo to rehydrate from rows
-- Public method per public operation; private method per private op
-- Private method per `function`
-- Getter per `derived`
-- `private _assertInvariants()` invoked from every mutator
-- `_events: DomainEvent[]` + `pullEvents()` drained by the repo
-
-Entity parts are sibling classes in the same file with `_parentId`
-set on construction; mutations on parts go through their parent's
-operations.
-
-**`http/<aggregate>.routes.ts`** — built by `routes-builder.ts`:
-
-- Zod schemas for every value object, enum, and per-route DTO; named
-  via `.openapi("Foo")` so they appear in `/openapi.json`'s
-  `components.schemas`
-- One route per shape:
-  - `POST /` → create (body = `Create<Agg>Request`, returns `{id}`)
-  - `GET /` → all (auto findAll; returns `<Agg>ListResponse`)
-  - `GET /{id}` → findById (returns `<Agg>Response`)
-  - `POST /{id}/<snake_op>` → operation (body = `<Op>Request`, returns 204)
-  - `GET /<snake_find>` → user-declared find (query params = `<Find>Query`)
-- Domain-error handler maps `DomainError` → 422 (RS-15), `AggregateNotFoundError` → 404
-
-Response schemas carry the **full wire shape**: every field, every
-contained part nested, every derived value (except the reserved
-`inspect` derived, which stays host-language-only — see below),
-value objects as nested objects.  Decimals are JSON numbers;
-datetimes are ISO strings.
-
-**Aggregate stringification hooks**: when an aggregate declares
-`derived inspect: string = ...` (auto-injected when omitted), each
-backend emits a host-language debug-string hook that delegates to
-the `inspect` value — `public override string ToString()` (.NET,
-auto-invoked by `$"{x}"` / `Console.WriteLine`), `toString()` +
-`[Symbol.for("nodejs.util.inspect.custom")]` (TS, auto-invoked by
-`String(x)` / `${x}` / `console.log`), a public
-`def inspect(record)` module function (Phoenix, **invoked
-explicitly** as `MyApp.Catalog.Customer.inspect(record)` — the
-loom-emitted form lives at the module-function level to avoid an
-`Inspect`-protocol collision under `mix compile
---warnings-as-errors`), a `__repr__` (Python, auto-invoked by
-`repr(x)` / f-strings), and a `toString()` override (Java).  Honours `sensitive(...)` field tags by
-substituting `<redacted>` for the value while keeping the field
-name in the structural output.  VO-typed fields are inlined
-structurally one level deep — `price: Money` shows as
-`price: Money(amount: 99, currency: 'USD')` rather than the opaque
-`price: [Money]` placeholder; further nesting (VO inside VO,
-arrays, optionals) falls back to the placeholder so the expression
-stays bounded and self-recursive VO shapes can't cycle.  A
-`sensitive(...)` tag on the parent's VO-typed field redacts the
-whole VO; per-field `sensitive(...)` inside the VO redacts only
-that slot.  Never reached by `string(aggregate)` or implicit
-`"x " + aggregate` — the user-facing form is `derived display:
-string = ...` (opt-in), routed through the Loom expression layer
-and the React Select picker.
-
-**`db/repositories/<aggregate>-repository.ts`** — built by
-`repository-builder.ts`:
-
-- `findById(id)` — load root + every part collection in one
-  transaction, hydrate aggregate
-- `getById(id)` — same but throws `AggregateNotFoundError` on missing
 - `save(aggregate)` — upsert root, diff-sync each contained collection
   (insert new + update existing + delete removed) **and each
   reference-collection join table** (delete removed pairs; upsert
@@ -315,7 +183,7 @@ and the React Select picker.
 - `toWire(root)` — domain → wire DTO projection used by route
   handlers
 
-**`db/schema.ts`** — Drizzle `pgTable` per aggregate root and per
+**`<context>/schema.ts`** — Drizzle `pgTable` per aggregate root and per
 contained part (parts get a `parent_id` FK), a value tuple per enum
 (the column is `TEXT`, matching the emitted migration),
 value-object fields flattened into prefix-named columns
@@ -330,7 +198,7 @@ target_fk)`, and an index on the target FK so the reverse membership
 subquery (`this.party.contains(pokemon)`) stays index-backed.  The
 field is **not** persisted as a column on the owner table.
 
-**`http/index.ts`** — composer:
+**`host/app.ts`** — composer:
 
 - `app.use("*", cors())` (permissive; pin in `.loomignore` for prod)
 - `app.get("/health", ...)`

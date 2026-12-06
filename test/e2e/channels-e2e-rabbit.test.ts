@@ -171,7 +171,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
     // Project-local tsx in a detached process group (see channels-e2e.test.ts
     // — the npx wrapper orphans the server; detached lets teardown kill the
     // whole tree).
-    const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["index.ts"], {
+    const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["host/index.ts"], {
       cwd: join(dir, "out", app),
       detached: true,
       env: {

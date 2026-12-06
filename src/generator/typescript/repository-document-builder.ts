@@ -51,6 +51,7 @@ import {
 } from "./saved-version.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -280,8 +281,8 @@ export function buildDocumentRepositoryFile(
   if (voOrEnumReferenced.length > 0) {
     const anyValue = voOrEnumReferenced.some(isValueUsed);
     voOrEnumImportLine = anyValue
-      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "../../domain/value-objects";`
-      : `import type { ${voOrEnumReferenced.join(", ")} } from "../../domain/value-objects";`;
+      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
+      : `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
   }
   const partNames = agg.parts.map((p) => p.name);
   const domainImports = [agg.name, ...partNames].join(", ");
@@ -297,22 +298,22 @@ export function buildDocumentRepositoryFile(
     // as the other two shapes, so a filter shape that renders `ne(`/`gt(`/`or(`
     // was named-but-unimported here too.  See `drizzle-imports.ts`.
     drizzleImportLine(bodyStr),
-    `import * as schema from "../schema";`,
-    repoUsesUser && tsImportSlot("~/auth/user-types"),
-    `import { ${domainImports} } from "../../domain/${N.stem(agg.name)}";`,
+    `import * as schema from "${barrel("schema")}";`,
+    repoUsesUser && tsImportSlot(authModule("user-types")),
+    `import { ${domainImports} } from "${aggregateModule(agg.name)}";`,
     voOrEnumImportLine,
-    `import * as Ids from "../../domain/ids";`,
-    tsImportSlot("~/domain/errors", { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "../../domain/events";`,
+    `import * as Ids from "${barrel("ids")}";`,
+    tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
+    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     // A principal-referencing capability filter (tenancy) binds
     // `requireCurrentUser()` into the in-app document predicate, the same
     // ambient-accessor path the relational/embedded builders use.
     // …and a principal-referencing WRITE scope binds the same accessor in the
     // `getById` command load, so key off the emitted body too (F2-ADP-5).
     (usesPrincipalFilter || /\brequireCurrentUser\(/.test(bodyScan)) &&
-      `import { requireCurrentUser } from "../../auth/middleware";`,
+      `import { requireCurrentUser } from "${authModule("middleware")}";`,
     audited && stampImportLine(agg, { update: false }),
-    `import { requestLog } from "../../obs/als";`,
+    `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
     "",

@@ -7,6 +7,7 @@
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { inRowTenant } from "../row-tenant.js";
+import { barrel, NODE_MODULES } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // mikro-orm.config.ts — the standard MikroORM config module.
@@ -21,7 +22,7 @@ export function renderMikroConfig(searchPath: readonly string[] = ["public"]): s
     lines(
       "// Auto-generated.  MikroORM configuration (persistence: mikroorm).",
       `import { defineConfig } from "@mikro-orm/postgresql";`,
-      `import { entities } from "./db/entities";`,
+      `import { entities } from "${barrel("entities")}";`,
       "",
       "if (!process.env.DATABASE_URL) {",
       "  throw new Error(",
@@ -112,7 +113,7 @@ export function mikroConnectionSetup(): readonly string[] {
 
 export const MIKRO_INDEX_IMPORTS: readonly string[] = [
   `import { MikroORM } from "@mikro-orm/postgresql";`,
-  `import mikroConfig from "./mikro-orm.config";`,
+  `import mikroConfig from "${NODE_MODULES.mikroConfig}";`,
 ];
 
 /** package.json dependency rows (JSON-shaped, like the drizzle adapter). */

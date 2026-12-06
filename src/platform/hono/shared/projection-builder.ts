@@ -74,6 +74,7 @@ import {
 } from "../../../util/channels.js";
 import { plural, snake } from "../../../util/naming.js";
 import { emitWireSchema, zodFor, zodForResponse } from "./routes-builder.js";
+import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -225,7 +226,7 @@ export function buildProjectionsFile(
   ];
   const enumValueImportLine =
     enumValueImports.length > 0
-      ? `import { ${enumValueImports.join(", ")} } from "../domain/value-objects";`
+      ? `import { ${enumValueImports.join(", ")} } from "${barrel("value-objects")}";`
       : null;
 
   // Persistence-layer imports: the MikroORM store branch reads/upserts the
@@ -234,11 +235,11 @@ export function buildProjectionsFile(
   const persistenceImports = usingMikro
     ? [
         'import { EntityManager } from "@mikro-orm/postgresql";',
-        `import { ${folded.map(mikroProjectionRowClass).join(", ")} } from "../db/entities";`,
+        `import { ${folded.map(mikroProjectionRowClass).join(", ")} } from "${barrel("entities")}";`,
       ]
     : [
         'import type { NodePgDatabase } from "drizzle-orm/node-postgres";',
-        'import * as schema from "../db/schema";',
+        `import * as schema from "${barrel("schema")}";`,
       ];
 
   return (
@@ -246,18 +247,18 @@ export function buildProjectionsFile(
       "// Auto-generated.",
       'import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";',
       ...persistenceImports,
-      'import { type DomainEventDispatcher } from "../domain/events";',
+      `import { type DomainEventDispatcher } from "${barrel("events")}";`,
       // The `Events.<Name>` namespace is referenced only by fold handlers and
       // the tee's `switch`.  With no CARRIED fold the tee is the identity
       // decorator, so nothing names it — and an unused import is an error under
       // the generated-project Biome config (`noUnusedImports`).
-      bodyText.includes("Events.") ? 'import type * as Events from "../domain/events";' : null,
+      bodyText.includes("Events.") ? `import type * as Events from "${barrel("events")}";` : null,
       // `ForbiddenError` only when a projection actually declares a `requires`
       // gate — an unused import fails the generated-code Biome gate.
       spellMarkers(bodyText).includes("ForbiddenError")
-        ? 'import { AggregateNotFoundError, ForbiddenError } from "../domain/errors";'
-        : 'import { AggregateNotFoundError } from "../domain/errors";',
-      'import { ProblemDetails, problemParams } from "./problem-details";',
+        ? `import { AggregateNotFoundError, ForbiddenError } from "${NODE_MODULES.errors}";`
+        : `import { AggregateNotFoundError } from "${NODE_MODULES.errors}";`,
+      `import { ProblemDetails, problemParams } from "${NODE_MODULES.problemDetails}";`,
       // decimal.js only when a money column is actually folded through
       // `Decimal` arithmetic — an unused import is an error under the
       // generated-project Biome config.
@@ -723,7 +724,7 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
   const out: string[] = [];
   if (exprUsesCurrentUser(gate)) {
     out.push(
-      `${pad}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+      `${pad}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
   }
   out.push(
@@ -965,7 +966,7 @@ export function buildInboxPurgeFile(usingMikro: boolean): string {
     ? ['import type { EntityManager } from "@mikro-orm/postgresql";']
     : [
         'import type { NodePgDatabase } from "drizzle-orm/node-postgres";',
-        'import type * as schema from "../db/schema";',
+        `import type * as schema from "${barrel("schema")}";`,
       ];
   return (
     [

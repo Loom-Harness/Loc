@@ -5,6 +5,8 @@
 // node_modules, no CDN); this module is just the platform-neutral
 // helpers it and the engine consume.
 
+import { authFile, NODE_FILES } from "../../../src/generator/typescript/layout.js";
+
 // Versions for packages NOT in the generator's package.json but
 // still pulled in by the runtime layer.  Pinning here keeps the
 // bundle and the runtime worker's WASM URLs aligned — the worker
@@ -124,12 +126,19 @@ export function makeEntryStdin(
   ].join("\n");
 }
 
-// Given the deployable's HTTP entry path, derive its sibling
-// schema.ts path.  Replaces the last two segments
-// (`http/index.ts`) with `db/schema.ts`.
-export function schemaPathFor(entryPath: string): string {
+// The deployable folder of an app-factory entry (`<slug>/host/app.ts` for a
+// node backend, `<slug>/http/index.ts` for a mock), and whether it is laid out
+// context-first (src/generator/typescript/layout.ts).
+function deployableOf(entryPath: string): { root: string[]; contextFirst: boolean } {
   const segs = entryPath.split("/");
-  return [...segs.slice(0, -2), "db", "schema.ts"].join("/");
+  return { root: segs.slice(0, -2), contextFirst: segs.at(-2) === "host" };
+}
+
+// Given the deployable's app-factory entry path, derive its schema module:
+// the host's namespace of every context's tables.
+export function schemaPathFor(entryPath: string): string {
+  const { root, contextFirst } = deployableOf(entryPath);
+  return [...root, contextFirst ? NODE_FILES.hostSchema : "db/schema.ts"].join("/");
 }
 
 // The deployable's `db/schema.ts`, or `undefined` when the emitter produced
@@ -158,20 +167,20 @@ export function devStubEntryFor(
   files: ReadonlyMap<string, string | Uint8Array>,
   entryPath: string,
 ): string | undefined {
-  const segs = entryPath.split("/");
-  const path = [...segs.slice(0, -2), "auth", "dev-stub.ts"].join("/");
+  const { root, contextFirst } = deployableOf(entryPath);
+  const path = [...root, contextFirst ? authFile("dev-stub") : "auth/dev-stub.ts"].join("/");
   return files.has(`/${path}`) ? path : undefined;
 }
 
-// The deployable's `boot.ts` — the sibling of its `http/` dir — or `undefined`
-// when the emitter produced none.  Keyed like `devStubEntryFor`, for the same
-// reason.
+// The deployable's start-up sequence (`host/boot.ts`; a mock's `boot.ts`) —
+// or `undefined` when the emitter produced none.  Keyed like
+// `devStubEntryFor`, for the same reason.
 export function bootEntryFor(
   files: ReadonlyMap<string, string | Uint8Array>,
   entryPath: string,
 ): string | undefined {
-  const segs = entryPath.split("/");
-  const path = [...segs.slice(0, -2), "boot.ts"].join("/");
+  const { root, contextFirst } = deployableOf(entryPath);
+  const path = [...root, contextFirst ? NODE_FILES.hostBoot : "boot.ts"].join("/");
   return files.has(`/${path}`) ? path : undefined;
 }
 

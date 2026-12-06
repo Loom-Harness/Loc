@@ -66,9 +66,9 @@ const CASES = [
 // Boot (mirrors run.mjs — PGlite in-process, plus a real listening port)
 // ---------------------------------------------------------------------------
 
-/** The one `platform: node` deployable dir: has both http/index.ts and db/schema.ts. */
+/** The one `platform: node` deployable dir: has both host/app.ts and host/schema.ts. */
 function findNodeDeployable(genDir) {
-  const hits = walk(genDir, (p) => p.endsWith("/http/index.ts")).map((p) =>
+  const hits = walk(genDir, (p) => p.endsWith("/host/app.ts")).map((p) =>
     resolve(p, "..", ".."),
   );
   const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "db", "schema.ts")));
@@ -100,8 +100,8 @@ function entrySource({ deplDir, authMode }) {
   }
   return `
 ${MIGRATOR_IMPORT}
-import { createApp } from ${J(join(deplDir, "http/index.ts"))};
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
+import { createApp } from ${J(join(deplDir, "host/app.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 ${authImport}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";

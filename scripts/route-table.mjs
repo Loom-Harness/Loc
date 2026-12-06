@@ -129,11 +129,13 @@ function behaviour(body, dispatch) {
 
 /** Rows for one node deployable directory's emitted files. */
 function nodeRows(files, dep) {
-  const http = [...files.keys()].filter((p) => p.startsWith(`${dep}/http/`) && p.endsWith(".ts"));
+  // Every module of the deployable: routers live in its api units, the app
+  // shell in host/.
+  const http = [...files.keys()].filter((p) => p.startsWith(`${dep}/`) && p.endsWith(".ts"));
   const texts = http.map((p) => files.get(p));
   const consts = constsOf(texts);
   const dispatch = dispatchBodies(texts);
-  const index = files.get(`${dep}/http/index.ts`) ?? "";
+  const index = files.get(`${dep}/host/app.ts`) ?? "";
   const rows = [];
   for (const m of index.matchAll(/app\.route\("([^"]*)", (\w+)\(/g)) {
     const [, prefix, fn] = m;

@@ -39,6 +39,7 @@ import { saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -232,10 +233,10 @@ export function buildRepositoryFile(
   let voOrEnumImportLine: string | false = false;
   if (voOrEnumReferenced.length > 0) {
     if (!anyVoOrEnumValueUsed) {
-      voOrEnumImportLine = `import type { ${voOrEnumReferenced.join(", ")} } from "../../domain/value-objects";`;
+      voOrEnumImportLine = `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
     } else {
       const symbols = voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`));
-      voOrEnumImportLine = `import { ${symbols.join(", ")} } from "../../domain/value-objects";`;
+      voOrEnumImportLine = `import { ${symbols.join(", ")} } from "${barrel("value-objects")}";`;
     }
   }
 
@@ -252,27 +253,27 @@ export function buildRepositoryFile(
     /\bAnyPgColumn\b/.test(spellMarkers(bodyScan)) &&
       `import type { AnyPgColumn } from "drizzle-orm/pg-core";`,
     drizzleImportLine(renderedBody),
-    `import * as schema from "../schema";`,
+    `import * as schema from "${barrel("schema")}";`,
     // Its own scope helper, plus each target's a reference-admission probe reads.
     scopeImportLine([agg, ...admittedTargets(agg, ctx, foreign)], bodyScan),
-    repoUsesUser && tsImportSlot("~/auth/user-types"),
+    repoUsesUser && tsImportSlot(authModule("user-types")),
     // …or a reified criterion fn (a tenancy `criterion` used by a
     // find/retrieval) binds the principal through the same accessor — detected
     // from the scanned body, which includes the criterion fns (line above).
     /\brequireCurrentUser\(/.test(bodyScan) &&
-      `import { requireCurrentUser } from "../../auth/middleware";`,
+      `import { requireCurrentUser } from "${authModule("middleware")}";`,
     // Persist-time audit stamping helper — pulled in only when this aggregate's
     // `save()` stamps (audited).  Stamps the audit columns from the ambient
     // request principal at the upsert (db/audit-stamp.ts).
     aggregateIsAudited(agg) && stampImportLine(agg, { update: true }),
-    `import { ${domainImports} } from "../../domain/${N.stem(agg.name)}";`,
+    `import { ${domainImports} } from "${aggregateModule(agg.name)}";`,
     voOrEnumImportLine,
-    `import * as Ids from "../../domain/ids";`,
+    `import * as Ids from "${barrel("ids")}";`,
     // `ConcurrencyError` only when this aggregate is `versioned` — a
     // non-versioned repository's imports stay byte-identical.
-    tsImportSlot("~/domain/errors", { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "../../domain/events";`,
-    `import { requestLog } from "../../obs/als";`,
+    tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
+    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
+    `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
     usesTx && `type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];`,

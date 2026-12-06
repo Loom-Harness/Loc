@@ -49,9 +49,10 @@ import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbols/plan.js";
 import { renderTsType, type TsRenderContext } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
-import { PORT_POOL_DOMAIN_SPEC, repoPortName } from "../repository-port-builder.js";
+import { PORT_POOL_MODULE, repoPortName } from "../repository-port-builder.js";
 import { refsTsSymbol } from "../ts-symbols.js";
 import { renderOperationReturnType } from "./aggregate.js";
+import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
 
 /** Emit the `domain/services.ts` file for a context's domain services, or
  *  `undefined` when the context declares none. */
@@ -111,12 +112,14 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
       "// Domain services — stateless pure calculators (domain-services.md).",
       "// Auto-generated: do not edit.",
       usesMoney ? 'import Decimal from "decimal.js";' : null,
-      tsImportSlot("~/domain/ids"),
-      usedErrors.length > 0 ? `import { ${usedErrors.join(", ")} } from "./errors";` : null,
-      usedVoOrEnum.length > 0
-        ? `import { ${usedVoOrEnum.join(", ")} } from "./value-objects";`
+      tsImportSlot(barrel("ids")),
+      usedErrors.length > 0
+        ? `import { ${usedErrors.join(", ")} } from "${NODE_MODULES.errors}";`
         : null,
-      ...usedAggs.map((n) => `import type { ${n} } from "./${lowerFirst(n)}";`),
+      usedVoOrEnum.length > 0
+        ? `import { ${usedVoOrEnum.join(", ")} } from "${barrel("value-objects")}";`
+        : null,
+      ...usedAggs.map((n) => `import type { ${n} } from "${aggregateModule(n)}";`),
       // Read-port repository handles are typed against the domain-side PORT
       // (audit S7 — hexagonal), NOT the concrete infra repository: the domain
       // layer must not import from `db/`.  The orchestrating workflow injects
@@ -125,7 +128,7 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
       readPortRepos.length > 0
         ? `import type { ${readPortRepos
             .map((p) => repoPortName(p.aggregate))
-            .join(", ")} } from "${PORT_POOL_DOMAIN_SPEC}";`
+            .join(", ")} } from "${PORT_POOL_MODULE}";`
         : null,
       "",
       body,

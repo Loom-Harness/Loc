@@ -187,7 +187,7 @@ describe.skipIf(!ENABLED)(`cross-deployable broker delivery (channels-e2e, ${LEG
       // orphan then squats the port and poisons the next run.  `detached`
       // puts the server in its own process group so teardown can kill the
       // whole tree.
-      const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["index.ts"], {
+      const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["host/index.ts"], {
         cwd: join(dir, "out", app),
         detached: true,
         env: {

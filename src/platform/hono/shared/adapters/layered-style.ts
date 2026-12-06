@@ -38,7 +38,7 @@ import { contextHasAuditedTarget } from "../../../../ir/util/audit-capability.js
 import { contextsHaveProvenancedField } from "../../../../ir/util/prov-id.js";
 import { lowerFirst } from "../../../../util/naming.js";
 import { buildRoutesFile } from "../routes-builder.js";
-import type { HonoArtifactCategory } from "./by-layer-layout.js";
+import type { HonoArtifactCategory } from "../../../../generator/typescript/layout.js";
 
 function contextOf(ctx: EmitCtx, aggName: string): EnrichedBoundedContextIR | undefined {
   return ctx.contexts.find((c) => c.aggregates.some((a) => a.name === aggName));

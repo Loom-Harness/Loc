@@ -41,6 +41,7 @@ import { collectEnums, collectValueObjects } from "./repository-imports-builder.
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { T, TT } from "./ts-symbols.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -336,8 +337,8 @@ export function buildEventSourcedRepositoryFile(
   if (voOrEnumReferenced.length > 0) {
     const anyValue = voOrEnumReferenced.some(isValueUsed);
     voOrEnumImportLine = anyValue
-      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "../../domain/value-objects";`
-      : `import type { ${voOrEnumReferenced.join(", ")} } from "../../domain/value-objects";`;
+      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
+      : `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
   }
   const domainImports = [agg.name].join(", ");
 
@@ -349,18 +350,18 @@ export function buildEventSourcedRepositoryFile(
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
     `import { and, eq } from "drizzle-orm";`,
     tenancy && stampImportLine(agg, { update: false }),
-    `import * as schema from "../schema";`,
-    repoUsesUser && tsImportSlot("~/auth/user-types"),
-    `import { ${domainImports} } from "../../domain/${N.stem(agg.name)}";`,
+    `import * as schema from "${barrel("schema")}";`,
+    repoUsesUser && tsImportSlot(authModule("user-types")),
+    `import { ${domainImports} } from "${aggregateModule(agg.name)}";`,
     voOrEnumImportLine,
-    `import * as Ids from "../../domain/ids";`,
-    `import type * as Events from "../../domain/events";`,
+    `import * as Ids from "${barrel("ids")}";`,
+    `import type * as Events from "${barrel("events")}";`,
     // A principal-referencing WRITE scope binds the ambient accessor in the
     // `getById` command load — key the import off the emitted body (F2-ADP-5).
     authImportLine(bodyScan),
-    tsImportSlot("~/domain/errors", { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "../../domain/events";`,
-    `import { requestLog } from "../../obs/als";`,
+    tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
+    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
+    `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
     "",
@@ -374,7 +375,7 @@ export function buildEventSourcedRepositoryFile(
 function authImportLine(bodyScan: string): string | false {
   return (
     /\brequireCurrentUser\(/.test(bodyScan) &&
-    `import { requireCurrentUser } from "../../auth/middleware";`
+    `import { requireCurrentUser } from "${authModule("middleware")}";`
   );
 }
 

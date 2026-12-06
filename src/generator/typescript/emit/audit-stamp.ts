@@ -38,6 +38,7 @@ import { lowerFirst } from "../../../util/naming.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { renderTsExpr, type TsRenderContext } from "../render-expr.js";
 import { T, TT } from "../ts-symbols.js";
+import { aggregateModule, authModule, NODE_MODULES, obsModule } from "../layout.js";
 
 /** The name every save site binds the domain instance to, and the helper's
  *  second parameter — stamp values reading the aggregate render against it. */
@@ -176,7 +177,7 @@ export function stampUpdateCall(agg: EnrichedAggregateIR, row: string): string {
  *  `db/repositories/`.  `update: false` for a save path that only inserts. */
 export function stampImportLine(agg: EnrichedAggregateIR, opts: { update: boolean }): string {
   const names = opts.update ? [stampInsertFn(agg), stampUpdateFn(agg)] : [stampInsertFn(agg)];
-  return `import { ${names.join(", ")} } from "../audit-stamp";`;
+  return `import { ${names.join(", ")} } from "${NODE_MODULES.auditStamp}";`;
 }
 
 /** The `db/audit-stamp.ts` helper module: one `stampInsert<Agg>` /
@@ -195,12 +196,10 @@ export function renderAuditStampHelper(audited: EnrichedAggregateIR[]): string {
   );
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    `import { requestContext } from "../obs/als";`,
-    anyPrincipal ? tsImportSlot("~/auth/user-types") : null,
-    anyGuard ? `import { ForbiddenError } from "../domain/errors";` : null,
-    ...instanceTypes.map(
-      (a) => `import type { ${a.name} } from "../domain/${lowerFirst(a.name)}";`,
-    ),
+    `import { requestContext } from "${obsModule("als")}";`,
+    anyPrincipal ? tsImportSlot(authModule("user-types")) : null,
+    anyGuard ? `import { ForbiddenError } from "${NODE_MODULES.errors}";` : null,
+    ...instanceTypes.map((a) => `import type { ${a.name} } from "${aggregateModule(a.name)}";`),
     ...sections.flatMap((s) => ["", ...s.body]),
     "",
   );

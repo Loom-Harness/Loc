@@ -1,4 +1,4 @@
-import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
+import { barrel } from "../layout.js";
 import type { BoundedContextIR, EventIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { tsImportSlot } from "../../_imports/ts.js";
@@ -10,7 +10,9 @@ import { T } from "../ts-symbols.js";
 // plus a `DomainEvent` discriminated union and a no-op dispatcher.
 // ---------------------------------------------------------------------------
 
-export function renderEvents(ctx: BoundedContextIR): string {
+/** A context's (or the kernel's) event interfaces and the union `DomainEvent`
+ *  of them.  The dispatcher boundary is the kernel's (`renderEventsKernel`). */
+export function renderEvents(ctx: BoundedContextIR, opts: { union?: boolean } = {}): string {
   const voImports = new Set<string>();
   const enumImports = new Set<string>();
   let usesDecimal = false;
@@ -23,12 +25,6 @@ export function renderEvents(ctx: BoundedContextIR): string {
     if (t.kind === "optional") visit(t.inner);
   };
   for (const ev of ctx.events) for (const f of ev.fields) visit(f.type);
-
-  // Some aggregate dispatches inside an event-origin frame of its own (a
-  // tenant-scoped stream's, or a tenantOwned row's), which has closed by the time
-  // a deferred buffer flushes — so each buffered event keeps its raising async
-  // context and is dispatched back inside it.
-  const keepFrame = eventsKeepOriginFrame(ctx);
   const voList = [...voImports];
   const enumList = [...enumImports];
 
@@ -36,13 +32,36 @@ export function renderEvents(ctx: BoundedContextIR): string {
     lines(
       "// Auto-generated.",
       usesDecimal ? 'import Decimal from "decimal.js";' : null,
-      tsImportSlot("~/domain/ids"),
-      voList.length > 0 ? `import type { ${voList.join(", ")} } from "./value-objects";` : null,
-      enumList.length > 0 ? `import type { ${enumList.join(", ")} } from "./value-objects";` : null,
+      tsImportSlot(barrel("ids")),
+      voList.length > 0
+        ? `import type { ${voList.join(", ")} } from "${barrel("value-objects")}";`
+        : null,
+      enumList.length > 0
+        ? `import type { ${enumList.join(", ")} } from "${barrel("value-objects")}";`
+        : null,
       ...ctx.events.flatMap(renderEvent),
-      ctx.events.length > 0
-        ? `export type DomainEvent = ${ctx.events.map((e) => e.name).join(" | ")};`
-        : "export type DomainEvent = never;",
+      opts.union === false ? null : domainEventUnion(ctx.events),
+    ) + "\n"
+  );
+}
+
+/** `export type DomainEvent = A | B;` over `events` (`never` for none). */
+export function domainEventUnion(events: readonly { name: string }[]): string {
+  return events.length > 0
+    ? `export type DomainEvent = ${events.map((e) => e.name).join(" | ")};`
+    : "export type DomainEvent = never;";
+}
+
+/** The event boundary every context dispatches through, typed by the
+ *  deployable's `DomainEvent` union: the pluggable dispatcher, its no-op and
+ *  the commit-deferred buffer.  `keepFrame`: some aggregate dispatches inside an
+ *  event-origin frame of its own (a tenant-scoped stream's, or a tenantOwned
+ *  row's), which has closed by the time a deferred buffer flushes — so each
+ *  buffered event keeps its raising async context and is dispatched back
+ *  inside it. */
+export function renderEventDispatch(keepFrame: boolean): string {
+  return (
+    lines(
       "",
       "/**",
       " * Pluggable boundary for domain events drained from aggregates by the",

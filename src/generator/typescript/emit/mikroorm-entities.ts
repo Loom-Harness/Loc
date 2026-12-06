@@ -67,6 +67,7 @@ import {
   tphConcreteAggregates,
 } from "./mikroorm-schema-filters.js";
 import { usesRawFragment } from "./mikroorm-shared.js";
+import { authModule, NODE_MODULES } from "../layout.js";
 
 /** Row-entity class name for an aggregate (the MikroORM persistence model). */
 
@@ -225,7 +226,7 @@ function provColumnsOf(fields: readonly FieldIR[]): MikroColumn[] {
     .map((f) => ({
       prop: `${f.name}_provenance`,
       mikroType: "json",
-      tsType: `import("../domain/provenance").ProvLineage`,
+      tsType: `import("${NODE_MODULES.provenance}").ProvLineage`,
       nullable: true,
       primary: false,
       columnType: "jsonb",
@@ -1275,7 +1276,7 @@ export function renderMikroEntities(
         .join(", ")} } from "@mikro-orm/core";`,
       // The filters read the request principal when a query RUNS.
       blocks.some((b) => /\brequireCurrentUser\(/.test(b)) &&
-        `import { requireCurrentUser } from "../auth/middleware";`,
+        `import { requireCurrentUser } from "${authModule("middleware")}";`,
       "",
       ...blocks,
       `export const entities = [${schemaNames.join(", ")}];`,

@@ -31,6 +31,7 @@ import type { EventIR, FieldIR, TimerSourceIR } from "../../../ir/types/loom-ir.
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
+import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 
 /** The value expression a scheduler tick uses to fill one tick-event field.  A
  *  tick is infrastructure-emitted, so every field is synthesised: `at`-style
@@ -127,7 +128,7 @@ const DRIZZLE_TIMER_STORE: TimerStore = {
   imports: [
     `import { sql } from "drizzle-orm";`,
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    `import type * as schema from "./db/schema";`,
+    `import type * as schema from "${barrel("schema")}";`,
   ],
   createWatermark: [
     "  await db.execute(",
@@ -422,12 +423,12 @@ export function renderTimerScheduler(
     // emitted them (sql, NodePgDatabase, … then `schema` after the domain
     // imports) so the default output is byte-identical; the mikro store has a
     // single import and no `schema` module to reference.
-    ...store.imports.filter((i) => !i.includes("./db/schema")),
-    tsImportSlot("~/domain/ids"),
-    `import type * as Events from "./domain/events";`,
-    `import type { DomainEventDispatcher } from "./domain/events";`,
-    ...store.imports.filter((i) => i.includes("./db/schema")),
-    `import { baseLogger } from "./obs/log";`,
+    ...store.imports.filter((i) => !i.includes(barrel("schema"))),
+    tsImportSlot(barrel("ids")),
+    `import type * as Events from "${barrel("events")}";`,
+    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
+    ...store.imports.filter((i) => i.includes(barrel("schema"))),
+    `import { baseLogger } from "${obsModule("log")}";`,
     "",
     cron.length > 0 ? IN_PROCESS_CRON_BOSS : false,
     "// Starts every owned timer.  Async: pg-boss boot is async, and the returned",

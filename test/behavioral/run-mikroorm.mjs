@@ -161,7 +161,7 @@ function forceMikroorm(src) {
  *  (the MikroORM server entry + config the generated boot imports). */
 function findNodeDeployable(genDir) {
   const configs = walk(genDir, (p) => p.endsWith("/mikro-orm.config.ts")).map((p) => dirname(p));
-  const dirs = [...new Set(configs)].filter((d) => existsSync(join(d, "index.ts")));
+  const dirs = [...new Set(configs)].filter((d) => existsSync(join(d, "host/index.ts")));
   if (dirs.length !== 1) {
     throw new Error(`expected exactly one node (mikroorm) deployable, found ${dirs.length}: ${dirs.join(", ")}`);
   }

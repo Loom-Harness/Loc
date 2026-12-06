@@ -13,6 +13,7 @@
 // Pure: no React, no DOM, no worker — the root vitest suite imports it.
 
 import type { UnsupportedDeployable, UnsupportedPlatform } from "../layout/ctx.js";
+import { NODE_FILES } from "../../../src/generator/typescript/layout.js";
 import { serviceSlug } from "../../../src/util/service-slug.js";
 import type { VirtualFile } from "./protocol.js";
 import type { CompiledFramework } from "../engine/npm/frontend-frameworks.js";
@@ -54,7 +55,8 @@ export interface DeployableAnalysis {
 /** The module only a mock backend's project has: its in-memory row store. */
 const MOCK_RUNTIME = /^([^/]+)\/http\/mock-runtime\.ts$/;
 
-const HONO_ENTRY = /^([^/]+)\/http\/index\.ts$/;
+/** A node backend's app factory (`host/app.ts`) or a mock's (`http/index.ts`). */
+const HONO_ENTRY = /^([^/]+)\/(host\/app|http\/index)\.ts$/;
 const REACT_ENTRY = /^([^/]+)\/src\/main\.tsx$/;
 const VUE_ENTRY = /^([^/]+)\/src\/main\.ts$/;
 
@@ -123,10 +125,12 @@ export function composeServiceEnv(compose: string, slug: string): Record<string,
 export function analyzeDeployables(files: readonly VirtualFile[]): DeployableAnalysis {
   // Legacy single-context mode puts Hono at the root with no slug, and emits
   // nothing else.
-  if (files.some((f) => f.path === "http/index.ts")) {
-    return { backends: ["http/index.ts"], frontends: [], unsupported: [], mocks: [] };
+  const rootEntry = files.find((f) => f.path === NODE_FILES.hostApp || f.path === "http/index.ts");
+  if (rootEntry) {
+    return { backends: [rootEntry.path], frontends: [], unsupported: [], mocks: [] };
   }
   const honoSlugs: string[] = [];
+  const entryOf = new Map<string, string>();
   const frontendEntries: { entry: string; framework: PreviewFramework }[] = [];
   const vueEntries = new Map<string, string>();
   let compose: string | null = null;
@@ -137,7 +141,10 @@ export function analyzeDeployables(files: readonly VirtualFile[]): DeployableAna
     const mock = f.path.match(MOCK_RUNTIME);
     if (mock?.[1]) mockSlugs.add(mock[1]);
     const hono = f.path.match(HONO_ENTRY);
-    if (hono?.[1] && !honoSlugs.includes(hono[1])) honoSlugs.push(hono[1]);
+    if (hono?.[1] && !honoSlugs.includes(hono[1])) {
+      honoSlugs.push(hono[1]);
+      entryOf.set(hono[1], f.path);
+    }
     if (REACT_ENTRY.test(f.path)) frontendEntries.push({ entry: f.path, framework: "react" });
     if (f.path === "docker-compose.yml") compose = f.content;
     const dotnet = f.path.match(/^([^/]+)\/Program\.cs$/);
@@ -192,7 +199,7 @@ export function analyzeDeployables(files: readonly VirtualFile[]): DeployableAna
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([slug, platform]) => ({ slug, platform }));
   const mocks = [...mockSlugs].filter((slug) => honoSlugs.includes(slug)).sort();
-  return { backends: ordered.map((slug) => `${slug}/http/index.ts`), frontends, unsupported, mocks };
+  return { backends: ordered.map((slug) => entryOf.get(slug)!), frontends, unsupported, mocks };
 }
 
 /** Whether the deployable a `.ddd` source names is a mock backend — looked up

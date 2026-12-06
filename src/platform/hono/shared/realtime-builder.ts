@@ -32,6 +32,7 @@ import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import type { EnrichedBoundedContextIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
+import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 
 export function buildRealtimeFile(
   ctx: EnrichedBoundedContextIR,
@@ -58,8 +59,8 @@ function buildBroadcastRealtime(typeList: string): string {
 // authorized read remains the gate — clients refetch through it.
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { streamSSE } from "hono/streaming";
-import type { DomainEventDispatcher } from "../domain/events";
-import type * as Events from "../domain/events";
+import type { DomainEventDispatcher } from "${barrel("events")}";
+import type * as Events from "${barrel("events")}";
 
 /** Events carried by a broadcast channel — the UI-observable set. */
 export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new Set([${typeList}]);
@@ -150,9 +151,9 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
 // clients refetch through it.
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { streamSSE } from "hono/streaming";
-import type { DomainEventDispatcher } from "../domain/events";
-import type * as Events from "../domain/events";
-import { requestContext } from "../obs/als";
+import type { DomainEventDispatcher } from "${barrel("events")}";
+import type * as Events from "${barrel("events")}";
+import { requestContext } from "${obsModule("als")}";
 
 /** Events carried by a broadcast channel — the UI-observable set. */
 export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new Set([${typeList}]);
