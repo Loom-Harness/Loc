@@ -652,8 +652,15 @@ async function writeTestStubs(
 ): Promise<void> {
   const plan = planTestStubs(loom, options.against);
   if (!plan.ok) {
-    console.error(plan.reason);
-    process.exit(1);
+    // A deployable the author named that does not exist is their error; a
+    // model whose stubs have no single place to run just gets none, so the
+    // hatch files (scaffold's first job) still land.
+    if (options.against !== undefined) {
+      console.error(plan.reason);
+      process.exit(1);
+    }
+    console.warn(`No test stubs written: ${plan.reason}`);
+    return;
   }
   const byFile = new Map<string, TestStub[]>();
   for (const stub of plan.stubs) {
