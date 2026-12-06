@@ -42,6 +42,7 @@ import type {
   EnrichedBoundedContextIR,
   SystemIR,
 } from "../../ir/types/loom-ir.js";
+import { emissionSink } from "../../util/emission-sink.js";
 import { plural, upperFirst } from "../../util/naming.js";
 
 // ---------------------------------------------------------------- role paths
@@ -85,7 +86,7 @@ export const ROLE = {
 } as const;
 
 /** A role path's namespace below the root (`Domain/Ids` → `Domain.Ids`). */
-export const roleNs = (rolePath: string): string => rolePath.replace(/\//g, ".");
+const roleNs = (rolePath: string): string => rolePath.replace(/\//g, ".");
 
 // ---------------------------------------------------------------- projects
 export type ProjectKind =
@@ -489,7 +490,7 @@ export class DotnetLayout {
   /** Every project's `.csproj`, given the host project text the emitters
    *  rendered (its package set), the solution file and the shared props. */
   projectFiles(hostCsproj: string, hasTests: boolean): Map<string, string> {
-    const out = new Map<string, string>();
+    const out = emissionSink("generator/dotnet/layout");
     const { props, platformPackages, hostPackages } = splitCsproj(hostCsproj);
     out.set("Directory.Build.props", props);
     const rel = (from: DotnetProject, to: DotnetProject): string => {
@@ -558,7 +559,7 @@ export class DotnetLayout {
 
   /** The marker type files (`assemblyMarkers`). */
   markerFiles(): Map<string, string> {
-    const out = new Map<string, string>();
+    const out = emissionSink("generator/dotnet/layout");
     for (const p of this.projects.values()) {
       if (p.kind !== "context" && p.kind !== "api") continue;
       out.set(
@@ -660,7 +661,7 @@ export function relocate(
 ): Map<string, string> {
   const R = layout.root;
   const units: Unit[] = [];
-  const outFiles = new Map<string, string>();
+  const outFiles = emissionSink("generator/dotnet/layout#relocate");
   const placedFrom = new Map<string, string>();
   const globals = new Map<string, string>();
   for (const [from, text] of flat) {
