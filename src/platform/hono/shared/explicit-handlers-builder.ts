@@ -2056,6 +2056,8 @@ function encodedScalar(t: TypeIR | undefined, v: string): string {
   }
   if (scalar.name === "datetime") return `(${v} === null ? null : ${tsInstantWire(v)})`;
   return v;
+}
+
 /** Whether a route's 200/201 body is a JSON object (`wire_out` logs its keys;
  *  an array or a scalar has none worth logging). */
 function answersObject(h: Handler, body: string): boolean {
