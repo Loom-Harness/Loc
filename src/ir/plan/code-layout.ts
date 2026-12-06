@@ -324,8 +324,7 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
       ordered.map((c) => c.name),
       (n) => [...(reaches.get(n) ?? [])],
     ).map((members) => ({ name: [...members].sort().join(""), contexts: members })),
-    derivedRoutesApi: (context) =>
-      (apis.find((a) => a.exposes.includes(context)) ?? apis[0])?.name,
+    derivedRoutesApi: (context) => (apis.find((a) => a.exposes.includes(context)) ?? apis[0])?.name,
     homeOf,
     placeOf(role, home, name) {
       return home.unit === "kernel"

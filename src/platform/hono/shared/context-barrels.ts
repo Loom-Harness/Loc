@@ -23,6 +23,7 @@
 // A name is declared once across all of them, so a re-export never conflicts.
 // ---------------------------------------------------------------------------
 
+import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import {
   domainEventUnion,
   renderEventDispatch,
@@ -40,10 +41,9 @@ import {
   NODE_FILES,
   NODE_MODULES,
 } from "../../../generator/typescript/layout.js";
-import { refType, tsNamed } from "../../../generator/_imports/ts.js";
-import { emissionSink } from "../../../util/emission-sink.js";
 import type { CodeLayout } from "../../../ir/plan/code-layout.js";
 import type { BoundedContextIR, EventIR } from "../../../ir/types/loom-ir.js";
+import { emissionSink } from "../../../util/emission-sink.js";
 
 export interface ContextBarrelsInput {
   readonly contexts: readonly BoundedContextIR[];
