@@ -44,6 +44,7 @@ import {
 } from "../_symbols/plan.js";
 import { rewriteCode } from "./cs-code-scan.js";
 import { CS_NAME, CS_PROJECT_TYPE_HOME } from "./cs-symbols.js";
+import { ROLE_ROOT } from "./layout.js";
 
 /** BCL type names this backend's emitted `using` set brings into scope, so a
  *  same-named domain type is ambiguous rather than merely shadowed.
@@ -179,7 +180,7 @@ export const IMPLICIT_USING_COLLIDING_ID_NAMES: ReadonlySet<string> = new Set([
  *  an implicit SDK import, or `undefined` when the name collides with none. */
 export function implicitUsingIdAlias(idName: string, ns: string): string | undefined {
   return IMPLICIT_USING_COLLIDING_ID_NAMES.has(idName)
-    ? `global using ${idName} = ${ns}.Domain.Ids.${idName};`
+    ? `global using ${idName} = ${ns}.${ROLE_ROOT.Domain}.Ids.${idName};`
     : undefined;
 }
 

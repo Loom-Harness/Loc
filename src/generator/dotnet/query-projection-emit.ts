@@ -74,6 +74,7 @@ import {
   workflowStateDbSet,
   workflowStateTable,
 } from "./workflow-state-emit.js";
+import { ROLE_ROOT } from "./layout.js";
 
 const N = DOMAIN_NAMES.csharp;
 
@@ -142,17 +143,17 @@ export function emitQueryProjections(
   const usingDapper = options?.usingDapper ?? false;
   for (const proj of projections) {
     const construct = `${ctx.name}.${proj.name}`;
-    const rowPath = `Application/Projections/${N.type(proj.name)}Row.cs`;
+    const rowPath = `${ROLE_ROOT.Application}/Projections/${N.type(proj.name)}Row.cs`;
     const rowContent = renderRowRecord(proj, ctx, ns);
     out.set(rowPath, rowContent);
     sourcemap?.file(rowPath, rowContent, proj.origin, construct);
 
-    const queryPath = `Application/Projections/${N.type(proj.name)}QpQuery.cs`;
+    const queryPath = `${ROLE_ROOT.Application}/Projections/${N.type(proj.name)}QpQuery.cs`;
     const queryContent = renderQuery(proj, ctx, ns);
     out.set(queryPath, queryContent);
     sourcemap?.file(queryPath, queryContent, proj.origin, construct);
 
-    const handlerPath = `Application/Projections/${N.type(proj.name)}QpHandler.cs`;
+    const handlerPath = `${ROLE_ROOT.Application}/Projections/${N.type(proj.name)}QpHandler.cs`;
     const handlerContent = renderHandler(
       proj,
       withSourceHome(proj, ctx, options?.contexts ?? [ctx]),
@@ -163,7 +164,7 @@ export function emitQueryProjections(
     sourcemap?.file(handlerPath, handlerContent, proj.origin, construct);
   }
   out.set(
-    `Api/${ctx.name}QueryProjectionsController.cs`,
+    `${ROLE_ROOT.Api}/${ctx.name}QueryProjectionsController.cs`,
     renderController(ctx, ns, options?.routePrefix),
   );
 }
@@ -195,10 +196,10 @@ function renderRowRecord(proj: ProjectionIR, ctx: EnrichedBoundedContextIR, ns: 
     .join(", ");
   return `// Auto-generated.
 using System.ComponentModel.DataAnnotations;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
-namespace ${ns}.Application.Projections;
+namespace ${ns}.${ROLE_ROOT.Application}.Projections;
 
 public sealed record ${N.type(proj.name)}Row(${fields});
 `;
@@ -221,10 +222,10 @@ function renderQuery(proj: ProjectionIR, ctx: BoundedContextIR, ns: string): str
     .join(", ");
   return `// Auto-generated.
 using Mediator;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-namespace ${ns}.Application.Projections;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+namespace ${ns}.${ROLE_ROOT.Application}.Projections;
 
 public sealed record ${N.type(proj.name)}QpQuery(${recordParams}) : IQuery<${result}>;
 `;
@@ -286,7 +287,7 @@ function renderHandler(
   const gateUsesUser = exprUsesCurrentUser(requires);
   if (requires) {
     collectCsExprUsings(requires, usings, ns);
-    usings.add(`${ns}.Domain.Common`); // ForbiddenException
+    usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`); // ForbiddenException
     if (gateUsesUser) usings.add(`${ns}.Auth`); // ICurrentUserAccessor
   }
 
@@ -403,9 +404,9 @@ function renderHandler(
   // The source aggregate's Domain namespace is emitted explicitly below; drop it
   // from the join usings so a self-referential join can't duplicate it (CS0105
   // under /warnaserror).
-  const sourceUsing = `using ${ns}.Domain.${plural(source)};`;
+  const sourceUsing = `using ${ns}.${ROLE_ROOT.Domain}.${plural(source)};`;
   const auxUsings = [
-    ...new Set(joins.map((j) => `using ${ns}.Domain.${plural(j.aggregate)};`)),
+    ...new Set(joins.map((j) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(j.aggregate)};`)),
   ].filter((u) => u !== sourceUsing);
   // Each foreign aggregate's Domain namespace so `IXRepository` resolves; plural
   // via the same naming the repository interface lives under.
@@ -415,12 +416,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;${extraUsings ? "\n" + extraUsings : ""}
 using Mediator;
-using ${ns}.Domain.${plural(source)};
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.${plural(source)};
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 ${auxUsings.length > 0 ? auxUsings.join("\n") + "\n" : ""}
-namespace ${ns}.Application.Projections;
+namespace ${ns}.${ROLE_ROOT.Application}.Projections;
 
 public sealed class ${handlerName} : IQueryHandler<${queryName}, IReadOnlyList<${rowName}>>
 {
@@ -826,7 +827,7 @@ function renderAggregateHandler(
   const gateUsesUser = exprUsesCurrentUser(requires);
   if (requires) {
     collectCsExprUsings(requires, usings, ns);
-    usings.add(`${ns}.Domain.Common`); // ForbiddenException
+    usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`); // ForbiddenException
     if (gateUsesUser) usings.add(`${ns}.Auth`); // ICurrentUserAccessor
   }
   const seam = dapperFilterSeam(
@@ -919,13 +920,13 @@ using System.Threading;
 using System.Threading.Tasks;${extraUsings ? "\n" + extraUsings : ""}
 ${CS_PERSISTENCE_USINGS}
 using Mediator;
-using ${ns}.Domain.${plural(source)};
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-using ${ns}.Infrastructure.Persistence;
+using ${ns}.${ROLE_ROOT.Domain}.${plural(source)};
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
-namespace ${ns}.Application.Projections;
+namespace ${ns}.${ROLE_ROOT.Application}.Projections;
 
 public sealed class ${handlerName} : IQueryHandler<${queryName}, ${rowName}>
 {
@@ -1024,7 +1025,7 @@ function renderGroupedHandler(
   const gateUsesUser = exprUsesCurrentUser(requires);
   if (requires) {
     collectCsExprUsings(requires, usings, ns);
-    usings.add(`${ns}.Domain.Common`); // ForbiddenException
+    usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`); // ForbiddenException
     if (gateUsesUser) usings.add(`${ns}.Auth`); // ICurrentUserAccessor
   }
   const seam = dapperFilterSeam(
@@ -1163,13 +1164,13 @@ using System.Threading;
 using System.Threading.Tasks;${extraUsings ? "\n" + extraUsings : ""}
 ${CS_PERSISTENCE_USINGS}
 using Mediator;
-using ${ns}.Domain.${plural(source)};
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-using ${ns}.Infrastructure.Persistence;
+using ${ns}.${ROLE_ROOT.Domain}.${plural(source)};
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
-namespace ${ns}.Application.Projections;
+namespace ${ns}.${ROLE_ROOT.Application}.Projections;
 
 public sealed class ${handlerName} : IQueryHandler<${queryName}, IReadOnlyList<${rowName}>>
 {
@@ -1304,7 +1305,7 @@ function renderWorkflowHandler(
   const gateUsesUser = exprUsesCurrentUser(requires);
   if (requires) {
     collectCsExprUsings(requires, usings, ns);
-    usings.add(`${ns}.Domain.Common`); // ForbiddenException
+    usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`); // ForbiddenException
     if (gateUsesUser) usings.add(`${ns}.Auth`); // ICurrentUserAccessor
   }
   const seam = dapperFilterSeam(
@@ -1358,7 +1359,7 @@ function renderWorkflowHandler(
   // through each column's `hydrate` — so the `select` projections above (which
   // read domain-typed members off `r`) are byte-identical across adapters.
   const stateCols = dapperWorkflowStateColumns(wf, ctx);
-  const pocoFqn = `global::${ns}.Application.Workflows.${workflowStateClass(wf)}`;
+  const pocoFqn = `global::${ns}.${ROLE_ROOT.Application}.Workflows.${workflowStateClass(wf)}`;
   const rowDecl = usingDapper
     ? `${dapperRowClass("StateDbRow", stateCols)}\n${dapperRowMap("MapState", "StateDbRow", pocoFqn, stateCols)}\n\n`
     : "";
@@ -1379,12 +1380,12 @@ using System.Threading;
 using System.Threading.Tasks;${extraUsings ? "\n" + extraUsings : ""}
 ${CS_PERSISTENCE_USINGS}
 using Mediator;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-using ${ns}.Infrastructure.Persistence;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
-namespace ${ns}.Application.Projections;
+namespace ${ns}.${ROLE_ROOT.Application}.Projections;
 
 public sealed class ${handlerName} : IQueryHandler<${queryName}, IReadOnlyList<${rowName}>>
 {
@@ -1444,7 +1445,7 @@ function renderProjectionSourceHandler(
   const gateUsesUser = exprUsesCurrentUser(requires);
   if (requires) {
     collectCsExprUsings(requires, usings, ns);
-    usings.add(`${ns}.Domain.Common`); // ForbiddenException
+    usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`); // ForbiddenException
     if (gateUsesUser) usings.add(`${ns}.Auth`); // ICurrentUserAccessor
   }
   const seam = dapperFilterSeam(
@@ -1498,7 +1499,7 @@ function renderProjectionSourceHandler(
   // POCO — so `projectSourceRowArg`'s nullable unwrapping (which reasons about
   // the POCO's nullable columns) is shared verbatim with the EF path.
   const srcCols = dapperProjectionColumns(src, ctx);
-  const pocoFqn = `global::${ns}.Infrastructure.Persistence.Projections.${projectionRowClass(src)}`;
+  const pocoFqn = `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Projections.${projectionRowClass(src)}`;
   const rowDecl = usingDapper
     ? `${dapperRowClass("SourceDbRow", srcCols)}\n${dapperRowMap("MapSource", "SourceDbRow", pocoFqn, srcCols)}\n\n`
     : "";
@@ -1519,12 +1520,12 @@ using System.Threading;
 using System.Threading.Tasks;${extraUsings ? "\n" + extraUsings : ""}
 ${CS_PERSISTENCE_USINGS}
 using Mediator;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-using ${ns}.Infrastructure.Persistence;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
-namespace ${ns}.Application.Projections;
+namespace ${ns}.${ROLE_ROOT.Application}.Projections;
 
 public sealed class ${handlerName} : IQueryHandler<${queryName}, IReadOnlyList<${rowName}>>
 {
@@ -1632,11 +1633,11 @@ function renderController(ctx: BoundedContextIR, ns: string, routePrefix?: strin
 using System.Threading.Tasks;
 using Mediator;
 using Microsoft.AspNetCore.Mvc;
-using ${ns}.Application.Projections;${
+using ${ns}.${ROLE_ROOT.Application}.Projections;${
     // A declared `X id` / enum parameter crosses into the query record as its
     // domain type (`new RunId(r)`), named in these namespaces.
     projections.some((p) => projectionQueryParams(p, ctx).length > 0)
-      ? `\nusing ${ns}.Domain.Ids;\nusing ${ns}.Domain.Enums;`
+      ? `\nusing ${ns}.${ROLE_ROOT.Domain}.Ids;\nusing ${ns}.${ROLE_ROOT.Domain}.Enums;`
       : ""
   }
 

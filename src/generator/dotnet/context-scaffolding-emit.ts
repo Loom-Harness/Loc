@@ -32,6 +32,7 @@ import {
   renderTphConcreteIdAlias,
   renderValueObject,
 } from "./emit.js";
+import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Shared / per-context emission helpers
@@ -56,7 +57,7 @@ export function emitStampingInterceptor(
   const anyStamping = merged.aggregates.some((a) => (a.contextStamps?.length ?? 0) > 0);
   if (!anyStamping) return;
   out.set(
-    "Infrastructure/Persistence/AuditableInterceptor.cs",
+    `${ROLE_ROOT.Infrastructure}/Persistence/AuditableInterceptor.cs`,
     renderAuditableInterceptor(ns, merged.aggregates, actorIdProp),
   );
 }
@@ -77,11 +78,11 @@ export function emitIds(ctx: BoundedContextIR, ns: string, out: Map<string, stri
       ? rootBaseOf(agg, ctx.aggregates).name
       : undefined;
     out.set(
-      `Domain/Ids/${agg.name}Id.cs`,
+      `${ROLE_ROOT.Domain}/Ids/${agg.name}Id.cs`,
       tphRoot ? renderTphConcreteIdAlias(agg.name, tphRoot, ns) : renderId(agg.name, ns),
     );
     for (const part of agg.parts) {
-      out.set(`Domain/Ids/${part.name}Id.cs`, renderId(part.name, ns));
+      out.set(`${ROLE_ROOT.Domain}/Ids/${part.name}Id.cs`, renderId(part.name, ns));
     }
   }
 }
@@ -91,11 +92,11 @@ export function emitEnums(ctx: BoundedContextIR, ns: string, out: Map<string, st
   // when the project has no enums in scope (deployables that include
   // only modules without enums would otherwise fail to compile).
   out.set(
-    "Domain/Enums/_namespace.cs",
-    `// Auto-generated namespace marker.\nnamespace ${ns}.Domain.Enums;\n`,
+    `${ROLE_ROOT.Domain}/Enums/_namespace.cs`,
+    `// Auto-generated namespace marker.\nnamespace ${ns}.${ROLE_ROOT.Domain}.Enums;\n`,
   );
   for (const e of ctx.enums) {
-    out.set(`Domain/Enums/${e.name}.cs`, renderEnum(e, ns));
+    out.set(`${ROLE_ROOT.Domain}/Enums/${e.name}.cs`, renderEnum(e, ns));
   }
 }
 
@@ -105,11 +106,11 @@ export function emitValueObjects(
   out: Map<string, string>,
 ): void {
   out.set(
-    "Domain/ValueObjects/_namespace.cs",
-    `// Auto-generated namespace marker.\nnamespace ${ns}.Domain.ValueObjects;\n`,
+    `${ROLE_ROOT.Domain}/ValueObjects/_namespace.cs`,
+    `// Auto-generated namespace marker.\nnamespace ${ns}.${ROLE_ROOT.Domain}.ValueObjects;\n`,
   );
   for (const vo of ctx.valueObjects) {
-    out.set(`Domain/ValueObjects/${vo.name}.cs`, renderValueObject(vo, ns));
+    out.set(`${ROLE_ROOT.Domain}/ValueObjects/${vo.name}.cs`, renderValueObject(vo, ns));
   }
 }
 
@@ -127,7 +128,7 @@ export function emitCommon(
   } = {},
 ): void {
   out.set(
-    "Domain/Common/DomainException.cs",
+    `${ROLE_ROOT.Domain}/Common/DomainException.cs`,
     renderCommon(ns, {
       concurrencyException: opts.concurrencyException,
       savePrecondition: opts.savePrecondition,
@@ -140,10 +141,10 @@ export function emitCommon(
   );
   // Canonical ISO-8601 UTC instant JSON converters (RS-4 temporal round-trip
   // parity) — registered in Program.cs's controller + minimal-API JSON options.
-  out.set("Serialization/CanonicalInstantJsonConverter.cs", renderCanonicalInstantConverter(ns));
+  out.set(`${ROLE_ROOT.Serialization}/CanonicalInstantJsonConverter.cs`, renderCanonicalInstantConverter(ns));
   // The int32 range refusal (RS-42) — registered in the controllers' JSON
   // options, where request bodies deserialize.
-  out.set("Serialization/Int32RangeJsonConverter.cs", renderInt32RangeConverter(ns));
+  out.set(`${ROLE_ROOT.Serialization}/Int32RangeJsonConverter.cs`, renderInt32RangeConverter(ns));
 }
 
 export function emitDispatcher(
@@ -154,14 +155,14 @@ export function emitDispatcher(
    *  dispatcher then detaches a failed reactor's staged changes. */
   efDbContext = true,
 ): void {
-  out.set("Infrastructure/Events/NoopDomainEventDispatcher.cs", renderNoopDispatcher(ns));
+  out.set(`${ROLE_ROOT.Infrastructure}/Events/NoopDomainEventDispatcher.cs`, renderNoopDispatcher(ns));
   // In-process dispatch (channels.md): the Mediator-notification dispatcher
   // that routes emitted events to reactor / starter handlers.  Only emitted
   // when the deployable has channel-routed subscriptions; otherwise the
   // project keeps only the no-op (byte-identical).
   if (hasSubscriptions) {
     out.set(
-      "Infrastructure/Events/InProcessDomainEventDispatcher.cs",
+      `${ROLE_ROOT.Infrastructure}/Events/InProcessDomainEventDispatcher.cs`,
       renderInProcessDispatcher(ns, efDbContext),
     );
   }

@@ -21,6 +21,7 @@ import {
   wireTitle,
 } from "../../ir/util/wire-policy.js";
 import { CS_NAME } from "./cs-symbols.js";
+import { ROLE_ROOT } from "./layout.js";
 
 type Overrides = Readonly<Record<string, number>>;
 
@@ -150,7 +151,7 @@ export function csNotFoundException(ns: string | null, subject: string): string 
   const type =
     ns === null
       ? CS_NAME.AggregateNotFoundException
-      : `global::${ns}.Domain.Common.AggregateNotFoundException`;
+      : `global::${ns}.${ROLE_ROOT.Domain}.Common.AggregateNotFoundException`;
   return `new ${type}(${csSentence("not-found", subject)})`;
 }
 
@@ -160,7 +161,7 @@ export function csFindAbsentException(ns: string | null = null): string {
   const type =
     ns === null
       ? CS_NAME.AggregateNotFoundException
-      : `global::${ns}.Domain.Common.AggregateNotFoundException`;
+      : `global::${ns}.${ROLE_ROOT.Domain}.Common.AggregateNotFoundException`;
   return `new ${type}(${csLit(FIND_ABSENT_DETAIL)})`;
 }
 

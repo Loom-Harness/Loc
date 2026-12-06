@@ -2,6 +2,7 @@ import { wireStatus } from "../../../ir/util/wire-policy.js";
 import { SpanAttr } from "../../_obs/tracing.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { csCodeInit, csSentence, csTitle } from "../wire-policy-cs.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // Births the ambient RequestContext at the HTTP edge.  Mounted FIRST
 // (before RequestLoggingMiddleware and UserMiddleware) so the root frame
@@ -79,7 +80,7 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using ${ns}.Domain.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
 
 namespace ${ns}.Middleware;
 

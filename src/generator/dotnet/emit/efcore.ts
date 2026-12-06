@@ -48,6 +48,7 @@ import { projectionRowClass, projectionRowDbSet } from "../projection-state-emit
 import { renderCsExpr } from "../render-expr.js";
 import { workflowStateClass, workflowStateDbSet } from "../workflow-state-emit.js";
 import { joinDbSetName, joinEntityName } from "./join-entities.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // AppDbContext + per-aggregate IEntityTypeConfiguration<T>.  The
 // configuration walks each aggregate's fields/contains and emits the
@@ -155,7 +156,7 @@ function renderSessionDbContext(
   // config-class list is the signal (an event-sourced workflow with no ES
   // aggregate still contributes one).
   const hasEventLog = eventLogContexts.length > 0;
-  const aggUsings = ctx.aggregates.map((a) => `using ${ns}.Domain.${plural(a.name)};`);
+  const aggUsings = ctx.aggregates.map((a) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(a.name)};`);
   // A domain type whose name is also a BCL type reachable from this file's
   // implicit usings (`aggregate Task` vs `System.Threading.Tasks.Task`) is
   // CS0104-ambiguous in `DbSet<Task> Tasks => Set<Task>()`. A file-scoped alias
@@ -163,11 +164,11 @@ function renderSessionDbContext(
   // being non-generic it leaves `Task<…>` alone. No-op without a collision.
   for (const a of ctx.aggregates) {
     if (BCL_COLLIDING_TYPE_NAMES.has(a.name)) {
-      aggUsings.push(`using ${a.name} = ${ns}.Domain.${plural(a.name)}.${a.name};`);
+      aggUsings.push(`using ${a.name} = ${ns}.${ROLE_ROOT.Domain}.${plural(a.name)}.${a.name};`);
     }
   }
-  if (anyDoc) aggUsings.push(`using ${ns}.Infrastructure.Persistence.Documents;`);
-  if (hasEventLog) aggUsings.push(`using ${ns}.Infrastructure.Persistence.Events;`);
+  if (anyDoc) aggUsings.push(`using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Documents;`);
+  if (hasEventLog) aggUsings.push(`using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Events;`);
   // Event-sourced aggregates contribute NO per-aggregate DbSet (their stream
   // lives in the shared `Events` log below), so drop them here.
   // A TPH concrete gets no `DbSet` of its own: every read of it starts from
@@ -228,7 +229,7 @@ function renderSessionDbContext(
     (a) => !isDoc(a.ownerAgg) && !isEs(a.ownerAgg) && !isEmbedded(a.ownerAgg),
   );
   const joinUsings =
-    joinAssocs.length > 0 ? [`using ${ns}.Infrastructure.Persistence.JoinTables;`] : [];
+    joinAssocs.length > 0 ? [`using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.JoinTables;`] : [];
   const joinDbSets = joinAssocs.map((a) => {
     const cls = joinEntityName(a);
     return `    public DbSet<${cls}> ${joinDbSetName(a)} => Set<${cls}>();`;
@@ -244,7 +245,7 @@ function renderSessionDbContext(
   // the state POCO type.
   const corrWfs = stateRowWorkflows(ctx.workflows);
   const wfStateUsings =
-    corrWfs.length > 0 ? [`using ${ns}.Infrastructure.Persistence.Workflows;`] : [];
+    corrWfs.length > 0 ? [`using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Workflows;`] : [];
   const wfStateDbSets = corrWfs.map(
     (wf) =>
       `    public DbSet<${workflowStateClass(wf)}> ${workflowStateDbSet(wf)} => Set<${workflowStateClass(wf)}>();`,
@@ -261,7 +262,7 @@ function renderSessionDbContext(
   // (read-path-architecture.md rev.13) have no read-model table / EF entity.
   const projRows = (ctx.projections ?? []).filter(isMaterializedProjection);
   const projRowUsings =
-    projRows.length > 0 ? [`using ${ns}.Infrastructure.Persistence.Projections;`] : [];
+    projRows.length > 0 ? [`using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Projections;`] : [];
   const projRowDbSets = projRows.map(
     (p) =>
       `    public DbSet<${projectionRowClass(p)}> ${projectionRowDbSet(p)} => Set<${projectionRowClass(p)}>();`,
@@ -280,7 +281,7 @@ function renderSessionDbContext(
     : [];
   const outboxApplyConfigs = hasOutbox
     ? [
-        `        modelBuilder.ApplyConfiguration(new ${ns}.Infrastructure.Persistence.OutboxMessageConfiguration());`,
+        `        modelBuilder.ApplyConfiguration(new ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.OutboxMessageConfiguration());`,
       ]
     : [];
   // Provenance history + per-operation audit sinks — append-only tables, one
@@ -290,7 +291,7 @@ function renderSessionDbContext(
     : [];
   const provenanceApplyConfigs = hasProvenance
     ? [
-        `        modelBuilder.ApplyConfiguration(new ${ns}.Infrastructure.Persistence.Configurations.ProvenanceRecordConfiguration());`,
+        `        modelBuilder.ApplyConfiguration(new ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Configurations.ProvenanceRecordConfiguration());`,
       ]
     : [];
   const auditDbSets = hasAudit
@@ -298,7 +299,7 @@ function renderSessionDbContext(
     : [];
   const auditApplyConfigs = hasAudit
     ? [
-        `        modelBuilder.ApplyConfiguration(new ${ns}.Infrastructure.Persistence.Configurations.AuditRecordConfiguration());`,
+        `        modelBuilder.ApplyConfiguration(new ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Configurations.AuditRecordConfiguration());`,
       ]
     : [];
   // Principal-referencing query filters (tenancy) are installed HERE, on the
@@ -370,7 +371,7 @@ function renderSessionDbContext(
     lines(
       "// Auto-generated.",
       "using Microsoft.EntityFrameworkCore;",
-      `using ${ns}.Infrastructure.Persistence;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       ...aggUsings,
       ...joinUsings,
       ...wfStateUsings,
@@ -378,14 +379,14 @@ function renderSessionDbContext(
       // The scoped principal accessor the per-request tenancy query filters read,
       // plus the id namespace (a registry self-scope filter constructs an `<Agg>Id`).
       anyPrincipalFilter ? `using ${ns}.Auth;` : null,
-      anyPrincipalFilter ? `using ${ns}.Domain.Ids;` : null,
+      anyPrincipalFilter ? `using ${ns}.${ROLE_ROOT.Domain}.Ids;` : null,
       // A principal filter comparing an enum column (`s.kind ==
       // ShareGranteeKind.Org` in a policy row rule) names the enum type.
       anyPrincipalFilter &&
         principalFilterLines.some((l) => enumPool(ctx).some((en) => l.includes(`${en.name}.`)))
-        ? `using ${ns}.Domain.Enums;`
+        ? `using ${ns}.${ROLE_ROOT.Domain}.Enums;`
         : null,
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "public sealed class AppDbContext : SessionDbContext",
       "{",
@@ -479,8 +480,8 @@ function renderHandleForkMembers(
     "    /// tracker for a second handle on a row this context already tracks.</summary>",
     "    public AppDbContext Fork()",
     "    {",
-    "        var __options = (DbContextOptions<AppDbContext>)global::Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions",
-    "            .GetService<global::Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptions>(this);",
+    `        var __options = (DbContextOptions<AppDbContext>)global::Microsoft.EntityFrameworkCore.${ROLE_ROOT.Infrastructure}.AccessorExtensions`,
+    `            .GetService<global::Microsoft.EntityFrameworkCore.${ROLE_ROOT.Infrastructure}.IDbContextOptions>(this);`,
     `        var fork = new AppDbContext(${ctorArgs});`,
     "        fork.Database.SetDbConnection(Database.GetDbConnection());",
     "        if (Database.CurrentTransaction is { } __tx)",
@@ -748,7 +749,7 @@ export function renderConfiguration(
     tph?.role === "base"
       ? tph.concretes
           .filter((c) => c.name !== agg.name)
-          .map((c) => `using ${ns}.Domain.${plural(c.name)};`)
+          .map((c) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(c.name)};`)
       : [];
   return (
     lines(
@@ -758,25 +759,25 @@ export function renderConfiguration(
       csUsing("System.Linq"),
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.EntityFrameworkCore.Metadata.Builders;",
-      `using ${ns}.Domain.${plural(agg.name)};`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
       // Same BCL-collision alias as the DbContext above — this file names the
       // aggregate in `IEntityTypeConfiguration<Agg>` and each part in its
       // `OwnsMany<Part>` mapping.
       ...collidingNamesOfAggregate(agg).map(
-        (t) => `using ${t} = ${ns}.Domain.${plural(agg.name)}.${t};`,
+        (t) => `using ${t} = ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}.${t};`,
       ),
       ...concreteUsings,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       // Provenance lineage type + its shared JSON options for the co-located
       // `<field>_provenance` value-converter; FileRef for a `File` field's jsonb
       // value-converter (M-T1.2).
       provColumnLines.length > 0 || filterRefsCurrentUser || aggregateHasFileField(agg)
-        ? `using ${ns}.Domain.Common;`
+        ? `using ${ns}.${ROLE_ROOT.Domain}.Common;`
         : null,
       "",
-      `namespace ${ns}.Infrastructure.Persistence.Configurations;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Configurations;`,
       "",
       `public sealed class ${agg.name}Configuration : IEntityTypeConfiguration<${agg.name}>`,
       "{",
@@ -1327,7 +1328,7 @@ export function renderOrdinalGenerator(ns: string): string {
       "using Microsoft.EntityFrameworkCore.ChangeTracking;",
       "using Microsoft.EntityFrameworkCore.ValueGeneration;",
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "/// <summary>",
       "/// Assigns the positional `ordinal` key for a value-object array persisted",

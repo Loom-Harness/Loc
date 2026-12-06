@@ -731,3 +731,17 @@ export function relocate(
   }
   return outFiles;
 }
+
+/** The role-path roots the emitters write under and name role namespaces
+ *  by (`${ns}.${ROLE_ROOT.Domain}.Ids`): `relocate` places each file and
+ *  spells each namespace for the project it lands in. */
+export const ROLE_ROOT = {
+  Domain: "Domain",
+  Application: "Application",
+  Infrastructure: "Infrastructure",
+  Api: "Api",
+  Middleware: "Middleware",
+  Observability: "Observability",
+  Serialization: "Serialization",
+  Migrations: "Migrations",
+} as const;

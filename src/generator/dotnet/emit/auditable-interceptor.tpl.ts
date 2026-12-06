@@ -11,6 +11,7 @@ import { lines } from "../../../util/code-builder.js";
 import { plural, upperFirst } from "../../../util/naming.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { renderCsExpr } from "../render-expr.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // EF Core SaveChangesInterceptor that stamps fields on lifecycle
 // events.  Driven by a per-entity-type stamp registry generated
@@ -72,7 +73,7 @@ export function renderAuditableInterceptor(
 
   // Per-aggregate using directives so the pattern in each arm can name
   // the type unqualified.
-  const usings = stamping.map(({ agg }) => `using ${ns}.Domain.${plural(agg.name)};`);
+  const usings = stamping.map(({ agg }) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`);
 
   // Principal stamps reach into the ambient RequestContext for the verified
   // User; the namespaces (and the special rendering) only apply when the
@@ -84,7 +85,7 @@ export function renderAuditableInterceptor(
     stamping.some(({ rules }) =>
       rules.some((r) => r.assignments.some((a) => exprUsesCurrentUser(a.value))),
     );
-  const principalUsings = usesPrincipal ? [`using ${ns}.Domain.Common;`, `using ${ns}.Auth;`] : [];
+  const principalUsings = usesPrincipal ? [`using ${ns}.${ROLE_ROOT.Domain}.Common;`, `using ${ns}.Auth;`] : [];
 
   return (
     lines(
@@ -92,11 +93,11 @@ export function renderAuditableInterceptor(
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.EntityFrameworkCore.Diagnostics;",
       "using Microsoft.EntityFrameworkCore.Infrastructure;",
-      `using ${ns}.Domain.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
       ...principalUsings,
       ...usings,
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "public sealed class AuditableInterceptor : SaveChangesInterceptor",
       "{",

@@ -9,6 +9,7 @@ import { renderDotnetLogCall, renderDotnetLogCallWithException } from "../../_ob
 import { chainFolder } from "../../_persistence/chain-folders.js";
 import { searchPathSchemas } from "../../_persistence/search-path.js";
 import { renderPgStep, splitPgStatements } from "../../sql-pg.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // .NET Dapper migrations (persistence: dapper).
@@ -61,7 +62,7 @@ function renderDapperMigrationClass(
       `// DbSchema.EnsureAsync, which records it in "${chain.schema}".${RUNTIME_TABLES.migrations}.`,
       `namespace ${ns}.Migrations;`,
       "",
-      `public sealed class M${id} : global::${ns}.Infrastructure.Persistence.${MIGRATION_LEDGER_ENTITY}`,
+      `public sealed class M${id} : global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.${MIGRATION_LEDGER_ENTITY}`,
       "{",
       `    public override string Id => "${id}";`,
       "",
@@ -92,7 +93,7 @@ export function emitDapperMigrations(
   sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
 ): void {
   for (const chain of chainHistories(sys, migrations)) {
-    const dir = `Migrations/${chainFolder(chain)}`;
+    const dir = `${ROLE_ROOT.Migrations}/${chainFolder(chain)}`;
     for (const m of chain.migrations) {
       const { transactional, nonTransactional } = splitTransactionalSteps(m.steps);
       const id = dapperMigrationSlug(m);
@@ -147,7 +148,7 @@ export function renderDapperMigrationRunner(ns: string, chains: readonly ChainHi
       "using Microsoft.Extensions.Logging;",
       "using Npgsql;",
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "/// <summary>One versioned migration: the statements of one MigrationsIR generation.</summary>",
       `public abstract class ${MIGRATION_LEDGER_ENTITY}`,

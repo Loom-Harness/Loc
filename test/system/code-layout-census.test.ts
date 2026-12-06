@@ -41,9 +41,10 @@ const BACKEND_LAYOUTS: Readonly<Record<string, BackendLayout>> = {
   },
   dotnet: {
     roots: ["src/generator/dotnet"],
-    layoutModule: "src/generator/dotnet/adapters/by-layer-layout.ts",
+    layoutModule: "src/generator/dotnet/layout.ts",
     folder:
-      /(?:^|[/.])(?:Domain|Application|Infrastructure|Api|Middleware|Observability|Serialization|Migrations)(?:[/.](?=[A-Z$])|\/)/g,
+      // `System.Text.Json.Serialization.` is a framework namespace, not a folder.
+      /(?:^|[/.])(?:Domain|Application|Infrastructure|Api|Middleware|Observability|(?<!Json\.)Serialization|Migrations)(?:[/.](?=[A-Z$])|\/)/g,
   },
   java: {
     roots: ["src/generator/java"],

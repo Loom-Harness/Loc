@@ -13,6 +13,7 @@ import {
 } from "../render-expr.js";
 import { collectCsStmtUsings, renderCsStatements } from "../render-stmt.js";
 import { csRuleParams } from "../wire-policy-cs.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // Enum → C# enum.  Value object → sealed record with explicit
 // constructors (so invariants always run; positional records would
@@ -25,7 +26,7 @@ export function renderEnum(e: EnumIR, ns: string): string {
   return (
     lines(
       "// Auto-generated.",
-      `namespace ${ns}.Domain.Enums;`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       "",
       `public enum ${e.name}`,
       "{",
@@ -136,9 +137,9 @@ export function renderValueObject(vo: ValueObjectIR, ns: string): string {
       "// Auto-generated.",
       "using System;",
       ...extraUsings,
-      `using ${ns}.Domain.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
       "",
-      `namespace ${ns}.Domain.ValueObjects;`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
       "",
       `public sealed record ${vo.name}`,
       "{",

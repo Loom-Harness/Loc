@@ -27,10 +27,11 @@
 // ---------------------------------------------------------------------------
 
 import { lines } from "../../../util/code-builder.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** The lease / ambient-transaction namespace (beside `DapperUnitOfWork`). */
 function persistenceNs(ns: string): string {
-  return `global::${ns}.Infrastructure.Persistence`;
+  return `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence`;
 }
 
 /** The fully-qualified ambient transaction class `DapperUnitOfWork` delegates to. */
@@ -77,10 +78,10 @@ export function renderDapperConnectionLease(ns: string): string {
       "using System.Threading;",
       "using System.Threading.Tasks;",
       "using Npgsql;",
-      `using ${ns}.Domain.Common;`,
-      `using ${ns}.Domain.Events;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Events;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "/// <summary>",
       "/// The transaction a <c>transactional</c> workflow's unit of work opens.  While it",

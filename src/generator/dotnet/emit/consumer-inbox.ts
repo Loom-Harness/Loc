@@ -8,6 +8,7 @@
 import { inboxClaimSql, inboxPurgeSql } from "../../../ir/plan/index.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { outboxRetentionMembers } from "./outbox.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** `Domain/Common/IConsumerInbox.cs`. */
 export function renderConsumerInboxPort(ns: string): string {
@@ -16,7 +17,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace ${ns}.Domain.Common;
+namespace ${ns}.${ROLE_ROOT.Domain}.Common;
 
 /// <summary>
 /// Applies a durably delivered event once per consumer.  Runs
@@ -39,9 +40,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using ${ns}.Domain.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
 
-namespace ${ns}.Infrastructure.Persistence;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
 public sealed class EfConsumerInbox : IConsumerInbox
 {
@@ -89,9 +90,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
 using Npgsql;
-using ${ns}.Domain.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
 
-namespace ${ns}.Infrastructure.Persistence;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
 public sealed class DapperConsumerInbox : IConsumerInbox
 {
@@ -150,7 +151,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 ${usings}
-namespace ${ns}.Infrastructure.Events;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Events;
 
 /// <summary>Purges consumer-inbox claims older than the outbox retention
 /// window: no redelivery of their event can still arrive.</summary>
@@ -199,6 +200,6 @@ using Npgsql;
 function efPurgeUsings(ns: string): string {
   return `using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using ${ns}.Infrastructure.Persistence;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 `;
 }

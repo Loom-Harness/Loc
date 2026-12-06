@@ -10,6 +10,7 @@
 // one of its own — exactly as a single shared context's `SaveChanges` did.
 
 import { lines } from "../../../util/code-builder.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** `Infrastructure/Persistence/StorageSession.cs`. */
 export function renderStorageSession(ns: string): string {
@@ -21,7 +22,7 @@ export function renderStorageSession(ns: string): string {
     "using Microsoft.Extensions.Configuration;",
     "using Microsoft.Extensions.DependencyInjection;",
     "using Npgsql;",
-    `namespace ${ns}.Infrastructure.Persistence;`,
+    `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
     "",
     "/// <summary>The runtime context types of the deployable, in registration order.</summary>",
     "public sealed class SessionContextTypes(IReadOnlyList<Type> types)",

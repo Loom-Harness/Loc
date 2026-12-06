@@ -5,6 +5,7 @@ import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
 import { upperFirst } from "../../../util/naming.js";
 import { chainFolder } from "../../_persistence/chain-folders.js";
 import { renderPgStep, splitPgStatements } from "../../sql-pg.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // .NET EF Core migration emitter.
@@ -76,7 +77,7 @@ export function emitDotnetMigrations(
 ): EfMigrationChain[] {
   const chains: EfMigrationChain[] = [];
   for (const h of chainHistories(sys, migrations)) {
-    const dir = `Migrations/${chainFolder(h)}`;
+    const dir = `${ROLE_ROOT.Migrations}/${chainFolder(h)}`;
     const contextClass = chainContextClass(h);
     const register = `Add${contextClass}`;
     out.set(`${dir}/${contextClass}.cs`, renderMigrationsContext(ns, h, contextClass, register));
@@ -179,7 +180,7 @@ namespace ${ns}.Migrations
     // .Migrations and some layouts (byFeature, TPH) nest a same-named child
     // namespace, so a relative reference resolves against the wrong scope
     // (CS0234); global:: sidesteps the ambiguity for every namespace.
-    [DbContext(typeof(global::${ns}.Migrations.${contextClass}))]
+    [DbContext(typeof(global::${ns}.${ROLE_ROOT.Migrations}.${contextClass}))]
     [Migration("${migrationId}")]
     public partial class ${className} : Migration
     {

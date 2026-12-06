@@ -67,6 +67,7 @@ import {
   outboxPayloadExpr,
   outboxRetentionMembers,
 } from "./outbox.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** A projection that persists a KEYED read-model row (the IReadModelStore /
  *  DbSchema-table users) — materialized + keyed.  Query-time / singleton
@@ -277,7 +278,7 @@ function foldOnce(upsert: string, bind: string, ns: string): string[] {
  *  `<ctx>_events` log — the raw-Npgsql mirror of `EfWorkflowEventStore`. */
 function renderEventStore(ns: string, ctxName: string): string[] {
   const cls = eventStoreClass(ctxName);
-  const rec = `global::${ns}.Infrastructure.Persistence.Events.${eventRecordClass(ctxName)}`;
+  const rec = `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Events.${eventRecordClass(ctxName)}`;
   const table = eventLogTable(ctxName);
   return [
     `public sealed class ${cls} : IWorkflowEventStore<${rec}>`,
@@ -392,7 +393,7 @@ function renderDapperPersistencePorts(
       renderRowStore(
         cls,
         "ISagaStateStore",
-        `global::${ns}.Infrastructure.Persistence.Workflows.${poco}`,
+        `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Workflows.${poco}`,
         workflowStateTable(wf),
         [snake(wf.correlationField as string)],
         stateColumns(wf, vos),
@@ -408,7 +409,7 @@ function renderDapperPersistencePorts(
       renderRowStore(
         cls,
         "IReadModelStore",
-        `global::${ns}.Infrastructure.Persistence.Projections.${poco}`,
+        `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Projections.${poco}`,
         projectionRowTable(proj),
         dapperProjectionKeyColumns(proj),
         projectionColumns(proj, vos),
@@ -431,12 +432,12 @@ function renderDapperPersistencePorts(
       "using System.Threading.Tasks;",
       "using Dapper;",
       "using Npgsql;",
-      `using ${ns}.Domain.Common;`,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       blocks.join("\n\n"),
     ) + "\n"
@@ -461,26 +462,26 @@ export function emitDapperWorkflowInfra(
 ): void {
   for (const ctxName of eventLogContextNames) {
     out.set(
-      `Infrastructure/Persistence/Events/${eventRecordClass(ctxName)}.cs`,
+      `${ROLE_ROOT.Infrastructure}/Persistence/Events/${eventRecordClass(ctxName)}.cs`,
       renderEventRecordPoco(ns, ctxName),
     );
   }
   for (const wf of stateRowWorkflows(workflows)) {
     out.set(
-      `Infrastructure/Persistence/Workflows/${workflowStateClass(wf)}.cs`,
+      `${ROLE_ROOT.Infrastructure}/Persistence/Workflows/${workflowStateClass(wf)}.cs`,
       renderWorkflowStateEntity(wf, ns),
     );
   }
   for (const proj of projections) {
     if (!projectionNeedsRowStore(proj)) continue;
     out.set(
-      `Infrastructure/Persistence/Projections/${projectionRowClass(proj)}.cs`,
+      `${ROLE_ROOT.Infrastructure}/Persistence/Projections/${projectionRowClass(proj)}.cs`,
       renderProjectionRowEntity(proj, ns),
     );
   }
   if (workflows.length > 0 || projections.length > 0 || entryResults) {
     out.set(
-      "Infrastructure/Persistence/DapperPersistencePorts.cs",
+      `${ROLE_ROOT.Infrastructure}/Persistence/DapperPersistencePorts.cs`,
       renderDapperPersistencePorts(ns, workflows, projections, eventLogContextNames, vos),
     );
   }
@@ -496,25 +497,25 @@ export function dapperPortRegistrations(
   eventLogContextNames: readonly string[],
 ): string[] {
   const regs: string[] = [
-    `builder.Services.AddScoped<${ns}.Domain.Common.IUnitOfWork, ${ns}.Infrastructure.Persistence.DapperUnitOfWork>();`,
+    `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork, ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.DapperUnitOfWork>();`,
   ];
   for (const wf of stateRowWorkflows(workflows)) {
-    const poco = `${ns}.Infrastructure.Persistence.Workflows.${workflowStateClass(wf)}`;
+    const poco = `${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Workflows.${workflowStateClass(wf)}`;
     regs.push(
-      `builder.Services.AddScoped<${ns}.Domain.Common.ISagaStateStore<${poco}>, ${ns}.Infrastructure.Persistence.${sagaStoreClass(wf)}>();`,
+      `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.Common.ISagaStateStore<${poco}>, ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.${sagaStoreClass(wf)}>();`,
     );
   }
   for (const proj of projections) {
     if (!projectionNeedsRowStore(proj)) continue;
-    const poco = `${ns}.Infrastructure.Persistence.Projections.${projectionRowClass(proj)}`;
+    const poco = `${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Projections.${projectionRowClass(proj)}`;
     regs.push(
-      `builder.Services.AddScoped<${ns}.Domain.Common.IReadModelStore<${poco}>, ${ns}.Infrastructure.Persistence.${readModelStoreClass(proj)}>();`,
+      `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.Common.IReadModelStore<${poco}>, ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.${readModelStoreClass(proj)}>();`,
     );
   }
   for (const ctxName of eventLogContextNames) {
-    const rec = `${ns}.Infrastructure.Persistence.Events.${eventRecordClass(ctxName)}`;
+    const rec = `${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Events.${eventRecordClass(ctxName)}`;
     regs.push(
-      `builder.Services.AddScoped<${ns}.Domain.Common.IWorkflowEventStore<${rec}>, ${ns}.Infrastructure.Persistence.${eventStoreClass(ctxName)}>();`,
+      `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.Common.IWorkflowEventStore<${rec}>, ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.${eventStoreClass(ctxName)}>();`,
     );
   }
   return regs;
@@ -547,10 +548,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
 using Npgsql;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
 
-namespace ${ns}.Infrastructure.Events;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Events;
 
 /// <summary>Records durable events (channels with retention: log | work) in
 /// the ${RUNTIME_TABLES.outbox} table instead of dispatching inline; the
@@ -656,7 +657,7 @@ export function renderDapperOutboxRelay(
   const arms = durableTypes
     .map((t) => `            "${t}" => (IDomainEvent?)JsonSerializer.Deserialize<${t}>(payload),`)
     .join("\n");
-  const channelsUsing = opts.durableBroker ? `using ${ns}.Infrastructure.Channels;\n` : "";
+  const channelsUsing = opts.durableBroker ? `using ${ns}.${ROLE_ROOT.Infrastructure}.Channels;\n` : "";
   const transportsField = opts.durableBroker
     ? "\n    private readonly ChannelTransports _transports;"
     : "";
@@ -707,10 +708,10 @@ using Npgsql;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
 ${channelsUsing}
-namespace ${ns}.Infrastructure.Events;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Events;
 
 /// <summary>Drains the pending ${RUNTIME_TABLES.outbox} rows through the in-process
 /// dispatcher (at-least-once — consumers must tolerate redelivery).  A row

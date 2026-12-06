@@ -288,6 +288,7 @@ import { emitDispatchHandlers, emitWorkflowInstanceReads, emitWorkflows } from "
 import { emitEventSourcedWorkflowFiles, type OwnerOf } from "./workflow-eventsourced-emit.js";
 import { emitWorkflowStatePersistence } from "./workflow-state-emit.js";
 import { STEPS_HELPER_PATH } from "./workflow-steps-emit.js";
+import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // .NET backend entry point.
@@ -503,7 +504,7 @@ function emitProjectFromContexts(
     deferralKeepsFrame: contexts.some(eventsKeepOriginFrame),
   });
   emitDispatcher(ns, out, hasSubscriptions, system.deployable.persistence !== "dapper");
-  out.set("Domain/Events/IDomainEvent.cs", renderIDomainEvent(ns, hasSubscriptions));
+  out.set(`${ROLE_ROOT.Domain}/Events/IDomainEvent.cs`, renderIDomainEvent(ns, hasSubscriptions));
   // Adapter dispatch context — built once per system-mode emit so
   // every per-aggregate call dispatches through the same EmitCtx
   // (deployable, contexts, sys, migrations).  Threaded into
@@ -538,7 +539,7 @@ function emitProjectFromContexts(
       emitEnums(ctx, ns, out);
       emitValueObjects(ctx, ns, out);
       for (const ev of ctx.events) {
-        const evPath = `Domain/Events/${ev.name}.cs`;
+        const evPath = `${ROLE_ROOT.Domain}/Events/${ev.name}.cs`;
         const evContent = renderEvent(ev, ns);
         out.set(evPath, evContent);
         sourcemap?.file(evPath, finalizeCsUnit(evContent), ev.origin, `${ctx.name}.${ev.name}`);
@@ -626,13 +627,13 @@ function emitProjectFromContexts(
   // Foreign vocabulary emission (M-T4.4): the consumed foreign events' record
   // classes + the id brands they (and correlating workflow state) reference.
   for (const ev of foreignConsumedEvents) {
-    out.set(`Domain/Events/${ev.name}.cs`, renderEvent(ev, ns));
+    out.set(`${ROLE_ROOT.Domain}/Events/${ev.name}.cs`, renderEvent(ev, ns));
   }
   for (const e of foreignValues.enums) {
-    out.set(`Domain/Enums/${e.name}.cs`, renderEnum(e, ns));
+    out.set(`${ROLE_ROOT.Domain}/Enums/${e.name}.cs`, renderEnum(e, ns));
   }
   for (const vo of foreignValues.valueObjects) {
-    out.set(`Domain/ValueObjects/${vo.name}.cs`, renderValueObject(vo, ns));
+    out.set(`${ROLE_ROOT.Domain}/ValueObjects/${vo.name}.cs`, renderValueObject(vo, ns));
   }
   const hostedIdNames = new Set(
     contexts.flatMap((c) => c.aggregates.flatMap((a) => [a.name, ...a.parts.map((pt) => pt.name)])),
@@ -644,7 +645,7 @@ function emitProjectFromContexts(
     ...userClaimIdTypeSources(system.sys.user),
   ]);
   for (const name of foreignIdNames) {
-    out.set(`Domain/Ids/${name}Id.cs`, renderId(name, ns));
+    out.set(`${ROLE_ROOT.Domain}/Ids/${name}Id.cs`, renderId(name, ns));
   }
   // Broker transport module (M-T4.4) — channel-less projects stay
   // byte-identical.
@@ -673,7 +674,7 @@ function emitProjectFromContexts(
   if (byIdCacheModule) out.set(BY_ID_CACHE_PATH, byIdCacheModule);
   if (hasChannels) {
     out.set(
-      "Infrastructure/Channels/ChannelTransport.cs",
+      `${ROLE_ROOT.Infrastructure}/Channels/ChannelTransport.cs`,
       renderDotnetChannels(
         ns,
         channelBindings,
@@ -735,18 +736,18 @@ function emitProjectFromContexts(
   // The ambient delivery id: the relay and the broker consumer set it, and
   // every consumer that claims in the inbox reads it.
   if (hasOutbox || consumerDedupes) {
-    out.set("Domain/Common/OutboxDelivery.cs", renderOutboxDelivery(ns));
+    out.set(`${ROLE_ROOT.Domain}/Common/OutboxDelivery.cs`, renderOutboxDelivery(ns));
   }
   if (consumerInbox) {
-    out.set("Domain/Common/IConsumerInbox.cs", renderConsumerInboxPort(ns));
+    out.set(`${ROLE_ROOT.Domain}/Common/IConsumerInbox.cs`, renderConsumerInboxPort(ns));
     out.set(
-      "Infrastructure/Persistence/ConsumerInbox.cs",
+      `${ROLE_ROOT.Infrastructure}/Persistence/ConsumerInbox.cs`,
       outboxUsesDapper ? renderDapperConsumerInbox(ns) : renderEfConsumerInbox(ns),
     );
   }
   if (consumerDedupes) {
     out.set(
-      "Infrastructure/Events/InboxPurgeService.cs",
+      `${ROLE_ROOT.Infrastructure}/Events/InboxPurgeService.cs`,
       renderInboxPurgeService(ns, outboxUsesDapper),
     );
   }
@@ -764,21 +765,21 @@ function emitProjectFromContexts(
     };
     if (outboxUsesDapper) {
       out.set(
-        "Infrastructure/Events/OutboxDomainEventDispatcher.cs",
+        `${ROLE_ROOT.Infrastructure}/Events/OutboxDomainEventDispatcher.cs`,
         renderDapperOutboxDispatcher(ns, durableTypes, outboxInner, deployableCarriesAuth),
       );
       out.set(
-        "Infrastructure/Events/OutboxRelayService.cs",
+        `${ROLE_ROOT.Infrastructure}/Events/OutboxRelayService.cs`,
         renderDapperOutboxRelay(ns, durableTypes, relayOpts),
       );
     } else {
-      out.set("Infrastructure/Persistence/OutboxMessage.cs", renderOutboxMessage(ns));
+      out.set(`${ROLE_ROOT.Infrastructure}/Persistence/OutboxMessage.cs`, renderOutboxMessage(ns));
       out.set(
-        "Infrastructure/Events/OutboxDomainEventDispatcher.cs",
+        `${ROLE_ROOT.Infrastructure}/Events/OutboxDomainEventDispatcher.cs`,
         renderOutboxDispatcher(ns, durableTypes, outboxInner, deployableCarriesAuth),
       );
       out.set(
-        "Infrastructure/Events/OutboxRelayService.cs",
+        `${ROLE_ROOT.Infrastructure}/Events/OutboxRelayService.cs`,
         renderOutboxRelay(ns, durableTypes, relayOpts),
       );
     }
@@ -790,10 +791,10 @@ function emitProjectFromContexts(
   // deployable emits nothing (byte-identical).
   if (hasRealtime) {
     out.set(
-      "Infrastructure/Realtime/RealtimeHub.cs",
+      `${ROLE_ROOT.Infrastructure}/Realtime/RealtimeHub.cs`,
       renderRealtimeHub(ns, realtimeTypes, realtimeRoomPlan),
     );
-    out.set("Infrastructure/Events/RealtimeDomainEventDispatcher.cs", renderRealtimeDispatcher(ns));
+    out.set(`${ROLE_ROOT.Infrastructure}/Events/RealtimeDomainEventDispatcher.cs`, renderRealtimeDispatcher(ns));
   }
   // Auth files — emitted only when the deployable opts in
   // via `auth: required` AND the system declares a user block (the
@@ -872,13 +873,13 @@ function emitProjectFromContexts(
     // saga / outbox / projection / audit / provenance surfaces read is in that
     // chain, so this adapter keeps no DDL of its own.
     out.set(
-      "Infrastructure/Persistence/DbSchema.cs",
+      `${ROLE_ROOT.Infrastructure}/Persistence/DbSchema.cs`,
       renderDapperMigrationRunner(ns, chainHistories(system.sys, system.migrations ?? [])),
     );
     // The connection lease every Dapper repository opens + the ambient
     // unit-of-work transaction it enlists in, so a `transactional` workflow's
     // saves share ONE connection + transaction (dapper-session.ts).
-    out.set("Infrastructure/Persistence/DapperConnectionLease.cs", renderDapperConnectionLease(ns));
+    out.set(`${ROLE_ROOT.Infrastructure}/Persistence/DapperConnectionLease.cs`, renderDapperConnectionLease(ns));
     // Workflow / saga / event-store / projection port adapters + the reused
     // persistence-neutral row POCOs (M-T6.9) — the raw-Npgsql siblings of the
     // EF PersistencePorts.cs; the EF configs / AppDbContext are NOT emitted.
@@ -901,7 +902,7 @@ function emitProjectFromContexts(
     // flushes history rows via raw Npgsql and the migration chain owns the
     // `provenance_records` DDL (renderDapperSchema, above).
     if (hasProvenance) {
-      out.set("Domain/Common/ProvLineage.cs", renderProvLineage(ns));
+      out.set(`${ROLE_ROOT.Domain}/Common/ProvLineage.cs`, renderProvLineage(ns));
     }
   } else {
     // Per-context event log (event-log-architecture.md): the shared `EventRecord`
@@ -971,7 +972,7 @@ function emitProjectFromContexts(
       )
     ) {
       out.set(
-        "Infrastructure/Persistence/OwnedCollectionOrdinalGenerator.cs",
+        `${ROLE_ROOT.Infrastructure}/Persistence/OwnedCollectionOrdinalGenerator.cs`,
         renderOrdinalGenerator(ns),
       );
     }
@@ -982,10 +983,10 @@ function emitProjectFromContexts(
       // EF path: the lineage SDK + the append-only history POCO + its
       // EntityTypeConfiguration (the Dapper branch above emits only ProvLineage
       // — it flushes history via raw Npgsql, no EF POCO/config).
-      out.set("Domain/Common/ProvLineage.cs", renderProvLineage(ns));
-      out.set("Infrastructure/Persistence/ProvenanceRecord.cs", renderProvenanceRecord(ns));
+      out.set(`${ROLE_ROOT.Domain}/Common/ProvLineage.cs`, renderProvLineage(ns));
+      out.set(`${ROLE_ROOT.Infrastructure}/Persistence/ProvenanceRecord.cs`, renderProvenanceRecord(ns));
       out.set(
-        "Infrastructure/Persistence/Configurations/ProvenanceRecordConfiguration.cs",
+        `${ROLE_ROOT.Infrastructure}/Persistence/Configurations/ProvenanceRecordConfiguration.cs`,
         renderProvenanceRecordConfiguration(
           ns,
           historySchemas(contexts, system.sys, "provenance")[0],
@@ -1035,7 +1036,7 @@ function emitProjectFromContexts(
       merged.projections.length > 0 ||
       handlersUseUnitOfWork(merged)
     ) {
-      out.set("Infrastructure/Persistence/PersistencePorts.cs", renderPersistencePortAdapters(ns));
+      out.set(`${ROLE_ROOT.Infrastructure}/Persistence/PersistencePorts.cs`, renderPersistencePortAdapters(ns));
     }
   }
   // Context INTEGRATION tests (test-placement.md) — an in-process,
@@ -1044,7 +1045,7 @@ function emitProjectFromContexts(
   // the repos, and persisting→reading.  Rendered after the persistence branch
   // (AppDbContext) and the auth layer: the test constructs the context with the accessor its
   // constructor takes, and adds the save interceptor the app registers.
-  const dbContextSrc = out.get("Infrastructure/Persistence/AppDbContext.cs") ?? "";
+  const dbContextSrc = out.get(`${ROLE_ROOT.Infrastructure}/Persistence/AppDbContext.cs`) ?? "";
   for (const ctx of contexts) {
     const integrationTests = renderContextIntegrationTest(
       ctx,
@@ -1055,7 +1056,7 @@ function emitProjectFromContexts(
           /AppDbContext\(DbContextOptions<AppDbContext> options, ICurrentUserAccessor/.test(
             dbContextSrc,
           ),
-        interceptor: out.has("Infrastructure/Persistence/AuditableInterceptor.cs"),
+        interceptor: out.has(`${ROLE_ROOT.Infrastructure}/Persistence/AuditableInterceptor.cs`),
         efChains:
           system.deployable.persistence === "dapper"
             ? []
@@ -1073,18 +1074,18 @@ function emitProjectFromContexts(
   // adapters need the port and the record: EF stages onto AppDbContext, Dapper
   // buffers and lets the repository drain onto its transaction.
   if (hasAudit) {
-    out.set("Infrastructure/Persistence/AuditRecord.cs", renderAuditRecord(ns));
+    out.set(`${ROLE_ROOT.Infrastructure}/Persistence/AuditRecord.cs`, renderAuditRecord(ns));
     // The EntityTypeConfiguration is EF-only — under Dapper the table's DDL is
     // owned by the migration chain, exactly as it is for provenance_records.
     if (!usingDapper) {
       out.set(
-        "Infrastructure/Persistence/Configurations/AuditRecordConfiguration.cs",
+        `${ROLE_ROOT.Infrastructure}/Persistence/Configurations/AuditRecordConfiguration.cs`,
         renderAuditRecordConfiguration(ns, historySchemas(contexts, system.sys, "audit")[0]),
       );
     }
-    out.set("Application/Common/IAuditWriter.cs", renderAuditWriterInterface(ns, usingDapper));
+    out.set(`${ROLE_ROOT.Application}/Common/IAuditWriter.cs`, renderAuditWriterInterface(ns, usingDapper));
     out.set(
-      "Infrastructure/Persistence/AuditWriter.cs",
+      `${ROLE_ROOT.Infrastructure}/Persistence/AuditWriter.cs`,
       usingDapper ? renderDapperAuditWriter(ns) : renderAuditWriter(ns),
     );
   }
@@ -1095,10 +1096,10 @@ function emitProjectFromContexts(
   // diffable field excluded — see `aggServesHistory`), and a project with no
   // history read must stay byte-identical.
   if (hasHistory) {
-    out.set("Application/Common/AuditHistory.cs", renderAuditHistoryTypes(ns));
-    out.set("Application/Common/IAuditHistoryReader.cs", renderAuditHistoryReaderInterface(ns));
+    out.set(`${ROLE_ROOT.Application}/Common/AuditHistory.cs`, renderAuditHistoryTypes(ns));
+    out.set(`${ROLE_ROOT.Application}/Common/IAuditHistoryReader.cs`, renderAuditHistoryReaderInterface(ns));
     out.set(
-      "Infrastructure/Persistence/AuditHistoryReader.cs",
+      `${ROLE_ROOT.Infrastructure}/Persistence/AuditHistoryReader.cs`,
       usingDapper ? renderDapperAuditHistoryReader(ns) : renderEfAuditHistoryReader(ns),
     );
   }
@@ -1122,7 +1123,7 @@ function emitProjectFromContexts(
   // The server never translates a response: every refusal carries the catalog
   // `code` a client localizes it by, so there is no backend message catalog.
   out.set(
-    "Api/DomainExceptionFilter.cs",
+    `${ROLE_ROOT.Api}/DomainExceptionFilter.cs`,
     renderExceptionFilter(ns, {
       usesValidators,
       usingDapper,
@@ -1147,18 +1148,18 @@ function emitProjectFromContexts(
   );
   // Shared RFC 6901 pointer helper + the replacement for MVC's built-in
   // invalid-model-state response (see renderValidationProblem).
-  out.set("Api/ValidationProblem.cs", renderValidationProblem(ns));
-  out.set("Api/NoNulCharAttribute.cs", renderNoNulCharAttribute(ns));
+  out.set(`${ROLE_ROOT.Api}/ValidationProblem.cs`, renderValidationProblem(ns));
+  out.set(`${ROLE_ROOT.Api}/NoNulCharAttribute.cs`, renderNoNulCharAttribute(ns));
   // The unparseable-`{id}` guard (F22).  Unconditional, like every other file
   // in this block: every identity is a guid (the IR has no id value-type
   // axis), so an emit-time gate on it would be an always-true branch nothing
   // could exercise.  The narrowing that matters is inside the filter and is a
   // RUNTIME one — it acts only on an action that actually binds a `Guid id`.
-  out.set("Api/MalformedPathIdFilter.cs", renderMalformedPathIdFilter(ns));
+  out.set(`${ROLE_ROOT.Api}/MalformedPathIdFilter.cs`, renderMalformedPathIdFilter(ns));
   // The documented RFC 7807 body every declared 4xx/5xx names.
-  out.set("Api/ProblemResponse.cs", renderProblemResponse(ns));
+  out.set(`${ROLE_ROOT.Api}/ProblemResponse.cs`, renderProblemResponse(ns));
   if (usesValidators) {
-    out.set("Application/Common/ValidationBehavior.cs", renderValidationBehavior(ns));
+    out.set(`${ROLE_ROOT.Application}/Common/ValidationBehavior.cs`, renderValidationBehavior(ns));
   }
   // Per-module Postgres migrations — empty `migrations` (non-system
   // entry points) → no-op.  Emitted before the project shell so
@@ -1205,7 +1206,7 @@ function emitProjectFromContexts(
       return agg && owning ? resolveDataSourceConfig(agg, owning, system.sys)?.schema : undefined;
     });
   }
-  const hasSeeds = out.has("Infrastructure/Persistence/Seed.cs");
+  const hasSeeds = out.has(`${ROLE_ROOT.Infrastructure}/Persistence/Seed.cs`);
   // Resource client classes (objectStore / queue / api) + their NuGet
   // deps.  Empty when the deployable wires no consumable
   // resources — the csproj stays byte-identical.
@@ -1237,7 +1238,7 @@ function emitProjectFromContexts(
   if (hasTimers) {
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
-      "Infrastructure/Scheduling/TimerScheduler.cs",
+      `${ROLE_ROOT.Infrastructure}/Scheduling/TimerScheduler.cs`,
       renderTimerScheduler(ownedTimers, eventByName, ns, usingDapper),
     );
   }
@@ -1568,7 +1569,7 @@ function emitAggregate(
           t,
           ctx,
           undefined,
-          `${ns}.Application.${plural(agg.name)}.Responses`,
+          `${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Responses`,
         ),
       ...(selfArm
         ? { selfArgs: projectEntityArgs("this", agg, ctx, { unionVariant: true, unmasked: true }) }
@@ -1673,7 +1674,7 @@ function emitAggregate(
       (f) => f.criterionRef && canEmitToExpressionFor(f.criterionRef.name, ctx, agg.name),
     );
   if (consumesCriterion) {
-    repoImplUsings.add(`${ns}.Domain.Criteria`);
+    repoImplUsings.add(`${ns}.${ROLE_ROOT.Domain}.Criteria`);
   }
   const findBodies = buildFindBodies(agg, repoWithViews, ctx);
   const retrievalBodies = buildRetrievalBodies(agg, queryRetrievals, ctx);
@@ -2047,7 +2048,7 @@ function emitProject(
   const usesSpecifications = (ctx.retrievals ?? []).length > 0;
   // Shared paging extension consumed by every `Run<Name>Async`.
   if (usesSpecifications && !usingDapper) {
-    out.set("Infrastructure/Persistence/QueryablePagingExtensions.cs", renderPagingExtension(ns));
+    out.set(`${ROLE_ROOT.Infrastructure}/Persistence/QueryablePagingExtensions.cs`, renderPagingExtension(ns));
   }
   out.set(
     `${ns}.csproj`,
@@ -2080,13 +2081,13 @@ function emitProject(
   out.set("certs/.gitkeep", "");
   // Catalog-identity request log — always-on.  Cross-backend parity
   // with Phoenix's <App>.Telemetry and Hono's pino access log.
-  out.set("Middleware/RequestLoggingMiddleware.cs", renderRequestLoggingMiddleware(ns));
+  out.set(`${ROLE_ROOT.Middleware}/RequestLoggingMiddleware.cs`, renderRequestLoggingMiddleware(ns));
   // RS-39 — an empty request body reads as `{}` (mounted in Program.cs).
-  out.set("Middleware/EmptyJsonBodyMiddleware.cs", renderEmptyJsonBodyMiddleware(ns));
+  out.set(`${ROLE_ROOT.Middleware}/EmptyJsonBodyMiddleware.cs`, renderEmptyJsonBodyMiddleware(ns));
   // Prometheus HTTP metrics — catalog-driven, served at /metrics (Program.cs
   // MapMetrics), recorded from RequestLoggingMiddleware's request_end seam.
-  out.set("Observability/HttpMetrics.cs", renderHttpMetrics(ns));
-  out.set(`Observability/${DOTNET_RUNTIME.jsonLineFormatter}.cs`, renderJsonLineFormatter(ns));
+  out.set(`${ROLE_ROOT.Observability}/HttpMetrics.cs`, renderHttpMetrics(ns));
+  out.set(`${ROLE_ROOT.Observability}/${DOTNET_RUNTIME.jsonLineFormatter}.cs`, renderJsonLineFormatter(ns));
   // Ambient execution context (docs/architecture/request-context.md) — the one
   // AsyncLocal carrier the principal slice (auth), the request-logger slice
   // (--trace), and the audit/provenance correlation stamps all ride.  ALWAYS
@@ -2101,7 +2102,7 @@ function emitProject(
   // repository save reads.  Gated so a version-free project is byte-identical.
   const hasVersioned = anyRouteReadsIfMatch(ctx.aggregates);
   out.set(
-    "Domain/Common/RequestContext.cs",
+    `${ROLE_ROOT.Domain}/Common/RequestContext.cs`,
     renderRequestContext(ns, {
       hasAuth: authRequired,
       hasLogger: emitTrace,
@@ -2111,13 +2112,13 @@ function emitProject(
     }),
   );
   out.set(
-    "Middleware/RequestContextMiddleware.cs",
+    `${ROLE_ROOT.Middleware}/RequestContextMiddleware.cs`,
     renderRequestContextMiddleware(ns, { hasVersioned }),
   );
   if (emitTrace) {
     // Domain-layer logger plumbing — emitted only on --trace so the
     // default artefact stays free of the DomainLog shim.
-    out.set("Domain/Common/DomainLog.cs", renderDomainLog(ns));
+    out.set(`${ROLE_ROOT.Domain}/Common/DomainLog.cs`, renderDomainLog(ns));
   }
   // The per-dispatch frame opener is needed whenever a consumer reads the
   // frame's scope / parent ids: --trace (logger slice) OR audit / provenance
@@ -2127,7 +2128,7 @@ function emitProject(
   const opensFrames = emitTrace || !!options?.hasAudit || !!options?.hasProvenance;
   if (opensFrames) {
     out.set(
-      "Application/Common/ExecutionContextBehavior.cs",
+      `${ROLE_ROOT.Application}/Common/ExecutionContextBehavior.cs`,
       renderExecutionContextBehavior(ns, { hasLogger: emitTrace }),
     );
   }
@@ -2227,11 +2228,11 @@ function emitEventLogFiles(
   // contexts in one deployable maps each stream to its own table.
   for (const c of esCtxs) {
     out.set(
-      `Infrastructure/Persistence/Events/${upperFirst(c.name)}EventRecord.cs`,
+      `${ROLE_ROOT.Infrastructure}/Persistence/Events/${upperFirst(c.name)}EventRecord.cs`,
       renderEventRecordPoco(ns, c.name, eventLogCarriesTenant(c)),
     );
     out.set(
-      `Infrastructure/Persistence/Configurations/${upperFirst(c.name)}EventRecordConfiguration.cs`,
+      `${ROLE_ROOT.Infrastructure}/Persistence/Configurations/${upperFirst(c.name)}EventRecordConfiguration.cs`,
       renderEventRecordConfiguration(c.name, ns, resolveSchema(c), eventLogCarriesTenant(c)),
     );
   }

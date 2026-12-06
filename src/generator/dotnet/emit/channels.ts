@@ -24,6 +24,7 @@ import {
 } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { CS_NUMERIC } from "../numeric-codec.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // `Infrastructure/Channels/ChannelTransport.cs` — the broker transport module
@@ -889,13 +890,13 @@ ${csUsing("Confluent.Kafka.Admin")}
 ${csUsing("RabbitMQ.Client")}
 ${csUsing("RabbitMQ.Client.Events")}
 ${csUsing("StackExchange.Redis")}
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Enums;
-using ${ns}.Domain.Events;
-using ${ns}.Domain.Ids;
-${usesVo ? `using ${ns}.Domain.ValueObjects;\n` : ""}using ${ns}.Infrastructure.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+${usesVo ? `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;\n` : ""}using ${ns}.${ROLE_ROOT.Infrastructure}.Events;
 
-namespace ${ns}.Infrastructure.Channels;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Channels;
 
 /// <summary>CloudEvents 1.0 JSON envelope — the cross-backend wire contract
 /// (loom envelope pin, src/util/channels.ts).</summary>
@@ -1133,12 +1134,12 @@ public sealed class ChannelTransports : IAsyncDisposable
 public sealed class ChannelPublishTeeDispatcher : IDomainEventDispatcher
 {
     private readonly ChannelTransports _transports;
-    private readonly global::${ns}.Infrastructure.Events.${innerDispatcherType} _inner;
+    private readonly global::${ns}.${ROLE_ROOT.Infrastructure}.Events.${innerDispatcherType} _inner;
     private readonly ILogger<ChannelPublishTeeDispatcher> _log;
 
     public ChannelPublishTeeDispatcher(
         ChannelTransports transports,
-        global::${ns}.Infrastructure.Events.${innerDispatcherType} inner,
+        global::${ns}.${ROLE_ROOT.Infrastructure}.Events.${innerDispatcherType} inner,
         ILogger<ChannelPublishTeeDispatcher> log)
     {
         _transports = transports;

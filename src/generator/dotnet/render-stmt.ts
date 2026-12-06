@@ -19,6 +19,7 @@ import type { CsRenderContext } from "./render-expr.js";
 import { addCsExprUsing, renderCsExpr } from "./render-expr.js";
 import { csVoListCopy } from "./vo-collection-copy.js";
 import { csRuleParams } from "./wire-policy-cs.js";
+import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Statement LEAF TABLE for the .NET backend.  The 11-kind `StmtIR` dispatch,
@@ -389,7 +390,7 @@ function withProvCapture(
 // is on).  A member named `DomainLog` on the entity shadows the class there,
 // so the receiver is then `global::`-qualified (bcl-collision.ts).
 export function csDomainLog(ctx: CsRenderContext): string {
-  return csProjectType("DomainLog", "Domain.Common", ctx.memberScope);
+  return csProjectType("DomainLog", `${ROLE_ROOT.Domain}.Common`, ctx.memberScope);
 }
 
 function renderPath(p: PathIR): string {

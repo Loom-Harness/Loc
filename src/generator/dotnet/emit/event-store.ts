@@ -28,6 +28,7 @@ import { upperFirst } from "../../../util/naming.js";
 import { csJsonSqlType } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { AMBIENT_CURRENT_USER, renderCsExpr } from "../render-expr.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** A read's `ignoring` clause (`ignoring <Cap>` / `ignoring *`). */
 export interface StreamScopeBypass {
@@ -151,7 +152,7 @@ export function recordDurableLines(
   if (!rowTenant) return [`${indent}var __deferred = await ${call};`];
   return [
     ...rowOriginDeclLines(ns, indent),
-    `${indent}global::System.Collections.Generic.IReadOnlyList<global::${ns}.Domain.Events.IDomainEvent> __deferred;`,
+    `${indent}global::System.Collections.Generic.IReadOnlyList<global::${ns}.${ROLE_ROOT.Domain}.Events.IDomainEvent> __deferred;`,
     ...inRowOriginLines(ns, indent, [`${indent}    __deferred = await ${call};`]),
   ];
 }
@@ -185,12 +186,12 @@ export function renderEventRecordPoco(
   carriesTenant = false,
 ): string {
   const cls = eventRecordClass(ctxName);
-  const marker = ` : global::${ns}.Domain.Common.IWorkflowEventRow`;
+  const marker = ` : global::${ns}.${ROLE_ROOT.Domain}.Common.IWorkflowEventRow`;
   return (
     lines(
       "// Auto-generated.",
       "using System;",
-      `namespace ${ns}.Infrastructure.Persistence.Events;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Events;`,
       "",
       "/// <summary>Append-only row in the per-context event log (<ctx>_events),",
       "/// shared by every event-sourced aggregate (persistedAs: eventLog) and",
@@ -242,9 +243,9 @@ export function renderEventRecordConfiguration(
       "// Auto-generated.",
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.EntityFrameworkCore.Metadata.Builders;",
-      `using ${ns}.Infrastructure.Persistence.Events;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Events;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence.Configurations;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Configurations;`,
       "",
       `public sealed class ${cls} : IEntityTypeConfiguration<${record}>`,
       "{",

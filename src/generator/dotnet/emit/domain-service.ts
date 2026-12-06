@@ -43,6 +43,7 @@ import { CS, sortedCsUsings } from "../cs-symbols.js";
 import type { CsRenderContext } from "../render-expr.js";
 import { renderCsType } from "../render-expr.js";
 import { collectCsStmtUsings, renderCsStatements } from "../render-stmt.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** The injected-repository field name for a read-port (`Accounts` → `_accounts`).
  *  Mirrors the workflow handler's repo-field convention so the call sites read
@@ -87,7 +88,7 @@ export function emitDomainServices(
   out: Map<string, string>,
 ): void {
   for (const svc of ctx.domainServices ?? []) {
-    out.set(`Domain/Services/${upperFirst(svc.name)}.cs`, renderDomainService(svc, ctx, ns));
+    out.set(`${ROLE_ROOT.Domain}/Services/${upperFirst(svc.name)}.cs`, renderDomainService(svc, ctx, ns));
     // Pure Domain union types for exception-less operation returns — Domain-layer
     // artifacts (the service method produces them), placed alongside the entity
     // unions under the aggregate folders.  See dotnet/cqrs/dtos.ts:domainUnionFiles
@@ -104,10 +105,10 @@ function renderDomainService(
   // Namespaces every operation body reaches into beyond the SDK implicit-usings
   // set, plus the Domain layers the signatures + variant records can name.
   const usings = new Set<string>([
-    `${ns}.Domain.Common`,
-    `${ns}.Domain.Enums`,
-    `${ns}.Domain.ValueObjects`,
-    `${ns}.Domain.Ids`,
+    `${ns}.${ROLE_ROOT.Domain}.Common`,
+    `${ns}.${ROLE_ROOT.Domain}.Enums`,
+    `${ns}.${ROLE_ROOT.Domain}.ValueObjects`,
+    `${ns}.${ROLE_ROOT.Domain}.Ids`,
     "System.Linq",
   ]);
   for (const op of svc.operations) collectCsStmtUsings(op.body, usings, ns);
@@ -130,7 +131,7 @@ function renderDomainService(
   // `Domain.<Plural>` namespace.
   const ports = serviceReadPorts(svc);
   const reading = ports.length > 0;
-  for (const p of ports) usings.add(`${ns}.Domain.${plural(p.aggregate)}`);
+  for (const p of ports) usings.add(`${ns}.${ROLE_ROOT.Domain}.${plural(p.aggregate)}`);
 
   const header = reading
     ? lines(
@@ -148,7 +149,7 @@ function renderDomainService(
       header,
       ...sortedCsUsings(usings),
       "",
-      `namespace ${ns}.Domain.Services;`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.Services;`,
       "",
       `public static class ${upperFirst(svc.name)}`,
       "{",
@@ -170,7 +171,7 @@ function renderDomainService(
     header,
     ...sortedCsUsings(usings, ["System.Threading", "System.Threading.Tasks"]),
     "",
-    `namespace ${ns}.Domain.Services;`,
+    `namespace ${ns}.${ROLE_ROOT.Domain}.Services;`,
     "",
     `public sealed class ${upperFirst(svc.name)}`,
     "{",
@@ -198,7 +199,7 @@ function addAggregateNamespaces(
   switch (t.kind) {
     case "entity":
       if (ctx.aggregates.some((a) => a.name === t.name)) {
-        into.add(`${ns}.Domain.${plural(t.name)}`);
+        into.add(`${ns}.${ROLE_ROOT.Domain}.${plural(t.name)}`);
       }
       break;
     case "array":
@@ -277,7 +278,7 @@ function domainServiceUnionFiles(
     if (seen.has(name)) continue;
     seen.add(name);
     files.push({
-      name: `Domain/Services/${name}.cs`,
+      name: `${ROLE_ROOT.Domain}/Services/${name}.cs`,
       content: renderDomainUnion(name, unionMembers(op.returnType.variants, ctx), ns),
     });
   }
@@ -297,10 +298,10 @@ function renderDomainUnion(name: string, members: UnionMember[], ns: string): st
     "// Auto-generated — domain-service union return (domain-services.md).",
     "using System;",
     "using System.Collections.Generic;",
-    `using ${ns}.Domain.Enums;`,
-    ...(namesVo ? [`using ${ns}.Domain.ValueObjects;`] : []),
+    `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+    ...(namesVo ? [`using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`] : []),
     "",
-    `namespace ${ns}.Domain.Services;`,
+    `namespace ${ns}.${ROLE_ROOT.Domain}.Services;`,
     "",
     `public abstract record ${name};`,
     "",

@@ -42,6 +42,7 @@ import {
   renderCsType,
 } from "../render-expr.js";
 import { csNotFoundException } from "../wire-policy-cs.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** `<ns>.Domain.Common` holds the types a DTO PROJECTION can name —
  *  `RequestContext` (a `mask unless` field's `maskWrap`) and `Provenanced<T>`
@@ -50,7 +51,7 @@ import { csNotFoundException } from "../wire-policy-cs.js";
  *  `projectionNamesDomainCommon` is the single predicate both the mask and the
  *  carrier register with, so a third such type cannot be forgotten here. */
 function projectionUsings(agg: EnrichedAggregateIR, ns: string): string[] {
-  return projectionNamesDomainCommon(agg) ? [`${ns}.Domain.Common`] : [];
+  return projectionNamesDomainCommon(agg) ? [`${ns}.${ROLE_ROOT.Domain}.Common`] : [];
 }
 
 // ---------------------------------------------------------------------------
@@ -77,10 +78,10 @@ export function emitCanOpQueriesAndHandlers(
   const gated = agg.operations.filter(isPermissionQueryOp);
   if (gated.length === 0) return;
   out.set(
-    `Application/${aggFolder}/Responses/CanResponse.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Responses/CanResponse.cs`,
     `// Auto-generated.\n` +
       `using System.ComponentModel.DataAnnotations;\n\n` +
-      `namespace ${ns}.Application.${aggFolder}.Responses;\n\n` +
+      `namespace ${ns}.${ROLE_ROOT.Application}.${aggFolder}.Responses;\n\n` +
       `public sealed record CanResponse([property: Required] bool Allowed);\n`,
   );
   const byIdFind = byIdRouteFind(ctx.repositories.find((r) => r.aggregateName === agg.name));
@@ -102,7 +103,7 @@ export function emitCanOpQueriesAndHandlers(
     const readGate = ladderPredicates(findLadder(byIdFind))[0];
     const readGateUsesUser = readGate && byIdFind ? findGateUsesCurrentUser(byIdFind) : false;
     const needsUser = readGateUsesUser || gates.some((g) => exprUsesCurrentUser(g.expr));
-    const usings = new Set<string>([`${ns}.Domain.Common`]);
+    const usings = new Set<string>([`${ns}.${ROLE_ROOT.Domain}.Common`]);
     if (needsUser) usings.add(`${ns}.Auth`);
     // The predicates are arbitrary expressions rendered into THIS file and
     // scanned nowhere else, so it carries their own namespaces
@@ -111,7 +112,7 @@ export function emitCanOpQueriesAndHandlers(
     for (const g of gates) collectCsExprUsings(g.expr, usings, ns);
     if (readGate) collectCsExprUsings(readGate, usings, ns);
     out.set(
-      `Application/${aggFolder}/Queries/Can${opName}Query.cs`,
+      `${ROLE_ROOT.Application}/${aggFolder}/Queries/Can${opName}Query.cs`,
       renderQuery({
         ns,
         aggName: agg.name,
@@ -121,7 +122,7 @@ export function emitCanOpQueriesAndHandlers(
       }),
     );
     out.set(
-      `Application/${aggFolder}/Queries/Can${opName}Handler.cs`,
+      `${ROLE_ROOT.Application}/${aggFolder}/Queries/Can${opName}Handler.cs`,
       renderQueryHandler({
         ns,
         aggName: agg.name,
@@ -159,7 +160,7 @@ export function emitGetByIdQueryAndHandler(
   idClass: string = `${agg.name}Id`,
 ): void {
   out.set(
-    `Application/${aggFolder}/Queries/Get${agg.name}ByIdQuery.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Queries/Get${agg.name}ByIdQuery.cs`,
     renderQuery({
       ns,
       aggName: agg.name,
@@ -177,7 +178,7 @@ export function emitGetByIdQueryAndHandler(
   const gateUsesUser = byIdFind ? findGateUsesCurrentUser(byIdFind) : false;
   const gateUsings = new Set<string>();
   if (gate) {
-    gateUsings.add(`${ns}.Domain.Common`);
+    gateUsings.add(`${ns}.${ROLE_ROOT.Domain}.Common`);
     if (gateUsesUser) gateUsings.add(`${ns}.Auth`);
     collectCsExprUsings(gate, gateUsings, ns);
   }
@@ -188,7 +189,7 @@ export function emitGetByIdQueryAndHandler(
       )});\n`
     : "";
   out.set(
-    `Application/${aggFolder}/Queries/Get${agg.name}ByIdHandler.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Queries/Get${agg.name}ByIdHandler.cs`,
     renderQueryHandler({
       ns,
       aggName: agg.name,
@@ -256,20 +257,20 @@ export function emitHistoryQueryAndHandler(
   // `Application.Common` carries AuditEntry / AuditFieldChange / AuditSnapshot /
   // IAuditHistoryReader; `Domain.Common` carries AggregateNotFoundException, the
   // gate's ForbiddenException and (for the mask pass) RequestContext.
-  const usings = new Set<string>([`${ns}.Application.Common`, `${ns}.Domain.Common`]);
+  const usings = new Set<string>([`${ns}.${ROLE_ROOT.Application}.Common`, `${ns}.${ROLE_ROOT.Domain}.Common`]);
   if (gateUsesUser) usings.add(`${ns}.Auth`);
   const readGate = ladderPredicates(findLadder(find))[0];
   if (readGate) collectCsExprUsings(readGate, usings, ns);
   for (const f of masked) collectCsExprUsings(f.maskUnless!, usings, ns);
   out.set(
-    `Application/${aggFolder}/Queries/${historyQueryName(agg)}.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Queries/${historyQueryName(agg)}.cs`,
     renderQuery({
       ns,
       aggName: agg.name,
       queryName: historyQueryName(agg),
       queryParams: `${idClass} Id`,
       returnType: HISTORY_RETURN_TYPE,
-      extraUsings: [`${ns}.Application.Common`],
+      extraUsings: [`${ns}.${ROLE_ROOT.Application}.Common`],
     }),
   );
   const body: string[] = [];
@@ -301,7 +302,7 @@ export function emitHistoryQueryAndHandler(
     `        return __entries;`,
   );
   out.set(
-    `Application/${aggFolder}/Queries/${historyHandlerName(agg)}.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Queries/${historyHandlerName(agg)}.cs`,
     renderQueryHandler({
       ns,
       aggName: agg.name,
@@ -342,15 +343,15 @@ export function emitFindQueriesAndHandlers(
     const needsUser = usesUser || gateUsesUser;
     // A paged return references `Paged<T>` from the shared runtime; a gate needs
     // `ForbiddenException` from `Domain.Common` (→ 403 via DomainExceptionFilter).
-    const pagedUsings = pagedReturn(find.returnType) ? [`${ns}.Domain.Common`] : [];
+    const pagedUsings = pagedReturn(find.returnType) ? [`${ns}.${ROLE_ROOT.Domain}.Common`] : [];
     const gateUsings = new Set<string>();
     const findGate = ladderPredicates(findLadder(find))[0];
     if (findGate) {
-      gateUsings.add(`${ns}.Domain.Common`);
+      gateUsings.add(`${ns}.${ROLE_ROOT.Domain}.Common`);
       collectCsExprUsings(findGate, gateUsings, ns);
     }
     out.set(
-      `Application/${aggFolder}/Queries/${DOMAIN_NAMES.csharp.type(find.name)}Query.cs`,
+      `${ROLE_ROOT.Application}/${aggFolder}/Queries/${DOMAIN_NAMES.csharp.type(find.name)}Query.cs`,
       renderQuery({
         ns,
         aggName: agg.name,
@@ -368,7 +369,7 @@ export function emitFindQueriesAndHandlers(
       }),
     );
     out.set(
-      `Application/${aggFolder}/Queries/${DOMAIN_NAMES.csharp.type(find.name)}Handler.cs`,
+      `${ROLE_ROOT.Application}/${aggFolder}/Queries/${DOMAIN_NAMES.csharp.type(find.name)}Handler.cs`,
       renderQueryHandler({
         ns,
         aggName: agg.name,

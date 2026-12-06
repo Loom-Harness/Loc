@@ -31,9 +31,10 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { dtoParam, projectEntityArgs, projectToResponse, wireType } from "./dto-mapping.js";
 import { renderUnionRecordFamily, splitUnionSuccessTags } from "./union-records.js";
 import { csErrorVariantExt } from "./wire-policy-cs.js";
+import { ROLE_ROOT } from "./layout.js";
 
 /** The namespace the entry-result unions live in. */
-export const entryResultNs = (ns: string): string => `${ns}.Application.EntryResults`;
+export const entryResultNs = (ns: string): string => `${ns}.${ROLE_ROOT.Application}.EntryResults`;
 
 /** The union record family's base name (`ReceiptOrPaymentDeclined`). */
 export function entryUnionName(t: TypeIR): string {
@@ -65,14 +66,14 @@ export function renderEntryUnionFile(
       .join(", ");
   };
   return {
-    path: `Application/EntryResults/${name}.cs`,
+    path: `${ROLE_ROOT.Application}/EntryResults/${name}.cs`,
     content: lines(
       "// Auto-generated.",
       "using System;",
       "using System.Collections.Generic;",
       "using System.ComponentModel.DataAnnotations;",
       "using System.Text.Json.Serialization;",
-      `using ${ns}.Domain.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       "",
       `namespace ${entryResultNs(ns)};`,
       "",
@@ -114,7 +115,7 @@ function leafCtor(
       const repo = bound ? repoOf?.(agg.name) : undefined;
       if (repo) {
         // One read, bound once: `is var` always matches.
-        const read = `(await ${repo}.GetByIdAsync(new global::${ns}.Domain.Ids.${agg.name}Id(${rendered}.Id), cancellationToken))!`;
+        const read = `(await ${repo}.GetByIdAsync(new global::${ns}.${ROLE_ROOT.Domain}.Ids.${agg.name}Id(${rendered}.Id), cancellationToken))!`;
         return `(${read} is var __saved ? new ${rec}(${projectEntityArgs("__saved", agg, ctx, { unionVariant: true })}) : default!)`;
       }
       return `new ${rec}(${projectEntityArgs(rendered, agg, ctx, { unionVariant: true })})`;

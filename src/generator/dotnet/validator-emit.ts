@@ -30,6 +30,7 @@ import { CS, CS_NAME, sortedCsUsings } from "./cs-symbols.js";
 import { collectCsExprUsings } from "./render-expr.js";
 import { isNullableWireDefault } from "./wire-default.js";
 import { csRuleParams } from "./wire-policy-cs.js";
+import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Per-command FluentValidation `AbstractValidator<TCommand>` emission.
@@ -247,11 +248,11 @@ function renderValidatorFile(args: {
   const extraUsings = sortedCsUsings(usings).join("\n");
   const content = `// Auto-generated.
 using FluentValidation;${extraUsings ? "\n" + extraUsings : ""}
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
-namespace ${ns}.Application.${plural(aggName)}.Commands;
+namespace ${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Commands;
 
 public sealed class ${commandName}Validator : AbstractValidator<${commandName}>
 {
@@ -391,7 +392,7 @@ export function renderRequestValidators(
     requestParamSets(agg),
     vos,
     ns,
-    `${ns}.Application.${plural(agg.name)}.Requests`,
+    `${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Requests`,
   );
 }
 
@@ -418,7 +419,7 @@ export function renderWorkflowRequestValidators(
     })),
     vos,
     ns,
-    `${ns}.Application.Workflows`,
+    `${ns}.${ROLE_ROOT.Application}.Workflows`,
   );
 }
 
@@ -460,7 +461,7 @@ function renderRequestValidatorFile(
       if (
         vo.invariants.some((inv) => referencesEnumValue(inv.expr) || referencesEnumValue(inv.guard))
       ) {
-        fileUsings.add(`${ns}.Domain.Enums`);
+        fileUsings.add(`${ns}.${ROLE_ROOT.Domain}.Enums`);
       }
       classes.push(
         `public sealed class ${voName}RequestValidator : AbstractValidator<${voName}Request>\n` +
@@ -841,7 +842,7 @@ using System.Threading.Tasks;
 using FluentValidation;
 using Mediator;
 
-namespace ${ns}.Application.Common;
+namespace ${ns}.${ROLE_ROOT.Application}.Common;
 
 /// <summary>
 /// Mediator pipeline behavior that runs every <see cref="IValidator{TRequest}"/>

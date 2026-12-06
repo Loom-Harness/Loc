@@ -7,6 +7,7 @@ import {
 } from "../../_payload/provenanced-wire.js";
 import { csJsonSqlType, csProvWireClass } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** The generic wire-carrier record's C# name — `Provenanced<int> Total`. */
 export const PROVENANCED_CS_RECORD = "Provenanced";
@@ -74,7 +75,7 @@ export function renderProvLineage(ns: string): string {
       "using System.Collections.Generic;",
       "using System.Text.Json;",
       "",
-      `namespace ${ns}.Domain.Common;`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.Common;`,
       "",
       "/// <summary>Resolved aggregate type + field name a provenanced write targets.</summary>",
       "public sealed record ProvTarget(string Type, string Field);",
@@ -123,7 +124,7 @@ export function renderProvenanceRecord(ns: string): string {
       "// Auto-generated.",
       "using System;",
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "/// <summary>One append-only row per provenanced write, inserted in the same",
       "/// transaction as the aggregate save (atomic).  The current lineage is also",
@@ -161,7 +162,7 @@ export function renderProvenanceRecordConfiguration(
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.EntityFrameworkCore.Metadata.Builders;",
       "",
-      `namespace ${ns}.Infrastructure.Persistence.Configurations;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Configurations;`,
       "",
       "public sealed class ProvenanceRecordConfiguration : IEntityTypeConfiguration<ProvenanceRecord>",
       "{",

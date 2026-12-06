@@ -1,6 +1,7 @@
 import { bodyIsolation, handlerScope, inboxClaimSql } from "../../../ir/plan/index.js";
 import type { BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { answersEntryResults } from "../../../ir/util/entry-result.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // EF Core adapters for the domain persistence ports.
@@ -46,10 +47,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
 
-namespace ${ns}.Infrastructure.Persistence;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
 /// <summary>EF adapter for <see cref="IUnitOfWork"/>.  Opens the transaction on
 /// the scoped <c>AppDbContext</c> the repositories share, so a repository

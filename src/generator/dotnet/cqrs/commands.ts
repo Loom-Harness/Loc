@@ -46,6 +46,7 @@ import {
 } from "../render-expr.js";
 import { renderCreateValidator, renderOperationValidator } from "../validator-emit.js";
 import { csNotFoundException } from "../wire-policy-cs.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** The principal local the hoisted `requires` gates read; bound once, ahead of
  *  both rungs of the gate ladder. */
@@ -232,7 +233,7 @@ export function emitCreateCommandAndHandler(
   const emitValidator = opts?.emitValidator ?? true;
   const idClass = opts?.idClass ?? `${agg.name}Id`;
   out.set(
-    `Application/${aggFolder}/Commands/Create${agg.name}Command.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Commands/Create${agg.name}Command.cs`,
     renderCommand({
       ns,
       aggName: agg.name,
@@ -291,14 +292,14 @@ export function emitCreateCommandAndHandler(
   // here (CS0105 duplicate-using is an error under /warnaserror).
   const createAuditUsings = auditCreate
     ? [
-        `${ns}.Application.Common`,
-        `${ns}.Application.${plural(agg.name)}.Responses`,
-        `${ns}.Infrastructure.Persistence`,
+        `${ns}.${ROLE_ROOT.Application}.Common`,
+        `${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Responses`,
+        `${ns}.${ROLE_ROOT.Infrastructure}.Persistence`,
         `Microsoft.Extensions.Logging`,
       ]
     : [];
   out.set(
-    `Application/${aggFolder}/Commands/Create${agg.name}Handler.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Commands/Create${agg.name}Handler.cs`,
     renderCommandHandler({
       ns,
       aggName: agg.name,
@@ -334,7 +335,7 @@ export function emitCreateCommandAndHandler(
     const validator = renderCreateValidator(agg, ns);
     if (validator.content) {
       out.set(
-        `Application/${aggFolder}/Commands/Create${agg.name}CommandValidator.cs`,
+        `${ROLE_ROOT.Application}/${aggFolder}/Commands/Create${agg.name}CommandValidator.cs`,
         validator.content,
       );
     }
@@ -383,7 +384,7 @@ export function emitDestroyCommandAndHandler(
   usingDapper?: boolean,
 ): void {
   out.set(
-    `Application/${aggFolder}/Commands/Destroy${agg.name}Command.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Commands/Destroy${agg.name}Command.cs`,
     renderCommand({
       ns,
       aggName: agg.name,
@@ -447,14 +448,14 @@ export function emitDestroyCommandAndHandler(
   });
   const destroyAuditUsings = auditDestroy
     ? [
-        `${ns}.Application.Common`,
-        `${ns}.Application.${plural(agg.name)}.Responses`,
-        `${ns}.Infrastructure.Persistence`,
+        `${ns}.${ROLE_ROOT.Application}.Common`,
+        `${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Responses`,
+        `${ns}.${ROLE_ROOT.Infrastructure}.Persistence`,
         `Microsoft.Extensions.Logging`,
       ]
     : [];
   out.set(
-    `Application/${aggFolder}/Commands/Destroy${agg.name}Handler.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Commands/Destroy${agg.name}Handler.cs`,
     renderCommandHandler({
       ns,
       aggName: agg.name,
@@ -538,10 +539,10 @@ export function emitOperationCommandAndHandler(
     // lives in the aggregate's `Responses` namespace.
     const responseUsing =
       op.returnType?.kind === "entity" && !op.audited
-        ? `${ns}.Application.${plural(agg.name)}.Responses`
+        ? `${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Responses`
         : undefined;
     out.set(
-      `Application/${aggFolder}/Commands/${DOMAIN_NAMES.csharp.type(op.name)}Command.cs`,
+      `${ROLE_ROOT.Application}/${aggFolder}/Commands/${DOMAIN_NAMES.csharp.type(op.name)}Command.cs`,
       renderCommand({
         ns,
         aggName: agg.name,
@@ -549,7 +550,7 @@ export function emitOperationCommandAndHandler(
         commandParams: params,
         returnType: returnUnion ?? scalarWireType,
         extraUsings: returnUnion
-          ? [`${ns}.Domain.${plural(agg.name)}`]
+          ? [`${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}`]
           : responseUsing
             ? [responseUsing]
             : undefined,
@@ -562,7 +563,7 @@ export function emitOperationCommandAndHandler(
     const opValidator = renderOperationValidator(agg, op, ns);
     if (opValidator.content) {
       out.set(
-        `Application/${aggFolder}/Commands/${DOMAIN_NAMES.csharp.type(op.name)}CommandValidator.cs`,
+        `${ROLE_ROOT.Application}/${aggFolder}/Commands/${DOMAIN_NAMES.csharp.type(op.name)}CommandValidator.cs`,
         opValidator.content,
       );
     }
@@ -657,9 +658,9 @@ export function emitOperationCommandAndHandler(
     // here (CS0105 duplicate-using is an error under /warnaserror).
     const auditUsings = audited
       ? [
-          `${ns}.Application.Common`,
-          `${ns}.Application.${plural(agg.name)}.Responses`,
-          `${ns}.Infrastructure.Persistence`,
+          `${ns}.${ROLE_ROOT.Application}.Common`,
+          `${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Responses`,
+          `${ns}.${ROLE_ROOT.Infrastructure}.Persistence`,
           `Microsoft.Extensions.Logging`,
         ]
       : [];
@@ -689,7 +690,7 @@ export function emitOperationCommandAndHandler(
     const errorGuard =
       returnUnion && errorTags.length > 0
         ? `        if (result is ${errorTags
-            .map((t) => `global::${ns}.Domain.${plural(agg.name)}.${returnUnion}_${t}`)
+            .map((t) => `global::${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}.${returnUnion}_${t}`)
             .join(" or ")}) return result;\n`
         : "";
     // The operation's own save is the one write path that reads the client's
@@ -710,7 +711,7 @@ export function emitOperationCommandAndHandler(
     const hostArmProjection =
       returnUnion && hostTag
         ? (() => {
-            const arm = `global::${ns}.Domain.${plural(agg.name)}.${returnUnion}_${hostTag}`;
+            const arm = `global::${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}.${returnUnion}_${hostTag}`;
             return `        if (result is ${arm}) result = new ${arm}(${projectEntityArgs("aggregate", agg as EnrichedAggregateIR, ctx, { unionVariant: true })});\n`;
           })()
         : "";
@@ -719,7 +720,7 @@ export function emitOperationCommandAndHandler(
     // declares an application-side twin of the domain union, so it is imported
     // as one alias per part record rather than as a whole namespace (which
     // would make the handler's union return type ambiguous).
-    const responsesNs = `global::${ns}.Application.${plural(agg.name)}.Responses`;
+    const responsesNs = `global::${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Responses`;
     const partResponseAliases = [
       ...new Set([...hostArmProjection.matchAll(/new (\w+Response)\(/g)].map((m) => m[1]!)),
     ].map((r) => `${r} = ${responsesNs}.${r}`);
@@ -757,10 +758,10 @@ export function emitOperationCommandAndHandler(
     // only; the unaudited handler has no `Responses` using and stays bare.
     const handlerReturnType =
       audited && returnUnion
-        ? `${ns}.Domain.${plural(agg.name)}.${returnUnion}`
+        ? `${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}.${returnUnion}`
         : (returnUnion ?? scalarWireType);
     out.set(
-      `Application/${aggFolder}/Commands/${DOMAIN_NAMES.csharp.type(op.name)}Handler.cs`,
+      `${ROLE_ROOT.Application}/${aggFolder}/Commands/${DOMAIN_NAMES.csharp.type(op.name)}Handler.cs`,
       renderCommandHandler({
         ns,
         aggName: agg.name,

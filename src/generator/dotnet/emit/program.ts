@@ -44,6 +44,7 @@ import { DAPPER_PROJECT_DEPS, renderDapperConnectionSetup } from "./dapper.js";
 import type { EfMigrationChain } from "./migrations.js";
 import { handlersUseUnitOfWork } from "./persistence-ports.js";
 import { HOST_CSPROJ } from "../layout.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // Program.cs is top-level statements, not a class — so the renderer's
 // `_log.` prefix becomes `lifecycleLog.`.  When the call sits inside a
@@ -368,14 +369,14 @@ ${schemaOverrides.map((o) => `        ["${o.clrFullName}"] = "${o.schemaId}",\n`
       ? `\n\n// The migration chains: each DbContext migrates one chain against its own\n// __EFMigrationsHistory (a context's in the context's schema).\n${efChains
           .map(
             (c) =>
-              `${ns}.Migrations.${c.contextClass}Registration.${c.register}(builder.Services, builder.Configuration.GetConnectionString("Default"));`,
+              `${ns}.${ROLE_ROOT.Migrations}.${c.contextClass}Registration.${c.register}(builder.Services, builder.Configuration.GetConnectionString("Default"));`,
           )
           .join("\n")}`
       : "";
   const efChainResolves = efChains
     .map(
       (c) =>
-        `        migrationScope.ServiceProvider.GetRequiredService<global::${ns}.Migrations.${c.contextClass}>(),`,
+        `        migrationScope.ServiceProvider.GetRequiredService<global::${ns}.${ROLE_ROOT.Migrations}.${c.contextClass}>(),`,
     )
     .join("\n");
   // In-process dispatch (channels.md): when the deployable has channel-routed
@@ -393,7 +394,7 @@ ${schemaOverrides.map((o) => `        ["${o.clrFullName}"] = "${o.schemaId}",\n`
   const hasRealtime = !!options?.hasRealtime;
   const realtimeRoomScoped = !!options?.realtimeRoomScoped;
   const realtimeHubRegistration = hasRealtime
-    ? `\nbuilder.Services.AddSingleton<${ns}.Infrastructure.Realtime.RealtimeHub>();`
+    ? `\nbuilder.Services.AddSingleton<${ns}.${ROLE_ROOT.Infrastructure}.Realtime.RealtimeHub>();`
     : "";
   // Rooms + policy-derived routing v1 (channels.md): a tenant-owned realtime
   // context scopes delivery per tenant, so the connection joins the verified
@@ -402,7 +403,7 @@ ${schemaOverrides.map((o) => `        ["${o.clrFullName}"] = "${o.schemaId}",\n`
   // untenanted wire keeps the broadcast `Subscribe()`.
   const realtimeTenantClaim = options?.realtimeTenantClaim ?? "";
   const realtimeSubscribe = realtimeRoomScoped
-    ? `var tenant = ${ns}.Domain.Common.RequestContext.Current?.CurrentUser is { } __rtUser ? __rtUser.${realtimeTenantClaim}.ToString() : null;
+    ? `var tenant = ${ns}.${ROLE_ROOT.Domain}.Common.RequestContext.Current?.CurrentUser is { } __rtUser ? __rtUser.${realtimeTenantClaim}.ToString() : null;
     var (id, reader) = hub.Subscribe(tenant);`
     : "var (id, reader) = hub.Subscribe();";
   // The SSE endpoint — one long-lived text/event-stream per browser connection,
@@ -411,7 +412,7 @@ ${schemaOverrides.map((o) => `        ["${o.clrFullName}"] = "${o.schemaId}",\n`
   const realtimeEndpoint = hasRealtime
     ? `// Realtime SSE wire (channels.md Part I): GET /api/realtime/events streams
 // broadcast-channel events to connected browsers (\${API_BASE_URL}/realtime/events).
-app.MapGet("/api/realtime/events", async (HttpContext http, ${ns}.Infrastructure.Realtime.RealtimeHub hub, CancellationToken cancellationToken) =>
+app.MapGet("/api/realtime/events", async (HttpContext http, ${ns}.${ROLE_ROOT.Infrastructure}.Realtime.RealtimeHub hub, CancellationToken cancellationToken) =>
 {
     http.Response.Headers.ContentType = "text/event-stream";
     http.Response.Headers.CacheControl = "no-cache";
@@ -445,9 +446,9 @@ app.MapGet("/api/realtime/events", async (HttpContext http, ${ns}.Infrastructure
   const fileUpload = options?.fileUpload;
   const fileRoutesEndpoint = fileUpload
     ? `// File upload/download — root /files over the bound objectStore.
-app.MapPost("/files", async (IFormFile? file, HttpContext http, ILogger<${ns}.Api.DomainExceptionFilter> log) =>
+app.MapPost("/files", async (IFormFile? file, HttpContext http, ILogger<${ns}.${ROLE_ROOT.Api}.DomainExceptionFilter> log) =>
 {
-    if (file is null) return ${ns}.Api.DomainExceptionFilter.MissingFilePartProblem(http, log);
+    if (file is null) return ${ns}.${ROLE_ROOT.Api}.DomainExceptionFilter.MissingFilePartProblem(http, log);
     var key = Guid.NewGuid().ToString();
     using var ms = new MemoryStream();
     await file.CopyToAsync(ms);
@@ -456,7 +457,7 @@ app.MapPost("/files", async (IFormFile? file, HttpContext http, ILogger<${ns}.Ap
     await ${fileUpload.putBytes}(key, bytes, contentType);
     return Results.Json(new { url = "/files/" + key, key, contentType, size = bytes.Length }, statusCode: 201);
 }).DisableAntiforgery();
-app.MapGet("/files/{key}", async (string key, HttpContext http, ILogger<${ns}.Api.DomainExceptionFilter> log) =>
+app.MapGet("/files/{key}", async (string key, HttpContext http, ILogger<${ns}.${ROLE_ROOT.Api}.DomainExceptionFilter> log) =>
 {
     var obj = await ${fileUpload.getBytes}(key);
     // An absent object answers the app's ONE 404 envelope.  A minimal
@@ -466,7 +467,7 @@ app.MapGet("/files/{key}", async (string key, HttpContext http, ILogger<${ns}.Ap
     // override), the x-request-id header, the catalog event and the fault
     // counter are all the ones every other absent read produces.
     return obj is null
-        ? ${ns}.Api.DomainExceptionFilter.NotFoundProblem(http, log, ${csSentence("not-found", "File {key}")})
+        ? ${ns}.${ROLE_ROOT.Api}.DomainExceptionFilter.NotFoundProblem(http, log, ${csSentence("not-found", "File {key}")})
         : Results.File(obj.Value.Bytes, obj.Value.ContentType);
 });
 `
@@ -486,10 +487,10 @@ app.MapGet("/files/{key}", async (string key, HttpContext http, ILogger<${ns}.Ap
   // IDomainEventDispatcher over the concrete core (byte-identical to the
   // realtime slice's output for channel-less systems).
   const realtimeRegistration = options?.hasOutbox
-    ? `// Domain event dispatch — durable events (channels with retention: log | work)\n// are recorded in ${RUNTIME_TABLES.outbox} by the outbox dispatcher and delivered by the\n// relay BackgroundService (at-least-once); ephemeral events dispatch inline.\nbuilder.Services.AddScoped<InProcessDomainEventDispatcher>();\nbuilder.Services.AddScoped<OutboxDomainEventDispatcher>();\nbuilder.Services.AddScoped<IDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<OutboxDomainEventDispatcher>(), sp.GetRequiredService<${ns}.Infrastructure.Realtime.RealtimeHub>()));\nbuilder.Services.AddHostedService<OutboxRelayService>();`
+    ? `// Domain event dispatch — durable events (channels with retention: log | work)\n// are recorded in ${RUNTIME_TABLES.outbox} by the outbox dispatcher and delivered by the\n// relay BackgroundService (at-least-once); ephemeral events dispatch inline.\nbuilder.Services.AddScoped<InProcessDomainEventDispatcher>();\nbuilder.Services.AddScoped<OutboxDomainEventDispatcher>();\nbuilder.Services.AddScoped<IDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<OutboxDomainEventDispatcher>(), sp.GetRequiredService<${ns}.${ROLE_ROOT.Infrastructure}.Realtime.RealtimeHub>()));\nbuilder.Services.AddHostedService<OutboxRelayService>();`
     : options?.hasSubscriptions
-      ? `// Domain event dispatch — in-process Mediator-notification dispatcher, teed to the realtime wire.\nbuilder.Services.AddScoped<InProcessDomainEventDispatcher>();\nbuilder.Services.AddScoped<IDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<InProcessDomainEventDispatcher>(), sp.GetRequiredService<${ns}.Infrastructure.Realtime.RealtimeHub>()));`
-      : `// Domain event dispatch — no-op inner, teed to the realtime SSE wire.\nbuilder.Services.AddSingleton<NoopDomainEventDispatcher>();\nbuilder.Services.AddSingleton<IDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<NoopDomainEventDispatcher>(), sp.GetRequiredService<${ns}.Infrastructure.Realtime.RealtimeHub>()));`;
+      ? `// Domain event dispatch — in-process Mediator-notification dispatcher, teed to the realtime wire.\nbuilder.Services.AddScoped<InProcessDomainEventDispatcher>();\nbuilder.Services.AddScoped<IDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<InProcessDomainEventDispatcher>(), sp.GetRequiredService<${ns}.${ROLE_ROOT.Infrastructure}.Realtime.RealtimeHub>()));`
+      : `// Domain event dispatch — no-op inner, teed to the realtime SSE wire.\nbuilder.Services.AddSingleton<NoopDomainEventDispatcher>();\nbuilder.Services.AddSingleton<IDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<NoopDomainEventDispatcher>(), sp.GetRequiredService<${ns}.${ROLE_ROOT.Infrastructure}.Realtime.RealtimeHub>()));`;
   // Channels + realtime: every dispatcher registers as its CONCRETE type (the
   // realtime tee via factory), and the ChannelPublishTeeDispatcher — whose
   // typed inner is the realtime tee — is the sole IDomainEventDispatcher.
@@ -498,10 +499,10 @@ app.MapGet("/files/{key}", async (string key, HttpContext http, ILogger<${ns}.Ap
         options?.outboxNoopInner
           ? "builder.Services.AddSingleton<NoopDomainEventDispatcher>();"
           : "builder.Services.AddScoped<InProcessDomainEventDispatcher>();"
-      }\nbuilder.Services.AddScoped<OutboxDomainEventDispatcher>();\nbuilder.Services.AddScoped<RealtimeDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<OutboxDomainEventDispatcher>(), sp.GetRequiredService<${ns}.Infrastructure.Realtime.RealtimeHub>()));\nbuilder.Services.AddHostedService<OutboxRelayService>();`
+      }\nbuilder.Services.AddScoped<OutboxDomainEventDispatcher>();\nbuilder.Services.AddScoped<RealtimeDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<OutboxDomainEventDispatcher>(), sp.GetRequiredService<${ns}.${ROLE_ROOT.Infrastructure}.Realtime.RealtimeHub>()));\nbuilder.Services.AddHostedService<OutboxRelayService>();`
     : options?.hasSubscriptions
-      ? `// Domain event dispatch — in-process Mediator-notification dispatcher, teed\n// to the realtime wire; the broker tee (below) is outermost.\nbuilder.Services.AddScoped<InProcessDomainEventDispatcher>();\nbuilder.Services.AddScoped<RealtimeDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<InProcessDomainEventDispatcher>(), sp.GetRequiredService<${ns}.Infrastructure.Realtime.RealtimeHub>()));`
-      : `// Domain event dispatch — no-op inner, teed to the realtime SSE wire; the\n// broker tee (below) is outermost.\nbuilder.Services.AddSingleton<NoopDomainEventDispatcher>();\nbuilder.Services.AddSingleton<RealtimeDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<NoopDomainEventDispatcher>(), sp.GetRequiredService<${ns}.Infrastructure.Realtime.RealtimeHub>()));`;
+      ? `// Domain event dispatch — in-process Mediator-notification dispatcher, teed\n// to the realtime wire; the broker tee (below) is outermost.\nbuilder.Services.AddScoped<InProcessDomainEventDispatcher>();\nbuilder.Services.AddScoped<RealtimeDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<InProcessDomainEventDispatcher>(), sp.GetRequiredService<${ns}.${ROLE_ROOT.Infrastructure}.Realtime.RealtimeHub>()));`
+      : `// Domain event dispatch — no-op inner, teed to the realtime SSE wire; the\n// broker tee (below) is outermost.\nbuilder.Services.AddSingleton<NoopDomainEventDispatcher>();\nbuilder.Services.AddSingleton<RealtimeDomainEventDispatcher>(sp =>\n    new RealtimeDomainEventDispatcher(sp.GetRequiredService<NoopDomainEventDispatcher>(), sp.GetRequiredService<${ns}.${ROLE_ROOT.Infrastructure}.Realtime.RealtimeHub>()));`;
   const channelTeeSuffix = `\n// Broker channel transport (channels.md): the publish tee routes\n// broker-bound events to the broker (design §4 — co-located consumers\n// receive them via the subscription, not a local shortcut).\nbuilder.Services.AddSingleton<ChannelTransports>();\nbuilder.Services.AddScoped<IDomainEventDispatcher, ChannelPublishTeeDispatcher>();${
     options?.hasChannelConsumers
       ? "\nbuilder.Services.AddHostedService<ChannelConsumerService>();"
@@ -568,7 +569,7 @@ app.MapGet("/files/{key}", async (string key, HttpContext http, ILogger<${ns}.Ap
 using (var seedScope = app.Services.CreateScope())
 {
     var seedDb = seedScope.ServiceProvider.GetRequiredService<${CS.NpgsqlDataSource}>();
-    await ${ns}.Infrastructure.Persistence.Seed.RunSeeds(seedDb, seedScope.ServiceProvider);
+    await ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Seed.RunSeeds(seedDb, seedScope.ServiceProvider);
 }
 `
       : `
@@ -577,7 +578,7 @@ using (var seedScope = app.Services.CreateScope())
 using (var seedScope = app.Services.CreateScope())
 {
     var seedDb = seedScope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await ${ns}.Infrastructure.Persistence.Seed.RunSeeds(seedDb, seedScope.ServiceProvider);
+    await ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Seed.RunSeeds(seedDb, seedScope.ServiceProvider);
 }
 `
     : "";
@@ -662,7 +663,7 @@ ${
             var seedDb = seedScope.ServiceProvider.GetRequiredService<${
               usingDapper ? "NpgsqlDataSource" : "AppDbContext"
             }>();
-            await ${ns}.Infrastructure.Persistence.Seed.RunSeeds(
+            await ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Seed.RunSeeds(
                 seedDb, seedScope.ServiceProvider, cancellationToken);
         }`
     : "        _ = sp;"
@@ -689,7 +690,7 @@ ${
         const { iface, impl } = cachedRepositoryTypes(cached, ns);
         return renderCacheRepositoryRegistration(cached, ns, iface, impl);
       }
-      return `builder.Services.AddScoped<${ns}.Domain.${plural(a.name)}.I${a.name}Repository, ${ns}.Infrastructure.Repositories.${a.name}Repository>();`;
+      return `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.${plural(a.name)}.I${a.name}Repository, ${ns}.${ROLE_ROOT.Infrastructure}.Repositories.${a.name}Repository>();`;
     })
     .join("\n");
 
@@ -701,7 +702,7 @@ ${
   // byte-identical when no reading service is present.
   const readingServiceRegistrations = (ctx.domainServices ?? [])
     .filter((svc) => svc.operations.some((op) => readPortsForOperation(op).length > 0))
-    .map((svc) => `builder.Services.AddScoped<${ns}.Domain.Services.${upperFirst(svc.name)}>();`);
+    .map((svc) => `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.Services.${upperFirst(svc.name)}>();`);
   const readingServicesDi =
     readingServiceRegistrations.length > 0
       ? `\n// Reading-tier domain services — DI'd read facades (domain-services.md rev. 4).\n${readingServiceRegistrations.join("\n")}`
@@ -714,14 +715,14 @@ ${
   // byte-identical (the template emits
   // `${repoRegistrations}${readingServicesDi}${auditDi}`).
   const auditDi = options?.hasAudit
-    ? `\n// Per-operation audit — stages audit_records onto the request unit of work.\nbuilder.Services.AddScoped<${ns}.Application.Common.IAuditWriter, ${ns}.Infrastructure.Persistence.AuditWriter>();`
+    ? `\n// Per-operation audit — stages audit_records onto the request unit of work.\nbuilder.Services.AddScoped<${ns}.${ROLE_ROOT.Application}.Common.IAuditWriter, ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.AuditWriter>();`
     : "";
 
   // Entity history (docs/audit.md) — the READ port over the same table.  Its
   // own flag, not `hasAudit`: an audited aggregate can serve no history at all
   // (every diffable field excluded), and then no reader is emitted to bind.
   const historyDi = options?.hasHistory
-    ? `\n// Entity history — the read port over audit_records (GET /<agg>/{id}/history).\nbuilder.Services.AddScoped<${ns}.Application.Common.IAuditHistoryReader, ${ns}.Infrastructure.Persistence.AuditHistoryReader>();`
+    ? `\n// Entity history — the read port over audit_records (GET /<agg>/{id}/history).\nbuilder.Services.AddScoped<${ns}.${ROLE_ROOT.Application}.Common.IAuditHistoryReader, ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.AuditHistoryReader>();`
     : "";
 
   // Domain persistence-port adapters: the orchestration
@@ -741,13 +742,13 @@ ${
   // stores key off) and threaded in.  The EF path keeps the open generics.
   const inboxDi = `${
     options?.consumerInbox
-      ? `\n// Consumer inbox — a durably delivered event applies once per workflow.\nbuilder.Services.AddScoped<${ns}.Domain.Common.IConsumerInbox, ${ns}.Infrastructure.Persistence.${usingDapper ? "Dapper" : "Ef"}ConsumerInbox>();`
+      ? `\n// Consumer inbox — a durably delivered event applies once per workflow.\nbuilder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox, ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.${usingDapper ? "Dapper" : "Ef"}ConsumerInbox>();`
       : ""
-  }${options?.inboxPurge ? `\nbuilder.Services.AddHostedService<${ns}.Infrastructure.Events.InboxPurgeService>();` : ""}`;
+  }${options?.inboxPurge ? `\nbuilder.Services.AddHostedService<${ns}.${ROLE_ROOT.Infrastructure}.Events.InboxPurgeService>();` : ""}`;
   const portsDi = usesPersistencePorts
     ? usingDapper
       ? `\n// Domain persistence ports — Dapper adapters over NpgsqlDataSource (closed bindings).\n${(options?.dapperPortRegistrations ?? []).join("\n")}`
-      : `\n// Domain persistence ports — EF adapters over the scoped AppDbContext.\nbuilder.Services.AddScoped<${ns}.Domain.Common.IUnitOfWork, ${ns}.Infrastructure.Persistence.EfUnitOfWork>();\nbuilder.Services.AddScoped(typeof(${ns}.Domain.Common.IWorkflowEventStore<>), typeof(${ns}.Infrastructure.Persistence.EfWorkflowEventStore<>));\nbuilder.Services.AddScoped(typeof(${ns}.Domain.Common.ISagaStateStore<>), typeof(${ns}.Infrastructure.Persistence.EfSagaStateStore<>));\nbuilder.Services.AddScoped(typeof(${ns}.Domain.Common.IReadModelStore<>), typeof(${ns}.Infrastructure.Persistence.EfReadModelStore<>));`
+      : `\n// Domain persistence ports — EF adapters over the scoped AppDbContext.\nbuilder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork, ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.EfUnitOfWork>();\nbuilder.Services.AddScoped(typeof(${ns}.${ROLE_ROOT.Domain}.Common.IWorkflowEventStore<>), typeof(${ns}.${ROLE_ROOT.Infrastructure}.Persistence.EfWorkflowEventStore<>));\nbuilder.Services.AddScoped(typeof(${ns}.${ROLE_ROOT.Domain}.Common.ISagaStateStore<>), typeof(${ns}.${ROLE_ROOT.Infrastructure}.Persistence.EfSagaStateStore<>));\nbuilder.Services.AddScoped(typeof(${ns}.${ROLE_ROOT.Domain}.Common.IReadModelStore<>), typeof(${ns}.${ROLE_ROOT.Infrastructure}.Persistence.EfReadModelStore<>));`
     : "";
 
   // Extern application-layer handlers ([ExternHandler] scan targets).  Since
@@ -761,7 +762,7 @@ ${
   const externHandlers = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
     .filter((h) => h.extern)
     .map((h) => ({
-      ifaceFqn: `${ns}.Application.Handlers.I${upperFirst(h.name)}Handler`,
+      ifaceFqn: `${ns}.${ROLE_ROOT.Application}.Handlers.I${upperFirst(h.name)}Handler`,
       opName: h.name,
       aggName: ctx.name,
     }));
@@ -936,9 +937,9 @@ ${csUsing("FluentValidation")}
 ${csUsing("Hangfire")}
 ${csUsing("Hangfire.PostgreSql")}
 using ${ns}.Api;
-using ${ns}.Domain.Common;
-using ${ns}.Infrastructure.Persistence;
-using ${ns}.Infrastructure.Events;${options?.hasChannels ? `\nusing ${ns}.Infrastructure.Channels;` : ""}${authUsing}
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Events;${options?.hasChannels ? `\nusing ${ns}.${ROLE_ROOT.Infrastructure}.Channels;` : ""}${authUsing}
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Prometheus;
@@ -978,8 +979,8 @@ if (string.IsNullOrEmpty(builder.Configuration["urls"]) && string.IsNullOrEmpty(
 // per inbound request from RequestLoggingMiddleware, with the request frame's
 // ids (request_id/scope_id/trace_id/span_id) read off the log scope.
 builder.Logging.ClearProviders();
-builder.Logging.AddConsole(opts => opts.FormatterName = global::${ns}.Observability.${DOTNET_RUNTIME.jsonLineFormatter}.FormatterName)
-    .AddConsoleFormatter<global::${ns}.Observability.${DOTNET_RUNTIME.jsonLineFormatter}, Microsoft.Extensions.Logging.Console.ConsoleFormatterOptions>();
+builder.Logging.AddConsole(opts => opts.FormatterName = global::${ns}.${ROLE_ROOT.Observability}.${DOTNET_RUNTIME.jsonLineFormatter}.FormatterName)
+    .AddConsoleFormatter<global::${ns}.${ROLE_ROOT.Observability}.${DOTNET_RUNTIME.jsonLineFormatter}, Microsoft.Extensions.Logging.Console.ConsoleFormatterOptions>();
 // The catalog request_end line is the per-request record; the framework's
 // own per-request chatter stays at Warning and above.
 builder.Logging.AddFilter("Microsoft.AspNetCore", Microsoft.Extensions.Logging.LogLevel.Warning);
@@ -1062,7 +1063,7 @@ ${
 builder.Services${csNsRef("FluentValidation")}.AddValidatorsFromAssemblies([${["Program", ...markerContexts].map((t) => `typeof(${t}).Assembly`).join(", ")}]);
 builder.Services.AddScoped(
     typeof(Mediator.IPipelineBehavior<,>),
-    typeof(${ns}.Application.Common.ValidationBehavior<,>));
+    typeof(${ns}.${ROLE_ROOT.Application}.Common.ValidationBehavior<,>));
 `
     : ""
 }${
@@ -1077,7 +1078,7 @@ builder.Services.AddScoped(
 // free of the registration entirely.
 builder.Services.AddScoped(
     typeof(Mediator.IPipelineBehavior<,>),
-    typeof(${ns}.Application.Common.ExecutionContextBehavior<,>));
+    typeof(${ns}.${ROLE_ROOT.Application}.Common.ExecutionContextBehavior<,>));
 `
     : ""
 }
@@ -1116,13 +1117,13 @@ builder.Services.AddControllers(opts =>
     // Python / Java backends.  Business DTOs carry datetime as a pre-formatted
     // wire string; this covers any raw DateTime a controller serializes.
     opts.JsonSerializerOptions.Converters.Add(
-        new ${ns}.Serialization.CanonicalInstantJsonConverter());
+        new ${ns}.${ROLE_ROOT.Serialization}.CanonicalInstantJsonConverter());
     opts.JsonSerializerOptions.Converters.Add(
-        new ${ns}.Serialization.CanonicalInstantOffsetJsonConverter());
+        new ${ns}.${ROLE_ROOT.Serialization}.CanonicalInstantOffsetJsonConverter());
     // An int literal past Int32 names itself (RS-42), so ValidationProblem
     // answers it as a 422 at the field instead of a 400 for the body.
     opts.JsonSerializerOptions.Converters.Add(
-        new ${ns}.Serialization.Int32RangeJsonConverter());
+        new ${ns}.${ROLE_ROOT.Serialization}.Int32RangeJsonConverter());
 })${markerApis.map((t) => `\n.AddApplicationPart(typeof(${t}).Assembly)`).join("")};
 
 // Model binding + DataAnnotations run BEFORE any controller action, so a
@@ -1134,7 +1135,7 @@ builder.Services.AddControllers(opts =>
 // the wire no matter which layer rejected the request.
 builder.Services.Configure<ApiBehaviorOptions>(opts =>
 {
-    opts.InvalidModelStateResponseFactory = ${ns}.Api.ValidationProblem.FromModelState;
+    opts.InvalidModelStateResponseFactory = ${ns}.${ROLE_ROOT.Api}.ValidationProblem.FromModelState;
 });
 
 // The framework produces ProblemDetails of its own for the faults it answers
@@ -1155,7 +1156,7 @@ builder.Services.AddProblemDetails(opts =>
         if (status == ${wireStatus("unsupported-media-type")}) ctx.ProblemDetails.Detail = ${csFixedDetail("unsupported-media-type")};
         ctx.ProblemDetails.Detail ??= ctx.ProblemDetails.Title;
         ctx.ProblemDetails.Instance ??= ctx.HttpContext.Request.Path;
-        ctx.ProblemDetails.Extensions["code"] = ${ns}.Api.ProblemCodes.ForStatus(status);
+        ctx.ProblemDetails.Extensions["code"] = ${ns}.${ROLE_ROOT.Api}.ProblemCodes.ForStatus(status);
         ctx.ProblemDetails.Extensions.Remove("traceId");
     };
 });
@@ -1168,9 +1169,9 @@ builder.Services.AddProblemDetails(opts =>
 builder.Services.ConfigureHttpJsonOptions(opts =>
 {
     opts.SerializerOptions.Converters.Add(
-        new ${ns}.Serialization.CanonicalInstantJsonConverter());
+        new ${ns}.${ROLE_ROOT.Serialization}.CanonicalInstantJsonConverter());
     opts.SerializerOptions.Converters.Add(
-        new ${ns}.Serialization.CanonicalInstantOffsetJsonConverter());
+        new ${ns}.${ROLE_ROOT.Serialization}.CanonicalInstantOffsetJsonConverter());
 });
 
 // CORS: the compose stack sets CORS_ORIGIN to the frontend origin(s) — a
@@ -1268,7 +1269,7 @@ ${schemaIdDictionary}    // Schema-name parity for the paged carrier: the generi
         }
         // The documented problem body is published as the RFC 7807
         // \`ProblemDetails\` component every backend names.
-        if (t == typeof(global::${ns}.Api.ProblemResponse)) return "ProblemDetails";
+        if (t == typeof(global::${ns}.${ROLE_ROOT.Api}.ProblemResponse)) return "ProblemDetails";
 ${schemaIdLookup}        // A success arm of a union whose error arms answer as problems is
         // published under the success union's name: \`<Union>Success_<Tag>\`.
         if (t.BaseType is { IsAbstract: true } success && success.BaseType is { } union
@@ -1301,7 +1302,7 @@ await ${DOTNET_RUNTIME.waitForDatabase}(
 // Dapper persistence: apply the pending versioned migrations (Migrations/)
 // before serving traffic, chain by chain.  Idempotent — applied ids are
 // recorded in each chain's "<schema>".${RUNTIME_TABLES.migrations} (see DbSchema.cs).
-await ${ns}.Infrastructure.Persistence.DbSchema.EnsureAsync(
+await ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.DbSchema.EnsureAsync(
     app.Services.GetRequiredService<${CS.NpgsqlDataSource}>(),
     app.Services.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>().CreateLogger("Migrations"));
 `
@@ -1463,13 +1464,13 @@ ${renderDotnetSecurityHeaders()}
 // scope_id (the cross-backend observability envelope — every backend carries
 // scope_id on the request bracket), and bypassed (/health) + unauthenticated
 // paths are covered too.  See Middleware/RequestContextMiddleware.cs.
-app.UseMiddleware<${ns}.Middleware.RequestContextMiddleware>();
+app.UseMiddleware<${ns}.${ROLE_ROOT.Middleware}.RequestContextMiddleware>();
 // Catalog-identity request log — emits the cross-backend
 // request_start / request_end events (same envelope shape Hono
 // and Phoenix produce).  Mounted FIRST so its Stopwatch covers the
 // full pipeline (auth, routing, controller body, serialization).
 // See Middleware/RequestLoggingMiddleware.cs.
-app.UseMiddleware<${ns}.Middleware.RequestLoggingMiddleware>();
+app.UseMiddleware<${ns}.${ROLE_ROOT.Middleware}.RequestLoggingMiddleware>();
 // HTTP logging middleware — pairs with AddHttpLogging above.
 // Mounted before the auth + business pipelines so every request is
 // logged regardless of whether it reached a controller.  Coexists
@@ -1515,14 +1516,14 @@ app.UseStatusCodePages(async (StatusCodeContext statusCodeContext) =>
         Status = status,
         Detail = detail,
         Instance = http.Request.Path,
-        Extensions = { ["code"] = ${ns}.Api.ProblemCodes.ForStatus(status) },
+        Extensions = { ["code"] = ${ns}.${ROLE_ROOT.Api}.ProblemCodes.ForStatus(status) },
     }, (JsonSerializerOptions?)null, "application/problem+json");
 });
 app.UseCors();
 // An EMPTY request body is the empty JSON object (RS-39) — see
 // Middleware/EmptyJsonBodyMiddleware.cs.  Ahead of routing's endpoints so
 // model binding sees the normalised body.
-app.UseMiddleware<${ns}.Middleware.EmptyJsonBodyMiddleware>();
+app.UseMiddleware<${ns}.${ROLE_ROOT.Middleware}.EmptyJsonBodyMiddleware>();
 // Serve the spec at /openapi.json (documentName "openapi" → "{documentName}.json").
 app.UseSwagger(c => c.RouteTemplate = "{documentName}.json");
 ${staticSubpathGuard}${authMount}app.MapControllers();
@@ -1580,7 +1581,7 @@ function renderRuntimeContexts(
   contexts: readonly string[],
   usesStamping: boolean,
 ): string {
-  const P = `${ns}.Infrastructure.Persistence`;
+  const P = `${ns}.${ROLE_ROOT.Infrastructure}.Persistence`;
   const types = [...contexts.map((c) => `${P}.${c}`), "AppDbContext"];
   const interceptors = [
     `sp.GetRequiredService<${P}.SessionTransactionInterceptor>()`,

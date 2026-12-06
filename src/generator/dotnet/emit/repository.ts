@@ -70,6 +70,7 @@ import {
   saveInterfaceLines,
   saveParamsCs,
 } from "./version-check-cs.js";
+import { ROLE_ROOT } from "../layout.js";
 
 const N = DOMAIN_NAMES.csharp;
 
@@ -139,17 +140,17 @@ export function renderRepositoryInterface(
   return (
     lines(
       "// Auto-generated.",
-      `using ${ns}.Domain.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
       // An enum-typed find/retrieval param (`ByStatus(status: Status)`) names a
       // `Domain.Enums` type in the interface signature; the concrete repository
       // already imports it unconditionally, so mirror that here.
-      `using ${ns}.Domain.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       anyFindUsesUser ? `using ${ns}.Auth;` : null,
       // `Domain.Common` carries `Paged<T>` (paged finds) AND `FilterBypass`
       // (the `ignoring`-clause bypass param on every `Run<Name>Async`).
-      anyFindIsPaged || retrievals.length > 0 ? `using ${ns}.Domain.Common;` : null,
+      anyFindIsPaged || retrievals.length > 0 ? `using ${ns}.${ROLE_ROOT.Domain}.Common;` : null,
       "",
-      `namespace ${ns}.Domain.${plural(agg.name)};`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
       "",
       `public interface I${agg.name}Repository`,
       "{",
@@ -235,7 +236,7 @@ export function renderRepositoryImpl(
   // the emitter also uses as a return type).
   const bclTask = csTaskType(taskInScopeOfAggregate(agg));
   const domainAliases = collidingNamesOfAggregate(agg).map(
-    (n) => `using ${n} = ${ns}.Domain.${plural(agg.name)}.${n};`,
+    (n) => `using ${n} = ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}.${n};`,
   );
   const emitTrace = !!options?.emitTrace;
   const idClass = options?.idClass ?? `${agg.name}Id`;
@@ -560,17 +561,17 @@ export function renderRepositoryImpl(
       "using Microsoft.Extensions.Logging;",
       // `.WithSpecification(...)` for `Run<Name>Async` retrieval methods.
       csUsing("Ardalis.Specification.EntityFrameworkCore"),
-      `using ${ns}.Domain.${plural(agg.name)};`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
       ...domainAliases,
-      `using ${ns}.Domain.Common;`,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
-      `using ${ns}.Infrastructure.Persistence;`,
-      associations.length > 0 ? `using ${ns}.Infrastructure.Persistence.JoinTables;` : null,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
+      associations.length > 0 ? `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.JoinTables;` : null,
       anyFindUsesUser ? `using ${ns}.Auth;` : null,
       "",
-      `namespace ${ns}.Infrastructure.Repositories;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`,
       "",
       `public sealed class ${agg.name}Repository : I${agg.name}Repository`,
       "{",
@@ -1018,7 +1019,7 @@ export function renderDocumentRepositoryImpl(
   // the emitter also uses as a return type).
   const bclTask = csTaskType(taskInScopeOfAggregate(agg));
   const domainAliases = collidingNamesOfAggregate(agg).map(
-    (n) => `using ${n} = ${ns}.Domain.${plural(agg.name)}.${n};`,
+    (n) => `using ${n} = ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}.${n};`,
   );
   const idClass = options?.idClass ?? `${agg.name}Id`;
   // Union-returning finds (P4c) reach the Domain repository as their optional
@@ -1170,17 +1171,17 @@ export function renderDocumentRepositoryImpl(
       ...extraUsings,
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.Extensions.Logging;",
-      `using ${ns}.Domain.${plural(agg.name)};`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
       ...domainAliases,
-      `using ${ns}.Domain.Common;`,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
-      `using ${ns}.Infrastructure.Persistence;`,
-      `using ${ns}.Infrastructure.Persistence.Documents;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Documents;`,
       anyFindUsesUser ? `using ${ns}.Auth;` : null,
       "",
-      `namespace ${ns}.Infrastructure.Repositories;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`,
       "",
       `public sealed class ${agg.name}Repository : I${agg.name}Repository`,
       "{",
@@ -1387,7 +1388,7 @@ export function renderEventSourcedRepositoryImpl(
   // the emitter also uses as a return type).
   const bclTask = csTaskType(taskInScopeOfAggregate(agg));
   const domainAliases = collidingNamesOfAggregate(agg).map(
-    (n) => `using ${n} = ${ns}.Domain.${plural(agg.name)}.${n};`,
+    (n) => `using ${n} = ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}.${n};`,
   );
   const idClass = options?.idClass ?? `${agg.name}Id`;
   // Stream tenancy (stream-tenancy.ts): the tenant is metadata of the stored
@@ -1516,18 +1517,18 @@ export function renderEventSourcedRepositoryImpl(
       ...extraUsings,
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.Extensions.Logging;",
-      `using ${ns}.Domain.${plural(agg.name)};`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
       ...domainAliases,
-      `using ${ns}.Domain.Common;`,
-      `using ${ns}.Domain.Events;`,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
-      `using ${ns}.Infrastructure.Persistence;`,
-      `using ${ns}.Infrastructure.Persistence.Events;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Events;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Events;`,
       anyFindUsesUser ? `using ${ns}.Auth;` : null,
       "",
-      `namespace ${ns}.Infrastructure.Repositories;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`,
       "",
       `public sealed class ${agg.name}Repository : I${agg.name}Repository`,
       "{",

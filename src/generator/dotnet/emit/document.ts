@@ -10,6 +10,7 @@ import { plural, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_PASCAL } from "../../../util/row-version.js";
 import { csJsonSqlType } from "../codec-spelling.js";
 import { csValueTypeForId, renderCsType } from "../render-expr.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Document-shaped (`shape: document`) persistence emission for .NET.
@@ -70,7 +71,7 @@ export function renderDocumentPoco(agg: EnrichedAggregateIR, ns: string): string
     lines(
       "// Auto-generated.",
       "using System;",
-      `namespace ${ns}.Infrastructure.Persistence.Documents;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Documents;`,
       "",
       "/// <summary>Document-shaped persistence record — the whole aggregate",
       `/// read model serialised into one JSONB column (shape: document).</summary>`,
@@ -102,9 +103,9 @@ export function renderDocumentConfiguration(
       "// Auto-generated.",
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.EntityFrameworkCore.Metadata.Builders;",
-      `using ${ns}.Infrastructure.Persistence.Documents;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Documents;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence.Configurations;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Configurations;`,
       "",
       `public sealed class ${agg.name}DocumentConfiguration : IEntityTypeConfiguration<${agg.name}Document>`,
       "{",
@@ -147,11 +148,11 @@ export function renderSnapshots(agg: EnrichedAggregateIR, ns: string): string {
       "// Auto-generated.",
       "using System;",
       "using System.Collections.Generic;",
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       "",
-      `namespace ${ns}.Domain.${plural(agg.name)};`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
       "",
       ...records.flatMap((r, i) => (i === 0 ? r : ["", ...r])),
     ) + "\n"

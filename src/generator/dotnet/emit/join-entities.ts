@@ -1,6 +1,7 @@
 import type { AssociationIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { plural } from "../../../util/naming.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Join-entity emission for `Id<T>[]` reference collections.
@@ -49,9 +50,9 @@ export function renderJoinEntity(assoc: AssociationIR, ns: string): string {
   return (
     lines(
       "// Auto-generated.",
-      `using ${ns}.Domain.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence.JoinTables;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.JoinTables;`,
       "",
       `public sealed class ${className}`,
       "{",
@@ -85,11 +86,11 @@ export function renderJoinEntityConfiguration(
       "// Auto-generated.",
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.EntityFrameworkCore.Metadata.Builders;",
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.${plural(assoc.ownerAgg)};`,
-      `using ${ns}.Infrastructure.Persistence.JoinTables;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(assoc.ownerAgg)};`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.JoinTables;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence.Configurations;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Configurations;`,
       "",
       `public sealed class ${className}Configuration : IEntityTypeConfiguration<${className}>`,
       "{",

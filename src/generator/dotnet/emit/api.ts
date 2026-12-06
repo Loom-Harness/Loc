@@ -60,6 +60,7 @@ import {
 } from "../wire-policy-cs.js";
 import { cacheControllerMembers, renderCacheHit, renderCacheStore } from "./by-id-cache.js";
 import { dotnetFindAbsenceThrow } from "./common.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** The C# dictionary type a problem body's `params` / errors[] entries use. */
 const CS_OBJ_DICT = "System.Collections.Generic.Dictionary<string, object?>";
@@ -444,17 +445,17 @@ export function renderController(
       // FluentValidation's `ValidateAndThrow` extension — rendered iff some
       // action runs a VO-request validator (VO-invariant → 422).
       csUsing("FluentValidation"),
-      hasCommands ? `using ${ns}.Application.${plural(agg.name)}.Commands;` : null,
+      hasCommands ? `using ${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Commands;` : null,
       // `Application.Common` holds the shared `AuditEntry` shape the history
       // action returns — imported only when that action is emitted, so a
       // history-free controller stays byte-identical.
-      shape.historyAction ? `using ${ns}.Application.Common;` : null,
-      `using ${ns}.Application.${plural(agg.name)}.Queries;`,
-      `using ${ns}.Application.${plural(agg.name)}.Requests;`,
-      `using ${ns}.Application.${plural(agg.name)}.Responses;`,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
+      shape.historyAction ? `using ${ns}.${ROLE_ROOT.Application}.Common;` : null,
+      `using ${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Queries;`,
+      `using ${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Requests;`,
+      `using ${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Responses;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       `using ${ns}.Observability;`,
       ...(cacheMembers?.usings ?? []),
       "",
@@ -933,7 +934,7 @@ export function renderExceptionFilter(
     ? `    public void OnException(ExceptionContext context)
     {
         string? failedStep = null;
-        if (context.Exception is global::${ns}.Application.Workflows.StepFailedException stepFailure)
+        if (context.Exception is global::${ns}.${ROLE_ROOT.Application}.Workflows.StepFailedException stepFailure)
         {
             failedStep = stepFailure.Step;
             context.Exception = stepFailure.InnerException!;
@@ -1006,7 +1007,7 @@ export function renderExceptionFilter(
               { name: "message", valueExpr: `${v}.Message` },
               { name: "status", valueExpr: `${domainStatus}` },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("domain_error");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
             context.HttpContext.Response.Headers["x-request-id"] = trace_id;
             var ${problemVar} = new ${CS_NAME.ProblemDetails}
             {
@@ -1106,7 +1107,7 @@ export function renderExceptionFilter(
               { name: "message", valueExpr: csFixedDetail("dangling-reference") },
               { name: "status", valueExpr: `${domainStatus}` },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("domain_error");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
             context.Result = Problem(context, ${wireStatus("dangling-reference", overrides)}, ${csTitle("dangling-reference", overrides)}, ${csFixedDetail("dangling-reference")}, trace_id, ${csCode("dangling-reference")}${csTypeParamsArg("dangling-reference", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
@@ -1126,7 +1127,7 @@ export function renderExceptionFilter(
               { name: "message", valueExpr: csFixedDetail("unique-conflict") },
               { name: "status", valueExpr: `${uniquenessStatus}` },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("disallowed");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("disallowed");
             context.Result = Problem(context, ${uniquenessStatus}, ${csTitle("unique-conflict", overrides)}, ${csFixedDetail("unique-conflict")}, trace_id, ${csCode("unique-conflict")}${csTypeParamsArg("unique-conflict", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
@@ -1166,7 +1167,7 @@ export function renderExceptionFilter(
             {
                 var __entry = __dbx.Entries[0];
                 var __type = __entry.Metadata.ClrType;
-                var __name = __type.Namespace?.EndsWith(".Infrastructure.Persistence.Documents") == true && __type.Name.EndsWith("Document") ? __type.Name[..^"Document".Length] : __type.Name;
+                var __name = __type.Namespace?.EndsWith(".${ROLE_ROOT.Infrastructure}.Persistence.Documents") == true && __type.Name.EndsWith("Document") ? __type.Name[..^"Document".Length] : __type.Name;
                 var __key = __entry.Metadata.FindPrimaryKey();
                 var __idVal = __key is { Properties.Count: > 0 } ? __entry.Property(__key.Properties[0].Name).CurrentValue : null;
                 __conflictDetail = ${csSentence("version-conflict", "{__name} {__idVal}")};
@@ -1180,7 +1181,7 @@ export function renderExceptionFilter(
               { name: "message", valueExpr: "__conflictDetail" },
               { name: "status", valueExpr: `${concurrencyStatus}` },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("conflict");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("conflict");
             context.Result = Problem(context, ${concurrencyStatus}, ${csTitle("version-conflict", overrides)}, __conflictDetail, trace_id, ${csCode("version-conflict")}${csTypeParamsArg("version-conflict", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
@@ -1208,7 +1209,7 @@ ${savePreconditionProblems
               { name: "message", valueExpr: "__spDetail" },
               { name: "status", valueExpr: "__spStatus" },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("conflict");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("conflict");
             context.HttpContext.Response.Headers["x-request-id"] = trace_id;
             var __spProblem = new ${CS_NAME.ProblemDetails}
             {
@@ -1248,7 +1249,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Logging;
-using ${ns}.Domain.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
 
 namespace ${ns}.Api;
 
@@ -1315,7 +1316,7 @@ ${onExceptionHead}
               { name: "message", valueExpr: csTitle("field-invalid") },
               { name: "status", valueExpr: `${wireStatus("field-invalid")}` },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("domain_error");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
             context.HttpContext.Response.Headers["x-request-id"] = trace_id;
             context.Result = ${csFieldInvalidResult("problem", "            ")};
             context.ExceptionHandled = true;
@@ -1347,7 +1348,7 @@ ${onExceptionHead}
               { name: "message", valueExpr: csTitle("field-invalid") },
               { name: "status", valueExpr: `${wireStatus("field-invalid")}` },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("domain_error");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
             context.HttpContext.Response.Headers["x-request-id"] = trace_id;
             context.Result = ${csFieldInvalidResult("wireProblem", "            ")};
             context.ExceptionHandled = true;
@@ -1359,7 +1360,7 @@ ${onExceptionHead}
               { name: "message", valueExpr: "fe.Message" },
               { name: "status", valueExpr: `${forbiddenStatus}` },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("forbidden");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("forbidden");
             context.Result = Problem(context, ${forbiddenStatus}, ${csTitle("forbidden", overrides)}, ${forbiddenDetail}, trace_id, ${csCode("forbidden")});
             context.ExceptionHandled = true;
             return;
@@ -1370,7 +1371,7 @@ ${onExceptionHead}
               { name: "message", valueExpr: "dx.Message" },
               { name: "status", valueExpr: `${disallowedStatus}` },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("disallowed");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("disallowed");
             context.Result = Problem(context, ${disallowedStatus}, ${csTitle("state-gate", overrides)}, dx.Message, trace_id, ${csCode("state-gate")}${csTypeParamsArg("state-gate", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
@@ -1384,7 +1385,7 @@ ${onExceptionHead}
               { name: "message", valueExpr: "de.Message" },
               { name: "status", valueExpr: `${domainStatus}` },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("domain_error");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
             context.Result = Problem(context, ${domainStatus}, ${csTitle("domain-floor", overrides)}, de.Message, trace_id, ${csCode("domain-floor")});
             context.ExceptionHandled = true;
             return;
@@ -1396,7 +1397,7 @@ ${onExceptionHead}
               { name: "message", valueExpr: "ofe.Message" },
               { name: "status", valueExpr: `${overflowStatus}` },
             ])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("domain_error");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
             context.Result = Problem(context, ${overflowStatus}, ${csTitle("arithmetic-overflow", overrides)}, ${csFixedDetail("arithmetic-overflow")}, trace_id, ${csCode("arithmetic-overflow")});
             context.ExceptionHandled = true;
             return;
@@ -1404,7 +1405,7 @@ ${onExceptionHead}
         if (context.Exception is ${CS_NAME.AggregateNotFoundException} nf)
         {
             ${renderDotnetLogCall("notFound", [{ name: "status", valueExpr: `${notFoundStatus}` }])}
-            global::${ns}.Observability.HttpMetrics.RecordDomainFault("not_found");
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("not_found");
             context.Result = Problem(context, ${notFoundStatus}, ${csTitle("not-found", overrides)}, nf.Message, trace_id, ${csCode("not-found")}${csTypeParamsArg("not-found", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
@@ -1492,7 +1493,7 @@ ${hasRouteTypes ? csAggregateTypeParamsMembers(routeTypes) : ""}
     {
         var trace_id = Activity.Current?.TraceId.ToString() ?? "";
         ${renderDotnetLogCall("notFound", [{ name: "status", valueExpr: `${notFoundStatus}` }])}
-        global::${ns}.Observability.HttpMetrics.RecordDomainFault("not_found");
+        global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("not_found");
         http.Response.Headers["x-request-id"] = trace_id;
         return Microsoft.AspNetCore.Http.Results.Json(new ${CS_NAME.ProblemDetails}
         {
@@ -1768,8 +1769,8 @@ public static class ValidationProblem
         // "The request field is required." the same rejection records against
         // the action parameter.
         static bool IsIntegerRange(ModelError error) =>
-            error.ErrorMessage == global::${ns}.Serialization.Int32RangeJsonConverter.Message
-            || error.Exception?.Message == global::${ns}.Serialization.Int32RangeJsonConverter.Message;
+            error.ErrorMessage == global::${ns}.${ROLE_ROOT.Serialization}.Int32RangeJsonConverter.Message
+            || error.Exception?.Message == global::${ns}.${ROLE_ROOT.Serialization}.Int32RangeJsonConverter.Message;
         var outOfRange = context.ModelState
             .Where(entry => entry.Value is not null && entry.Value.Errors.Any(IsIntegerRange))
             .Select(entry => entry.Key)
@@ -1781,7 +1782,7 @@ public static class ValidationProblem
                 .Select(key => new Dictionary<string, object>
                 {
                     ["pointer"] = PointerOf(key.TrimStart('$').TrimStart('.')),
-                    ["message"] = global::${ns}.Serialization.Int32RangeJsonConverter.Message,
+                    ["message"] = global::${ns}.${ROLE_ROOT.Serialization}.Int32RangeJsonConverter.Message,
                     ["code"] = ${csLit(fieldCode("integer-range"))},
                     ["params"] = new Dictionary<string, object> { ["min"] = ${INTEGER_RANGE_PARAMS.min}, ["max"] = ${INTEGER_RANGE_PARAMS.max} },
                 })
@@ -1953,7 +1954,7 @@ export function renderProblemResponse(ns: string): string {
   // The alias is a `global using`, so every file in the project names this
   // type unqualified, whatever namespace it sits in.
   return `// Auto-generated.
-global using ProblemResponse = ${ns}.Api.ProblemResponse;
+global using ProblemResponse = ${ns}.${ROLE_ROOT.Api}.ProblemResponse;
 
 using System.Collections.Generic;
 
@@ -1973,7 +1974,7 @@ public sealed record ProblemDetailsError([property: System.ComponentModel.DataAn
 `;
 }
 
-export const VO_MERGE_FILTER_PATH = "Api/ValueObjectSchemaMergeFilter.cs";
+export const VO_MERGE_FILTER_PATH = `${ROLE_ROOT.Api}/ValueObjectSchemaMergeFilter.cs`;
 
 /** Swashbuckle document filter — publishes a value object as ONE component
  *  named after the VO (`Dims`), as node / python / elixir / java do.  The .NET

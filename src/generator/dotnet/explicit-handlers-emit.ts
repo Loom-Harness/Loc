@@ -152,6 +152,7 @@ import {
   workflowReadingServiceCallResolver,
 } from "./workflow-emit.js";
 import type { SentRecordResolver } from "./workflow-steps-emit.js";
+import { ROLE_ROOT } from "./layout.js";
 
 const INDENT = "        ";
 
@@ -262,10 +263,10 @@ function handlerHome(
   const folder = kind === "Command" ? "Commands" : "Queries";
   return agg
     ? {
-        dir: `Application/${plural(agg)}/${folder}`,
-        ns: `${ns}.Application.${plural(agg)}.${folder}`,
+        dir: `${ROLE_ROOT.Application}/${plural(agg)}/${folder}`,
+        ns: `${ns}.${ROLE_ROOT.Application}.${plural(agg)}.${folder}`,
       }
-    : { dir: "Application/Handlers", ns: EXTERN_HANDLERS_NS(ns) };
+    : { dir: `${ROLE_ROOT.Application}/Handlers`, ns: EXTERN_HANDLERS_NS(ns) };
 }
 
 /** Render a handler's `<Name>Command` / `<Name>Query` record. */
@@ -296,12 +297,12 @@ function renderRecord(
   // A record whose return type is an aggregate needs that aggregate's domain
   // namespace so `ICommand<Order>` / `IQuery<Order>` resolves.
   const retAgg = returnEntityAgg(h, ctx);
-  const retUsing = retAgg ? `\nusing ${ns}.Domain.${plural(retAgg)};` : "";
+  const retUsing = retAgg ? `\nusing ${ns}.${ROLE_ROOT.Domain}.${plural(retAgg)};` : "";
   return `// Auto-generated.
 using Mediator;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;${retUsing}
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;${retUsing}
 
 namespace ${handlerHome(ns, agg, kind).ns};
 
@@ -404,7 +405,7 @@ function renderHandlerClass(
     });
   const instanceDb = usingDapper
     ? "global::Npgsql.NpgsqlDataSource"
-    : `global::${ns}.Infrastructure.Persistence.AppDbContext`;
+    : `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.AppDbContext`;
   // A body that performs a domain operation announces it as a derived route
   // does, through the handler's logger and the operation counter.
   const audits = writesAudited(h.statements, ctx);
@@ -418,7 +419,7 @@ function renderHandlerClass(
     ...(usesUser ? ["    private readonly ICurrentUserAccessor _currentUser;"] : []),
     ...(audits ? ["    private readonly IAuditWriter _audit;"] : []),
     ...(logs ? [`    private readonly ILogger<${handlerName}> _log;`] : []),
-    ...(needsUow ? [`    private readonly global::${ns}.Domain.Common.IUnitOfWork _uow;`] : []),
+    ...(needsUow ? [`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _uow;`] : []),
     ...(hasEmit ? ["    private readonly IDomainEventDispatcher _events;"] : []),
     ...(readsHistory ? ["    private readonly IMediator _mediator;"] : []),
     ...(readsInstances ? [`    private readonly ${instanceDb} _readDb;`] : []),
@@ -431,7 +432,7 @@ function renderHandlerClass(
     ...(usesUser ? ["ICurrentUserAccessor currentUser"] : []),
     ...(audits ? ["IAuditWriter audit"] : []),
     ...(logs ? [`ILogger<${handlerName}> log`] : []),
-    ...(needsUow ? [`global::${ns}.Domain.Common.IUnitOfWork uow`] : []),
+    ...(needsUow ? [`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork uow`] : []),
     ...(hasEmit ? ["IDomainEventDispatcher events"] : []),
     ...(readsHistory ? ["IMediator mediator"] : []),
     ...(readsInstances ? [`${instanceDb} readDb`] : []),
@@ -481,7 +482,7 @@ function renderHandlerClass(
         unmasked: true,
       }).replace(
         /\bnew (\w+Response)\(/g,
-        `new global::${ns}.Application.${plural(agg)}.Responses.$1(`,
+        `new global::${ns}.${ROLE_ROOT.Application}.${plural(agg)}.Responses.$1(`,
       ),
   });
   const stmtLines = renderWorkflowStmtChunks(
@@ -493,7 +494,7 @@ function renderHandlerClass(
         true,
         false,
         writeScope,
-        (a) => `global::${ns}.Application.${plural(a)}.Queries.${historyQueryName({ name: a })}`,
+        (a) => `global::${ns}.${ROLE_ROOT.Application}.${plural(a)}.Queries.${historyQueryName({ name: a })}`,
         workflowInstanceReadsClass(ctx, ns),
         projectionReadsClass(ctx, ns),
       ),
@@ -627,7 +628,7 @@ function renderHandlerClass(
   const aggUsings = [
     ...new Set([...repos.values(), ...(agg ? [agg] : []), ...(retAgg ? [retAgg] : [])]),
   ]
-    .map((a) => `\nusing ${ns}.Domain.${plural(a)};`)
+    .map((a) => `\nusing ${ns}.${ROLE_ROOT.Domain}.${plural(a)};`)
     .join("");
   // `<ns>.Resources` — needed iff the RENDERED body actually names one of the
   // static helper classes (a resource-op) or the typed api client.  Scanned off
@@ -643,27 +644,27 @@ function renderHandlerClass(
   // names one, so CS8019 (`/warnaserror`) cannot fire on an unused directive.
   const serviceUsing =
     calledServices.reading.length + calledServices.pure.length > 0
-      ? `\nusing ${ns}.Domain.Services;`
+      ? `\nusing ${ns}.${ROLE_ROOT.Domain}.Services;`
       : "";
   const authUsing = usesUser ? `\nusing ${ns}.Auth;` : "";
   // An audit row names `AuditRecord` (persistence) and the writer that stages
   // it (application).
   const auditUsing = audits
-    ? `\nusing ${ns}.Application.Common;\nusing ${ns}.Infrastructure.Persistence;`
+    ? `\nusing ${ns}.${ROLE_ROOT.Application}.Common;\nusing ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`
     : "";
   const logUsing = logs ? `\nusing Microsoft.Extensions.Logging;${auditUsing}` : "";
   const emitUsings = hasEmit
-    ? `\nusing System.Collections.Generic;\nusing ${ns}.Domain.Events;`
+    ? `\nusing System.Collections.Generic;\nusing ${ns}.${ROLE_ROOT.Domain}.Events;`
     : "";
 
   return `// Auto-generated.
 using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;${serviceUsing}${resourceUsing}${aggUsings}${authUsing}${emitUsings}${logUsing}
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;${serviceUsing}${resourceUsing}${aggUsings}${authUsing}${emitUsings}${logUsing}
 
 namespace ${handlerHome(ns, agg, kind).ns};
 
@@ -709,13 +710,13 @@ function renderPagedQueryRecord(
   ].join(", ");
   return `// Auto-generated.
 using Mediator;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-using ${ns}.Application.${plural(agg)}.Responses;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Application}.${plural(agg)}.Responses;
 
-namespace ${ns}.Application.${plural(agg)}.Queries;
+namespace ${ns}.${ROLE_ROOT.Application}.${plural(agg)}.Queries;
 
 public sealed record ${DOMAIN_NAMES.csharp.type(h.name)}Query(${params}) : IQuery<Paged<${agg}Response>>;
 `;
@@ -763,7 +764,7 @@ function renderPagedQueryHandlerClass(
   const extraUsings = new Set<string>();
   for (const g of gates) collectCsExprUsings(g.expr, extraUsings, ns);
   if (usesUser) extraUsings.add(`${ns}.Auth`);
-  extraUsings.delete(`${ns}.Domain.Common`);
+  extraUsings.delete(`${ns}.${ROLE_ROOT.Domain}.Common`);
   const gateLines = [
     ...(usesUser ? ["        var currentUser = _currentUser.User;"] : []),
     ...gates.map(
@@ -791,14 +792,14 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.${plural(agg)};
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-using ${ns}.Application.${plural(agg)}.Responses;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.${plural(agg)};
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Application}.${plural(agg)}.Responses;
 ${extraUsingLines}
-namespace ${ns}.Application.${plural(agg)}.Queries;
+namespace ${ns}.${ROLE_ROOT.Application}.${plural(agg)}.Queries;
 
 public sealed class ${DOMAIN_NAMES.csharp.type(h.name)}Handler : IQueryHandler<${DOMAIN_NAMES.csharp.type(h.name)}Query, Paged<${agg}Response>>
 {
@@ -823,7 +824,7 @@ ${gateLines.map((l) => `${l}\n`).join("")}        var domain = await ${field}.${
 // fast when it's missing.  All four files live under a neutral
 // `Application/Handlers/` folder (no aggregate to file them under).
 
-const EXTERN_HANDLERS_NS = (ns: string): string => `${ns}.Application.Handlers`;
+const EXTERN_HANDLERS_NS = (ns: string): string => `${ns}.${ROLE_ROOT.Application}.Handlers`;
 
 /** The port method's C# param list: the request, the context, and the
  *  cancellation token. */
@@ -849,9 +850,9 @@ function renderExternRecord(
     kind === "Command" ? (retCs ? `ICommand<${retCs}>` : "ICommand") : `IQuery<${retCs!}>`;
   return `// Auto-generated.
 using Mediator;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
 namespace ${EXTERN_HANDLERS_NS(ns)};
 
@@ -869,17 +870,17 @@ function renderExternPort(
 ): string {
   const ret = h.returnType ? `ValueTask<${renderCsType(h.returnType)}>` : "ValueTask";
   const aggUsings = [...new Set(hatch.ctx.repositories.map((r) => r.aggName))]
-    .map((a) => `\nusing ${ns}.Domain.${plural(a)};`)
+    .map((a) => `\nusing ${ns}.${ROLE_ROOT.Domain}.${plural(a)};`)
     .join("");
   return `// Auto-generated.
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;${aggUsings}${hatch.ctx.principal ? `\nusing ${ns}.Auth;` : ""}
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;${aggUsings}${hatch.ctx.principal ? `\nusing ${ns}.Auth;` : ""}
 
 namespace ${EXTERN_HANDLERS_NS(ns)};
 
@@ -912,10 +913,10 @@ function renderExternImpl(
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
 namespace ${EXTERN_HANDLERS_NS(ns)};
 
@@ -951,14 +952,14 @@ function emitExternHandler(
       workflowReadingServiceCallResolver(ctx),
       records,
     );
-  out.set(`Application/Handlers/${name}${kind}.cs`, renderExternRecord(h, ns, ctx, kind));
-  out.set(`Application/Handlers/I${name}Handler.cs`, renderExternPort(h, hatch, ns, ctx));
+  out.set(`${ROLE_ROOT.Application}/Handlers/${name}${kind}.cs`, renderExternRecord(h, ns, ctx, kind));
+  out.set(`${ROLE_ROOT.Application}/Handlers/I${name}Handler.cs`, renderExternPort(h, hatch, ns, ctx));
   out.set(
-    `Application/Handlers/${name}Handler.cs`,
+    `${ROLE_ROOT.Application}/Handlers/${name}Handler.cs`,
     renderHatchHandlerClass(h, hatch, ctx, { ns, params, renderArg }, kind, EXTERN_HANDLERS_NS(ns)),
   );
   out.set(
-    `Application/Handlers/${name}ExternHandler.cs`,
+    `${ROLE_ROOT.Application}/Handlers/${name}ExternHandler.cs`,
     hatchStub(
       renderExternImpl(h, ns, hatch.role === "query" ? "queryHandler" : "commandHandler"),
       `${ctx.name}.${h.name}`,
@@ -1041,7 +1042,7 @@ function emitRequestValidator(
   const slot = rec ? requestSlotOf(ctx, rec) : undefined;
   if (!rec || !slot) return;
   const command = `${DOMAIN_NAMES.csharp.type(typed.name)}Command`;
-  const path = `Application/${plural(slot.aggregate.name)}/Commands/${command}Validator.cs`;
+  const path = `${ROLE_ROOT.Application}/${plural(slot.aggregate.name)}/Commands/${command}Validator.cs`;
   if (out.has(path)) return;
   const patched = handlerMergePatchRecords(ctx, h).has(rec.name);
   const validator =
@@ -1084,7 +1085,7 @@ export function sentRecordResolver(
     const slice = handlerSlice(h, ctx, ns, kind, out);
     const paged = kind === "Query" && h.returnType !== undefined && pagedReturn(h.returnType);
     const home = paged
-      ? `${ns}.Application.${plural(pagedRunStmt(h, ctx).aggName)}.Queries`
+      ? `${ns}.${ROLE_ROOT.Application}.${plural(pagedRunStmt(h, ctx).aggName)}.Queries`
       : handlerHome(ns, primaryAgg(h), kind).ns;
     return {
       type: `global::${home}.${DOMAIN_NAMES.csharp.type(slice.typed.name)}${kind}`,
@@ -1122,7 +1123,7 @@ function handlerSlice(
 ): { record: string; handler: string; typed: Handler } {
   const paged = kind === "Query" && h.returnType !== undefined && pagedReturn(h.returnType);
   const home = paged
-    ? `Application/${plural(pagedRunStmt(h, ctx).aggName)}/Queries`
+    ? `${ROLE_ROOT.Application}/${plural(pagedRunStmt(h, ctx).aggName)}/Queries`
     : handlerHome(ns, primaryAgg(h), kind).dir;
   const render = (named: Handler): string =>
     paged
@@ -1186,7 +1187,7 @@ function handlerResultCs(h: Handler, t: TypeIR, ns: string): string {
   // A projection return goes out as the projection's Response record.
   const pr = projectionReturnOf(h);
   if (pr) {
-    const resp = `global::${ns}.Application.Workflows.${DOMAIN_NAMES.csharp.type(pr.name)}Response`;
+    const resp = `global::${ns}.${ROLE_ROOT.Application}.Workflows.${DOMAIN_NAMES.csharp.type(pr.name)}Response`;
     return pr.many ? `List<${resp}>` : resp;
   }
   // A record the handler builds renders as an anonymous object.
@@ -1316,7 +1317,7 @@ export function emitExplicitRouteController(
     // returns the `Paged<Agg>Response` envelope.
     if (!h.extern && h.returnType && pagedReturn(h.returnType)) {
       const run = pagedRunStmt(h, ctx);
-      nsUsings.add(`${ns}.Application.${plural(run.aggName)}.Queries`);
+      nsUsings.add(`${ns}.${ROLE_ROOT.Application}.${plural(run.aggName)}.Queries`);
       // Each wire slot is one action parameter: a flat param, or a field of a
       // `query` record param (the Query record carries the record flattened).
       const slots = routedParamBindings(r, h, ctx).flatMap((b) => b.slots);
@@ -1395,7 +1396,7 @@ export function emitExplicitRouteController(
         slot.kind === "create"
           ? `Create${aggName}Request`
           : `${DOMAIN_NAMES.csharp.type(slot.operation!.name)}${aggName}Request`;
-      nsUsings.add(`${ns}.Application.${plural(aggName)}.Requests`);
+      nsUsings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Requests`);
       actionParamParts.push(`[FromBody] ${dto} request`);
     } else if (bodyParams.length > 0) {
       bodyRecName = `${DOMAIN_NAMES.csharp.type(h.name)}Body`;
@@ -1467,7 +1468,7 @@ export function emitExplicitRouteController(
       // declared status; the mediator still answers the bare id to its other
       // callers.
       const aggregate = ok.idOf!;
-      nsUsings.add(`${ns}.Application.${plural(aggregate)}.Responses`);
+      nsUsings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggregate)}.Responses`);
       successDecl = `    [ProducesResponseType(typeof(Create${aggregate}Response), ${ok.status})]`;
       sendBlock =
         `        var ${RESULT_LOCAL} = await _mediator.Send(new ${rec}(${ctorArgs}));\n` +
@@ -1487,7 +1488,7 @@ export function emitExplicitRouteController(
           ctx.aggregates.find((a) => a.parts.some((p) => p.name === info.base));
         if (owning) {
           okExpr = projectToResponse(RESULT_LOCAL, retType, ctx);
-          nsUsings.add(`${ns}.Application.${plural(owning.name)}.Responses`);
+          nsUsings.add(`${ns}.${ROLE_ROOT.Application}.${plural(owning.name)}.Responses`);
           if (!info.isCollection)
             successDecl = `    [ProducesResponseType(typeof(${info.base}Response), 200)]`;
         }
@@ -1539,20 +1540,20 @@ export function emitExplicitRouteController(
   // principal read.  Scanned off the emitted text, so the using is present
   // exactly when something in the file needs it.
   if (DOMAIN_COMMON_TYPE_REF.test(`${actions.join("\n")}\n${bodyRecords.join("\n")}`))
-    nsUsings.add(`${ns}.Domain.Common`);
+    nsUsings.add(`${ns}.${ROLE_ROOT.Domain}.Common`);
   const usings = sortedCsUsings(nsUsings);
   const className = `${api.name}RoutesController`;
   const bodyBlock = bodyRecords.length > 0 ? `${bodyRecords.join("\n")}\n\n` : "";
   out.set(
-    `Api/${className}.cs`,
+    `${ROLE_ROOT.Api}/${className}.cs`,
     `// Auto-generated.
 using System;
 using System.Threading.Tasks;
 using Mediator;
 using Microsoft.AspNetCore.Mvc;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 ${usings.join("\n")}
 
 namespace ${ns}.Api;

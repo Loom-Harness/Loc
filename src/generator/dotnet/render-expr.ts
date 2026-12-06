@@ -42,6 +42,7 @@ import { csStateHolderOf } from "./emit/state-holder.js";
 import { csFindMethodName } from "./find-method-name.js";
 import { csFilterBypassArg, csReadOwnParams } from "./local-names.js";
 import { csNotFoundException } from "./wire-policy-cs.js";
+import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Expression renderer for the .NET / C# backend.
@@ -217,12 +218,12 @@ export function addCsExprUsing(x: ExprIR, into: Set<string>, ns: string): void {
       // the generated `Domain.Services` namespace — the call leaf renders
       // the class name unqualified, so the file must import it.
       if (x.callKind === "domain-service") {
-        into.add(`${ns}.Domain.Services`);
+        into.add(`${ns}.${ROLE_ROOT.Domain}.Services`);
       }
       break;
     case "exists":
       // `<db>.Set<Agg>()` names the quantified aggregate's class unqualified.
-      into.add(`${ns}.Domain.${plural(x.aggregate)}`);
+      into.add(`${ns}.${ROLE_ROOT.Domain}.${plural(x.aggregate)}`);
       break;
     // No using needed for the node ITSELF.  This is a PER-NODE callback, not a
     // traversal: both call sites drive it with `walkExprDeep` /
@@ -280,10 +281,10 @@ export function addCsExprUsing(x: ExprIR, into: Set<string>, ns: string): void {
 export function collectCsTypeUsings(t: TypeIR, into: Set<string>, ns: string): Set<string> {
   switch (t.kind) {
     case "enum":
-      into.add(`${ns}.Domain.Enums`);
+      into.add(`${ns}.${ROLE_ROOT.Domain}.Enums`);
       return into;
     case "id":
-      into.add(`${ns}.Domain.Ids`);
+      into.add(`${ns}.${ROLE_ROOT.Domain}.Ids`);
       return into;
     case "array":
       return collectCsTypeUsings(t.element, into, ns);
@@ -1021,13 +1022,13 @@ const bareCsBcl = (name: CsBclReceiver): string => name;
 /** A pure domain service's static class (`<ns>.Domain.Services.<Svc>`), as an
  *  expression-position receiver in `ctx`'s scope. */
 function csDomainService(service: string, ctx: CsRenderContext): string {
-  return csProjectType(upperFirst(service), "Domain.Services", ctx.memberScope);
+  return csProjectType(upperFirst(service), `${ROLE_ROOT.Domain}.Services`, ctx.memberScope);
 }
 
 /** A workflow's shared `<Wf>Functions` static class
  *  (`<ns>.Application.Workflows`), as an expression-position receiver. */
 function csWorkflowFunctions(wfScope: string, ctx: CsRenderContext): string {
-  return csProjectType(`${upperFirst(wfScope)}Functions`, "Application.Workflows", ctx.memberScope);
+  return csProjectType(`${upperFirst(wfScope)}Functions`, `${ROLE_ROOT.Application}.Workflows`, ctx.memberScope);
 }
 
 /** The C# `char` literal for a RENDERED string literal of exactly one UTF-16

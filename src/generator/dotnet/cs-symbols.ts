@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { csNameRef, csNsRef, csProjectRef, csRef, csUsing } from "../_imports/dotnet.js";
+import { ROLE_ROOT } from "./layout.js";
 
 export const CS = {
   Regex: csRef("System.Text.RegularExpressions", "Regex"),
@@ -36,12 +37,12 @@ export const CS = {
  *  `ProblemDetailsError` is named only inside its own, and the log formatter
  *  (`DOTNET_RUNTIME.jsonLineFormatter`) only fully qualified from Program.cs. */
 export const CS_PROJECT_TYPE_HOME = {
-  AggregateNotFoundException: "Domain.Common",
-  DisallowedException: "Domain.Common",
-  DomainException: "Domain.Common",
-  ForbiddenException: "Domain.Common",
-  RequestContext: "Domain.Common",
-  WireFormatException: "Domain.Common",
+  AggregateNotFoundException: `${ROLE_ROOT.Domain}.Common`,
+  DisallowedException: `${ROLE_ROOT.Domain}.Common`,
+  DomainException: `${ROLE_ROOT.Domain}.Common`,
+  ForbiddenException: `${ROLE_ROOT.Domain}.Common`,
+  RequestContext: `${ROLE_ROOT.Domain}.Common`,
+  WireFormatException: `${ROLE_ROOT.Domain}.Common`,
   HttpMetrics: "Observability",
   JsonLineFormatter: "Observability",
   ProblemDetailsError: "Api",

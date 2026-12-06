@@ -1,5 +1,6 @@
 import { renderDotnetLogCall } from "../../_obs/render-dotnet.js";
 import { SpanAttr } from "../../_obs/tracing.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Request-logging middleware emission for the .NET backend.
@@ -83,13 +84,13 @@ public sealed class RequestLoggingMiddleware
             var metricRoute =
                 (ctx.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint)
                     ?.RoutePattern.RawText ?? ctx.Request.Path.Value ?? "/";
-            global::${ns}.Observability.HttpMetrics.Record(
+            global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.Record(
                 ctx.Request.Method, metricRoute, ctx.Response.StatusCode, sw.Elapsed.TotalMilliseconds);
             // Reflect the principal id (attached by auth mid-request) onto the
             // request's OTel SERVER span — the loom.* attr the
             // AspNetCore instrumentation doesn't know; http.* + span name it
             // sets itself.
-            var actorId = global::${ns}.Domain.Common.RequestContext.Current?.ActorId;
+            var actorId = global::${ns}.${ROLE_ROOT.Domain}.Common.RequestContext.Current?.ActorId;
             if (actorId is not null)
             {
                 System.Diagnostics.Activity.Current?.SetTag("${SpanAttr.actorId}", actorId);
