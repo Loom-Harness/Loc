@@ -236,7 +236,7 @@ function checkAmbiguousTargets(
 /** A `test` / `test e2e` that `verifies` a test case is that test case's
  *  evidence, so it must assert something: with no `expect` it would pass
  *  by doing nothing and roll its requirement up to VERIFIED. */
-export function checkVerifyingTestsAssert(model: Model, accept: ValidationAcceptor): void {
+function checkVerifyingTestsAssert(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isTestBlock(node) && !isTestE2E(node)) continue;
     if (!node.verifies || node.body.some(isExpectStmt)) continue;

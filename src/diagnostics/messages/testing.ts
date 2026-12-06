@@ -203,7 +203,6 @@ export const messages = {
     'requirement source must be a string or a list of strings, e.g. source: ["https://tracker.example/T-112", "workshop 2026-11-03"].',
   "loom.requirement-value-invalid#tags":
     "requirement tags must be a list of names or strings, e.g. tags: [auth, mvp].",
-  // A trace name two declarations export; a `verifies` test asserting nothing.
   "loom.requirement-target-ambiguous": (p: { name: unknown; count: unknown }) =>
     `'${p.name}' names ${p.count} declarations; rename one so the reference names exactly one.`,
   "loom.test-verifies-without-expect": (p: { name: unknown; testCase: unknown }) =>
