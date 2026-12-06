@@ -3550,6 +3550,10 @@ export function honoWorkflowStmtTarget(
   /** The context whose history table an aggregate's audit / provenance rows
    *  go to; `ctx` itself unless the body sits in a file pooling several. */
   historyContextOf: HistoryContextOf = () => ctx.name,
+  /** The repositories a staging body reads through its own copies
+   *  (`ownCopyAggregates`), aggregate name → repository variable: a created or
+   *  staged row is kept there, a staged delete forgets it. */
+  ownCopyRepos: ReadonlyMap<string, string> = new Map(),
 ): LiveWorkflowStmtTarget {
   // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
