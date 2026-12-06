@@ -35,7 +35,7 @@ import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
-import { validateMaskSinks } from "./checks/mask-sink-checks.js";
+import { validateBrokerEventMasks, validateMaskSinks } from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
@@ -312,6 +312,7 @@ export function validateLoomModel(
     // the capability table (`src/util/target-capabilities.ts`).
     validateTargetCapabilities(sys, diags);
     validateFrozenTargets(sys, diags);
+    validateBrokerEventMasks(sys, diags);
     validateAnonymousRoutes(sys, diags);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);

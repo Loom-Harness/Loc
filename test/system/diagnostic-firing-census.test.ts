@@ -1978,6 +1978,27 @@ system S {
   // pipeline) were missing from the rule entirely: feliz crashed codegen with a
   // raw `Error`, flutter emitted a placeholder app at exit 0.
   "loom.feliz-deployable-missing-ui": spaMissingUi("feliz"),
+  // An event's own masked field on a channel bound to a broker: published in
+  // the clear, so a warning.
+  "loom.field-mask-event-broker": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C {
+    aggregate P with crudish {
+      name: string
+      operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
+    }
+    repository Ps for P
+    event Pinged { p: P id  ssn: string mask unless currentUser.role == "hr" }
+    channel Out { carries: Pinged  delivery: queue  retention: work }
+  } }
+  api A from M
+  storage pg { type: postgres }
+  storage bus { type: kafka }
+  resource st { for: C, kind: state, use: pg }
+  channelSource outBus { for: Out, use: bus }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required }
+}`,
   // A masked value emitted on an event a channel publishes: every subscriber
   // would receive it in the clear.
   "loom.field-mask-event-channel": `
