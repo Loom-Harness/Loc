@@ -1375,6 +1375,7 @@ export function generateTypeScriptForContexts(
       usingMikro,
       hatchHost,
       { sys: system.sys, deployable: system.deployable },
+      emitTrace,
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);

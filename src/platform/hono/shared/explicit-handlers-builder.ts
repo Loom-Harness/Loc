@@ -1,6 +1,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
+import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
 import {
   renderCacheHit,
@@ -490,6 +491,9 @@ function emitRouteHandler(
    *  them to decide whether the route answers the cached by-id read.  Absent
    *  for a dispatch entry, which is never the request door. */
   cacheHost: CacheHost | undefined = undefined,
+  /** `--trace`: log the request body's keys (`wire_in`) and the answer's
+   *  (`wire_out`), as the aggregate routes do. */
+  emitTrace = false,
 ): string[] {
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
@@ -696,6 +700,12 @@ function emitRouteHandler(
     // A foreign Content-Type SKIPS hono's zod body validator (schemathesis F1).
     out.push(`    requireJsonContentType(httpCtx);`);
     out.push(`    const body = httpCtx.req.valid("json");`);
+    if (emitTrace) {
+      // Keys only: a dev trace stream must not carry request values.
+      out.push(
+        `    ${renderHonoLogCall("wireIn", "keys: Object.keys(body as Record<string, unknown>)", "httpCtx")}`,
+      );
+    }
   } else if (bodylessCommand) {
     out.push(`    requireJsonContentType(httpCtx);`);
   }
@@ -1010,9 +1020,13 @@ function emitRouteHandler(
       out.push(`    return httpCtx.json(__out, ${success.status});`);
     } else {
       out.push(
-        success.body === "id-object"
-          ? `    return httpCtx.json({ id: ${retExpr} as string }, ${success.status});`
-          : `    return httpCtx.json(${payload}, ${success.status});`,
+        // A body that becomes a dispatch entry answers from the route that
+        // calls it, which logs there.
+        ...traceAnswer(
+          emitTrace && !dispatchesRecord && answersObject(h, success.body),
+          success.body === "id-object" ? `{ id: ${retExpr} as string }` : payload,
+          success.status,
+        ),
       );
     }
   } else {
@@ -1063,9 +1077,13 @@ function emitRouteHandler(
         );
       }
       head.push(
-        success.body === "id-object"
-          ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-          : `    return httpCtx.json(__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? "unknown")}, ${success.status});`,
+        ...traceAnswer(
+          emitTrace && answersObject(h, success.body),
+          success.body === "id-object"
+            ? "{ id: __result as string }"
+            : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? "unknown")}`,
+          success.status,
+        ),
       );
     } else {
       head.push(`    await ${call};`);
@@ -1359,6 +1377,8 @@ export function buildExplicitRoutesFile(
   hatchHost: HatchHost | undefined = undefined,
   /** The system and deployable the routes are served on (the by-id cache). */
   cacheHost: CacheHost | undefined = undefined,
+  /** `--trace`: the routes log `wire_in` / `wire_out` (`emitRouteHandler`). */
+  emitTrace = false,
 ): string | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
   const routeBlocks: string[][] = [];
@@ -1473,6 +1493,7 @@ export function buildExplicitRoutesFile(
         hatchHost,
         requestImports,
         cacheHost,
+        emitTrace,
       ),
     );
   }
@@ -2019,4 +2040,22 @@ function encodedScalar(t: TypeIR | undefined, v: string): string {
   }
   if (scalar.name === "datetime") return `(${v} === null ? null : ${tsInstantWire(v)})`;
   return v;
+/** Whether a route's 200/201 body is a JSON object (`wire_out` logs its keys;
+ *  an array or a scalar has none worth logging). */
+function answersObject(h: Handler, body: string): boolean {
+  if (body === "id-object") return true;
+  const t = h.returnType?.kind === "optional" ? h.returnType.inner : h.returnType;
+  return t?.kind === "entity";
+}
+
+/** `return httpCtx.json(<expr>, <status>)`, preceded under `--trace` by the
+ *  `wire_out` line naming the answer's keys.  The answer is bound once so the
+ *  log reads the value the route sends. */
+function traceAnswer(trace: boolean, expr: string, status: number | string): string[] {
+  if (!trace) return [`    return httpCtx.json(${expr}, ${status});`];
+  return [
+    `    const __wire = ${expr};`,
+    `    ${renderHonoLogCall("wireOut", "keys: Object.keys(__wire as Record<string, unknown>)", "httpCtx")}`,
+    `    return httpCtx.json(__wire, ${status});`,
+  ];
 }
