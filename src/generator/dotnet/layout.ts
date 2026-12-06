@@ -294,10 +294,13 @@ export class DotnetLayout {
     return owner.context;
   }
 
-  /** Where a published-or-not declaration of `home` lands. */
-  private declPlace(home: Home | undefined, published: boolean, file: string): Placed {
+  /** Where a published-or-not declaration of `home` lands: the kernel, the
+   *  context's published part, or its domain folder `sub`. */
+  private declPlace(home: Home | undefined, published: boolean, sub: string, file: string): Placed {
     if (home === undefined || home.unit === "kernel") return this.kernel(file);
-    return published ? this.contracts(home.context, file) : this.domain(home.context, file);
+    return published
+      ? this.contracts(home.context, file)
+      : this.inContext(home.context, `Domain/${sub}`, file);
   }
 
   private kernel(file: string): Placed {
@@ -323,13 +326,6 @@ export class DotnetLayout {
     const dir = p.contexts.length === 1 ? p.dir : `${p.dir}/${context}`;
     return { path: `${dir}/${file}`, project: key, ns: `${this.root}.${context}.Contracts` };
   }
-  private domain(context: string, file: string): Placed {
-    return {
-      path: `${context}/Domain/${file}`,
-      project: context,
-      ns: `${this.root}.${context}.Domain`,
-    };
-  }
   private inContext(context: string, sub: string, file: string): Placed {
     return {
       path: `${context}/${sub}/${file}`,
@@ -349,6 +345,7 @@ export class DotnetLayout {
    *  `Host`, which references every project. */
   private static readonly HOST_SHARED: ReadonlySet<string> = new Set([
     `${ROLE.persistence}/Seed.cs`,
+    `${ROLE.persistence}/AuditableInterceptor.cs`,
     `${ROLE.dispatch}/OutboxDomainEventDispatcher.cs`,
     `${ROLE.dispatch}/OutboxRelayService.cs`,
     `${ROLE.dispatch}/RealtimeDomainEventDispatcher.cs`,
@@ -384,20 +381,25 @@ export class DotnetLayout {
         const kind = dir === ROLE.enums ? "enum" : "value-object";
         const home = L.homeOf(kind, stem);
         const published = home?.unit === "context" && isPublished(L.placeOf(kind, home, stem));
-        return this.declPlace(home, !!published, file);
+        return this.declPlace(home, !!published, dir.slice(`${ROLE.domain}/`.length), file);
       }
       case ROLE.events: {
         if (stem === "IDomainEvent") return this.kernel(file);
         const home = L.homeOf("event", stem);
         const published = home?.unit === "context" && isPublished(L.placeOf("event", home, stem));
-        return this.declPlace(home, !!published, file);
+        return this.declPlace(home, !!published, "Events", file);
       }
       case ROLE.common:
         return this.kernel(file);
       case ROLE.criteria:
-        return this.domain(owner.context ?? this.ownedContext({ context: this.contextOfCriterion.get(stem) }, path), file);
+        return this.inContext(
+          owner.context ??
+            this.ownedContext({ context: this.contextOfCriterion.get(stem) }, path),
+          "Domain/Criteria",
+          file,
+        );
       case ROLE.services:
-        return this.domain(this.ownedContext(owner, path), file);
+        return this.inContext(this.ownedContext(owner, path), "Domain/Services", file);
       case ROLE.applicationCommon:
         return this.platform("Application", file);
       case ROLE.workflows:
@@ -433,8 +435,9 @@ export class DotnetLayout {
         return DotnetLayout.HOST_SHARED.has(path)
           ? this.host("Events", file)
           : this.platform("Events", file);
-      case ROLE.channels:
       case ROLE.caching:
+        return this.platform("Caching", file);
+      case ROLE.channels:
       case ROLE.scheduling:
         return this.host(dir.slice(`${ROLE.infrastructure}/`.length), file);
       case ROLE.realtime:
@@ -443,10 +446,13 @@ export class DotnetLayout {
         if (owner.api) return this.inApi(owner.api, file);
         if (owner.context) return this.inApi(this.apiOfContext.get(owner.context)!, file);
         return this.platform("Http", file);
+      case ROLE.auth:
+        // The principal is a domain type: the ambient request context and
+        // `currentUser` rules name it.
+        return file === "User.cs" ? this.kernel(file) : this.platform(dir, file);
       case ROLE.middleware:
       case ROLE.observability:
       case ROLE.serialization:
-      case ROLE.auth:
       case ROLE.resources:
         return this.platform(dir, file);
     }
@@ -461,7 +467,7 @@ export class DotnetLayout {
       };
     }
     if (segs[0] === ROLE.domain && segs.length === 3) {
-      return this.domain(this.contextOfPlural(segs[1]!, owner, path), file);
+      return this.inContext(this.contextOfPlural(segs[1]!, owner, path), `Domain/${segs[1]}`, file);
     }
     if (segs[0] === ROLE.application && segs.length === 4) {
       const c = this.contextOfPlural(segs[1]!, owner, path);
@@ -489,11 +495,13 @@ export class DotnetLayout {
       const nested = [...this.projects.values()]
         .filter((q) => q.key !== p.key && q.dir.startsWith(`${p.dir}/`))
         .map((q) => q.dir.slice(p.dir.length + 1));
-      const sdk = p.kind === "host" ? "Microsoft.NET.Sdk.Web" : "Microsoft.NET.Sdk";
+      // Every project is a web project, as the one project was: the web SDK
+      // brings the ASP.NET Core framework and its analyzer defaults.
       const lines = [
         "<!-- Auto-generated. -->",
-        `<Project Sdk="${sdk}">`,
+        '<Project Sdk="Microsoft.NET.Sdk.Web">',
         "  <PropertyGroup>",
+        ...(p.kind === "host" ? [] : ["    <OutputType>Library</OutputType>"]),
         `    <AssemblyName>${p.assemblyName}</AssemblyName>`,
         `    <RootNamespace>${p.kind === "host" ? this.root : p.assemblyName}</RootNamespace>`,
         "  </PropertyGroup>",
@@ -503,8 +511,6 @@ export class DotnetLayout {
         for (const n of nested) lines.push(`    <Compile Remove="${n}/**" />`, `    <None Remove="${n}/**" />`);
         lines.push("  </ItemGroup>");
       }
-      if (p.kind !== "host" && p.kind !== "contracts")
-        lines.push("  <ItemGroup>", '    <FrameworkReference Include="Microsoft.AspNetCore.App" />', "  </ItemGroup>");
       if (p.kind === "kernel" || p.kind === "contracts")
         lines.push("  <ItemGroup>", ...kernelPackages(hostCsproj), "  </ItemGroup>");
       if (p.kind === "platform") lines.push("  <ItemGroup>", platformPackages, "  </ItemGroup>");
@@ -646,9 +652,15 @@ export function relocate(
   const R = layout.root;
   const units: Unit[] = [];
   const outFiles = new Map<string, string>();
+  const placedFrom = new Map<string, string>();
   for (const [from, text] of flat) {
     const placed = layout.place(from, owners.get(from));
     if (placed === undefined) continue;
+    if (placedFrom.has(placed.path))
+      throw new Error(
+        `dotnet layout: '${from}' and '${placedFrom.get(placed.path)}' both land at '${placed.path}'`,
+      );
+    placedFrom.set(placed.path, from);
     if (!from.endsWith(".cs")) {
       outFiles.set(placed.path, text);
       continue;

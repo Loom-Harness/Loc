@@ -532,6 +532,10 @@ function emitProjectFromContexts(
   // AppDbContext, the workflow handlers, and the instance readers all name the
   // same per-context `<ctx>_events` entity/DbSet.
   const ownerOf = makeOwnerOf(contexts);
+  /** Runs an emission once per hosted context, each owned by its context. */
+  const perContext = (emit: (c: EnrichedBoundedContextIR) => void): void => {
+    for (const c of contexts) out.within({ context: c.name }, () => emit(c));
+  };
   // Each context contributes its enums / VOs / events / aggregates.
   for (const ctx of contexts) {
     out.within({ context: ctx.name }, () => {
@@ -895,7 +899,7 @@ function emitProjectFromContexts(
     // Event-sourced workflow fold classes (Application/Workflows/<Wf>State.cs)
     // are persistence-neutral (JSON codec over the event stream) — reused
     // verbatim on the Dapper path, driven by the same `<ctx>_events` log.
-    emitEventSourcedWorkflowFiles(merged.workflows, ns, out, ownerOf);
+    perContext((c) => emitEventSourcedWorkflowFiles(c.workflows, ns, out, ownerOf));
     // The shared provenance lineage SDK (ProvLineage) — the entity's co-located
     // `<Field>Provenance` property is typed by it.  The EF ProvenanceRecord POCO
     // / EntityTypeConfiguration are NOT emitted (EF-only); the Dapper repository
@@ -912,7 +916,7 @@ function emitProjectFromContexts(
     // schema (map-back over `contexts`, since `merged` unions several).
     const resolveEventLogSchema = (c: EnrichedBoundedContextIR): string | undefined =>
       resolveContextSchema(c, system.sys);
-    emitEventLogFiles(contexts, ns, out, resolveEventLogSchema);
+    perContext((c) => emitEventLogFiles([c], ns, out, resolveEventLogSchema));
     const docSet = documentAggNames(contexts, system.sys);
     const esSet = eventSourcedAggNames(contexts);
     const embSet = embeddedAggNames(contexts, system.sys);
@@ -1002,7 +1006,7 @@ function emitProjectFromContexts(
       const owningCtx = contexts.find((c) => c.workflows.some((w) => w.name === wf.name));
       return owningCtx ? resolveContextSchema(owningCtx, system.sys) : undefined;
     };
-    emitWorkflowStatePersistence(merged.workflows, ns, out, resolveWorkflowSchema);
+    perContext((c) => emitWorkflowStatePersistence(c.workflows, ns, out, resolveWorkflowSchema));
     // Projection read-model row POCOs + EF configs (one per projection); the
     // DbSet/ApplyConfiguration wiring is inside renderDbContext above.  Rows
     // land in their projection's OWNING-context schema (map-back by name over
@@ -1015,17 +1019,19 @@ function emitProjectFromContexts(
       );
       return owningCtx ? resolveContextSchema(owningCtx, system.sys) : undefined;
     };
-    emitProjectionRowPersistence(
-      merged.projections.filter(isMaterializedProjection),
-      ns,
-      out,
-      resolveProjectionSchema,
+    perContext((c) =>
+      emitProjectionRowPersistence(
+        (c.projections ?? []).filter(isMaterializedProjection),
+        ns,
+        out,
+        resolveProjectionSchema,
+      ),
     );
     // Event-sourced workflows (workflow-and-applier.md A2-S5b): the `<Wf>State`
     // fold class.  Its stream shares the per-context `<ctx>_events` log (shared
     // `EventRecord` POCO + `<Ctx>EventRecordConfiguration`, emitted once per
     // context above), so no per-workflow POCO/config here.
-    emitEventSourcedWorkflowFiles(merged.workflows, ns, out, ownerOf);
+    perContext((c) => emitEventSourcedWorkflowFiles(c.workflows, ns, out, ownerOf));
     // Domain persistence-port adapters: the EF
     // implementations of IUnitOfWork / IWorkflowEventStore / ISagaStateStore /
     // IReadModelStore the orchestration handlers depend on INSTEAD of the
@@ -1045,17 +1051,16 @@ function emitProjectFromContexts(
   // the repos, and persisting→reading.  Rendered after the persistence branch
   // (AppDbContext) and the auth layer: the test constructs the context with the accessor its
   // constructor takes, and adds the save interceptor the app registers.
-  const dbContextSrc = out.get(`${ROLE_ROOT.Infrastructure}/Persistence/AppDbContext.cs`) ?? "";
   for (const ctx of contexts) {
+    const dbContextSrc =
+      out.get(`${ROLE_ROOT.Infrastructure}/Persistence/${runtimeDbContext(ctx.name)}.cs`) ?? "";
     const integrationTests = renderContextIntegrationTest(
       ctx,
       ns,
       system.deployable.persistence === "dapper",
       {
         dbContextTakesUser:
-          /AppDbContext\(DbContextOptions<AppDbContext> options, ICurrentUserAccessor/.test(
-            dbContextSrc,
-          ),
+          /DbContext\(DbContextOptions<\w+> options, ICurrentUserAccessor/.test(dbContextSrc),
         interceptor: out.has(`${ROLE_ROOT.Infrastructure}/Persistence/AuditableInterceptor.cs`),
         efChains:
           system.deployable.persistence === "dapper"
@@ -1065,7 +1070,9 @@ function emitProjectFromContexts(
       },
     );
     if (integrationTests) {
-      out.set(`Tests/${ns}.Tests/${upperFirst(ctx.name)}IntegrationTests.cs`, integrationTests);
+      out.within({ context: ctx.name }, () =>
+        out.set(`Tests/${ns}.Tests/${upperFirst(ctx.name)}IntegrationTests.cs`, integrationTests),
+      );
     }
   }
   // Per-operation audit shared files — the append-only audit POCO + the

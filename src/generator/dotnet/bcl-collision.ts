@@ -650,7 +650,8 @@ export function layerClashAliases(
     const aliases: string[] = [];
     let body = f.src.slice(f.insertAt);
     for (const [t, ns] of home) {
-      if (!new RegExp(`\\b${t}\\b`).test(f.src)) continue;
+      // Named in the unit's body: its usings and namespace line name namespaces.
+      if (!new RegExp(`\\b${t}\\b`).test(f.src.slice(f.insertAt))) continue;
       if (methodsOf.get(f.path)!.has(t)) {
         // The class's method of this name hides the domain type in every
         // expression: spell the type's static member accesses in full.

@@ -55,6 +55,8 @@ export class DotnetOutputMap extends EmissionSink {
   }
 
   override replace(path: string, content: string): this {
+    if (!this.owners.has(path) && (this.scope.context || this.scope.api))
+      this.owners.set(path, this.scope);
     return super.replace(path, this.finalize(path, content));
   }
 

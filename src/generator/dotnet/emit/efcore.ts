@@ -398,13 +398,13 @@ function renderSessionDbContext(
         ? [
             "    private readonly ICurrentUserAccessor _currentUser;",
             "",
-            "    public AppDbContext(DbContextOptions<AppDbContext> options, StorageSession? session, ICurrentUserAccessor currentUser) : base(options, session)",
+            "    public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserAccessor currentUser, StorageSession? session = null) : base(options, session)",
             "    {",
             "        _currentUser = currentUser;",
             "    }",
           ]
         : [
-            "    public AppDbContext(DbContextOptions<AppDbContext> options, StorageSession? session) : base(options, session) { }",
+            "    public AppDbContext(DbContextOptions<AppDbContext> options, StorageSession? session = null) : base(options, session) { }",
           ]),
       "",
       ...renderHandleForkMembers(
@@ -462,7 +462,7 @@ function renderHandleForkMembers(
   withCurrentUser: boolean,
   domainNames: ReadonlySet<string>,
 ): string[] {
-  const ctorArgs = withCurrentUser ? "__options, null, _currentUser" : "__options, null";
+  const ctorArgs = withCurrentUser ? "__options, _currentUser" : "__options";
   // A BCL name the context's domain also declares is spelled fully qualified
   // (the domain wins it through the file's aggregate usings / aliases); every
   // other name stays bare, so a non-colliding model's output carries no
