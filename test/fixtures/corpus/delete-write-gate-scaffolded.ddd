@@ -1,0 +1,47 @@
+// shape: a delete is a write (owner ruling 718).  `policy { write Order … }`
+// admits it; the read policy does not decide it.  The route `scaffoldApi`
+// writes into the `scaffoldHandlers` destroy body answers as the aggregate's
+// own destroy route: a caller who may write but not read deletes (204), a
+// caller who may read but not write is refused (403) and the row stays.
+system DeleteWriteGateScaffolded {
+  user { id: string  role: string }
+
+  subdomain Sales {
+    context Orders with scaffoldHandlers {
+      aggregate Order with crudish {
+        code: string
+      }
+      repository Orders for Order { }
+      policy {
+        read Order requires currentUser.role == "agent"
+        write Order requires currentUser.role == "manager"
+      }
+    }
+  }
+
+  api SalesApi with scaffoldApi(of: Sales)
+  storage primary { type: postgres }
+  resource orderState { for: Orders, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [orderState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a delete is admitted by the write gate, not the read policy" against d {
+    as { id: "mia", role: "manager" }
+    let kept = api.orders.create({ code: "O-1" })
+    let gone = api.orders.create({ code: "O-2" })
+    // May write, may not read: the delete goes through.
+    api.orders.destroy(gone)
+
+    // May read, may not write: refused, and the row stays.
+    as { id: "ann", role: "agent" }
+    expect(api.orders.destroy(kept)).toThrow(403)
+    expect(api.orders.getById(kept).code).toBe("O-1")
+    expect(api.orders.getById(gone)).toThrow(404)
+  }
+}

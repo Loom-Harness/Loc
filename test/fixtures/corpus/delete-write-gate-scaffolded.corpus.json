@@ -1,0 +1,6 @@
+{
+  "title": "a scaffolded delete is admitted by the write gate, not the read policy (ruling 718)",
+  "doc": "auth",
+  "backends": "ALL",
+  "note": "A handler whose body is one destroy is that write behind a route: `policy { write X requires … }` and the destroy's own `requires` decide it, and the read policy is not put ahead of it, as the aggregate's own destroy route does not run it."
+}
