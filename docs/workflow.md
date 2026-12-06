@@ -704,6 +704,32 @@ const again = await orders.findById(o);           // the kept copy, not a fresh 
 A list read returns the body's copies of the rows it already holds; which rows
 it returns is still decided by the database's committed values.
 
+A row the body removed reads as absent for the rest of the body, although the
+delete is written only at the end:
+
+```ddd
+workflow DeleteThenRead {
+  create(o: Order id) {
+    let gone = Orders.get(o)
+    Orders.remove(gone)                                  // staged
+    if let back = Orders.find(o) { back.boom() }         // absent: never runs
+  }
+}
+```
+
+```ts
+// node — http/workflows.ts
+orders.forget(gone.id);                                  // reads as absent from here on
+__writes.push(async (tx) => { await new OrderRepository(tx, __deferred).delete(gone.id); });
+```
+
+The frozen backends refuse this shape with `loom.target-frozen-unsupported`
+(`read:afterDelete@workflow`): a plain body that reads an aggregate after
+removing one of its rows.  A `transactional` body reads its removal back from
+its own transaction and is accepted everywhere.
+
+<!-- gate: `test/fixtures/corpus/workflow-reads-after-delete.ddd` -->
+
 **Frozen backends — a known difference.**  The one end commit renders on node.
 The frozen backends (.NET, Java, Python, Elixir) save at the end of each loop
 iteration and branch that changes rows, a created parent ahead of its children's

@@ -57,3 +57,47 @@ const CHANGES: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
 function changedAggregate(n: WorkflowStmtIR): string | undefined {
   return CHANGES.has(n.kind) && "aggName" in n ? n.aggName : undefined;
 }
+
+/** The aggregates a plain (`end`) body reads after it deleted one of their
+ *  rows: a `remove` reached before a read of the same aggregate's repository,
+ *  in body order.  The read answers the deleted row as absent only through the
+ *  body's own copies, which the frozen backends do not render, so phase ⑦
+ *  refuses this shape there (`read:afterDelete@workflow`). */
+export function readsAfterDelete(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  sys?: SystemIR,
+): readonly string[] {
+  const own = ownCopyAggregates(wf, ctx, sys);
+  if (own.size === 0) return [];
+  const deleted = new Set<string>();
+  const out = new Set<string>();
+  for (const st of wf.statements)
+    walkWorkflowStmtsDeep(st, (n) => {
+      if (n.kind === "repo-delete") {
+        if (own.has(n.aggName)) deleted.add(n.aggName);
+        return;
+      }
+      const read = readAggregate(n);
+      if (read !== undefined && deleted.has(read)) out.add(read);
+    });
+  return [...out];
+}
+
+/** The aggregate whose repository a statement reads, if it reads one: a
+ *  repository `let`, a retrieval run, an `if let` over a read (not over a bound
+ *  optional), a loop over anything but a local binding. */
+function readAggregate(n: WorkflowStmtIR): string | undefined {
+  if (!READS.has(n.kind)) return undefined;
+  if ("iterable" in n) return n.iterable.kind === "ref" ? undefined : n.varAggName;
+  if ("op" in n && n.op === "bound") return undefined;
+  return "aggName" in n ? n.aggName : undefined;
+}
+
+/** The statements that read an aggregate's repository. */
+const READS: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
+  "repo-let",
+  "repo-run",
+  "if-let",
+  "for-each",
+]);

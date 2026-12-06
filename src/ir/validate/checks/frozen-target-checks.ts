@@ -27,6 +27,7 @@ import {
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
+import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -185,6 +186,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "read:afterDelete@workflow": {
+    label: "a workflow body that reads an aggregate after removing one of its rows",
+    backend: (ctx, sys) =>
+      (ctx.workflows ?? []).flatMap((wf) => {
+        const read = readsAfterDelete(wf, ctx, sys);
+        return read.length === 0
+          ? []
+          : [
+              {
+                what: `workflow '${wf.name}' (reading ${quoted(read)})`,
+                source: `${ctx.name}/${wf.name}`,
+                origin: wf.origin,
+              },
+            ];
+      }),
   },
 };
 

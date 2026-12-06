@@ -5,9 +5,17 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ownCopyAggregates } from "../../../src/ir/plan/index.js";
+import { ownCopyAggregates, readsAfterDelete } from "../../../src/ir/plan/index.js";
 import { commandWorkflowsOf } from "../../../src/ir/util/workflow-command-route.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+
+async function contextsOf(fixture: string) {
+  const text = readFileSync(`test/fixtures/corpus/${fixture}.ddd`, "utf8").replaceAll(
+    "__PLATFORM__",
+    "node",
+  );
+  return enrichedContexts(await buildLoomModel(text));
+}
 
 async function copiesOf(fixture: string) {
   const text = readFileSync(`test/fixtures/corpus/${fixture}.ddd`, "utf8").replaceAll(
@@ -27,7 +35,6 @@ describe("ownCopyAggregates", () => {
       ReadTwice: ["Order"],
       ReadNoteTwice: ["Note"],
       TouchThenList: ["Order"],
-      DeleteThenRead: ["Order"],
       CreateThenRead: ["Order"],
     });
   });
@@ -36,5 +43,18 @@ describe("ownCopyAggregates", () => {
     const c = await copiesOf("workflow-end-commit");
     expect(c.BumpThenFail).toEqual(["Counter", "Order"]);
     expect(c.BumpThenFailAtomically).toEqual([]);
+  });
+});
+
+describe("readsAfterDelete", () => {
+  it("names the aggregate a plain body reads after removing one of its rows", async () => {
+    for (const ctx of await contextsOf("workflow-reads-after-delete"))
+      for (const wf of commandWorkflowsOf(ctx))
+        expect([wf.name, readsAfterDelete(wf, ctx)]).toEqual(["DeleteThenRead", ["Order"]]);
+  });
+
+  it("names none where the body never removes before it reads", async () => {
+    for (const ctx of await contextsOf("workflow-reads-own-writes"))
+      for (const wf of commandWorkflowsOf(ctx)) expect(readsAfterDelete(wf, ctx)).toEqual([]);
   });
 });
