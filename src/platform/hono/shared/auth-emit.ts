@@ -10,7 +10,9 @@ import {
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
+import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { principalCopy } from "../../../ir/plan/principal-copy.js";
 import type {
   AuthIR,
   AuthValueIR,
@@ -82,6 +84,7 @@ export function emitAuthFiles(
   const plan = orgContextPlan(sys, hostedContextNames);
   out.set("auth/user-types.ts", renderUserTypes(sys.user, plan));
   out.set("auth/verifier.ts", renderVerifier());
+  out.set("auth/principal-copy.ts", renderPrincipalCopyModule(principalCopy(sys) ?? []));
   out.set("auth/middleware.ts", renderMiddleware(sys.user, !!oidc, tenantClaim, plan, anonymous));
   out.set("auth/openapi-security.ts", renderOpenApiSecurity(!!oidc, plan.gate));
   // The session routes (always `/auth/me`, plus the OIDC redirect handshake
@@ -658,7 +661,8 @@ import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
 import { ${orgContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "../obs/als";
 import { baseLogger } from "../obs/log";
-${oidc ? "" : 'import { MalformedDevClaimsError } from "./dev-stub";\n'}import type { User, UserClaims } from "./user-types";
+${oidc ? "" : 'import { MalformedDevClaimsError } from "./dev-stub";\n'}import { principalCopy } from "./principal-copy";
+import type { User, UserClaims } from "./user-types";
 import { verifyUserOrThrow } from "./verifier";
 
 /** The routes the middleware lets through without sign-in, as \`METHOD /path\`
@@ -853,6 +857,9 @@ function renderSystemPrincipal(
     "export interface EventOrigin {",
     "  tenant: string | null;",
     "  causedBy: string | null;",
+    "  /** The copy of the raising principal (`principalCopy`): audit and logs",
+    "   *  only; absent on an origin read back off a channel envelope. */",
+    "  actor?: Record<string, unknown> | null;",
     "}",
     "",
     "/** The ambient frame's event origin — null outside any principal (a timer",
@@ -864,6 +871,7 @@ function renderSystemPrincipal(
     "  return {",
     `    tenant: ${tenantOf},`,
     `    causedBy: ${causedByOf},`,
+    "    actor: principalCopy(user as unknown as Record<string, unknown>),",
     "  };",
     "}",
     "",

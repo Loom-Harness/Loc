@@ -1,0 +1,107 @@
+// The copy of the caller every generated record keeps — `principalCopy`
+// (rulings 238 and 523; `docs/auth.md` → "The copy of the caller").
+//
+// An audit row's actor, the `audit_recorded` log line and the event origin on
+// an outbox row each keep one value naming who acted.  It is one fixed shape
+// on every path, whatever the `user { … }` block declares:
+//
+//   { id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }
+//
+//   - id           the principal id (`principalIdField`); the system principal
+//                  has no user, so it carries the all-zero system id.
+//   - role         the `role` claim, when declared.
+//   - permissions  the `permissions` claim, when declared.
+//   - homeOrg      the tenancy claim (`tenancy by user.<claim>`): the org the
+//                  token belongs to.
+//   - operatingOrg the org the request operates in (`organizationContext.org`).
+//   - isSystem     true only on the system principal an event reactor or a
+//                  timer runs as.
+//   - causedBy     the user whose request raised the event a system principal
+//                  runs for; null on a request principal.
+//
+// No other claim is copied: a custom claim never reaches a record (it fails
+// closed), and a claim declared `sensitive(…)` is copied as absent (P-3).
+// An undeclared slot is null, so the shape never varies by model.
+//
+// Emitters read this fact; none spells a copy field itself
+// (`test/system/principal-copy-census.test.ts`).
+
+import { principalIdField } from "../../util/principal.js";
+import type { SystemIR, TypeIR } from "../types/loom-ir.js";
+import { principalIdType } from "../util/row-scope.js";
+
+/** The fields of the copy, in wire order. */
+export const PRINCIPAL_COPY_FIELDS = [
+  "id",
+  "role",
+  "permissions",
+  "homeOrg",
+  "operatingOrg",
+  "isSystem",
+  "causedBy",
+] as const;
+
+export type PrincipalCopyField = (typeof PRINCIPAL_COPY_FIELDS)[number];
+
+/** The id the system principal carries in the copy and in a `createdBy` /
+ *  `updatedBy` stamp with no user behind it (ruling 252). */
+export const SYSTEM_PRINCIPAL_ID = "00000000-0000-0000-0000-000000000000";
+
+/** The system id as a value of the principal id type `idType`: the all-zero
+ *  uuid for a string or guid id, zero for a numeric one. */
+export function systemPrincipalIdValue(idType: TypeIR): string | number {
+  return idType.kind === "primitive" && (idType.name === "int" || idType.name === "long")
+    ? 0
+    : SYSTEM_PRINCIPAL_ID;
+}
+
+/** Where one copy field's value comes from on a principal. */
+export type CopySource =
+  /** The principal's member of this name (a declared claim, or a derived
+   *  member such as `operatingOrg`). */
+  | { kind: "member"; member: string }
+  /** The constant system id, as a value of the principal id type. */
+  | { kind: "systemId"; value: string | number }
+  /** A constant boolean. */
+  | { kind: "flag"; value: boolean }
+  /** Null: the model declares no such claim, or the principal has none. */
+  | { kind: "absent" };
+
+export interface PrincipalCopyEntry {
+  field: PrincipalCopyField;
+  /** The value on a request principal (a signed-in user). */
+  request: CopySource;
+  /** The value on the system principal. */
+  system: CopySource;
+}
+
+/** The copy of the caller under `sys`, or undefined when the system declares
+ *  no `user { … }` block (there is never a caller to copy). */
+export function principalCopy(
+  sys: Pick<SystemIR, "user" | "tenancy">,
+): readonly PrincipalCopyEntry[] | undefined {
+  const user = sys.user;
+  if (!user) return undefined;
+  const claim = (name: string | undefined): CopySource => {
+    const f = name === undefined ? undefined : user.fields.find((x) => x.name === name);
+    if (!f || (f.sensitivity?.length ?? 0) > 0) return { kind: "absent" };
+    return { kind: "member", member: f.name };
+  };
+  const id = principalIdField(user);
+  const operating: CopySource = sys.tenancy
+    ? { kind: "member", member: "operatingOrg" }
+    : { kind: "absent" };
+  const entries: Record<PrincipalCopyField, Omit<PrincipalCopyEntry, "field">> = {
+    id: {
+      request: claim(id ?? undefined),
+      system: { kind: "systemId", value: systemPrincipalIdValue(principalIdType(sys)) },
+    },
+    role: { request: claim("role"), system: { kind: "absent" } },
+    permissions: { request: claim("permissions"), system: { kind: "absent" } },
+    homeOrg: { request: claim(sys.tenancy?.claimField), system: { kind: "absent" } },
+    operatingOrg: { request: operating, system: operating },
+    isSystem: { request: { kind: "flag", value: false }, system: { kind: "flag", value: true } },
+    causedBy: { request: { kind: "absent" }, system: { kind: "member", member: "causedBy" } },
+  };
+  return PRINCIPAL_COPY_FIELDS.map((field) => ({ field, ...entries[field] }));
+}

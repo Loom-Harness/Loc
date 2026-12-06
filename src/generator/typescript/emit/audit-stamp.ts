@@ -9,8 +9,12 @@
 //                                                            createdAt/createdBy preserved (immutable)
 //
 // The principal comes from the ambient request context (`requestContext().actorId`,
-// AsyncLocalStorage in obs/als) — no `currentUser` threading.  A non-request save
-// (seed / system) has no context, so the helper returns the row unstamped.
+// AsyncLocalStorage in obs/als) — no `currentUser` threading.  A save with no
+// user behind it (a seed, a timer, a reactor) is still stamped (ruling 252): a
+// principal stamp takes the user whose request caused it (`causedBy`, the
+// system frame's actor id), else the all-zero system id, and `updatedAt` moves
+// on every save.  A claim-valued stamp has no claim to read there, so it is
+// left as the row holds it.
 //
 // Emitted once per project as `db/audit-stamp.ts`, holding ONE pair of
 // functions per audited aggregate (`stampInsert<Agg>` / `stampUpdate<Agg>`).
@@ -88,9 +92,7 @@ function entriesFor(
       // read off the `currentUser` local the helper binds from the ambient
       // context (renderTsExpr's `current-user` arm emits `currentUser`).
       // Self reads render against the domain instance parameter.
-      valueExpr: isBareCurrentUserRef(a.value)
-        ? "ctx.actorId"
-        : renderTsExpr(a.value, INSTANCE_CTX),
+      valueExpr: isBareCurrentUserRef(a.value) ? "actorId" : renderTsExpr(a.value, INSTANCE_CTX),
       usesPrincipalClaim: !isBareCurrentUserRef(a.value) && exprUsesCurrentUser(a.value),
     }));
 }
@@ -184,8 +186,12 @@ export function stampImportLine(agg: EnrichedAggregateIR, opts: { update: boolea
  *  that aggregate's full create+update field set on a fresh row;
  *  `stampUpdate<Agg>` overlays only its update fields (dropping the create-only
  *  ones so they stay immutable).  Both no-op outside a request scope. */
-export function renderAuditStampHelper(audited: EnrichedAggregateIR[]): string {
-  const sections = audited.map((agg) => renderAggregateStamps(agg));
+export function renderAuditStampHelper(
+  audited: EnrichedAggregateIR[],
+  /** The system id as a TS literal of the principal id type. */
+  systemId: string,
+): string {
+  const sections = audited.map((agg) => renderAggregateStamps(agg, systemId));
   const anyPrincipal = sections.some((s) => s.needsPrincipal);
   const anyGuard = sections.some((s) => s.needsForbidden);
   // Either branch reading the aggregate needs its instance type: the insert
@@ -195,7 +201,7 @@ export function renderAuditStampHelper(audited: EnrichedAggregateIR[]): string {
   );
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    `import { requestContext } from "../obs/als";`,
+    sections.some((s) => s.needsContext) ? `import { requestContext } from "../obs/als";` : null,
     anyPrincipal ? tsImportSlot("~/auth/user-types") : null,
     anyGuard ? `import { ForbiddenError } from "../domain/errors";` : null,
     ...instanceTypes.map(
@@ -210,8 +216,12 @@ export function renderAuditStampHelper(audited: EnrichedAggregateIR[]): string {
 const TENANTLESS_WRITE_MESSAGE =
   "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `as tenant o { … }`.";
 
-function renderAggregateStamps(agg: EnrichedAggregateIR): {
+function renderAggregateStamps(
+  agg: EnrichedAggregateIR,
+  systemId: string,
+): {
   body: string[];
+  needsContext: boolean;
   needsPrincipal: boolean;
   needsForbidden: boolean;
 } {
@@ -229,10 +239,19 @@ function renderAggregateStamps(agg: EnrichedAggregateIR): {
   // the `if (!ctx) return row;` guard.
   const insertNeedsPrincipal = insert.some((e) => e.usesPrincipalClaim);
   const updateNeedsPrincipal = update.some((e) => e.usesPrincipalClaim);
-  const principalBinding = [
-    `  const currentUser = ctx.currentUser as ${TT.User} | null;`,
-    "  if (!currentUser) return row;",
+  // With no principal, the claim-valued stamps are left out and the rest
+  // still apply.
+  const principalBinding = (entries: readonly StampEntry[], base: string, cast: string) => [
+    `  const currentUser = (ctx?.currentUser ?? null) as ${TT.User} | null;`,
+    `  if (!currentUser) return { ...${base}${entries
+      .filter((e) => !e.usesPrincipalClaim)
+      .map((e) => `, ${e.field}: ${e.valueExpr}`)
+      .join("")} }${cast};`,
   ];
+  const actorBinding = (entries: readonly StampEntry[]) =>
+    entries.some((e) => e.valueExpr === "actorId")
+      ? [`  const actorId = ctx?.actorId ?? ${systemId};`]
+      : [];
   // A claim-valued stamp into a NOT NULL column must REFUSE a principal whose
   // claim is absent, rather than bind null and let the database raise an
   // opaque 500.  Emitted before the row is assembled: after it, the null is
@@ -269,17 +288,24 @@ function renderAggregateStamps(agg: EnrichedAggregateIR): {
         ]
       : [];
   return {
+    needsContext:
+      tenantlessGuard.length > 0 ||
+      actorBinding(insert).length > 0 ||
+      actorBinding(update).length > 0 ||
+      insertNeedsPrincipal ||
+      updateNeedsPrincipal,
     needsPrincipal: insertNeedsPrincipal || updateNeedsPrincipal,
     needsForbidden: insertGuards.length > 0 || tenantlessGuard.length > 0,
     body: [
-      `// Stamp a freshly-inserted ${agg.name} row from the ambient request principal.`,
-      "// A non-request save (seed / system) has no context, so the row is returned",
-      "// unstamped.",
+      `// Stamp a freshly-inserted ${agg.name} row from the ambient request principal;`,
+      "// a save with no user behind it is stamped by `causedBy`, else the system id.",
       `export function ${stampInsertFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("insert")}): T {`,
-      "  const ctx = requestContext();",
+      ...(tenantlessGuard.length > 0 || actorBinding(insert).length > 0 || insertNeedsPrincipal
+        ? ["  const ctx = requestContext();"]
+        : []),
       ...tenantlessGuard,
-      "  if (!ctx) return row;",
-      ...(insertNeedsPrincipal ? principalBinding : []),
+      ...actorBinding(insert),
+      ...(insertNeedsPrincipal ? principalBinding(insert, "row", "") : []),
       ...insertGuards,
       `  return { ...row${insertAssigns} };`,
       "}",
@@ -287,10 +313,14 @@ function renderAggregateStamps(agg: EnrichedAggregateIR): {
       `// Stamp an updated ${agg.name} row's mutable columns; the create-only columns`,
       "// are dropped from the result so the upsert's `set` leaves them immutable.",
       `export function ${stampUpdateFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("update")}): Partial<T> {`,
-      "  const ctx = requestContext();",
-      "  if (!ctx) return row;",
-      ...(updateNeedsPrincipal ? principalBinding : []),
+      ...(actorBinding(update).length > 0 || updateNeedsPrincipal
+        ? ["  const ctx = requestContext();"]
+        : []),
+      ...actorBinding(update),
       `  ${stripBinding}`,
+      ...(updateNeedsPrincipal
+        ? principalBinding(update, "rest", " as unknown as Partial<T>")
+        : []),
       `  return { ...rest${updateAssigns} } as unknown as Partial<T>;`,
       "}",
     ],

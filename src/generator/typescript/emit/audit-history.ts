@@ -28,12 +28,8 @@
 // number.  Fail-closed on a null principal, exactly like `toWireMasked`.
 // ---------------------------------------------------------------------------
 
-import type {
-  AggregateIR,
-  EnrichedAggregateIR,
-  PayloadIR,
-  UserIR,
-} from "../../../ir/types/loom-ir.js";
+import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
+import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
 import {
   historyDiffFields,
   maskedHistoryFields,
@@ -51,31 +47,69 @@ export function historyMapperName(agg: EnrichedAggregateIR): string {
   return `${lowerFirst(agg.name)}AuditEntry`;
 }
 
-/** The per-project `audit/actor.ts` module: the audit row's `actor` (RS-45).
- *
- *  The actor is the request principal in its DECLARED `user { … }` shape, by
- *  declared name and nothing else — the same projection `/api/auth/me` answers
- *  — or null when no principal is bound.  Storing the principal object as-is
- *  recorded whatever the verifier carried: every claim the dev stub was handed,
- *  and the derived `operatingOrg` scoping member.  `user`
- *  is undefined on a deployable with no auth, where there is never an actor. */
-export function renderAuditActorModule(user: UserIR | undefined): string {
-  const body = user
+/** The per-project `audit/actor.ts` module: `auditActor()`, the audit row's
+ *  `actor` — the copy of the bound principal (`auth/principal-copy.ts`), or
+ *  null when none is bound.  `auth` is false on a deployable with no auth,
+ *  where there is never an actor. */
+export function renderAuditActorModule(auth: boolean): string {
+  const body = auth
     ? [
         "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
-        "  if (user == null) return null;",
-        "  return {",
-        ...user.fields.map((f) => `    ${f.name}: user.${f.name} ?? null,`),
-        "  };",
+        "  return user == null ? null : principalCopy(user);",
       ]
     : ["  return null;"];
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    ...(user ? ['import { requestContext } from "../obs/als";', ""] : []),
-    "/** The audit row's `actor`: the request principal in its declared `user`",
-    " *  shape (the `/api/auth/me` body), or null when no principal is bound. */",
+    ...(auth
+      ? [
+          'import { principalCopy } from "../auth/principal-copy";',
+          'import { requestContext } from "../obs/als";',
+          "",
+        ]
+      : []),
+    "/** The audit row's `actor`: the copy of the bound principal, or null when",
+    " *  no principal is bound. */",
     "export function auditActor(): Record<string, unknown> | null {",
     ...body,
+    "}",
+  );
+}
+
+/** The per-project `auth/principal-copy.ts` module: `principalCopy(user)`,
+ *  the copy of the caller every record keeps (`src/ir/plan/principal-copy.ts`)
+ *  — the system principal's arm, then a request principal's. */
+export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): string {
+  const value = (s: CopySource): string => {
+    switch (s.kind) {
+      case "member":
+        return `user.${s.member} ?? null`;
+      case "systemId":
+        return JSON.stringify(s.value);
+      case "flag":
+        return String(s.value);
+      case "absent":
+        return "null";
+      default: {
+        const never: never = s;
+        return never;
+      }
+    }
+  };
+  const fields = (arm: "request" | "system", pad: string) =>
+    copy.map((e) => `${pad}${e.field}: ${value(e[arm])},`);
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    "/** The copy of a principal every record keeps: a fixed shape, no other",
+    " *  claim, and no claim declared `sensitive`. */",
+    "export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {",
+    "  if (user.isSystem === true) {",
+    "    return {",
+    ...fields("system", "      "),
+    "    };",
+    "  }",
+    "  return {",
+    ...fields("request", "    "),
+    "  };",
     "}",
   );
 }
