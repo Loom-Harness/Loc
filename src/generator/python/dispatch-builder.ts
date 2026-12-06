@@ -76,6 +76,7 @@ import {
   undoListDecl,
 } from "./workflow-steps-emit.js";
 import { pyIsolationLevel, pyWorkflowStmtTarget } from "./workflows-builder.js";
+import { aggregateImportLines, eventImportLines, PYM, vRepo, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // In-process event dispatch — `app/dispatch.py` (channels.md, the
@@ -109,14 +110,14 @@ const ASYNCIO = ref(pyModule("asyncio"));
 const CONTEXT_VAR = pyRef("contextvars", "ContextVar");
 const AWAITABLE = pyRef("collections.abc", "Awaitable");
 const CALLABLE = pyRef("collections.abc", "Callable");
-const ENGINE = pyRef("app.db.engine", "engine");
-const OUTBOX_ROW = pyRef("app.db.schema", "LoomOutboxRow");
+const ENGINE = pyRef(PYM.dbEngine, "engine");
+const OUTBOX_ROW = pyRef(vRow("LoomOutboxRow"), "LoomOutboxRow");
 const DELETE = pyRef("sqlalchemy", "delete");
 const SA_TEXT = pyRef("sqlalchemy", "text");
 const OS = ref(pyModule("os"));
-const PUBLISH = pyRef("app.channels", "publish_event");
-const PUBLISH_RELAY = pyRef("app.channels", "publish_event_from_relay");
-const BROKER_UNAVAILABLE = pyRef("app.channels", "BrokerUnavailable");
+const PUBLISH = pyRef(PYM.channels, "publish_event");
+const PUBLISH_RELAY = pyRef(PYM.channels, "publish_event_from_relay");
+const BROKER_UNAVAILABLE = pyRef(PYM.channels, "BrokerUnavailable");
 
 /** A row whose publish found the broker unreachable is not at fault: the pass
  *  halts there without spending the row's attempt (the shared relay policy),
@@ -126,12 +127,12 @@ const PY_RELAY_HALT_ON_BROKER_DOWN: readonly string[] = [
   "                halted = exc",
   "                break",
 ];
-const REALTIME = pyRef("app.realtime", "RealtimeDispatcher");
-const NOOP = pyRef("app.domain.events", "NoopDomainEventDispatcher");
-const IN_CHILD = pyRef("app.obs.log", "in_child_context");
-const schemaRow = (name: string): string => pyRef("app.db.schema", name);
+const REALTIME = pyRef(PYM.realtime, "RealtimeDispatcher");
+const NOOP = pyRef(PYM.events, "NoopDomainEventDispatcher");
+const IN_CHILD = pyRef(PYM.obsLog, "in_child_context");
+const schemaRow = (name: string): string => pyRef(vRow(name), name);
 const repoClass = (agg: string): string =>
-  pyRef(`app.db.repositories.${DOMAIN_NAMES.python.stem(agg)}_repository`, `${agg}Repository`);
+  pyRef(vRepo(agg), `${agg}Repository`);
 
 /** The broker tee (M-T4.4, design §4): publish broker-routed events, pass
  *  everything else to the wrapped dispatcher.  `innerType` is the annotation
@@ -261,12 +262,11 @@ export function buildPyDispatchFile(
         `"""`,
         "",
         "from sqlalchemy.ext.asyncio import AsyncSession",
-        `from app.domain.events import ${[
-          "DomainEvent",
-          "NoopDomainEventDispatcher",
-          "PostCommitDispatcher",
-          ...durableEvents.map((e) => e.name).sort(),
-        ].join(", ")}`,
+        ...eventImportLines({
+          domainEvent: true,
+          runtime: ["NoopDomainEventDispatcher", "PostCommitDispatcher"],
+          events: durableEvents.map((e) => e.name).sort(),
+        }),
         "",
         ppBody,
         "",
@@ -288,7 +288,10 @@ export function buildPyDispatchFile(
       "",
       "from sqlalchemy.ext.asyncio import AsyncSession",
       "",
-      "from app.domain.events import DomainEvent, DomainEventDispatcher, PostCommitDispatcher",
+      ...eventImportLines({
+        domainEvent: true,
+        runtime: ["DomainEventDispatcher", "PostCommitDispatcher"],
+      }),
       "",
       // The PROTOCOL, not the Noop (M-T6.68, audit #2864 T6).  What the factory
       // below actually passes is the Noop OR — when a `delivery: broadcast`
@@ -446,7 +449,7 @@ export function buildPyDispatchFile(
           `        self, handler: str, event: DomainEvent, fn: ${CALLABLE}[..., ${AWAITABLE}[None]], level: str`,
           "    ) -> None:",
           "        try:",
-          `            async with ${pyRef("app.db.engine", "session_factory")}() as session:`,
+          `            async with ${pyRef(PYM.dbEngine, "session_factory")}() as session:`,
           '                await session.connection(execution_options={"isolation_level": level})',
           "                await fn(session, InProcessDispatcher(session, self._isolate), event)",
           "                await session.commit()",
@@ -532,11 +535,10 @@ export function buildPyDispatchFile(
     "",
     PY_IMPORTS,
     "from sqlalchemy.ext.asyncio import AsyncSession",
-    `from app.domain.events import ${[
-      "DomainEvent",
-      ...(hasChannels ? ["DomainEventDispatcher"] : []),
-      "PostCommitDispatcher",
-      ...[
+    ...eventImportLines({
+      domainEvent: true,
+      runtime: [...(hasChannels ? (["DomainEventDispatcher"] as const) : []), "PostCommitDispatcher"],
+      events: [
         ...new Set([
           ...eventNames,
           ...esEventNames,
@@ -545,8 +547,8 @@ export function buildPyDispatchFile(
           ...(hasOutbox ? durableEvents.map((e) => e.name) : []),
         ]),
       ].sort(),
-    ].join(", ")}`,
-    ...factoryAggs.map((n) => `from app.domain.${DOMAIN_NAMES.python.stem(n)} import ${n}`),
+    }),
+    ...aggregateImportLines(factoryAggs),
     ...resourceImports,
     // Domain-service calls render as bare functions (`quote(...)`) — import
     // them by name from app.domain.services.* (domain-services.md).  A saga
@@ -1559,8 +1561,8 @@ function buildRealtimeOnlyDispatch(): string {
     "",
     "from sqlalchemy.ext.asyncio import AsyncSession",
     "",
-    "from app.domain.events import DomainEvent, PostCommitDispatcher",
-    "from app.realtime import RealtimeDispatcher",
+    ...eventImportLines({ domainEvent: true, runtime: ["PostCommitDispatcher"] }),
+    `from ${PYM.realtime} import RealtimeDispatcher`,
     "",
     "",
     "class InProcessDispatcher:",

@@ -1,6 +1,7 @@
 import { MISSING_FILE_PART_DETAIL, wireStatus } from "../../ir/util/wire-policy.js";
 import { lines } from "../../util/code-builder.js";
 import { pyNotFoundRaise } from "./wire-policy-py.js";
+import { PYM } from "./layout.js";
 
 /** `app/domain/file_ref.py` — the shared `FileRef` wire/JSONB shape a `File`
  *  field round-trips (M-T1.2).  A `TypedDict` (a plain dict at runtime) so it
@@ -43,7 +44,7 @@ export function renderPyFilesRoutes(fn: string, module: string): string {
     "from fastapi import APIRouter, HTTPException, Response, UploadFile",
     "from fastapi.responses import JSONResponse",
     "",
-    "from app.domain.errors import AggregateNotFoundError",
+    `from ${PYM.errors} import AggregateNotFoundError`,
     `from ${module} import ${fn}_get_bytes, ${fn}_put_bytes`,
     "",
     'router = APIRouter(prefix="/files", tags=["files"])',

@@ -52,7 +52,8 @@ import { hydrateField, persistFieldValue } from "../repository-builder.js";
 import { PY_CALENDAR_DATE, PY_CALENDAR_DATE_NAME } from "./calendar-date.js";
 import { provColumn } from "./provenance.js";
 // ---------------------------------------------------------------------------
-// `app/db/schema.py` — SQLAlchemy 2 typed declarative models.  Table /
+// A context's `models.py` — SQLAlchemy 2 typed declarative models, one
+// `Base` per context.  Table /
 // column / index naming mirrors the Drizzle schema exactly (snake_case
 // columns, the `src/ir/enrich/storage-names.ts` tables, part FK column
 // `<parent>_id` behind the `parent_id` attribute, join tables
@@ -66,6 +67,15 @@ import { provColumn } from "./provenance.js";
 
 export type PyDataSourceLookup = (agg: AggregateIR) => ResolvedDataSource | undefined;
 
+/** A context's models module text and the row classes it declares. */
+export interface PyModels {
+  text: string;
+  rows: string[];
+}
+
+/** `ctx` is the deployable's merged context narrowed to ONE hosted context's
+ *  aggregates, workflows and projections: the lookups a model needs (value
+ *  objects, enums) reach the whole deployable, the rows are the context's own. */
 export function renderPySchema(
   ctx: EnrichedBoundedContextIR,
   resolveDataSource?: PyDataSourceLookup,
@@ -82,7 +92,7 @@ export function renderPySchema(
    *  migrations), not the merged `ctx.name`.  Absent → the merged `ctx.name`,
    *  byte-identical for single-context systems. */
   resolveStreamContext?: (streamName: string) => string | undefined,
-): string {
+): PyModels | null {
   const models: string[] = [];
   for (const agg of ctx.aggregates) {
     // Event-sourced (`persistedAs: eventLog`): the aggregate's stream lives in
@@ -249,23 +259,47 @@ export function renderPySchema(
     if (isQueryTimeProjection(proj)) continue;
     models.push(renderProjectionStateModel(proj, ctx, resolveProjectionSchema?.(proj)));
   }
-  // Transactional outbox (docs/channels.md): the shared
-  // `_outbox` table when any channel asks for durability.
-  if (hasDurableEvents(ctx)) models.push(renderOutboxModel());
+  if (models.length === 0) return null;
   const body = models.join("\n\n\n");
-  return lines(
-    `"""SQLAlchemy persistence model.  Auto-generated."""`,
-    "",
-    "from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column",
-    "",
-    "",
-    "class Base(DeclarativeBase):",
-    "    pass",
-    "",
-    "",
-    body,
-    "",
-  );
+  return {
+    text: lines(
+      `"""SQLAlchemy persistence models of ${ctx.name}.  Auto-generated."""`,
+      "",
+      "from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column",
+      "",
+      "",
+      "class Base(DeclarativeBase):",
+      "    pass",
+      "",
+      "",
+      body,
+      "",
+    ),
+    rows: models.flatMap((m) => [...m.matchAll(/^class (\w+)\(Base\):/gm)].map((r) => r[1]!)),
+  };
+}
+
+/** `app/platform/db/schema.py`: the runtime tables no context owns — the
+ *  `Base` of the audit / provenance history rows, and the transactional outbox
+ *  (docs/channels.md) when any channel asks for durability. */
+export function renderPyPlatformSchema(ctx: EnrichedBoundedContextIR): PyModels {
+  const models = hasDurableEvents(ctx) ? [renderOutboxModel()] : [];
+  return {
+    text: lines(
+      `"""SQLAlchemy models of the runtime tables.  Auto-generated."""`,
+      "",
+      "from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column",
+      "",
+      "",
+      "class Base(DeclarativeBase):",
+      "    pass",
+      "",
+      "",
+      models.join("\n\n\n"),
+      "",
+    ),
+    rows: models.flatMap((m) => [...m.matchAll(/^class (\w+)\(Base\):/gm)].map((r) => r[1]!)),
+  };
 }
 
 const sa = (name: string): string => pyRef("sqlalchemy", name);

@@ -36,6 +36,7 @@ import { renderTypeWith, type TypeTarget } from "../_type/target.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
 import { numericHelper } from "./emit/numeric.js";
 import { PY, pyIdType, pyNewId, pyVoOrEnum } from "./py-symbols.js";
+import { PYM, vDomainService, vRepo } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Expression renderer for the Python backend.
@@ -125,7 +126,7 @@ const PY_TARGET: ExprTarget<PyRenderContext> = {
     // Written through its import marker: the module that renders the call
     // imports the function (M-T9.84 — replaces the domainServiceImportLines
     // mirror walks).
-    return `${pyRef(`app.domain.services.${snake(serviceRef.service)}`, snake(serviceRef.op))}(${args.join(", ")})`;
+    return `${pyRef(vDomainService(serviceRef.service), snake(serviceRef.op))}(${args.join(", ")})`;
   },
   lambda(param, body) {
     const p = escapePythonIdent(snake(param));
@@ -219,11 +220,8 @@ const NOT_NONE = " is not None)";
 
 /** The awaited synthesized-find call behind an in-app `exists`. */
 function existsReadCall(e: ExistsReadNode, args: readonly string[]): string {
-  const repo = pyRef(
-    `app.db.repositories.${snake(e.aggregate)}_repository`,
-    `${e.aggregate}Repository`,
-  );
-  const events = pyRef("app.domain.events", "NoopDomainEventDispatcher");
+  const repo = pyRef(vRepo(e.aggregate), `${e.aggregate}Repository`);
+  const events = pyRef(PYM.events, "NoopDomainEventDispatcher");
   return `(await ${repo}(session, ${events}()).${snake(e.read.find)}(${args.join(", ")}))`;
 }
 
@@ -728,7 +726,7 @@ function renderCall(args: string[], e: CallExpr, ctx: PyRenderContext): string {
       // Written through its import marker — every calling module imports the
       // function it spells (M-T9.84; the hoisted-gate import hole F2-CB-C7 was
       // this call missing from a hand walk).
-      const fn = pyRef(`app.domain.services.${snake(ref.service)}`, snake(ref.op));
+      const fn = pyRef(vDomainService(ref.service), snake(ref.op));
       const call = `${fn}(${all})`;
       return ports.length > 0 ? `(await ${call})` : call;
     }

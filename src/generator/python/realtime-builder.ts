@@ -4,6 +4,7 @@ import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../ir/util/realtime-
 import { lines } from "../../util/code-builder.js";
 import { pythonIdent, snake } from "../../util/naming.js";
 import { pyCalendarDateWire, pyEnvelopeInstant, pyMoneyWire } from "./codec-spelling.js";
+import { authModule, eventImportLines } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Realtime SSE wire — `app/realtime.py` (channels.md, Part I).  Events carried
@@ -100,9 +101,11 @@ function buildBroadcastRealtime(events: EventIR[], types: string[]): string {
     "from fastapi import APIRouter",
     "from fastapi.responses import StreamingResponse",
     "",
-    `from app.domain.events import DomainEvent, DomainEventDispatcher, ${events
-      .map((e) => e.name)
-      .join(", ")}`,
+    ...eventImportLines({
+      domainEvent: true,
+      runtime: ["DomainEventDispatcher"],
+      events: events.map((e) => e.name),
+    }),
     "",
     "# Events carried by a broadcast channel — the UI-observable set.",
     `REALTIME_EVENT_TYPES: frozenset[str] = frozenset({${typeSet}})`,
@@ -218,10 +221,12 @@ function buildRoomScopedRealtime(
     "from fastapi import APIRouter, Request",
     "from fastapi.responses import StreamingResponse",
     "",
-    "from app.auth.user import User, current_user",
-    `from app.domain.events import DomainEvent, DomainEventDispatcher, ${events
-      .map((e) => e.name)
-      .join(", ")}`,
+    `from ${authModule("user")} import User, current_user`,
+    ...eventImportLines({
+      domainEvent: true,
+      runtime: ["DomainEventDispatcher"],
+      events: events.map((e) => e.name),
+    }),
     "",
     "# Events carried by a broadcast channel — the UI-observable set.",
     `REALTIME_EVENT_TYPES: frozenset[str] = frozenset({${typeSet}})`,

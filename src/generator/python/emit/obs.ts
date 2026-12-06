@@ -32,6 +32,7 @@ import {
   SpanAttr,
 } from "../../_obs/tracing.js";
 import { PYTHON_RUNTIME } from "../../_symbols/plan.js";
+import { PY_FILES, PYM } from "../layout.js";
 
 /** `app/obs/tracing.py` — the OTel tracer provider (conditional OTLP export)
  *  + hex-id formatters the request middleware consumes.  A SERVER span opens
@@ -324,7 +325,7 @@ Opens the ambient RequestContext at the HTTP edge — correlation id from
 x-correlation-id || x-request-id || minted, a fresh root scope id, the
 request locale, and the start time — brackets the request with
 request_start / request_end, and echoes the correlation id back on both
-x-correlation-id and x-request-id.  Added last in app/main.py so it runs
+x-correlation-id and x-request-id.  Added last in ${PY_FILES.main} so it runs
 outermost: the context is open before auth (which stamps actor_id) runs.
 
 Pure-ASGI (NOT BaseHTTPMiddleware): BaseHTTPMiddleware runs the inner app
@@ -341,9 +342,9 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.obs.log import RequestContext, actor_id, log, new_id, open_context, reset_context
-from app.obs.metrics import record_http_request
-from app.obs.tracing import format_span_id, format_trace_id, tracer
+from ${PYM.obsLog} import RequestContext, actor_id, log, new_id, open_context, reset_context
+from ${PYM.obsMetrics} import record_http_request
+from ${PYM.obsTracing} import format_span_id, format_trace_id, tracer
 
 
 class ObservabilityMiddleware:

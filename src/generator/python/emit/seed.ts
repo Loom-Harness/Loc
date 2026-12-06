@@ -20,6 +20,7 @@ import { renderSeedRowInsert } from "../../sql-pg.js";
 import { PY } from "../py-symbols.js";
 import { renderPyExpr } from "../render-expr.js";
 import { PY_CALENDAR_DATE } from "./calendar-date.js";
+import { PYM, vAgg, vRepo } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // First-boot database seeding (database-seeding.md) — `app/db/seed.py`
@@ -84,7 +85,7 @@ export function buildPySeedFile(
     "from sqlalchemy import text",
     "from sqlalchemy.ext.asyncio import AsyncSession",
     "",
-    "from app.db.engine import session_factory",
+    `from ${PYM.dbEngine} import session_factory`,
     "",
     "",
     "def _dataset_enabled(dataset: str, requested: set[str]) -> bool:",
@@ -126,7 +127,7 @@ export function buildPySeedFile(
   );
 }
 
-const NOOP_DISPATCHER = pyRef("app.domain.events", "NoopDomainEventDispatcher");
+const NOOP_DISPATCHER = pyRef(PYM.events, "NoopDomainEventDispatcher");
 
 function renderDatasetFn(
   dataset: string,
@@ -139,14 +140,14 @@ function renderDatasetFn(
   const domainAggs = [...new Set(entries.filter((e) => !e.raw).map((e) => e.row.aggregate))];
   const repoDecls = domainAggs.map(
     (a) =>
-      `    ${snake(a)}_repo = ${pyRef(`app.db.repositories.${snake(a)}_repository`, `${a}Repository`)}(session, ${NOOP_DISPATCHER}())`,
+      `    ${snake(a)}_repo = ${pyRef(vRepo(a), `${a}Repository`)}(session, ${NOOP_DISPATCHER}())`,
   );
   const saveLines = entries.map((e) =>
     e.raw
       ? // raw path (D-SEED-XREF): driver-level INSERT with explicit ids,
         // schema-qualified to match the dataSource-routed table.
         `    await (await session.connection()).exec_driver_sql(${pyStr(qualifiedInsert(e, schemaFor(e.row.aggregate)))})`
-      : `    await ${snake(e.row.aggregate)}_repo.save(${pyRef(`app.domain.${snake(e.row.aggregate)}`, e.row.aggregate)}.create(${renderInput(e.row, aggByName.get(e.row.aggregate)!)}))`,
+      : `    await ${snake(e.row.aggregate)}_repo.save(${pyRef(vAgg(e.row.aggregate), e.row.aggregate)}.create(${renderInput(e.row, aggByName.get(e.row.aggregate)!)}))`,
   );
   return lines(
     `async def _seed_${snake(ident)}(session: AsyncSession, requested: set[str]) -> None:`,

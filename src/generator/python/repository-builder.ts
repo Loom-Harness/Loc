@@ -43,6 +43,7 @@ import {
   takesExpectedVersion,
 } from "./save-precondition.js";
 import { pyConflictRaise, pyNotFoundRaise } from "./wire-policy-py.js";
+import { authModule, PYM, vAgg, vRow } from "./layout.js";
 
 /** The minimal read shape the query-time projection reuse feeds
  *  `viewFindMethod` — a name, an aggregate source, an optional filter and
@@ -110,10 +111,10 @@ import { renderPyExpr, renderPyType } from "./render-expr.js";
 // event-sourced builders.  A repository module's import block is derived from
 // the markers that survive into its text (`PY_IMPORTS`), never predicated.
 const sa = (name: string): string => pyRef("sqlalchemy", name);
-const authUser = (name: string): string => pyRef("app.auth.user", name);
-const errors = (name: string): string => pyRef("app.domain.errors", name);
-const obsLog = (name: string): string => pyRef("app.obs.log", name);
-const wire = (name: string): string => pyRef("app.db.wire", name);
+const authUser = (name: string): string => pyRef(authModule("user"), name);
+const errors = (name: string): string => pyRef(PYM.errors, name);
+const obsLog = (name: string): string => pyRef(PYM.obsLog, name);
+const wire = (name: string): string => pyRef(PYM.dbWire, name);
 const N = DOMAIN_NAMES.python;
 export const R = {
   select: sa("select"),
@@ -128,19 +129,19 @@ export const R = {
   User: authUser("User"),
   current_user: authUser("current_user"),
   require_current_user: authUser("require_current_user"),
-  AuditRecordRow: pyRef("app.db.audit", "AuditRecordRow"),
-  audit_actor: pyRef("app.db.audit", "audit_actor"),
-  ProvenanceRecord: pyRef("app.db.provenance", "ProvenanceRecord"),
+  AuditRecordRow: pyRef(PYM.dbAudit, "AuditRecordRow"),
+  audit_actor: pyRef(PYM.dbAudit, "audit_actor"),
+  ProvenanceRecord: pyRef(PYM.dbProvenance, "ProvenanceRecord"),
   iso: wire("iso"),
   money_str: wire("money_str"),
   required: wire("required"),
   AggregateNotFoundError: errors("AggregateNotFoundError"),
   ConcurrencyError: errors("ConcurrencyError"),
-  DomainEvent: pyRef("app.domain.events", "DomainEvent"),
-  DomainEventDispatcher: pyRef("app.domain.events", "DomainEventDispatcher"),
-  PagedResult: pyRef("app.domain.paging", "PagedResult"),
-  ProvLineage: pyRef("app.domain.provenance", "ProvLineage"),
-  drain: pyRef("app.domain.provenance", "drain"),
+  DomainEvent: pyRef(PYM.kernelEvents, "DomainEvent"),
+  DomainEventDispatcher: pyRef(PYM.events, "DomainEventDispatcher"),
+  PagedResult: pyRef(PYM.paging, "PagedResult"),
+  ProvLineage: pyRef(PYM.provenance, "ProvLineage"),
+  drain: pyRef(PYM.provenance, "drain"),
   actor_id: obsLog("actor_id"),
   correlation_id: obsLog("correlation_id"),
   parent_id: obsLog("parent_id"),
@@ -148,16 +149,16 @@ export const R = {
 } as const;
 
 /** `from app.db.schema import <Row>` — a SQLAlchemy row class. */
-export const schemaRow = (name: string): string => pyRef("app.db.schema", name);
+export const schemaRow = (name: string): string => pyRef(vRow(name), name);
 
 /** `from app.domain.<snake(agg)> import <Agg>` — the aggregate class. */
 export const aggRef = (agg: { name: string }): string =>
-  pyRef(`app.domain.${N.stem(agg.name)}`, agg.name);
+  pyRef(vAgg(agg.name), agg.name);
 
 /** `from app.domain.<snake(agg)> import <Part>` — a part lives in its
  *  aggregate's module. */
 export const partRef = (agg: { name: string }, part: string): string =>
-  pyRef(`app.domain.${N.stem(agg.name)}`, part);
+  pyRef(vAgg(agg.name), part);
 
 // ---------------------------------------------------------------------------
 // Repository emission — `app/db/repositories/<snake(agg)>_repository.py`.

@@ -21,12 +21,13 @@ import { pythonIdent } from "../../util/naming.js";
 import { pyRef } from "../_imports/python.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
 import { rowClassName } from "./py-columns.js";
+import { PYM, vRow } from "./layout.js";
 
 const R = {
   select: pyRef("sqlalchemy", "select"),
   IntegrityError: pyRef("sqlalchemy.exc", "IntegrityError"),
 };
-const schemaRow = (name: string): string => pyRef("app.db.schema", name);
+const schemaRow = (name: string): string => pyRef(vRow(name), name);
 
 /** The module-level refusal helper's name. */
 const REFUSE = "_reference_not_admitted";

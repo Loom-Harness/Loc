@@ -61,6 +61,7 @@ import {
   stampEventsFor,
 } from "../stamp-call.js";
 import { pyRuleParams } from "../wire-policy-py.js";
+import { authModule, eventImportLines, vExternPackage } from "../layout.js";
 
 /** One operation body's exact emitted text plus its per-statement
  *  sub-regions — surfaced by `renderPyAggregate` (when `opFragments` is
@@ -197,13 +198,12 @@ export function renderPyAggregate(
       ]),
     ),
   ].sort();
-  const eventImports = ["DomainEvent", ...emittedEvents];
 
   return lines(
     `"""${agg.name} aggregate.  Auto-generated."""`,
     "",
     PY_IMPORTS,
-    `from app.domain.events import ${eventImports.join(", ")}`,
+    ...eventImportLines({ domainEvent: true, events: emittedEvents }),
     "",
     "",
     body,
@@ -211,15 +211,15 @@ export function renderPyAggregate(
   );
 }
 
-const USER = pyRef("app.auth.user", "User");
+const USER = pyRef(authModule("user"), "User");
 
 /** `<agg>_extern.<op>(self, …)` — the call into the user-owned extern hook
  *  module (docs/extern.md), its module written as a marker so the
- *  `from app.domain.extern import <agg>_extern` line is derived.  That module's
+ *  `from <context>.extern import <agg>_extern` line is derived.  That module's
  *  own aggregate import is TYPE_CHECKING-only, so this never cycles. */
 function externHookRef(aggName: string, op: OperationIR): string {
   const mod = externHookModuleName(aggName);
-  return `${ref(pyFrom("app.domain.extern", mod))}${externHookCall(aggName, op).slice(mod.length)}`;
+  return `${ref(pyFrom(vExternPackage(aggName), mod))}${externHookCall(aggName, op).slice(mod.length)}`;
 }
 
 /** The provenanced fields on an entity shape (root only — provenance targets

@@ -32,10 +32,11 @@ import {
   PY_USER_BIND,
 } from "./routes-builder.js";
 import { pyNotFoundRaise, pyProblemResponseEntry } from "./wire-policy-py.js";
+import { vAgg, vRepo, vRoutes } from "./layout.js";
 
-/** `from app.db.repositories.<snake(agg)>_repository import <Agg>Repository`. */
+/** `<Agg>Repository`, from the repository module of the aggregate's context. */
 const repoRef = (name: string): string =>
-  pyRef(`app.db.repositories.${snake(name)}_repository`, `${name}Repository`);
+  pyRef(vRepo(name), `${name}Repository`);
 
 // ---------------------------------------------------------------------------
 // Polymorphic base reader (aggregate-inheritance.md), and the route that
@@ -157,7 +158,7 @@ function toWireLines(
     "",
     `    def to_wire(self, root: ${aggRef(base)}) -> dict[str, object]:`,
     ...read.variants.flatMap((v) => [
-      `        if isinstance(root, ${pyRef(`app.domain.${snake(v.aggregate)}`, v.aggregate)}):`,
+      `        if isinstance(root, ${pyRef(vAgg(v.aggregate), v.aggregate)}):`,
       `            return {"type": ${JSON.stringify(v.tag)}, **${repoCall(v.aggregate)}.${masked.has(v.aggregate) ? "to_wire_masked" : "to_wire"}(root)}`,
     ]),
     `        raise ValueError(f"unknown ${base.name} subtype: {type(root).__name__}")`,
@@ -267,7 +268,7 @@ export function buildPyBaseRoutesFile(
   const itemClass = (v: string): string => `${B}${v}Item`;
   const items = read.variants.map((v) =>
     lines(
-      `class ${itemClass(v.aggregate)}(${pyRef(`app.http.${snake(v.aggregate)}_routes`, `${v.aggregate}Response`)}):`,
+      `class ${itemClass(v.aggregate)}(${pyRef(vRoutes(v.aggregate), `${v.aggregate}Response`)}):`,
       `    type: ${literal}[${JSON.stringify(v.tag)}]`,
       "",
       "",

@@ -40,25 +40,22 @@ import { PY_IMPORTS, pyRef } from "../../_imports/python.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { renderPyType } from "../render-expr.js";
 import { renderPyStatements } from "../render-stmt.js";
-import { PORT_POOL_MODULE, repoPortName } from "../repository-port-builder.js";
+import { repoPortName } from "../repository-port-builder.js";
+import { aggregateImportLines, vPort } from "../layout.js";
 
-/** One emitted file: the module path and its source. */
-export interface PyDomainServiceFile {
-  path: string;
+/** One domain service's module text (a flat set of module-level functions),
+ *  which the context's domain module takes in as a part. */
+export interface PyDomainServicePart {
+  service: string;
   content: string;
 }
 
-/** The module path for a domain service — `app/domain/services/<snake>.py`. */
-export function domainServicePath(serviceName: string): string {
-  return `app/domain/services/${snake(serviceName)}.py`;
-}
-
-/** Emit one module per domain service in the context, or `[]` when the
- *  context declares none.  Each module is a flat set of module-level
- *  functions (stateless: no class, no `self`). */
-export function renderPyDomainServices(ctx: BoundedContextIR): PyDomainServiceFile[] {
+/** Emit one part per domain service in the context, or `[]` when the context
+ *  declares none.  Each is a flat set of module-level functions (stateless: no
+ *  class, no `self`). */
+export function renderPyDomainServices(ctx: BoundedContextIR): PyDomainServicePart[] {
   return ctx.domainServices.map((svc) => ({
-    path: domainServicePath(svc.name),
+    service: svc.name,
     content: renderService(svc, ctx),
   }));
 }
@@ -73,7 +70,7 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
   // a signature names stay listed here — an `entity` type renders bare.
   //
   // Aggregate (`entity`) params/returns reference the aggregate class —
-  // imported from its own module (`app.domain.<snake>`).  Only names that
+  // imported from the module the layout files it in.  Only names that
   // are real aggregates/parts in this context import: a union variant is
   // an `error`-payload named type that never materialises at runtime (the
   // union return degrades to `dict[str, object]`), so it needs no import.
@@ -95,7 +92,7 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
     `"""`,
     "",
     PY_IMPORTS,
-    ...[...aggNames].sort().map((n) => `from app.domain.${snake(n)} import ${n}`),
+    ...aggregateImportLines([...aggNames].sort()),
   );
 
   return `${header}\n\n\n${body}\n`;
@@ -115,7 +112,7 @@ function renderOperation(op: DomainServiceOperationIR): string {
   // import from `app.db`.
   const portParams = ports.map(
     (p) =>
-      `${DOMAIN_NAMES.python.binding(p.repo)}: ${pyRef(PORT_POOL_MODULE, repoPortName(p.aggregate))}`,
+      `${DOMAIN_NAMES.python.binding(p.repo)}: ${pyRef(vPort(p.aggregate), repoPortName(p.aggregate))}`,
   );
   const userParams = op.params.map(
     (p) => `${DOMAIN_NAMES.python.binding(p.name)}: ${renderPyType(p.type)}`,

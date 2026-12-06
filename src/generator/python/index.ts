@@ -188,6 +188,7 @@ import {
   STEPS_PATH,
 } from "./workflow-steps-emit.js";
 import { buildPyWorkflowsFile, commandWorkflowsOf } from "./workflows-builder.js";
+import { authModule, PY_FILES, PYM } from "./layout.js";
 // ---------------------------------------------------------------------------
 // Python / FastAPI generator orchestrator.
 //
@@ -348,7 +349,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // adapters, not through them: an api-bound resource has no `storage`, so the
   // sourceType-keyed grouping skips it by design.
   const apiClients = emitPythonApiClients(apiResourceBindings(args.deployable, args.sys), args.sys);
-  if (apiClients) out.set("app/resources/api_clients.py", apiClients);
+  if (apiClients) out.set(PY_FILES.apiClients, apiClients);
   // File upload/download (M-T1.2): when this deployable hosts a File-bearing
   // aggregate AND binds an objectStore, mount root `/files` routes over that
   // store's bytes adapter (`<res>_put_bytes` / `<res>_get_bytes`).  The IR
@@ -369,7 +370,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     const clientNeedsFileRef = apiClients?.includes("FileRef") === true;
     if (hasFileField || clientNeedsFileRef) {
       // The shared FileRef TypedDict the domain / schema / wire layers import.
-      out.set("app/domain/file_ref.py", renderPyFileRefModel());
+      out.set(PY_FILES.fileRef, renderPyFileRefModel());
     }
     if (hasFileField) {
       const wired = new Set(args.deployable.dataSourceNames);
@@ -381,8 +382,8 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       if (objStore && st) {
         hasFileRoutes = true;
         out.set(
-          "app/http/files_routes.py",
-          renderPyFilesRoutes(snake(objStore.name), `app.resources.${snake(st)}`),
+          PY_FILES.filesRoutes,
+          renderPyFilesRoutes(snake(objStore.name), resourceModule(snake(st))),
         );
       }
     }
@@ -448,22 +449,22 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   out.set(".dockerignore", DOCKERIGNORE_PY);
   out.set("certs/.gitkeep", "");
   out.set("app/__init__.py", "");
-  out.set("app/settings.py", renderSettings(slug));
-  out.set("app/db/engine.py", ENGINE_PY);
-  out.set("app/db/transaction.py", TRANSACTION_PY);
+  out.set(PY_FILES.settings, renderSettings(slug));
+  out.set(PY_FILES.dbEngine, ENGINE_PY);
+  out.set(PY_FILES.dbTransaction, TRANSACTION_PY);
   // The session frames of a workflow `send` / `step`.
   if (contextsHoldSteps(args.contexts)) out.set(STEPS_PATH, renderPyWorkflowSteps());
   out.set("app/obs/__init__.py", "");
-  out.set("app/obs/log.py", OBS_LOG_PY);
-  out.set("app/obs/middleware.py", OBS_MIDDLEWARE_PY);
+  out.set(PY_FILES.obsLog, OBS_LOG_PY);
+  out.set(PY_FILES.obsMiddleware, OBS_MIDDLEWARE_PY);
   // app/obs/tracing.py — OTel tracer provider (conditional OTLP export); the
   // request middleware opens a SERVER span per request and threads
   // trace_id/span_id onto the carrier (M-T7.1).
-  out.set("app/obs/tracing.py", renderPythonTracingFile(args.deployable.name));
+  out.set(PY_FILES.obsTracing, renderPythonTracingFile(args.deployable.name));
   // app/obs/metrics.py — Prometheus registry (default process/GC collectors
   // + the catalog's HTTP counter/histogram), served at GET /metrics and
   // recorded from the observability middleware's request_end seam.
-  out.set("app/obs/metrics.py", renderPythonMetricsFile());
+  out.set(PY_FILES.obsMetrics, renderPythonMetricsFile());
   // A routed polymorphic base read (`GET /<bases>`) mounts beside its
   // concretes' routers.
   const routedBases = args.contexts.flatMap((c) =>
@@ -504,7 +505,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
         effectiveSavingShape(agg, resolveDs(agg)) !== "document"),
   );
   out.set("app/db/__init__.py", readScopeFile ? DB_PACKAGE_INIT_PY : "");
-  if (readScopeFile) out.set("app/db/read_scope.py", readScopeFile);
+  if (readScopeFile) out.set(PY_FILES.dbReadScope, readScopeFile);
   // Per-workflow saga-table schema — resolved from the workflow's OWNING
   // context (map-back by name, since `merged` unions several), so its
   // correlation-state / event-log table lands in the context schema.
@@ -586,7 +587,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     }
   }
   out.set(
-    "app/main.py",
+    PY_FILES.main,
     renderMain(
       args.sys.name,
       routedAggs,
@@ -656,7 +657,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // omits both and stays byte-identical.
   const hasConcurrency = aggregatesNeedConcurrency(merged.aggregates);
   out.set(
-    "app/domain/errors.py",
+    PY_FILES.errors,
     errorsPy(
       hasConcurrency,
       hasValueObjectInvariants(merged),
@@ -669,7 +670,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   out.set("app/domain/events.py", renderPyEvents(merged));
 
   out.set(
-    "app/db/schema.py",
+    PY_FILES.dbSchema,
     renderPySchema(
       merged,
       resolveDs,
@@ -678,14 +679,14 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       resolveStreamContext,
     ),
   );
-  out.set("app/db/wire.py", WIRE_PY);
-  out.set("app/db/migrate.py", MIGRATE_PY);
+  out.set(PY_FILES.dbWire, WIRE_PY);
+  out.set(PY_FILES.dbMigrate, MIGRATE_PY);
   const hasPaged =
     routedBases.length > 0 ||
     merged.repositories.some((r) => r.finds.some((f) => pagedReturn(f.returnType) != null));
   // The paged carrier lives in the DOMAIN layer (not app.db) so the ORM-neutral
   // repository Protocol can reference it without importing the db package.
-  if (hasPaged) out.set("app/domain/paging.py", PAGING_PY);
+  if (hasPaged) out.set(PY_FILES.paging, PAGING_PY);
   out.set("app/db/repositories/__init__.py", "");
   // The runner reads migrations/chains.json at boot; .gitkeep keeps the
   // Docker COPY valid for a deployable with no chain to apply.
@@ -707,7 +708,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     args.deployable.auth?.required && args.sys.user ? args.sys.user : undefined,
     historySchemas(args.contexts, args.sys, "audit")[0],
   );
-  if (seedFile != null) out.set("app/db/seed.py", seedFile);
+  if (seedFile != null) out.set(PY_FILES.seed, seedFile);
 
   // In-process event dispatch (channels.md): only when a channel routes
   // a subscribed event does `app/dispatch.py` exist — and then every
@@ -745,7 +746,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // Channel-less projects stay byte-identical.
   if (hasChannels) {
     out.set(
-      "app/channels.py",
+      PY_FILES.channels,
       buildPyChannelsFile(
         channelBindings,
         merged.events,
@@ -759,15 +760,15 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   }
   if (hasRealtime) {
     const realtimeFile = buildPyRealtimeFile(merged, args.sys);
-    if (realtimeFile) out.set("app/realtime.py", realtimeFile);
+    if (realtimeFile) out.set(PY_FILES.realtime, realtimeFile);
   }
   if (dispatchFile != null) {
-    out.set("app/dispatch.py", dispatchFile);
+    out.set(PY_FILES.dispatch, dispatchFile);
     if (sourcemap && dispatchOpFragments) {
       for (const frag of dispatchOpFragments) {
         sourcemap.fragment(
-          "app/dispatch.py",
-          out.get("app/dispatch.py")!,
+          PY_FILES.dispatch,
+          out.get(PY_FILES.dispatch)!,
           spellMarkers(frag.fragmentText),
           frag.subRegions,
         );
@@ -782,15 +783,15 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // the same `hasTimers`.
   if (hasTimers) {
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
-    out.set("app/scheduling.py", renderPyTimerScheduler(ownedTimers, eventByName, hasDispatch));
+    out.set(PY_FILES.scheduling, renderPyTimerScheduler(ownedTimers, eventByName, hasDispatch));
   }
 
   // The server never translates a response: every refusal carries the catalog
   // `code` a client localizes it by, so there is no backend message catalog.
   out.set("app/http/__init__.py", "");
-  out.set("app/http/security_headers.py", renderPySecurityHeaders());
+  out.set(PY_FILES.httpSecurityHeaders, renderPySecurityHeaders());
   out.set(
-    "app/http/problem.py",
+    PY_FILES.httpProblem,
     renderProblemPy(
       collectOpUnions(
         [merged],
@@ -827,10 +828,10 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   );
   out.set("app/http/wire_models.py", renderPyWireModels(merged));
   const projectionsFile = buildPyProjectionsFile(merged);
-  if (projectionsFile != null) out.set("app/http/projections_routes.py", projectionsFile);
+  if (projectionsFile != null) out.set(PY_FILES.projectionsRoutes, projectionsFile);
   const queryProjectionsFile = buildPyQueryProjectionsFile(merged, hasDispatch);
   if (queryProjectionsFile != null)
-    out.set("app/http/query_projections_routes.py", queryProjectionsFile);
+    out.set(PY_FILES.queryProjectionsRoutes, queryProjectionsFile);
   // Only collected when a recorder is actually threaded in — a
   // no-sourcemap run pays no per-statement bookkeeping cost.
   // `app/http/workflows_routes.py` pools every command workflow, so it
@@ -845,12 +846,12 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     sentRecord,
   );
   if (workflowsFile != null) {
-    out.set("app/http/workflows_routes.py", workflowsFile);
+    out.set(PY_FILES.workflowsRoutes, workflowsFile);
     if (sourcemap && workflowOpFragments) {
       for (const frag of workflowOpFragments) {
         sourcemap.fragment(
-          "app/http/workflows_routes.py",
-          out.get("app/http/workflows_routes.py")!,
+          PY_FILES.workflowsRoutes,
+          out.get(PY_FILES.workflowsRoutes)!,
           spellMarkers(frag.fragmentText),
           frag.subRegions,
         );
@@ -1168,13 +1169,13 @@ const ENGINE_PY = lines(
   "",
   "from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine",
   "",
-  "from app.settings import DATABASE_URL",
+  `from ${PYM.settings} import DATABASE_URL`,
   "",
   "engine = create_async_engine(DATABASE_URL)",
   "session_factory = async_sessionmaker(engine, expire_on_commit=False)",
   "",
   "# The request-scoped session, owned + committed by TransactionMiddleware",
-  "# (app/db/transaction.py) BEFORE the response starts, so a client that reads",
+  `# (${PY_FILES.dbTransaction}) BEFORE the response starts, so a client that reads`,
   "# its own write (read-after-create) can't race the commit.",
   "request_session: ContextVar[AsyncSession | None] = ContextVar(",
   `    "${PYTHON_RUNTIME.requestSessionVar}", default=None`,
@@ -1210,7 +1211,7 @@ a read against its own just-committed write see a 404 / stale FK.
 On a success status (< 400) the session is committed before the first
 response byte leaves; on an error status (or an exception) it is rolled
 back.  Repositories/handlers pull this session via \`get_session\`
-(app/db/engine.py) off the \`request_session\` ContextVar.
+(${PY_FILES.dbEngine}) off the \`request_session\` ContextVar.
 
 Events drained during the request are NOT fanned out inside that
 transaction (D-WRITE-TX): \`PostCommitDispatcher\` queues them on the
@@ -1225,7 +1226,7 @@ from collections.abc import Awaitable, Callable
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.db.engine import request_session, session_factory
+from ${PYM.dbEngine} import request_session, session_factory
 from app.domain.events import post_commit
 
 
@@ -1381,33 +1382,33 @@ const M = {
   Callable: pyRef("collections.abc", "Callable"),
   Request: pyRef("fastapi", "Request"),
   FileResponse: pyRef("fastapi.responses", "FileResponse"),
-  AuthMiddleware: pyRef("app.auth.middleware", "AuthMiddleware"),
-  ForwardCallerCredential: pyRef("app.resources.api_clients", "ForwardCallerCredential"),
-  auth_router: pyRef("app.auth.routes", "router", "auth_router"),
-  User: pyRef("app.auth.user", "User"),
-  assert_user_verifier_registered: pyRef("app.auth.verifier", "assert_user_verifier_registered"),
-  register_user_verifier: pyRef("app.auth.verifier", "register_user_verifier"),
-  MalformedDevClaimsError: pyRef("app.auth.verifier", "MalformedDevClaimsError"),
-  register_oidc_verifier: pyRef("app.auth.oidc", "register_oidc_verifier"),
-  auth_oidc_router: pyRef("app.auth.oidc", "router", "auth_oidc_router"),
-  close_channel_transports: pyRef("app.channels", "close_channel_transports"),
-  init_channel_transports: pyRef("app.channels", "init_channel_transports"),
-  start_channel_consumers: pyRef("app.channels", "start_channel_consumers"),
-  run_seeds: pyRef("app.db.seed", "run_seeds"),
-  run_migrations: pyRef("app.db.migrate", "run_migrations"),
-  start_outbox_relay: pyRef("app.dispatch", "start_outbox_relay"),
-  start_inbox_purge: pyRef("app.dispatch", "start_inbox_purge"),
-  start_timer_scheduler: pyRef("app.scheduling", "start_timer_scheduler"),
-  problem: pyRef("app.http.problem", "problem"),
-  workflows_router: pyRef("app.http.workflows_routes", "router", "workflows_router"),
-  projections_router: pyRef("app.http.projections_routes", "router", "projections_router"),
+  AuthMiddleware: pyRef(authModule("middleware"), "AuthMiddleware"),
+  ForwardCallerCredential: pyRef(PYM.apiClients, "ForwardCallerCredential"),
+  auth_router: pyRef(authModule("routes"), "router", "auth_router"),
+  User: pyRef(authModule("user"), "User"),
+  assert_user_verifier_registered: pyRef(authModule("verifier"), "assert_user_verifier_registered"),
+  register_user_verifier: pyRef(authModule("verifier"), "register_user_verifier"),
+  MalformedDevClaimsError: pyRef(authModule("verifier"), "MalformedDevClaimsError"),
+  register_oidc_verifier: pyRef(authModule("oidc"), "register_oidc_verifier"),
+  auth_oidc_router: pyRef(authModule("oidc"), "router", "auth_oidc_router"),
+  close_channel_transports: pyRef(PYM.channels, "close_channel_transports"),
+  init_channel_transports: pyRef(PYM.channels, "init_channel_transports"),
+  start_channel_consumers: pyRef(PYM.channels, "start_channel_consumers"),
+  run_seeds: pyRef(PYM.seed, "run_seeds"),
+  run_migrations: pyRef(PYM.dbMigrate, "run_migrations"),
+  start_outbox_relay: pyRef(PYM.dispatch, "start_outbox_relay"),
+  start_inbox_purge: pyRef(PYM.dispatch, "start_inbox_purge"),
+  start_timer_scheduler: pyRef(PYM.scheduling, "start_timer_scheduler"),
+  problem: pyRef(PYM.httpProblem, "problem"),
+  workflows_router: pyRef(PYM.workflowsRoutes, "router", "workflows_router"),
+  projections_router: pyRef(PYM.projectionsRoutes, "router", "projections_router"),
   query_projections_router: pyRef(
-    "app.http.query_projections_routes",
+    PYM.queryProjectionsRoutes,
     "router",
     "query_projections_router",
   ),
-  realtime_router: pyRef("app.realtime", "realtime_router"),
-  files_router: pyRef("app.http.files_routes", "router", "files_router"),
+  realtime_router: pyRef(PYM.realtime, "realtime_router"),
+  files_router: pyRef(PYM.filesRoutes, "router", "files_router"),
 } as const;
 
 function renderMain(
@@ -1491,20 +1492,20 @@ function renderMain(
     "from fastapi.middleware.cors import CORSMiddleware",
     "from sqlalchemy import text",
     "",
-    "from app.db.engine import engine",
-    "from app.db.transaction import TransactionMiddleware",
+    `from ${PYM.dbEngine} import engine`,
+    `from ${PYM.dbTransaction} import TransactionMiddleware`,
     ...routerAggs.map(
       (name) => `from app.http.${snake(name)}_routes import router as ${snake(name)}_router`,
     ),
-    `from app.http.problem import JsonBodyMiddleware, install_error_handlers${hasStaticSubpathGuard ? ", problem" : ""}`,
-    "from app.http.security_headers import SecurityHeadersMiddleware",
+    `from ${PYM.httpProblem} import JsonBodyMiddleware, install_error_handlers${hasStaticSubpathGuard ? ", problem" : ""}`,
+    `from ${PYM.httpSecurityHeaders} import SecurityHeadersMiddleware`,
     ...explicitRouteApis.map(
       (name) => `from app.http.${snake(name)}_routes import router as ${snake(name)}_router`,
     ),
-    "from app.obs.log import log",
-    "from app.obs.metrics import render_metrics",
-    "from app.obs.middleware import ObservabilityMiddleware",
-    "from app.obs.tracing import shutdown_tracing",
+    `from ${PYM.obsLog} import log`,
+    `from ${PYM.obsMetrics} import render_metrics`,
+    `from ${PYM.obsMiddleware} import ObservabilityMiddleware`,
+    `from ${PYM.obsTracing} import shutdown_tracing`,
     "",
     "",
     ...(oidc
@@ -1668,7 +1669,7 @@ function renderMain(
     "# comma-separated allowlist.  When set, only those origins are allowed",
     "# (with credentials, so the session cookie flows cross-origin).  When",
     "# unset, the fallback is permissive '*' ONLY for an auth-less system; an",
-    "# auth-bearing system denies cross-origin by default.  Pin app/main.py in",
+    `# auth-bearing system denies cross-origin by default.  Pin ${PY_FILES.main} in`,
     "# .loomignore to override.",
     '_cors_allowlist = [o.strip() for o in os.environ.get("CORS_ORIGIN", "").split(",") if o.strip()]',
     "app.add_middleware(",
@@ -2332,16 +2333,16 @@ from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send${integrityImport}
 
-from app.domain.errors import (
+from ${PYM.errors} import (
     AggregateNotFoundError,
     ArithmeticOverflowError,
 ${versionedImport}    DisallowedError,
     DomainError,
 ${externImport}    ForbiddenError,
 ${voImport}${savePreconditionImport})
-${hasSteps ? `from ${STEPS_MODULE} import failed_step\n` : ""}from app.http.security_headers import with_security_headers
-from app.obs.log import correlation_id, log, new_id
-from app.obs.metrics import record_domain_fault
+${hasSteps ? `from ${STEPS_MODULE} import failed_step\n` : ""}from ${PYM.httpSecurityHeaders} import with_security_headers
+from ${PYM.obsLog} import correlation_id, log, new_id
+from ${PYM.obsMetrics} import record_domain_fault
 
 
 class ProblemDetailsError(BaseModel):

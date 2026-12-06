@@ -27,6 +27,7 @@ import { pyRef } from "../_imports/python.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { columnsForFields, joinRowClassName, rowClassName } from "./py-columns.js";
 import { PY_INTRINSIC_RENDERERS, renderPyExpr } from "./render-expr.js";
+import { authModule, PYM, vRow } from "./layout.js";
 
 const N = DOMAIN_NAMES.python;
 
@@ -40,8 +41,8 @@ const SELECT = pyRef("sqlalchemy", "select");
 const LITERAL = pyRef("sqlalchemy", "literal");
 const TRUE_ = pyRef("sqlalchemy", "true");
 const LITERAL_COLUMN = pyRef("sqlalchemy", "literal_column");
-const REQUIRE_CURRENT_USER = pyRef("app.auth.user", "require_current_user");
-const schemaRow = (name: string): string => pyRef("app.db.schema", name);
+const REQUIRE_CURRENT_USER = pyRef(authModule("user"), "require_current_user");
+const schemaRow = (name: string): string => pyRef(vRow(name), name);
 
 // ---------------------------------------------------------------------------
 // `where` predicate lowering — typed find-filter ExprIR → a SQLAlchemy

@@ -9,6 +9,7 @@ import { LogEvents } from "../_obs/log-events.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../_workflow/stmt-target.js";
 import { PY } from "./py-symbols.js";
+import { PY_FILES, PYM } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` and `step` -> FastAPI + SQLAlchemy.
@@ -34,8 +35,8 @@ import { PY } from "./py-symbols.js";
 // ---------------------------------------------------------------------------
 
 /** The generated helper module the frames live in. */
-export const STEPS_MODULE = "app.db.steps";
-export const STEPS_PATH = "app/db/steps.py";
+export const STEPS_MODULE = PYM.dbSteps;
+export const STEPS_PATH = PY_FILES.dbSteps;
 
 const S = {
   own_step: pyRef(STEPS_MODULE, "own_step"),
@@ -234,14 +235,14 @@ export function renderPyWorkflowSteps(): string {
     "    caller.  Commits when the block ends; the events raised inside are delivered",
     "    after the commit and dropped on a rollback.",
     `    """`,
-    `    async with ${pyRef("app.db.engine", "session_factory")}() as session:`,
+    `    async with ${pyRef(PYM.dbEngine, "session_factory")}() as session:`,
     `        deferred: list[${pyRef("collections.abc", "Callable")}[[], ${pyRef("collections.abc", "Awaitable")}[None]]] = []`,
-    `        token = ${pyRef("app.domain.events", "post_commit")}.set(deferred)`,
+    `        token = ${pyRef(PYM.events, "post_commit")}.set(deferred)`,
     "        try:",
     "            yield session",
     "            await session.commit()",
     "            # Closed first: work the events trigger in turn runs inline.",
-    `            ${pyRef("app.domain.events", "post_commit")}.set(None)`,
+    `            ${pyRef(PYM.events, "post_commit")}.set(None)`,
     "            for work in deferred:",
     "                await work()",
     "            if deferred:",
@@ -252,7 +253,7 @@ export function renderPyWorkflowSteps(): string {
     "            await session.rollback()",
     "            raise",
     "        finally:",
-    `            ${pyRef("app.domain.events", "post_commit")}.reset(token)`,
+    `            ${pyRef(PYM.events, "post_commit")}.reset(token)`,
     "",
     "",
     `@${pyRef("contextlib", "asynccontextmanager")}`,
@@ -316,7 +317,7 @@ export function renderPyWorkflowSteps(): string {
     "",
     "",
     `async def open_savepoint(session: ${pyRef("sqlalchemy.ext.asyncio", "AsyncSession")}) -> Savepoint:`,
-    `    return Savepoint(await session.begin_nested(), ${pyRef("app.domain.events", "post_commit")}.get())`,
+    `    return Savepoint(await session.begin_nested(), ${pyRef(PYM.events, "post_commit")}.get())`,
     "",
   );
 }

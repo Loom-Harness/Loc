@@ -24,14 +24,9 @@
 // method) and internal helpers (`_hydrate*`, `record_audit`) are excluded.
 // ---------------------------------------------------------------------------
 
-import type { EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
 import { PY_IMPORTS } from "../_imports/python.js";
 import { PY } from "./py-symbols.js";
-
-/** Pooled port module path + import spec. */
-export const PORT_POOL_PATH = "app/domain/repository_ports.py";
-export const PORT_POOL_MODULE = "app.domain.repository_ports";
 
 /** The Protocol name for an aggregate — distinct from the concrete
  *  `<Agg>Repository` class so both can be referenced without collision. */
@@ -39,7 +34,7 @@ export function repoPortName(aggName: string): string {
   return `${aggName}RepositoryPort`;
 }
 
-/** One aggregate's contribution to the pooled port file. */
+/** One aggregate's port: its Protocol members. */
 export interface RepoPortSpec {
   aggName: string;
   /** Protocol member lines (4-space indented, `async def … : ...`). */
@@ -76,13 +71,11 @@ export function portMembersFromSource(src: string): string[] {
   return members;
 }
 
-/** Render the pooled `app/domain/repository_ports.py`, or `undefined` when
- *  there are no ports.  Imports are narrowed to the domain types the member
- *  signatures reference (no unused import → clean `ruff`/`mypy --strict`). */
-export function renderRepositoryPortsFile(
-  specs: readonly RepoPortSpec[],
-  _ctx: EnrichedBoundedContextIR,
-): string | undefined {
+/** Render a context's repository ports (a part of its domain module), or
+ *  `undefined` when there are none.  Imports are derived from the domain types
+ *  the member signatures reference (no unused import → clean `ruff`/`mypy
+ *  --strict`). */
+export function renderRepositoryPortsFile(specs: readonly RepoPortSpec[]): string | undefined {
   const nonEmpty = specs.filter((s) => s.members.length > 0);
   if (nonEmpty.length === 0) return undefined;
 

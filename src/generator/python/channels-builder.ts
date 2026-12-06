@@ -15,6 +15,7 @@ import { ref } from "../_imports/symbol.js";
 import { pyEnvelopeInstant } from "./codec-spelling.js";
 import { fromPayload, type PyVoFields, toPayload } from "./dispatch-builder.js";
 import { PY } from "./py-symbols.js";
+import { eventImportLines, PYM } from "./layout.js";
 
 /** The transport symbols, written as markers so each import is derived from
  *  the driver code that uses it. */
@@ -34,7 +35,7 @@ const C = {
   NewTopic: pyRef("aiokafka.admin", "NewTopic"),
   TopicAlreadyExistsError: pyRef("aiokafka.errors", "TopicAlreadyExistsError"),
   AsyncSession: pyRef("sqlalchemy.ext.asyncio", "AsyncSession"),
-  engine: pyRef("app.db.engine", "engine"),
+  engine: pyRef(PYM.dbEngine, "engine"),
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -184,7 +185,7 @@ export function buildPyChannelsFile(
     "envelopes between deployables; the consumer side feeds received events",
     "into the same in-process dispatcher local reactors use.  The publish",
     "half of the delivery-uniformity tee lives here (`publish_event`); the",
-    "tee itself wraps `make_dispatcher` in app.dispatch.",
+    `tee itself wraps \`make_dispatcher\` in ${PYM.dispatch}.`,
     `"""`,
     "",
     "import json",
@@ -196,8 +197,8 @@ export function buildPyChannelsFile(
     "",
     "from uuid6 import uuid7",
     "",
-    `from app.domain.events import ${["DomainEvent", ...eventNames].join(", ")}`,
-    "from app.obs.log import log",
+    ...eventImportLines({ domainEvent: true, events: eventNames }),
+    `from ${PYM.obsLog} import log`,
     "",
     "# The deployable's wired bindings: broker address per channelSource, with",
     "# the connection URL injected by compose/k8s as CHANNEL_<NAME>_URL.",
@@ -706,11 +707,11 @@ export function buildPyChannelsFile(
           "",
           "",
           "async def _consume_one(envelope: dict[str, object]) -> None:",
-          "    # Deferred import: app.dispatch imports this module for the tee, so",
+          `    # Deferred import: ${PYM.dispatch} imports this module for the tee, so`,
           "    # the reverse edge must not exist at module-load time.",
           ...(parksEventId
-            ? ["    from app.dispatch import InProcessDispatcher, _current_event_id"]
-            : ["    from app.dispatch import InProcessDispatcher"]),
+            ? [`    from ${PYM.dispatch} import InProcessDispatcher, _current_event_id`]
+            : [`    from ${PYM.dispatch} import InProcessDispatcher`]),
           "",
           '    full_type = cast(str, envelope["type"])',
           '    bare = full_type.split(".", 1)[-1]',

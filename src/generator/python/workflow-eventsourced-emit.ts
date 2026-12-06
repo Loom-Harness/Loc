@@ -15,6 +15,7 @@ import { PY, pyIdType, pyVoOrEnum } from "./py-symbols.js";
 import { renderPyExpr } from "./render-expr.js";
 import { fromData, toData } from "./repository-eventsourced-builder.js";
 import { pyStateZero } from "./state-zero.js";
+import { PYM, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Event-sourced workflows on Python/FastAPI (workflow-and-applier.md A2-S5b) —
@@ -176,7 +177,7 @@ export function esWorkflowFoldBlock(
   const T = esStateClass(wf);
   const corr = wf.correlationField as string;
   const corrId = corrIdClass(wf);
-  const row = pyRef("app.db.schema", esEventRow(wf, ctx, resolveStreamContext));
+  const row = pyRef(vRow(esEventRow(wf, ctx, resolveStreamContext)), esEventRow(wf, ctx, resolveStreamContext));
   const fns = esFns(wf);
   const fields = wf.stateFields ?? [];
   const eventNames = foldedEventNames(wf);

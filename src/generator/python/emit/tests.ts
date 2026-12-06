@@ -39,6 +39,7 @@ import { JS_PY_REJECTION_CLASSES, rejectionClasses } from "../../_test/throw-kin
 import { PY, pyIdType, pyVoOrEnum } from "../py-symbols.js";
 import { renderPyExpr, renderPyType } from "../render-expr.js";
 import { PY_CALENDAR_DATE } from "./calendar-date.js";
+import { aggregateImportLines, authModule, PYM, vAgg, vDomainService } from "../layout.js";
 
 /** Python leaves for the shared test-literal coercion rule
  *  (`_test/arg-coercion.ts`).  `<X>Id(…)` is the id class the generator emits
@@ -81,7 +82,7 @@ export const PY_PRINCIPAL: PrincipalTarget = {
   list: (_element, items) => `[${items.join(", ")}]`,
   absent: "None",
   record: (claims) =>
-    `${pyRef("app.auth.user", "User")}(${claims.map((c) => `${snake(c.field.name)}=${c.rendered}`).join(", ")})`,
+    `${pyRef(authModule("user"), "User")}(${claims.map((c) => `${snake(c.field.name)}=${c.rendered}`).join(", ")})`,
 };
 
 /** `import pytest` — the `pytest.raises` context manager. */
@@ -124,7 +125,7 @@ export function renderPyTestsFile(
     agg.tests,
     ctx,
     {
-      module: `app.domain.${snake(agg.name)}`,
+      module: vAgg(agg.name),
       symbols: [agg.name, ...agg.parts.map((p) => p.name)],
     },
     principal,
@@ -132,7 +133,7 @@ export function renderPyTestsFile(
 }
 
 /** Value-object unit-test module (test-placement.md).  The VO is
- *  imported through the shared `app.domain.value_objects` narrowing — no
+ *  imported through the shared value-object narrowing — no
  *  dedicated subject import. */
 export function renderPyVoTestsFile(
   vo: ValueObjectIR,
@@ -144,7 +145,7 @@ export function renderPyVoTestsFile(
 
 /** Domain-service unit-test module (test-placement.md).  A service op
  *  renders as a bare module-level function (`snake(op)(…)`), so the test imports
- *  the referenced op functions from `app.domain.services.<snake(svc)>`. */
+ *  the referenced op functions from the context's domain module. */
 export function renderPyServiceTestsFile(
   svc: DomainServiceIR,
   ctx: BoundedContextIR,
@@ -155,7 +156,7 @@ export function renderPyServiceTestsFile(
     svc.tests,
     ctx,
     {
-      module: `app.domain.services.${snake(svc.name)}`,
+      module: vDomainService(svc.name),
       symbols: svc.operations.map((o) => snake(o.name)),
     },
     principal,
@@ -196,7 +197,7 @@ function renderPySubjectTests(
     body.unshift(
       "",
       "",
-      `def ${TEST_PRINCIPAL_CALL.slice(0, -2)}() -> ${pyRef("app.auth.user", "User")}:`,
+      `def ${TEST_PRINCIPAL_CALL.slice(0, -2)}() -> ${pyRef(authModule("user"), "User")}:`,
       `    return ${rendered}`,
     );
   }
@@ -241,9 +242,7 @@ function renderPySubjectTests(
   if (subjectImport && subjectNames.length > 0) {
     out.push(`from ${subjectImport.module} import ${subjectNames.join(", ")}`);
   }
-  for (const name of siblingAggs) {
-    out.push(`from app.domain.${snake(name)} import ${name}`);
-  }
+  out.push(...aggregateImportLines(siblingAggs));
   return `${out.join("\n")}\n${bodyStr}\n`;
 }
 
@@ -295,7 +294,7 @@ function renderTest(
   // test's principal, so its operation calls and their gates run as it.
   if (t.principal && stmts.some((l) => l.includes(TEST_PRINCIPAL_CALL))) {
     out.push(
-      `    def ${TEST_PRINCIPAL_CALL.slice(0, -2)}() -> ${pyRef("app.auth.user", "User")}:`,
+      `    def ${TEST_PRINCIPAL_CALL.slice(0, -2)}() -> ${pyRef(authModule("user"), "User")}:`,
       `        return ${renderTestPrincipal(testPrincipal(principal ?? testPrincipalShape(undefined), t.principal, enumPool(ctx)), PY_PRINCIPAL)}`,
       "",
     );
@@ -427,7 +426,7 @@ export function renderTestExpr(
   ) {
     const agg = ctx.aggregates.find((a) => a.name === (e.receiver as { name: string }).name);
     if (agg) {
-      return `${pyRef(`app.domain.${snake(agg.name)}`, agg.name)}.create(${renderCreateInput(e.args[0] as Extract<ExprIR, { kind: "object" }>, agg, ctx)})`;
+      return `${pyRef(vAgg(agg.name), agg.name)}.create(${renderCreateInput(e.args[0] as Extract<ExprIR, { kind: "object" }>, agg, ctx)})`;
     }
   }
   return renderPyExpr(e);
@@ -553,7 +552,7 @@ export function renderRejection(
     ];
   }
   const classes = rejectionClasses(JS_PY_REJECTION_CLASSES, plan.rungs).map((n) =>
-    pyRef("app.domain.errors", n),
+    pyRef(PYM.errors, n),
   );
   return [`    with ${PYTEST}.raises((${classes.join(", ")})):`, call];
 }

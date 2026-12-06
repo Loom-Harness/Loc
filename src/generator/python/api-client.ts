@@ -36,6 +36,7 @@ import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { type PolymorphicRow, polymorphicRowOf } from "../_api/polymorphic-row.js";
 import { PYTHON_RUNTIME, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { renderPyType } from "./render-expr.js";
+import { PYM } from "./layout.js";
 
 /** The aggregate an operation answers with — looked up ACROSS the system, since
  *  the callee's context belongs to a different deployable. */
@@ -348,7 +349,7 @@ export function emitPythonApiClients(
     "import httpx",
     `from pydantic import BaseModel, Field${tagged ? ", TypeAdapter" : ""}`,
     ...(forwarding ? ["from starlette.types import ASGIApp, Receive, Scope, Send"] : []),
-    ...(needsFileRef ? ["", "from app.domain.file_ref import FileRef"] : []),
+    ...(needsFileRef ? ["", `from ${PYM.fileRef} import FileRef`] : []),
     "",
     "",
     ...body,

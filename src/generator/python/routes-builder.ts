@@ -115,7 +115,7 @@ import {
   pyHistoryReaderName,
   renderPyHistoryMapper,
 } from "./emit/audit-history.js";
-import { paramPyType, requestPyType, responsePyType, wireModelRef } from "./emit/http-models.js";
+import { paramPyType, requestPyType, responsePyType, wireVoRef } from "./emit/http-models.js";
 import {
   createFieldConstraints,
   createFieldMessageValidator,
@@ -130,6 +130,7 @@ import { emittableFinds } from "./repository-builder.js";
 import { deleteGuardParams } from "./save-precondition.js";
 import { hasStamp, type StampEvent, stampUsesUser } from "./stamp-call.js";
 import { pyConflictRaise, pyErrorVariantReturn } from "./wire-policy-py.js";
+import { authModule, PYM, vAgg, vRepo } from "./layout.js";
 
 // The symbols a routes module references, as `ref()` markers — the module's
 // import block derives from the ones that survive into its text (M-T9.84).
@@ -150,19 +151,19 @@ export const PY_HTTP = {
   AsyncSession: pyRef("sqlalchemy.ext.asyncio", "AsyncSession"),
   JSON: pyRef("sqlalchemy", "JSON"),
   IntegrityError: pyRef("sqlalchemy.exc", "IntegrityError"),
-  get_session: pyRef("app.db.engine", "get_session"),
-  iso: pyRef("app.db.wire", "iso"),
-  make_dispatcher: pyRef("app.dispatch", "make_dispatcher"),
-  NoopDomainEventDispatcher: pyRef("app.domain.events", "NoopDomainEventDispatcher"),
-  AggregateNotFoundError: pyRef("app.domain.errors", "AggregateNotFoundError"),
-  ConcurrencyError: pyRef("app.domain.errors", "ConcurrencyError"),
-  User: pyRef("app.auth.user", "User"),
-  require_current_user: pyRef("app.auth.user", "require_current_user"),
-  AuditEntryListResponse: pyRef("app.audit.history", "AuditEntryListResponse"),
-  ProblemDetails: pyRef("app.http.problem", "ProblemDetails"),
-  problem: pyRef("app.http.problem", "problem"),
-  parse_if_match: pyRef("app.http.problem", "parse_if_match"),
-  record_domain_operation: pyRef("app.obs.metrics", "record_domain_operation"),
+  get_session: pyRef(PYM.dbEngine, "get_session"),
+  iso: pyRef(PYM.dbWire, "iso"),
+  make_dispatcher: pyRef(PYM.dispatch, "make_dispatcher"),
+  NoopDomainEventDispatcher: pyRef(PYM.events, "NoopDomainEventDispatcher"),
+  AggregateNotFoundError: pyRef(PYM.errors, "AggregateNotFoundError"),
+  ConcurrencyError: pyRef(PYM.errors, "ConcurrencyError"),
+  User: pyRef(authModule("user"), "User"),
+  require_current_user: pyRef(authModule("user"), "require_current_user"),
+  AuditEntryListResponse: pyRef(PYM.auditHistory, "AuditEntryListResponse"),
+  ProblemDetails: pyRef(PYM.httpProblem, "ProblemDetails"),
+  problem: pyRef(PYM.httpProblem, "problem"),
+  parse_if_match: pyRef(PYM.httpProblem, "parse_if_match"),
+  record_domain_operation: pyRef(PYM.obsMetrics, "record_domain_operation"),
 } as const;
 const H = PY_HTTP;
 
@@ -175,12 +176,12 @@ export const PY_SESSION_DEP = `SessionDep = ${H.Annotated}[${H.AsyncSession}, ${
 
 /** The aggregate's domain class (`from app.domain.<agg> import <Agg>`). */
 export function aggClassRef(name: string): string {
-  return pyRef(`app.domain.${snake(name)}`, name);
+  return pyRef(vAgg(name), name);
 }
 
 /** The aggregate's repository class. */
 export function repoClassRef(name: string): string {
-  return pyRef(`app.db.repositories.${snake(name)}_repository`, `${name}Repository`);
+  return pyRef(vRepo(name), `${name}Repository`);
 }
 
 // ---------------------------------------------------------------------------
@@ -663,7 +664,7 @@ export function requestFieldDecl(
         return `${slot ? `${slot}=` : ""}${renderPyExpr(a)}`;
       })
       .join(", ");
-    return `${base} = ${wireModelRef(defaultExpr.name, `${defaultExpr.name}Model`)}(${args})`;
+    return `${base} = ${wireVoRef(defaultExpr.name, `${defaultExpr.name}Model`)}(${args})`;
   }
   if (defaultExpr) return `${base} = ${renderPyExpr(defaultExpr)}`;
   const isOpt = optional || t.kind === "optional";

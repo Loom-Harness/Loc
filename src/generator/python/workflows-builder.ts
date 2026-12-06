@@ -107,6 +107,7 @@ import {
   sendsNeedUser,
   undoListDecl,
 } from "./workflow-steps-emit.js";
+import { PYM, vEvent, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Workflow routes — `app/http/workflows_routes.py`, mounted at
@@ -145,14 +146,14 @@ export { commandWorkflowsOf };
 // module's import block derives from use (M-T9.84).
 const SELECT = pyRef("sqlalchemy", "select");
 const SIMPLE_NAMESPACE = pyRef("types", "SimpleNamespace");
-const IN_CHILD_CONTEXT = pyRef("app.obs.log", "in_child_context");
-const DOMAIN_EVENT = pyRef("app.domain.events", "DomainEvent");
+const IN_CHILD_CONTEXT = pyRef(PYM.obsLog, "in_child_context");
+const DOMAIN_EVENT = pyRef(PYM.kernelEvents, "DomainEvent");
 /** A workflow's persisted correlation row class (`app.db.schema`). */
-const rowRef = (wf: WorkflowIR): string => pyRef("app.db.schema", `${wf.name}Row`);
+const rowRef = (wf: WorkflowIR): string => pyRef(vRow(`${wf.name}Row`), `${wf.name}Row`);
 /** An `app.dispatch` fold helper (event-sourced saga reads). */
-const dispatchFn = (name: string): string => pyRef("app.dispatch", name);
+const dispatchFn = (name: string): string => pyRef(PYM.dispatch, name);
 /** A domain event class. */
-const eventRef = (name: string): string => pyRef("app.domain.events", name);
+const eventRef = (name: string): string => pyRef(vEvent(name), name);
 
 /** Observable workflows — correlation-bearing, state-table-backed sagas the
  *  enricher gave an `instanceWireShape` (workflow-instance-visibility.md).
@@ -570,7 +571,7 @@ function workflowRoute(
     ? saveEach
     : (save, indent) => [
         ...saveEach(save, indent),
-        `${indent}await ${pyRef("app.db.transaction", "commit_save")}(session)`,
+        `${indent}await ${pyRef(PYM.dbTransaction, "commit_save")}(session)`,
       ];
   // Chunked (one lines-array per top-level statement) rather than the
   // pre-flattened `renderWorkflowStmts` — byte-identical either way
@@ -938,11 +939,11 @@ export function pyWorkflowStmtTarget(
       const user = scoped ? ", current_user" : "";
       if (st.read.op === "all")
         return [
-          `${i}${v} = await ${pyRef("app.http.projections_routes", pyProjectionRowsReader(p))}(session${user})`,
+          `${i}${v} = await ${pyRef(PYM.projectionsRoutes, pyProjectionRowsReader(p))}(session${user})`,
         ];
       const key = renderPyExpr(st.read.key, rctx);
       return [
-        `${i}${v} = await ${pyRef("app.http.projections_routes", pyProjectionRowReader(p))}(session, str(${key})${user})`,
+        `${i}${v} = await ${pyRef(PYM.projectionsRoutes, pyProjectionRowReader(p))}(session, str(${key})${user})`,
         `${i}if ${v} is None:`,
         `${i}    ${pyNotFoundRaise(H.AggregateNotFoundError, DOMAIN_NAMES.python.type(st.projectionName), key)}`,
       ];
@@ -952,11 +953,11 @@ export function pyWorkflowStmtTarget(
       const wf = { name: st.workflowName };
       if (st.read.op === "all")
         return [
-          `${i}${v} = await ${pyRef("app.http.workflows_routes", pyInstancesReader(wf))}(session)`,
+          `${i}${v} = await ${pyRef(PYM.workflowsRoutes, pyInstancesReader(wf))}(session)`,
         ];
       const key = renderPyExpr(st.read.key, rctx);
       return [
-        `${i}${v} = await ${pyRef("app.http.workflows_routes", pyInstanceReader(wf))}(session, str(${key}))`,
+        `${i}${v} = await ${pyRef(PYM.workflowsRoutes, pyInstanceReader(wf))}(session, str(${key}))`,
         `${i}if ${v} is None:`,
         `${i}    ${pyNotFoundRaise(H.AggregateNotFoundError, DOMAIN_NAMES.python.type(st.workflowName), key)}`,
       ];

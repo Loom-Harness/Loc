@@ -27,6 +27,7 @@ import { PYTHON_RUNTIME } from "../_symbols/plan.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
 import { PY, pyIdType } from "./py-symbols.js";
 import { renderPyType } from "./render-expr.js";
+import { authFile, authModule, PY_FILES, PYM, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Python-side auth scaffolding emitted per deployable when
@@ -63,18 +64,18 @@ export function emitPyAuthFiles(
   // The operating-scope switch gate (`organizationContext`) exists only under
   // tenancy and only where something reads the operating org.
   const orgContext = !!tenantClaim && plan.gate;
-  out.set("app/auth/__init__.py", "");
-  out.set("app/auth/user.py", renderUserModule(user, tenantClaim, orgContext, plan.ancestors));
-  out.set("app/auth/verifier.py", VERIFIER_PY);
+  out.set(PY_FILES.authInit, "");
+  out.set(authFile("user"), renderUserModule(user, tenantClaim, orgContext, plan.ancestors));
+  out.set(authFile("verifier"), VERIFIER_PY);
   out.set(
-    "app/auth/middleware.py",
+    authFile("middleware"),
     renderAuthMiddleware(user, !!auth, tenantClaim, orgContext, plan, registryTable),
   );
   // /auth/me is emitted whenever a backend has auth — the frontend `auth: ui`
   // guard probes it, and it works for both the OIDC verifier and the dev stub.
-  out.set("app/auth/routes.py", renderRoutesPy(user));
+  out.set(authFile("routes"), renderRoutesPy(user));
   if (auth) {
-    out.set("app/auth/oidc.py", renderOidcModule(user, auth));
+    out.set(authFile("oidc"), renderOidcModule(user, auth));
   }
 }
 
@@ -198,7 +199,7 @@ function renderUserModule(
   return lines(
     '"""User-claim shape decoded from the inbound JWT.  Auto-generated.',
     "",
-    "The verifier hook (app/auth/verifier.py) returns this exact shape;",
+    `The verifier hook (${authFile("verifier")}) returns this exact shape;`,
     "downstream route handlers / workflow handlers / find filters reference",
     "it via the magic `currentUser` identifier.",
     "",
@@ -385,7 +386,7 @@ Implement a verifier that decodes the inbound request's JWT and returns
 a populated User on success (or None to reject with a 401), then
 register it at app startup, BEFORE serving:
 
-    from app.auth.verifier import register_user_verifier
+    from ${authModule("verifier")} import register_user_verifier
     register_user_verifier(my_verifier)
 """
 
@@ -393,7 +394,7 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import Request
 
-from app.auth.user import User
+from ${authModule("user")} import User
 
 UserVerifier = Callable[[Request], Awaitable[User | None]]
 
@@ -464,15 +465,15 @@ function renderAuthMiddleware(
   // the registry's read scope; elsewhere only the home org is admitted.
   const registryRow = orgContext && plan.registry ? `${plan.registry.name}Row` : undefined;
   const ancestors = orgContext && plan.ancestors && !!registryTable;
-  const sessionFactory = pyRef("app.db.engine", "session_factory");
-  const rowRef = registryRow ? pyRef("app.db.schema", registryRow) : "";
+  const sessionFactory = pyRef(PYM.dbEngine, "session_factory");
+  const rowRef = registryRow ? pyRef(vRow(registryRow), registryRow) : "";
   const registrySeam = registryRow
     ? [
         "",
         `_ORG_ID = ${PY.re}.compile(r"${UUID_PATTERN}", ${PY.re}.IGNORECASE)`,
         "",
         "",
-        `async def _can_read_org(home: ${pyRef("app.auth.user", "User")}, org: str) -> bool:`,
+        `async def _can_read_org(home: ${pyRef(authModule("user"), "User")}, org: str) -> bool:`,
         '    """True when the caller (its HOME principal) can read the registry row',
         "    `org` through the registry's read scope — the switch gate's admission",
         '    rule.  A value that is not a uuid names no registry row."""',
@@ -533,9 +534,9 @@ function renderAuthMiddleware(
     "from fastapi.responses import JSONResponse",
     "from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint",
     "",
-    "from app.auth.user import current_user_var",
-    "from app.auth.verifier import MalformedDevClaimsError, verify_user_or_throw",
-    "from app.obs.log import set_actor_id",
+    `from ${authModule("user")} import current_user_var`,
+    `from ${authModule("verifier")} import MalformedDevClaimsError, verify_user_or_throw`,
+    `from ${PYM.obsLog} import set_actor_id`,
     "",
     `BYPASS_PREFIXES = ${bypass}`,
     ...registrySeam,
@@ -676,7 +677,7 @@ the request 401'd) before this handler sees it.
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from app.auth.user import User
+from ${authModule("user")} import User
 
 router = APIRouter(prefix="${AUTH_BASE_PATH}", tags=["auth"])
 
@@ -830,9 +831,9 @@ import jwt
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from app.auth.user import User
-from app.auth.verifier import register_user_verifier
-from app.http.security_headers import SECURE_TRANSPORT
+from ${authModule("user")} import User
+from ${authModule("verifier")} import register_user_verifier
+from ${PYM.httpSecurityHeaders} import SECURE_TRANSPORT
 
 _SCOPES = ${JSON.stringify(scopes)}
 ${

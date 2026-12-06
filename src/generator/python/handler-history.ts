@@ -16,8 +16,9 @@ import { camelId, DOMAIN_NAMES, opCreate, opDestroy, opOperation } from "../_sym
 import { afterSavePlacement } from "../_workflow/after-save.js";
 import type { WorkflowStmtTarget } from "../_workflow/stmt-target.js";
 import { PY } from "./py-symbols.js";
+import { PYM } from "./layout.js";
 
-const RECORD_DOMAIN_OPERATION = pyRef("app.obs.metrics", "record_domain_operation");
+const RECORD_DOMAIN_OPERATION = pyRef(PYM.obsMetrics, "record_domain_operation");
 const SQLA_JSON = pyRef("sqlalchemy", "JSON");
 
 export interface PyHandlerAnnouncer {

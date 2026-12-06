@@ -19,6 +19,7 @@ import { renderPyNegatedGuard } from "./render-expr.js";
 import { errorResponsesKwarg } from "./routes-builder.js";
 import { pyNotFoundRaise } from "./wire-policy-py.js";
 import { instanceFieldValue } from "./workflows-builder.js";
+import { authModule, PYM, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Projection read-model routes — `app/http/projections_routes.py`, mounted at
@@ -48,9 +49,9 @@ export function buildPyProjectionsFile(ctx: EnrichedBoundedContextIR): string | 
 
   // FOLDED projections only.  A query-time projection has no `<Proj>Row` table
   // — it is computed per read — so listing it here emitted
-  // `from app.db.schema import OpenOrdersRow` for a name `db/schema.py` never
+  // `from <models> import OpenOrdersRow` for a name no models module
   // defines: `ruff` F401'd it and `mypy --strict` failed with "Module
-  // app.db.schema has no attribute OpenOrdersRow".  Any context declaring one of
+  // has no attribute OpenOrdersRow".  Any context declaring one of
   // each kind failed to compile on python; no fixture had that combination.
   const projRows = folded.map((p) => `${p.name}Row`).sort();
 
@@ -63,9 +64,9 @@ export function buildPyProjectionsFile(ctx: EnrichedBoundedContextIR): string | 
     "from sqlalchemy.ext.asyncio import AsyncSession",
     "from typing import Annotated",
     "",
-    "from app.db.engine import get_session",
-    `from app.db.schema import ${projRows.join(", ")}`,
-    "from app.domain.errors import AggregateNotFoundError",
+    `from ${PYM.dbEngine} import get_session`,
+    ...projRows.map((r) => `from ${vRow(r)} import ${r}`),
+    `from ${PYM.errors} import AggregateNotFoundError`,
     "",
     "SessionDep = Annotated[AsyncSession, Depends(get_session)]",
     "",
@@ -99,7 +100,7 @@ function projectionResponseModels(proj: ProjectionIR, ctx: EnrichedBoundedContex
 }
 
 const REQUEST = pyRef("fastapi", "Request");
-const USER = pyRef("app.auth.user", "User");
+const USER = pyRef(authModule("user"), "User");
 
 /** The list + by-key read routes for one projection. */
 function projectionRoutes(proj: ProjectionIR, ctx: EnrichedBoundedContextIR): string {

@@ -51,6 +51,7 @@ import {
   renderTestExpr,
   TEST_PRINCIPAL_CALL,
 } from "./tests.js";
+import { aggregateImportLines, authModule, PYM, vAgg, vRepo } from "../layout.js";
 
 /** A repository find on `agg` named `name`, or undefined. */
 function findRepoQuery(name: string, aggName: string, ctx: BoundedContextIR): FindIR | undefined {
@@ -114,7 +115,7 @@ function findCallOf(
 const repoVar = (aggName: string): string => `${snake(aggName)}_repo`;
 
 /** The aggregate class, imported from its domain module. */
-const aggClass = (aggName: string): string => pyRef(`app.domain.${snake(aggName)}`, aggName);
+const aggClass = (aggName: string): string => pyRef(vAgg(aggName), aggName);
 
 /** Render the RHS of a repository read, folding `findAll`'s paged result down to
  *  the `.items` list so the binding is a `list[<Agg>]` (node's `<Agg>[]`). */
@@ -266,12 +267,12 @@ function renderTest(
   if (repos.length > 0) {
     fixtures.push(
       cascade
-        ? `    events = ${pyRef("app.dispatch", "InProcessDispatcher")}(session)`
-        : `    events = ${pyRef("app.domain.events", "NoopDomainEventDispatcher")}()`,
+        ? `    events = ${pyRef(PYM.dispatch, "InProcessDispatcher")}(session)`
+        : `    events = ${pyRef(PYM.events, "NoopDomainEventDispatcher")}()`,
     );
     for (const a of repos) {
       fixtures.push(
-        `    ${repoVar(a.name)} = ${pyRef(`app.db.repositories.${snake(a.name)}_repository`, `${a.name}Repository`)}(session, events)`,
+        `    ${repoVar(a.name)} = ${pyRef(vRepo(a.name), `${a.name}Repository`)}(session, events)`,
       );
     }
   }
@@ -334,19 +335,17 @@ export function renderPyContextIntegrationTest(
       "import pytest",
       "from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine",
       "",
-      "from app.db.migrate import run_migrations",
+      `from ${PYM.dbMigrate} import run_migrations`,
     ],
   );
-  for (const a of repoAggs.filter((a) => mentions(bodyStr, a.name))) {
-    out.push(`from app.domain.${snake(a.name)} import ${a.name}`);
-  }
+  out.push(...aggregateImportLines(repoAggs.filter((a) => mentions(bodyStr, a.name)).map((a) => a.name)));
   out.push("");
   out.push("");
   // A per-test session bound to the app's real engine — TEST_DATABASE_URL-driven so it
   // is provisioning-agnostic (compose Postgres, Testcontainers, a CI service…).
   if (opts.principal) {
-    const user = pyRef("app.auth.user", "User");
-    const currentUserVar = pyRef("app.auth.user", "current_user_var");
+    const user = pyRef(authModule("user"), "User");
+    const currentUserVar = pyRef(authModule("user"), "current_user_var");
     out.push(`def _act_as(principal: ${user}) -> None:`);
     out.push(
       "    # Bind the principal as the ambient principal every repository reads",

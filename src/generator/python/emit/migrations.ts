@@ -11,6 +11,7 @@ import {
   renderChainManifest,
 } from "../../_persistence/chain-folders.js";
 import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sql-pg.js";
+import { PYM } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Python migration emitter — the Drizzle-runtime-migrator pattern with
@@ -85,7 +86,7 @@ the deployable's own chain, then one per context.  Each chain's pending SQL
 files apply in filename order, its applied tags tracked in its own
 "<schema>".${RUNTIME_TABLES.migrations} (the Drizzle-runtime-migrator
 pattern), so a context's history moves with the context.  Out of band:
-\`python -m app.db.migrate\`.
+\`python -m ${PYM.dbMigrate}\`.
 """
 
 import asyncio
@@ -97,8 +98,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from app.db.engine import engine
-from app.obs.log import log
+from ${PYM.dbEngine} import engine
+from ${PYM.obsLog} import log
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent.parent / "migrations"
 

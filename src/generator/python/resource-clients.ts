@@ -13,6 +13,7 @@ import {
   SENDGRID_API_BASE,
   SENDGRID_SEND_PATH,
 } from "../../util/resource-env.js";
+import { PY_FILES, PYM, resourceFile, resourceModule } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Python ResourceAdapter — async client modules for the non-persistence
@@ -556,12 +557,12 @@ export function emitPyResourceFiles(
   }
   for (const [sourceType, group] of bySourceType) {
     const adapter = pyResourceAdapterFor(sourceType)!;
-    files.set(`app/resources/${snake(sourceType)}.py`, adapter.emitModule(group, sys.storages));
+    files.set(resourceFile(snake(sourceType)), adapter.emitModule(group, sys.storages));
     deps.push(...adapter.deps());
     devDeps.push(...adapter.devDeps());
     modules.push(snake(sourceType));
   }
-  if (files.size > 0) files.set("app/resources/__init__.py", "");
+  if (files.size > 0) files.set(PY_FILES.resourcesInit, "");
   return { files, deps, devDeps, modules };
 }
 
@@ -579,7 +580,7 @@ export function resourceVerbImport(
   const sourceType = sys.storages.find((s) => s.name === r.storageName)?.type;
   if (!sourceType || !pyResourceAdapterFor(sourceType)) return undefined;
   return {
-    module: `app.resources.${snake(sourceType)}`,
+    module: resourceModule(snake(sourceType)),
     fn: `${snake(resourceName)}_${snake(verb)}`,
   };
 }
@@ -612,7 +613,7 @@ export function resourceImportLines(
     apiFns.add(`${snake(op.resourceName)}_${snake(op.operationId)}`);
   }
   if (apiFns.size > 0) {
-    byModule.set("app.resources.api_clients", apiFns);
+    byModule.set(PYM.apiClients, apiFns);
   }
   return [...byModule.entries()]
     .sort(([a], [b]) => a.localeCompare(b))

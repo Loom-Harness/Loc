@@ -25,10 +25,11 @@ import { pyRef } from "../_imports/python.js";
 import { numericEncode } from "../_numeric/target.js";
 import { PY_CALENDAR_DATE_NAME } from "./emit/calendar-date.js";
 import { PY_NUMERIC } from "./numeric-codec.js";
+import { PYM } from "./layout.js";
 
 /** The runtime wire helper every generated project carries (`app/db/wire.py`,
  *  `WIRE_PY` in `index.ts`). */
-const ISO = pyRef("app.db.wire", "iso");
+const ISO = pyRef(PYM.dbWire, "iso");
 
 // ---------------------------------------------------------------------------
 // Columns — SQLAlchemy

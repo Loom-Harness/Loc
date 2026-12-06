@@ -2,6 +2,7 @@ import type { AggregateIR, BoundedContextIR, FieldIR } from "../../../ir/types/l
 import { snake } from "../../../util/naming.js";
 import { PYTHON_RUNTIME } from "../../_symbols/plan.js";
 import { pyInstantColumnType } from "../codec-spelling.js";
+import { PY_FILES, PYM } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Python provenance runtime — the FastAPI / SQLAlchemy counterpart of the
@@ -167,7 +168,7 @@ from sqlalchemy import DateTime, Index, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.schema import Base
+from ${PYM.dbSchema} import Base
 
 
 class ProvenanceRecord(Base):
@@ -201,6 +202,6 @@ export function emitPyProvenance(
   schema?: string,
 ): void {
   if (!contextsHaveProvenanced(contexts)) return;
-  out.set("app/domain/provenance.py", PROVENANCE_DOMAIN_PY);
-  out.set("app/db/provenance.py", provenanceDbPy(schema));
+  out.set(PY_FILES.provenance, PROVENANCE_DOMAIN_PY);
+  out.set(PY_FILES.dbProvenance, provenanceDbPy(schema));
 }

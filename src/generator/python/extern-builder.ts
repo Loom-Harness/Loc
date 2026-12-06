@@ -6,6 +6,7 @@ import { pythonIdent, snake } from "../../util/naming.js";
 import { spellMarkers } from "../_imports/symbol.js";
 import { emptyPyTypeImports, visitPyTypeImports } from "./py-type-imports.js";
 import { renderPyType } from "./render-expr.js";
+import { authModule, contextFiles, PYM, vAgg, vIds, vVo } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Extern operation seam — the Python domain extension point
@@ -50,14 +51,8 @@ export function aggHasExternOp(agg: AggregateIR): boolean {
   return externOpsOf(agg).length > 0;
 }
 
-/** The user-owned hook module path (`out.set` key, minus the project prefix).
- *  DETERMINISTIC and stable forever — a rename orphans the user's code. */
-export function externHookModulePath(aggName: string): string {
-  return `app/domain/extern/${snake(aggName)}_extern.py`;
-}
-
 /** The name the aggregate imports the hook module under
- *  (`from app.domain.extern import <agg>_extern`). */
+ *  (`from <context>.extern import <agg>_extern`). */
 export function externHookModuleName(aggName: string): string {
   return `${snake(aggName)}_extern`;
 }
@@ -76,7 +71,7 @@ export function externHookCall(aggName: string, op: OperationIR): string {
 /** Build the scaffold-once user-owned hook module for an aggregate that
  *  declares at least one extern op, or `null` when it has none (byte-identical
  *  output for the common case). */
-export function buildPyExternHookModule(agg: AggregateIR): string | null {
+export function buildPyExternHookModule(agg: AggregateIR, ctxName: string): string | null {
   const ops = externOpsOf(agg);
   if (ops.length === 0) return null;
 
@@ -109,7 +104,7 @@ export function buildPyExternHookModule(agg: AggregateIR): string | null {
       `def ${pythonIdent(op.name)}(${params}) -> ${ret}:`,
       "    raise ExternNotImplementedError(",
       `        "extern operation '${op.name}' on ${agg.name} is not implemented — "`,
-      `        "write its body in ${externHookModulePath(agg.name)}"`,
+      `        "write its body in ${contextFiles(ctxName).extern(agg.name)}"`,
       "    )",
     );
   });
@@ -130,17 +125,13 @@ export function buildPyExternHookModule(agg: AggregateIR): string | null {
     "",
     "from typing import TYPE_CHECKING",
     "",
-    "from app.domain.errors import ExternNotImplementedError",
+    `from ${PYM.errors} import ExternNotImplementedError`,
     "",
     "if TYPE_CHECKING:",
-    usesUser ? "    from app.auth.user import User" : null,
-    `    from app.domain.${snake(agg.name)} import ${agg.name}`,
-    idNames.length > 0
-      ? `    from app.domain.ids import ${idNames.map((n) => `${n}Id`).join(", ")}`
-      : null,
-    voEnumNames.length > 0
-      ? `    from app.domain.value_objects import ${voEnumNames.join(", ")}`
-      : null,
+    usesUser ? `    from ${authModule("user")} import User` : null,
+    `    from ${vAgg(agg.name)} import ${agg.name}`,
+    ...idNames.map((n) => `    from ${vIds(n)} import ${n}Id`),
+    ...voEnumNames.map((n) => `    from ${vVo(n)} import ${n}`),
     "",
     "",
     fns.join("\n\n\n"),

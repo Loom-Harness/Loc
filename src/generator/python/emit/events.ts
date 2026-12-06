@@ -5,14 +5,17 @@ import { PY_IMPORTS, pyRef } from "../../_imports/python.js";
 import { DOMAIN_NAMES, PYTHON_RUNTIME } from "../../_symbols/plan.js";
 import { PY } from "../py-symbols.js";
 import { renderPyType } from "../render-expr.js";
+import { PY_FILES, PYM } from "../layout.js";
 
 // ---------------------------------------------------------------------------
-// `app/domain/events.py` — one frozen dataclass per event (class
-// identity is the discriminator; the `type` ClassVar carries the wire
-// tag for the event-sourcing store, S14), a `DomainEvent` union alias,
-// and the pluggable dispatcher boundary with its no-op default.
+// Events.  One frozen dataclass per event (class identity is the
+// discriminator; the `type` ClassVar carries the wire tag for the
+// event-sourcing store, S14), filed by the layout in the context declaring it.
+// `app/kernel/events.py` holds the `DomainEvent` protocol every event
+// satisfies; `app/platform/events.py` the pluggable dispatcher boundary with
+// its no-op default.
 //
-// Also the request-wide post-commit seam (D-WRITE-TX, M-T4.3 item 6): the
+// The platform module also carries the request-wide post-commit seam (D-WRITE-TX, M-T4.3 item 6): the
 // `post_commit` ContextVar `TransactionMiddleware` opens per request, and the
 // `PostCommitDispatcher` `make_dispatcher` wraps the in-process chain in, so an
 // event drained mid-request reaches its reactors / the realtime wire / a broker
@@ -21,22 +24,49 @@ import { renderPyType } from "../render-expr.js";
 // `_outbox` row must commit WITH the write, not after it.
 // ---------------------------------------------------------------------------
 
+/** The module text of the event classes `events`, filed together in one
+ *  module (a context's `contracts.py` or `domain.py`, the host's foreign
+ *  events), or null when there is none.  Every import is derived from the
+ *  body (M-T9.84). */
+export function renderPyEventClasses(events: readonly EventIR[]): string | null {
+  if (events.length === 0) return null;
+  return lines(
+    `"""Domain events.  Auto-generated."""`,
+    "",
+    PY_IMPORTS,
+    ...events.flatMap(renderPyEvent),
+    "",
+  );
+}
+
+/** `app/kernel/events.py`: the protocol every event satisfies.  An event's
+ *  `type` ClassVar is its wire tag. */
+export function renderPyKernelEvents(): string {
+  return lines(
+    `"""The domain-event protocol.  Auto-generated."""`,
+    "",
+    PY_IMPORTS,
+    "",
+    "",
+    `class DomainEvent(${PY.Protocol}):`,
+    `    """Any domain event: a frozen dataclass whose \`type\` class variable is its`,
+    "    wire tag.",
+    `    """`,
+    "",
+    `    type: ${PY.ClassVar}[str]`,
+    "",
+  );
+}
+
+/** `app/platform/events.py`: the dispatcher boundary and the request-wide
+ *  post-commit seam. */
 export function renderPyEvents(ctx: BoundedContextIR): string {
   const hasEvents = ctx.events.length > 0;
   // Every import is derived from the body (M-T9.84).
   return lines(
-    `"""Domain events + the dispatcher boundary.  Auto-generated."""`,
+    `"""The event dispatcher boundary.  Auto-generated."""`,
     "",
     PY_IMPORTS,
-    ...ctx.events.flatMap(renderPyEvent),
-    "",
-    "",
-    hasEvents
-      ? // The module's own event classes, as markers: a framework name an
-        // event shares (`Callable`, `ValueError`) is renamed in this module,
-        // and a marker is never mistaken for that framework use.
-        `DomainEvent = ${ctx.events.map((e) => pyRef(EVENTS_MODULE, e.name)).join(" | ")}`
-      : `DomainEvent = ${PY.Never}`,
     "",
     "",
     `class DomainEventDispatcher(${PY.Protocol}):`,
@@ -45,11 +75,11 @@ export function renderPyEvents(ctx: BoundedContextIR): string {
     "    message-bus publisher to wire events into your infrastructure.",
     `    """`,
     "",
-    "    async def dispatch(self, event: DomainEvent) -> None: ...",
+    `    async def dispatch(self, event: ${DOMAIN_EVENT}) -> None: ...`,
     "",
     "",
     "class NoopDomainEventDispatcher:",
-    "    async def dispatch(self, event: DomainEvent) -> None:",
+    `    async def dispatch(self, event: ${DOMAIN_EVENT}) -> None:`,
     "        return None",
     "",
     "",
@@ -63,15 +93,14 @@ export function renderPyEvents(ctx: BoundedContextIR): string {
  *  list per HTTP request, runs it after `session.commit()` and drops it on a
  *  rollback; off the request path (seeds, the outbox relay, the scheduler, a
  *  broker consumer) it is `None`, and dispatch stays immediate. */
-/** This module's own dotted path. */
-const EVENTS_MODULE = "app.domain.events";
+const DOMAIN_EVENT = pyRef(PYM.kernelEvents, "DomainEvent");
 const CONTEXT_VAR = pyRef("contextvars", "ContextVar");
 const CALLABLE = pyRef("collections.abc", "Callable");
 const AWAITABLE = pyRef("collections.abc", "Awaitable");
 
 const POST_COMMIT_LINES: readonly string[] = [
   "# Work owed once the current request's transaction COMMITS (D-WRITE-TX).",
-  "# TransactionMiddleware (app/db/transaction.py) opens one list per request,",
+  `# TransactionMiddleware (${PY_FILES.dbTransaction}) opens one list per request,`,
   "# runs it after the commit and drops it on a rollback.  None off the request",
   "# path (seeds, relay, scheduler, consumers): dispatch there stays immediate.",
   `post_commit: ${CONTEXT_VAR}[list[${CALLABLE}[[], ${AWAITABLE}[None]]] | None] = ${CONTEXT_VAR}(`,
@@ -125,7 +154,7 @@ const POST_COMMIT_DISPATCHER_LINES: readonly string[] = [
   "        self._inner = inner",
   "        self._durable = durable",
   "",
-  "    async def dispatch(self, event: DomainEvent) -> None:",
+  `    async def dispatch(self, event: ${DOMAIN_EVENT}) -> None:`,
   "        pending = post_commit.get()",
   "        if pending is None or event.type in self._durable:",
   "            await self._inner.dispatch(event)",

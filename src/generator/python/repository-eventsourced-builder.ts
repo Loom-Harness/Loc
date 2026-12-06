@@ -41,14 +41,15 @@ import {
   writeGuardInApp,
 } from "./repository-builder.js";
 import { pyConflictRaise, pyNotFoundRaise } from "./wire-policy-py.js";
+import { authModule, vEvent } from "./layout.js";
 
 const sa = (name: string): string => pyRef("sqlalchemy", name);
 const COLLECTION = pyRef("collections.abc", "Collection");
-const authUser = (name: string): string => pyRef("app.auth.user", name);
+const authUser = (name: string): string => pyRef(authModule("user"), name);
 const N = DOMAIN_NAMES.python;
 
 /** `from app.domain.events import <Event>` — an event dataclass. */
-const eventRef = (name: string): string => pyRef("app.domain.events", name);
+const eventRef = (name: string): string => pyRef(vEvent(name), name);
 
 // ---------------------------------------------------------------------------
 // Event-sourced repository — `persistedAs: eventLog` aggregates persist

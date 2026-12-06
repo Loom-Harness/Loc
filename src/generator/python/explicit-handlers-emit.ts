@@ -109,7 +109,6 @@ import { pyHandlerAnnouncer } from "./handler-history.js";
 import {
   hatchCtxModule,
   hatchCtxName,
-  hatchCtxPath,
   hatchRequestName,
   renderHatchCtxModule,
   renderHatchWrapper,
@@ -137,12 +136,17 @@ import {
   workflowBodies,
 } from "./workflow-steps-emit.js";
 import { pyReadPortResolver, pyWorkflowStmtTarget } from "./workflows-builder.js";
+import type { PyOutputMap } from "./py-output.js";
+import { apiFiles, contextFiles, PYM, vHandler, vImpl, vImplCtx, vRoutes, vService } from "./layout.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
+/** The context's bus follows the handlers it dispatches to in `service.py`. */
+const BUS_RANK = 1;
+
 // Symbols beyond the shared HTTP set, as `ref()` markers (M-T9.84).
 const ANY = pyRef("typing", "Any");
-const DOMAIN_EVENT = pyRef("app.domain.events", "DomainEvent");
+const DOMAIN_EVENT = pyRef(PYM.kernelEvents, "DomainEvent");
 
 /** A handler's application module and function name: one module per handler,
  *  named for the function it defines.  `pythonModuleFn` escapes a keyword
@@ -151,11 +155,9 @@ const DOMAIN_EVENT = pyRef("app.domain.events", "DomainEvent");
  *  the importing router calls. */
 const handlerFn = (name: string): string => pythonModuleFnName(name);
 /** A handler's application function (`from app.application.<fn> import <fn>`). */
-const handlerFnRef = (name: string): string =>
-  pyRef(`app.application.${handlerFn(name)}`, handlerFn(name));
+const handlerFnRef = (name: string): string => pyRef(vHandler(name), handlerFn(name));
 /** An extern handler's user impl function. */
-const externImplRef = (name: string): string =>
-  pyRef(`app.application.impl.${externImplFn(name)}`, externImplFn(name));
+const externImplRef = (name: string): string => pyRef(vImpl(name), externImplFn(name));
 /** The dispatcher a handler's repositories are constructed with. */
 const dispatcherFor = (hasDispatch: boolean): string =>
   hasDispatch ? `${H.make_dispatcher}(session)` : `${H.NoopDomainEventDispatcher}()`;
@@ -210,11 +212,11 @@ function dispatchRecord(h: Handler, ctx: EnrichedBoundedContextIR): PayloadIR | 
 
 const dispatchFn = (record: string): string => `dispatch_${DOMAIN_NAMES.python.stem(record)}`;
 const dispatchFnRef = (h: Handler, record: string): string =>
-  pyRef(`app.application.${handlerFn(h.name)}`, dispatchFn(record));
+  pyRef(vHandler(h.name), dispatchFn(record));
 /** A hand-written handler's record class sits in its context module, which the
  *  impl imports; a bodied handler's in its own module. */
 const recordClassRef = (h: Handler, record: string): string =>
-  pyRef(h.extern ? hatchCtxModule(h) : `app.application.${handlerFn(h.name)}`, record);
+  pyRef(h.extern ? vImplCtx(h.name) : vHandler(h.name), record);
 
 /** The record class and `dispatch_<record>` appended to a handler module. */
 function renderPyDispatch(
@@ -288,9 +290,6 @@ function renderPyDispatchFn(
 // impl at `app/application/impl/<snake>_impl.py`.  The path/name is
 // DETERMINISTIC and stable forever (renames orphan user code).
 
-/** The user impl module's file path (`out.set` key). */
-const externImplPath = (name: string): string =>
-  `app/application/impl/${DOMAIN_NAMES.python.stem(name)}_impl.py`;
 /** The impl function name (`PlaceOrder` → `place_order_impl`). */
 const externImplFn = (name: string): string => `${DOMAIN_NAMES.python.stem(name)}_impl`;
 
@@ -356,14 +355,14 @@ function renderPyExternImpl(
   const implFn = externImplFn(h.name);
   const ret = h.returnType ? renderPyType(h.returnType) : "None";
   const kind = hatch.role === "query" ? "queryHandler" : "commandHandler";
-  const msg = `extern ${kind} '${h.name}' is not implemented — fill in ${externImplPath(h.name)}`;
+  const msg = `extern ${kind} '${h.name}' is not implemented — fill in ${contextFiles(ctx.name).impl(DOMAIN_NAMES.python.stem(h.name))}`;
   return lines(
     "# This file is yours: it is written only when it is missing, and",
     "# regeneration never overwrites it, so your implementation survives.",
     "# Replace the `raise` with the extern handler's real logic.",
     '"""Hand-written extern handler implementation."""',
     "",
-    "from app.domain.errors import ExternNotImplementedError",
+    `from ${PYM.errors} import ExternNotImplementedError`,
     PY_IMPORTS,
     "",
     "",
@@ -658,7 +657,7 @@ function renderHandlerModule(
     ? saveEach
     : (save, indent) => [
         ...saveEach(save, indent),
-        `${indent}await ${pyRef("app.db.transaction", "commit_save")}(session)`,
+        `${indent}await ${pyRef(PYM.dbTransaction, "commit_save")}(session)`,
       ];
   const announcer = pyHandlerAnnouncer(ctx, h.savesAtExit, (agg) => {
     const repo = [...repos].find(([, a]) => a === agg)?.[0];
@@ -711,7 +710,7 @@ function renderHandlerModule(
         ]
       : [];
   const projWire = projRet
-    ? pyRef("app.http.projections_routes", pyProjectionWire({ name: projRet.name }))
+    ? pyRef(PYM.projectionsRoutes, pyProjectionWire({ name: projRet.name }))
     : undefined;
   const returnExpr = returnValueExpr
     ? projRet
@@ -800,11 +799,12 @@ function renderHandlerModule(
   );
 }
 
-/** Emit `app/application/<snake(name)>.py` for every explicit handler in a
- *  context.  A no-op for a context with none. */
+/** Emit every explicit handler of a context into its `service.py` (the
+ *  request / context modules and user impls of hand-written handlers beside
+ *  it).  A no-op for a context with none. */
 export function emitPyExplicitHandlers(
   ctx: EnrichedBoundedContextIR,
-  out: Map<string, string>,
+  out: PyOutputMap,
   hasDispatch: boolean,
   sys?: SystemIR,
   /** The hosting deployable: the hand-written handler's plan reads it to
@@ -815,13 +815,15 @@ export function emitPyExplicitHandlers(
 ): void {
   const handlers = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])];
   if (handlers.length === 0) return;
-  out.set("app/application/__init__.py", "");
+  const files = contextFiles(ctx.name);
+  const doc = `"""${ctx.name} application handlers.  Auto-generated."""`;
   const hasExtern = handlers.some((h) => h.extern);
-  if (hasExtern) out.set("app/application/impl/__init__.py", "");
+  if (hasExtern) out.set(files.implInit, "");
   const bus: PyBusEntry[] = [];
   for (const h of handlers) {
-    out.set(
-      `app/application/${handlerFn(h.name)}.py`,
+    out.addPart(
+      files.service,
+      doc,
       renderHandlerModule(
         h,
         ctx,
@@ -835,15 +837,17 @@ export function emitPyExplicitHandlers(
     // Extern: the generated request/context module and the scaffold-once user
     // impl the dispatch above calls.
     if (h.extern) {
-      out.set(hatchCtxPath(h), renderHatchCtxModule(h, handlerHatch(h, ctx, host)!, ctx));
       out.set(
-        externImplPath(h.name),
+        files.implCtx(handlerFn(h.name)),
+        renderHatchCtxModule(h, handlerHatch(h, ctx, host)!, ctx),
+      );
+      out.set(
+        files.impl(DOMAIN_NAMES.python.stem(h.name)),
         hatchStub(renderPyExternImpl(h, ctx, host), `${ctx.name}.${h.name}`),
       );
     }
   }
-  if (bus.length > 0)
-    out.set(`app/application/${DOMAIN_NAMES.python.stem(ctx.name)}_bus.py`, renderPyBus(ctx, bus));
+  if (bus.length > 0) out.addPart(files.service, doc, renderPyBus(ctx, bus), BUS_RANK);
 }
 
 /** The handlers the workflow bodies of `contexts` send to, as
@@ -880,9 +884,9 @@ export function sentRecordResolver(
     if (!ctx || !routed || !rec) return undefined;
     const h = routed.handler;
     return {
-      recordModule: h.extern ? hatchCtxModule(h) : `app.application.${handlerFn(h.name)}`,
+      recordModule: h.extern ? vImplCtx(h.name) : vHandler(h.name),
       recordName: rec.name,
-      busModule: `app.application.${DOMAIN_NAMES.python.stem(ctx.name)}_bus`,
+      busModule: vService(ctx.name),
       busAlias: busAliasOf(ctx.name),
       usesUser: entryUsesUser(h, ctx, host),
       fields: rec.fields,
@@ -1008,7 +1012,7 @@ function routedResponseModel(h: Handler, ctx: EnrichedBoundedContextIR): string 
     ctx.aggregates.find((a) => a.name === info.base) ??
     ctx.aggregates.find((a) => a.parts.some((p) => p.name === info.base));
   return owning
-    ? pyRef(`app.http.${DOMAIN_NAMES.python.stem(owning.name)}_routes`, `${info.base}Response`)
+    ? pyRef(vRoutes(owning.name), `${info.base}Response`)
     : undefined;
 }
 
@@ -1108,7 +1112,7 @@ export function emitPyExplicitRouteRouter(
     if (request) {
       const { slot } = request;
       bodyModelName = pyRef(
-        `app.http.${DOMAIN_NAMES.python.stem(slot.aggregate.name)}_routes`,
+        vRoutes(slot.aggregate.name),
         slot.kind === "create"
           ? `Create${slot.aggregate.name}Request`
           : `${DOMAIN_NAMES.python.type(slot.operation!.name)}${slot.aggregate.name}Request`,
@@ -1215,7 +1219,7 @@ export function emitPyExplicitRouteRouter(
       // the aggregate's `Create<Agg>Response` the derived create also uses;
       // the handler function itself (the dispatch path) still returns the bare id.
       const createdModel = pyRef(
-        `app.http.${DOMAIN_NAMES.python.stem(created.aggregate)}_routes`,
+        vRoutes(created.aggregate),
         `Create${created.aggregate}Response`,
       );
       routeBlocks.push(
@@ -1279,7 +1283,7 @@ export function emitPyExplicitRouteRouter(
     body,
     "",
   );
-  out.set(`app/http/${DOMAIN_NAMES.python.stem(api.name)}_routes.py`, file);
+  out.set(apiFiles(api.name).routes, file);
   return true;
 }
 
