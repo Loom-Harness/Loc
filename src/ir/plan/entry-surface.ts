@@ -565,7 +565,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           rowScopes: aggregateRouteTargets(ctx.name, agg.name, routeShape(action.kind)),
           checks: operationEntryLadder(ref, agg),
           maskPoints:
-            action.kind === "create" ? [] : responsePoints(handler.returnType, ctx, contexts),
+            action.kind === "create" ? [] : responsePoints(actionAnswer(action), ctx, contexts),
         });
         continue;
       }
@@ -756,6 +756,27 @@ function actionRef(action: HandlerAction, ctx: BoundedContextIR): ActionRef {
     case "create":
     case "destroy":
       return { kind: action.kind };
+    default: {
+      const never: never = action;
+      return never;
+    }
+  }
+}
+
+/** What the aggregate's own route for `action` answers: the row for a read
+ *  by id, the find's rows, the operation's declared result. */
+function actionAnswer(action: HandlerAction): TypeIR | undefined {
+  switch (action.kind) {
+    case "getById":
+      return { kind: "entity", name: action.aggregate.name, declKind: "aggregate" };
+    case "find":
+      return action.find.returnType;
+    case "operation":
+      return action.operation.returnType;
+    case "create":
+    case "destroy":
+    case "gateProbe":
+      return undefined;
     default: {
       const never: never = action;
       return never;
