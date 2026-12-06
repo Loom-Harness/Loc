@@ -76,6 +76,26 @@
     },
     {
       "seq": 6,
+      "method": "POST",
+      "path": "/api/tickets/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "isOpen": false,
+        "rowVersion": 3,
+        "status": "escalated",
+        "title": "Scanner"
+      }
+    },
+    {
+      "seq": 8,
       "method": "PATCH",
       "path": "/api/tickets",
       "status": 405,
@@ -89,7 +109,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 9,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -103,7 +123,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 10,
       "method": "POST",
       "path": "/api/tickets",
       "status": 400,
@@ -113,6 +133,23 @@
         "instance": "/api/tickets",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/tickets/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Ticket {id} not found",
+        "instance": "/api/tickets/{id}/update",
+        "params": {
+          "type": "Support.Ticket"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

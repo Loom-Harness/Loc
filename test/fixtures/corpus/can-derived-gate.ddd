@@ -37,5 +37,7 @@ system CanDerivedGate {
     api.support.escalateTicket({ id: t.id })
     expect(api.support.canEscalateTicket({ id: t.id }).allowed).toBe(false)
     expect(api.support.escalateTicket({ id: t.id })).toThrow(409)
+    api.support.updateTicket({ id: t.id, title: "Scanner" })
+    expect(api.support.getTicketById({ id: t.id }).isOpen).toBe(false)
   }
 }
