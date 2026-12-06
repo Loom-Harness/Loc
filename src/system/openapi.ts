@@ -37,6 +37,7 @@ import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
+import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
 import { orgContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
@@ -85,7 +86,7 @@ import { commandBodyOptional } from "../ir/util/command-body.js";
 import { declaredRequestFor } from "../ir/util/declared-request.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
-import { pagedRunSortDefault } from "../ir/util/paged-run.js";
+import { eventStreamReadStmt, pagedRunSortDefault } from "../ir/util/paged-run.js";
 import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import {
@@ -102,6 +103,7 @@ import {
 } from "../ir/util/workflow-command-route.js";
 import { descriptorFor } from "../platform/metadata.js";
 import { API_BASE_PATH } from "../util/api-base.js";
+import { EVENT_STREAM_META_FIELDS } from "../util/event-stream.js";
 import { snake, upperFirst } from "../util/naming.js";
 import {
   opHandler,
@@ -668,8 +670,12 @@ function explicitRoutes(
           schema: schemaFor(s.type, "query", doc.used),
         }));
       if (paged) {
+        // An event-stream read pages oldest first by `page` / `pageSize` only.
+        const stream = eventStreamReadStmt(h) !== undefined;
         parameters.push(
-          ...pagingParameters({ type: "string", default: pagedRunSortDefault(h, ctx) }),
+          ...pagingParameters({ type: "string", default: pagedRunSortDefault(h, ctx) }).filter(
+            (p) => !stream || (p.name !== "sort" && p.name !== "dir"),
+          ),
         );
       }
       const operation: Schema = { tags: [api.name], operationId: camelId(opHandler(h.name)) };
@@ -952,6 +958,11 @@ function payloadSchemas(ctx: EnrichedBoundedContextIR, doc: Document): void {
     const p = ctx.payloads.find((x) => x.name === name);
     if (!p) continue;
     const before = new Set(doc.used.payloads);
+    if (p.variants && p.variants.length > 0) {
+      doc.schemas.set(`${name}Response`, namedUnionSchema(name, p.variants, ctx, doc.used));
+      for (const x of doc.used.payloads) if (!before.has(x)) pending.push(x);
+      continue;
+    }
     doc.schemas.set(
       `${name}Response`,
       objectSchema(
@@ -963,6 +974,26 @@ function payloadSchemas(ctx: EnrichedBoundedContextIR, doc: Document): void {
     );
     for (const x of doc.used.payloads) if (!before.has(x)) pending.push(x);
   }
+}
+
+/** A named union payload (`payload U = A | B`) on its tagged wire.  An
+ *  event-sourced aggregate's stream union (`<Aggregate>Event`) also carries the
+ *  log row's members on every arm (`EVENT_STREAM_META_FIELDS`). */
+function namedUnionSchema(
+  name: string,
+  variants: readonly TypeIR[],
+  ctx: EnrichedBoundedContextIR,
+  used: Used,
+): Schema {
+  const union = unionSchema(unionMembers([...variants], ctx), used);
+  if (eventStreamUnionAggregate(ctx, name) === undefined) return union;
+  for (const arm of union.oneOf as { properties: Record<string, Schema>; required: string[] }[]) {
+    for (const m of EVENT_STREAM_META_FIELDS) {
+      arm.properties[m.name] = schemaFor({ kind: "primitive", name: m.type }, "response", used);
+      arm.required.push(m.name);
+    }
+  }
+  return union;
 }
 
 function namedTypes(ctx: EnrichedBoundedContextIR, doc: Document): void {

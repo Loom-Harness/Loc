@@ -186,6 +186,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "read:eventStream@queryHandler": {
+    label: "an event-stream read (`<Repo>.events(id)`)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      for (const h of ctx.queryHandlers ?? []) {
+        let reads = false;
+        for (const top of h.statements)
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "event-stream-let") reads = true;
+          });
+        if (reads)
+          uses.push({
+            what: `queryHandler '${ctx.name}.${h.name}'`,
+            source: `${ctx.name}/handler/${h.name}`,
+          });
+      }
+      return uses;
+    },
+  },
 };
 
 const quoted = (names: readonly string[]): string => names.map((n) => `'${n}'`).join(", ");

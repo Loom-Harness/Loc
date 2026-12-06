@@ -7,9 +7,14 @@
 // The read is gated like every read of the row (`policy { read Account … }`,
 // the ladder's 403 arm) and resolves the row through the entity read first, so
 // an absent id answers the by-id 404 — after the gate, never before it.
+//
+// An event field's `mask unless` applies on the stream: `Card`'s stream is
+// ungated, and `Issued.pin` (kept in no state field) answers null to a caller
+// without `manage` — the ladder reads it with both principals.
 system EventStream {
-  user { id: string  role: string }
-  subdomain Core {
+  user { id: string  role: string  permissions: string[] }
+  subdomain Ops {
+    permissions { manage }
     context Banking {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
@@ -36,10 +41,23 @@ system EventStream {
         let e = Accounts.events(id)
         return e
       }
+
+      event Issued { card: Card id, label: string, pin: string mask unless currentUser.permissions.contains(permissions.manage) }
+      aggregate Card persistedAs: eventLog {
+        label: string
+        create issue(label: string, pin: string) { emit Issued { card: id, label: label, pin: pin } }
+        apply(e: Issued) { label := e.label }
+      }
+      repository Cards for Card
+      queryHandler CardEvents(id: Card id): CardEvent paged {
+        let e = Cards.events(id)
+        return e
+      }
     }
   }
-  api BankingApi from Core {
+  api BankingApi from Ops {
     route GET "/accounts/{id}/events" -> Banking.AccountEvents
+    route GET "/cards/{id}/events" -> Banking.CardEvents
   }
   storage pg { type: postgres }
   resource bankingLog { for: Banking, kind: eventLog, use: pg }
@@ -89,5 +107,12 @@ system EventStream {
     expect(other.total).toBe(1)
     expect(other.items.first().version).toBe(1)
     expect(api.banking.accountEvents(a).total).toBe(4)
+
+    // A caller with `manage` reads a masked event field in clear.
+    let c = api.cards.create({ label: "gold", pin: "1234" })
+    let issued = api.banking.cardEvents(c).items.first()
+    expect(issued.type).toBe("Issued")
+    expect(issued.pin).toBe("1234")
+    expect(api.cards.getById(c).label).toBe("gold")
   }
 }

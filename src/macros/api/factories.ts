@@ -870,7 +870,14 @@ export function namedUnionPayload(
   const origin = currentOrigin();
   const atoms = variants.map((v) => typeAtom(namedType(v)));
   const node: PayloadDecl = tag(
-    mkPayloadDecl({ $type: "PayloadDecl", kind: "payload", name, fields: [], variants: atoms }),
+    mkPayloadDecl({
+      $type: "PayloadDecl",
+      published: false,
+      kind: "payload",
+      name,
+      fields: [],
+      variants: atoms,
+    }),
     origin,
   );
   atoms.forEach((a, i) => {

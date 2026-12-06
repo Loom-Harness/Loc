@@ -51,7 +51,11 @@ export type PostFreezeConstruct =
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
    *  one table per deployable. */
-  | "history:multiSchema@deployable";
+  | "history:multiSchema@deployable"
+  /** A query handler reading an event-sourced row's stored events
+   *  (`Accounts.events(id)`, `src/util/event-stream.ts`): the stream read and
+   *  its `<Aggregate>Event` elements render on the live targets only. */
+  | "read:eventStream@queryHandler";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -61,6 +65,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "gate:requires@extern",
   "result:declaredError@externHandler",
   "history:multiSchema@deployable",
+  "read:eventStream@queryHandler",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

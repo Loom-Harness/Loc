@@ -1,0 +1,88 @@
+{
+  "//": "Gate for #6658 (rulings 769, 774-776, 766): `Repo.events(id)` pages an event-sourced row's stored events oldest first on the flat `<Aggregate>Event` union wire.",
+  "title": "an event-sourced row's event stream: a paged, gated read of its stored events, each a flat union arm with occurredAt and version",
+  "doc": "language-reference/10-repositories-and-queries",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`read:eventStream@queryHandler`)",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": [
+      "The half of each guard the e2e cannot pose (one principal, passing every gate and mask).",
+      "1. THE READ GATE.  `AccountEvents` inherits `policy { read Account requires role == agent }`: visitor 403, agent 200.  The paged window (`page=2&pageSize=2` over three events) pins the second page's body.",
+      "2. ORDER.  An ABSENT id: the gate runs before the row lookup, so the visitor gets 403 (never a 404 that would confirm absence) and the agent the by-id 404.",
+      "3. THE EVENT-FIELD MASK.  `Card`'s stream is ungated; `Issued.pin` is `mask unless manage`, so both principals read 200 and the recorded bodies differ: pin in clear for `ops.manage`, null for `ops.none`."
+    ],
+    "seed": [
+      {
+        "path": "/api/accounts",
+        "body": {
+          "owner": "ladder"
+        }
+      },
+      {
+        "path": "/api/accounts/{id}/deposit",
+        "body": {
+          "amount": 7
+        }
+      },
+      {
+        "path": "/api/accounts/{id}/deposit",
+        "body": {
+          "amount": 3
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "the stream behind the read gate",
+        "method": "GET",
+        "path": "/api/accounts/{id}/events"
+      },
+      {
+        "label": "the stream's second page",
+        "method": "GET",
+        "path": "/api/accounts/{id}/events?page=2&pageSize=2"
+      },
+      {
+        "label": "an ABSENT row's stream: the gate runs first",
+        "method": "GET",
+        "path": "/api/accounts/00000000-0000-0000-0000-000000000000/events",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "masked event field: an ungated stream, both principals read it",
+        "seed": {
+          "path": "/api/cards",
+          "body": {
+            "label": "ladder card",
+            "pin": "0000"
+          }
+        },
+        "method": "GET",
+        "path": "/api/cards/{id}/events",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 200,
+          "authorized": 200
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

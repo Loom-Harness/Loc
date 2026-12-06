@@ -50,6 +50,7 @@ import {
   pagedRunFindName,
   pagedRunSortDefault,
   pagedRunStmt,
+  eventStreamReadStmt,
   requirePagedRunStmt,
 } from "../../ir/util/paged-run.js";
 import { projectionReadShape } from "../../ir/util/projection-read.js";
@@ -311,8 +312,11 @@ function pagedRunRoute(
   // One slot per flat param or per field of a `query` record param.
   const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
   const pathParams = slots.filter((s) => s.source === "path");
-  const queryParams = slots.filter((s) => s.source !== "path");
-  const run = requirePagedRunStmt(h, ctx.name);
+  // An event-stream read pages by `page` / `pageSize` only, oldest first; the
+  // mock keeps no stored events, so every stream reads empty.
+  const stream = eventStreamReadStmt(h);
+  const queryParams = stream ? [] : slots.filter((s) => s.source !== "path");
+  const run = stream ?? requirePagedRunStmt(h, ctx.name);
   const req: string[] = [];
   if (pathParams.length > 0) {
     req.push(
@@ -324,8 +328,12 @@ function pagedRunRoute(
       ...queryParams.map((p) => `${p.name}: ${zodFor(p.type, "query")}`),
       `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`,
       `pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE})`,
-      `sort: z.string().default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
-      `dir: z.string().default("asc")`,
+      ...(stream
+        ? []
+        : [
+            `sort: z.string().default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
+            `dir: z.string().default("asc")`,
+          ]),
     ].join(", ")} })`,
   );
   return [
@@ -343,12 +351,16 @@ function pagedRunRoute(
     "    }),",
     "    async (c) => {",
     `      const query = c.req.valid("query") as Record<string, unknown> & { page: number; pageSize: number; sort?: string; dir?: string };`,
-    ...(pathParams.length > 0
-      ? [
-          '      const input: Record<string, unknown> = { ...query, ...(c.req.valid("param") as Record<string, unknown>) };',
-        ]
-      : ["      const input: Record<string, unknown> = query;"]),
-    `      return c.json(pageOf(filterRows(store.rows(${JSON.stringify(run.aggName)}), ${runCriteria(h, ctx) ?? "input"}), query), 200);`,
+    ...(stream
+      ? []
+      : pathParams.length > 0
+        ? [
+            '      const input: Record<string, unknown> = { ...query, ...(c.req.valid("param") as Record<string, unknown>) };',
+          ]
+        : ["      const input: Record<string, unknown> = query;"]),
+    stream
+      ? "      return c.json(pageOf([], query), 200);"
+      : `      return c.json(pageOf(filterRows(store.rows(${JSON.stringify(run.aggName)}), ${runCriteria(h, ctx) ?? "input"}), query), 200);`,
     "    },",
     "  );",
     "",
