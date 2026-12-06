@@ -103,7 +103,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   const J = JSON.stringify;
   // When the deployable is `auth: required` the generated boot module
   // (index.ts) registers a verifier before serving — but we boot via
-  // `createApp` (http/index.ts), which does NOT, so `verifyUserOrThrow` would
+  // `createApp` (host/app.ts), which does NOT, so `verifyUserOrThrow` would
   // throw "No user verifier is registered".  Re-register the SAME verifier the
   // generated boot module would, matched to the auth flavour:
   //   • devstub — no `auth {}` block: re-register the dev-stub (accept every
