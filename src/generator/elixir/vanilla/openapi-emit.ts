@@ -91,6 +91,18 @@ import { exInt32Range } from "./codec-spelling-ex.js";
 import { denialOverrides, denialStatus } from "./denial.js";
 import { isAbstractBase, isTphBase } from "./inheritance-emit.js";
 import { emitsRestDelete } from "./rest-surface.js";
+import {
+  apiModule,
+  apiSchemaFile,
+  apiSchemasModule,
+  apiSpecFile,
+  apiSpecModule,
+  webPlatformFile,
+  webPlatformModule,
+  webPlatformRelative,
+  webPlatformSchemaFile,
+  webPlatformSchemasModule,
+} from "../layout.js";
 
 /** Substitute a literal 404 with the `httpStatus`-resolved `NotFound` status.
  *
@@ -161,6 +173,14 @@ function opUnionSuccessAlias(variants: TypeIR[], ctx: EnrichedBoundedContextIR):
   return upperFirst(opUnionResponses(variants, ctx).successName);
 }
 
+/** Resolves a schema name to the module that declares it: a schema lives in the
+ *  unit of the api serving the context it belongs to, or in the platform's
+ *  schemas when it is shared (value objects, enums, the problem body). */
+export type SchemaRefs = (name: string) => string;
+
+/** The shared reference every `File` field crosses the wire as. */
+const FILE_REF_SCHEMA = "FileRef";
+
 export interface OpenApiEmitArgs {
   contexts: EnrichedBoundedContextIR[];
   deployable: DeployableIR;
@@ -169,6 +189,8 @@ export interface OpenApiEmitArgs {
   appName: string;
   /** PascalCase module prefix, e.g. "PhoenixApp" */
   appModule: string;
+  /** The api unit holding a hosted context's controllers and schemas. */
+  apiOf: (context: string) => string;
 }
 
 export interface OpenApiEmitResult {
@@ -200,13 +222,18 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
   // of the command surface (an event-triggered saga has no POST route but
   // is still observable).
   const observableWorkflows: WorkflowIR[] = [];
+  const observableWorkflowsOf: Array<{ ctx: EnrichedBoundedContextIR; wf: WorkflowIR }> = [];
 
   for (const ctx of contexts) {
     for (const agg of ctx.aggregates) allAggregates.push({ ctx, agg });
     // Event-triggered-only workflows expose no HTTP route (dispatch-only).
     for (const wf of ctx.workflows.filter(workflowEmitsCommandRoute))
       allWorkflows.push({ ctx, wf });
-    for (const wf of ctx.workflows) if (wf.instanceWireShape) observableWorkflows.push(wf);
+    for (const wf of ctx.workflows) {
+      if (!wf.instanceWireShape) continue;
+      observableWorkflows.push(wf);
+      observableWorkflowsOf.push({ ctx, wf });
+    }
   }
 
   // Request-component names, resolved ONCE over the whole deployable (F-026).
@@ -251,39 +278,30 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
   ];
   const reqNameFor = requestComponentNamerFor(requestComponentOwners);
 
-  // --- Per-Api spec module ---------------------------------------------------
-  // In Loom v0, there is one spec module per deployable (one api per deployable),
-  // named after the served `api` when the deployable declares one.
-  //
-  // `serves:` is OPTIONAL, and it only ever named the module: every path and
-  // schema below is derived from the hosted `contexts`, not from the `api`
-  // declaration.  So a deployable declared with `contexts:` alone falls back to
-  // the app name and still publishes the same route-derived document the other
-  // four backends publish either way (F15,
-  // `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/schemathesis-findings-2026-08.md`).  Without the fallback such
-  // a deployable emits no spec module, no OpenapiController and no
-  // `/openapi.json` route at all.
-  const servedApi = deployable.serves?.[0];
-  const apiSnake = servedApi ? snake(servedApi) : appName;
-  const apiPascal = servedApi ? upperFirst(servedApi) : appModule;
-
-  const operations = apiOperations(
-    webModule,
-    allAggregates,
-    allWorkflows,
-    observableWorkflows,
-    reqNameFor,
-    servedRoutes(args),
-  );
-  files.set(
-    `lib/${appName}_web/api/${apiSnake}_spec.ex`,
-    renderApiSpec(appModule, webModule, apiPascal),
-  );
-
-  // --- Schema modules -------------------------------------------------------
-  // Collect schemas: value objects, aggregate parts, aggregate response/request,
-  // workflow request.
-  const schemaDir = `lib/${appName}_web/api/schemas`;
+  // --- Schema plan ----------------------------------------------------------
+  // Every schema module is declared first (name, home unit, renderer) and
+  // rendered once the homes are known, because a schema names the modules of
+  // the schemas it references.  A schema lives in the unit of the api serving
+  // the context it belongs to; value objects, enums and the shared bodies
+  // (problem details, file reference, audit entry, `can_<op>` answer) are used
+  // by every api, so they live in the platform's schemas.
+  type SchemaUnit = "platform" | { api: string };
+  interface SchemaDef {
+    name: string;
+    stem: string;
+    unit: SchemaUnit;
+    render: (refs: SchemaRefs) => string;
+  }
+  const defs: SchemaDef[] = [];
+  const def = (
+    unit: SchemaUnit,
+    name: string,
+    stem: string,
+    render: (refs: SchemaRefs) => string,
+  ): void => {
+    defs.push({ name, stem, unit, render });
+  };
+  const ownedBy = (ctx: EnrichedBoundedContextIR): SchemaUnit => ({ api: args.apiOf(ctx.name) });
 
   // Value objects (referenced in multiple contexts — deduplicate by name)
   const emittedVOs = new Set<string>();
@@ -291,13 +309,13 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
     for (const vo of ctx.valueObjects) {
       if (emittedVOs.has(vo.name)) continue;
       emittedVOs.add(vo.name);
-      files.set(`${schemaDir}/${snake(vo.name)}.ex`, renderValueObjectSchema(vo, webModule));
+      def("platform", vo.name, snake(vo.name), (refs) => renderValueObjectSchema(vo, refs));
     }
   }
 
   // Shared RFC 7807 error body — referenced by every operation's declared
   // 4xx/5xx responses (see errorResponseEntries).
-  files.set(`${schemaDir}/problem_details.ex`, renderProblemDetailsSchema(webModule));
+  def("platform", "ProblemDetails", "problem_details", renderProblemDetailsSchema);
 
   // Enum schemas — a named string schema carrying the allowed value-set,
   // referenced by `$ref` from any enum-typed property.  De-duplicated by
@@ -308,7 +326,7 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
     for (const en of ctx.enums) {
       if (emittedEnums.has(en.name)) continue;
       emittedEnums.add(en.name);
-      files.set(`${schemaDir}/${snake(en.name)}.ex`, renderEnumSchema(en, webModule));
+      def("platform", en.name, snake(en.name), (refs) => renderEnumSchema(en, refs));
     }
   }
 
@@ -325,12 +343,12 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
   for (const vo of unhosted.valueObjects) {
     if (emittedVOs.has(vo.name)) continue;
     emittedVOs.add(vo.name);
-    files.set(`${schemaDir}/${snake(vo.name)}.ex`, renderValueObjectSchema(vo, webModule));
+    def("platform", vo.name, snake(vo.name), (refs) => renderValueObjectSchema(vo, refs));
   }
   for (const en of unhosted.enums) {
     if (emittedEnums.has(en.name)) continue;
     emittedEnums.add(en.name);
-    files.set(`${schemaDir}/${snake(en.name)}.ex`, renderEnumSchema(en, webModule));
+    def("platform", en.name, snake(en.name), (refs) => renderEnumSchema(en, refs));
   }
 
   // Entity parts (deduplication by name)
@@ -339,38 +357,38 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
     for (const part of agg.parts) {
       if (emittedParts.has(part.name)) continue;
       emittedParts.add(part.name);
-      files.set(
-        `${schemaDir}/${snake(part.name)}_response.ex`,
-        renderPartResponseSchema(part, webModule, ctx.payloads),
+      def(ownedBy(ctx), `${part.name}Response`, `${snake(part.name)}_response`, (refs) =>
+        renderPartResponseSchema(part, refs, ctx.payloads),
       );
     }
   }
 
   // Aggregate response + list response + create request + operation requests
   for (const { ctx, agg } of allAggregates) {
+    const unit = ownedBy(ctx);
     // Response — an abstract base's is the tagged union of its concretes'.
     const poly = isAbstractBase(agg) ? polymorphicReadFor(agg, ctx.aggregates) : undefined;
-    files.set(
-      `${schemaDir}/${snake(agg.name)}_response.ex`,
+    def(unit, `${agg.name}Response`, `${snake(agg.name)}_response`, (refs) =>
       poly
         ? renderPolymorphicResponseSchema(
             agg,
             poly.variants.map((v) => v.tag),
-            webModule,
+            refs,
           )
-        : renderAggregateResponseSchema(agg, webModule, ctx.payloads),
+        : renderAggregateResponseSchema(agg, refs, ctx.payloads),
     );
     if (poly) {
-      files.set(
-        `${schemaDir}/${snake(agg.name)}_paged.ex`,
-        renderAggregatePagedResponseSchema(agg, SCHEMA_NAMES.paged(agg.name), webModule, true),
+      def(unit, SCHEMA_NAMES.paged(agg.name), `${snake(agg.name)}_paged`, (refs) =>
+        renderAggregatePagedResponseSchema(agg, SCHEMA_NAMES.paged(agg.name), refs, true),
       );
     }
     // List response — an abstract base's list is the paged envelope instead.
     if (!poly) {
-      files.set(
-        `${schemaDir}/${snake(agg.name)}_list_response.ex`,
-        renderAggregateListResponseSchema(agg, webModule),
+      def(
+        unit,
+        SCHEMA_NAMES.listResponse(agg.name),
+        `${snake(agg.name)}_list_response`,
+        (refs) => renderAggregateListResponseSchema(agg, refs),
       );
     }
     // Paged envelope schema — emitted when this aggregate's implicit
@@ -381,9 +399,8 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
     // Hono/.NET add-when-used behavior.
     const pagedName = pagedFindName(ctx, agg);
     if (pagedName) {
-      files.set(
-        `${schemaDir}/${snake(pagedName)}.ex`,
-        renderAggregatePagedResponseSchema(agg, pagedName, webModule),
+      def(unit, pagedName, snake(pagedName), (refs) =>
+        renderAggregatePagedResponseSchema(agg, pagedName, refs),
       );
     }
     // Create request and response — only for a served create, the same gate
@@ -392,17 +409,15 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
     // operation loop below.
     if (servesCreate(ctx, agg)) {
       const createReqName = reqNameFor({ kind: "create", aggregate: agg.name });
-      files.set(
-        `${schemaDir}/${snake(createReqName)}.ex`,
-        renderCreateRequestSchema(agg, webModule, createReqName, ctx.payloads),
+      def(unit, createReqName, snake(createReqName), (refs) =>
+        renderCreateRequestSchema(agg, refs, createReqName, ctx.payloads),
       );
     }
     // `{ id }`, matching Hono/.NET's Create<Agg>Response — documented by the
     // derived create and by a creating handler's explicit route.
     if (servesCreate(ctx, agg) || answersIdOf(ctx, agg.name)) {
-      files.set(
-        `${schemaDir}/create_${snake(agg.name)}_response.ex`,
-        renderCreateResponseSchema(agg, webModule),
+      def(unit, `Create${agg.name}Response`, `create_${snake(agg.name)}_response`, (refs) =>
+        renderCreateResponseSchema(agg, refs),
       );
     }
     // Per-operation request schemas
@@ -417,12 +432,8 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
         aggregate: agg.name,
         operation: op.name,
       });
-      files.set(
-        `${schemaDir}/${snake(reqName)}.ex`,
-        renderOperationRequestSchema(op, webModule, reqName),
-      );
+      def(unit, reqName, snake(reqName), (refs) => renderOperationRequestSchema(op, refs, reqName));
     }
-    void ctx;
   }
 
   // Operation-return union DTOs (`operation reserve(): Project or
@@ -458,16 +469,14 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
       const unionName = opUnionSuccessAlias(type.variants, ctx);
       if (emittedOpUnions.has(unionName)) continue;
       emittedOpUnions.add(unionName);
-      files.set(
-        `${schemaDir}/${snake(unionName)}.ex`,
-        renderOperationUnionSchema(unionName, split.success, ctx, webModule),
+      def(ownedBy(ctx), unionName, snake(unionName), (refs) =>
+        renderOperationUnionSchema(unionName, split.success, ctx, refs),
       );
       for (const arm of split.errors) {
         if (emittedOpUnions.has(arm.problemName)) continue;
         emittedOpUnions.add(arm.problemName);
-        files.set(
-          `${schemaDir}/${snake(arm.problemName)}.ex`,
-          renderErrorArmProblemSchema(arm, webModule),
+        def(ownedBy(ctx), arm.problemName, snake(arm.problemName), (refs) =>
+          renderErrorArmProblemSchema(arm, refs),
         );
       }
     }
@@ -479,14 +488,14 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
   // describe different keys.  Emitted only when some served aggregate actually
   // has the route.
   if (allAggregates.some(({ ctx, agg }) => servesHistory(ctx, agg))) {
-    files.set(`${schemaDir}/${snake(AUDIT_ENTRY_TYPE)}.ex`, renderAuditEntrySchema(webModule));
+    def("platform", AUDIT_ENTRY_TYPE, snake(AUDIT_ENTRY_TYPE), renderAuditEntrySchema);
   }
 
   // CanResponse `{ allowed }` — the side-effect-free `can_<op>` companion of a
   // `when`-gated operation (criterion.md, use site 2).  One shared schema,
   // emitted when any served op carries a `when` gate.
   if (allAggregates.some(({ agg }) => agg.operations.some(isPermissionQueryOp))) {
-    files.set(`${schemaDir}/can_response.ex`, renderCanResponseSchema(webModule));
+    def("platform", "CanResponse", "can_response", renderCanResponseSchema);
   }
 
   // Declared record payloads a workflow param names — the
@@ -502,40 +511,72 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
     for (const pl of workflowParamPayloads(ctx)) {
       if (emittedPayloads.has(pl.name)) continue;
       emittedPayloads.add(pl.name);
-      files.set(
-        `${schemaDir}/${snake(pl.name)}_response.ex`,
-        renderPayloadResponseSchema(pl, webModule),
+      def(ownedBy(ctx), `${pl.name}Response`, `${snake(pl.name)}_response`, (refs) =>
+        renderPayloadResponseSchema(pl, refs),
       );
     }
   }
 
   // Workflow request schemas
-  for (const { wf } of allWorkflows) {
+  for (const { ctx, wf } of allWorkflows) {
     // Path from the resolved name -- see the operation loop above.
     const reqName = reqNameFor({ kind: "workflow", workflow: wf.name });
-    files.set(
-      `${schemaDir}/${snake(reqName)}.ex`,
-      renderWorkflowRequestSchema(wf, webModule, reqName),
+    def(ownedBy(ctx), reqName, snake(reqName), (refs) =>
+      renderWorkflowRequestSchema(wf, refs, reqName),
     );
   }
 
   // Observable-workflow instance schemas — `<Wf>InstanceResponse` (the
   // instanceWireShape projection) + its named `<Wf>InstanceListResponse`
   // array carrier, matching Hono / .NET / Python / Java.
-  for (const wf of observableWorkflows) {
-    files.set(
-      `${schemaDir}/${snake(wf.name)}_instance_response.ex`,
-      renderWorkflowInstanceResponseSchema(wf, webModule),
+  for (const { ctx, wf } of observableWorkflowsOf) {
+    def(
+      ownedBy(ctx),
+      SCHEMA_NAMES.instanceResponse(wf.name),
+      `${snake(wf.name)}_instance_response`,
+      (refs) => renderWorkflowInstanceResponseSchema(wf, refs),
     );
-    files.set(
-      `${schemaDir}/${snake(wf.name)}_instance_list_response.ex`,
-      renderWorkflowInstanceListResponseSchema(wf, webModule),
+    def(
+      ownedBy(ctx),
+      SCHEMA_NAMES.instanceListResponse(wf.name),
+      `${snake(wf.name)}_instance_list_response`,
+      (refs) => renderWorkflowInstanceListResponseSchema(wf, refs),
     );
   }
 
-  // --- OpenAPI controller ---------------------------------------------------
-  const controllerPath = `lib/${appName}_web/controllers/openapi_controller.ex`;
-  files.set(controllerPath, renderOpenapiController(appModule, webModule, apiPascal));
+  // Where each schema lives.  `FileRef`, `AuditEntry` and `CanResponse` are
+  // always the platform's, declared or not, so a reference never dangles on a
+  // home.
+  const homes = new Map<string, SchemaUnit>(
+    [FILE_REF_SCHEMA, AUDIT_ENTRY_TYPE, "CanResponse"].map((n) => [n, "platform"] as const),
+  );
+  for (const d of defs) if (!homes.has(d.name)) homes.set(d.name, d.unit);
+  const refs: SchemaRefs = (name) => {
+    const unit = homes.get(name);
+    if (!unit) throw new Error(`elixir openapi: schema ${name} has no home`);
+    return `${
+      unit === "platform"
+        ? webPlatformSchemasModule(webModule)
+        : apiSchemasModule(webModule, unit.api)
+    }.${name}`;
+  };
+  const schemaFile = (unit: SchemaUnit, stem: string): string =>
+    unit === "platform" ? webPlatformSchemaFile(appName, stem) : apiSchemaFile(appName, unit.api, stem);
+  for (const d of defs) files.set(schemaFile(homes.get(d.name) ?? d.unit, d.stem), d.render(refs));
+
+  // --- The spec module and the controller serving it ---------------------------
+  // One document per deployable: its paths come from the router, so every api
+  // unit's documented actions are in it.
+  files.set(apiSpecFile(appName), renderApiSpec(appModule, webModule));
+  files.set(webPlatformFile(appName, "OpenapiController"), renderOpenapiController(webModule));
+  const operations = apiOperations(
+    refs,
+    allAggregates,
+    allWorkflows,
+    observableWorkflows,
+    reqNameFor,
+    servedRoutes(args),
+  );
 
   // --- Route entry ----------------------------------------------------------
   // Served at the router ROOT (`!root:` sentinel — like /health, /ready), not
@@ -544,14 +585,14 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
   routes.push({
     method: "get",
     path: "!root:/openapi.json",
-    controller: "OpenapiController",
+    controller: webPlatformRelative("OpenapiController"),
     action: ":index",
   });
 
   // A `File` field references the one named `FileRef` component every backend
   // publishes; the module exists only when some schema reaches for it.
-  if ([...files.values()].some((c) => c.includes(`${webModule}.Api.Schemas.FileRef`))) {
-    files.set(`${schemaDir}/file_ref.ex`, renderFileRefSchema(webModule));
+  if ([...files.values()].some((c) => c.includes(refs(FILE_REF_SCHEMA)))) {
+    files.set(webPlatformSchemaFile(appName, "file_ref"), renderFileRefSchema(refs));
   }
 
   for (const [path, content] of files) {
@@ -622,7 +663,7 @@ function pathIdParam(): string {
  *  gate's error-response dimension compares equal. */
 function errorResponses(
   kind: OpErrorKind,
-  schemasModule: string,
+  refs: SchemaRefs,
   guarded = false,
   /** Structural-conflict resolver — routes the destroy FK-restrict
    *  409 (`ReferencedInUse`) through the `httpStatus` mapper so the OpenAPI
@@ -632,14 +673,14 @@ function errorResponses(
    *  arm's conditional not-found rung.  See `errorStatuses`. */
   opts?: { readsAggregate?: boolean },
 ): string[] {
-  return statusResponses(errorStatuses(kind, guarded, resolve, opts), schemasModule);
+  return statusResponses(errorStatuses(kind, guarded, resolve, opts), refs);
 }
 
 /** The same ProblemDetails responses for an explicit status list — used where
  *  the status set isn't a matrix kind. */
 function statusResponses(
   statuses: readonly number[],
-  schemasModule: string,
+  refs: SchemaRefs,
   /** An operation-return union's error arms by status (M-FT.24): such a
    *  status declares ProblemDetails OR the arms' problem bodies. */
   armsByStatus?: ReadonlyMap<number, readonly OpUnionErrorArm[]>,
@@ -648,17 +689,17 @@ function statusResponses(
     const arms = armsByStatus?.get(s) ?? [];
     const schema = arms.length
       ? `%OpenApiSpex.Schema{anyOf: [${[
-          `${schemasModule}.ProblemDetails`,
-          ...arms.map((a) => `${schemasModule}.${a.problemName}`),
+          refs("ProblemDetails"),
+          ...arms.map((a) => refs(a.problemName)),
         ].join(", ")}]}`
-      : `${schemasModule}.ProblemDetails`;
+      : refs("ProblemDetails");
     return `${s} => %OpenApiSpex.Response{description: "${exReasonPhrase(s)}", content: %{"${PROBLEM_JSON}" => %OpenApiSpex.MediaType{schema: ${schema}}}}`;
   });
 }
 
 /** Every operation the deployable's API controllers document. */
 function apiOperations(
-  webModule: string,
+  refs: SchemaRefs,
   allAggregates: Array<{ ctx: EnrichedBoundedContextIR; agg: EnrichedAggregateIR }>,
   allWorkflows: Array<{ ctx: EnrichedBoundedContextIR; wf: WorkflowIR }>,
   observableWorkflows: WorkflowIR[],
@@ -670,7 +711,6 @@ function apiOperations(
    *  hosted context its handler lives in. */
   explicitRoutes: readonly ExplicitRoute[],
 ): ElixirApiOperation[] {
-  const schemasModule = `${webModule}.Api.Schemas`;
   const ops: ElixirApiOperation[] = [];
 
   // Workflow commands: POST /workflows/<slug>.  `create(…): T` answers 200
@@ -689,7 +729,7 @@ function apiOperations(
       tags: ["workflows"],
       parameters: [],
       requestBody: jsonRequestBody(
-        `${schemasModule}.${reqNameFor({ kind: "workflow", workflow: wf.name })}`,
+        refs(reqNameFor({ kind: "workflow", workflow: wf.name })),
         !commandBodyOptional(wf.params),
       ),
       responses: [
@@ -698,11 +738,11 @@ function apiOperations(
               200,
               "OK",
               entryUnion
-                ? `${schemasModule}.${opUnionSuccessAlias(entryUnion.variants, ctx)}`
-                : openApiType(result.type, schemasModule),
+                ? refs(opUnionSuccessAlias(entryUnion.variants, ctx))
+                : openApiType(result.type, refs),
             )
           : NO_CONTENT_RESPONSE,
-        ...statusResponses(workflowRouteErrorStatuses(wf, ctx), schemasModule),
+        ...statusResponses(workflowRouteErrorStatuses(wf, ctx), refs),
       ],
     });
   }
@@ -721,7 +761,7 @@ function apiOperations(
         tags: ["workflows"],
         parameters: [],
         responses: [
-          jsonResponse(200, "OK", `${schemasModule}.${SCHEMA_NAMES.instanceListResponse(wf.name)}`),
+          jsonResponse(200, "OK", refs(SCHEMA_NAMES.instanceListResponse(wf.name))),
         ],
       },
       {
@@ -732,8 +772,8 @@ function apiOperations(
         tags: ["workflows"],
         parameters: [pathIdParam()],
         responses: [
-          jsonResponse(200, "OK", `${schemasModule}.${SCHEMA_NAMES.instanceResponse(wf.name)}`),
-          ...errorResponses("getById", schemasModule),
+          jsonResponse(200, "OK", refs(SCHEMA_NAMES.instanceResponse(wf.name))),
+          ...errorResponses("getById", refs),
         ],
       },
     );
@@ -755,10 +795,10 @@ function apiOperations(
     const served = servedOperationEntries(agg, derivedOps);
     const opPath = (o: ApiOperationIR): string => `/${aggSlug}${relativeOpPath(o)}`;
     const resolved = (statuses: readonly number[]) =>
-      statusResponses(withResolvedNotFound(statuses, notFoundStatus), schemasModule);
+      statusResponses(withResolvedNotFound(statuses, notFoundStatus), refs);
 
     if (isAbstractBase(agg)) {
-      ops.push(...polymorphicOperations(agg, ctx, aggSlug, schemasModule));
+      ops.push(...polymorphicOperations(agg, ctx, aggSlug, refs));
     } else {
       // The implicit findAll is paged for plain single-table relational
       // aggregates: the list 200 carries the `<Agg>Paged` envelope and the
@@ -777,7 +817,7 @@ function apiOperations(
           jsonResponse(
             200,
             "OK",
-            `${schemasModule}.${listPagedName ?? SCHEMA_NAMES.listResponse(agg.name)}`,
+            refs(listPagedName ?? SCHEMA_NAMES.listResponse(agg.name)),
           ),
           ...resolved(
             derivedOps.find((o) => o.kind === "find" && o.find?.name === "all")?.errorStatuses ??
@@ -797,12 +837,12 @@ function apiOperations(
           tags,
           parameters: [],
           requestBody: jsonRequestBody(
-            `${schemasModule}.${reqNameFor({ kind: "create", aggregate: agg.name })}`,
+            refs(reqNameFor({ kind: "create", aggregate: agg.name })),
             !commandBodyOptional(createRequestFields(ctx.payloads, agg)),
           ),
           responses: [
-            jsonResponse(201, "Created", `${schemasModule}.Create${agg.name}Response`),
-            ...statusResponses([...createEntry.errorStatuses], schemasModule),
+            jsonResponse(201, "Created", refs(`Create${agg.name}Response`)),
+            ...statusResponses([...createEntry.errorStatuses], refs),
           ],
         });
       }
@@ -814,7 +854,7 @@ function apiOperations(
         tags,
         parameters: [pathIdParam()],
         responses: [
-          jsonResponse(200, "OK", `${schemasModule}.${agg.name}Response`),
+          jsonResponse(200, "OK", refs(`${agg.name}Response`)),
           ...resolved(
             derivedOps.find((o) => o.kind === "getById")?.errorStatuses ?? [exStatus("not-found")],
           ),
@@ -856,7 +896,7 @@ function apiOperations(
           jsonResponse(
             200,
             "OK",
-            `%OpenApiSpex.Schema{type: :array, items: ${schemasModule}.${AUDIT_ENTRY_TYPE}}`,
+            `%OpenApiSpex.Schema{type: :array, items: ${refs(AUDIT_ENTRY_TYPE)}}`,
           ),
           ...resolved(
             ladderPredicates(findLadder(historyFind))[0]
@@ -879,8 +919,8 @@ function apiOperations(
             200,
             "OK",
             op.returnType.kind === "union"
-              ? `${schemasModule}.${opUnionSuccessAlias(op.returnType.variants, ctx)}`
-              : openApiType(op.returnType, schemasModule),
+              ? refs(opUnionSuccessAlias(op.returnType.variants, ctx))
+              : openApiType(op.returnType, refs),
           )
         : NO_CONTENT_RESPONSE;
       ops.push({
@@ -894,7 +934,7 @@ function apiOperations(
         requestBody:
           op.params.length > 0
             ? jsonRequestBody(
-                `${schemasModule}.${reqNameFor({ kind: "operation", aggregate: agg.name, operation: op.name })}`,
+                refs(reqNameFor({ kind: "operation", aggregate: agg.name, operation: op.name })),
                 !commandBodyOptional(op.params),
               )
             : undefined,
@@ -902,7 +942,7 @@ function apiOperations(
           success,
           ...statusResponses(
             withResolvedNotFound(entry.errorStatuses, notFoundStatus),
-            schemasModule,
+            refs,
             op.returnType?.kind === "union"
               ? new Map(
                   opUnionResponses(op.returnType.variants, ctx).errorStatuses.map(
@@ -925,7 +965,7 @@ function apiOperations(
           tags,
           parameters: [pathIdParam()],
           responses: [
-            jsonResponse(200, "OK", `${schemasModule}.CanResponse`),
+            jsonResponse(200, "OK", refs("CanResponse")),
             ...resolved(probe.errorStatuses),
           ],
         });
@@ -939,7 +979,7 @@ function apiOperations(
   const published = new Set(ops.map((o) => o.path));
   for (const { api, route, ctx } of explicitRoutes) {
     if (published.has(route.path)) continue;
-    const op = routedOperation(api, route, ctx, schemasModule);
+    const op = routedOperation(api, route, ctx, refs);
     if (op) ops.push(op);
   }
   return ops;
@@ -949,9 +989,9 @@ function apiOperations(
  *  `OpenApiSpex.Paths.from_router/1`, which reads the `operation` spec of
  *  every routed action that declares one; `resolve_schema_modules/1` then
  *  registers every schema module those operations reach in `components`. */
-function renderApiSpec(appModule: string, webModule: string, apiPascal: string): string {
+function renderApiSpec(appModule: string, webModule: string): string {
   return `# Auto-generated.
-defmodule ${webModule}.Api.${apiPascal}Spec do
+defmodule ${apiSpecModule(webModule)} do
   @moduledoc """
   OpenApiSpex-based API spec for this deployable.
 
@@ -1024,29 +1064,30 @@ export function annotateApiControllers(
     if (byKey.has(key)) throw new Error(`elixir openapi: two operations document ${key}`);
     byKey.set(key, op);
   }
-  // controller → action → its documented operation (null = routed, undocumented)
+  // controller module → action → its documented operation (null = routed,
+  // undocumented).  Only routes of an api unit are documented.
   const perController = new Map<string, Map<string, ElixirApiOperation | null>>();
   for (const r of apiRoutes) {
+    if (r.api === undefined) continue;
+    const module = apiModule(webModule, r.api, r.controller);
     const action = r.action.replace(/^:/, "");
-    const actions = perController.get(r.controller) ?? new Map();
-    perController.set(r.controller, actions);
-    const scoped = !r.path.startsWith("!root:") && !r.path.startsWith("!sse:");
-    const key = routeKey(r.method, r.path);
-    const op = scoped ? byKey.get(key) : undefined;
+    const actions = perController.get(module) ?? new Map();
+    perController.set(module, actions);
+    const op = byKey.get(routeKey(r.method, r.path));
     if (op) {
       const prior = actions.get(action);
       if (prior && prior !== op)
-        throw new Error(`elixir openapi: ${r.controller}.${action} mounts two documented routes`);
+        throw new Error(`elixir openapi: ${module}.${action} mounts two documented routes`);
       actions.set(action, op);
     } else if (!actions.has(action)) actions.set(action, null);
   }
 
-  for (const [controller, actions] of perController) {
+  for (const [module, actions] of perController) {
     if (![...actions.values()].some((op) => op !== null)) continue;
-    const header = new RegExp(`^defmodule ${webModule}\\.${controller} do$`, "m");
+    const header = new RegExp(`^defmodule ${module.replaceAll(".", "\\.")} do$`, "m");
     const path = [...out.keys()].find((p) => header.test(out.get(p)!));
-    if (!path) throw new Error(`elixir openapi: no module ${webModule}.${controller}`);
-    rewrite(out, path, withOperations(out.get(path)!, webModule, controller, actions));
+    if (!path) throw new Error(`elixir openapi: no module ${module}`);
+    rewrite(out, path, withOperations(out.get(path)!, webModule, module, actions));
   }
 }
 
@@ -1138,7 +1179,7 @@ const OPENAPI_PRIMITIVE: Record<WirePrimitive, string> = {
 const OPENAPI_ID_SCHEMA = "%OpenApiSpex.Schema{type: :string, format: :uuid}";
 
 /** Map a TypeIR to an OpenApiSpex %Schema{} literal snippet.
- *  `schemasModule` is the `<Web>.Api.Schemas` prefix: enum / entity /
+ *  `refs` resolves a schema name to its module: enum / entity /
  *  value-object refs are emitted as the bare schema MODULE atom (not a raw
  *  `%OpenApiSpex.Reference{}`) so OpenApiSpex's `resolve_schema_modules`
  *  pulls them into `components.schemas`.  A raw `$ref` string is never
@@ -1175,7 +1216,7 @@ function routedOperation(
   api: Pick<ApiIR, "routeStatuses">,
   route: RouteIR,
   ctx: EnrichedBoundedContextIR,
-  schemasModule: string,
+  refs: SchemaRefs,
 ): ElixirApiOperation | undefined {
   const h = routeHandler(route, ctx)?.handler;
   if (!h) return undefined;
@@ -1188,7 +1229,7 @@ function routedOperation(
     .map((p) => {
       const where = source(p.name) === "path" ? "path" : "query";
       const req = where === "path" ? "true" : required(p.type);
-      return `%OpenApiSpex.Parameter{name: :${p.name}, in: :${where}, required: ${req}, schema: ${openApiType(p.type, schemasModule)}}`;
+      return `%OpenApiSpex.Parameter{name: :${p.name}, in: :${where}, required: ${req}, schema: ${openApiType(p.type, refs)}}`;
     });
   if (paged) parameters.push(...pagingQueryParams());
   const bodyParams = paged ? [] : params.filter((p) => source(p.name) === "body");
@@ -1196,7 +1237,7 @@ function routedOperation(
     bodyParams.length > 0
       ? jsonRequestBody(
           `%OpenApiSpex.Schema{type: :object, properties: %{${bodyParams
-            .map((p) => `${p.name}: ${openApiType(p.type, schemasModule)}`)
+            .map((p) => `${p.name}: ${openApiType(p.type, refs)}`)
             .join(", ")}}, required: [${bodyParams
             .filter((p) => required(p.type) === "true")
             .map((p) => `:${p.name}`)
@@ -1208,7 +1249,7 @@ function routedOperation(
   let successSchema: string | undefined;
   if (ret?.kind === "union" && !h.extern) {
     // An expected-failure result (`T or E`): the split union's success arms.
-    successSchema = `${schemasModule}.${opUnionSuccessAlias(ret.variants, ctx)}`;
+    successSchema = refs(opUnionSuccessAlias(ret.variants, ctx));
   } else if (ret && !h.extern && !paged) {
     const info = wireTypeInfo(ret, "response");
     const owning =
@@ -1216,7 +1257,7 @@ function routedOperation(
         ? (ctx.aggregates.find((a) => a.name === info.base) ??
           ctx.aggregates.find((a) => a.parts.some((p) => p.name === info.base)))
         : undefined;
-    if (owning) successSchema = `${schemasModule}.${info.base}Response`;
+    if (owning) successSchema = refs(`${info.base}Response`);
   }
   const ok = routeSuccess(api, route, h);
   const success =
@@ -1224,7 +1265,7 @@ function routedOperation(
       ? jsonResponse(
           ok.status,
           ok.status === 201 ? "Created" : "OK",
-          `${schemasModule}.Create${ok.idOf}Response`,
+          refs(`Create${ok.idOf}Response`),
         )
       : !ret
         ? NO_CONTENT_RESPONSE
@@ -1239,7 +1280,7 @@ function routedOperation(
     tags: [route.path.split("/")[1] ?? ""],
     parameters,
     requestBody,
-    responses: [success, ...statusResponses(routedErrorStatuses(route, h, ctx), schemasModule)],
+    responses: [success, ...statusResponses(routedErrorStatuses(route, h, ctx), refs)],
   };
 }
 
@@ -1257,40 +1298,40 @@ function flatRoutedParams(
   });
 }
 
-function openApiType(t: TypeIR, schemasModule: string): string {
+function openApiType(t: TypeIR, refs: SchemaRefs): string {
   const info = wireTypeInfo(t, "response");
   // Nullable rides on the parent property (`required[]`), not the
   // child schema — peel through.
-  if (info.isNullable) return openApiType(peelNullable(t), schemasModule);
+  if (info.isNullable) return openApiType(peelNullable(t), refs);
   if (info.isCollection) {
-    return `%OpenApiSpex.Schema{type: :array, items: ${openApiType(peelCollection(t), schemasModule)}}`;
+    return `%OpenApiSpex.Schema{type: :array, items: ${openApiType(peelCollection(t), refs)}}`;
   }
   switch (info.refKind) {
     case "primitive":
-      if (info.primitive === "File") return `${schemasModule}.FileRef`;
-      if (info.primitive === "AuditEntry") return `${schemasModule}.${AUDIT_ENTRY_TYPE}`;
+      if (info.primitive === "File") return refs("FileRef");
+      if (info.primitive === "AuditEntry") return refs(AUDIT_ENTRY_TYPE);
       return OPENAPI_PRIMITIVE[info.primitive!];
     case "id":
       return OPENAPI_ID_SCHEMA;
     case "enum":
       // Named string schema carrying the value-set.  Module atom → the
       // resolver registers it in components and rewrites to a `$ref`.
-      return `${schemasModule}.${info.base}`;
+      return refs(info.base);
     case "valueObject":
       // Module atom → `renderValueObjectSchema`'s module is registered in
       // components under the VO's name, so the `$ref` resolves.
-      return `${schemasModule}.${info.base}`;
+      return refs(info.base);
     case "entity":
       // Containment part → its `<Part>Response`, as a module atom so the
       // part schema is registered in components.
-      return `${schemasModule}.${info.base}Response`;
+      return refs(`${info.base}Response`);
     case "provenanced": {
       // The `Provenanced<T>` carrier, inlined like a value object — the
       // value's own schema plus the opaque nullable lineage object.  Publishing
       // a provenanced field as a bare `T` would make the OpenAPI document
       // disagree with the JSON the controller actually serves.
       const props = provenancedEntries(
-        openApiType(info.carried!, schemasModule),
+        openApiType(info.carried!, refs),
         `${OPENAPI_PRIMITIVE.json}`,
       )
         .map(([k, v]) => `${k}: ${v}`)
@@ -1340,7 +1381,7 @@ type SchemaSlot = "response" | "create" | "operation";
 
 function renderProperties(
   fields: Array<{ name: string; type: TypeIR; optional: boolean; wireDefault?: boolean }>,
-  schemasModule: string,
+  refs: SchemaRefs,
   slot: SchemaSlot = "response",
 ): {
   propsLines: string[];
@@ -1360,7 +1401,7 @@ function renderProperties(
     const key = f.name;
     const info = wireTypeInfo(f.type, slot === "response" ? "response" : "request");
     propsLines.push(
-      `      ${key}: ${nullableSchema(openApiType(f.type, schemasModule), info.isNullable)}`,
+      `      ${key}: ${nullableSchema(openApiType(f.type, refs), info.isNullable)}`,
     );
     // RS-26: scoped to CREATE.  An omitted create bool is well-defined
     // (`hasImplicitDefault`), but on an OPERATION body — `update` included —
@@ -1410,10 +1451,10 @@ function renderSchemaModule(
   moduleName: string,
   schemaTitle: string,
   fields: Array<{ name: string; type: TypeIR; optional: boolean; wireDefault?: boolean }>,
-  schemasModule: string,
+  refs: SchemaRefs,
   slot: SchemaSlot = "response",
 ): string {
-  const { propsLines, requiredAtoms } = renderProperties(fields, schemasModule, slot);
+  const { propsLines, requiredAtoms } = renderProperties(fields, refs, slot);
   const propsBlock = propsLines.length > 0 ? propsLines.join(",\n") : "      # no properties";
   const requiredBlock = requiredAtoms.length > 0 ? `[${requiredAtoms.join(", ")}]` : "[]";
   // `OpenApiSpex.schema` defines a struct over the property keys and, by
@@ -1446,9 +1487,9 @@ end
 }
 
 /** The `FileRef` schema module — the wire object a `File` field crosses as. */
-function renderFileRefSchema(webModule: string): string {
+function renderFileRefSchema(refs: SchemaRefs): string {
   return `# Auto-generated.
-defmodule ${webModule}.Api.Schemas.FileRef do
+defmodule ${refs("FileRef")} do
   @moduledoc "Reference to a stored file — the wire shape of a \`File\` field."
 
   require OpenApiSpex
@@ -1476,9 +1517,9 @@ end
  * `applyServerErrors`).  validation-error-extension.md —
  *  all three backends (Hono / .NET / Phoenix) declare the same shape in
  *  lockstep so the cross-backend parity gate stays green. */
-function renderProblemDetailsSchema(webModule: string): string {
+function renderProblemDetailsSchema(refs: SchemaRefs): string {
   return `# Auto-generated.
-defmodule ${webModule}.Api.Schemas.ProblemDetails do
+defmodule ${refs("ProblemDetails")} do
   @moduledoc "RFC 7807 problem details — the shared cross-backend error body."
 
   require OpenApiSpex
@@ -1513,8 +1554,8 @@ end
 `;
 }
 
-function renderEnumSchema(en: EnumIR, webModule: string): string {
-  const moduleName = `${webModule}.Api.Schemas.${en.name}`;
+function renderEnumSchema(en: EnumIR, refs: SchemaRefs): string {
+  const moduleName = refs(en.name);
   const values = en.values.map((v) => `"${v}"`).join(", ");
   return [
     "# Auto-generated.",
@@ -1533,8 +1574,8 @@ function renderEnumSchema(en: EnumIR, webModule: string): string {
   ].join("\n");
 }
 
-function renderValueObjectSchema(vo: ValueObjectIR, webModule: string): string {
-  const moduleName = `${webModule}.Api.Schemas.${vo.name}`;
+function renderValueObjectSchema(vo: ValueObjectIR, refs: SchemaRefs): string {
+  const moduleName = refs(vo.name);
   const fields: Array<{ name: string; type: TypeIR; optional: boolean }> = vo.fields.map(
     (f: FieldIR) => ({
       name: f.name,
@@ -1542,7 +1583,7 @@ function renderValueObjectSchema(vo: ValueObjectIR, webModule: string): string {
       optional: f.optional,
     }),
   );
-  return renderSchemaModule(moduleName, vo.name, fields, `${webModule}.Api.Schemas`);
+  return renderSchemaModule(moduleName, vo.name, fields, refs);
 }
 
 /** The `<Payload>Response` schema module for a declared record payload used as
@@ -1550,8 +1591,8 @@ function renderValueObjectSchema(vo: ValueObjectIR, webModule: string): string {
  *  schema (a payload IS a flat record) — only the module name differs, and it
  *  carries the `Response` suffix because that is the name every backend's
  *  wire-type mapper already renders for an `entity` reference. */
-function renderPayloadResponseSchema(pl: PayloadIR, webModule: string): string {
-  const moduleName = `${webModule}.Api.Schemas.${pl.name}Response`;
+function renderPayloadResponseSchema(pl: PayloadIR, refs: SchemaRefs): string {
+  const moduleName = refs(`${pl.name}Response`);
   const fields: Array<{ name: string; type: TypeIR; optional: boolean }> = pl.fields.map(
     (f: FieldIR) => ({
       name: f.name,
@@ -1559,42 +1600,42 @@ function renderPayloadResponseSchema(pl: PayloadIR, webModule: string): string {
       optional: f.optional,
     }),
   );
-  return renderSchemaModule(moduleName, `${pl.name}Response`, fields, `${webModule}.Api.Schemas`);
+  return renderSchemaModule(moduleName, `${pl.name}Response`, fields, refs);
 }
 
 function renderPartResponseSchema(
   part: EnrichedEntityPartIR,
-  webModule: string,
+  refs: SchemaRefs,
   payloads: readonly PayloadIR[],
 ): string {
-  const moduleName = `${webModule}.Api.Schemas.${part.name}Response`;
+  const moduleName = refs(`${part.name}Response`);
   // The declared response record's rows — what the controller serves.
   const wireFields = responseWireFor(payloads, part);
   return renderSchemaModule(
     moduleName,
     `${part.name}Response`,
     wireFieldsToProps(wireFields),
-    `${webModule}.Api.Schemas`,
+    refs,
   );
 }
 
 function renderAggregateResponseSchema(
   agg: EnrichedAggregateIR,
-  webModule: string,
+  refs: SchemaRefs,
   payloads: readonly PayloadIR[],
 ): string {
-  const moduleName = `${webModule}.Api.Schemas.${agg.name}Response`;
+  const moduleName = refs(`${agg.name}Response`);
   // The declared response record's rows — the read contract the controller's
   // serializer renders too.
   const props = wireFieldsToProps(responseWireFor(payloads, agg));
-  return renderSchemaModule(moduleName, `${agg.name}Response`, props, `${webModule}.Api.Schemas`);
+  return renderSchemaModule(moduleName, `${agg.name}Response`, props, refs);
 }
 
 /** Create-response schema — `{ id }` only, matching Hono/.NET's
  *  `Create<Agg>Response`.  The create endpoint returns just the new id. */
-function renderCanResponseSchema(webModule: string): string {
+function renderCanResponseSchema(refs: SchemaRefs): string {
   return `# Auto-generated.
-defmodule ${webModule}.Api.Schemas.CanResponse do
+defmodule ${refs("CanResponse")} do
   @moduledoc "OpenApiSpex schema for #{__MODULE__}."
 
   require OpenApiSpex
@@ -1620,17 +1661,17 @@ end
  *  wire DTO held for that key, and a typed element would need one schema per
  *  field per aggregate — which is exactly what lets ONE `Timeline` render the
  *  history of ANY audited aggregate. */
-function renderAuditEntrySchema(webModule: string): string {
+function renderAuditEntrySchema(refs: SchemaRefs): string {
   return renderSchemaModule(
-    `${webModule}.Api.Schemas.${AUDIT_ENTRY_TYPE}`,
+    refs(AUDIT_ENTRY_TYPE),
     AUDIT_ENTRY_TYPE,
     wireFieldsToProps(auditEntryWireShape()),
-    `${webModule}.Api.Schemas`,
+    refs,
   );
 }
 
-function renderCreateResponseSchema(agg: AggregateIR, webModule: string): string {
-  const moduleName = `${webModule}.Api.Schemas.Create${agg.name}Response`;
+function renderCreateResponseSchema(agg: AggregateIR, refs: SchemaRefs): string {
+  const moduleName = refs(`Create${agg.name}Response`);
   return `# Auto-generated.
 defmodule ${moduleName} do
   @moduledoc "OpenApiSpex schema for #{__MODULE__}."
@@ -1649,8 +1690,8 @@ end
 `;
 }
 
-function renderAggregateListResponseSchema(agg: AggregateIR, webModule: string): string {
-  const moduleName = `${webModule}.Api.Schemas.${SCHEMA_NAMES.listResponse(agg.name)}`;
+function renderAggregateListResponseSchema(agg: AggregateIR, refs: SchemaRefs): string {
+  const moduleName = refs(SCHEMA_NAMES.listResponse(agg.name));
   // Array-type schema — wraps the item schema reference
   return `# Auto-generated.
 defmodule ${moduleName} do
@@ -1672,9 +1713,9 @@ end
 function renderPolymorphicResponseSchema(
   base: AggregateIR,
   tags: readonly string[],
-  webModule: string,
+  refs: SchemaRefs,
 ): string {
-  const moduleName = `${webModule}.Api.Schemas.${base.name}Response`;
+  const moduleName = refs(`${base.name}Response`);
   const arms = tags.map(
     (t) => `      %OpenApiSpex.Schema{
         allOf: [
@@ -1711,7 +1752,7 @@ function polymorphicOperations(
   base: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
   aggSlug: string,
-  schemasModule: string,
+  refs: SchemaRefs,
 ): ElixirApiOperation[] {
   if (!routedPolymorphicRead(base, ctx)) return [];
   // Each route declares the 403 its derived operation answers.
@@ -1730,8 +1771,8 @@ function polymorphicOperations(
       tags: [aggSlug],
       parameters: pagingQueryParams().slice(0, 2),
       responses: [
-        jsonResponse(200, "OK", `${schemasModule}.${SCHEMA_NAMES.paged(base.name)}`),
-        ...statusResponses([...forbidden("find"), 422], schemasModule),
+        jsonResponse(200, "OK", refs(SCHEMA_NAMES.paged(base.name))),
+        ...statusResponses([...forbidden("find"), 422], refs),
       ],
     },
   ];
@@ -1744,8 +1785,8 @@ function polymorphicOperations(
       tags: [aggSlug],
       parameters: [pathIdParam()],
       responses: [
-        jsonResponse(200, "OK", `${schemasModule}.${base.name}Response`),
-        ...statusResponses([...forbidden("getById"), 404, 422], schemasModule),
+        jsonResponse(200, "OK", refs(`${base.name}Response`)),
+        ...statusResponses([...forbidden("getById"), 404, 422], refs),
       ],
     });
   }
@@ -1792,12 +1833,12 @@ function pagingQueryParams(): string[] {
 function renderAggregatePagedResponseSchema(
   agg: AggregateIR,
   pagedName: string,
-  webModule: string,
+  refs: SchemaRefs,
   /** Reference the item schema by module atom, so OpenApiSpex registers it
    *  even where no other operation names it (a TPC base has no by-id read). */
   atomItems = false,
 ): string {
-  const moduleName = `${webModule}.Api.Schemas.${pagedName}`;
+  const moduleName = refs(pagedName);
   return `# Auto-generated.
 defmodule ${moduleName} do
   @moduledoc "OpenApiSpex schema for #{__MODULE__}."
@@ -1810,7 +1851,7 @@ defmodule ${moduleName} do
     properties: %{
       items: %OpenApiSpex.Schema{
         type: :array,
-        items: ${atomItems ? `${webModule}.Api.Schemas.${agg.name}Response` : `%OpenApiSpex.Reference{"$ref": "#/components/schemas/${agg.name}Response"}`}
+        items: ${atomItems ? refs(`${agg.name}Response`) : `%OpenApiSpex.Reference{"$ref": "#/components/schemas/${agg.name}Response"}`}
       },
       page: %OpenApiSpex.Schema{type: :integer},
       pageSize: %OpenApiSpex.Schema{type: :integer},
@@ -1825,12 +1866,12 @@ end
 
 function renderCreateRequestSchema(
   agg: AggregateIR,
-  webModule: string,
+  refs: SchemaRefs,
   /** Resolved by the caller over the whole deployable (F-026). */
   schemaName: string,
   payloads: readonly PayloadIR[],
 ): string {
-  const moduleName = `${webModule}.Api.Schemas.${schemaName}`;
+  const moduleName = refs(schemaName);
   // The create request is the declared create command record
   // (`createRequestFields`): server-owned fields and an event-sourced
   // aggregate's folded state are not in it.  Optionals ride their own type
@@ -1844,17 +1885,17 @@ function renderCreateRequestSchema(
       optional: f.optional,
       wireDefault: wireCreateDefault(f) !== undefined,
     }));
-  return renderSchemaModule(moduleName, schemaName, fields, `${webModule}.Api.Schemas`, "create");
+  return renderSchemaModule(moduleName, schemaName, fields, refs, "create");
 }
 
 function renderOperationRequestSchema(
   op: import("../../../ir/types/loom-ir.js").OperationIR,
-  webModule: string,
+  refs: SchemaRefs,
   /** Resolved by the caller over the whole deployable (F-026) -- owner-qualified
    *  when this name would otherwise collide with a workflow's. */
   schemaName: string,
 ): string {
-  const moduleName = `${webModule}.Api.Schemas.${schemaName}`;
+  const moduleName = refs(schemaName);
   // Optionality rides on the param's own type nullability — a nullable
   // param (`description?` etc., as crudish's `update` carries through from
   // a nullable field) is NOT required.  Hono derives the same from
@@ -1874,18 +1915,18 @@ function renderOperationRequestSchema(
     moduleName,
     schemaName,
     fields,
-    `${webModule}.Api.Schemas`,
+    refs,
     "operation",
   );
 }
 
 function renderWorkflowRequestSchema(
   wf: import("../../../ir/types/loom-ir.js").WorkflowIR,
-  webModule: string,
+  refs: SchemaRefs,
   /** Resolved by the caller over the whole deployable (F-026). */
   schemaName: string,
 ): string {
-  const moduleName = `${webModule}.Api.Schemas.${schemaName}`;
+  const moduleName = refs(schemaName);
   const fields: Array<{ name: string; type: TypeIR; optional: boolean }> = wf.params.map(
     (p: ParamIR) => ({
       name: p.name,
@@ -1897,7 +1938,7 @@ function renderWorkflowRequestSchema(
     moduleName,
     schemaName,
     fields,
-    `${webModule}.Api.Schemas`,
+    refs,
     "operation",
   );
 }
@@ -1912,9 +1953,8 @@ function renderOperationUnionSchema(
   unionName: string,
   members: readonly UnionMember[],
   _ctx: EnrichedBoundedContextIR,
-  webModule: string,
+  refs: SchemaRefs,
 ): string {
-  const schemasModule = `${webModule}.Api.Schemas`;
   const arms = members.map((m) => {
     const tagProp = `        type: %OpenApiSpex.Schema{type: :string, enum: ["${m.tag}"]}`;
     if (m.shape === "none") {
@@ -1931,14 +1971,14 @@ ${tagProp}
         type: :object,
         properties: %{
 ${tagProp},
-        value: ${openApiType(m.type, schemasModule)}
+        value: ${openApiType(m.type, refs)}
         },
         required: [:type, :value]
       }`;
     }
     const { propsLines, requiredAtoms } = renderProperties(
       m.fields.map((f) => ({ name: f.name, type: f.type, optional: f.optional })),
-      schemasModule,
+      refs,
     );
     const indented = propsLines.map((l) => `  ${l}`);
     return `      %OpenApiSpex.Schema{
@@ -1950,7 +1990,7 @@ ${[tagProp, ...indented].join(",\n")}
       }`;
   });
   return `# Auto-generated.
-defmodule ${schemasModule}.${unionName} do
+defmodule ${refs(unionName)} do
   @moduledoc "OpenApiSpex schema for #{__MODULE__}."
 
   require OpenApiSpex
@@ -1968,15 +2008,14 @@ end
 /** An operation-return union's error-arm problem body (M-FT.24): the shared
  *  ProblemDetails plus the arm's fields, required — the controller merges the
  *  arm's whole value into the problem it answers. */
-function renderErrorArmProblemSchema(arm: OpUnionErrorArm, webModule: string): string {
-  const schemasModule = `${webModule}.Api.Schemas`;
+function renderErrorArmProblemSchema(arm: OpUnionErrorArm, refs: SchemaRefs): string {
   const { propsLines, requiredAtoms } = renderProperties(
     arm.fields.map((f) => ({ name: f.name, type: f.type, optional: f.optional })),
-    schemasModule,
+    refs,
   );
   const indented = propsLines.map((l) => `    ${l}`);
   return `# Auto-generated.
-defmodule ${schemasModule}.${arm.problemName} do
+defmodule ${refs(arm.problemName)} do
   @moduledoc "OpenApiSpex schema for #{__MODULE__}."
 
   require OpenApiSpex
@@ -1984,7 +2023,7 @@ defmodule ${schemasModule}.${arm.problemName} do
   OpenApiSpex.schema(%{
     title: "${arm.problemName}",
     allOf: [
-      ${schemasModule}.ProblemDetails,
+      ${refs("ProblemDetails")},
       %OpenApiSpex.Schema{
         type: :object,
         properties: %{
@@ -2004,15 +2043,14 @@ end
  *  non-optional wire field. */
 function renderWorkflowInstanceResponseSchema(
   wf: import("../../../ir/types/loom-ir.js").WorkflowIR,
-  webModule: string,
+  refs: SchemaRefs,
 ): string {
-  const schemasModule = `${webModule}.Api.Schemas`;
   const schemaName = SCHEMA_NAMES.instanceResponse(wf.name);
   return renderSchemaModule(
-    `${schemasModule}.${schemaName}`,
+    refs(schemaName),
     schemaName,
     wireFieldsToProps(wf.instanceWireShape ?? []),
-    schemasModule,
+    refs,
   );
 }
 
@@ -2021,12 +2059,11 @@ function renderWorkflowInstanceResponseSchema(
  *  pattern as `renderViewResponseSchema`). */
 function renderWorkflowInstanceListResponseSchema(
   wf: import("../../../ir/types/loom-ir.js").WorkflowIR,
-  webModule: string,
+  refs: SchemaRefs,
 ): string {
-  const schemasModule = `${webModule}.Api.Schemas`;
   const schemaName = SCHEMA_NAMES.instanceListResponse(wf.name);
   return `# Auto-generated.
-defmodule ${schemasModule}.${schemaName} do
+defmodule ${refs(schemaName)} do
   @moduledoc "OpenApiSpex schema for #{__MODULE__}."
 
   require OpenApiSpex
@@ -2034,7 +2071,7 @@ defmodule ${schemasModule}.${schemaName} do
   OpenApiSpex.schema(%{
     title: "${schemaName}",
     type: :array,
-    items: ${schemasModule}.${SCHEMA_NAMES.instanceResponse(wf.name)}
+    items: ${refs(SCHEMA_NAMES.instanceResponse(wf.name))}
   })
 end
 `;
@@ -2044,10 +2081,10 @@ end
 // OpenAPI controller renderer
 // ---------------------------------------------------------------------------
 
-function renderOpenapiController(_appModule: string, webModule: string, apiPascal: string): string {
-  const specModule = `${webModule}.Api.${apiPascal}Spec`;
+function renderOpenapiController(webModule: string): string {
+  const specModule = apiSpecModule(webModule);
   return `# Auto-generated.
-defmodule ${webModule}.OpenapiController do
+defmodule ${webPlatformModule(webModule, "OpenapiController")} do
   use ${webModule}, :controller
 
   @moduledoc """

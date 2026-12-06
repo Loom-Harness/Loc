@@ -115,6 +115,7 @@ import { renderEctoDefault } from "./schema-emit.js";
 import { stampAssignmentPairs, stampUsesPrincipal, stampUsesPrincipalFor } from "./stamp-emit.js";
 import { decideArmBeforePersist, returnCanFail } from "./union-return-emit.js";
 import { savesLockVersion } from "./version-check-ex.js";
+import { platformModule } from "../layout.js";
 /** True iff the aggregate's effective saving shape is `document` (binding-aware,
  *  matching the migration + validator).  `sys` may be absent in a few legacy
  *  test paths — then the header alone decides (`agg.savingShape`). */
@@ -1241,7 +1242,7 @@ export function renderDocSaveFunction(
   @spec ${fn}(${aggModule}.t(), boolean()) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | :conflict}
   def ${fn}(%${aggModule}{} = row, inserted \\\\ false) do
-    case ${appModule}.Repo.Records.get(${aggModule}, row.id) do
+    case ${platformModule(appModule, "Records")}.get(${aggModule}, row.id) do
       nil ->
         {:error, :conflict}
 
@@ -1257,7 +1258,7 @@ ${version}
   @spec ${fn}(${aggModule}.t(), boolean(), [(${aggModule}.t() -> term())]) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | term()}
   def ${fn}(%${aggModule}{} = row, inserted \\\\ false, staged \\\\ []) do
-    case ${appModule}.Repo.Records.get(${aggModule}, row.id) do
+    case ${platformModule(appModule, "Records")}.get(${aggModule}, row.id) do
       nil ->
         {:error, :conflict}
 

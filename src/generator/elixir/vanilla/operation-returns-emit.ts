@@ -93,6 +93,7 @@ import {
 } from "./union-return-emit.js";
 import { valueRowFieldsOf } from "./value-collection-schema-emit.js";
 import { EXPECTED_VERSION_BIND, recordAtExpected, savesLockVersion } from "./version-check-ex.js";
+import { areaNamespace, platformModule } from "../layout.js";
 
 /** One operation body's exact emitted text plus its per-statement
  *  sub-regions — surfaced by `renderReturningOpFunction` (and the sibling
@@ -686,7 +687,7 @@ function emitParts(
   for (const s of op.statements) {
     if (s.kind !== "emit") continue;
     const fields = s.fields.map((f) => `${snake(f.name)}: ${renderExpr(f.value, rc)}`).join(", ");
-    const struct = `%${rc.contextModule}.Events.${upperFirst(s.eventName)}{${fields}}`;
+    const struct = `%${areaNamespace(rc.contextModule, "events")}.${upperFirst(s.eventName)}{${fields}}`;
     const evVar = `loom_event_${i}`;
     // Narrative line at the dispatch seam — event_type stays a per-event LITERAL
     // (byte-similar to the pre-hoist emit arm; asserted by the obs / narrative-log
@@ -705,7 +706,7 @@ function emitParts(
     out.push({
       bind: [`${indents.bind}${evVar} = ${struct}`, `${indents.bind}${logCall}`],
       dispatch: dispatchCall ? [`${indents.dispatch}${dispatchCall}`] : [],
-      broadcast: [`${indents.broadcast}${appModule}.PostCommit.broadcast(${evVar})`],
+      broadcast: [`${indents.broadcast}${platformModule(appModule, "PostCommit")}.broadcast(${evVar})`],
       origin: s.origin,
       eventName: s.eventName,
     });
@@ -784,7 +785,7 @@ function renderStagedEmitParts(
     for (const d of p.dispatch) {
       after.push(
         channels && !durable
-          ? `${indents.after}${appModule}.PostCommit.run(fn -> ${d} end)`
+          ? `${indents.after}${platformModule(appModule, "PostCommit")}.run(fn -> ${d} end)`
           : `${indents.after}${d}`,
       );
     }
@@ -1655,14 +1656,14 @@ export function renderReturningStmt(
       // Broadcast a domain event — same form the vanilla workflow body emits.
       const fields = s.fields.map((f) => `${snake(f.name)}: ${renderExpr(f.value, rc)}`).join(", ");
       const appModule = rc.contextModule.split(".")[0]!;
-      const struct = `%${rc.contextModule}.Events.${upperFirst(s.eventName)}{${fields}}`;
+      const struct = `%${areaNamespace(rc.contextModule, "events")}.${upperFirst(s.eventName)}{${fields}}`;
       // Narrative line at the dispatch seam (catalog `event_dispatched`) before
       // the broadcast.  The host module declares `require Logger`.
       const logCall = renderPhoenixLogCall("eventDispatched", [
         { name: "event_type", valueExpr: `"${upperFirst(s.eventName)}"` },
         ...(rc.agg ? [{ name: "aggregate", valueExpr: `"${upperFirst(rc.agg.name)}"` }] : []),
       ]);
-      return `    ${logCall}\n    ${appModule}.PostCommit.broadcast(${struct})`;
+      return `    ${logCall}\n    ${platformModule(appModule, "PostCommit")}.broadcast(${struct})`;
     }
     case "expression":
       return `    _ = ${renderExpr(s.expr, rc)}`;

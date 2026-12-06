@@ -32,6 +32,7 @@ import type {
 import { isRefCollectionType, refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { snake, upperFirst } from "../../../util/naming.js";
 import { ectoIdType } from "../dispatch-emit.js";
+import { platformModule } from "../layout.js";
 
 /** One reference-collection field paired with its enriched association. */
 export interface RefCollField {
@@ -325,7 +326,7 @@ function refCollPutHelper(appModule: string): string {
         ids = ids |> List.wrap() |> Enum.map(&to_string/1)
         # Linking rows by id is a write, not a read: it resolves them outside the
         # read scope (\`skip_filters: :all\`); the reads that serve them are scoped.
-        targets = ${appModule}.Repo.Records.all(from(t in target_mod, where: t.id in ^ids), skip_filters: :all)
+        targets = ${platformModule(appModule, "Records")}.all(from(t in target_mod, where: t.id in ^ids), skip_filters: :all)
         Ecto.Changeset.put_assoc(changeset, field, targets)
     end
   end

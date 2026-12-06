@@ -19,6 +19,7 @@ import { renderExpr } from "../render-expr.js";
 import { denialOverrides, denialResponse } from "./denial.js";
 import { effectiveGate } from "./gate.js";
 import { mapTypeToEcto, renderValueColumnsFn, valueObjectColumns } from "./schema-emit.js";
+import { apiFile, apiModule, contextAreaFile, contextFile, platformModule, webPlatformModule } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -72,7 +73,7 @@ export function emitVanillaProjectionSchemas(
   const refs: VanillaProjectionRef[] = [];
   for (const proj of folded) {
     out.set(
-      `lib/${appName}/${ctxSnake}/projections/${N.stem(proj.name)}_row.ex`,
+      contextAreaFile(appName, ctxSnake, "projections", `${N.stem(proj.name)}_row.ex`),
       renderProjectionRowSchema(contextModule, proj, enumsByName, valueObjectPool(ctx), schema),
     );
     refs.push({ ctx, proj });
@@ -157,6 +158,8 @@ ${renderValueColumnsFn(valueSpecs)}end
 export function emitVanillaProjectionsController(
   appName: string,
   appModule: string,
+  /** The api unit holding the controller. */
+  api: string,
   projections: VanillaProjectionRef[],
   out: Map<string, string>,
 ): ApiRoute[] {
@@ -167,7 +170,7 @@ export function emitVanillaProjectionsController(
   for (const [ctxName, refs] of byCtx) {
     const contextModule = `${appModule}.${N.type(ctxName)}`;
     out.set(
-      `lib/${appName}/${N.stem(ctxName)}/projection_reads.ex`,
+      contextFile(appName, N.stem(ctxName), "projection_reads.ex"),
       renderProjectionReads(appModule, contextModule, refs),
     );
   }
@@ -176,11 +179,11 @@ export function emitVanillaProjectionsController(
     .join("\n\n");
 
   out.set(
-    `lib/${appName}_web/controllers/projections_controller.ex`,
+    apiFile(appName, api, "projections_controller.ex"),
     `# Auto-generated.
-defmodule ${webModule}.ProjectionsController do
+defmodule ${apiModule(webModule, api, "ProjectionsController")} do
   use ${webModule}, :controller
-  alias ${webModule}.ProblemDetails
+  alias ${webPlatformModule(webModule, "ProblemDetails")}
 
   @moduledoc """
   Read-only HTTP entry points for projection read models (projection.md).
@@ -303,12 +306,12 @@ function renderProjectionReads(
     const userParam = floor.length > 0 ? "current_user" : "";
     const all =
       floor.length > 0
-        ? `${appModule}.Repo.Records.all(from(r in ${rowMod}, where: ${floor.map((t, i) => `r.${t.column} == ^scope${i}`).join(" and ")}))`
-        : `${appModule}.Repo.Records.all(${rowMod})`;
+        ? `${platformModule(appModule, "Records")}.all(from(r in ${rowMod}, where: ${floor.map((t, i) => `r.${t.column} == ^scope${i}`).join(" and ")}))`
+        : `${platformModule(appModule, "Records")}.all(${rowMod})`;
     const one =
       floor.length > 0
-        ? `${appModule}.Repo.Records.get_by(${rowMod}, ${[`${corrCol}: key`, ...floor.map((t, i) => `${t.column}: scope${i}`)].join(", ")})`
-        : `${appModule}.Repo.Records.get(${rowMod}, key)`;
+        ? `${platformModule(appModule, "Records")}.get_by(${rowMod}, ${[`${corrCol}: key`, ...floor.map((t, i) => `${t.column}: scope${i}`)].join(", ")})`
+        : `${platformModule(appModule, "Records")}.get(${rowMod}, key)`;
     return [
       `  @doc "Every ${proj.name} row."`,
       `  def ${projectionRowsFn(proj)}(${userParam}) do`,

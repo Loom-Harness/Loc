@@ -64,6 +64,7 @@ import {
 } from "./ref-collection-emit.js";
 import { valueCollectionModule, valueCollectionsWithVo } from "./value-collection-schema-emit.js";
 import { valueObjectColumnType } from "./value-object-type-emit.js";
+import { contextFile, platformTestFile } from "../layout.js";
 /** An aggregate's nested entity-part containments are persisted RELATIONALLY
  *  (each part a child table the root `has_many`s + `cast_assoc`s, §11c) rather
  *  than folded inline as `embeds_many` jsonb — true only for a relational-shaped
@@ -131,7 +132,7 @@ export function emitVanillaSchemas(
     if (!isDoc) {
       for (const rc of foreignRefCollFields(agg, pool)) {
         out.set(
-          `lib/${appSnake}/${ctxSnake}/${rc.assoc.joinTable}.ex`,
+          contextFile(appSnake, ctxSnake, `${rc.assoc.joinTable}.ex`),
           renderRefRowSchema(appModule, ctxModule, rc, schemaPrefix),
         );
       }
@@ -145,10 +146,10 @@ export function emitVanillaSchemas(
     // An app that stores a value object as leaf columns carries the generated
     // test of the rule `<App>.Repo.Records` composes it by.
     if (schemaModule.includes("def __value_columns__")) {
-      out.set("test/repo/records_test.exs", renderRecordsTest(appModule));
+      out.set(platformTestFile("Records"), renderRecordsTest(appModule));
       out.set("test/test_helper.exs", "ExUnit.start()\n");
     }
-    const schemaPath = `lib/${appSnake}/${ctxSnake}/${aggSnake}.ex`;
+    const schemaPath = contextFile(appSnake, ctxSnake, `${aggSnake}.ex`);
     const schemaContent = inspectImpl ? `${schemaModule}\n${inspectImpl}` : schemaModule;
     out.set(schemaPath, schemaContent);
     sourcemap?.file(schemaPath, schemaContent, agg.origin, `${ctx.name}.${agg.name}`);
@@ -160,7 +161,7 @@ export function emitVanillaSchemas(
     const relational = usesRelationalContainments(agg, ctx, sys);
     for (const part of agg.parts) {
       out.set(
-        `lib/${appSnake}/${ctxSnake}/${snake(part.name)}.ex`,
+        contextFile(appSnake, ctxSnake, `${snake(part.name)}.ex`),
         renderPartSchema(
           appModule,
           ctxModule,

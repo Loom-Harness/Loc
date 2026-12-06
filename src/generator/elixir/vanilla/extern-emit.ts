@@ -34,6 +34,7 @@ import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { snake, upperFirst } from "../../../util/naming.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
+import { contextFile, kernelModule } from "../layout.js";
 
 /** A non-CRUD `extern` operation — the ops this seam handles.  (CRUD-reserved
  *  names never carry `extern`; they route through the generic create/update
@@ -108,7 +109,7 @@ export function emitVanillaExternModules(
       )
       .join("\n");
     out.set(
-      `lib/${appSnake}/${ctxSnake}/${aggSnake}_extern.ex`,
+      contextFile(appSnake, ctxSnake, `${aggSnake}_extern.ex`),
       `defmodule ${behaviourMod} do
   @moduledoc """
   Extern-hook contract for \`${aggPascal}\` — one \`@callback\` per \`extern\`
@@ -133,14 +134,14 @@ end
         const opSnake = snake(op.name);
         return `  @impl true
   def ${opSnake}(%${aggModule}{} = _record, _params) do
-    raise ${appModule}.NotImplementedError,
+    raise ${kernelModule(appModule, "NotImplementedError")},
           "extern operation \`${op.name}\` on ${aggPascal} is not implemented — " <>
-            "fill in lib/${appSnake}/${ctxSnake}/${aggSnake}_extern_impl.ex"
+            "fill in ${contextFile(appSnake, ctxSnake, `${aggSnake}_extern_impl.ex`)}"
   end`;
       })
       .join("\n\n");
     out.set(
-      `lib/${appSnake}/${ctxSnake}/${aggSnake}_extern_impl.ex`,
+      contextFile(appSnake, ctxSnake, `${aggSnake}_extern_impl.ex`),
       hatchStub(
         `# This file is yours: it is written only when it is missing, and
 # regeneration never overwrites it, so your implementation survives.

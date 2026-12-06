@@ -10,6 +10,7 @@ import { isEventSourced } from "./eventsourced-emit.js";
 import { isOpTree } from "./op-tree.js";
 import { opEmitsEvent, opRewritesRelation, opWrittenFields } from "./operation-returns-emit.js";
 import { refCollFields } from "./ref-collection-emit.js";
+import { platformModule } from "../layout.js";
 
 /** Can `op` run on an in-memory handle and leave its write to `__save_<agg>`?
  *  Its apply step answers the changed struct (and a returning op's value);
@@ -94,7 +95,7 @@ export function saveFnName(aggName: string): string {
  *  the commit and drops them on a rollback. */
 export function stagedSaveTransaction(appModule: string, repoMod: string, indent: string): string {
   return [
-    `${appModule}.PostCommit.transaction(fn ->`,
+    `${platformModule(appModule, "PostCommit")}.transaction(fn ->`,
     `  ${appModule}.Repo.transaction(fn ->`,
     `    case ${repoMod}.persist_change(changeset) do`,
     `      {:ok, saved} ->`,

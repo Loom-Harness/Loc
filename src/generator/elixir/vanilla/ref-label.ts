@@ -34,6 +34,7 @@ import { aggregateUsesPrincipalContextFilter } from "./capability-filter.js";
 import { isVanillaDocAgg } from "./document-emit.js";
 import { isEventSourced } from "./eventsourced-emit.js";
 import { isAbstractBase } from "./inheritance-emit.js";
+import { platformModule } from "../layout.js";
 
 /** Whether the aggregate's rows load as plain Ecto structs with one key per
  *  declared field (not a jsonb document, an event log, or a polymorphic base). */
@@ -102,7 +103,7 @@ export function renderRefLabelFacade(
 
       ids ->
         from(record in ${schema}, where: record.id in ^ids)
-        |> ${appModule}.Repo.Records.all()
+        |> ${platformModule(appModule, "Records")}.all()
         |> Map.new(fn record -> {record.id, ${aggSnake}_label(record)} end)
     end
   end`;

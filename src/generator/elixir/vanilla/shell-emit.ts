@@ -91,6 +91,22 @@ import {
 import { renderObanConfig } from "./scheduler-emit.js";
 import { renderVanillaSecurityHeaders } from "./security-headers-emit.js";
 import { renderLoomValueObjectModule } from "./value-object-type-emit.js";
+import {
+  hostFile,
+  kernelColumnTypeFile,
+  kernelFile,
+  kernelModule,
+  platformFile,
+  platformModule,
+  WEB_SCHEMAS_PATH_PATTERN,
+  apiNamespace,
+  IMPLICIT_API,
+  webControllerFile,
+  webEntryFile,
+  webFile,
+  webPlatformFile,
+  webPlatformModule,
+} from "../layout.js";
 
 export function emitVanillaShellFiles(
   appName: string,
@@ -202,11 +218,11 @@ export function emitVanillaShellFiles(
   // `server_starting` / `server_listening` / `server_shutdown` /
   // `server_drained` events at the supervisor boundary.  Its children
   // list references `${appModule}.Repo`, `Phoenix.PubSub`,
-  // `${appModule}.Telemetry`, `${appModule}Web.Endpoint` — vanilla
+  // `${platformModule(appModule, "Telemetry")}`, `${appModule}Web.Endpoint` — vanilla
   // emits each of those (Telemetry is at lib/<app>/telemetry.ex,
   // not lib/<app>_web/telemetry.ex).
   out.set(
-    `lib/${appName}/application.ex`,
+    hostFile(appName, "application.ex"),
     renderApplication(
       appName,
       appModule,
@@ -240,67 +256,67 @@ export function emitVanillaShellFiles(
       ),
     );
   }
-  out.set(`lib/${appName}/repo.ex`, renderVanillaRepo(appName, appModule));
+  out.set(hostFile(appName, "repo.ex"), renderVanillaRepo(appName, appModule));
   // Cross-backend log envelope — `<App>.LogFormatter` renders one JSON
   // line per Logger event preserving the catalog metadata (event,
   // request_id, method, path, status, duration_ms, …).  Wired into
   // `:logger`'s default formatter via config/config.exs.
-  out.set(`lib/${appName}/log_formatter.ex`, renderLogFormatter(appModule));
+  out.set(platformFile(appName, "LogFormatter"), renderLogFormatter(appModule));
   // Catalog `:telemetry` translator — attaches to Phoenix endpoint
   // events and emits `request_start` / `request_end` over the JSON
   // envelope.  `emitTrace: false` omits domain-trace handlers that would
   // reference `[:ash, …]` telemetry events the plain backend never raises.
-  out.set(`lib/${appName}/telemetry.ex`, renderTelemetry({ appName, appModule }));
+  out.set(platformFile(appName, "Telemetry"), renderTelemetry({ appName, appModule }));
   // Ambient execution-context carrier (Logger.metadata) — the Plug is mounted
   // in the endpoint after Plug.RequestId.
   out.set(
-    `lib/${appName}/request_context.ex`,
+    platformFile(appName, "RequestContext"),
     renderRequestContext(appModule, { source: sourceLocale, negotiated: i18nEnabled }),
   );
   // Post-commit effect buffer a transactional workflow opens (M-T4.3 item 6).
-  out.set(`lib/${appName}/post_commit.ex`, renderPostCommit(appModule));
+  out.set(platformFile(appName, "PostCommit"), renderPostCommit(appModule));
   // The typed guard denial a pure body (`function` / `domainService` /
   // pure-core op) raises — `<App>.GuardError`, with the rung in its `:kind`
   // field so the controller rescue routes on a FIELD rather than on the
   // message prefix.  Domain layer, not `<App>Web.*`: `function-emit` /
-  out.set(`lib/${appName}/guard_error.ex`, renderGuardErrorModule(appModule));
+  out.set(kernelFile(appName, "GuardError"), renderGuardErrorModule(appModule));
   // A guarded write that finds its stored row no longer satisfying a save-time
   // precondition raises this; the fault handler answers it.
   const savePreconditionDocs = savePreconditionProblemsOf(modelTextContexts);
   if (savePreconditionDocs.length > 0) {
     out.set(
-      `lib/${appName}/save_precondition_error.ex`,
+      kernelFile(appName, "SavePreconditionError"),
       renderSavePreconditionErrorModule(appModule, savePreconditionDocs),
     );
   }
-  out.set(`lib/${appName}/not_implemented_error.ex`, renderNotImplementedErrorModule(appModule));
+  out.set(kernelFile(appName, "NotImplementedError"), renderNotImplementedErrorModule(appModule));
   out.set(
-    `lib/${appName}/malformed_if_match_error.ex`,
+    kernelFile(appName, "MalformedIfMatchError"),
     renderMalformedIfMatchErrorModule(appModule),
   );
-  out.set(`lib/${appName}/guard_error.ex`, renderGuardErrorModule(appModule));
+  out.set(kernelFile(appName, "GuardError"), renderGuardErrorModule(appModule));
   // The declared-`datetime` column type — a UTC instant at MILLISECOND
   // precision (RS-38).  Every datetime field of every schema is typed as it.
-  out.set(`lib/${appName}/loom_datetime.ex`, renderLoomDatetimeModule());
+  out.set(kernelColumnTypeFile(appName, "loom_datetime"), renderLoomDatetimeModule());
   // The single value-object column type + value-object equality — every VO
   // column is typed as it and every VO `==` calls it.
-  out.set(`lib/${appName}/loom_value_object.ex`, renderLoomValueObjectModule());
+  out.set(kernelColumnTypeFile(appName, "loom_value_object"), renderLoomValueObjectModule());
   // The read/write seam: every emitted read composes a stored value object
   // from its leaf columns here, every write decomposes it (records-emit.ts).
-  out.set(`lib/${appName}/repo/records.ex`, renderRecordsModule(appModule));
+  out.set(platformFile(appName, "Records"), renderRecordsModule(appModule));
   out.set(
-    `lib/${appName}_web.ex`,
+    webEntryFile(appName),
     // The TEMPLATE-side gate is the ui, not the merged catalog: `pgettext/2` in
     // `html_helpers` exists for `~H` templates, and a JSON-API-only deployable
     // has none (its 422 handler calls the gettext runtime fully-qualified).
     renderVanillaWebModule(appName, appModule, hasLiveView, i18nUi !== undefined, icuEnabled),
   );
   out.set(
-    `lib/${appName}_web/endpoint.ex`,
+    webFile(appName, "endpoint.ex"),
     renderVanillaEndpoint(appName, appModule, hasLiveView, hasEmbeddedSpa),
   );
   out.set(
-    `lib/${appName}_web/router.ex`,
+    webFile(appName, "router.ex"),
     renderVanillaRouter(
       appModule,
       apiRoutes,
@@ -316,7 +332,7 @@ export function emitVanillaShellFiles(
   // first) and redirects `/` → `/app`.  Emitted only for a `hosts:` deployable.
   if (hasEmbeddedSpa) {
     out.set(
-      `lib/${appName}_web/controllers/spa_controller.ex`,
+      webControllerFile(appName, "spa_controller.ex"),
       renderVanillaSpaController(appName, appModule),
     );
   }
@@ -326,16 +342,16 @@ export function emitVanillaShellFiles(
   // JSON-API-only deployable (no LiveView dep to support them).
   if (hasLiveView) {
     out.set(
-      `lib/${appName}_web/components/core_components.ex`,
+      webFile(appName, "components/core_components.ex"),
       pack.render("core-components", {
         webModule: `${appModule}Web`,
         sortEvent: RT.sortEvent,
         pageEvent: RT.pageEvent,
       }),
     );
-    out.set(`lib/${appName}_web/components/layouts.ex`, renderLayouts(appName, appModule));
+    out.set(webFile(appName, "components/layouts.ex"), renderLayouts(appName, appModule));
     out.set(
-      `lib/${appName}_web/components/layouts/root.html.heex`,
+      webFile(appName, "components/layouts/root.html.heex"),
       pack.render("main", {
         appName,
         lang: sourceLocale,
@@ -348,7 +364,7 @@ export function emitVanillaShellFiles(
     // The app layout's chrome strings arrive pre-rendered (raw English, or
     // the pgettext call under i18n) so the pack template only places them.
     out.set(
-      `lib/${appName}_web/components/layouts/app.html.heex`,
+      webFile(appName, "components/layouts/app.html.heex"),
       pack.render("app-shell", {
         hasSidebar,
         webModule: `${appModule}Web`,
@@ -363,7 +379,7 @@ export function emitVanillaShellFiles(
             : "",
       }),
     );
-    out.set(`lib/${appName}_web/nav.ex`, renderLiveNav(appModule));
+    out.set(webFile(appName, "nav.ex"), renderLiveNav(appModule));
   }
   // Translation runtime — the Gettext backend, plus the source-language
   // catalog built from the SAME `buildUiCatalog` the other five frontends'
@@ -375,8 +391,8 @@ export function emitVanillaShellFiles(
   // backend + catalog too.  Neither half ⇒ no module, no `priv/gettext`, no
   // dep.
   if (i18nEnabled) {
-    out.set(`lib/${appName}_web/gettext.ex`, renderGettextBackend(appName, appModule));
-    out.set(`lib/${appName}_web/locale.ex`, renderLocaleModule(appModule, localeModel, icuEnabled));
+    out.set(webFile(appName, "gettext.ex"), renderGettextBackend(appName, appModule));
+    out.set(webFile(appName, "locale.ex"), renderLocaleModule(appModule, localeModel, icuEnabled));
     if (localeNegotiation) {
       // The negotiation fallbacks are only worth a generated test where there
       // is something to negotiate.  `mix test` needs the helper whether or not
@@ -384,8 +400,8 @@ export function emitVanillaShellFiles(
       // the identical file).
       out.set("test/test_helper.exs", "ExUnit.start()\n");
       out.set("test/locale_test.exs", renderLocaleTest(appModule, localeModel, hasLiveView));
-      out.set(`lib/${appName}_web/locale_plug.ex`, renderLocalePlug(appModule));
-      out.set(`lib/${appName}_web/locale_hook.ex`, renderLocaleHook(appModule));
+      out.set(webFile(appName, "locale_plug.ex"), renderLocalePlug(appModule));
+      out.set(webFile(appName, "locale_hook.ex"), renderLocaleHook(appModule));
     }
     // The active HEEx pack's DECLARED chrome (D-PACK-CHROME) — English baked
     // into the pack's own `.hbs`, which no IR walk sees.  `pack ?` because a
@@ -434,17 +450,17 @@ export function emitVanillaShellFiles(
     // it — and only for a ui with an interpolated message.
     if (icuEnabled) {
       out.set(
-        `lib/${appName}/cldr.ex`,
+        hostFile(appName, "cldr.ex"),
         renderCldrBackend(
           appModule,
           sourceLocale,
           localeModel.entries.map((e) => e.tag),
         ),
       );
-      out.set(`lib/${appName}_web/i18n.ex`, renderIcuRuntime(appModule));
+      out.set(webFile(appName, "i18n.ex"), renderIcuRuntime(appModule));
     }
   }
-  out.set(`lib/${appName}_web/controllers/error_json.ex`, renderVanillaErrorJson(appModule));
+  out.set(webPlatformFile(appName, "ErrorJSON"), renderVanillaErrorJson(appModule));
   // Global error boundary + failure sink, the HEEx arm.  Only when
   // this deployable mounts LiveView: with `json` alone in `render_errors`'
   // `formats:` list (below), an HTML-accepting request that errors
@@ -460,7 +476,7 @@ export function emitVanillaShellFiles(
   // for free once the socket is live; only the DEAD path needs one added.
   if (hasLiveView) {
     out.set(
-      `lib/${appName}_web/controllers/error_html.ex`,
+      webPlatformFile(appName, "ErrorHTML"),
       renderVanillaErrorHtml(appModule, {
         source: sourceLocale,
         dir: localeModel.entries[0]?.dir ?? "ltr",
@@ -468,32 +484,32 @@ export function emitVanillaShellFiles(
       }),
     );
   }
-  out.set(`lib/${appName}_web/security_headers.ex`, renderVanillaSecurityHeaders(appModule));
+  out.set(webPlatformFile(appName, "SecurityHeaders"), renderVanillaSecurityHeaders(appModule));
   out.set(
-    `lib/${appName}_web/body_parser.ex`,
+    webFile(appName, "body_parser.ex"),
     renderVanillaBodyParser(
       appModule,
       apiRoutes.filter((r) => r.bodyless && !r.path.startsWith("!root:")),
     ),
   );
   out.set(
-    `lib/${appName}_web/fault_handler.ex`,
+    webFile(appName, "fault_handler.ex"),
     renderVanillaFaultHandler(appModule, savePreconditionDocs.length > 0),
   );
   out.set(
-    `lib/${appName}_web/controllers/not_found_controller.ex`,
+    webPlatformFile(appName, "NotFoundController"),
     renderVanillaNotFoundController(appModule),
   );
   out.set(
-    `lib/${appName}_web/controllers/health_controller.ex`,
+    webPlatformFile(appName, "HealthController"),
     renderVanillaHealthController(appModule),
   );
   out.set(
-    `lib/${appName}_web/controllers/metrics_controller.ex`,
+    webPlatformFile(appName, "MetricsController"),
     renderVanillaMetricsController(appModule),
   );
   out.set(
-    `lib/${appName}_web/controllers/test_reset_controller.ex`,
+    webPlatformFile(appName, "TestResetController"),
     renderVanillaTestResetController(appModule, seedModules),
   );
   out.set(
@@ -623,7 +639,7 @@ defmodule ${appModule}.MixProject do
       setup: ["deps.get", "ecto.setup"],
       "ecto.setup": ["ecto.create", "ecto.migrate"],
       # One run per migration chain, each against its own schema_migrations
-      # (lib/${appName}/release.ex) — Ecto's own task runs one folder.
+      # (${hostFile(appName, "release.ex")}) — Ecto's own task runs one folder.
       "ecto.migrate": ["run --no-start -e ${appModule}.Release.migrate()"],
       "ecto.reset": ["ecto.drop", "ecto.setup"]${assetsAlias}
     ]
@@ -633,17 +649,17 @@ end
 }
 
 function renderVanillaFormatterExs(): string {
-  // The generated OpenApiSpex contract layer (lib/<app>_web/api/**) is a
-  // machine-emitted nested-struct literal that `mix format` reflows by width; it
-  // is never hand-edited, so it is excluded from the format gate.  Every
-  // hand-extendable file (domain, controllers, workflows) IS formatted.
-  // `.formatter.exs` is evaluated, so `inputs` is computed and the `_web/api/`
-  // subtree rejected.
+  // The generated OpenApiSpex schema modules (every unit's `schemas/` folder
+  // under `lib/<app>_web/`) are machine-emitted nested-struct literals that
+  // `mix format` reflows by width; they are never hand-edited, so they are
+  // excluded from the format gate.  Every hand-extendable file (domain,
+  // controllers, workflows) IS formatted.  `.formatter.exs` is evaluated, so
+  // `inputs` is computed and the schema subtrees rejected.
   return `[
   import_deps: [:ecto, :ecto_sql, :phoenix],
   inputs:
     (["mix.exs", ".formatter.exs"] ++ Path.wildcard("{config,lib,test}/**/*.{ex,exs}"))
-    |> Enum.reject(&String.contains?(&1, "_web/api/"))
+    |> Enum.reject(&Regex.match?(~r{${WEB_SCHEMAS_PATH_PATTERN}}, &1))
 ]
 `;
 }
@@ -853,10 +869,10 @@ defmodule ${appModule}Web.Endpoint do
 
 ${liveSocket}  # First, so every response the endpoint sends — static assets included —
   # carries the baseline security headers.
-  plug ${appModule}Web.SecurityHeaders
+  plug ${webPlatformModule(`${appModule}Web`, "SecurityHeaders")}
 
 ${liveViewPlugs}${spaStaticPlug}  plug Plug.RequestId
-  plug ${appModule}.RequestContext
+  plug ${platformModule(appModule, "RequestContext")}
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
   plug ${appModule}Web.BodyParser,
@@ -961,14 +977,42 @@ function renderVanillaRouter(
   const scoped = apiRoutes.filter(
     (r) => !r.path.startsWith("!root:") && !r.path.startsWith("!sse:"),
   );
-  const scopedApiRoutes = [...scoped.filter((r) => r.first), ...scoped.filter((r) => !r.first)];
-  const routeLines = withStaticSubpathGuards(scopedApiRoutes)
-    .map((r) =>
-      r.guard
-        ? `    match :*, "${r.path}", NotFoundController, :not_found`
-        : `    ${r.method} "${r.path}", ${r.controller}, ${r.action}`,
-    )
-    .join("\n");
+  const webModule = `${appModule}Web`;
+  // One `scope "/api"` per served api, in front of its own controllers.  An api
+  // unit with a `first` route is mounted ahead of the others, so the route that
+  // out-specifies a derived one is matched first, wherever the derived one lives;
+  // the unit's own routes keep their relative order.
+  const unitsOf = new Map<string, ApiRoute[]>();
+  for (const r of [...scoped.filter((r) => r.first), ...scoped.filter((r) => !r.first)]) {
+    const api = r.api ?? IMPLICIT_API;
+    unitsOf.set(api, [...(unitsOf.get(api) ?? []), r]);
+  }
+  const units = [...unitsOf].sort(
+    ([, a], [, b]) => Number(b.some((r) => r.first)) - Number(a.some((r) => r.first)),
+  );
+  const routeBlock = (routes: readonly ApiRoute[]): string =>
+    withStaticSubpathGuards(routes)
+      .map((r) =>
+        r.guard
+          ? `    match :*, "${r.path}", ${webPlatformModule(webModule, "NotFoundController")}, :not_found`
+          : `    ${r.method} "${r.path}", ${r.controller}, ${r.action}`,
+      )
+      .join("\n");
+  const apiScopes =
+    units.length === 0
+      ? `  scope "/api", ${webModule} do
+    pipe_through :api
+  end
+`
+      : units
+          .map(
+            ([api, routes]) => `  scope "/api", ${apiNamespace(webModule, api)} do
+    pipe_through :api
+${routeBlock(routes)}
+  end
+`,
+          )
+          .join("\n");
   const rootApiLines = rootApiRoutes
     .map((r) => {
       const path = r.path.slice("!root:".length);
@@ -1024,7 +1068,6 @@ ${sseLines}
   // `scope "/", ${appModule}Web` block.  Emitted only when the deployable
   // mounts a HEEx `ui:`.
   const hasLiveView = liveRoutes.length > 0;
-  const webModule = `${appModule}Web`;
   const liveLines = liveRoutes
     .map((r) => {
       const local = r.liveModule.startsWith(`${webModule}.`)
@@ -1128,15 +1171,15 @@ ${browserPipeline}${spaPipeline}
   end
 
   scope "/health" do
-    get "/", ${appModule}Web.HealthController, :liveness
+    get "/", ${webPlatformModule(`${appModule}Web`, "HealthController")}, :liveness
   end
 
   scope "/ready" do
-    get "/", ${appModule}Web.HealthController, :readiness
+    get "/", ${webPlatformModule(`${appModule}Web`, "HealthController")}, :readiness
   end
 
   scope "/metrics" do
-    get "/", ${appModule}Web.MetricsController, :index
+    get "/", ${webPlatformModule(`${appModule}Web`, "MetricsController")}, :index
   end
 
   # Dev-only state reset for the emitted e2e suite (src/util/test-reset.ts).
@@ -1145,14 +1188,10 @@ ${browserPipeline}${spaPipeline}
   # an auth bypass: the controller requires ${RUNTIME_ENV.testReset}=1 plus the
   # ${RUNTIME_ENV.testResetToken} secret in the ${RUNTIME_HEADERS.testResetToken} header.
   scope "${TEST_RESET_PATH}" do
-    post "/", ${appModule}Web.TestResetController, :reset
+    post "/", ${webPlatformModule(`${appModule}Web`, "TestResetController")}, :reset
   end
 ${rootApiScope}${sseBlock}${liveScope}${authScope}${spaScope}
-  scope "/api", ${appModule}Web do
-    pipe_through :api
-${routeLines}
-  end
-
+${apiScopes}
   # Framework 404 — a path no route matched, or a verb an existing path does
   # not serve (phoenix's router raises NoRouteError for both).  Declared LAST
   # so it fires only when nothing above did.
@@ -1164,8 +1203,8 @@ ${routeLines}
   # set.  So a
   # client that dispatches on the content type saw the API's one non-problem
   # error response here, at the single point every mistyped request lands.
-  scope "/", ${appModule}Web do
-    match :*, "/*path", NotFoundController, :not_found
+  scope "/" do
+    match :*, "/*path", ${webPlatformModule(webModule, "NotFoundController")}, :not_found
   end
 end
 `;
@@ -1315,7 +1354,7 @@ defmodule ${appModule}Web.BodyParser do
         status: status,
         detail: detail,
         instance: conn.request_path,
-        code: ${appModule}Web.ProblemDetails.framework_code(status)
+        code: ${webPlatformModule(`${appModule}Web`, "ProblemDetails")}.framework_code(status)
       })
 
     conn
@@ -1380,7 +1419,7 @@ defmodule ${appModule}Web.FaultHandler do
 
   require Logger
 
-  alias ${appModule}Web.ProblemDetails
+  alias ${webPlatformModule(`${appModule}Web`, "ProblemDetails")}
 
   @impl true
   def init(opts), do: opts
@@ -1433,13 +1472,13 @@ defmodule ${appModule}Web.FaultHandler do
   # An \`extern\` operation whose hand-written body was never filled in: the
   # stub's own message names the file to fill in; it goes to the server log and
   # the response carries the fixed sentence.
-  defp respond(conn, ${exStatus("not-implemented")}, %${appModule}.NotImplementedError{}) do
+  defp respond(conn, ${exStatus("not-implemented")}, %${kernelModule(appModule, "NotImplementedError")}{}) do
     ProblemDetails.problem_response(conn, ${exStatus("not-implemented")}, ${exTitle("not-implemented")}, ${exFixedDetail("not-implemented")}, ${exCode("not-implemented")})
   end
 
   # An \`If-Match\` header that names no version is a client error with its own
   # sentence, not the generic unparseable-body one.
-  defp respond(conn, ${exStatus("malformed-if-match")}, %${appModule}.MalformedIfMatchError{message: message}) do
+  defp respond(conn, ${exStatus("malformed-if-match")}, %${kernelModule(appModule, "MalformedIfMatchError")}{message: message}) do
     ProblemDetails.problem_response(conn, ${exStatus("malformed-if-match")}, ${exTitle("malformed-if-match")}, message, ${exCode("malformed-if-match")})
   end
 
@@ -1448,8 +1487,8 @@ ${
     ? `  # A guarded write found the stored row no longer satisfying a save-time
   # \`precondition\`: the declared error's own problem document, at the status
   # the api's \`httpStatus\` map resolved.
-  defp respond(conn, _status, %${appModule}.SavePreconditionError{error: error}) do
-    {status, type, title, detail, code} = ${appModule}.SavePreconditionError.problem(error)
+  defp respond(conn, _status, %${kernelModule(appModule, "SavePreconditionError")}{error: error}) do
+    {status, type, title, detail, code} = ${kernelModule(appModule, "SavePreconditionError")}.problem(error)
     trace_id = conn |> Plug.Conn.get_resp_header("x-request-id") |> List.first("")
 
     body =
@@ -1487,12 +1526,12 @@ ${
     ProblemDetails.problem_response(conn, status, phrase, phrase)
   end
 
-  defp status_for(:error, %${appModule}.NotImplementedError{}), do: ${exStatus("not-implemented")}
-  defp status_for(:error, %${appModule}.MalformedIfMatchError{}), do: ${exStatus("malformed-if-match")}
+  defp status_for(:error, %${kernelModule(appModule, "NotImplementedError")}{}), do: ${exStatus("not-implemented")}
+  defp status_for(:error, %${kernelModule(appModule, "MalformedIfMatchError")}{}), do: ${exStatus("malformed-if-match")}
 ${
   savePrecondition
-    ? `  defp status_for(:error, %${appModule}.SavePreconditionError{error: error}) do
-    {status, _type, _title, _detail, _code} = ${appModule}.SavePreconditionError.problem(error)
+    ? `  defp status_for(:error, %${kernelModule(appModule, "SavePreconditionError")}{error: error}) do
+    {status, _type, _title, _detail, _code} = ${kernelModule(appModule, "SavePreconditionError")}.problem(error)
     status
   end
 `
@@ -1505,7 +1544,7 @@ end
 
 function renderVanillaNotFoundController(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}Web.NotFoundController do
+defmodule ${webPlatformModule(`${appModule}Web`, "NotFoundController")} do
   use ${appModule}Web, :controller
 
   @moduledoc """
@@ -1564,7 +1603,7 @@ defmodule ${appModule}Web.NotFoundController do
         status: status,
         detail: detail,
         instance: conn.request_path,
-        code: ${appModule}Web.ProblemDetails.framework_code(status)
+        code: ${webPlatformModule(`${appModule}Web`, "ProblemDetails")}.framework_code(status)
       })
 
     conn
@@ -1607,7 +1646,7 @@ ${seedModules.map((m) => `    ${m}.run()`).join("\n")}
 `
       : "";
   return `# Auto-generated.
-defmodule ${appModule}Web.TestResetController do
+defmodule ${webPlatformModule(`${appModule}Web`, "TestResetController")} do
   use ${appModule}Web, :controller
 
   @moduledoc """
@@ -1691,7 +1730,7 @@ end
 
 function renderVanillaHealthController(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}Web.HealthController do
+defmodule ${webPlatformModule(`${appModule}Web`, "HealthController")} do
   use ${appModule}Web, :controller
 
   @moduledoc """
@@ -1725,13 +1764,13 @@ end
 
 function renderVanillaMetricsController(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}Web.MetricsController do
+defmodule ${webPlatformModule(`${appModule}Web`, "MetricsController")} do
   use ${appModule}Web, :controller
 
   @moduledoc """
   Prometheus scrape target — the text exposition of the
   \`TelemetryMetricsPrometheus.Core\` aggregator started in
-  \`${appModule}.Telemetry\` (the HTTP counter/histogram fed by the Phoenix
+  \`${platformModule(appModule, "Telemetry")}\` (the HTTP counter/histogram fed by the Phoenix
   endpoint telemetry event).  Parity with the other backends' GET /metrics.
   """
 
@@ -1795,7 +1834,7 @@ function renderVanillaErrorJson(appModule: string): string {
   // the authority for the numeric member, and `status_message_from_template`
   // gives the reason phrase ("Not Found").
   return `# Auto-generated.
-defmodule ${appModule}Web.ErrorJSON do
+defmodule ${webPlatformModule(`${appModule}Web`, "ErrorJSON")} do
   def render(template, assigns) do
     status = template |> String.split(".") |> hd() |> String.to_integer()
     title = Phoenix.Controller.status_message_from_template(template)
@@ -1941,7 +1980,7 @@ config :${appName}, ${appModule}Web.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,
   render_errors: [
-    formats: [json: ${appModule}Web.ErrorJSON${hasLiveView ? `, html: ${appModule}Web.ErrorHTML` : ""}],
+    formats: [json: ${webPlatformModule(`${appModule}Web`, "ErrorJSON")}${hasLiveView ? `, html: ${webPlatformModule(`${appModule}Web`, "ErrorHTML")}` : ""}],
     layout: false
   ],
   pubsub_server: ${appModule}.PubSub,
@@ -1953,9 +1992,9 @@ ${gettextConfig}${teslaConfig}${obanConfig}
 # the cross-backend observability catalog envelope (event, request_id,
 # method, path, status, duration_ms, …) is parseable upstream the same
 # way Hono's pino and .NET's AddJsonConsole emit.  See
-# lib/${appName}/log_formatter.ex.
+# ${platformFile(appName, "LogFormatter")}.
 config :logger, :default_formatter,
-  format: {${appModule}.LogFormatter, :format},
+  format: {${platformModule(appModule, "LogFormatter")}, :format},
   metadata: :all
 
 # OpenTelemetry: a SERVER span opens per request (the RequestContext

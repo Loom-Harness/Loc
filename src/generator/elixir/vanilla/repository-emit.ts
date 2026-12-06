@@ -79,6 +79,7 @@ import {
   stampUsesPrincipalFor,
 } from "./stamp-emit.js";
 import { savesLockVersion } from "./version-check-ex.js";
+import { contextFile } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -136,7 +137,7 @@ export function emitVanillaRepositories(
             `\n\n${renderVanillaHistoryReader(appModule, agg, aggregateUsesPrincipalContextFilter(agg))}\n\n${renderVanillaHistoryMapper(appModule, ctx, agg)}\nend\n`,
           )
         : content;
-    const path = `lib/${appSnake}/${ctxSnake}/${aggSnake}_repository.ex`;
+    const path = contextFile(appSnake, ctxSnake, `${aggSnake}_repository.ex`);
     out.set(path, withHistory);
     sourcemap?.file(path, withHistory, repo?.origin ?? agg.origin, `${ctx.name}.${agg.name}`);
   }

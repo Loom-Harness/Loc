@@ -47,10 +47,11 @@ import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { denialOverrides, denialResponse } from "./denial.js";
 import { effectiveGate } from "./gate.js";
+import { hostAreaFile } from "../layout.js";
 
 /** Path of the shared shape module inside the generated project. */
 export function vanillaHistoryModulePath(appName: string): string {
-  return `lib/${appName}/audit/history.ex`;
+  return hostAreaFile(appName, "audit", "history.ex");
 }
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the

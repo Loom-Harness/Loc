@@ -57,6 +57,7 @@ import { renderElixirIfStmt } from "./vanilla/if-stmt-emit.js";
 import { renderElixirMatchStmt } from "./vanilla/match-stmt-emit.js";
 import { renderElixirUnionReturn } from "./vanilla/union-return-emit.js";
 import { opCallParamFields } from "./vanilla/workflow-execution-emit.js";
+import { hostAreaFile } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Tier-driven placement (domain-services.md rev. 4; Elixir decision B)
@@ -318,7 +319,7 @@ export function emitDomainServices(
       (op) => !placeReadingAsContextFn(op, ctx) && !placeMutatingInline(op, ctx),
     );
     if (moduleOps.length === 0) continue;
-    const path = `lib/${appName}/domain/services/${snake(svc.name)}.ex`;
+    const path = hostAreaFile(appName, "domainServices", `${snake(svc.name)}.ex`);
     out.set(path, renderDomainServiceModule(svc, moduleOps, ctx, appModule, contextModule));
   }
 }

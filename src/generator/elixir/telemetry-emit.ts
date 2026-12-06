@@ -1,5 +1,6 @@
 import { Metrics } from "../_obs/metrics.js";
 import { phoenixDomainEvent, renderPhoenixLogCall } from "../_obs/render-phoenix.js";
+import { platformModule } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Telemetry module emission for Phoenix LiveView.
@@ -52,7 +53,7 @@ export function renderTelemetry(args: TelemetryEmitArgs): string {
   ]);
 
   return `# Auto-generated.
-defmodule ${appModule}.Telemetry do
+defmodule ${platformModule(appModule, "Telemetry")} do
   @moduledoc """
   Observability bridge — attaches \`:telemetry\` handlers that translate
   Phoenix endpoint events into the neutral log-event catalog.

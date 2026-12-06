@@ -38,6 +38,7 @@ import {
   exRecordInstantType,
   exRecordNow,
 } from "./codec-spelling-ex.js";
+import { hostFile, platformModule } from "../layout.js";
 
 /** The provenanced fields declared on an aggregate (root fields only —
  *  named-operation write sites, which target root columns, are captured). */
@@ -71,7 +72,7 @@ export function emitVanillaProvenance(
   schema?: string,
 ): void {
   if (!contextsHaveProvenanced(contexts)) return;
-  out.set(`lib/${appName}/provenance.ex`, renderProvenanceModule(appModule, schema));
+  out.set(hostFile(appName, "provenance.ex"), renderProvenanceModule(appModule, schema));
 }
 
 /** `<App>.Provenance` + the nested `Json` type + `Record` schema. */
@@ -131,7 +132,7 @@ defmodule ${appModule}.Provenance do
   per-process discipline \`RequestContext\` uses for \`Logger.metadata\`.
   """
   alias ${appModule}.Provenance.Record
-  alias ${appModule}.RequestContext
+  alias ${platformModule(appModule, "RequestContext")}
 
   require Logger
 

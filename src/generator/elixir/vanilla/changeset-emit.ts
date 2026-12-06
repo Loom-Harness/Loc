@@ -76,6 +76,7 @@ import { usesRelationalContainments } from "./schema-emit.js";
 import { stampedFieldNames } from "./stamp-emit.js";
 import { valueCollectionsWithVo } from "./value-collection-schema-emit.js";
 import { savesLockVersion } from "./version-check-ex.js";
+import { contextFile } from "../layout.js";
 
 /** The cast/required derivations below run over real `FieldIR`s so they can
  *  consume the canonical create/update required-ness rules from
@@ -250,7 +251,7 @@ export function emitVanillaChangesets(
     const ctxSnake = snake(ctx.name);
     const appSnake = appModule.replace(/([A-Z])/g, (_, c, i) => (i ? "_" : "") + c.toLowerCase());
     out.set(
-      `lib/${appSnake}/${ctxSnake}/${aggSnake}_changeset.ex`,
+      contextFile(appSnake, ctxSnake, `${aggSnake}_changeset.ex`),
       isVanillaDocAgg(agg, ctx, sys)
         ? renderDocChangeset(appModule, ctxModule, agg)
         : renderChangeset(appModule, ctxModule, agg, ctx, sys),

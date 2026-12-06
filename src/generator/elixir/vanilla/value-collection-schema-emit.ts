@@ -20,6 +20,7 @@ import {
   usesRelationalContainments,
   valueObjectColumns,
 } from "./schema-emit.js";
+import { contextFile } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Vanilla (Ecto) value-object COLLECTION child schema (`charges: Money[]`).
@@ -105,7 +106,7 @@ export function emitVanillaValueCollectionSchemas(
     if (isVanillaDocAgg(agg, ctx, sys)) continue;
     for (const { vc, vo } of valueCollectionsWithVo(agg, ctx)) {
       out.set(
-        `lib/${appSnake}/${ctxSnake}/${vc.childTable}.ex`,
+        contextFile(appSnake, ctxSnake, `${vc.childTable}.ex`),
         renderChildSchema(appModule, ctx, agg, vc, vo, enumsByName),
       );
     }
@@ -115,7 +116,7 @@ export function emitVanillaValueCollectionSchemas(
     for (const part of agg.parts) {
       for (const { vc, vo } of valueCollectionsWithVo(part, ctx)) {
         out.set(
-          `lib/${appSnake}/${ctxSnake}/${vc.childTable}.ex`,
+          contextFile(appSnake, ctxSnake, `${vc.childTable}.ex`),
           renderChildSchema(appModule, ctx, part, vc, vo, enumsByName),
         );
       }

@@ -57,6 +57,7 @@ import {
   exTitleText,
   RUNG_CLASS,
 } from "../wire-policy-ex.js";
+import { kernelModule } from "../layout.js";
 
 type GuardStmt = Extract<StmtIR | WorkflowStmtIR, { kind: "requires" | "precondition" }>;
 
@@ -210,7 +211,7 @@ export function contextAliasLine(appModule: string, ctxModule: string): string {
 
 /** `<App>.GuardError` — the typed exception a guard raises on the pure paths. */
 export function guardErrorModule(appModule: string): string {
-  return `${appModule}.GuardError`;
+  return `${kernelModule(appModule, "GuardError")}`;
 }
 
 /** The `raise(<App>.GuardError, kind: …, message: …)` call a failed guard
@@ -267,7 +268,7 @@ end
  *  any other unmodelled raise is the sanitized 500. */
 export function renderNotImplementedErrorModule(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}.NotImplementedError do
+defmodule ${kernelModule(appModule, "NotImplementedError")} do
   @moduledoc """
   An \`extern\` operation whose hand-written body was never filled in.
   """
@@ -282,7 +283,7 @@ end
  *  wire-policy fact owns. */
 export function renderMalformedIfMatchErrorModule(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}.MalformedIfMatchError do
+defmodule ${kernelModule(appModule, "MalformedIfMatchError")} do
   @moduledoc """
   An \`If-Match\` request header that is not \`*\` or a numeric entity-tag.
   """

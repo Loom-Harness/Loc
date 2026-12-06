@@ -29,6 +29,7 @@ import {
   exSentence,
   type StrictIngressField,
 } from "../wire-policy-ex.js";
+import { webPlatformModule } from "../layout.js";
 
 export function renderVanillaProblemDetailsModule(
   appModule: string,
@@ -498,7 +499,7 @@ ${body422Routed}
 ${body422Routed}
   end`;
   return `# Auto-generated.  Do not edit by hand.
-defmodule ${appModule}Web.ProblemDetails do
+defmodule ${webPlatformModule(`${appModule}Web`, "ProblemDetails")} do
   @moduledoc """
   Shared RFC 7807 ProblemDetails responders for the Ecto-based
   backend.  Wire format matches the Hono (#782) / .NET (#829)

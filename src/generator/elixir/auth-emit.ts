@@ -41,6 +41,7 @@ import { claimFromOriginString } from "../_auth/origin-claim.js";
 import { renderPhoenixLogCall } from "../_obs/render-phoenix.js";
 import { registryAncestorsSql, registryTableSql } from "../_persistence/registry-walk.js";
 import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
+import { webControllerFile, webFile, webPlatformModule } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Phoenix LiveView auth scaffolding — emitted per deployable when
@@ -121,7 +122,7 @@ export function emitAuth(args: AuthEmitArgs): AuthEmitResult {
   const forwardCaller = forwardsCallerCredential(deployable, sys);
 
   files.set(
-    `lib/${appName}_web/auth.ex`,
+    webFile(appName, "auth.ex"),
     renderAuthPlug(
       sys.user,
       webModule,
@@ -135,24 +136,24 @@ export function emitAuth(args: AuthEmitArgs): AuthEmitResult {
       orgRegistryModules(sys, appModule),
     ),
   );
-  files.set(`lib/${appName}_web/live_auth.ex`, renderLiveAuth(webModule, auth, forwardCaller));
+  files.set(webFile(appName, "live_auth.ex"), renderLiveAuth(webModule, auth, forwardCaller));
   // OIDC only: the :browser-pipeline plug that seeds the Phoenix session's
   // `current_user` from the verified session cookie so LiveAuth can gate
   // LiveViews (the `auth: ui` frontend guard).  The dev stub needs none —
   // LiveAuth's dev_user fallback grants LiveViews out of the box.
   // Dev stub: the :browser-pipeline plug that seeds the LiveView session from a
   // \`x-dev-claims\` header, when a request carries one.
-  if (!auth) files.set(`lib/${appName}_web/dev_browser_auth.ex`, renderDevBrowserAuth(webModule));
+  if (!auth) files.set(webFile(appName, "dev_browser_auth.ex"), renderDevBrowserAuth(webModule));
   if (auth) {
-    files.set(`lib/${appName}_web/browser_auth.ex`, renderBrowserAuth(webModule, forwardCaller));
+    files.set(webFile(appName, "browser_auth.ex"), renderBrowserAuth(webModule, forwardCaller));
     // OIDC verifier engine (D-AUTH-OIDC): the Joken.Config token config and the
     // joken_jwks strategy the plug's `verify_token/1` delegates to — the
     // idiomatic library JWKS client the other four backends get out of the box.
-    files.set(`lib/${appName}_web/auth/token.ex`, renderOidcToken(webModule));
-    files.set(`lib/${appName}_web/auth/jwks_strategy.ex`, renderJwksStrategy(webModule));
+    files.set(webFile(appName, "auth/token.ex"), renderOidcToken(webModule));
+    files.set(webFile(appName, "auth/jwks_strategy.ex"), renderJwksStrategy(webModule));
   }
   files.set(
-    `lib/${appName}_web/controllers/auth_controller.ex`,
+    webControllerFile(appName, "auth_controller.ex"),
     renderAuthController(webModule, sys.user, auth, deployable.port ?? 4000),
   );
 
@@ -1547,7 +1548,7 @@ ${me}
   # them), and Secure unless ${SECURE_TRANSPORT_ENV} is off (the local compose stack
   # serves plain http), so the tokens never ride cleartext in a TLS deployment.
   defp cookie_opts do
-    [http_only: true, same_site: "Lax", secure: ${webModule}.SecurityHeaders.secure_transport?()]
+    [http_only: true, same_site: "Lax", secure: ${webPlatformModule(webModule, "SecurityHeaders")}.secure_transport?()]
   end
 
   # --- OIDC config (read at runtime) -----------------------------------------

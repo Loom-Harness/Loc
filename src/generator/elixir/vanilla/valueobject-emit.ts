@@ -11,6 +11,7 @@ import {
   voUncarriedInvariants,
 } from "./changeset-validators.js";
 import { renderValueObjectFunctions } from "./function-emit.js";
+import { contextFile } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Validating value-object constructor (Ecto/Phoenix)
@@ -57,7 +58,7 @@ export function emitVanillaValueObjects(
     const fns = renderValueObjectFunctions(`${appModule}.${upperFirst(ctx.name)}`, vo);
     if (!rules && fns.length === 0) continue;
     out.set(
-      `lib/${appSnake}/${ctxSnake}/${snake(vo.name)}.ex`,
+      contextFile(appSnake, ctxSnake, `${snake(vo.name)}.ex`),
       rules
         ? renderValueObjectModule(appModule, ctx, vo, fns)
         : renderFunctionsOnlyModule(voModule(appModule, ctx, vo), fns),

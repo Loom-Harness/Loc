@@ -141,6 +141,7 @@ import { usesRelationalContainments } from "./schema-emit.js";
 import { stampUsesPrincipal } from "./stamp-emit.js";
 import { valueCollectionsWithVo, valueRowFieldsOf } from "./value-collection-schema-emit.js";
 import { savesLockVersion } from "./version-check-ex.js";
+import { areaNamespace, contextModuleFile, platformModule } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // The canonical `create` / `destroy` authorization gate — IN THE CONTEXT.
@@ -304,7 +305,7 @@ export function emitVanillaContextModule(
   const ctxSnake = snake(ctx.name);
   const ctxModule = upperFirst(ctx.name);
   const appSnake = appModule.replace(/([A-Z])/g, (_, c, i) => (i ? "_" : "") + c.toLowerCase());
-  const path = `lib/${appSnake}/${ctxSnake}.ex`;
+  const path = contextModuleFile(appSnake, ctxSnake);
   // This is the POOLED per-context module — every aggregate's CRUD facade
   // plus named/returning-op bodies land in ONE file, so (unlike a
   // per-aggregate file) there is no single IR node whose `origin` a
@@ -1248,7 +1249,7 @@ ${findBlock}${opBlocks.length > 0 ? `\n${opBlocks.join("\n\n")}\n` : ""}${privat
       const aggName = (r.targetType as { kind: "entity"; name: string }).name;
       const retSnake = snake(r.name);
       const aggSnake = snake(aggName);
-      const retMod = `${facadeMod}.Retrievals.${upperFirst(r.name)}`;
+      const retMod = `${areaNamespace(facadeMod, "retrievals")}.${upperFirst(r.name)}`;
       // `defdelegate` carries the function arity through to the target.
       // `\\\\ []` is the default for the trailing `opts` arg.
       const args = r.params.map((p) => elixirLocal(p.name));
@@ -1700,7 +1701,7 @@ function renderContextRefCollHelpers(appModule: string, includeResolve: boolean)
   # write, so it resolves them outside the read scope.
   defp __resolve_refs(ids, target_mod) do
     ids = ids |> List.wrap() |> Enum.map(&to_string/1)
-    ${appModule}.Repo.Records.all(from(t in target_mod, where: t.id in ^ids), skip_filters: :all)
+    ${platformModule(appModule, "Records")}.all(from(t in target_mod, where: t.id in ^ids), skip_filters: :all)
   end`;
   return includeResolve ? refIdList + resolveRefs : refIdList;
 }
@@ -1879,7 +1880,7 @@ function renderSaveFunction(
     const preloads = readPreloadRels(agg, ctx, sys);
     const loaded =
       preloads.length > 0
-        ? `${appModule}.Repo.Records.preload(stored, [${preloads.join(", ")}])`
+        ? `${platformModule(appModule, "Records")}.preload(stored, [${preloads.join(", ")}])`
         : "stored";
     const base = versioned
       ? `%{${loaded} | ${ROW_VERSION_COLUMN}: record.${ROW_VERSION_COLUMN}}`
@@ -1896,7 +1897,7 @@ function renderSaveFunction(
   @spec ${fn}(${aggModule}.t(), boolean()${staged ? `, [(${aggModule}.t() -> term())]` : ""}) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | term()}
   def ${fn}(%${aggModule}{} = record, ${insertedArg}${staged ? ", staged \\\\ []" : ""}) do
-    case ${appModule}.Repo.Records.get(${aggModule}, record.id) do
+    case ${platformModule(appModule, "Records")}.get(${aggModule}, record.id) do
       nil ->
         {:error, :conflict}
 

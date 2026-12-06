@@ -81,6 +81,7 @@ import { readOpts } from "./read-scope-emit.js";
 import { withRecordsAlias } from "./records-emit.js";
 import { hasRefColls, preloadSuffix } from "./ref-collection-emit.js";
 import { renderWireSerialize } from "./wire-serialize.js";
+import { apiFile, apiModule, contextAreaFile, webPlatformModule } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -116,7 +117,7 @@ export function emitVanillaQueryProjectionModules(
   const aggsByName = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
   const refs: VanillaQueryProjectionRef[] = [];
   for (const proj of projs) {
-    const path = `lib/${appName}/${ctxSnake}/query_projections/${N.stem(proj.name)}.ex`;
+    const path = contextAreaFile(appName, ctxSnake, "queryProjections", `${N.stem(proj.name)}.ex`);
     const content = renderQueryProjectionModule(
       proj,
       appModule,
@@ -897,6 +898,8 @@ function renderSelectEcto(
 export function emitVanillaQueryProjectionsController(
   appName: string,
   appModule: string,
+  /** The api unit holding the controller. */
+  api: string,
   projections: VanillaQueryProjectionRef[],
   out: Map<string, string>,
 ): ApiRoute[] {
@@ -907,9 +910,9 @@ export function emitVanillaQueryProjectionsController(
     .join("\n\n");
 
   out.set(
-    `lib/${appName}_web/controllers/query_projections_controller.ex`,
+    apiFile(appName, api, "query_projections_controller.ex"),
     `# Auto-generated.
-defmodule ${webModule}.QueryProjectionsController do
+defmodule ${apiModule(webModule, api, "QueryProjectionsController")} do
   use ${webModule}, :controller
 
   @moduledoc """
@@ -991,7 +994,7 @@ json(conn, data)`;
     "forbidden",
     JSON.stringify(`Forbidden: projection ${proj.name}`),
     denialOverrides(ctx),
-    `${webModule}.ProblemDetails`,
+    `${webPlatformModule(webModule, "ProblemDetails")}`,
   )}
 else
 ${indent(read, "  ")}
@@ -1001,7 +1004,7 @@ end`
     params.length > 0
       ? `case __check_find_params(params, ${queryParamSpecs(params, ctx)}) do
   {:error, param_errors} ->
-    ${webModule}.ProblemDetails.validation_errors_response(conn, param_errors)
+    ${webPlatformModule(webModule, "ProblemDetails")}.validation_errors_response(conn, param_errors)
 
   :ok ->
 ${indent(body, "    ")}

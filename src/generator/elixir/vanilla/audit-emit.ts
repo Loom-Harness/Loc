@@ -41,6 +41,7 @@ import {
 } from "./audit-history-emit.js";
 import { exRecordInstantType, exRecordNow } from "./codec-spelling-ex.js";
 import { renderControllerSerialize } from "./controller-serialize.js";
+import { hostFile, platformModule } from "../layout.js";
 
 /** True iff any aggregate in the given contexts carries an audited command
  *  action — gates the runtime helper module + the per-action capture. */
@@ -65,7 +66,7 @@ export function emitVanillaAudit(
   // DDL is the shared MigrationsIR's (`auditTableShape`), in the schema of the
   // context it audits (`historySchemas`); a deployable writes one such table.
   const schema = sys ? historySchemas(contexts, sys, "audit")[0] : undefined;
-  out.set(`lib/${appName}/audit.ex`, renderAuditModule(appModule, contexts, sys, schema));
+  out.set(hostFile(appName, "audit.ex"), renderAuditModule(appModule, contexts, sys, schema));
   // The READ side (docs/audit.md) — the shared shape module behind
   // `GET /<aggs>/{id}/history`.  Gated on the enrichment-derived `historyFind`
   // rather than on "has audit" alone: an aggregate whose every field is
@@ -157,7 +158,7 @@ defmodule ${appModule}.Audit do
   require Logger
 
   alias ${appModule}.Audit.Record
-  alias ${appModule}.RequestContext
+  alias ${platformModule(appModule, "RequestContext")}
 
   @doc """
   Insert one audit row through \`repo\`, stamping the ambient correlation / scope

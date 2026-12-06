@@ -39,6 +39,7 @@ import {
   type ElixirStepRendering,
   type SentRecordResolver,
 } from "./vanilla/workflow-steps.js";
+import { areaNamespace, platformModule } from "./layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -163,7 +164,7 @@ export function reactorTarget(
     // (an own-state `:=`, an operation's rebound handle), it is bound first and
     // dispatched after, so it carries the values of its own position.
     emit: (st, scope) => {
-      const struct = `%${contextModule}.Events.${N.type(st.eventName)}{${fieldsOf(st.fields)}}`;
+      const struct = `%${areaNamespace(contextModule, "events")}.${N.type(st.eventName)}{${fieldsOf(st.fields)}}`;
       const dispatch = (ev: string): string =>
         channels
           ? `${channels.appModule}.Channels.dispatch(${ev}, ${contextModule}.Dispatcher)`
@@ -184,7 +185,7 @@ export function reactorTarget(
       {
         kind: "let",
         pattern: workflowBodyUsesOwnState(scope.rest) ? "state" : "_state",
-        expr: `${appModule}.Repo.Records.update!(Ecto.Changeset.change(state, %{${N.prop(st.target.segments[0]!)}: ${expr(st.value)}}))`,
+        expr: `${platformModule(appModule, "Records")}.update!(Ecto.Changeset.change(state, %{${N.prop(st.target.segments[0]!)}: ${expr(st.value)}}))`,
       },
     ],
 

@@ -53,6 +53,7 @@ import { docFilterLambdaArg, docPredReadsRecord, isVanillaDocAgg } from "./docum
 import { isEventSourced } from "./eventsourced-emit.js";
 import { readPreloadRels } from "./read-preload.js";
 import { withRecordsAlias } from "./records-emit.js";
+import { areaNamespace, contextAreaFile } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -120,20 +121,20 @@ export function emitVanillaRetrievals(
     // over the rehydrated embed, exactly as its repository's reads do.
     if (target && isEventSourced(target)) {
       out.set(
-        `lib/${appName}/${ctxSnake}/retrievals/${N.stem(r.name)}.ex`,
+        contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(r.name)}.ex`),
         renderEsRetrievalModule(r, target, contextModule),
       );
       continue;
     }
     if (target && isVanillaDocAgg(target, ctx, sys)) {
       out.set(
-        `lib/${appName}/${ctxSnake}/retrievals/${N.stem(r.name)}.ex`,
+        contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(r.name)}.ex`),
         renderDocRetrievalModule(r, target, contextModule, appModule),
       );
       continue;
     }
     out.set(
-      `lib/${appName}/${ctxSnake}/retrievals/${N.stem(r.name)}.ex`,
+      contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(r.name)}.ex`),
       renderRetrievalModule(
         r,
         contextModule,
@@ -164,7 +165,7 @@ function renderRetrievalModule(
   pool: readonly AggregateIR[] = [],
 ): string {
   const aggName = (r.targetType as { kind: "entity"; name: string }).name;
-  const moduleName = `${contextModule}.Retrievals.${N.type(r.name)}`;
+  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${N.type(r.name)}`;
   const aggModule = `${contextModule}.${N.type(aggName)}`;
   const renderCtx: RenderCtx = {
     thisName: "record",
@@ -252,7 +253,7 @@ function renderDocRetrievalModule(
   contextModule: string,
   appModule: string,
 ): string {
-  const moduleName = `${contextModule}.Retrievals.${N.type(r.name)}`;
+  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${N.type(r.name)}`;
   const aggModule = `${contextModule}.${N.type(target.name)}`;
   const own = renderDocPredicate(r.where, target, contextModule, "row");
   const cap = vanillaDocCapabilityFilter(target, contextModule, "row", { actor: true });
@@ -317,7 +318,7 @@ function renderEsRetrievalModule(
   target: AggregateIR,
   contextModule: string,
 ): string {
-  const moduleName = `${contextModule}.Retrievals.${N.type(r.name)}`;
+  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${N.type(r.name)}`;
   const repoModule = `${contextModule}.${N.type(target.name)}Repository`;
   const pred = renderExpr(r.where, { thisName: "a", contextModule });
   // Stable sorts applied last term first give the declared multi-key order.

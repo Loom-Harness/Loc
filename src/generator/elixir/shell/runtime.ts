@@ -1,6 +1,7 @@
 import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import { SpanAttr } from "../../_obs/tracing.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { platformModule } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // OTP / runtime shell files — the OTP Application supervisor, the JSON Logger
@@ -80,7 +81,7 @@ defmodule ${appModule}.Application do
     children = [
       ${appModule}.Repo,
       {Phoenix.PubSub, name: ${appModule}.PubSub},
-      ${appModule}.Telemetry${[...seedModules, ...preEndpointChildren].map((c) => `,\n      ${c}`).join("")},
+      ${platformModule(appModule, "Telemetry")}${[...seedModules, ...preEndpointChildren].map((c) => `,\n      ${c}`).join("")},
       ${appModule}Web.Endpoint${schedulerChildren.map((c) => `,\n      ${c}`).join("")}
     ]${conditional ? " |> Enum.reject(&is_nil/1)" : ""}
 
@@ -128,7 +129,7 @@ end
 // ---------------------------------------------------------------------------
 export function renderLogFormatter(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}.LogFormatter do
+defmodule ${platformModule(appModule, "LogFormatter")} do
   @moduledoc false
   # Custom Logger formatter — one JSON object per line.  Wired up
   # from config/config.exs (config :logger, :default_formatter, ...).
@@ -220,7 +221,7 @@ end
  *  enclosing one rather than running it inside the outer transaction. */
 export function renderPostCommit(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}.PostCommit do
+defmodule ${platformModule(appModule, "PostCommit")} do
   @moduledoc """
   Effects owed once the enclosing transaction COMMITS (D-WRITE-TX).
 
@@ -308,7 +309,7 @@ export function renderRequestContext(
       @source_locale`
     : "@source_locale";
   return `# Auto-generated.
-defmodule ${appModule}.RequestContext do
+defmodule ${platformModule(appModule, "RequestContext")} do
   @moduledoc """
   Ambient per-request execution context, carried in \`Logger.metadata\`.
   Established at the HTTP edge by this Plug; read elsewhere via the accessors.

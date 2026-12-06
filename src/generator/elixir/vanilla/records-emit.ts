@@ -1,3 +1,4 @@
+import { platformModule, platformTestModule } from "../layout.js";
 // ---------------------------------------------------------------------------
 // `<App>.Repo.Records` — the one place a table-backed schema is read or written.
 // It lives under `<App>.Repo` (beside the Ecto repo, never inside it), where no
@@ -38,7 +39,7 @@
 /** `lib/<app>/records.ex`. */
 export function renderRecordsModule(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}.Repo.Records do
+defmodule ${platformModule(appModule, "Records")} do
   @moduledoc """
   Every read and write of a table-backed schema.  A stored value object is its
   leaf columns; the schema carries it as a virtual field, composed here on
@@ -234,22 +235,22 @@ export function withRecordsAlias(appModule: string, module: string): string {
     new RegExp(`(?<![\\w.])${name}\\.[a-z_]+[!?]?\\(`).test(rest);
   const replacement = [
     calls("Repo") ? `  alias ${appModule}.Repo\n` : "",
-    calls("Records") ? `  alias ${appModule}.Repo.Records\n` : "",
+    calls("Records") ? `  alias ${platformModule(appModule, "Records")}\n` : "",
   ].join("");
   return module.slice(0, at) + replacement + module.slice(at + aliasLine.length);
 }
 
-/** `test/records_test.exs` — the null rule `<App>.Repo.Records` composes an
+/** `test/platform/records_test.exs` — the null rule `<App>.Platform.Records` composes an
  *  optional value object by, pinned on a schema of its own (no database): an
  *  optional value object is absent when its required leaves are all NULL
  *  (when it has none, when every leaf is) — the shared rule (`absenceProbe`),
  *  which the null-consistency CHECK makes exact for every row it admits. */
 export function renderRecordsTest(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}.Repo.RecordsTest do
+defmodule ${platformTestModule(appModule, "Records")} do
   use ExUnit.Case, async: true
 
-  alias ${appModule}.Repo.Records
+  alias ${platformModule(appModule, "Records")}
 
   defmodule Row do
     @moduledoc false

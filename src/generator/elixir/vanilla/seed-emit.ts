@@ -40,6 +40,7 @@ import {
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
 import { renderExpr } from "../render-expr.js";
+import { contextFile } from "../layout.js";
 
 // A `.ddd`-sourced string reaching this file's emitted Elixir routes through
 // `elixirString` (src/util/naming.ts) — the ONE escape funnel every Elixir
@@ -129,7 +130,7 @@ export function emitVanillaSeeds(
 
   const module = `${ctxModule}.Seeds`;
   out.set(
-    `lib/${appName}/${snake(ctx.name)}/seeds.ex`,
+    contextFile(appName, snake(ctx.name), "seeds.ex"),
     lines(
       `# Auto-generated.`,
       `defmodule ${module} do`,

@@ -110,6 +110,7 @@ import {
 import { withRecordsAlias } from "./records-emit.js";
 import { stampPairsOf } from "./stamp-emit.js";
 import { renderWireSerialize } from "./wire-serialize.js";
+import { apiModule, areaNamespace, contextFile, webPlatformModule } from "../layout.js";
 
 /** Truth-kind predicate — an aggregate whose persistence is its event log. */
 export function isEventSourced(agg: AggregateIR): boolean {
@@ -239,7 +240,7 @@ export function emitVanillaEventSourcedFiles(
   for (const agg of ctx.aggregates) {
     if (!isEventSourced(agg)) continue;
     const aggSnake = snake(agg.name);
-    const base = `lib/${appSnake}/${ctxSnake}`;
+    const base = contextFile(appSnake, ctxSnake, "").replace(/\/$/, "");
     out.set(`${base}/${aggSnake}.ex`, renderStructModule(appModule, ctxModule, agg, pureCore(agg)));
     out.set(
       `${base}/${aggSnake}_event_log.ex`,
@@ -358,7 +359,7 @@ ${scopeBlock}end
 
 function renderFoldModule(appModule: string, ctxModule: string, agg: AggregateIR): string {
   const aggModule = `${appModule}.${ctxModule}.${upperFirst(agg.name)}`;
-  const eventsModule = `${appModule}.${ctxModule}.Events`;
+  const eventsModule = `${appModule}.${areaNamespace(ctxModule, "events")}`;
   const renderCtx: RenderCtx = {
     thisName: "state",
     contextModule: `${appModule}.${ctxModule}`,
@@ -415,7 +416,7 @@ function renderEsRepository(
 ): string {
   const aggPascal = upperFirst(agg.name);
   const aggModule = `${appModule}.${ctxModule}.${aggPascal}`;
-  const eventsModule = `${appModule}.${ctxModule}.Events`;
+  const eventsModule = `${appModule}.${areaNamespace(ctxModule, "events")}`;
   const contextModule = `${appModule}.${ctxModule}`;
   const logMod = `${aggModule}EventLog`;
   const foldMod = `${aggModule}Fold`;
@@ -765,7 +766,7 @@ export function renderEsContextBlock(
   const aggModule = `${facadeMod}.${aggPascal}`;
   const repoMod = `${aggModule}Repository`;
   const foldMod = `${aggModule}Fold`;
-  const eventsModule = `${facadeMod}.Events`;
+  const eventsModule = `${areaNamespace(facadeMod, "events")}`;
 
   const create = agg.creates?.[0];
   const createFn = create
@@ -836,6 +837,7 @@ ${findLines.length > 0 ? `${findLines.join("\n")}\n` : ""}${opFns.length > 0 ? `
 
 export function renderEsController(
   appModule: string,
+  api: string,
   ctxName: string,
   agg: AggregateIR,
   ctx: BoundedContextIR,
@@ -865,7 +867,7 @@ ${cuBind}    if not (${renderGateCondition(gate, (g) => renderExpr(g, { thisName
         "forbidden",
         JSON.stringify(`Forbidden: find ${find!.name}`),
         denialOverrides(ctx),
-        `${appModule}Web.ProblemDetails`,
+        `${webPlatformModule(`${appModule}Web`, "ProblemDetails")}`,
       )}
     else
 ${body}
@@ -1034,9 +1036,9 @@ ${disallowedClause}${wireDenialClause}  defp command_error(conn, {:forbidden, de
     .join("\n\n");
 
   return `# Auto-generated.
-defmodule ${appModule}Web.${aggPascal}Controller do
+defmodule ${apiModule(`${appModule}Web`, api, `${aggPascal}Controller`)} do
   use ${appModule}Web, :controller
-${contextAliasLine(appModule, ctxName)}  alias ${appModule}Web.ProblemDetails
+${contextAliasLine(appModule, ctxName)}  alias ${webPlatformModule(`${appModule}Web`, "ProblemDetails")}
 
 ${renderPathIdCastPlug()}
 ${renderRequiredParamsPlug(new Map(publicOps.map((op) => [snake(op.name), requiredWireParams(op.params)])))}${renderStrictParamsPlug(new Map(publicOps.map((op) => [snake(op.name), strictIngressFields(op.params)])), uses)}
