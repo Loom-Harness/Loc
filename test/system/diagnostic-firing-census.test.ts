@@ -5658,6 +5658,26 @@ system S {
   // repository name never lowers to a `repo-run` at all — so only this half
   // gets a fixture.  Control: the same source with `ActiveOrders()` raises
   // nothing, which is what makes the fixture's single diagnostic meaningful.
+  "loom.workflow-run-resume-unsupported": `
+system S {
+  subdomain Orders { context Orders { aggregate Order with crudish { code: string }  repository Orders for Order } }
+  subdomain Shipping { context Shipping {
+    aggregate Shipment with crudish { orderCode: string }
+    repository Shipments for Shipment { }
+    event ShipmentRequested { code: string }
+    channel Requests { carries: ShipmentRequested  delivery: queue  retention: work }
+    workflow fulfil { on(e: ShipmentRequested) {
+      if e.code != "" { let first = orders.createOrder({ code: e.code }) }
+    } } } }
+  api OrdersApi from Orders
+  api ShippingApi from Shipping
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource shippingState { for: Shipping, kind: state, use: pg }
+  resource orders { for: Shipping, kind: api, use: OrdersApi }
+  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable shippingSvc { platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 4001 }
+}`,
   "loom.workflow-run-unknown-retrieval":
     repoOnly(`    aggregate Order with crudish { code: string  archived: bool }
     criterion Active of Order = !this.archived

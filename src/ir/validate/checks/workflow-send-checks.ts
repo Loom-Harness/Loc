@@ -40,12 +40,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { handlersOf } from "../../plan/command-bus.js";
-import {
-  changesBetweenSteps,
-  type ReactionRunGap,
-  reactionRun,
-  reactionRunGaps,
-} from "../../plan/workflow-run.js";
+import { changesBetweenSteps, reactionRun, reactionRunGaps } from "../../plan/workflow-run.js";
 import {
   type SendIR,
   sendDelivery,
@@ -135,24 +130,6 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
   }
 }
 
-/** The refusal text of one reaction-run gap. */
-function reactionRunGapMessage(gap: ReactionRunGap, owner: string, name: string): string {
-  switch (gap) {
-    case "placement":
-      return diagMessage("loom.workflow-run-resume-unsupported#placement", { owner });
-    case "stateful":
-      return diagMessage("loom.workflow-run-resume-unsupported#stateful", { owner });
-    case "step-block":
-      return diagMessage("loom.workflow-run-resume-unsupported#step-block", { owner });
-    case "aggregate-live":
-      return diagMessage("loom.workflow-run-resume-unsupported#aggregate-live", { owner, name });
-    default: {
-      const never: never = gap;
-      return never;
-    }
-  }
-}
-
 /** A reaction that makes api calls keeps a run that resumes forward
  *  (`reactionRun`); the shapes its first form cannot record are refused, and
  *  so is a deployable whose persistence renders no run. */
@@ -165,14 +142,40 @@ function checkReactionRuns(
   const where = `${ctx.name}/${wf.name}`;
   for (const on of wf.subscriptions) {
     const owner = `workflow '${wf.name}' on(${on.event})`;
-    for (const g of reactionRunGaps(wf, on.event, on.param, ctx))
-      diags.push({
-        severity: "error",
-        code: "loom.workflow-run-resume-unsupported",
-        message: reactionRunGapMessage(g.gap, owner, g.name ?? ""),
-        source: where,
-        origin: g.stmt?.origin ?? wf.origin,
-      });
+    for (const g of reactionRunGaps(wf, on.event, on.param, ctx)) {
+      const refuse = (message: string): void => {
+        diags.push({
+          severity: "error",
+          code: "loom.workflow-run-resume-unsupported",
+          message,
+          source: where,
+          origin: g.stmt?.origin ?? wf.origin,
+        });
+      };
+      switch (g.gap) {
+        case "placement":
+          refuse(diagMessage("loom.workflow-run-resume-unsupported#placement", { owner }));
+          break;
+        case "stateful":
+          refuse(diagMessage("loom.workflow-run-resume-unsupported#stateful", { owner }));
+          break;
+        case "step-block":
+          refuse(diagMessage("loom.workflow-run-resume-unsupported#step-block", { owner }));
+          break;
+        case "aggregate-live":
+          refuse(
+            diagMessage("loom.workflow-run-resume-unsupported#aggregate-live", {
+              owner,
+              name: g.name ?? "",
+            }),
+          );
+          break;
+        default: {
+          const never: never = g.gap;
+          void never;
+        }
+      }
+    }
     if (!sys || reactionRun(wf, on.event, on.param, ctx) === undefined) continue;
     for (const d of sys.deployables) {
       if (d.persistence !== "mikroorm" || !d.contextNames.includes(ctx.name)) continue;

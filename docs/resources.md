@@ -692,6 +692,68 @@ calls `orders` again with the same effect key, and `orders` replays the first
 on node. The keys and the store render on `platform: node`; the frozen backends
 send no key and keep no answers.
 
+#### A reactor that asks resumes forward after a crash
+
+An `on(e)` reactor whose body makes typed calls keeps a run (`_workflow_run`,
+handler `on:<Event>`). Its body splits at each call into segments:
+
+- **Segment 0** is the statements before the first call. It commits in one
+  transaction with the consumer-inbox claim and the run's first row, so a
+  redelivered event finds the claim and starts no second run.
+- **Each later segment** is one call, made outside any transaction and keyed
+  `<run id>:<step>:<position>`, then the statements up to the next call,
+  committed in one transaction together with the run's record and the values a
+  later segment reads (the event, the answers, any other binding still read).
+- **A crash resumes at the recorded position.** The run sweep claims a run
+  whose lease expired and re-enters the reactor after the last committed
+  segment: no earlier call is sent again and no earlier statement runs again;
+  the next call sends the key it sent before the crash, so the callee replays
+  its answer.
+- **A call that fails for good fails the run.** It ends `failed` and names the
+  step; a segment has no undo.
+
+```ddd
+workflow fulfil {
+  on(e: ShipmentRequested) {
+    let first = orders.createOrder({ code: e.code, status: "Draft" })
+    let second = orders.createOrder({ code: e.code + "-B", status: "after " + first.id })
+    let s = Shipment.create(orderCode: e.code + "-B", status: "Fulfilled " + second.id)
+  }
+}
+```
+
+```ts
+// shipping_svc/http/workflows.ts (excerpt)
+async function fulfilOnShipmentRequestedResume(db, events, __run, __resumed) {
+  let __saved = __resumed;
+  const __at = __run.seq - 1;
+  try {
+    if (__at <= 0) {
+      const e = __saved.e as Events.ShipmentRequested;
+      beginEffectKeys(__run.id, 0);
+      const first = (await orders$createOrder(({ code: e.code, status: "Draft" })));
+      __saved = await db.transaction(async (__tx) => {
+        const __next: Record<string, unknown> = { e, first };
+        await recordSegment(__db, __run, "orders.createOrder", __next, false);
+        return __next;
+      });
+    }
+    if (__at <= 1) { /* the second call, the shipment, the run ends done */ }
+  } catch (err) {
+    await failRun(db, __run, err, true);
+    throw err;
+  }
+}
+```
+
+A reactor run records no path, so a call under `if`, `match` or a loop, or inside
+a larger expression, a stateful workflow's reactor, a `step` block in such a
+reactor, an aggregate read before a call and used after it, and a
+`persistence: mikroorm` deployable are refused
+(`loom.workflow-run-resume-unsupported`). `test/behavioral/api-call-steps.mjs`
+holds the resume on node: a reactor killed after its first call's segment
+committed is resumed by the sweep, which never sends the first call again.
+
 ### Absence
 
 A typed client call answers the callee's declared response: `getOrderById` is
