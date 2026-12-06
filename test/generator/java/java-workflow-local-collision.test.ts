@@ -122,7 +122,7 @@ function method(src: string, sig: string): string {
 
 describe("java workflow / reactor / handler locals never collide with the method's own names", () => {
   it("saga command method: `request` / `state` / repository-field params move; body refs follow", async () => {
-    const m = method(await file(`${WF}/OWorkflows.java`), "public void fulfil(");
+    const m = method(await file(`/OWorkflows.java`), "public void fulfil(");
     expect(m).toContain("var orderId = new OrderId(request.orderId());");
     expect(m).toContain("var request_ = request.request();");
     expect(m).toContain("var state_ = request.state();");
@@ -135,7 +135,7 @@ describe("java workflow / reactor / handler locals never collide with the method
   });
 
   it("plain command method: `request` / repository-field params move; `state` (no saga row) stays", async () => {
-    const m = method(await file(`${WF}/OWorkflows.java`), "public void place(");
+    const m = method(await file(`/OWorkflows.java`), "public void place(");
     expect(m).toContain("var request_ = request.request();");
     expect(m).toContain("var ordersRepository_ = request.ordersRepository();");
     expect(m).toContain("var state = request.state();");
@@ -145,20 +145,20 @@ describe("java workflow / reactor / handler locals never collide with the method
   });
 
   it("the workflow Request records keep the `.ddd` spelling", async () => {
-    expect(await file(`${WF}/PlaceRequest.java`)).toMatch(
+    expect(await file(`/PlaceRequest.java`)).toMatch(
       /record PlaceRequest\(@NotNull Integer request, @NotNull Integer ordersRepository, @NotNull String state\)/,
     );
   });
 
   it("reactor: an event param named `state` moves off the saga row", async () => {
-    const m = method(await file(`${WF}/ODispatcher.java`), "public void onFulfilOnOrderBumped(");
+    const m = method(await file(`/ODispatcher.java`), "public void onFulfilOnOrderBumped(");
     expect(m).toContain("public void onFulfilOnOrderBumped(OrderBumped state_) {");
     expect(m).toContain("var __key = state_.order();");
     expect(m).toContain("state.setNote(state_.state());");
   });
 
   it("event-sourced merged handler: `state` / `jdbc` bindings move; the alias follows", async () => {
-    const m = method(await file(`${WF}/ODispatcher.java`), "public void onTallyPing(");
+    const m = method(await file(`/ODispatcher.java`), "public void onTallyPing(");
     expect(m).toContain("public void onTallyPing(Ping state_) {");
     expect(m).toContain("var __key = state_.order();");
     expect(m).toContain("var jdbc_ = state_;");
@@ -167,7 +167,7 @@ describe("java workflow / reactor / handler locals never collide with the method
   });
 
   it("event-sourced starter: an event param named `events` moves off the publisher", async () => {
-    const m = method(await file(`${WF}/ODispatcher.java`), "public void onEchoStartPong(");
+    const m = method(await file(`/ODispatcher.java`), "public void onEchoStartPong(");
     expect(m).toContain("public void onEchoStartPong(Pong events_) {");
     expect(m).toContain("__events.add(new Done(events_.order(), events_.amount()));");
     expect(m).toContain("events.publishEvent(__e);");

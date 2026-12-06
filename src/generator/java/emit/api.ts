@@ -84,6 +84,7 @@ import { returnUnionSpec, unionWireCtorArgs } from "./unions.js";
 import { javaCommandValidatorNames } from "./validator.js";
 import { javaIdValueType, wireJavaType } from "./wire.js";
 import { STEP_REQUEST_ATTRIBUTE } from "./workflow-steps.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport, webPkg } from "../layout.js";
 
 const PROBLEM_DETAIL = javaRef("org.springframework.http", "ProblemDetail");
 const MEDIA_TYPE = javaRef("org.springframework.http", "MediaType");
@@ -574,19 +575,19 @@ export function renderJavaController(
     // Optimistic concurrency: the shared `If-Match` entity-tag parser.  Guarded
     // on the package so a controller in `<base>.api` does not import from its
     // own package.
-    versioned && ctx.pkg !== `${ctx.basePkg}.api` ? `import ${ctx.basePkg}.api.IfMatch;` : null,
-    anyFindGate ? `import ${ctx.basePkg}.domain.common.ForbiddenException;` : null,
-    needsAccessor ? `import ${ctx.basePkg}.auth.CurrentUserAccessor;` : null,
-    cache ? `import ${ctx.basePkg}.config.ByIdCaches;` : null,
+    versioned && ctx.pkg !== webPkg(ctx.basePkg) ? `import ${webPkg(ctx.basePkg)}.IfMatch;` : null,
+    anyFindGate ? `import ${kernelPkg(ctx.basePkg)}.ForbiddenException;` : null,
+    needsAccessor ? `import ${authPkg(ctx.basePkg)}.CurrentUserAccessor;` : null,
+    cache ? `import ${configPkg(ctx.basePkg)}.ByIdCaches;` : null,
     // Entity history — the shared `AuditEntry` wire record, imported only
     // when the controller lives outside `<base>.api`.
     historyFind && ctx.pkg !== javaAuditApiPkg(ctx.basePkg)
       ? `import ${javaAuditApiPkg(ctx.basePkg)}.AuditEntry;`
       : null,
-    `import ${ctx.basePkg}.domain.ids.*;`,
-    `import ${ctx.basePkg}.domain.enums.*;`,
-    `import ${ctx.basePkg}.config.CatalogLog;`,
-    `import ${ctx.basePkg}.config.HttpMetrics;`,
+    projectTypesImport(ctx.basePkg),
+    projectTypesImport(ctx.basePkg),
+    `import ${configPkg(ctx.basePkg)}.CatalogLog;`,
+    `import ${configPkg(ctx.basePkg)}.HttpMetrics;`,
     ``,
     `@RestController`,
     `@RequestMapping("${ctx.routePrefix ?? ""}/${route}")`,
@@ -659,7 +660,7 @@ function initBinderLines(
  *  backends take on an unparseable value. */
 export function renderIfMatchHeaderParser(basePkg: string): string {
   return lines(
-    `package ${basePkg}.api;`,
+    `package ${webPkg(basePkg)};`,
     ``,
     `/** Parses the \`If-Match\` optimistic-concurrency precondition. */`,
     `public final class IfMatch {`,
@@ -714,7 +715,7 @@ export function renderIfMatchHeaderParser(basePkg: string): string {
  *  component is not made required by carrying the guard. */
 export function renderNoNulCharConstraint(basePkg: string): string {
   return lines(
-    `package ${basePkg}.api;`,
+    `package ${webPkg(basePkg)};`,
     ``,
     `import java.lang.annotation.Documented;`,
     `import java.lang.annotation.ElementType;`,
@@ -793,7 +794,7 @@ export function renderStaticSubpathMethodFilter(
 ): string {
   const entries = Object.entries(statics).sort(([a], [b]) => a.localeCompare(b));
   return lines(
-    `package ${basePkg}.api;`,
+    `package ${webPkg(basePkg)};`,
     ``,
     `import java.io.IOException;`,
     `import java.util.List;`,
@@ -956,7 +957,7 @@ export function renderApiExceptionAdvice(
   // each arm exists stays readable.
   const hasIntegrityHandler = hasUniqueKeys || hasReferencedDelete || hasDanglingRef;
   return lines(
-    `package ${basePkg}.api;`,
+    `package ${webPkg(basePkg)};`,
     ``,
     `import java.util.stream.Collectors;`,
     ``,
@@ -976,18 +977,18 @@ export function renderApiExceptionAdvice(
     `import org.springframework.web.context.request.WebRequest;`,
     `import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;`,
     ``,
-    `import ${basePkg}.domain.common.AggregateNotFoundException;`,
-    `import ${basePkg}.domain.common.DisallowedException;`,
-    `import ${basePkg}.domain.common.DomainException;`,
-    `import ${basePkg}.domain.common.NotImplementedException;`,
+    `import ${kernelPkg(basePkg)}.AggregateNotFoundException;`,
+    `import ${kernelPkg(basePkg)}.DisallowedException;`,
+    `import ${kernelPkg(basePkg)}.DomainException;`,
+    `import ${kernelPkg(basePkg)}.NotImplementedException;`,
     savePreconditionProblems.length > 0 &&
-      `import ${basePkg}.domain.common.SavePreconditionException;`,
-    valueObjectInvariants && `import ${basePkg}.domain.common.ValueObjectInvariantException;`,
-    `import ${basePkg}.domain.common.WireFormatException;`,
-    `import ${basePkg}.domain.common.ForbiddenException;`,
-    `import ${basePkg}.config.CatalogLog;`,
-    `import ${basePkg}.config.HttpMetrics;`,
-    `import ${basePkg}.config.RequestContext;`,
+      `import ${kernelPkg(basePkg)}.SavePreconditionException;`,
+    valueObjectInvariants && `import ${kernelPkg(basePkg)}.ValueObjectInvariantException;`,
+    `import ${kernelPkg(basePkg)}.WireFormatException;`,
+    `import ${kernelPkg(basePkg)}.ForbiddenException;`,
+    `import ${configPkg(basePkg)}.CatalogLog;`,
+    `import ${configPkg(basePkg)}.HttpMetrics;`,
+    `import ${configPkg(basePkg)}.RequestContext;`,
     ``,
     `@RestControllerAdvice`,
     `public class ApiExceptionAdvice {`,

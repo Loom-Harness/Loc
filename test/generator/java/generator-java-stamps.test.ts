@@ -19,13 +19,14 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/stamps.ddd", "utf8");
 const ROOT = "api1/src/main/java/com/loom/api1";
 
 describe("java generator — lifecycle stamps (persist-time JPA auditing)", () => {
   it("annotates the stamp fields + composes the auditing listener, no _stampOn* method", async () => {
-    const entity = (await generateSystemFiles(SRC)).get(`${ROOT}/features/orders/Order.java`)!;
+    const entity = javaFile((await generateSystemFiles(SRC)), `${ROOT}/features/orders/Order.java`)!;
     // now()-valued stamps → @CreatedDate / @LastModifiedDate.
     expect(entity).toContain("    @CreatedDate");
     expect(entity).toContain('    @Column(name = "created_at", updatable = false)');
@@ -43,7 +44,7 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
   });
 
   it("the service no longer calls a stamp method before save", async () => {
-    const svc = (await generateSystemFiles(SRC)).get(`${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile((await generateSystemFiles(SRC)), `${ROOT}/features/orders/OrderService.java`)!;
     expect(svc).not.toContain("_stampOnCreate");
     expect(svc).not.toContain("_stampOnUpdate");
     // create still flows straight to repository.save (the listener stamps at flush).
@@ -52,9 +53,9 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
 
   it("emits the once-per-app Auditable marker + JpaAuditingConfig", async () => {
     const files = await generateSystemFiles(SRC);
-    const marker = files.get(`${ROOT}/domain/common/Auditable.java`)!;
+    const marker = javaFile(files, `${ROOT}/domain/common/Auditable.java`)!;
     expect(marker).toContain("public interface Auditable {");
-    const config = files.get(`${ROOT}/config/JpaAuditingConfig.java`)!;
+    const config = javaFile(files, `${ROOT}/config/JpaAuditingConfig.java`)!;
     // stamps.ddd has no principal stamp / no auth → @EnableJpaAuditing only,
     // no AuditorAware bean (so @CreatedDate/@LastModifiedDate still fire).
     expect(config).toContain("@EnableJpaAuditing");
@@ -64,21 +65,21 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
   it("a currentUser stamp on an auth deployable wires the AuditorAware over the principal id", async () => {
     const principal = readFileSync("test/e2e/fixtures/java-build/stamps-principal.ddd", "utf8");
     const files = await generateSystemFiles(principal);
-    const entity = files.get("api1/src/main/java/com/loom/api1/features/orders/Order.java")!;
+    const entity = javaFile(files, "api1/src/main/java/com/loom/api1/features/orders/Order.java")!;
     // currentUser-valued create stamp → @CreatedBy.
     expect(entity).toContain("    @CreatedBy");
     expect(entity).toContain('    @Column(name = "created_by", updatable = false)');
     expect(entity).toContain("import org.springframework.data.annotation.CreatedBy;");
     expect(entity).not.toContain("_stampOnCreate");
     // The auditor provider resolves @CreatedBy through the request-scoped principal.
-    const config = files.get("api1/src/main/java/com/loom/api1/config/JpaAuditingConfig.java")!;
+    const config = javaFile(files, "api1/src/main/java/com/loom/api1/config/JpaAuditingConfig.java")!;
     expect(config).toContain('@EnableJpaAuditing(auditorAwareRef = "auditorProvider")');
     expect(config).toContain(
       "public AuditorAware<UUID> auditorProvider(CurrentUserAccessor accessor)",
     );
     expect(config).toContain("Optional.ofNullable(accessor.user()).map(u -> u.id())");
     // The service no longer threads currentUser for stamping.
-    const svc = files.get("api1/src/main/java/com/loom/api1/features/orders/OrderService.java")!;
+    const svc = javaFile(files, "api1/src/main/java/com/loom/api1/features/orders/OrderService.java")!;
     expect(svc).not.toContain("aggregate._stampOnCreate");
   });
 
@@ -106,21 +107,21 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
       deployable api1 { platform: java, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
     }`;
     const files = await generateSystemFiles(claim);
-    const entity = files.get(`${ROOT}/features/accounts/Account.java`)!;
+    const entity = javaFile(files, `${ROOT}/features/accounts/Account.java`)!;
     // NOT the Spring auditing annotation path (that would stamp the actor id).
     expect(entity).not.toContain("@CreatedBy");
     expect(entity).not.toContain("@LastModifiedBy");
     // The column keeps the set-once create-event semantics.
     expect(entity).toContain('    @Column(name = "tenant_id", updatable = false)');
     // The lifecycle hook reads the claim off the ambient principal, null-safe.
-    expect(entity).toContain("import com.loom.api1.auth.CurrentUserAccessor;");
+    expect(entity).toContain("import com.loom.api1.platform.auth.CurrentUserAccessor;");
     expect(entity).toContain("    @PrePersist");
     expect(entity).toContain("    void _stampOnCreate() {");
     expect(entity).toContain("        var currentUser = CurrentUserAccessor.currentOrNull();");
     expect(entity).toContain("        if (currentUser == null) return;");
     expect(entity).toContain("        this.tenantId = currentUser.tenantId();");
     // The static accessor the hook reads through exists on the holder.
-    const accessor = files.get(`${ROOT}/auth/CurrentUserAccessor.java`)!;
+    const accessor = javaFile(files, `${ROOT}/auth/CurrentUserAccessor.java`)!;
     expect(accessor).toContain("public static User currentOrNull() {");
   });
 

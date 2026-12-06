@@ -161,7 +161,7 @@ describe("F2 — the recommended form compiles on all five backends", () => {
 
   it("java — `toUpperCase(Locale.ROOT)`, never `.toUpper()`", async () => {
     files ??= await generate();
-    const src = emitted("features/notes/Note.java");
+    const src = emitted("/Note.java");
     expect(src).toContain(
       'return this.note2 != null ? this.note2.toUpperCase(java.util.Locale.ROOT) : "none";',
     );

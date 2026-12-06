@@ -157,6 +157,7 @@ import {
 import { isMangled, javaLocals, localOf, movedLocalOrUndefined } from "./java-ident.js";
 import { javaIdRef } from "./java-symbols.js";
 import { type JavaRenderContext, renderJavaExpr, renderJavaType } from "./render-expr.js";
+import { apiPkg, authPkg, configPkg, kernelPkg, platformPersistencePkg, projectTypesImport, resourcesPkg } from "./layout.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -351,7 +352,7 @@ function renderPagedRunHandlerClass(
   // a ForbiddenException (→ 403) before the read; a gate reading `currentUser`
   // resolves the actor through the injected accessor.
   const usesUser = pagedRunGatesUseCurrentUser(h);
-  const forbidden = javaRef(`${basePkg}.domain.common`, "ForbiddenException");
+  const forbidden = javaRef(kernelPkg(basePkg), "ForbiddenException");
   const gateLines = pagedRunGates(h).map(
     (g) =>
       `        if (!(${renderJavaExpr(g.expr, renderCtx)})) throw new ${forbidden}(${JSON.stringify(`Forbidden: ${g.source}`)});`,
@@ -371,11 +372,11 @@ function renderPagedRunHandlerClass(
     `import org.springframework.transaction.annotation.Transactional;`,
     ``,
     ...aggImports,
-    usesUser ? `import ${basePkg}.auth.CurrentUserAccessor;` : null,
-    `import ${basePkg}.domain.common.Paged;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    usesUser ? `import ${authPkg(basePkg)}.CurrentUserAccessor;` : null,
+    `import ${kernelPkg(basePkg)}.Paged;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     `@Service`,
     `@Transactional(readOnly = true)`,
@@ -590,7 +591,7 @@ function renderHandlerClass(
       : []),
   ];
   const eventsDecl = hasEmit
-    ? [`        var __events = new java.util.ArrayList<${basePkg}.domain.events.DomainEvent>();`]
+    ? [`        var __events = new java.util.ArrayList<${kernelPkg(basePkg)}.DomainEvent>();`]
     : [];
   const returnLines: string[] = [];
   const projRet = projectionReturnOf(h);
@@ -768,12 +769,12 @@ function renderHandlerClass(
       .filter((a) => servicePkgOf && servicePkgOf(a) !== appPkg)
       .sort()
       .map((a) => `import ${servicePkgOf!(a)}.${a}Service;`),
-    injectsAccessor ? `import ${basePkg}.auth.CurrentUserAccessor;` : null,
+    injectsAccessor ? `import ${authPkg(basePkg)}.CurrentUserAccessor;` : null,
     ...(audits
       ? [
-          `import ${basePkg}.config.RequestContext;`,
-          `import ${basePkg}.infrastructure.persistence.AuditRecord;`,
-          `import ${basePkg}.infrastructure.persistence.AuditRecordRepository;`,
+          `import ${configPkg(basePkg)}.RequestContext;`,
+          `import ${platformPersistencePkg(basePkg)}.AuditRecord;`,
+          `import ${platformPersistencePkg(basePkg)}.AuditRecordRepository;`,
           `import java.time.OffsetDateTime;`,
           `import java.util.UUID;`,
           `import tools.jackson.databind.node.NullNode;`,
@@ -782,14 +783,14 @@ function renderHandlerClass(
             .map((a) => `import ${(servicePkgOf ?? entityPkgOf)(a.name)}.${a.name}Response;`),
         ]
       : []),
-    savepoint ? `import ${basePkg}.config.TxSavepoint;` : null,
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    hasEmit ? `import ${basePkg}.domain.events.*;` : null,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
-    usesCatalog ? `import ${basePkg}.config.CatalogLog;` : null,
-    usesMetrics ? `import ${basePkg}.config.HttpMetrics;` : null,
+    savepoint ? `import ${configPkg(basePkg)}.TxSavepoint;` : null,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    hasEmit ? projectTypesImport(basePkg) : null,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    usesCatalog ? `import ${configPkg(basePkg)}.CatalogLog;` : null,
+    usesMetrics ? `import ${configPkg(basePkg)}.HttpMetrics;` : null,
     ``,
     `@Service`,
     tx,
@@ -1026,10 +1027,10 @@ function javaDispatchFiles(
   // The handlers' own imports name every type their signatures use, so the
   // records and the bean reuse them.
   const imported = new Set<string>([
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
   ]);
   for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
     const rec = javaDispatchRecord(h, ctx);
@@ -1446,10 +1447,12 @@ export function emitExplicitRouteController(
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
   basePkg: string,
-  appPkg: string,
+  /** The application package of a hosted context (its handler beans). */
+  appPkgOf: (context: string) => string,
   responsePkgOf: (agg: string) => string,
 ): { name: string; content: string } | null {
   if (routes.length === 0) return null;
+  const appPkgs = new Set<string>();
   const byName = new Map(contexts.map((c) => [c.name, c]));
   // Response DTO packages an entity-returning route projects into (C2) — each
   // wildcard-imported so the `<Agg>Response.from(...)` projection resolves.
@@ -1483,6 +1486,8 @@ export function emitExplicitRouteController(
     const resolved = resolveRoute(r, byName);
     if (!resolved) continue;
     const ctx = resolved.context;
+    const appPkg = appPkgOf(ctx.name);
+    appPkgs.add(appPkg);
     const { routed } = resolved;
     const cmd = routed.kind === "command" ? routed.handler : undefined;
     const qry = routed.kind === "query" ? routed.handler : undefined;
@@ -1766,30 +1771,30 @@ export function emitExplicitRouteController(
   return {
     name: `${className}.java`,
     content: lines(
-      `package ${basePkg}.api;`,
+      `package ${apiPkg(basePkg, api.name)};`,
       ``,
       `import org.springframework.http.ResponseEntity;`,
       `import org.springframework.web.bind.annotation.*;`,
       ``,
-      `import ${appPkg}.*;`,
+      ...[...appPkgs].sort().map((p) => `import ${p}.*;`),
       // Wildcard-import each entity-returning route's response DTO package so the
       // `<Agg>Response.from(result)` projection (C2) resolves — plus any nested
       // `<Part>Response` factories the collection/optional projection references.
       ...[...responsePkgs]
-        .filter((p) => p !== appPkg)
+        .filter((p) => !appPkgs.has(p))
         .sort()
         .map((p) => `import ${p}.*;`),
-      `import ${basePkg}.domain.ids.*;`,
+      projectTypesImport(basePkg),
       // Paged-run queryHandler routes return the `Paged<>` envelope.
-      usesPaged ? `import ${basePkg}.domain.common.Paged;` : null,
-      usesWireParse ? `import ${basePkg}.domain.common.WireFormatException;` : null,
-      usesNotFound ? `import ${basePkg}.domain.common.AggregateNotFoundException;` : null,
+      usesPaged ? `import ${kernelPkg(basePkg)}.Paged;` : null,
+      usesWireParse ? `import ${kernelPkg(basePkg)}.WireFormatException;` : null,
+      usesNotFound ? `import ${kernelPkg(basePkg)}.AggregateNotFoundException;` : null,
       // Body records reference domain value objects / enums by their wildcard
       // packages (Money, etc.), and an enum path / query param names its enum
       // in the action signature; each is pulled in only when used, so a header
       // with neither stays byte-identical to the path-only emitter.
-      bodyRecords.length > 0 || usesEnumParam ? `import ${basePkg}.domain.enums.*;` : null,
-      bodyRecords.length > 0 ? `import ${basePkg}.domain.valueobjects.*;` : null,
+      bodyRecords.length > 0 || usesEnumParam ? projectTypesImport(basePkg) : null,
+      bodyRecords.length > 0 ? projectTypesImport(basePkg) : null,
       ``,
       `@RestController`,
       `public class ${className} {`,

@@ -3,6 +3,7 @@ import { lines } from "../../../util/code-builder.js";
 import { javaRef } from "../../_imports/java.js";
 import { J } from "../java-symbols.js";
 import { renderJavaType } from "../render-expr.js";
+import { authPkg, hostPkg } from "../layout.js";
 
 const OPTIONAL = javaRef("java.util", "Optional");
 const BEAN = javaRef("org.springframework.context.annotation", "Bean");
@@ -44,9 +45,9 @@ export function renderJpaAuditingConfig(
   // parameter matches the @CreatedBy / @LastModifiedBy field types.
   const idType = idField ? renderJavaType(idField.type) : J.UUID;
   const idAccessor = idField ? idField.name : "id";
-  const accessor = javaRef(`${basePkg}.auth`, "CurrentUserAccessor");
+  const accessor = javaRef(authPkg(basePkg), "CurrentUserAccessor");
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${hostPkg(basePkg)};`,
     ``,
     `import org.springframework.context.annotation.Configuration;`,
     `import org.springframework.data.jpa.repository.config.EnableJpaAuditing;`,

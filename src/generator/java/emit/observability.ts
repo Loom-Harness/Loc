@@ -2,6 +2,7 @@ import { lines } from "../../../util/code-builder.js";
 import { javaLogEvent, javaLogEventLevel, javaLogEventName } from "../../_obs/render-java.js";
 import { JAVA_RUNTIME } from "../../_symbols/plan.js";
 import type { FlywayChain } from "./migrations.js";
+import { configPkg, hostPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Observability catalog — JSON event lines on stdout, the cross-backend
@@ -20,7 +21,7 @@ import type { FlywayChain } from "./migrations.js";
 
 export function renderCatalogLogger(basePkg: string): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import java.util.Map;`,
     ``,
@@ -184,7 +185,7 @@ export function renderMigrationCatalogCallback(
   chains: readonly FlywayChain[],
 ): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${hostPkg(basePkg)};`,
     ``,
     `import org.flywaydb.core.api.FlywayException;`,
     `import org.flywaydb.core.api.callback.Callback;`,
@@ -194,6 +195,7 @@ export function renderMigrationCatalogCallback(
     `import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;`,
     `import org.springframework.context.annotation.Bean;`,
     `import org.springframework.context.annotation.Configuration;`,
+    projectTypesImport(basePkg),
     ``,
     `/** Emits the cross-backend migration-lifecycle catalog events from Flyway's`,
     ` *  in-process boot run.  \`id\` = the migration version, \`name\` = its`,
@@ -292,7 +294,7 @@ export function renderMigrationCatalogCallback(
 
 export function renderLifecycleCatalog(basePkg: string): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import org.springframework.boot.context.event.ApplicationReadyEvent;`,
     `import org.springframework.context.event.ContextClosedEvent;`,
@@ -320,7 +322,7 @@ export function renderLifecycleCatalog(basePkg: string): string {
 
 export function renderRequestCatalogFilter(basePkg: string): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import java.io.IOException;`,
     ``,

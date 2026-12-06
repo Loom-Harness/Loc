@@ -38,8 +38,8 @@ const CURRENT_USER_BEAN = "currentUserAccessor";
 export interface JpqlCtx {
   /** Query alias for the aggregate root (`e`). */
   alias: string;
-  /** Fully-qualified package of the generated enums (for enum literals). */
-  enumsPkg: string;
+  /** The package of a generated enum, by name (for enum literals). */
+  enumPkgOf: (enumName: string) => string;
   /** Declared `QueryEmissionMode` (§F2, Wave 2 packet 2.4) — which of the two
    *  JPQL sub-languages this render targets.  Both modes accept the same
    *  `ExprIR.kind` vocabulary (`QUERY_EMISSION_VOCABULARY["jpql-*"]`); they
@@ -325,7 +325,7 @@ function renderRef(e: Extract<ExprIR, { kind: "ref" }>, ctx: JpqlCtx): string {
       return `${ctx.alias}.${jid(e.name)}`;
     case "enum-value":
       // JPQL enum literals must be fully qualified.
-      return `${ctx.enumsPkg}.${e.enumName}.${jid(e.name)}`;
+      return `${ctx.enumPkgOf(e.enumName)}.${e.enumName}.${jid(e.name)}`;
     case "row": {
       // An `exists … as <row>` binding — its subquery alias.
       const alias = ctx.rows?.get(e.name);
@@ -349,11 +349,14 @@ const HQL_DURATION_UNIT: Record<DurationUnit, string> = {
 
 /** The recorded binding entry for a whole principal term, decided in Java
  *  (`principalBindExpr` turns it back into the Boolean expression). */
-export function principalTermBindEntry(pt: PrincipalTerm, enumsPkg: string): string | null {
+export function principalTermBindEntry(
+  pt: PrincipalTerm,
+  enumPkgOf: (enumName: string) => string,
+): string | null {
   const test = javaPrincipalTest(
     pt,
     PRINCIPAL_VAR_HOLE,
-    (enumName, value) => `${enumsPkg}.${enumName}.${value}`,
+    (enumName, value) => `${enumPkgOf(enumName)}.${enumName}.${value}`,
   );
   return test === null ? null : `${PRINCIPAL_TERM_BIND}${test}`;
 }
@@ -430,7 +433,7 @@ export function javaPrincipalTest(
  *  mode.  Both forms are false without a principal (fail-closed). */
 function renderPrincipalTermJpql(pt: PrincipalTerm, ctx: JpqlCtx): string {
   const enumRef = (enumName: string, value: string): string =>
-    `${ctx.enumsPkg}.${enumName}.${value}`;
+    `${ctx.enumPkgOf(enumName)}.${enumName}.${value}`;
   if (isEntityManagerMode(ctx)) {
     const test = javaPrincipalTest(pt, PRINCIPAL_VAR_HOLE, enumRef);
     if (test === null) throw unsupported(ctx, "principal term operand");
@@ -443,7 +446,7 @@ function renderPrincipalTermJpql(pt: PrincipalTerm, ctx: JpqlCtx): string {
     claim: (field) => `${user}.${field}()`,
     value: (v) => {
       if (v.kind === "ref" && v.refKind === "enum-value" && v.enumName)
-        return `T(${ctx.enumsPkg}.${v.enumName}).${jid(v.name)}`;
+        return `T(${ctx.enumPkgOf(v.enumName)}.${v.enumName}).${jid(v.name)}`;
       if (v.kind !== "literal") return null;
       if (v.lit === "string") return `'${v.value.replace(/'/g, "''")}'`;
       if (v.lit === "int" || v.lit === "long" || v.lit === "bool") return v.value;

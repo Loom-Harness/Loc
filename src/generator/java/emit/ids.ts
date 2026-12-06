@@ -12,11 +12,11 @@ import { javaNewIdValue } from "../render-expr.js";
 
 const GENERATORS = javaRef("com.fasterxml.uuid", "Generators");
 
-export function renderJavaId(name: string, basePkg: string): string {
+export function renderJavaId(name: string, pkg: string): string {
   const valueType = J.UUID;
   const newExpr = javaNewIdValue().replace(/^Generators\./, `${GENERATORS}.`);
   return lines(
-    `package ${basePkg}.domain.ids;`,
+    `package ${pkg};`,
     ``,
     `import java.io.Serializable;`,
     `import jakarta.persistence.Embeddable;`,
@@ -59,10 +59,10 @@ function parseIdValueExpr(varName: string): string {
  *  re-types each string on the way back in.  `@Convert` +
  *  `@JdbcTypeCode(JSON)` compose: the converter defines domain↔relational
  *  (`List<String>`), the jdbc-type-code binds it through jsonb. */
-export function renderJavaIdListConverter(targetAgg: string, basePkg: string): string {
+export function renderJavaIdListConverter(targetAgg: string, pkg: string): string {
   const idClass = javaIdRef(targetAgg);
   return lines(
-    `package ${basePkg}.domain.ids;`,
+    `package ${pkg};`,
     ``,
     `import java.util.ArrayList;`,
     `import java.util.List;`,

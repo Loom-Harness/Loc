@@ -104,13 +104,13 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
   });
 
   it("java: imports the event and publishes it through the injected publisher", () => {
-    const src = file("aj/src/main/java/com/loom/aj/application/workflows/TouchHandler.java");
+    const src = file("/TouchHandler.java");
     expect(src).toContain("import com.loom.aj.domain.events.Touched;");
     expect(src).toContain(
       "private final org.springframework.context.ApplicationEventPublisher eventPublisher;",
     );
     inOrder(src, [
-      "var __events = new java.util.ArrayList<com.loom.aj.domain.events.DomainEvent>();",
+      "var __events = new java.util.ArrayList<com.loom.aj.kernel.DomainEvent>();",
       "__events.add(new Touched(i.qty()));",
       "eventPublisher.publishEvent(__ev);",
     ]);

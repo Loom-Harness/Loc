@@ -30,6 +30,7 @@ import { JAVA_REJECTION_CLASSES, javaThrowKind, rejectionClasses } from "../../_
 import { jid } from "../java-ident.js";
 import { J, javaIdRef } from "../java-symbols.js";
 import { type JavaRenderContext, renderJavaExpr, withLambdaScope } from "../render-expr.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // `test "..." { ... }` DSL → JUnit 5 test class (the xUnit/vitest analog).
@@ -67,7 +68,7 @@ export function renderJavaTestsFile(
 }
 
 /** Value-object unit-test class (test-placement.md).  The VO is
- *  reachable through the shared `${basePkg}.domain.valueobjects.*` wildcard. */
+ *  reachable through the shared `${basePkg}.**` wildcard. */
 export function renderJavaVoTestsFile(
   vo: ValueObjectIR,
   ctx: BoundedContextIR,
@@ -79,7 +80,7 @@ export function renderJavaVoTestsFile(
 }
 
 /** Domain-service unit-test class (test-placement.md).  Adds the
- *  `${basePkg}.domain.services.*` wildcard so `<Service>.<op>(…)` resolves. */
+ *  `${basePkg}.**` wildcard so `<Service>.<op>(…)` resolves. */
 export function renderJavaServiceTestsFile(
   svc: DomainServiceIR,
   ctx: BoundedContextIR,
@@ -132,18 +133,18 @@ function renderJavaSubjectTests(
     `import org.junit.jupiter.api.DisplayName;`,
     `import org.junit.jupiter.api.Test;`,
     ``,
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.events.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
-    includeServices ? `import ${basePkg}.domain.services.*;` : null,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    includeServices ? projectTypesImport(basePkg) : null,
     ``,
     `public class ${name}Tests {`,
     ...(state.gated ? gatedHelpers() : []),
     ...(state.defaultUser
       ? [
-          `    private static final ${javaRef(`${basePkg}.auth`, "User")} __testUser = ${renderTestPrincipal(
+          `    private static final ${javaRef(authPkg(basePkg), "User")} __testUser = ${renderTestPrincipal(
             testPrincipal(userFields ?? testPrincipalShape(undefined), undefined, enumPool(ctx)),
             javaPrincipal(basePkg),
           )};`,
@@ -174,7 +175,7 @@ export function javaPrincipal(basePkg: string): PrincipalTarget {
     list: (_element, items) => `${J.List}.of(${items.join(", ")})`,
     absent: "null",
     record: (claims) =>
-      `new ${javaRef(`${basePkg}.auth`, "User")}(${claims.map((c) => c.rendered).join(", ")})`,
+      `new ${javaRef(authPkg(basePkg), "User")}(${claims.map((c) => c.rendered).join(", ")})`,
   };
 }
 
@@ -247,7 +248,7 @@ export function withGates(
       `${GATED}(${renderJavaExpr(c.cond, {
         ...rctx,
         currentUserExpr: principal,
-        serviceName: (svc) => javaRef(`${basePkg}.domain.services`, upperFirst(svc)),
+        serviceName: (svc) => javaProjectRef(upperFirst(svc)),
       })}, ${JSON.stringify(`Forbidden: ${c.gate.source}`)}, () -> ${inner})`,
     call,
   );

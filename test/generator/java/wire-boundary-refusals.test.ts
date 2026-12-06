@@ -85,19 +85,19 @@ async function file(suffix: string): Promise<string> {
 
 describe("java — F19: a malformed wire string is refused, not parsed into a 500", () => {
   it("the service parses datetime through the guard, with the field's pointer", async () => {
-    const service = await file("orders/OrderService.java");
+    const service = await file("/OrderService.java");
     expect(service).toContain('WireFormatException.instant(request.placedAt(), "/placedAt")');
     // The bare parse is what threw past every advice arm.
     expect(service).not.toContain("Instant.parse(request.placedAt())");
   });
 
   it("the guarded parse is imported only where it is emitted", async () => {
-    const service = await file("orders/OrderService.java");
-    expect(service).toContain("import com.loom.jv.domain.common.WireFormatException;");
+    const service = await file("/OrderService.java");
+    expect(service).toContain("import com.loom.jv.kernel.WireFormatException;");
   });
 
   it("WireFormatException carries the pointer and wraps both string parses", async () => {
-    const ex = await file("domain/common/WireFormatException.java");
+    const ex = await file("/WireFormatException.java");
     expect(ex).toContain("public String getPointer()");
     // Both string-crossing primitives are guarded, and by ONE class: `money`
     // landed with M-T6.48 (which validates against node's grammar before
@@ -115,7 +115,7 @@ describe("java — F19: a malformed wire string is refused, not parsed into a 50
   });
 
   it("the advice answers 422 with the field's own pointer", async () => {
-    const advice = await file("api/ApiExceptionAdvice.java");
+    const advice = await file("/ApiExceptionAdvice.java");
     expect(advice).toContain("@ExceptionHandler(WireFormatException.class)");
     expect(advice).toContain("entry(e.getPointer(), e.getMessage(), e.getCode(), e.getParams())");
     // Ahead of the catch-all, or the catch-all's 500 answers first.
@@ -129,7 +129,7 @@ describe("java — F19: a malformed wire string is refused, not parsed into a 50
 
 describe("java — F23: a required member arriving as null is refused", () => {
   it("required create-body members carry @NotNull", async () => {
-    const req = await file("orders/CreateOrderRequest.java");
+    const req = await file("/CreateOrderRequest.java");
     expect(req).toContain("@NotNull @NoNulChar String sku");
     // `placedAt` is a datetime: it crosses as a string but its own parse
     // rejects a NUL, so it carries no @NoNulChar (F20 narrowness).
@@ -139,9 +139,9 @@ describe("java — F23: a required member arriving as null is refused", () => {
   it("a nested record also carries @Valid, so the walk descends into it", async () => {
     // Without @Valid the outer null is caught and `{"price":{"amount":null}}`
     // still NPEs inside the mapper. Measured: the pointer is `/price/amount`.
-    const req = await file("orders/CreateOrderRequest.java");
+    const req = await file("/CreateOrderRequest.java");
     expect(req).toContain("@NotNull @Valid MoneyRequest price");
-    const money = await file("orders/MoneyRequest.java");
+    const money = await file("/MoneyRequest.java");
     expect(money).toContain("@NotNull BigDecimal amount");
     expect(money).toContain("@NotNull @NoNulChar String currency");
   });
@@ -150,18 +150,18 @@ describe("java — F23: a required member arriving as null is refused", () => {
     // A primitive is never null, and the absence it would describe is already
     // answered: Jackson 3 enables FAIL_ON_NULL_FOR_PRIMITIVES, so a missing
     // `int qty` is a hard read failure.
-    const req = await file("orders/CreateOrderRequest.java");
+    const req = await file("/CreateOrderRequest.java");
     expect(req).toContain("int qty");
     expect(req).not.toContain("@NotNull int qty");
   });
 
   it("an OPTIONAL member is not made required by this", async () => {
-    const req = await file("orders/CreateOrderRequest.java");
+    const req = await file("/CreateOrderRequest.java");
     expect(req).toMatch(/(?<!@NotNull )@NoNulChar String note/);
   });
 
   it("a RESPONSE record is not annotated — it is serialized, never validated", async () => {
-    const resp = await file("orders/OrderResponse.java");
+    const resp = await file("/OrderResponse.java");
     expect(resp).not.toContain("@NotNull");
   });
 });
@@ -170,14 +170,14 @@ describe("java — the invariant validator skips a null instead of dereferencing
   it("a length bound is guarded by a null check", async () => {
     // The Spring `Validator` runs ALONGSIDE the record's @NotNull, not after
     // it, so without this the length check reaches `sku.codePoints()` first.
-    const validator = await file("orders/CreateOrderValidator.java");
+    const validator = await file("/CreateOrderValidator.java");
     expect(validator).toContain("sku == null || ((int) sku.codePoints().count()) >= 1");
   });
 
   it("the bound itself is unchanged — an empty string still fails", async () => {
     // Narrowness: skipping NULL must not skip EMPTY. `""` is present and
     // violates the invariant; it answered 422 before and answers 422 after.
-    const validator = await file("orders/CreateOrderValidator.java");
+    const validator = await file("/CreateOrderValidator.java");
     expect(validator).toContain('errors.rejectValue("sku", "field.min-length"');
     expect(validator).toContain(">= 1");
   });
@@ -226,7 +226,7 @@ async function guardedFile(suffix: string): Promise<string> {
 
 describe("java — a guarded invariant crosses the wire WITH its guard", () => {
   it("the generic predicate is the `!(guard) || (body)` implication", async () => {
-    const validator = await guardedFile("orders/CreateOrderValidator.java");
+    const validator = await guardedFile("/CreateOrderValidator.java");
     // `note == null ||` in front is C0.2a's F31 rule composing with this one:
     // `note` is reference-typed, its absence belongs to the `@NotNull` that
     // describes it, and the validator runs alongside that annotation — so the
@@ -240,7 +240,7 @@ describe("java — a guarded invariant crosses the wire WITH its guard", () => {
     // The defect's exact emission.  Asserting only the implication above would
     // still pass if BOTH lines were emitted; this is the assertion that fails
     // on unmodified main.
-    const validator = await guardedFile("orders/CreateOrderValidator.java");
+    const validator = await guardedFile("/CreateOrderValidator.java");
     expect(validator).not.toContain("if (!(((int) note.codePoints().count()) > 0))");
   });
 
@@ -248,7 +248,7 @@ describe("java — a guarded invariant crosses the wire WITH its guard", () => {
     // `renderValidatorClass` derives the locals by scanning the RENDERED
     // checks — a guard that is rendered but whose field never appears would
     // emit `taxRate` undeclared (javac "cannot find symbol").
-    const validator = await guardedFile("orders/CreateOrderValidator.java");
+    const validator = await guardedFile("/CreateOrderValidator.java");
     expect(validator).toContain("var taxRate = request.taxRate();");
     expect(validator).toContain("var note = request.note();");
   });
@@ -256,7 +256,7 @@ describe("java — a guarded invariant crosses the wire WITH its guard", () => {
   it("an UNGUARDED invariant in the same command is untouched", async () => {
     // Scope guard: the implication must wrap ONLY guarded invariants.  `sku`
     // carries crudish's own rules and no `when`, so it keeps its bare form.
-    const validator = await guardedFile("orders/CreateOrderValidator.java");
+    const validator = await guardedFile("/CreateOrderValidator.java");
     expect(validator).not.toContain("!(true) ||");
   });
 });

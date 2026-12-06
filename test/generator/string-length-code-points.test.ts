@@ -158,13 +158,13 @@ describe("string .length is code points — .NET", () => {
 
 describe("string .length is code points — java", () => {
   it("the request validator uses codePointCount, not String.length()", async () => {
-    const validator = await file("products/CreateProductValidator.java");
+    const validator = await file("/CreateProductValidator.java");
     expect(validator).toContain("((int) code.codePoints().count()) >= 3");
     expect(validator).toContain("((int) code.codePoints().count()) <= 16");
   });
 
   it("the domain floor counts code points", async () => {
-    const domain = await file("products/Product.java");
+    const domain = await file("/Product.java");
     expect(domain).toContain("codePoints().count()");
     expect(domain).not.toMatch(/\(code\.length\(\) >= 3\)/);
   });

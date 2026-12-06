@@ -78,6 +78,7 @@ import {
 } from "../render-expr.js";
 import { renderJavaStatements } from "../render-stmt.js";
 import { type JavaReturnUnionSpec, renderJavaDomainUnionFiles, returnUnionSpec } from "./unions.js";
+import { kernelPkg, projectTypesImport } from "../layout.js";
 
 export interface DomainServiceFile {
   name: string;
@@ -185,10 +186,10 @@ function renderService(
   return lines(
     `package ${pkg};`,
     ``,
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ...aggImports,
     ``,
     `/** Stateless domain service — pure calculators (domain-services.md). */`,
@@ -293,10 +294,10 @@ function renderReadingService(
     ``,
     ...[...repoImports].sort(),
     repoImports.length > 0 ? `` : null,
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ...aggImports,
     ``,
     `/** Reading-tier domain service — read-only repository orchestration`,

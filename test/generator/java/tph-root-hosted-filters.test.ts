@@ -20,6 +20,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const ROOT = "d/src/main/java/com/loom/d";
 
@@ -52,7 +53,7 @@ describe("java generator — TPH restrictions are root-hosted", () => {
     const files = await generateSystemFiles(
       corpusSourceFor("inheritance-read-restrictions", "java"),
     );
-    const vehicle = files.get(`${ROOT}/features/vehicles/Vehicle.java`)!;
+    const vehicle = javaFile(files, `${ROOT}/features/vehicles/Vehicle.java`)!;
     expect(vehicle).toContain(
       '@FilterDef(name = "Car_softDeletable", autoEnabled = true, applyToLoadByKey = true)',
     );
@@ -61,7 +62,7 @@ describe("java generator — TPH restrictions are root-hosted", () => {
     );
     // The never-bypassed subtype-only-column filter stays always-on.
     expect(vehicle).toContain(`@SQLRestriction("(kind <> 'Car' or (seats > 0))")`);
-    const impl = files.get(`${ROOT}/features/cars/CarRepositoryImpl.java`)!;
+    const impl = javaFile(files, `${ROOT}/features/cars/CarRepositoryImpl.java`)!;
     const at = impl.indexOf("public Car findFirstByPlateIgnoringSoftDeletable(");
     expect(at, "the GetCarByPlateAll handler's widened read").toBeGreaterThan(-1);
     const byPlateAll = impl.slice(at);
@@ -69,7 +70,7 @@ describe("java generator — TPH restrictions are root-hosted", () => {
       '__session.disableFilter("Car_softDeletable");',
     );
     // The sibling's reads disable nothing of Car's.
-    expect(files.get(`${ROOT}/features/trucks/TruckRepositoryImpl.java`)!).not.toContain(
+    expect(javaFile(files, `${ROOT}/features/trucks/TruckRepositoryImpl.java`)!).not.toContain(
       "disableFilter",
     );
   });
@@ -77,7 +78,7 @@ describe("java generator — TPH restrictions are root-hosted", () => {
   it("a base capability is hosted once, unguarded, on the root", async () => {
     const files = await generateSystemFiles(corpusSourceFor("inheritance-base-reads", "java"));
     for (const base of ["vehicles/Vehicle", "equipments/Equipment"]) {
-      expect(files.get(`${ROOT}/features/${base}.java`)!).toContain(
+      expect(javaFile(files, `${ROOT}/features/${base}.java`)!).toContain(
         '@SQLRestriction("not (archived)")',
       );
     }
@@ -85,10 +86,10 @@ describe("java generator — TPH restrictions are root-hosted", () => {
 
   it("a restricted aggregate's by-id read is a query, not a session lookup", async () => {
     const files = await generateSystemFiles(corpusSourceFor("inheritance-base-reads", "java"));
-    expect(files.get(`${ROOT}/features/cranes/CraneJpaRepository.java`)!).toContain(
+    expect(javaFile(files, `${ROOT}/features/cranes/CraneJpaRepository.java`)!).toContain(
       '@Query("select e from Crane e where e.id = :id")',
     );
-    expect(files.get(`${ROOT}/features/drivers/DriverJpaRepository.java`)!).toContain(
+    expect(javaFile(files, `${ROOT}/features/drivers/DriverJpaRepository.java`)!).toContain(
       '@Query("select e from Driver e where e.id = :id")',
     );
   });

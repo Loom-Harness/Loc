@@ -68,7 +68,7 @@ describe("java File upload (slice 2c)", () => {
     const files = await build();
     let resp = "";
     for (const [p, c] of files) if (p.endsWith("DocResponse.java")) resp = c;
-    expect(resp).toContain("import com.loom.api.domain.common.FileRef;");
+    expect(resp).toContain("import com.loom.api.kernel.FileRef;");
     expect(resp).toContain("FileRef blob");
     expect(resp).not.toContain("Object blob");
   });

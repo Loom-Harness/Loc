@@ -133,7 +133,7 @@ describe("M-T6.36 — a java reserved word is emitted, mangled, with the wire pi
     expect(src).toContain("public String case_() {");
     expect(src).toContain("public int do_() {");
     // …and the containment part's own fields, one level down.
-    const part = await file("d/src/main/java/com/loom/d/features/tickets/Note.java");
+    const part = await file("/Note.java");
     expect(part).toContain("String throws_;");
     expect(part).toContain("public int synchronized_() {");
   });

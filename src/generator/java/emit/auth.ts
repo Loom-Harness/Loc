@@ -44,6 +44,7 @@ import { jid } from "../java-ident.js";
 import { J, javaIdRef } from "../java-symbols.js";
 import { JAVA_NUMERIC } from "../numeric-codec.js";
 import { renderJavaType } from "../render-expr.js";
+import { authPkg, configPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Auth surface — emitted only when the deployable opts in via
@@ -72,7 +73,7 @@ function renderDevStubFiles(
   // (`new CustomerId(new java.util.UUID(0L, 0L))`) instead of handing the
   // principal a null one, so this verifier names the id class and needs the
   // same `<basePkg>.domain.ids.*` import `User` already carries.
-  if (claimsReferenceIds(fields)) stubImports.add(`${basePkg}.domain.ids.*`);
+  if (claimsReferenceIds(fields)) stubImports.add(`${basePkg}.**`);
   const stubArgs = fields.map((f) => stubValue(f.type)).join(", ");
   // Dev-claims override carries the shapes the shared classifier admits —
   // `String` and `List<String>`; every other component keeps its built-in
@@ -116,7 +117,7 @@ function renderDevStubFiles(
       ``,
       `import jakarta.servlet.http.HttpServletRequest;`,
       ``,
-      `import ${basePkg}.config.CatalogLog;`,
+      `import ${configPkg(basePkg)}.CatalogLog;`,
       ``,
       `/** Dev-stub verifier — with ${DEV_AUTH_ENV}=1, accepts every request as a built-in`,
       ` *  user; without it, refuses every request (401).`,
@@ -241,7 +242,7 @@ export function renderAuthFiles(
 ): Map<string, string> {
   const out = emissionSink("generator/java/emit/auth");
   const fields = sys.user?.fields ?? [];
-  const pkg = `${basePkg}.auth`;
+  const pkg = authPkg(basePkg);
   // OIDC turnkey auth (D-AUTH-OIDC): an `auth { oidc }` block turns on the
   // generated verifier + the /auth/* redirect handshake; without it only
   // the dev stub + /auth/me probe are emitted (matching .NET).
@@ -257,10 +258,10 @@ export function renderAuthFiles(
   // this record lives in `<basePkg>.auth` — so without the import the whole
   // project fails with `cannot find symbol` (D6/P2).  The wildcard matches
   // every other java emitter that names an id (`emit/dto.ts`, `emit/api.ts`, …).
-  if (claimsReferenceIds(fields)) imports.add(`${basePkg}.domain.ids.*`);
+  if (claimsReferenceIds(fields)) imports.add(`${basePkg}.**`);
   // An enum-typed claim (`tier: Tier`) likewise names a type emitted into
   // `<basePkg>.domain.enums`, not this package.
-  if (claimEnumNames(fields).length > 0) imports.add(`${basePkg}.domain.enums.*`);
+  if (claimEnumNames(fields).length > 0) imports.add(`${basePkg}.**`);
   const components = fields.map((f) => `${renderJavaType(f.type)} ${f.name}`).join(", ");
   // The operating-scope switch gate (`organizationContext`) — only where
   // something reads the operating scope, under tenancy.  The home org is the
@@ -273,7 +274,7 @@ export function renderAuthFiles(
   const orgContext = !!tenancyField && plan.gate;
   const ancestors = orgContext && plan.ancestors && !!registry;
   const ancestorsType = registry ? `java.util.List<${javaIdRef(registry.name)}>` : "";
-  if (ancestors) imports.add(`${basePkg}.domain.ids.*`);
+  if (ancestors) imports.add(`${basePkg}.**`);
   // The operating org (and its ancestor set) are record components set ONCE,
   // by UserFilter's fail-closed `x-org-context` gate, via `inOrg(…)`.  Every
   // other construction — a verifier's claims-only `new User(…)`, the system
@@ -457,8 +458,8 @@ export function renderAuthFiles(
       ``,
       `import java.io.IOException;`,
       ``,
-      orgContext ? `import ${basePkg}.config.CatalogLog;` : null,
-      `import ${basePkg}.config.RequestContext;`,
+      orgContext ? `import ${configPkg(basePkg)}.CatalogLog;` : null,
+      `import ${configPkg(basePkg)}.RequestContext;`,
       ``,
       `import org.springframework.stereotype.Component;`,
       `import org.springframework.web.filter.OncePerRequestFilter;`,
@@ -984,7 +985,7 @@ const JAVA_TYPED_CLAIM_HELPERS: readonly string[] = [
 ];
 
 function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): string {
-  const pkg = `${basePkg}.auth`;
+  const pkg = authPkg(basePkg);
   // Env override first (12-factor): the generated compose repoints
   // OIDC_ISSUER at the bundled dev Keycloak, so a literal issuer must not
   // be baked un-overridably — with it baked, every token from the bundled
@@ -1010,7 +1011,7 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
     `import java.util.Set;`,
     JAVA_IMPORTS,
     // A decoded `X id` claim constructs the strong id (`<basePkg>.domain.ids`).
-    claimsReferenceIds(fields) ? `import ${basePkg}.domain.ids.*;` : null,
+    claimsReferenceIds(fields) ? projectTypesImport(basePkg) : null,
     ``,
     `import tools.jackson.databind.JsonNode;`,
     `import tools.jackson.databind.ObjectMapper;`,
@@ -1032,7 +1033,7 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
     `import jakarta.servlet.http.Cookie;`,
     `import jakarta.servlet.http.HttpServletRequest;`,
     ``,
-    `import ${basePkg}.config.CatalogLog;`,
+    `import ${configPkg(basePkg)}.CatalogLog;`,
     ``,
     `/** Generated OIDC verifier.  Validates the bearer token's`,
     ` *  signature against the issuer's JWKS (discovered + cached via Nimbus),`,

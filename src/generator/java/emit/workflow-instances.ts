@@ -33,6 +33,7 @@ import {
   esWorkflowStateClass,
 } from "./workflow-eventsourced.js";
 import { workflowStateClass } from "./workflow-state.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Read-only workflow-instance endpoints (workflow-instance-visibility.md),
@@ -56,6 +57,8 @@ export interface WorkflowInstancesCtx {
   basePkg: string;
   /** Instance-response DTO package (application.workflows). */
   pkg: string;
+  /** Package of the api unit the context's controllers live in. */
+  controllerPkg: string;
   /** Route prefix ("/api" — the shared API base path). */
   routePrefix?: string;
   /** Saga-state Spring Data repository package (infrastructure.repositories). */
@@ -78,10 +81,10 @@ const corrWireField = workflowCorrWireField;
 export function renderJavaWorkflowInstanceReads(
   ctx: EnrichedBoundedContextIR,
   wctx: WorkflowInstancesCtx,
-): Map<string, { category: "workflow-service" | "api-common"; content: string }> | null {
+): Map<string, { category: "workflow-service" | "controller"; content: string }> | null {
   const observable = observableWorkflows(ctx.workflows);
   if (observable.length === 0) return null;
-  const out = new Map<string, { category: "workflow-service" | "api-common"; content: string }>();
+  const out = new Map<string, { category: "workflow-service" | "controller"; content: string }>();
 
   for (const wf of observable) {
     out.set(`${SCHEMA_NAMES.instanceResponse(wf.name)}.java`, {
@@ -91,7 +94,7 @@ export function renderJavaWorkflowInstanceReads(
   }
   const readsOut = { content: "" };
   out.set(`${ctx.name}WorkflowInstancesController.java`, {
-    category: "api-common",
+    category: "controller",
     content: renderInstancesController(ctx, observable, wctx, readsOut),
   });
   out.set(`${javaInstanceReadsClass(ctx)}.java`, {
@@ -115,9 +118,9 @@ function renderInstanceResponseDto(wf: WorkflowIR, wctx: WorkflowInstancesCtx): 
     ``,
     ...[...wireImports].sort().map((i) => `import ${i};`),
     wireImports.size > 0 ? `` : null,
-    `import ${wctx.basePkg}.domain.enums.*;`,
-    `import ${wctx.basePkg}.domain.ids.*;`,
-    `import ${wctx.basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(wctx.basePkg),
+    projectTypesImport(wctx.basePkg),
+    projectTypesImport(wctx.basePkg),
     ``,
     javaRecordSchemaAnnotation({ required: requiredWireFields(shape) }),
     `public record ${SCHEMA_NAMES.instanceResponse(wf.name)}(${components.join(", ")}) {`,
@@ -138,8 +141,8 @@ function renderInstancesController(
   readsOut: { content: string },
 ): string {
   const className = `${ctx.name}WorkflowInstancesController`;
-  const forbidden = javaRef(`${wctx.basePkg}.domain.common`, "ForbiddenException");
-  const accessor = javaRef(`${wctx.basePkg}.auth`, "CurrentUserAccessor");
+  const forbidden = javaRef(kernelPkg(wctx.basePkg), "ForbiddenException");
+  const accessor = javaRef(authPkg(wctx.basePkg), "CurrentUserAccessor");
   const stateWfs = workflows.filter((wf) => !wf.eventSourced);
   const esWfs = eventSourcedWorkflows(workflows);
   // ES instance reads fold the `<wf>_events` stream over a shared JdbcTemplate
@@ -293,8 +296,8 @@ function renderInstancesController(
     `import org.springframework.transaction.annotation.Transactional;`,
     ``,
     stateWfs.length > 0 ? `import ${wctx.stateRepoPkg}.*;` : null,
-    esPresent ? `import ${wctx.basePkg}.domain.events.*;` : null,
-    `import ${wctx.basePkg}.domain.ids.*;`,
+    esPresent ? projectTypesImport(wctx.basePkg) : null,
+    projectTypesImport(wctx.basePkg),
     ``,
     `/** The observable workflows' instance reads — called by the instance routes`,
     ` *  and by an explicit query handler's instance read. */`,
@@ -326,7 +329,7 @@ function renderInstancesController(
   ];
 
   return lines(
-    `package ${wctx.basePkg}.api;`,
+    `package ${wctx.controllerPkg};`,
     ``,
     `import java.util.List;`,
     ``,
@@ -335,7 +338,7 @@ function renderInstancesController(
     ``,
     // The 404 carrier the instance show raises — unconditional, since every
     // instance-bearing workflow emits a show route.
-    `import ${wctx.basePkg}.domain.common.AggregateNotFoundException;`,
+    `import ${kernelPkg(wctx.basePkg)}.AggregateNotFoundException;`,
     `import ${wctx.pkg}.*;`,
     ``,
     `@RestController`,

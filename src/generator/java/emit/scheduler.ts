@@ -32,6 +32,7 @@ import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
 import { J, javaEventRef, javaIdRef } from "../java-symbols.js";
 import { mainSourcePath } from "../naming.js";
+import { configPkg, hostPkg, projectTypesImport } from "../layout.js";
 
 /** The `cron:` timers of a set — run on JobRunr. */
 export function cronTimers(timers: readonly TimerSourceIR[]): TimerSourceIR[] {
@@ -138,7 +139,7 @@ export function renderJavaTimerScheduler(
   });
 
   return lines(
-    `package ${basePkg};`,
+    `package ${hostPkg(basePkg)};`,
     ``,
     `import java.util.List;`,
     `import java.util.Map;`,
@@ -153,9 +154,9 @@ export function renderJavaTimerScheduler(
     `import org.springframework.transaction.PlatformTransactionManager;`,
     `import org.springframework.transaction.support.TransactionTemplate;`,
     ``,
-    `import ${basePkg}.config.CatalogLog;`,
-    `import ${basePkg}.domain.events.*;`,
-    `import ${basePkg}.domain.ids.*;`,
+    `import ${configPkg(basePkg)}.CatalogLog;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     `/** In-process wall-clock event sources (scheduling.md) — the sub-minute`,
     ` *  \`every:\` timers.  Each @Scheduled method fires a plain domain event on its`,
@@ -233,14 +234,14 @@ export function renderJavaTimerJob(
   const event = eventByName.get(ts.event);
   const construct = event ? tickConstruct(event) : `new ${javaEventRef(ts.event)}()`;
   return lines(
-    `package ${basePkg};`,
+    `package ${hostPkg(basePkg)};`,
     ``,
     `import org.springframework.context.ApplicationEventPublisher;`,
     `import org.springframework.stereotype.Component;`,
     ``,
-    `import ${basePkg}.config.CatalogLog;`,
-    `import ${basePkg}.domain.events.*;`,
-    `import ${basePkg}.domain.ids.*;`,
+    `import ${configPkg(basePkg)}.CatalogLog;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     // A `//` line comment (not a JavaDoc block) — the cron may contain `*/`,
     // which would close a block comment early.
@@ -292,7 +293,7 @@ export function renderJobRunrConfig(timers: readonly TimerSourceIR[], basePkg: s
   });
 
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${hostPkg(basePkg)};`,
     ``,
     `import javax.sql.DataSource;`,
     ``,
@@ -306,7 +307,7 @@ export function renderJobRunrConfig(timers: readonly TimerSourceIR[], basePkg: s
     `import org.springframework.context.annotation.Bean;`,
     `import org.springframework.context.annotation.Configuration;`,
     ``,
-    `import ${basePkg}.*;`,
+    projectTypesImport(basePkg),
     ``,
     `/** Durable cron timerSources (scheduling.md) on JobRunr core.`,
     ` *`,
@@ -342,17 +343,17 @@ export function renderJobRunrConfig(timers: readonly TimerSourceIR[], basePkg: s
   );
 }
 
-/** The base-package source path for `TimerScheduler.java`. */
+/** The host source path for `TimerScheduler.java`. */
 export function javaTimerSchedulerPath(basePkg: string): string {
-  return mainSourcePath(basePkg, "TimerScheduler.java");
+  return mainSourcePath(hostPkg(basePkg), "TimerScheduler.java");
 }
 
-/** The base-package source path for a `<Pascal>TimerJob.java`. */
+/** The host source path for a `<Pascal>TimerJob.java`. */
 export function javaTimerJobPath(basePkg: string, ts: TimerSourceIR): string {
-  return mainSourcePath(basePkg, `${timerJobClass(ts)}.java`);
+  return mainSourcePath(hostPkg(basePkg), `${timerJobClass(ts)}.java`);
 }
 
-/** The `config`-package source path for `JobRunrConfig.java`. */
+/** The host source path for `JobRunrConfig.java`. */
 export function jobRunrConfigPath(basePkg: string): string {
-  return mainSourcePath(`${basePkg}.config`, "JobRunrConfig.java");
+  return mainSourcePath(hostPkg(basePkg), "JobRunrConfig.java");
 }

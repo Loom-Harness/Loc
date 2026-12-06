@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { hasJavaFile, javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/fullstack.ddd", "utf8");
 
@@ -36,13 +37,13 @@ describe("java generator — embedded-SPA fullstack mount", () => {
   });
 
   it("controllers move under /api and the Location header carries the prefix", async () => {
-    const c = (await files()).get(`${ROOT}/features/products/ProductsController.java`)!;
+    const c = javaFile((await files()), `${ROOT}/features/products/ProductsController.java`)!;
     expect(c).toContain('@RequestMapping("/api/products")');
     expect(c).toContain('URI.create("/api/products/" + id.value())');
   });
 
   it("emits SpaWebConfig with the / forward and the index.html fallback resolver", async () => {
-    const cfg = (await files()).get(`${ROOT}/config/SpaWebConfig.java`)!;
+    const cfg = javaFile((await files()), `${ROOT}/config/SpaWebConfig.java`)!;
     expect(cfg).toContain('registry.addViewController("/").setViewName("forward:/index.html");');
     expect(cfg).toContain('registry.addResourceHandler("/**")');
     expect(cfg).toContain('System.getenv().getOrDefault("UI_DIR", "/app/ui")');
@@ -69,9 +70,9 @@ describe("java generator — embedded-SPA fullstack mount", () => {
       "",
     );
     const files_ = await generateSystemFiles(standalone);
-    const c = files_.get(`${ROOT}/features/products/ProductsController.java`)!;
+    const c = javaFile(files_, `${ROOT}/features/products/ProductsController.java`)!;
     expect(c).toContain('@RequestMapping("/api/products")');
     expect([...files_.keys()].some((k) => k.includes("ClientApp"))).toBe(false);
-    expect(files_.has(`${ROOT}/config/SpaWebConfig.java`)).toBe(false);
+    expect(hasJavaFile(files_, `${ROOT}/config/SpaWebConfig.java`)).toBe(false);
   });
 });

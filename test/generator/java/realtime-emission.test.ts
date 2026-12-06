@@ -116,7 +116,7 @@ describe("realtime SSE wire — Java (delivery: broadcast)", () => {
 
   it("(b) a non-broadcast channel emits no controller (byte-identical)", async () => {
     const files = await generate(system("java", QUEUE));
-    expect([...files.keys()].some((k) => k.endsWith("api/RealtimeController.java"))).toBe(false);
+    expect([...files.keys()].some((k) => k.endsWith("/RealtimeController.java"))).toBe(false);
   });
 });
 
@@ -170,7 +170,7 @@ describe("realtime rooms — Java (tenant-scoped delivery)", () => {
       "private final ConcurrentHashMap<String, CopyOnWriteArrayList<SseEmitter>> rooms = new ConcurrentHashMap<>();",
     );
     expect(rc).toContain("var tenant = tenantOf(CurrentUserAccessor.currentOrNull());");
-    expect(rc).toContain("import com.loom.backend.auth.CurrentUserAccessor;");
+    expect(rc).toContain("import com.loom.backend.platform.auth.CurrentUserAccessor;");
     // Publish routes tenant-scoped events to the emitter's room; global stays fan-out.
     expect(rc).toContain("if (!TENANT_SCOPED_EVENT_TYPES.contains(type)) {");
     expect(rc).toContain("if (room != null) fanOut(room, type, wire(event));");

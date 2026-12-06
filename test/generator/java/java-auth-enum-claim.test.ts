@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system E {
@@ -25,14 +26,14 @@ const NO_ENUM = SRC.replace("tier: Tier", "tier: string").replace("== Gold", '==
 describe("java auth — enum-typed user claim", () => {
   it("imports the enum into auth/User.java", async () => {
     const files = await generateSystemFiles(SRC);
-    const user = files.get("api/src/main/java/com/loom/api/auth/User.java")!;
+    const user = javaFile(files, "api/src/main/java/com/loom/api/auth/User.java")!;
     expect(user).toContain("public record User(String id, Tier tier,");
     expect(user).toContain("import com.loom.api.domain.enums.Tier;");
   });
 
   it("adds no enums import when no claim is enum-typed", async () => {
     const files = await generateSystemFiles(NO_ENUM);
-    const user = files.get("api/src/main/java/com/loom/api/auth/User.java")!;
+    const user = javaFile(files, "api/src/main/java/com/loom/api/auth/User.java")!;
     expect(user).not.toContain("domain.enums");
   });
 });

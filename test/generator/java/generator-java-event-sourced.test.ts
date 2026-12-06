@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { hasJavaFile, javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/event-sourced.ddd", "utf8");
 
@@ -39,7 +40,7 @@ describe("java generator — event sourcing", () => {
   });
 
   it("the entity is a plain domain class folding the stream (no JPA bindings)", async () => {
-    const e = (await files()).get(`${ROOT}/features/accounts/Account.java`)!;
+    const e = javaFile((await files()), `${ROOT}/features/accounts/Account.java`)!;
     expect(e).not.toContain("@Table(");
     expect(e).not.toContain("@EmbeddedId");
     expect(e).toContain(
@@ -53,8 +54,8 @@ describe("java generator — event sourcing", () => {
 
   it("emits the JdbcTemplate event-store impl and no Spring Data interface", async () => {
     const files_ = await files();
-    expect(files_.has(`${ROOT}/features/accounts/AccountJpaRepository.java`)).toBe(false);
-    const impl = files_.get(`${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
+    expect(hasJavaFile(files_, `${ROOT}/features/accounts/AccountJpaRepository.java`)).toBe(false);
+    const impl = javaFile(files_, `${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
     expect(impl).toContain(
       '"insert into accounts.accounts_events (stream_type, stream_id, version, type, data) values (?, ?, ?, ?, ?::jsonb)"',
     );
@@ -83,24 +84,24 @@ describe("java generator — event sourcing", () => {
 
   it("the create surface rides the create action's params (the command shape)", async () => {
     const files_ = await files();
-    const req = files_.get(`${ROOT}/features/accounts/CreateAccountRequest.java`)!;
+    const req = javaFile(files_, `${ROOT}/features/accounts/CreateAccountRequest.java`)!;
     expect(req).toContain("public record CreateAccountRequest(@NotNull @NoNulChar String owner) {");
-    const svc = files_.get(`${ROOT}/features/accounts/AccountService.java`)!;
+    const svc = javaFile(files_, `${ROOT}/features/accounts/AccountService.java`)!;
     expect(svc).toContain("var aggregate = Account.create(owner);");
-    const c = files_.get(`${ROOT}/features/accounts/AccountsController.java`)!;
+    const c = javaFile(files_, `${ROOT}/features/accounts/AccountsController.java`)!;
     expect(c).toContain("public ResponseEntity<CreateAccountResponse> createAccount(");
   });
 
   it("save appends without draining, so the service publishes each event exactly once", async () => {
     const files_ = await files();
-    const impl = files_.get(`${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
+    const impl = javaFile(files_, `${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
     // `pullEvents()` is the PUBLISH drain: calling it in `save` left the
     // service's publishEvents an empty buffer, so no subscriber, workflow
     // starter or channel relay ever saw an event-sourced aggregate's events.
     expect(impl).not.toContain("pullEvents()");
     expect(impl).toContain("var pending = aggregate._unappendedEvents();");
     expect(impl).toContain("aggregate._markAppended();");
-    const e = files_.get(`${ROOT}/features/accounts/Account.java`)!;
+    const e = javaFile(files_, `${ROOT}/features/accounts/Account.java`)!;
     // The append reads a tail it marks appended (a second save appends nothing
     // twice); the publish drain clears the buffer and the mark together.
     expect(e).toContain(
@@ -109,7 +110,7 @@ describe("java generator — event sourcing", () => {
     expect(e).toMatch(
       /pullEvents\(\) \{\n\s+var copy = List\.copyOf\(_domainEvents\);\n\s+_domainEvents\.clear\(\);\n\s+_appended = 0;/,
     );
-    const svc = files_.get(`${ROOT}/features/accounts/AccountService.java`)!;
+    const svc = javaFile(files_, `${ROOT}/features/accounts/AccountService.java`)!;
     expect(svc).toContain("for (var event : aggregate.pullEvents()) {");
   });
 });

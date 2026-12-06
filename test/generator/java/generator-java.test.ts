@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system Shop {
@@ -50,7 +51,7 @@ describe("java generator — project shell (S1)", () => {
   });
 
   it("emits Application.java under the base package", async () => {
-    const app = (await files()).get("shop_api/src/main/java/com/loom/shopapi/Application.java")!;
+    const app = javaFile((await files()), "shop_api/src/main/java/com/loom/shopapi/Application.java")!;
     expect(app).toContain("package com.loom.shopapi;");
     expect(app).toContain("@SpringBootApplication");
     expect(app).toContain("SpringApplication.run(Application.class, args);");

@@ -11,6 +11,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/tenancy-reified.ddd", "utf8");
 const ROOT = "api1/src/main/java/com/loom/api1";
@@ -27,12 +28,12 @@ describe("java generator — tenancy on a reified criterion retrieval", () => {
 
   it("the reified findAll runs the criterion spec under the entity's tenant filter", async () => {
     const files = await generateSystemFiles(SRC);
-    const impl = files.get(`${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
+    const impl = javaFile(files, `${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
     expect(impl).toContain(
       'jpa.findAll(AccountCriteria.HighBalance(min), Sort.by(Sort.Order.desc("balance"), Sort.Order.asc("id")))',
     );
     expect(impl).not.toContain("CurrentUserAccessor");
-    const entity = files.get(`${ROOT}/features/accounts/Account.java`)!;
+    const entity = javaFile(files, `${ROOT}/features/accounts/Account.java`)!;
     expect(entity).toMatch(
       /@Filter\(name = "Account_\w+", condition = "tenant_id = :__cuTenantId"\)/,
     );

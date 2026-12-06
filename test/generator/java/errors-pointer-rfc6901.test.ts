@@ -52,7 +52,7 @@ system Ptr {
 
 async function advice(): Promise<string> {
   const files = await generateSystemFiles(SOURCE);
-  const hit = [...files.entries()].find(([p]) => p.endsWith("api/ApiExceptionAdvice.java"));
+  const hit = [...files.entries()].find(([p]) => p.endsWith("/ApiExceptionAdvice.java"));
   if (!hit) throw new Error(`no ApiExceptionAdvice; got:\n${[...files.keys()].sort().join("\n")}`);
   return hit[1];
 }
@@ -117,7 +117,7 @@ describe("java errors[] pointer is RFC 6901", () => {
   it("the validator still pushes the java-notation nested path (the converter's input)", async () => {
     const files = await generateSystemFiles(SOURCE);
     const validator = [...files.entries()].find(([p]) =>
-      p.endsWith("features/orders/CreateOrderValidator.java"),
+      p.endsWith("/CreateOrderValidator.java"),
     );
     expect(validator).toBeDefined();
     // Unchanged on purpose: Spring's BindingResult owns this notation, and the

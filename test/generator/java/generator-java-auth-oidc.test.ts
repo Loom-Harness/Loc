@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const ROOT = "api/src/main/java/com/loom/api";
 
@@ -86,7 +87,7 @@ system Helpdesk {
 describe("java generator — OIDC verifier (D-AUTH-OIDC)", () => {
   it("emits a @Primary OidcUserVerifier that validates JWKS + iss/exp", async () => {
     const f = await generateSystemFiles(OIDC_SRC);
-    const v = f.get(`${ROOT}/auth/OidcUserVerifier.java`)!;
+    const v = javaFile(f, `${ROOT}/auth/OidcUserVerifier.java`)!;
     expect(v).toBeDefined();
     expect(v).toContain("@Primary");
     expect(v).toContain("public class OidcUserVerifier implements UserVerifier {");
@@ -101,7 +102,7 @@ describe("java generator — OIDC verifier (D-AUTH-OIDC)", () => {
   });
 
   it("maps the configured claims (incl. the dotted realm_access.roles path)", async () => {
-    const v = (await generateSystemFiles(OIDC_SRC)).get(`${ROOT}/auth/OidcUserVerifier.java`)!;
+    const v = javaFile((await generateSystemFiles(OIDC_SRC)), `${ROOT}/auth/OidcUserVerifier.java`)!;
     // id ← sub (default), roles ← realm_access.roles (dotted), email ← email.
     expect(v).toContain('String claimId = claimString(payload, "sub");');
     expect(v).toContain('claimStringList(payload, "realm_access.roles")');
@@ -111,13 +112,13 @@ describe("java generator — OIDC verifier (D-AUTH-OIDC)", () => {
   });
 
   it("documents the http-issuer scheme handling (the .NET RequireHttps trap)", async () => {
-    const v = (await generateSystemFiles(OIDC_SRC)).get(`${ROOT}/auth/OidcUserVerifier.java`)!;
+    const v = javaFile((await generateSystemFiles(OIDC_SRC)), `${ROOT}/auth/OidcUserVerifier.java`)!;
     expect(v).toContain("plain-http dev issuer");
     expect(v).toContain("RequireHttps");
   });
 
   it("reads the bearer token from the header or the session cookie", async () => {
-    const v = (await generateSystemFiles(OIDC_SRC)).get(`${ROOT}/auth/OidcUserVerifier.java`)!;
+    const v = javaFile((await generateSystemFiles(OIDC_SRC)), `${ROOT}/auth/OidcUserVerifier.java`)!;
     expect(v).toContain('request.getHeader("Authorization")');
     expect(v).toContain('"session".equals(c.getName())');
   });
@@ -125,7 +126,7 @@ describe("java generator — OIDC verifier (D-AUTH-OIDC)", () => {
 
 describe("java generator — /auth/* handshake + /auth/me (D-AUTH-OIDC)", () => {
   it("emits the AuthController handshake when an oidc block is present", async () => {
-    const c = (await generateSystemFiles(OIDC_SRC)).get(`${ROOT}/auth/AuthController.java`)!;
+    const c = javaFile((await generateSystemFiles(OIDC_SRC)), `${ROOT}/auth/AuthController.java`)!;
     expect(c).toContain("@Hidden");
     expect(c).toContain('@GetMapping("/api/auth/me")');
     expect(c).toContain('@GetMapping("/api/auth/login")');
@@ -138,7 +139,7 @@ describe("java generator — /auth/* handshake + /auth/me (D-AUTH-OIDC)", () => 
   });
 
   it("drives login with PKCE and rotates refresh tokens", async () => {
-    const c = (await generateSystemFiles(OIDC_SRC)).get(`${ROOT}/auth/AuthController.java`)!;
+    const c = javaFile((await generateSystemFiles(OIDC_SRC)), `${ROOT}/auth/AuthController.java`)!;
     // PKCE (RFC 7636): S256 challenge, verifier cookie, code_verifier on exchange.
     expect(c).toContain('MessageDigest.getInstance("SHA-256")');
     expect(c).toContain("code_challenge_method=S256");
@@ -152,7 +153,7 @@ describe("java generator — /auth/* handshake + /auth/me (D-AUTH-OIDC)", () => 
   });
 
   it("bypasses the handshake paths but keeps /auth/me protected", async () => {
-    const filter = (await generateSystemFiles(OIDC_SRC)).get(`${ROOT}/auth/UserFilter.java`)!;
+    const filter = javaFile((await generateSystemFiles(OIDC_SRC)), `${ROOT}/auth/UserFilter.java`)!;
     expect(filter).toContain('"/api/auth/login",');
     expect(filter).toContain('"/api/auth/callback",');
     expect(filter).toContain('"/api/auth/logout",');
@@ -173,14 +174,14 @@ describe("java generator — plain auth: required (no oidc block)", () => {
   it("keeps the dev stub + /auth/me but emits no verifier / Nimbus / handshake", async () => {
     const f = await generateSystemFiles(PLAIN_AUTH_SRC);
     // The session probe is still emitted (frontend guard parity).
-    const c = f.get(`${ROOT}/auth/AuthController.java`)!;
+    const c = javaFile(f, `${ROOT}/auth/AuthController.java`)!;
     expect(c).toContain('@GetMapping("/api/auth/me")');
     expect(c).not.toContain('@GetMapping("/api/auth/login")');
     // No OIDC verifier, no Nimbus dep, no handshake bypass.
-    expect(f.get(`${ROOT}/auth/OidcUserVerifier.java`)).toBeUndefined();
+    expect(javaFile(f, `${ROOT}/auth/OidcUserVerifier.java`)).toBeUndefined();
     expect(f.get("api/build.gradle.kts")!).not.toContain("nimbus-jose-jwt");
-    expect(f.get(`${ROOT}/auth/UserFilter.java`)!).not.toContain('"/api/auth/login"');
+    expect(javaFile(f, `${ROOT}/auth/UserFilter.java`)!).not.toContain('"/api/auth/login"');
     // The dev stub is still there for a verifier-less boot.
-    expect(f.get(`${ROOT}/auth/DevStubUserVerifier.java`)).toBeDefined();
+    expect(javaFile(f, `${ROOT}/auth/DevStubUserVerifier.java`)).toBeDefined();
   });
 });

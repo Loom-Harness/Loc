@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const ROOT = "d/src/main/java/com/loom/d/features";
 
@@ -39,7 +40,7 @@ describe("java generator — polymorphic base read", () => {
   });
 
   it("TPC: each concrete's scoped findAll, merged in id order, then paged", async () => {
-    const ctl = (await files("inheritance-base-reads")).get(`${ROOT}/crews/CrewsController.java`)!;
+    const ctl = javaFile((await files("inheritance-base-reads")), `${ROOT}/crews/CrewsController.java`)!;
     expect(ctl).toContain('@RequestMapping("/api/crews")');
     expect(ctl).toContain("drivers.findAll()");
     expect(ctl).toContain("dispatchers.findAll()");
@@ -49,12 +50,12 @@ describe("java generator — polymorphic base read", () => {
 
   it("a hierarchy under tenancy is routed: the tenant filter is on the root entity", async () => {
     const all = await files("inheritance-read-restrictions");
-    const ctl = all.get(`${ROOT}/vehicles/VehiclesController.java`)!;
+    const ctl = javaFile(all, `${ROOT}/vehicles/VehiclesController.java`)!;
     expect(ctl).toContain('"select e from Vehicle e order by e.id"');
     expect(ctl).not.toMatch(/tenantId|currentUser/);
-    expect(all.get(`${ROOT}/vehicles/Vehicle.java`)!).toContain(
+    expect(javaFile(all, `${ROOT}/vehicles/Vehicle.java`)!).toContain(
       '@Filter(name = "Vehicle_tenantOwned", condition = "tenant_id = :__cuOperatingOrg")',
     );
-    expect(all.get(`${ROOT}/crews/CrewsController.java`)).toBeDefined();
+    expect(javaFile(all, `${ROOT}/crews/CrewsController.java`)).toBeDefined();
   });
 });

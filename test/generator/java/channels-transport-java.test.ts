@@ -15,6 +15,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const FIXTURE = `
 system Acme {
@@ -61,16 +62,16 @@ describe("redis broker transport — java leg (M-T4.4 slice 6b)", () => {
     for (const dep of ["sales_api", "ship_api"]) {
       const slug = dep === "sales_api" ? "salesapi" : "shipapi";
       const cfg = `${dep}/${CFG}/${slug}/config`;
-      expect(files.get(`${cfg}/LoomEventEnvelope.java`), `${dep} envelope`).toContain(
+      expect(javaFile(files, `${cfg}/LoomEventEnvelope.java`), `${dep} envelope`).toContain(
         "public record LoomEventEnvelope(",
       );
-      const bindings = files.get(`${cfg}/ChannelBindings.java`) ?? "";
+      const bindings = javaFile(files, `${cfg}/ChannelBindings.java`) ?? "";
       expect(bindings).toContain('"acme.Orders.Lifecycle"');
       expect(bindings).toContain('"CHANNEL_LIFECYCLE_BUS_URL"');
-      expect(files.get(`${cfg}/RedisChannelTransport.java`)).toContain(
+      expect(javaFile(files, `${cfg}/RedisChannelTransport.java`)).toContain(
         "public final class RedisChannelTransport implements ChannelTransport",
       );
-      const tee = files.get(`${cfg}/ChannelPublishTee.java`) ?? "";
+      const tee = javaFile(files, `${cfg}/ChannelPublishTee.java`) ?? "";
       expect(tee).toContain("@EventListener");
       expect(tee).toContain("public void on(DomainEvent event)");
       expect(files.get(`${dep}/build.gradle.kts`)).toContain('"io.lettuce:lettuce-core:');
@@ -82,9 +83,9 @@ describe("redis broker transport — java leg (M-T4.4 slice 6b)", () => {
     // salesApi's placeOrder has no on/create subscription → no consumer loop;
     // shipApi's Fulfil reactor starts one, invoking the dispatcher method.
     expect(
-      files.get(`sales_api/${CFG}/salesapi/config/ChannelConsumerService.java`),
+      javaFile(files, `sales_api/${CFG}/salesapi/config/ChannelConsumerService.java`),
     ).toBeUndefined();
-    const consumer = files.get(`ship_api/${CFG}/shipapi/config/ChannelConsumerService.java`) ?? "";
+    const consumer = javaFile(files, `ship_api/${CFG}/shipapi/config/ChannelConsumerService.java`) ?? "";
     expect(consumer).toContain("implements SmartLifecycle");
     expect(consumer).toContain("shippingDispatcher.onFulfilOnOrderPlaced(e);");
   });

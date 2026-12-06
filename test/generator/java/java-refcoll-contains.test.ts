@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 // A `this.<refColl>.contains(x)` criterion over an `X id[]` field, read
 // through a paged `queryHandler` (its `@Query`).  The collection is an
@@ -41,7 +42,7 @@ const ROOT = "d/src/main/java/com/loom/d";
 describe("java generator — refColl.contains criterion read", () => {
   it("renders `this.<refColl>.contains(x)` as a correlated exists subquery, not `member of`", async () => {
     const f = await generateSystemFiles(SRC);
-    const jpa = f.get(`${ROOT}/features/trainers/TrainerJpaRepository.java`)!;
+    const jpa = javaFile(f, `${ROOT}/features/trainers/TrainerJpaRepository.java`)!;
     expect(jpa, "TrainerJpaRepository emitted").toBeTruthy();
     // The Hibernate-6-safe form.
     expect(jpa).toContain(

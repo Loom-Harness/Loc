@@ -16,6 +16,7 @@ import { renderJavaExpr } from "../render-expr.js";
 import { javaNotFoundThrow } from "./common.js";
 import { projectionCorrIdClass } from "./projection-state.js";
 import { domainToWire, javaIdValueType, wireJavaType } from "./wire.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Read-only projection endpoints (projection.md), the Java read half.  For
@@ -39,6 +40,8 @@ export interface ProjectionReadsCtx {
   basePkg: string;
   /** Response-DTO package (application.workflows — shared with instance reads). */
   pkg: string;
+  /** Package of the api unit the context's controllers live in. */
+  controllerPkg: string;
   /** Route prefix ("/api" — the shared API base path). */
   routePrefix?: string;
   /** Read-model row Spring Data repository package (infrastructure.repositories). */
@@ -55,14 +58,14 @@ export function projectionRepoField(proj: ProjectionIR): string {
 export function renderJavaProjectionReads(
   ctx: EnrichedBoundedContextIR,
   pctx: ProjectionReadsCtx,
-): Map<string, { category: "workflow-service" | "api-common"; content: string }> | null {
+): Map<string, { category: "workflow-service" | "controller"; content: string }> | null {
   // FOLDED (materialized) projections only — the event-folded read model with a
   // physical `<Proj>Row` table.  Query-time projections (read-path-architecture.md
   // rev.13) have no read-model row; they are served by
   // `renderJavaQueryProjections` instead.
   const folded = ctx.projections.filter(isMaterializedProjection);
   if (folded.length === 0) return null;
-  const out = new Map<string, { category: "workflow-service" | "api-common"; content: string }>();
+  const out = new Map<string, { category: "workflow-service" | "controller"; content: string }>();
 
   for (const proj of folded) {
     out.set(`${N.type(proj.name)}Response.java`, {
@@ -71,7 +74,7 @@ export function renderJavaProjectionReads(
     });
   }
   out.set(`${ctx.name}ProjectionsController.java`, {
-    category: "api-common",
+    category: "controller",
     content: renderProjectionsController(ctx, pctx),
   });
   out.set(`${javaProjectionReadsClass(ctx)}.java`, {
@@ -92,9 +95,9 @@ function renderProjectionResponseDto(proj: ProjectionIR, pctx: ProjectionReadsCt
   return lines(
     `package ${pctx.pkg};`,
     ``,
-    `import ${pctx.basePkg}.domain.enums.*;`,
-    `import ${pctx.basePkg}.domain.ids.*;`,
-    `import ${pctx.basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(pctx.basePkg),
+    projectTypesImport(pctx.basePkg),
+    projectTypesImport(pctx.basePkg),
     ``,
     `public record ${N.type(proj.name)}Response(${components.join(", ")}) {`,
     `}`,
@@ -119,8 +122,8 @@ function renderProjectionsController(
     }
     return javaIdValueType();
   };
-  const forbidden = javaRef(`${pctx.basePkg}.domain.common`, "ForbiddenException");
-  const accessor = javaRef(`${pctx.basePkg}.auth`, "CurrentUserAccessor");
+  const forbidden = javaRef(kernelPkg(pctx.basePkg), "ForbiddenException");
+  const accessor = javaRef(authPkg(pctx.basePkg), "CurrentUserAccessor");
 
   const routes: string[] = [];
   // The `requires` gate — the folded read model's twin of the query-time
@@ -193,7 +196,7 @@ function renderProjectionsController(
   ];
 
   return lines(
-    `package ${pctx.basePkg}.api;`,
+    `package ${pctx.controllerPkg};`,
     ``,
     `import java.util.List;`,
     ``,
@@ -202,7 +205,7 @@ function renderProjectionsController(
     ``,
     // The 404 carrier the show route raises (M-T6.31) — unconditional, since
     // every projection emits a show route.
-    `import ${pctx.basePkg}.domain.common.AggregateNotFoundException;`,
+    `import ${kernelPkg(pctx.basePkg)}.AggregateNotFoundException;`,
     `import ${pctx.pkg}.*;`,
     ``,
     `@RestController`,
@@ -256,7 +259,7 @@ function renderProjectionReadsService(
   pctx: ProjectionReadsCtx,
 ): string {
   const folded = ctx.projections.filter(isMaterializedProjection);
-  const accessor = javaRef(`${pctx.basePkg}.auth`, "CurrentUserAccessor");
+  const accessor = javaRef(authPkg(pctx.basePkg), "CurrentUserAccessor");
   const scoped = folded.some((p) => foldTenancyFor(p) !== undefined);
   const methods: string[] = [];
   for (const proj of folded) {
@@ -327,7 +330,7 @@ function renderProjectionReadsService(
     ``,
     `import ${pctx.rowRepoPkg}.*;`,
     pctx.rowPkg !== pctx.rowRepoPkg ? `import ${pctx.rowPkg}.*;` : null,
-    `import ${pctx.basePkg}.domain.ids.*;`,
+    projectTypesImport(pctx.basePkg),
     ``,
     `@Service`,
     `@Transactional(readOnly = true)`,

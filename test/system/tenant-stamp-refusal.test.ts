@@ -100,7 +100,7 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
   });
 
   it("java — the @PrePersist hook throws ForbiddenException before assigning", async () => {
-    const src = await file("features/widgets/Widget.java");
+    const src = await file("/Widget.java");
     expect(src).toContain(
       "if (currentUser.operatingOrg() == null || currentUser.operatingOrg().isEmpty()) {",
     );

@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system ReadsShop {
@@ -76,7 +77,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java document-shape retrievals (in-memory hydrate-then-filter)", () => {
   async function impl(): Promise<string> {
-    return (await files()).get(`${ROOT}/features/products/ProductRepositoryImpl.java`)!;
+    return javaFile((await files()), `${ROOT}/features/products/ProductRepositoryImpl.java`)!;
   }
 
   it("emits both run<Name> overloads (no throw)", async () => {
@@ -112,7 +113,7 @@ describe("java document-shape retrievals (in-memory hydrate-then-filter)", () =>
 
 describe("java event-sourced retrievals (fold-all then filter in memory)", () => {
   async function impl(): Promise<string> {
-    return (await files()).get(`${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
+    return javaFile((await files()), `${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
   }
 
   it("emits both run<Name> overloads folding through findAll() (no throw)", async () => {
@@ -136,12 +137,12 @@ describe("java event-sourced retrievals (fold-all then filter in memory)", () =>
 describe("java retrieval port surface for non-relational shapes", () => {
   it("declares the run<Name> overloads on both domain repository ports", async () => {
     const f = await files();
-    const productPort = f.get(`${ROOT}/features/products/ProductRepository.java`)!;
+    const productPort = javaFile(f, `${ROOT}/features/products/ProductRepository.java`)!;
     expect(productPort).toContain("    List<Product> runCheapInCategory(String cat, int max);");
     expect(productPort).toContain(
       "    List<Product> runCheapInCategory(String cat, int max, Integer offset, Integer limit);",
     );
-    const accountPort = f.get(`${ROOT}/features/accounts/AccountRepository.java`)!;
+    const accountPort = javaFile(f, `${ROOT}/features/accounts/AccountRepository.java`)!;
     expect(accountPort).toContain("    List<Account> runRichAccounts(int min);");
     expect(accountPort).toContain(
       "    List<Account> runRichAccounts(int min, Integer offset, Integer limit);",

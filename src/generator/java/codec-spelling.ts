@@ -23,6 +23,7 @@ import type { TypeIR } from "../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../ir/types/migrations-ir.js";
 import { numericEncode } from "../_numeric/target.js";
 import { JAVA_NUMERIC } from "./numeric-codec.js";
+import { kernelPkg } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Columns — Postgres type names as a JDBC statement's casts spell them
@@ -176,7 +177,7 @@ export function javaLineageValue(expr: string, type: TypeIR | undefined): string
  *  uses so the lineage and the wire cannot disagree. */
 export function javaProvWireClass(basePkg: string): string {
   return [
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     "",
     "/** Writes a scalar into a provenance lineage in its WIRE encoding (the",
     " *  {@code Codec} fact's lineage rule): money as the fixed-scale string, a",

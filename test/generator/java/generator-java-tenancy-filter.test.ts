@@ -25,7 +25,7 @@ async function file(rel: string): Promise<string> {
 
 describe("java generator — principal (tenancy) capability filter", () => {
   it("is an auto-enabled, by-key named filter on the entity, its claim a resolved parameter", async () => {
-    const entity = await file("features/accounts/Account.java");
+    const entity = await file("/Account.java");
     expect(entity).toContain(
       '@FilterDef(name = "Account_filter", autoEnabled = true, applyToLoadByKey = true, parameters = {\n' +
         '    @ParamDef(name = "__cuTenantId", type = String.class, resolver = Account.FilterParam__cuTenantId.class)\n' +
@@ -38,7 +38,7 @@ describe("java generator — principal (tenancy) capability filter", () => {
   });
 
   it("resolves the parameter from the ambient principal, null without one", async () => {
-    const entity = await file("features/accounts/Account.java");
+    const entity = await file("/Account.java");
     expect(entity).toContain(
       "public static final class FilterParam__cuTenantId implements java.util.function.Supplier<String> {",
     );
@@ -47,7 +47,7 @@ describe("java generator — principal (tenancy) capability filter", () => {
   });
 
   it("no repository query spells the tenant predicate; by id is still a query", async () => {
-    const repo = await file("features/accounts/AccountJpaRepository.java");
+    const repo = await file("/AccountJpaRepository.java");
     expect(repo).not.toMatch(/tenantId|currentUserAccessor/);
     expect(repo).toContain('@Query("select e from Account e where e.balance >= :min")');
     expect(repo).toContain(
@@ -58,9 +58,9 @@ describe("java generator — principal (tenancy) capability filter", () => {
   });
 
   it("emits the CurrentUserAccessor the resolver reads", async () => {
-    const accessor = await file("auth/CurrentUserAccessor.java");
+    const accessor = await file("/CurrentUserAccessor.java");
     expect(accessor).toContain("public static User currentOrNull()");
-    expect(await file("auth/User.java")).toContain(
+    expect(await file("/User.java")).toContain(
       "record User(UUID id, String tenantId, boolean isSystem, String causedBy)",
     );
   });

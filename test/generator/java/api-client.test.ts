@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { resourceEnvUrlVar } from "../../../src/util/resource-env.js";
 import { expectEmitted } from "../../_helpers/emitted.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { hasJavaFile } from "../../_helpers/java-layout.js";
 
 async function emit(src: string) {
   return generateSystemFiles(src);
@@ -121,7 +122,7 @@ describe("Java typed in-system api client", () => {
     // and the resource-op import gate never fires for it.
     const files = await emit(system("string"));
     expect(files.get(WORKFLOW) ?? "").toContain(
-      "import com.loom.shippingsvc.resources.ApiClients;",
+      "import com.loom.shippingsvc.platform.resources.ApiClients;",
     );
   });
 
@@ -130,7 +131,7 @@ describe("Java typed in-system api client", () => {
     // so any channel-less project referencing a foreign id failed javac.
     const files = await emit(system("Orders.Order id"));
     expect(
-      files.has("shipping_svc/src/main/java/com/loom/shippingsvc/domain/ids/OrderId.java"),
+      hasJavaFile(files, "shipping_svc/src/main/java/com/loom/shippingsvc/domain/ids/OrderId.java"),
     ).toBe(true);
   });
 

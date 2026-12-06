@@ -131,6 +131,7 @@ import {
   UNDO_ENTRY,
   UNDO_LIST,
 } from "./workflow-steps.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport, resourcesPkg } from "../layout.js";
 
 const VALID = javaRef("jakarta.validation", "Valid");
 const NOT_NULL = javaRef("jakarta.validation.constraints", "NotNull");
@@ -204,6 +205,8 @@ export interface WorkflowCtx {
   basePkg: string;
   /** Package of the workflow service + request records. */
   pkg: string;
+  /** Package of the api unit the context's controllers live in. */
+  controllerPkg: string;
   /** Package the saga-state `@Entity` classes live in — a state-bearing
    *  workflow's command method loads-or-allocates its correlation row (F58).
    *  Optional so legacy/test callers that pass no saga packages keep the
@@ -1204,9 +1207,9 @@ export function renderJavaWorkflows(
           ``,
           ...[...reqImports].sort().map((i) => `import ${i};`),
           reqImports.size > 0 ? `` : null,
-          `import ${wctx.basePkg}.domain.enums.*;`,
-          `import ${wctx.basePkg}.domain.ids.*;`,
-          `import ${wctx.basePkg}.domain.valueobjects.*;`,
+          projectTypesImport(wctx.basePkg),
+          projectTypesImport(wctx.basePkg),
+          projectTypesImport(wctx.basePkg),
           ``,
           javaRecordSchemaAnnotation({
             name: publishedReqName !== reqType ? publishedReqName : undefined,
@@ -1291,7 +1294,7 @@ export function renderJavaWorkflows(
         corrParam ? wf.correlationField : undefined,
         publishes ? WORKFLOW_PUBLISHER : undefined,
         writeScopeContext(wf.statements, ctx),
-        authed ? `${wctx.basePkg}.auth` : undefined,
+        authed ? authPkg(wctx.basePkg) : undefined,
         steps && {
           workflow: wf.name,
           plan: steps.plan,
@@ -1322,7 +1325,7 @@ export function renderJavaWorkflows(
       : [];
     const eventsDecl = wfEmits
       ? [
-          `            var __events = new java.util.ArrayList<${wctx.basePkg}.domain.events.DomainEvent>();`,
+          `            var __events = new java.util.ArrayList<${kernelPkg(wctx.basePkg)}.DomainEvent>();`,
         ]
       : [];
     const eventsPublish = wfEmits
@@ -1439,7 +1442,7 @@ export function renderJavaWorkflows(
               boundLocal(bodyRenderCtx, s.name),
               WORKFLOW_PUBLISHER,
               ctx.aggregates.find((a) => a.name === s.aggName),
-              authed ? `${wctx.basePkg}.auth` : undefined,
+              authed ? authPkg(wctx.basePkg) : undefined,
             )}`,
           ]),
         // An audited call writes its own row.
@@ -1556,9 +1559,9 @@ export function renderJavaWorkflows(
         ``,
         ...[...wireImports].sort().map((i) => `import ${i};`),
         wireImports.size > 0 ? `` : null,
-        `import ${wctx.basePkg}.domain.enums.*;`,
-        `import ${wctx.basePkg}.domain.ids.*;`,
-        `import ${wctx.basePkg}.domain.valueobjects.*;`,
+        projectTypesImport(wctx.basePkg),
+        projectTypesImport(wctx.basePkg),
+        projectTypesImport(wctx.basePkg),
         ``,
         javaRecordSchemaAnnotation({
           required: pl.fields
@@ -1581,9 +1584,9 @@ export function renderJavaWorkflows(
       content: lines(
         `package ${wctx.pkg};`,
         ``,
-        `import ${wctx.basePkg}.domain.enums.*;`,
-        `import ${wctx.basePkg}.domain.ids.*;`,
-        `import ${wctx.basePkg}.domain.valueobjects.*;`,
+        projectTypesImport(wctx.basePkg),
+        projectTypesImport(wctx.basePkg),
+        projectTypesImport(wctx.basePkg),
         ``,
         `public record ${pl.name}(${domainComponents.join(", ")}) {`,
         `}`,
@@ -1669,9 +1672,9 @@ export function renderJavaWorkflows(
         `import ${wctx.statePkg}.${workflowStateClass(wf)};`,
         `import ${wctx.stateRepoPkg}.${workflowStateClass(wf)}Repository;`,
       ]),
-      anyUser ? `import ${wctx.basePkg}.auth.CurrentUserAccessor;` : null,
-      anyUser ? `import ${wctx.basePkg}.auth.User;` : null,
-      stepPlans.length > 0 ? `import ${wctx.basePkg}.config.${STEPS_CLASS};` : null,
+      anyUser ? `import ${authPkg(wctx.basePkg)}.CurrentUserAccessor;` : null,
+      anyUser ? `import ${authPkg(wctx.basePkg)}.User;` : null,
+      stepPlans.length > 0 ? `import ${configPkg(wctx.basePkg)}.${STEPS_CLASS};` : null,
       // The `.*` import covers BOTH resource-client classes and the typed
       // in-system api client, which share the resources package.  The
       // `resourceClasses.size` half is not sufficient on its own: an api-bound
@@ -1683,7 +1686,7 @@ export function renderJavaWorkflows(
         wctx.resourcesPkg !== wctx.pkg
         ? `import ${wctx.resourcesPkg}.*;`
         : null,
-      hasEmit ? `import ${wctx.basePkg}.domain.events.*;` : null,
+      hasEmit ? projectTypesImport(wctx.basePkg) : null,
       // Reading-tier domain-service beans the workflow injects (rev. 4) — import
       // from the domain-services package when it differs from this one.
       ...(wctx.domainServicePkg && wctx.domainServicePkg !== wctx.pkg
@@ -1697,14 +1700,14 @@ export function renderJavaWorkflows(
         : []),
       // CatalogLog is always referenced now (workflow_started/completed on every
       // command-workflow method), not only when the body emits a domain event.
-      `import ${wctx.basePkg}.config.CatalogLog;`,
+      `import ${configPkg(wctx.basePkg)}.CatalogLog;`,
       // RequestContext.openChild() opens the per-dispatch child frame on every
       // command-workflow method.
-      `import ${wctx.basePkg}.config.RequestContext;`,
-      `import ${wctx.basePkg}.domain.common.*;`,
-      `import ${wctx.basePkg}.domain.enums.*;`,
-      `import ${wctx.basePkg}.domain.ids.*;`,
-      `import ${wctx.basePkg}.domain.valueobjects.*;`,
+      `import ${configPkg(wctx.basePkg)}.RequestContext;`,
+      `import ${kernelPkg(wctx.basePkg)}.*;`,
+      projectTypesImport(wctx.basePkg),
+      projectTypesImport(wctx.basePkg),
+      projectTypesImport(wctx.basePkg),
       ``,
       `@Service`,
       `public class ${serviceName} {`,
@@ -1846,7 +1849,7 @@ export function renderJavaWorkflows(
   out.set(`${ctx.name}WorkflowsController.java`, {
     category: "controller",
     content: lines(
-      `package ${wctx.basePkg}.api;`,
+      `package ${wctx.controllerPkg};`,
       ``,
       `import jakarta.validation.Valid;`,
       `import org.springframework.http.HttpStatus;`,

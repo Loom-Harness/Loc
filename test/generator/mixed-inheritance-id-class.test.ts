@@ -26,6 +26,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { javaFile } from "../_helpers/java-layout.js";
 
 /** One TPH base with TWO concretes: `Solid` shares the table (the untouched
  *  TPH path), `Doc` is forced onto its own by `shape: document`. */
@@ -77,7 +78,7 @@ describe("a forced-ownTable concrete under a TPH base owns its own id class", ()
     }
     // The genuine TPH concrete is untouched: it shares the base's id.
     expect(idClassesIn(files, "features/solids/", ".java")).toEqual(new Set(["Thing"]));
-    const doc = files.get("d/src/main/java/com/loom/d/features/docs/Doc.java") as string;
+    const doc = javaFile(files, "d/src/main/java/com/loom/d/features/docs/Doc.java") as string;
     expect(doc).toContain("public DocId id()");
     expect(doc).not.toContain("extends Thing");
   });

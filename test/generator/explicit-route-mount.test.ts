@@ -232,7 +232,7 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
 
   it("java maps the explicit routes under /api and drops the derived mappings", async () => {
     const files = await generateSystemFiles(SCAFFOLD_SRC("java"));
-    const explicit = [...files].find(([k]) => k.endsWith("api/SalesApiRoutesController.java"))![1];
+    const explicit = [...files].find(([k]) => k.endsWith("/SalesApiRoutesController.java"))![1];
     const derived = [...files].find(([k]) => /\/Orders?Controller\.java$/.test(k))![1];
     expect(explicit).toContain('@GetMapping("/api/orders/{id}")');
     expect(explicit).toContain('@DeleteMapping("/api/orders/{id}")');

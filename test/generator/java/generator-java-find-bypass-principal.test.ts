@@ -23,6 +23,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 /** The corpus fixture's relational `Order` reads, plus the same three read
  *  stances over its `shape: document` `Note`. */
@@ -63,20 +64,20 @@ const DELETED_INAPP = "!x.isDeleted()";
 describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
   describe("relational read surface (entity @Filter, disabled per read)", () => {
     const impl = async (): Promise<string> =>
-      (await generateSystemFiles(SRC)).get(`${ROOT}/orders/OrderRepositoryImpl.java`)!;
+      javaFile((await generateSystemFiles(SRC)), `${ROOT}/orders/OrderRepositoryImpl.java`)!;
 
     it("the tenant restriction is the entity's filter, in no @Query", async () => {
       const files = await generateSystemFiles(SRC);
-      expect(files.get(`${ROOT}/orders/Order.java`)!).toContain(
+      expect(javaFile(files, `${ROOT}/orders/Order.java`)!).toContain(
         '@Filter(name = "Order_tenantOwned", condition = "tenant_id = :__cuOperatingOrg")',
       );
-      const jpa = files.get(`${ROOT}/orders/OrderJpaRepository.java`)!;
+      const jpa = javaFile(files, `${ROOT}/orders/OrderJpaRepository.java`)!;
       expect(jpqlOf(jpa, "findFirstByCodeIgnoringTenantOwned")).toBe(
         "select e from Order e where e.code = :c order by e.id",
       );
       expect(jpa).not.toMatch(/tenantId|currentUserAccessor/);
       // The unwidened read is the reified criterion — no tenant term either.
-      const crit = files.get("d/src/main/java/com/loom/d/domain/criteria/OrderCriteria.java")!;
+      const crit = javaFile(files, "d/src/main/java/com/loom/d/domain/criteria/OrderCriteria.java")!;
       expect(crit).toContain("Scoped(String c)");
       expect(crit).not.toMatch(/tenantId|currentUserAccessor/);
     });
@@ -106,14 +107,14 @@ describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
 
   describe("document read surface (in-app predicate over the rehydrated blob)", () => {
     it("a read with NO `ignoring` keeps BOTH conjuncts", async () => {
-      const impl = (await generateSystemFiles(SRC)).get(`${ROOT}/notes/NoteRepositoryImpl.java`)!;
+      const impl = javaFile((await generateSystemFiles(SRC)), `${ROOT}/notes/NoteRepositoryImpl.java`)!;
       const body = bodyOf(impl, "runFindAllByNoteBody");
       expect(body).toContain(TENANT_INAPP);
       expect(body).toContain(DELETED_INAPP);
     });
 
     it("`ignoring tenantOwned` drops ONLY the tenant conjunct", async () => {
-      const impl = (await generateSystemFiles(SRC)).get(`${ROOT}/notes/NoteRepositoryImpl.java`)!;
+      const impl = javaFile((await generateSystemFiles(SRC)), `${ROOT}/notes/NoteRepositoryImpl.java`)!;
       const body = bodyOf(impl, "findFirstNoteBodyIgnoringTenantOwned");
       expect(body).toContain(DELETED_INAPP);
       expect(body).not.toContain("tenantId");
@@ -121,7 +122,7 @@ describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
     });
 
     it("`ignoring *` drops both conjuncts", async () => {
-      const impl = (await generateSystemFiles(SRC)).get(`${ROOT}/notes/NoteRepositoryImpl.java`)!;
+      const impl = javaFile((await generateSystemFiles(SRC)), `${ROOT}/notes/NoteRepositoryImpl.java`)!;
       const body = bodyOf(impl, "findFirstNoteBodyIgnoringAll");
       expect(body).not.toContain("tenantId");
       expect(body).not.toContain("isDeleted");
@@ -133,7 +134,7 @@ describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
     // `findAll()` and re-applying them per read would make a soft-deleted /
     // cross-tenant row visible through `GET /notes`.
     it("findAll() applies BOTH conjuncts even though two reads bypass them", async () => {
-      const impl = (await generateSystemFiles(SRC)).get(`${ROOT}/notes/NoteRepositoryImpl.java`)!;
+      const impl = javaFile((await generateSystemFiles(SRC)), `${ROOT}/notes/NoteRepositoryImpl.java`)!;
       const body = bodyOf(impl, "findAll");
       expect(body).toContain(TENANT_INAPP);
       expect(body).toContain(DELETED_INAPP);
@@ -144,7 +145,7 @@ describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
     });
 
     it("findById() applies BOTH conjuncts", async () => {
-      const impl = (await generateSystemFiles(SRC)).get(`${ROOT}/notes/NoteRepositoryImpl.java`)!;
+      const impl = javaFile((await generateSystemFiles(SRC)), `${ROOT}/notes/NoteRepositoryImpl.java`)!;
       const body = bodyOf(impl, "findById");
       expect(body).toContain("Objects.equals(rec.tenantId(), currentUser.operatingOrg())");
       expect(body).toContain("!rec.isDeleted()");

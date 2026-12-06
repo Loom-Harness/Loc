@@ -8,6 +8,7 @@ import { javaIdRef } from "../java-symbols.js";
 import { renderJavaType } from "../render-expr.js";
 import { hbIdent } from "../sql-ident.js";
 import { type JpaFieldOwner, jpaClassAnnotations, jpaFieldAnnotations } from "./jpa-annotations.js";
+import { projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Persisted workflow-correlation state (Java / JPA) — the saga-instance row
@@ -146,9 +147,9 @@ export function renderWorkflowStateEntity(
     ``,
     `import jakarta.persistence.*;`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     ...jpaClassAnnotations(workflowStateTable(wf), { voLookup, schema }),
     `public class ${workflowStateClass(wf)} {`,

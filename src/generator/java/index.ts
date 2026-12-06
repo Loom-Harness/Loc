@@ -4,6 +4,7 @@ import { isTenantScopedStream } from "../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import { createInputFields } from "../../ir/enrich/wire-projection.js";
 import { type CachedByIdRead, cachePlanFor } from "../../ir/plan/cache.js";
+import { codeLayout } from "../../ir/plan/code-layout.js";
 import { historySchemas } from "../../ir/plan/history-tables.js";
 import {
   channelPlan,
@@ -111,11 +112,6 @@ import { generateReactForContexts } from "../react/index.js";
 import { generateSvelteForContexts } from "../svelte/index.js";
 import { generateVueForContexts } from "../vue/index.js";
 import { emitJavaApiClients } from "./adapters/api-client.js";
-import {
-  type JavaArtifact,
-  type JavaArtifactCategory,
-  javaLayout,
-} from "./adapters/by-feature-layout.js";
 import { emitJavaResourceFiles, javaResourceClassName } from "./adapters/resource-clients.js";
 import {
   bypassFilterNames,
@@ -166,7 +162,6 @@ import {
   renderFileRefRecord,
   renderForbiddenException,
   renderNotImplementedException,
-  renderPackageMarker,
   renderPagedRecord,
   renderSavePreconditionException,
   renderValueObjectInvariantException,
@@ -301,6 +296,7 @@ import { JavaOutputMap } from "./java-output.js";
 import { basePackageFor, javaPackageSegment, mainSourcePath } from "./naming.js";
 import { API_CLIENT_CLASS as JAVA_API_CLIENT_CLASS } from "./render-expr.js";
 import { javaRequestComponentOwners } from "./request-component-owners.js";
+import { type JavaArtifact, type JavaArtifactCategory, authPkg, configPkg, hostPkg, javaPathFor, javaPlacer, resourcesPkg, webPkg } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Java backend entry point — Spring Boot 3 / Spring Data JPA / Postgres.
@@ -373,10 +369,17 @@ function emitProjectFromContexts(
   const basePkg = basePackageFor(ns);
   const slug = javaPackageSegment(ns);
 
-  // Layout routing: the package-by-feature layout owns packageFor alongside
-  // pathFor, so emitters resolve `package …;` through the same object that
-  // routes the file.
-  const layout = javaLayout;
+  // Where each class lives: one package per hosted context and per served api,
+  // beside host / platform / kernel (layout.ts).
+  const codePlan = codeLayout({
+    deployable:
+      system?.deployable ??
+      ({ name: ns, contextNames: contexts.map((c) => c.name), serves: [] } as unknown as DeployableIR),
+    contexts,
+    subdomains: system?.sys.subdomains ?? [],
+    apis: system?.sys.apis ?? [],
+  });
+  const placer = javaPlacer(basePkg, codePlan);
   const emitCtx: EmitCtx = system
     ? {
         deployable: system.deployable,
@@ -387,6 +390,9 @@ function emitProjectFromContexts(
         styleAdapter: system.styleAdapter,
       }
     : ({ deployable: { name: ns } } as EmitCtx);
+  // The context whose code is being emitted: what a category with no subject
+  // (a workflow service, a criterion) is filed under.
+  let currentContext: string | undefined;
   const place = (
     name: string,
     category: JavaArtifactCategory,
@@ -397,7 +403,7 @@ function emitProjectFromContexts(
     opFragments?: OpFragment[],
   ): void => {
     const artifact = { name, content, category, aggregateName } as JavaArtifact;
-    const path = layout.pathFor(artifact, emitCtx);
+    const path = javaPathFor(artifact, emitCtx, placer, currentContext);
     out.set(path, content);
     if (!sourcemap) return;
     recordings.push(() => {
@@ -411,7 +417,7 @@ function emitProjectFromContexts(
     });
   };
   const pkgFor = (category: JavaArtifactCategory, aggregateName?: string): string =>
-    layout.packageFor(category, basePkg, aggregateName);
+    placer.packageFor(category, aggregateName, currentContext);
 
   const authRequired = !!(system?.deployable.auth?.required && system.sys.user);
   // OIDC turnkey auth (D-AUTH-OIDC): the generated verifier + handshake +
@@ -462,7 +468,7 @@ function emitProjectFromContexts(
   // The delivery-id carrier: the relays and the broker consumer set it, every
   // claiming consumer reads it.
   if (chPlan.hasOutbox || consumerDedupes) {
-    place("OutboxDelivery.java", "domain-common", renderJavaOutboxDelivery(basePkg));
+    place("OutboxDelivery.java", "kernel", renderJavaOutboxDelivery(basePkg));
   }
   const durableBrokerEvents = chPlan.durableBrokerEvents;
   const wiredForeignChannels = chPlan.foreignChannels;
@@ -494,7 +500,7 @@ function emitProjectFromContexts(
   // wildcard imports valid even when a package would otherwise be empty.
   place(
     "DomainException.java",
-    "domain-common",
+    "kernel",
     renderDomainException(basePkg, contexts.some(hasDomainFloorMessages)),
   );
   // M-T5.1 — only when a hosted value object declares an invariant (nothing
@@ -502,19 +508,19 @@ function emitProjectFromContexts(
   if (contexts.some(hasValueObjectInvariants)) {
     place(
       "ValueObjectInvariantException.java",
-      "domain-common",
+      "kernel",
       renderValueObjectInvariantException(basePkg),
     );
   }
   // The wire-format tier (M-T6.48): a malformed money string is a 422 with a
   // pointer, not the 500 a bare `new BigDecimal` produced.
-  place("WireFormatException.java", "domain-common", renderWireFormatException(basePkg));
-  place("ForbiddenException.java", "domain-common", renderForbiddenException(basePkg));
-  place("DisallowedException.java", "domain-common", renderDisallowedException(basePkg));
-  place("NotImplementedException.java", "domain-common", renderNotImplementedException(basePkg));
+  place("WireFormatException.java", "kernel", renderWireFormatException(basePkg));
+  place("ForbiddenException.java", "kernel", renderForbiddenException(basePkg));
+  place("DisallowedException.java", "kernel", renderDisallowedException(basePkg));
+  place("NotImplementedException.java", "kernel", renderNotImplementedException(basePkg));
   place(
     "AggregateNotFoundException.java",
-    "domain-common",
+    "kernel",
     renderAggregateNotFoundException(basePkg),
   );
   // A guarded write that matches no row raises it; only an aggregate declaring a
@@ -522,7 +528,7 @@ function emitProjectFromContexts(
   if (aggregatesHaveSavePreconditions(contexts.flatMap((c) => c.aggregates))) {
     place(
       "SavePreconditionException.java",
-      "domain-common",
+      "kernel",
       renderSavePreconditionException(basePkg),
     );
   }
@@ -530,24 +536,24 @@ function emitProjectFromContexts(
   // the service, so a malformed one threw past every advice arm as a 500. This
   // carries the guarded parses AND the exception they raise; the advice's own
   // arm renders it as the 422 + errors[] envelope the other backends send.
-  place("WireFormatException.java", "domain-common", renderWireFormatException(basePkg));
+  place("WireFormatException.java", "kernel", renderWireFormatException(basePkg));
   // F20 — a NUL is a legal JSON string character and an illegal Postgres `text`
   // byte, so without a guard the driver's refusal escapes as a 500. Emitted
   // unconditionally: every project has request DTOs with strings.
-  place("NoNulChar.java", "api-common", renderNoNulCharConstraint(basePkg));
+  place("NoNulChar.java", "web", renderNoNulCharConstraint(basePkg));
   // F-023 — the `If-Match` optimistic-concurrency precondition parser.  Only a
   // route the `checksVersion` fact marks `if-match` binds the header, so the
   // class is emitted only then (a project without one is byte-identical).
   if (contexts.some((c) => anyRouteReadsIfMatch(c.aggregates))) {
-    place("IfMatch.java", "api-common", renderIfMatchHeaderParser(basePkg));
+    place("IfMatch.java", "web", renderIfMatchHeaderParser(basePkg));
   }
-  place("Paged.java", "domain-common", renderPagedRecord(basePkg));
+  place("Paged.java", "kernel", renderPagedRecord(basePkg));
   // File upload/download (M-T1.2): a hosted File field ⇒ emit the shared FileRef
   // record; the bound objectStore ⇒ mount root POST /files / GET /files/{key}
   // over its raw-bytes adapter.  The IR validator guarantees the objectStore
   // binding.  File-free ⇒ nothing here fires (byte-identical).
   if (contexts.some((c) => c.aggregates.some((a) => aggregateHasFileField(a)))) {
-    place("FileRef.java", "domain-common", renderFileRefRecord(basePkg));
+    place("FileRef.java", "kernel", renderFileRefRecord(basePkg));
     const wired = new Set(system?.deployable.dataSourceNames ?? []);
     const storeType = new Map((system?.sys.storages ?? []).map((s) => [s.name, s.type] as const));
     const objStore = system?.sys.dataSources.find(
@@ -557,15 +563,12 @@ function emitProjectFromContexts(
     if (objStore && st) {
       place(
         "FilesController.java",
-        "controller",
+        "web",
         renderFilesController(basePkg, javaResourceClassName(st), objStore.name),
       );
     }
   }
   place("DomainEvent.java", "event", renderDomainEventInterface(basePkg));
-  place("_Namespace.java", "enum", renderPackageMarker(pkgFor("enum")));
-  place("_Namespace.java", "valueobject", renderPackageMarker(pkgFor("valueobject")));
-  place("_Namespace.java", "id", renderPackageMarker(pkgFor("id")));
   // The `DataIntegrityViolationException` advice carries BOTH integrity arms —
   // 23503 (still referenced → `ReferencedInUse`) and 23505 (unique breach →
   // `UniquenessConflict`) — so it must be emitted when EITHER can fire.  Gating
@@ -591,7 +594,7 @@ function emitProjectFromContexts(
   )?.structuralErrorStatuses;
   place(
     "ApiExceptionAdvice.java",
-    "api-common",
+    "web",
     renderApiExceptionAdvice(
       basePkg,
       hasUniqueKeys,
@@ -633,7 +636,7 @@ function emitProjectFromContexts(
   if (Object.keys(staticSubpaths).length > 0) {
     place(
       "StaticSubpathMethodFilter.java",
-      "api-common",
+      "web",
       renderStaticSubpathMethodFilter(basePkg, staticSubpaths),
     );
   }
@@ -678,14 +681,14 @@ function emitProjectFromContexts(
   // the Hibernate JSON FormatMapper config is forced on too.
   const hasProvenance = contextsHaveProvenance(contexts);
   if (hasProvenance) {
-    place("ProvTarget.java", "domain-common", renderProvLineage(basePkg));
-    place("ProvInput.java", "domain-common", renderProvInput(basePkg));
-    place("ProvLineage.java", "domain-common", renderProvLineageRecord(basePkg));
-    place("ProvWire.java", "domain-common", javaProvWireClass(basePkg));
-    place("Provenanced.java", "domain-common", renderProvenancedCarrier(basePkg));
+    place("ProvTarget.java", "kernel", renderProvLineage(basePkg));
+    place("ProvInput.java", "kernel", renderProvInput(basePkg));
+    place("ProvLineage.java", "kernel", renderProvLineageRecord(basePkg));
+    place("ProvWire.java", "kernel", javaProvWireClass(basePkg));
+    place("Provenanced.java", "kernel", renderProvenancedCarrier(basePkg));
     place(
       "ProvenanceRecord.java",
-      "infra-persistence",
+      "platform-persistence",
       renderProvenanceRecordEntity(
         basePkg,
         system ? historySchemas(contexts, system.sys, "provenance")[0] : undefined,
@@ -693,12 +696,12 @@ function emitProjectFromContexts(
     );
     place(
       "ProvenanceRecordRepository.java",
-      "infra-persistence",
+      "platform-persistence",
       renderProvenanceRecordRepository(basePkg),
     );
     place(
       `${JAVA_RUNTIME.jsonFormatMapperConfig}.java`,
-      "config",
+      "wiring",
       renderJsonFormatMapperConfig(basePkg),
     );
   }
@@ -720,7 +723,7 @@ function emitProjectFromContexts(
   if (hasAudit) {
     place(
       "AuditRecord.java",
-      "infra-persistence",
+      "platform-persistence",
       renderAuditRecordEntity(
         basePkg,
         servesHistory,
@@ -729,13 +732,13 @@ function emitProjectFromContexts(
     );
     place(
       "AuditRecordRepository.java",
-      "infra-persistence",
+      "platform-persistence",
       renderAuditRecordRepository(basePkg, servesHistory),
     );
     if (!hasProvenance) {
       place(
         `${JAVA_RUNTIME.jsonFormatMapperConfig}.java`,
-        "config",
+        "wiring",
         renderJsonFormatMapperConfig(basePkg),
       );
     }
@@ -743,9 +746,9 @@ function emitProjectFromContexts(
   // The shared history wire records + read-time helpers.  Shape-only: no
   // aggregate knowledge, so one copy serves every audited aggregate.
   if (servesHistory) {
-    place("AuditFieldChange.java", "api-common", renderJavaAuditFieldChange(basePkg));
-    place("AuditEntry.java", "api-common", renderJavaAuditEntry(basePkg));
-    place("AuditHistory.java", "api-common", renderJavaAuditHistorySupport(basePkg));
+    place("AuditFieldChange.java", "web", renderJavaAuditFieldChange(basePkg));
+    place("AuditEntry.java", "web", renderJavaAuditEntry(basePkg));
+    place("AuditHistory.java", "web", renderJavaAuditHistorySupport(basePkg));
   }
 
   // Lifecycle-stamp auditing (capability-stamp-dedup-simulation.md §5): any
@@ -763,13 +766,13 @@ function emitProjectFromContexts(
   );
   const hasAuditable = auditableAggregates.length > 0;
   if (hasAuditable) {
-    place("Auditable.java", "domain-common", renderAuditableInterface(basePkg));
+    place("Auditable.java", "kernel", renderAuditableInterface(basePkg));
     const stampsUsePrincipal = auditableAggregates.some((a) =>
       (a.contextStamps ?? []).some((r) => r.assignments.some((x) => exprUsesCurrentUser(x.value))),
     );
     place(
       "JpaAuditingConfig.java",
-      "config",
+      "wiring",
       renderJpaAuditingConfig(
         basePkg,
         system?.sys.user?.fields ?? [],
@@ -796,6 +799,7 @@ function emitProjectFromContexts(
   // patch table keyed by their names cannot disagree.
   const reqNameFor = requestComponentNamerFor(javaRequestComponentOwners(contexts));
   for (const ctx of contexts) {
+    currentContext = ctx.name;
     // This context's Postgres schema — the workflow saga tables (JPA `@Table`
     // + native-SQL ES stream) land here to match the migration DDL.
     const ctxSchema = system?.sys ? resolveContextSchema(ctx, system.sys) : undefined;
@@ -808,8 +812,8 @@ function emitProjectFromContexts(
       place(
         `${agg.name}Id.java`,
         "id",
-        renderJavaId(agg.name, basePkg),
-        undefined,
+        renderJavaId(agg.name, pkgFor("id", agg.name)),
+        agg.name,
         agg.origin,
         idConstruct,
       );
@@ -817,8 +821,8 @@ function emitProjectFromContexts(
         place(
           `${part.name}Id.java`,
           "id",
-          renderJavaId(part.name, basePkg),
-          undefined,
+          renderJavaId(part.name, pkgFor("id", part.name)),
+          part.name,
           agg.origin,
           idConstruct,
         );
@@ -837,8 +841,8 @@ function emitProjectFromContexts(
           place(
             `${assoc.targetAgg}IdJsonListConverter.java`,
             "id",
-            renderJavaIdListConverter(assoc.targetAgg, basePkg),
-            undefined,
+            renderJavaIdListConverter(assoc.targetAgg, pkgFor("id", assoc.targetAgg)),
+            assoc.targetAgg,
             agg.origin,
             idConstruct,
           );
@@ -847,14 +851,14 @@ function emitProjectFromContexts(
     }
     for (const e of ctx.enums) {
       // EnumIR carries no origin — never recorded.
-      place(`${e.name}.java`, "enum", renderJavaEnum(e, basePkg));
+      place(`${e.name}.java`, "enum", renderJavaEnum(e, pkgFor("enum", e.name)), e.name);
     }
     for (const vo of ctx.valueObjects) {
       place(
         `${vo.name}.java`,
         "valueobject",
-        renderJavaValueObject(vo, basePkg, mangledEnumNames(enumPool(ctx))),
-        undefined,
+        renderJavaValueObject(vo, basePkg, pkgFor("valueobject", vo.name), mangledEnumNames(enumPool(ctx))),
+        vo.name,
         vo.origin,
         `${ctx.name}.${vo.name}`,
       );
@@ -863,8 +867,8 @@ function emitProjectFromContexts(
       place(
         `${ev.name}.java`,
         "event",
-        renderJavaEvent(ev, basePkg),
-        undefined,
+        renderJavaEvent(ev, basePkg, pkgFor("event", ev.name)),
+        ev.name,
         ev.origin,
         `${ctx.name}.${ev.name}`,
       );
@@ -962,7 +966,7 @@ function emitProjectFromContexts(
         );
       }
       for (const vo of voNames) {
-        if (!voRequestPkg.has(vo)) voRequestPkg.set(vo, pkgFor("service", agg.name));
+        if (!voRequestPkg.has(vo)) voRequestPkg.set(vo, pkgFor("request-dto", agg.name));
       }
     }
     // Only collected when a recorder is actually threaded in — a
@@ -977,6 +981,7 @@ function emitProjectFromContexts(
       {
         basePkg,
         pkg: pkgFor("workflow-service"),
+        controllerPkg: pkgFor("controller"),
         statePkg: pkgFor("infra-persistence"),
         stateRepoPkg: pkgFor("spring-data-repository"),
         routePrefix,
@@ -1013,7 +1018,7 @@ function emitProjectFromContexts(
         const wf = wfRequestOrigin.get(name);
         place(
           name,
-          f.category === "controller" ? "api-common" : "workflow-service",
+          f.category === "controller" ? "controller" : "workflow-service",
           f.content,
           undefined,
           wf?.origin,
@@ -1062,8 +1067,11 @@ function emitProjectFromContexts(
         place(
           `${f.type.element.targetName}IdJsonListConverter.java`,
           "id",
-          renderJavaIdListConverter(f.type.element.targetName, basePkg),
-          undefined,
+          renderJavaIdListConverter(
+            f.type.element.targetName,
+            pkgFor("id", f.type.element.targetName),
+          ),
+          f.type.element.targetName,
           origin,
           construct,
         );
@@ -1153,6 +1161,7 @@ function emitProjectFromContexts(
       {
         basePkg,
         pkg: pkgFor("workflow-service"),
+        domainServicePkg: pkgFor("domain-service"),
         entityPkgOf: (a) => pkgFor("entity", a),
         repoPkgOf: (a) => pkgFor("repository-interface", a),
         statePkg: pkgFor("infra-persistence"),
@@ -1207,6 +1216,7 @@ function emitProjectFromContexts(
     const instanceReads = renderJavaWorkflowInstanceReads(ctx, {
       basePkg,
       pkg: pkgFor("workflow-service"),
+      controllerPkg: pkgFor("controller"),
       routePrefix,
       stateRepoPkg: pkgFor("spring-data-repository"),
       contextSchema: ctxSchema,
@@ -1239,6 +1249,7 @@ function emitProjectFromContexts(
     const projectionReads = renderJavaProjectionReads(ctx, {
       basePkg,
       pkg: pkgFor("workflow-service"),
+      controllerPkg: pkgFor("controller"),
       routePrefix,
       rowRepoPkg: pkgFor("spring-data-repository"),
       rowPkg: pkgFor("infra-persistence"),
@@ -1277,7 +1288,9 @@ function emitProjectFromContexts(
     const queryProjectionFiles = renderJavaQueryProjections(ctx, {
       basePkg,
       pkg: pkgFor("view-service"),
+      controllerPkg: pkgFor("controller"),
       routePrefix,
+      enumPkgOf: (n) => pkgFor("enum", n),
       entityPkgOf: (a) => pkgFor("entity", a),
       repoPkgOf: (a) => pkgFor("repository-interface", a),
       stateRepoPkg: pkgFor("spring-data-repository"),
@@ -1344,8 +1357,8 @@ function emitProjectFromContexts(
     if ((ctx.retrievals ?? []).length > 0) {
       place(
         "OffsetLimitPageRequest.java",
-        "infra-persistence",
-        renderOffsetLimitPageRequest(pkgFor("infra-persistence")),
+        "platform-persistence",
+        renderOffsetLimitPageRequest(pkgFor("platform-persistence")),
       );
     }
     // `shape: embedded` anywhere → the field-visibility Hibernate JSON
@@ -1361,7 +1374,7 @@ function emitProjectFromContexts(
     ) {
       place(
         `${JAVA_RUNTIME.jsonFormatMapperConfig}.java`,
-        "config",
+        "wiring",
         renderJsonFormatMapperConfig(basePkg),
       );
     }
@@ -1387,6 +1400,8 @@ function emitProjectFromContexts(
     }
   }
 
+  currentContext = undefined;
+
   // Standalone (no-broker) transactional-outbox tier
   // (docs/channels.md): a durable channel with no
   // `channelSource` gets the _outbox entity/repo + the LoomEventOutbox tee
@@ -1400,8 +1415,9 @@ function emitProjectFromContexts(
     if (!partitionedOutbox) {
       for (const f of renderJavaOutboxFiles({
         configPkg: pkgFor("config"),
-        entityPkg: pkgFor("infra-persistence"),
-        repoPkg: pkgFor("spring-data-repository"),
+        entityPkg: pkgFor("platform-persistence"),
+        basePkg,
+        repoPkg: pkgFor("platform-persistence"),
       })) {
         // The broker relay (OutboxRelayService) is replaced by LocalOutboxRelay.
         if (f.name === "OutboxRelayService.java") continue;
@@ -1412,8 +1428,8 @@ function emitProjectFromContexts(
       durableEvents: [...localDurable],
       handlers: localOutboxHandlers,
       configPkg: pkgFor("config"),
-      entityPkg: pkgFor("infra-persistence"),
-      repoPkg: pkgFor("spring-data-repository"),
+      entityPkg: pkgFor("platform-persistence"),
+      repoPkg: pkgFor("platform-persistence"),
       carriesOrigin: authRequired,
       partitioned: partitionedOutbox,
     })) {
@@ -1466,12 +1482,12 @@ function emitProjectFromContexts(
       ...userClaimIdTypeSources(system.sys.user),
     ]);
     for (const name of foreignIdNames) {
-      place(`${name}Id.java`, "id", renderJavaId(name, basePkg));
+      place(`${name}Id.java`, "id", renderJavaId(name, pkgFor("id", name)), name);
     }
   }
 
   for (const e of foreignValues.enums) {
-    place(`${e.name}.java`, "enum", renderJavaEnum(e, basePkg));
+    place(`${e.name}.java`, "enum", renderJavaEnum(e, pkgFor("enum", e.name)), e.name);
   }
   for (const vo of foreignValues.valueObjects) {
     place(
@@ -1480,8 +1496,10 @@ function emitProjectFromContexts(
       renderJavaValueObject(
         vo,
         basePkg,
+        pkgFor("valueobject", vo.name),
         mangledEnumNames([...foreignValues.enums, ...contexts.flatMap((c) => enumPool(c))]),
       ),
+      vo.name,
     );
   }
   // A foreign VO's compact constructor throws the invariant exception the
@@ -1492,14 +1510,14 @@ function emitProjectFromContexts(
   ) {
     place(
       "ValueObjectInvariantException.java",
-      "domain-common",
+      "kernel",
       renderValueObjectInvariantException(basePkg),
     );
   }
 
   if (hasChannels && system) {
     for (const ev of foreignConsumedEvents) {
-      place(`${ev.name}.java`, "event", renderJavaEvent(ev, basePkg));
+      place(`${ev.name}.java`, "event", renderJavaEvent(ev, basePkg, pkgFor("event", ev.name)), ev.name);
     }
     const carriedEvents = [...contexts.flatMap((c) => c.events), ...foreignConsumedEvents];
     for (const [name, content] of renderJavaChannelFiles(
@@ -1510,8 +1528,8 @@ function emitProjectFromContexts(
       {
         durableBroker: durableBrokerEvents.size > 0,
         parksEventId: durableBrokerEvents.size > 0 || consumerDedupes,
-        outboxEntityPkg: pkgFor("infra-persistence"),
-        outboxRepoPkg: pkgFor("spring-data-repository"),
+        outboxEntityPkg: pkgFor("platform-persistence"),
+        outboxRepoPkg: pkgFor("platform-persistence"),
         valueObjects: [
           ...contexts.flatMap((c) => valueObjectPool(c)),
           ...foreignValues.valueObjects,
@@ -1528,8 +1546,8 @@ function emitProjectFromContexts(
     if (durableBrokerEvents.size > 0) {
       for (const f of renderJavaOutboxFiles({
         configPkg: pkgFor("config"),
-        entityPkg: pkgFor("infra-persistence"),
-        repoPkg: pkgFor("spring-data-repository"),
+        entityPkg: pkgFor("platform-persistence"),
+        repoPkg: pkgFor("platform-persistence"),
         carriesOrigin: authRequired,
         basePkg,
         partitioned: partitionedOutbox,
@@ -1558,10 +1576,10 @@ function emitProjectFromContexts(
         api.routes,
         contexts,
         basePkg,
-        pkgFor("workflow-service"),
+        (c) => placer.packageFor("workflow-service", undefined, c),
         (a) => pkgFor("response-dto", a),
       );
-      if (controller) place(controller.name, "api-common", controller.content);
+      if (controller) place(controller.name, "route-controller", controller.content, api.name);
     }
   }
 
@@ -1583,7 +1601,7 @@ function emitProjectFromContexts(
       plan,
       registry,
     )) {
-      out.set(mainSourcePath(`${basePkg}.auth`, name), content);
+      out.set(mainSourcePath(authPkg(basePkg), name), content);
     }
   }
 
@@ -1611,7 +1629,7 @@ function emitProjectFromContexts(
   if (hasMigrations) {
     place(
       "MigrationCatalogConfig.java",
-      "config",
+      "wiring",
       renderMigrationCatalogCallback(basePkg, flywayChains),
     );
   }
@@ -1691,7 +1709,7 @@ function emitProjectFromContexts(
     renderApplication(basePkg, javaBootRequired),
   );
   out.set(
-    mainSourcePath(`${basePkg}.api`, "HealthController.java"),
+    mainSourcePath(webPkg(basePkg), "HealthController.java"),
     renderHealthController(basePkg),
   );
   // Dev-only state reset for the emitted e2e suite (`src/util/test-reset.ts`).
@@ -1706,7 +1724,7 @@ function emitProjectFromContexts(
   // emitted them, so the constructor can never name a class that was not
   // emitted.
   out.set(
-    mainSourcePath(`${basePkg}.api`, "TestResetController.java"),
+    mainSourcePath(webPkg(basePkg), "TestResetController.java"),
     renderTestResetController(basePkg, seedRunnerClasses),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast` channel
@@ -1720,7 +1738,7 @@ function emitProjectFromContexts(
     system?.sys,
   );
   if (realtimeController) {
-    out.set(mainSourcePath(`${basePkg}.api`, "RealtimeController.java"), realtimeController);
+    out.set(mainSourcePath(webPkg(basePkg), "RealtimeController.java"), realtimeController);
   }
   // OpenAPI contract types springdoc reads through `@ApiResponse` /
   // `@RequestBody` (openapi-docs.ts): the RFC 7807 body, and the named empty
@@ -1762,7 +1780,7 @@ function emitProjectFromContexts(
   // Fullstack: the same-origin SPA host (resource handler + index.html
   // fallback) and the embedded React project under ClientApp/.
   if (hasEmbeddedSpa && system) {
-    out.set(mainSourcePath(`${basePkg}.config`, "SpaWebConfig.java"), renderSpaWebConfig(basePkg));
+    out.set(mainSourcePath(hostPkg(basePkg), "SpaWebConfig.java"), renderSpaWebConfig(basePkg));
     // Dispatch on the hosted ui's framework — every embeddable frontend
     // (react / svelte / vue / angular + feliz) embeds under ClientApp/;
     // the SPA build output dir differs (svelte `build/`, angular
@@ -1879,7 +1897,7 @@ function emitAggregate(
           voLookup,
           mangledEnums,
         },
-        restrictionHost: restrictionHostFor(agg, ctx, `${basePkg}.domain.enums`, contexts, schema),
+        restrictionHost: restrictionHostFor(agg, ctx, (n) => pkgFor("enum", n), contexts, schema),
       }),
       agg.name,
       agg.origin,
@@ -2000,7 +2018,7 @@ function emitAggregate(
       superType,
       operationReturnUnions,
       eventFields,
-      restrictionHost: restrictionHostFor(agg, ctx, `${basePkg}.domain.enums`, contexts, schema),
+      restrictionHost: restrictionHostFor(agg, ctx, (n) => pkgFor("enum", n), contexts, schema),
       construct,
       opFragments,
       // Event-sourced / document aggregates have no normalised state
@@ -2059,11 +2077,12 @@ function emitAggregate(
   const idClass = javaProjectRef(`${ownerName}Id`);
   const repoCtx: JavaRepoCtx = {
     basePkg,
+    enumPkgOf: (n: string) => pkgFor("enum", n),
     domainPkg: pkgFor("repository-interface", agg.name),
     infraPkg: pkgFor("repository-impl", agg.name),
     entityPkg: pkgFor("entity", agg.name),
     criteriaPkg: pkgFor("criteria"),
-    persistencePkg: pkgFor("infra-persistence"),
+    persistencePkg: pkgFor("platform-persistence"),
     retrievals: aggRetrievals,
     isReified,
     provenance: provenancedFieldsOf(agg).length > 0,
@@ -2150,7 +2169,7 @@ function emitAggregate(
   for (const dto of renderDtoFiles(
     agg,
     voLookup,
-    applicationPkg,
+    { request: pkgFor("request-dto", agg.name), response: pkgFor("response-dto", agg.name) },
     basePkg,
     pkgFor("entity", agg.name),
     esCreateParams,
@@ -2167,13 +2186,14 @@ function emitAggregate(
   }
   // Wire-boundary validators — one Spring Validator per command shape, run at
   // the controller's `@Valid` seam (registered via @InitBinder in api.ts).
-  for (const v of renderJavaCommandValidators(agg, applicationPkg, basePkg, valueObjectPool(ctx))) {
-    place(`${v.className}.java`, "service", v.content, agg.name, agg.origin, construct);
+  const validatorPkg = pkgFor("validator", agg.name);
+  for (const v of renderJavaCommandValidators(agg, validatorPkg, basePkg, valueObjectPool(ctx))) {
+    place(`${v.className}.java`, "validator", v.content, agg.name, agg.origin, construct);
   }
   // VO-invariant → 422: the `<VO>Validator`s the command validators nest-invoke
   // over each VO-typed wire request field (before the service builds domain VOs).
-  for (const v of renderJavaVoValidators(agg, valueObjectPool(ctx), applicationPkg, basePkg)) {
-    place(`${v.className}.java`, "service", v.content, agg.name, agg.origin, construct);
+  for (const v of renderJavaVoValidators(agg, valueObjectPool(ctx), validatorPkg, basePkg)) {
+    place(`${v.className}.java`, "validator", v.content, agg.name, agg.origin, construct);
   }
   place(
     `${agg.name}Service.java`,

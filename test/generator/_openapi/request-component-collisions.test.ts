@@ -36,6 +36,7 @@ import {
 import { elixirOperationsText } from "../../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 // `operation schedule` on `WorkOrder` + `workflow scheduleWorkOrder`: the
 // F-026 reproduction, verbatim from https://github.com/Loom-Harness/Loc/tree/cadbe3ba12fb833565704cb9d628c8f41b2090a8/eval-fieldops/repro/f026.
@@ -504,7 +505,7 @@ describe("java request components (F-026)", () => {
   it("leaves a non-colliding record's published name alone", async () => {
     const files = await generateSystemFiles(JAVA_CLEAN);
     const agg = files.get(AGG_REQ);
-    const wf = files.get(`${SRC_ROOT}/application/workflows/BookWorkOrderRequest.java`);
+    const wf = javaFile(files, `${SRC_ROOT}/application/workflows/BookWorkOrderRequest.java`);
     expect(agg).toBeDefined();
     expect(wf).toBeDefined();
     // No collision => no qualification, and so no annotation and no import: the

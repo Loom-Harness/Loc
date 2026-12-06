@@ -47,6 +47,7 @@ import { javaRef } from "../../_imports/java.js";
 import { javaInstantWire } from "../codec-spelling.js";
 import { renderJavaExpr } from "../render-expr.js";
 import { javaNotFoundThrow } from "./common.js";
+import { webPkg } from "../layout.js";
 
 /** The derived history read for this aggregate, or undefined when it serves
  *  none.  Read off the enrichment-derived `historyFind` (which sits BESIDE
@@ -70,11 +71,11 @@ export function javaHistoryMapperName(agg: EnrichedAggregateIR): string {
   return `${lowerFirst(agg.name)}AuditEntry`;
 }
 
-/** Package the shared history wire records + helpers live in — `<base>.api`,
- *  the `api-common` category's home, so the one copy is reachable from every
- *  aggregate's service and controller. */
+/** Package the shared history wire records + helpers live in — the platform's
+ *  web package, so the one copy is reachable from every aggregate's service
+ *  and controller. */
 export function javaAuditApiPkg(basePkg: string): string {
-  return `${basePkg}.api`;
+  return webPkg(basePkg);
 }
 
 /** `AuditFieldChange` — one field-level change derived from an entry's two

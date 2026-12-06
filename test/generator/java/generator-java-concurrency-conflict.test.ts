@@ -28,6 +28,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const javaSystem = (cap: string) => `
   system Shop {
@@ -161,7 +162,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
         }
       }
     `);
-    const entity = files.get(`${ROOT}/features/ledgers/Ledger.java`)!;
+    const entity = javaFile(files, `${ROOT}/features/ledgers/Ledger.java`)!;
     expect(entity, "Ledger.java missing").toBeTruthy();
     expect(entity).not.toContain("@Version");
     expect(entity).not.toContain("_applyVersion");
@@ -256,7 +257,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   ] as const) {
     it(`a ${label} abstract base owns the counter mutator and carries no @Version`, async () => {
       const files = await generateSystemFiles(inheritedSystem(using));
-      const base = files.get(`${ROOT}/features/vehicles/Vehicle.java`)!;
+      const base = javaFile(files, `${ROOT}/features/vehicles/Vehicle.java`)!;
       expect(base, "Vehicle.java (abstract base) missing").toBeTruthy();
       expect(base).toContain(
         using === "sharedTable"
@@ -270,13 +271,13 @@ describe("java generator — versioned optimistic-concurrency", () => {
       expect(base).toContain("public void _applyVersion(int next) {");
       expect(base).toContain("this.rowVersion = next;");
       // The concrete redeclares neither the field nor the mutator.
-      const concrete = files.get(`${ROOT}/features/cars/Car.java`)!;
+      const concrete = javaFile(files, `${ROOT}/features/cars/Car.java`)!;
       expect(concrete, "Car.java missing").toBeTruthy();
       expect(concrete).not.toContain("int rowVersion;");
       expect(concrete).not.toContain("@Version");
       expect(concrete).not.toContain("_applyVersion");
       // …and the concrete's repository drives the bump through the shared id.
-      const jpa = files.get(`${ROOT}/features/cars/CarJpaRepository.java`)!;
+      const jpa = javaFile(files, `${ROOT}/features/cars/CarJpaRepository.java`)!;
       // TPH: the shared root table, guarded by the concrete's discriminator
       // (what JPQL `update Car` applied implicitly); TPC: the concrete's own.
       expect(jpa).toContain(
@@ -294,10 +295,10 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("an aggregate without a `with versioned` clause still gets the counter + CAS — default-on (M-T3.4)", async () => {
     const files = await generateSystemFiles(javaSystem(""));
-    const entity = files.get(`${feature}/Customer.java`)!;
-    const jpa = files.get(`${feature}/CustomerJpaRepository.java`)!;
-    const service = files.get(`${feature}/CustomerService.java`)!;
-    const advice = files.get(`${ROOT}/api/ApiExceptionAdvice.java`)!;
+    const entity = javaFile(files, `${feature}/Customer.java`)!;
+    const jpa = javaFile(files, `${feature}/CustomerJpaRepository.java`)!;
+    const service = javaFile(files, `${feature}/CustomerService.java`)!;
+    const advice = javaFile(files, `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(entity).not.toContain("@Version");
     expect(entity).toContain("int rowVersion;");
     expect(entity).toContain("_applyVersion");

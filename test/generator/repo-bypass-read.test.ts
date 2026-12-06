@@ -102,11 +102,11 @@ describe("dotnet (EF)", () => {
 
 describe("java", () => {
   it("the widened reads disable the promoted softDeletable filter and take the first row", () => {
-    const jpa = file("features/products/ProductJpaRepository.java");
+    const jpa = file("/ProductJpaRepository.java");
     expect(jpa).toContain(
       '@Query("select e from Product e where e.region = :region order by e.id")\n    java.util.List<Product> findFirstProductsInRegionIgnoringSoftDeletable(@Param("region") String region, Pageable pageable);',
     );
-    const impl = file("features/products/ProductRepositoryImpl.java");
+    const impl = file("/ProductRepositoryImpl.java");
     const crit = block(
       impl,
       "public Product findFirstProductsInRegionIgnoringSoftDeletable(String region) {",
@@ -122,10 +122,10 @@ describe("java", () => {
       "\n    }\n",
     );
     expect(byId).toContain('__session.disableFilter("softDeletable");');
-    expect(file("application/workflows/CatalogDispatcher.java")).toContain(
+    expect(file("/CatalogDispatcher.java")).toContain(
       "productsRepository.findFirstProductsInRegionIgnoringSoftDeletable(c.region())",
     );
-    expect(file("domain/services/ProductQueries.java")).toContain(
+    expect(file("/ProductQueries.java")).toContain(
       "productsRepository.findByIdIgnoringSoftDeletable(id) != null",
     );
   });

@@ -6,6 +6,7 @@ import { javaEventRef, javaIdRef } from "../java-symbols.js";
 import { renderJavaType } from "../render-expr.js";
 import { renderJavaStatements } from "../render-stmt.js";
 import { javaStateDefault } from "./workflow-state.js";
+import { projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Event-sourced workflows on Java/Spring (workflow-and-applier.md A2-S5b) — the
@@ -127,10 +128,10 @@ export function renderEsWorkflowFoldClass(
     ``,
     `import tools.jackson.databind.json.JsonMapper;`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.events.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     `/** The folded saga state of an event-sourced workflow.  The truth is the`,
     ` *  ${esEventLogTable(ctx.name)} stream (its \`stream_type = "${wf.name}"\` rows);`,

@@ -1,5 +1,6 @@
 import { lines } from "../../../util/code-builder.js";
 import { Metrics } from "../../_obs/metrics.js";
+import { configPkg } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Prometheus HTTP metrics for the Java/Spring Boot backend — the
@@ -35,7 +36,7 @@ export function renderHttpMetrics(basePkg: string): string {
   const domainOps = Metrics.domainOperationsTotal;
   const domainFaults = Metrics.domainFaultsTotal;
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import java.time.Duration;`,
     ``,

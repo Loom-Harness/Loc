@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system Shop {
@@ -76,7 +77,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — JPA mapping (S4)", () => {
   it("annotates the root against the schema the migrations create", async () => {
-    const order = (await files()).get(`${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile((await files()), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain('@Table(name = "orders", schema = "orders")');
     expect(order).toContain("    @EmbeddedId");
     expect(order).toContain(
@@ -85,7 +86,7 @@ describe("java generator — JPA mapping (S4)", () => {
   });
 
   it("maps enums STRING and flattens embedded value objects onto prefixed columns", async () => {
-    const order = (await files()).get(`${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile((await files()), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain("    @Enumerated(EnumType.STRING)");
     expect(order).toContain("    @Embedded");
     expect(order).toContain(
@@ -97,14 +98,14 @@ describe("java generator — JPA mapping (S4)", () => {
   });
 
   it("maps `X id` references as embedded id records over one column", async () => {
-    const order = (await files()).get(`${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile((await files()), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain(
       '    @AttributeOverride(name = "value", column = @Column(name = "customer"))',
     );
   });
 
   it("maps reference collections onto the association join table, ordered by the target FK id", async () => {
-    const order = (await files()).get(`${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile((await files()), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain(
       '    @CollectionTable(name = "order_tag_ids", schema = "orders", joinColumns = @JoinColumn(name = "order_id"))',
     );
@@ -120,14 +121,14 @@ describe("java generator — JPA mapping (S4)", () => {
 
   it("maps containments as unidirectional one-to-many owning the part FK", async () => {
     const files_ = await files();
-    const order = files_.get(`${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile(files_, `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain(
       "    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)",
     );
     // nullable=false is load-bearing: it makes Hibernate write the FK in
     // the child INSERT (the DDL's NOT NULL would reject insert-then-update).
     expect(order).toContain('    @JoinColumn(name = "order_id", nullable = false)');
-    const part = files_.get(`${ROOT}/features/orders/LineItem.java`)!;
+    const part = javaFile(files_, `${ROOT}/features/orders/LineItem.java`)!;
     expect(part).toContain('@Table(name = "line_items", schema = "orders")');
     expect(part).toContain(
       '    @AttributeOverride(name = "value", column = @Column(name = "order_id", insertable = false, updatable = false))',
@@ -136,17 +137,17 @@ describe("java generator — JPA mapping (S4)", () => {
 
   it("ids and value objects are JPA embeddable records", async () => {
     const files_ = await files();
-    expect(files_.get(`${ROOT}/domain/ids/OrderId.java`)).toContain(
+    expect(javaFile(files_, `${ROOT}/domain/ids/OrderId.java`)).toContain(
       "public record OrderId(UUID value) implements Serializable {",
     );
-    expect(files_.get(`${ROOT}/domain/ids/OrderId.java`)).toContain("@Embeddable");
-    expect(files_.get(`${ROOT}/domain/valueobjects/Address.java`)).toContain("@Embeddable");
+    expect(javaFile(files_, `${ROOT}/domain/ids/OrderId.java`)).toContain("@Embeddable");
+    expect(javaFile(files_, `${ROOT}/domain/valueobjects/Address.java`)).toContain("@Embeddable");
   });
 });
 
 describe("java generator — repository triple (S4)", () => {
   it("domain port: save / findById / getById / findAll / delete + criterion reads", async () => {
-    const port = (await files()).get(`${ROOT}/features/orders/OrderRepository.java`)!;
+    const port = javaFile((await files()), `${ROOT}/features/orders/OrderRepository.java`)!;
     expect(port).toContain("@org.jmolecules.ddd.annotation.Repository");
     expect(port).toContain("public interface OrderRepository {");
     expect(port).toContain("Order save(Order aggregate);");
@@ -159,7 +160,7 @@ describe("java generator — repository triple (S4)", () => {
   });
 
   it("Spring Data interface renders the paged criterion reads as @Query JPQL", async () => {
-    const jpa = (await files()).get(`${ROOT}/features/orders/OrderJpaRepository.java`)!;
+    const jpa = javaFile((await files()), `${ROOT}/features/orders/OrderJpaRepository.java`)!;
     expect(jpa).toContain(
       // A criterion is reified as a Specification, so the interface also
       // extends the Specification executor.
@@ -178,7 +179,7 @@ describe("java generator — repository triple (S4)", () => {
   });
 
   it("impl maps the getById miss to AggregateNotFoundException", async () => {
-    const impl = (await files()).get(`${ROOT}/features/orders/OrderRepositoryImpl.java`)!;
+    const impl = javaFile((await files()), `${ROOT}/features/orders/OrderRepositoryImpl.java`)!;
     expect(impl).toContain("@Repository");
     expect(impl).toContain("public class OrderRepositoryImpl implements OrderRepository {");
     // getById now captures the optional (to log aggregate_loaded) then throws

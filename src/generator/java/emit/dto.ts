@@ -39,6 +39,7 @@ import {
   type WireDir,
   wireJavaType,
 } from "./wire.js";
+import { authPkg, kernelPkg, projectTypesImport, webPkg } from "../layout.js";
 
 /** Whether a rendered member type spells the shared `FileRef` record bare.  A
  *  project reference (an enum or value object the model named `FileRef`) is a
@@ -66,7 +67,7 @@ export interface DtoFile {
 const SCHEMA = javaRef("io.swagger.v3.oas.annotations.media", "Schema");
 const VALID = javaRef("jakarta.validation", "Valid");
 const NOT_NULL = javaRef("jakarta.validation.constraints", "NotNull");
-const noNulChar = (basePkg: string): string => javaRef(`${basePkg}.api`, "NoNulChar");
+const noNulChar = (basePkg: string): string => javaRef(webPkg(basePkg), "NoNulChar");
 
 function isOptionalType(t: TypeIR): boolean {
   return t.kind === "optional";
@@ -110,10 +111,10 @@ function recordFile(
     ``,
     ...[...imports].sort().map((i) => `import ${i};`),
     imports.size > 0 ? `` : null,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
-    usesFileRef ? `import ${basePkg}.domain.common.FileRef;` : null,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    usesFileRef ? `import ${kernelPkg(basePkg)}.FileRef;` : null,
     entityImport ? entityImport : null,
     ``,
     javaRecordSchemaAnnotation({ name: publishAs, required }),
@@ -130,7 +131,8 @@ function recordFile(
 export function renderDtoFiles(
   agg: EnrichedAggregateIR,
   voLookup: ReadonlyMap<string, readonly FieldIR[]>,
-  pkg: string,
+  /** The packages of the request records and of the response records. */
+  pkgs: { request: string; response: string },
   basePkg: string,
   entityPkg: string,
   /** Event-sourced create-input override: the `create` action's params
@@ -164,9 +166,9 @@ export function renderDtoFiles(
   ctx?: EnrichedBoundedContextIR,
 ): DtoFile[] {
   const out: DtoFile[] = [];
-  const entityImport = entityPkg !== pkg ? `import ${entityPkg}.${agg.name};` : undefined;
+  const entityImport = entityPkg !== pkgs.response ? `import ${entityPkg}.${agg.name};` : undefined;
   const partImport = (partName: string): string | undefined =>
-    entityPkg !== pkg ? `import ${entityPkg}.${partName};` : undefined;
+    entityPkg !== pkgs.response ? `import ${entityPkg}.${partName};` : undefined;
 
   // --- nested value-object records ------------------------------------------
   const voNames = new Set<string>();
@@ -208,8 +210,8 @@ export function renderDtoFiles(
   }
   for (const vo of [...voNames].sort()) {
     const fields = voLookup.get(vo) ?? [];
-    out.push(voRecord(vo, fields, "Request", pkg, basePkg));
-    out.push(voRecord(vo, fields, "Response", pkg, basePkg));
+    out.push(voRecord(vo, fields, "Request", pkgs.request, basePkg));
+    out.push(voRecord(vo, fields, "Response", pkgs.response, basePkg));
   }
 
   // --- create request (aggregates exposing a REST create; event-sourced ones
@@ -271,7 +273,7 @@ export function renderDtoFiles(
       name: `Create${agg.name}Request.java`,
       category: "request-dto",
       content: recordFile(
-        pkg,
+        pkgs.request,
         basePkg,
         `Create${agg.name}Request`,
         components,
@@ -294,7 +296,7 @@ export function renderDtoFiles(
         name: `${name}.java`,
         category: "request-dto",
         content: mergePatchRequestFile(
-          pkg,
+          pkgs.request,
           basePkg,
           name,
           patch,
@@ -327,7 +329,7 @@ export function renderDtoFiles(
       name: `${upperFirst(op.name)}${agg.name}Request.java`,
       category: "request-dto",
       content: recordFile(
-        pkg,
+        pkgs.request,
         basePkg,
         `${upperFirst(op.name)}${agg.name}Request`,
         components,
@@ -346,7 +348,7 @@ export function renderDtoFiles(
       wireRecord(
         part,
         `${part.name}Response`,
-        pkg,
+        pkgs.response,
         basePkg,
         partImport(part.name),
         undefined,
@@ -362,7 +364,7 @@ export function renderDtoFiles(
     wireRecord(
       agg,
       `${agg.name}Response`,
-      pkg,
+      pkgs.response,
       basePkg,
       entityImport,
       declaredRootResponse ? { payload: declaredRootResponse, payloads } : undefined,
@@ -380,7 +382,7 @@ export function renderDtoFiles(
       name: `${SCHEMA_NAMES.paged(agg.name)}.java`,
       category: "response-dto",
       content: recordFile(
-        pkg,
+        pkgs.response,
         basePkg,
         SCHEMA_NAMES.paged(agg.name),
         [
@@ -407,7 +409,7 @@ export function renderDtoFiles(
       name: `Create${agg.name}Response.java`,
       category: "response-dto",
       content: recordFile(
-        pkg,
+        pkgs.response,
         basePkg,
         `Create${agg.name}Response`,
         [`${idJava} id`],
@@ -428,7 +430,7 @@ export function renderDtoFiles(
     out.push({
       name: "CanResponse.java",
       category: "response-dto",
-      content: recordFile(pkg, basePkg, "CanResponse", ["boolean allowed"], [], new Set<string>()),
+      content: recordFile(pkgs.response, basePkg, "CanResponse", ["boolean allowed"], [], new Set<string>()),
     });
   }
 
@@ -488,10 +490,10 @@ function mergePatchRequestFile(
   return lines(
     `package ${pkg};`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
-    usesFileRef ? `import ${basePkg}.domain.common.FileRef;` : null,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    usesFileRef ? `import ${kernelPkg(basePkg)}.FileRef;` : null,
     ``,
     schemaName !== name ? `@${SCHEMA}(name = ${JSON.stringify(schemaName)})` : null,
     `public final class ${name} {`,
@@ -640,8 +642,8 @@ function wireRecord(
       const f = declaredField.maskUnless ? { ...declaredField, optional: true } : declaredField;
       let projected: string;
       if (provNames.has(f.name)) {
-        imports.add(`${basePkg}.domain.common.${JAVA_PROVENANCED_RECORD}`);
-        imports.add(`${basePkg}.domain.common.ProvLineage`);
+        imports.add(`${kernelPkg(basePkg)}.${JAVA_PROVENANCED_RECORD}`);
+        imports.add(`${kernelPkg(basePkg)}.ProvLineage`);
         components.push(
           `${jsonProp(f.name, imports)}${JAVA_PROVENANCED_RECORD}<${wireJavaType(f.type, "Response", true)}> ${jid(f.name)}`,
         );
@@ -685,8 +687,8 @@ function wireRecord(
       if (carried) {
         // The carrier is a generated `domain.common` record (M-T6.12); its
         // `lineage` component is the ProvLineage the same package declares.
-        imports.add(`${basePkg}.domain.common.${JAVA_PROVENANCED_RECORD}`);
-        imports.add(`${basePkg}.domain.common.ProvLineage`);
+        imports.add(`${kernelPkg(basePkg)}.${JAVA_PROVENANCED_RECORD}`);
+        imports.add(`${kernelPkg(basePkg)}.ProvLineage`);
       }
       components.push(`${jsonProp(w.name, imports)}${wireJavaType(t, "Response")} ${jid(w.name)}`);
       // A provenanced field folds the domain's two co-located accessors into
@@ -746,7 +748,7 @@ function wireRecord(
           `     *  unless the ambient principal satisfies each field's predicate`,
           `     *  (fail-closed — unauthenticated redacts). */`,
           `    public static ${recordName} fromMasked(${javaProjectRef(entity.name)} value) {`,
-          `        ${javaRef(`${basePkg}.auth`, "User")} __maskUser = ${javaRef(`${basePkg}.auth`, "CurrentUserAccessor")}.currentOrNull();`,
+          `        ${javaRef(authPkg(basePkg), "User")} __maskUser = ${javaRef(authPkg(basePkg), "CurrentUserAccessor")}.currentOrNull();`,
           `        return new ${recordName}(${maskedArgs.join(", ")});`,
           `    }`,
         ]

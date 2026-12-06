@@ -85,7 +85,7 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
     expect(controller).toContain(
       'if (result == null) throw new AggregateNotFoundException("not_found");',
     );
-    expect(controller).toContain("import com.loom.d.domain.common.AggregateNotFoundException;");
+    expect(controller).toContain("import com.loom.d.kernel.AggregateNotFoundException;");
   });
 
   it("elixir: a nil result is the tagged not_found term the controller renders", async () => {

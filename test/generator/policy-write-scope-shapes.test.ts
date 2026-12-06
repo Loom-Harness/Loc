@@ -139,7 +139,7 @@ describe("F2-ADP-8 — java write-scope guard on the non-relational shapes", () 
   it("an aggregate with no write rule keeps the bare command load (no guard)", async () => {
     const files = await generateSystemFiles(denySystem("java"));
     const orgRepo = [...files.entries()].find(([p]) =>
-      p.endsWith("features/orgs/OrgRepositoryImpl.java"),
+      p.endsWith("/OrgRepositoryImpl.java"),
     );
     expect(orgRepo).toBeDefined();
     expect(orgRepo?.[1]).not.toContain("no row is in write scope");

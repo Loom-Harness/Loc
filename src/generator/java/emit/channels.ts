@@ -37,6 +37,7 @@ import { javaCalendarDateWire, javaEnvelopeInstant } from "../codec-spelling.js"
 import { jid } from "../java-ident.js";
 import { J, javaEventRef, javaIdRef } from "../java-symbols.js";
 import { JAVA_NUMERIC } from "../numeric-codec.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Broker transport classes (M-T4.4 slices 6b + 7c — the Java/Spring Boot leg
@@ -310,7 +311,7 @@ export function renderJavaChannelFiles(
   },
 ): Map<string, string> {
   const topo = topologyOf(bindings);
-  const pkg = `${basePkg}.config`;
+  const pkg = configPkg(basePkg);
   const parks = opts.parksEventId ?? opts.durableBroker;
   const vos: ReadonlyMap<string, readonly FieldIR[]> = new Map(
     (opts.valueObjects ?? []).map((v) => [v.name, v.fields] as const),
@@ -348,7 +349,7 @@ export function renderJavaChannelFiles(
       ``,
       `import tools.jackson.databind.json.JsonMapper;`,
       ``,
-      carriesOrigin ? `import ${basePkg}.auth.EventOrigin;` : null,
+      carriesOrigin ? `import ${authPkg(basePkg)}.EventOrigin;` : null,
       carriesOrigin ? `` : null,
       `/** CloudEvents 1.0 JSON envelope — the cross-backend wire contract`,
       ` *  (loom envelope pin, src/util/channels.ts). */`,
@@ -1189,10 +1190,10 @@ export function renderJavaChannelFiles(
       `import java.util.LinkedHashMap;`,
       `import java.util.Map;`,
       ``,
-      `import ${basePkg}.domain.enums.*;`,
-      `import ${basePkg}.domain.events.*;`,
-      `import ${basePkg}.domain.ids.*;`,
-      voEncode.used.size > 0 ? `import ${basePkg}.domain.valueobjects.*;` : null,
+      projectTypesImport(basePkg),
+      projectTypesImport(basePkg),
+      projectTypesImport(basePkg),
+      voEncode.used.size > 0 ? projectTypesImport(basePkg) : null,
       ``,
       `/** Per-event envelope-data codec over the DSL field names — wire parity`,
       ` *  with the Hono/Python/.NET drivers (datetimes as ISO-8601 round-trip`,
@@ -1284,7 +1285,7 @@ export function renderJavaChannelFiles(
       `import java.util.Map;`,
       `import java.util.concurrent.atomic.AtomicLong;`,
       ``,
-      carriesOrigin ? `import ${basePkg}.auth.User;` : null,
+      carriesOrigin ? `import ${authPkg(basePkg)}.User;` : null,
       carriesOrigin ? `` : null,
       `/** Envelope construction shared by the inline tee and the outbox relay`,
       ` *  publisher.  Relay-published (durable) events pass their outbox row`,
@@ -1349,10 +1350,10 @@ export function renderJavaChannelFiles(
       `import org.springframework.context.event.EventListener;`,
       `import org.springframework.stereotype.Component;`,
       ``,
-      `import ${basePkg}.domain.events.DomainEvent;`,
+      `import ${kernelPkg(basePkg)}.DomainEvent;`,
       opts.durableBroker ? `import ${opts.outboxEntityPkg}.LoomOutboxMessage;` : null,
       opts.durableBroker ? `import ${opts.outboxRepoPkg}.LoomOutboxRepository;` : null,
-      opts.durableBroker && carriesOrigin ? `import ${basePkg}.auth.EventOrigin;` : null,
+      opts.durableBroker && carriesOrigin ? `import ${authPkg(basePkg)}.EventOrigin;` : null,
       ``,
       `/** Producer tee — the delivery-uniformity rule (design §4): an event`,
       ` *  carried by a broker-bound channel is PUBLISHED and not fanned out`,
@@ -1545,9 +1546,9 @@ export function renderJavaChannelFiles(
         ...dispatchers
           .filter((h) => h.dispatcherPkg !== pkg)
           .map((h) => `import ${h.dispatcherPkg}.${h.dispatcherClass};`),
-        carriesOrigin ? `import ${basePkg}.auth.CurrentUserAccessor;` : null,
-        parks ? `import ${basePkg}.domain.common.OutboxDelivery;` : null,
-        `import ${basePkg}.domain.events.*;`,
+        carriesOrigin ? `import ${authPkg(basePkg)}.CurrentUserAccessor;` : null,
+        parks ? `import ${kernelPkg(basePkg)}.OutboxDelivery;` : null,
+        projectTypesImport(basePkg),
         ``,
         `/** Consumer loop — subscribes every wired address (competing-consumer`,
         ` *  group on \`queue\` channels, broadcast otherwise) and invokes the SAME`,
@@ -1669,7 +1670,7 @@ export function renderJavaChannelFiles(
  *  Emitted wherever a relay runs or a consumer claims. */
 export function renderJavaOutboxDelivery(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** Ambient outbox-delivery context: the id of the outbox row being`,
     ` *  delivered, or null for inline (ephemeral) dispatch.  Saga handlers no-op`,
@@ -1758,7 +1759,7 @@ export function renderJavaOutboxFiles(pkgs: {
   /** The deployable carries auth: the relay publishes each drained row as
    *  the system principal of its recorded EVENT ORIGIN (ruling D1). */
   carriesOrigin?: boolean;
-  basePkg?: string;
+  basePkg: string;
   /** The outbox also holds rows the LocalOutboxRelay redelivers in-process
    *  (durable events no wired binding carries): each relay takes only its own
    *  rows, so the broker relay claims the broker-routed types and the local
@@ -1766,13 +1767,13 @@ export function renderJavaOutboxFiles(pkgs: {
   partitioned?: boolean;
 }): {
   name: string;
-  category: "infra-persistence" | "spring-data-repository" | "config";
+  category: "platform-persistence" | "config";
   content: string;
 }[] {
   return [
     {
       name: "LoomOutboxMessage.java",
-      category: "infra-persistence",
+      category: "platform-persistence",
       content: lines(
         `package ${pkgs.entityPkg};`,
         ``,
@@ -1858,7 +1859,7 @@ export function renderJavaOutboxFiles(pkgs: {
     },
     {
       name: "LoomOutboxRepository.java",
-      category: "spring-data-repository",
+      category: "platform-persistence",
       content: lines(
         `package ${pkgs.repoPkg};`,
         ``,
@@ -1918,8 +1919,8 @@ export function renderJavaOutboxFiles(pkgs: {
         `import org.springframework.stereotype.Component;`,
         `import org.springframework.transaction.support.TransactionTemplate;`,
         ``,
-        pkgs.carriesOrigin ? `import ${pkgs.basePkg}.auth.CurrentUserAccessor;` : null,
-        pkgs.carriesOrigin ? `import ${pkgs.basePkg}.auth.EventOrigin;` : null,
+        pkgs.carriesOrigin ? `import ${authPkg(pkgs.basePkg)}.CurrentUserAccessor;` : null,
+        pkgs.carriesOrigin ? `import ${authPkg(pkgs.basePkg)}.EventOrigin;` : null,
         `import ${pkgs.repoPkg}.LoomOutboxRepository;`,
         ``,
         `/** Drains ${RUNTIME_TABLES.outbox} to the broker at-least-once (design §5) —`,
@@ -2099,8 +2100,8 @@ export function renderJavaStandaloneOutboxFiles(
         `import tools.jackson.databind.ObjectMapper;`,
         `import tools.jackson.databind.json.JsonMapper;`,
         ``,
-        carriesOrigin ? `import ${basePkg}.auth.EventOrigin;` : null,
-        `import ${basePkg}.domain.events.DomainEvent;`,
+        carriesOrigin ? `import ${authPkg(basePkg)}.EventOrigin;` : null,
+        `import ${kernelPkg(basePkg)}.DomainEvent;`,
         `import ${opts.entityPkg}.LoomOutboxMessage;`,
         `import ${opts.repoPkg}.LoomOutboxRepository;`,
         ``,
@@ -2157,10 +2158,10 @@ export function renderJavaStandaloneOutboxFiles(
         `import tools.jackson.databind.ObjectMapper;`,
         `import tools.jackson.databind.json.JsonMapper;`,
         ``,
-        carriesOrigin ? `import ${basePkg}.auth.CurrentUserAccessor;` : null,
-        carriesOrigin ? `import ${basePkg}.auth.EventOrigin;` : null,
-        `import ${basePkg}.domain.common.OutboxDelivery;`,
-        `import ${basePkg}.domain.events.*;`,
+        carriesOrigin ? `import ${authPkg(basePkg)}.CurrentUserAccessor;` : null,
+        carriesOrigin ? `import ${authPkg(basePkg)}.EventOrigin;` : null,
+        `import ${kernelPkg(basePkg)}.OutboxDelivery;`,
+        projectTypesImport(basePkg),
         `import ${opts.repoPkg}.LoomOutboxRepository;`,
         ...dispatchers
           .filter((h) => h.dispatcherPkg !== opts.configPkg)

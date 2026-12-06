@@ -286,7 +286,7 @@ function hierarchyPromoted(
 export function restrictionHostFor(
   agg: AggregateIR,
   ctx: BoundedContextIR,
-  enumsPkg = "domain.enums",
+  enumPkgOf: (enumName: string) => string = (n) => n,
   /** See `promotedCapabilities`. */
   hosted: readonly BoundedContextIR[] = [ctx],
   /** The Postgres schema the context's tables live in — qualifies the table an
@@ -332,7 +332,7 @@ export function restrictionHostFor(
     byName.set(name, cur);
   };
   const addPrincipal = (owner: string, r: ReadRestriction, kind?: string): void => {
-    const { condition, params } = renderSqlFilterCondition(r.predicate!, enumsPkg, pool, schema);
+    const { condition, params } = renderSqlFilterCondition(r.predicate!, enumPkgOf, pool, schema);
     addFilter(`${owner}_${r.capability ?? "filter"}`, r.capability, condition, kind, params);
   };
   for (const r of readFilterRestrictions(scope)) {
@@ -369,7 +369,7 @@ export function restrictionHostFor(
   for (const w of writers) {
     const guard = rowScopeWriteGuard(w);
     if (!guard) continue;
-    const { condition, params } = renderSqlFilterCondition(guard.predicate, enumsPkg, pool, schema);
+    const { condition, params } = renderSqlFilterCondition(guard.predicate, enumPkgOf, pool, schema);
     const kind = tphRoot ? w.name : undefined;
     addFilter(`${w.name}${WRITE_SCOPE_SUFFIX}`, undefined, condition, kind, params);
   }

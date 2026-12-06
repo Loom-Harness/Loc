@@ -12,6 +12,7 @@ import { boxedJavaType, renderJavaExpr, renderJavaType } from "../render-expr.js
 import { hbIdent } from "../sql-ident.js";
 import { type JpaFieldOwner, jpaClassAnnotations, jpaFieldAnnotations } from "./jpa-annotations.js";
 import { setterName } from "./workflow-state.js";
+import { projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Persisted projection read-model row (Java / JPA) — the projection.md read
@@ -162,9 +163,9 @@ export function renderProjectionRowEntity(
     ``,
     `import jakarta.persistence.*;`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     ...jpaClassAnnotations(projectionRowTable(proj), { voLookup, schema }),
     `public class ${cls} {`,
@@ -261,9 +262,9 @@ function renderTenantScopedRowEntity(
     ``,
     `import jakarta.persistence.*;`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     ...jpaClassAnnotations(projectionRowTable(proj), { voLookup, schema }),
     `public class ${cls} {`,

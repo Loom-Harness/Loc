@@ -5,6 +5,7 @@ import { lowerFirst } from "../../../util/naming.js";
 import { javaProjectRef } from "../../_imports/java.js";
 import { javaLocals, jid, localOf } from "../java-ident.js";
 import { renderJavaType } from "../render-expr.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Extern operations — the DOMAIN EXTENSION POINT
@@ -76,12 +77,12 @@ export function renderJavaExternHook(
     `// Replace each \`throw\` with the operation's real logic.`,
     `package ${pkg};`,
     ``,
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.events.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
-    anyUsesUser ? `import ${basePkg}.auth.User;` : null,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    anyUsesUser ? `import ${authPkg(basePkg)}.User;` : null,
     ``,
     `/** Hand-written extern hooks for \`${agg.name}\` — one static method per`,
     ` *  \`extern\` operation.  Co-located with the aggregate (same package → native`,

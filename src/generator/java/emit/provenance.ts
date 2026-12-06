@@ -2,6 +2,7 @@ import type { EnrichedBoundedContextIR, FieldIR } from "../../../ir/types/loom-i
 import { lines } from "../../../util/code-builder.js";
 import { provenancedTypeMembers } from "../../_payload/provenanced-wire.js";
 import { jid } from "../java-ident.js";
+import { kernelPkg, platformPersistencePkg } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Provenance runtime — the Java / Spring counterpart of the Hono
@@ -54,7 +55,7 @@ export function contextsHaveProvenance(contexts: EnrichedBoundedContextIR[]): bo
  *  ceremony, keeping the jsonb column shape identical to the Hono lineage. */
 export function renderProvLineage(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** Resolved aggregate type + field name a provenanced write targets. */`,
     `public record ProvTarget(String type, String field) {`,
@@ -66,7 +67,7 @@ export function renderProvLineage(basePkg: string): string {
 /** One leaf input — emitted as its own file (Java's one-public-type rule). */
 export function renderProvInput(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** One leaf input feeding a provenanced write — the source-side path and`,
     ` *  the value it held when the write ran.  Value is opaque (Object) so any`,
@@ -80,7 +81,7 @@ export function renderProvInput(basePkg: string): string {
 /** The lineage record itself. */
 export function renderProvLineageRecord(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `import java.util.List;`,
     ``,
@@ -119,7 +120,7 @@ export function renderProvenancedCarrier(basePkg: string): string {
     .map((m) => (m.type ? `    T ${m.name}` : `    ProvLineage ${m.name}`))
     .join(",\n");
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** A provenanced field's value together with the lineage of the write that`,
     ` *  produced it — the same { value, lineage } JSON object every other Loom`,
@@ -144,7 +145,7 @@ export function renderProvenanceRecordEntity(
   schema?: string,
 ): string {
   return lines(
-    `package ${basePkg}.infrastructure.persistence;`,
+    `package ${platformPersistencePkg(basePkg)};`,
     ``,
     `import java.time.Instant;`,
     `import java.util.List;`,
@@ -157,7 +158,7 @@ export function renderProvenanceRecordEntity(
     `import jakarta.persistence.Id;`,
     `import jakarta.persistence.Table;`,
     ``,
-    `import ${basePkg}.domain.common.ProvInput;`,
+    `import ${kernelPkg(basePkg)}.ProvInput;`,
     ``,
     `/** One append-only row per provenanced write, inserted in the same`,
     ` *  transaction as the aggregate save (atomic).  The current lineage is`,
@@ -228,7 +229,7 @@ export function renderProvenanceRecordEntity(
 /** The Spring Data interface the repository impl drains the lineage into. */
 export function renderProvenanceRecordRepository(basePkg: string): string {
   return lines(
-    `package ${basePkg}.infrastructure.persistence;`,
+    `package ${platformPersistencePkg(basePkg)};`,
     ``,
     `import org.springframework.data.jpa.repository.JpaRepository;`,
     ``,

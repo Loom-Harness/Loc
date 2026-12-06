@@ -1,3 +1,4 @@
+import { configPkg } from "../layout.js";
 // ---------------------------------------------------------------------------
 // `EmptyJsonBodyFilter.java` — the Spring half of RS-39: an EMPTY request body
 // is the empty JSON object on every body-carrying route.
@@ -21,7 +22,7 @@ export const EMPTY_COMMAND_BODY_PARAM =
 
 /** Render `config/EmptyJsonBodyFilter.java`. */
 export function renderEmptyJsonBodyFilter(basePkg: string): string {
-  return `package ${basePkg}.config;
+  return `package ${configPkg(basePkg)};
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

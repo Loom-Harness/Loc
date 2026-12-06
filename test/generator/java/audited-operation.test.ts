@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/audited-operation.ddd", "utf8");
 const ROOT = "api/src/main/java/com/loom/api";
@@ -159,7 +160,7 @@ system AuthedAudit {
 
   it("injects CurrentUserAccessor and reads the principal for the audit actor", async () => {
     const out = await generateSystemFiles(AUTHED);
-    const svc = out.get(`${ROOT}/features/orders/OrderService.java`);
+    const svc = javaFile(out, `${ROOT}/features/orders/OrderService.java`);
     if (svc === undefined) throw new Error("missing OrderService.java");
     // The accessor is injected (field + ctor param) and the audit actor reads
     // it through `auditActor()` — the declared user shape (RS-45).

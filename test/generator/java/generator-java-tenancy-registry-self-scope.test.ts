@@ -17,6 +17,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/fixtures/corpus/tenancy-owned.ddd", "utf8").replace(
   "__PLATFORM__",
@@ -44,12 +45,12 @@ const guidClaim = (src: string): string =>
 
 async function orgEntity(src: string = SRC): Promise<string> {
   const files = await generateSystemFiles(src);
-  return files.get(`${ROOT}/features/organizations/Organization.java`)!;
+  return javaFile(files, `${ROOT}/features/organizations/Organization.java`)!;
 }
 
 async function orgRepo(src: string = SRC): Promise<string> {
   const files = await generateSystemFiles(src);
-  return files.get(`${ROOT}/features/organizations/OrganizationJpaRepository.java`)!;
+  return javaFile(files, `${ROOT}/features/organizations/OrganizationJpaRepository.java`)!;
 }
 
 describe("java generator — derived registry self-scope filter", () => {
@@ -80,7 +81,7 @@ describe("java generator — derived registry self-scope filter", () => {
     );
     expect(withCriterion).not.toBe(SRC); // the fixture still has the shape we patched
     const files = await generateSystemFiles(withCriterion);
-    const criteria = files.get(`${ROOT}/domain/criteria/OrganizationCriteria.java`)!;
+    const criteria = javaFile(files, `${ROOT}/domain/criteria/OrganizationCriteria.java`)!;
     expect(criteria).not.toContain("tenantScope");
     expect(criteria).not.toContain("currentUser");
   });

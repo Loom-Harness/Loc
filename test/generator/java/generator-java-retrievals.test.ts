@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system RetrievalShop {
@@ -80,7 +81,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — reified criteria (Specification factories)", () => {
   it("emits one <Agg>Criteria class with a static Specification factory per criterion", async () => {
-    const crit = (await files()).get(`${ROOT}/domain/criteria/CustomerCriteria.java`)!;
+    const crit = javaFile((await files()), `${ROOT}/domain/criteria/CustomerCriteria.java`)!;
     expect(crit).toContain("public final class CustomerCriteria {");
     expect(crit).toContain("import org.springframework.data.jpa.domain.Specification;");
     expect(crit).toContain("    public static Specification<Customer> ActiveCustomer() {");
@@ -89,7 +90,7 @@ describe("java generator — reified criteria (Specification factories)", () => 
   });
 
   it("renders predicate bodies through CriteriaBuilder with typed root.get witnesses", async () => {
-    const crit = (await files()).get(`${ROOT}/domain/criteria/CustomerCriteria.java`)!;
+    const crit = javaFile((await files()), `${ROOT}/domain/criteria/CustomerCriteria.java`)!;
     expect(crit).toContain('(root, query, cb) -> cb.isTrue(root.<Boolean>get("active"))');
     expect(crit).toContain('(root, query, cb) -> cb.equal(root.<String>get("region"), rgn)');
     expect(crit).toContain(
@@ -100,18 +101,18 @@ describe("java generator — reified criteria (Specification factories)", () => 
 
 describe("java generator — retrieval repository surface", () => {
   it("adds a run<Retrieval> method per retrieval to the domain port", async () => {
-    const port = (await files()).get(`${ROOT}/features/customers/CustomerRepository.java`)!;
+    const port = javaFile((await files()), `${ROOT}/features/customers/CustomerRepository.java`)!;
     expect(port).toContain("    List<Customer> runByRegion(String rgn);");
     expect(port).toContain("    List<Customer> runActiveHighScorers(int min);");
   });
 
   it("reified retrieval (exact criterion ref) rides JpaSpecificationExecutor + Sort", async () => {
     const files_ = await files();
-    const jpa = files_.get(`${ROOT}/features/customers/CustomerJpaRepository.java`)!;
+    const jpa = javaFile(files_, `${ROOT}/features/customers/CustomerJpaRepository.java`)!;
     expect(jpa).toContain(
       "extends JpaRepository<Customer, CustomerId>, JpaSpecificationExecutor<Customer>",
     );
-    const impl = files_.get(`${ROOT}/features/customers/CustomerRepositoryImpl.java`)!;
+    const impl = javaFile(files_, `${ROOT}/features/customers/CustomerRepositoryImpl.java`)!;
     expect(impl).toContain(
       'var result = jpa.findAll(CustomerCriteria.InRegion(rgn).and((root, query, cb) -> { query.orderBy(java.util.List.of(cb.asc(((org.hibernate.query.criteria.HibernateCriteriaBuilder) cb).collate(root.get("name").as(String.class), "ucs_basic")), cb.asc(root.get("id")))); return null; }), Sort.unsorted());',
     );
@@ -119,7 +120,7 @@ describe("java generator — retrieval repository surface", () => {
   });
 
   it("composed retrieval falls back to a @Query JPQL with order by", async () => {
-    const jpa = (await files()).get(`${ROOT}/features/customers/CustomerJpaRepository.java`)!;
+    const jpa = javaFile((await files()), `${ROOT}/features/customers/CustomerJpaRepository.java`)!;
     expect(jpa).toContain(
       '@Query("select e from Customer e where e.active and e.score >= :min order by e.score desc, collate(e.name as ucs_basic) asc, e.id asc")',
     );
@@ -131,7 +132,7 @@ describe("java generator — retrieval repository surface", () => {
 
 describe("java generator — paged Repo.run (offset/limit overloads)", () => {
   it("adds an `(…, Integer offset, Integer limit)` overload per retrieval to the port", async () => {
-    const port = (await files()).get(`${ROOT}/features/customers/CustomerRepository.java`)!;
+    const port = javaFile((await files()), `${ROOT}/features/customers/CustomerRepository.java`)!;
     expect(port).toContain(
       "    List<Customer> runByRegion(String rgn, Integer offset, Integer limit);",
     );
@@ -141,22 +142,22 @@ describe("java generator — paged Repo.run (offset/limit overloads)", () => {
   });
 
   it("reified paged run rides findAll(spec, OffsetLimitPageRequest).getContent()", async () => {
-    const impl = (await files()).get(`${ROOT}/features/customers/CustomerRepositoryImpl.java`)!;
+    const impl = javaFile((await files()), `${ROOT}/features/customers/CustomerRepositoryImpl.java`)!;
     expect(impl).toContain(
       'var result = jpa.findAll(CustomerCriteria.InRegion(rgn).and((root, query, cb) -> { query.orderBy(java.util.List.of(cb.asc(((org.hibernate.query.criteria.HibernateCriteriaBuilder) cb).collate(root.get("name").as(String.class), "ucs_basic")), cb.asc(root.get("id")))); return null; }), new OffsetLimitPageRequest(offset, limit, Sort.unsorted())).getContent();',
     );
     expect(impl).toContain(
-      "import com.loom.crmapi.infrastructure.persistence.OffsetLimitPageRequest;",
+      "import com.loom.crmapi.platform.persistence.OffsetLimitPageRequest;",
     );
   });
 
   it("JPQL retrieval takes a trailing Pageable; bare run passes Pageable.unpaged()", async () => {
     const files_ = await files();
-    const jpa = files_.get(`${ROOT}/features/customers/CustomerJpaRepository.java`)!;
+    const jpa = javaFile(files_, `${ROOT}/features/customers/CustomerJpaRepository.java`)!;
     expect(jpa).toContain(
       'List<Customer> runActiveHighScorers(@Param("min") int min, Pageable pageable);',
     );
-    const impl = files_.get(`${ROOT}/features/customers/CustomerRepositoryImpl.java`)!;
+    const impl = javaFile(files_, `${ROOT}/features/customers/CustomerRepositoryImpl.java`)!;
     expect(impl).toContain("var result = jpa.runActiveHighScorers(min, Pageable.unpaged());");
     expect(impl).toContain(
       "var result = jpa.runActiveHighScorers(min, new OffsetLimitPageRequest(offset, limit, Sort.unsorted()));",
@@ -174,7 +175,7 @@ describe("java generator — paged Repo.run (offset/limit overloads)", () => {
 
 describe("java generator — workflow Repo.run + for loop", () => {
   it("lowers repo-run to the port retrieval call and for-each to an enhanced for with saves", async () => {
-    const wf = (await files()).get(`${ROOT}/application/workflows/CrmWorkflows.java`)!;
+    const wf = javaFile((await files()), `${ROOT}/application/workflows/CrmWorkflows.java`)!;
     expect(wf).toContain("        var matched = customersRepository.runByRegion(rgn);");
     expect(wf).toContain("        for (var c : matched) {");
     expect(wf).toContain("            c.deactivate();");
@@ -182,19 +183,19 @@ describe("java generator — workflow Repo.run + for loop", () => {
   });
 
   it("lowers a paged repo-run to the offset/limit overload", async () => {
-    const wf = (await files()).get(`${ROOT}/application/workflows/CrmWorkflows.java`)!;
+    const wf = javaFile((await files()), `${ROOT}/application/workflows/CrmWorkflows.java`)!;
     expect(wf).toContain("        var top = customersRepository.runByRegion(rgn, 1, 5);");
   });
 
   it("workflow-level emit constructs the event record (declared field order), logs and PUBLISHES it after the saves", async () => {
-    const wf = (await files()).get(`${ROOT}/application/workflows/CrmWorkflows.java`)!;
+    const wf = javaFile((await files()), `${ROOT}/application/workflows/CrmWorkflows.java`)!;
     // M-T4.3 item 6: collected, then published once the saves ran — inside the
     // service's @Transactional, so the AFTER_COMMIT reactors see it post-commit.
     expect(wf).toContain("__events.add(new RegionDeactivated(rgn, Instant.now()));");
     expect(wf).toContain(
       '                CatalogLog.event("event_dispatched", "info", "event_type", __ev.getClass().getSimpleName());\n                eventPublisher.publishEvent(__ev);',
     );
-    expect(wf).toContain("import com.loom.crmapi.config.CatalogLog;");
+    expect(wf).toContain("import com.loom.crmapi.platform.config.CatalogLog;");
     expect(wf).toContain("import com.loom.crmapi.domain.events.RegionDeactivated;");
   });
 });

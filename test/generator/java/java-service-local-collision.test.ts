@@ -23,6 +23,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SOURCE = `
 system Collide {
@@ -95,7 +96,7 @@ async function file(path: string): Promise<string> {
 
 describe("java service/validator/controller locals never collide with the method's own names", () => {
   it("create: a field named `request` binds `request_`, read through the unchanged accessor", async () => {
-    const svc = await file("counters/CounterService.java");
+    const svc = await file("/CounterService.java");
     expect(svc).toContain("        var request_ = request.request();");
     // `result` collides with nothing in a create method — it stays put.
     expect(svc).toContain("        var result = request.result();");
@@ -104,14 +105,14 @@ describe("java service/validator/controller locals never collide with the method
   });
 
   it("operation: `result` / `request` params move off the method's `result` local and `request` param", async () => {
-    const svc = await file("counters/CounterService.java");
+    const svc = await file("/CounterService.java");
     expect(svc).toContain("        var result_ = request.result();");
     expect(svc).toContain("        var request_ = request.request();");
     expect(svc).toContain("        var result = aggregate.bump(result_, request_);");
   });
 
   it("operation: `ifMatch` / `auditRecords` params move; a non-colliding `found` does not", async () => {
-    const svc = await file("tickets/TicketService.java");
+    const svc = await file("/TicketService.java");
     expect(svc).toContain("        var ifMatch_ = request.ifMatch();");
     expect(svc).toContain("        var auditRecords_ = request.auditRecords();");
     expect(svc).toContain("        var found = request.found();");
@@ -122,7 +123,7 @@ describe("java service/validator/controller locals never collide with the method
   });
 
   it("validator: `request` / `errors` fields move; the rejectValue path keeps the wire name", async () => {
-    const v = await file("tickets/CreateTicketValidator.java");
+    const v = await file("/CreateTicketValidator.java");
     expect(v).toContain("        var request = (CreateTicketRequest) target;");
     expect(v).toContain("        var errors_ = request.errors();");
     expect(v).toContain('if (!(errors_ >= 0)) errors.rejectValue("errors",');
@@ -130,7 +131,7 @@ describe("java service/validator/controller locals never collide with the method
 
   it("routes controller: a handler param named `result` binds `result_` under the `result` query key", async () => {
     cached ??= await generateSystemFiles(SOURCE);
-    const c = cached.get("d/src/main/java/com/loom/d/api/CoreApiRoutesController.java")!;
+    const c = javaFile(cached, "d/src/main/java/com/loom/d/api/CoreApiRoutesController.java")!;
     expect(c).toContain('@RequestParam("result") int result_');
     expect(c).toContain(
       "var result = listByResultHandler.handle(result_, page, pageSize, sort, dir);",
@@ -138,7 +139,7 @@ describe("java service/validator/controller locals never collide with the method
   });
 
   it("repository impl: a criterion param named `result` moves off the delegate's `result` local", async () => {
-    const impl = await file("counters/CounterRepositoryImpl.java");
+    const impl = await file("/CounterRepositoryImpl.java");
     expect(impl).toContain(
       "    public Paged<Counter> findAllByCountersByResult(int result_, int page, int pageSize, String sort, String dir) {",
     );
@@ -148,18 +149,18 @@ describe("java service/validator/controller locals never collide with the method
   });
 
   it("the wire records keep the `.ddd` spelling", async () => {
-    expect(await file("counters/CreateCounterRequest.java")).toContain(
+    expect(await file("/CreateCounterRequest.java")).toContain(
       "record CreateCounterRequest(int result, int request)",
     );
-    expect(await file("counters/BumpCounterRequest.java")).toContain(
+    expect(await file("/BumpCounterRequest.java")).toContain(
       "record BumpCounterRequest(@NotNull Integer result, @NotNull Integer request)",
     );
-    expect(await file("counters/CounterResponse.java")).toContain(
+    expect(await file("/CounterResponse.java")).toContain(
       "record CounterResponse(UUID id, int result, int request,",
     );
     // No `_`-suffixed name leaks into a wire record.
     for (const f of ["CreateCounterRequest", "BumpCounterRequest", "CounterResponse"]) {
-      expect(await file(`counters/${f}.java`)).not.toMatch(/\b(result|request)_\b/);
+      expect(await file(`/${f}.java`)).not.toMatch(/\b(result|request)_\b/);
     }
   });
 });
