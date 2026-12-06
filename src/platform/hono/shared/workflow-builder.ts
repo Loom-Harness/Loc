@@ -46,6 +46,7 @@ import {
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
 import {
+  auditSnapshotMembers,
   historyNeedsPrincipal,
   historyReaderArgs,
   historyReaderName,
@@ -4101,8 +4102,12 @@ export function honoWorkflowStmtTarget(
           `${indent}    targetType: "${st.aggName}",`,
           `${indent}    targetId: (${after} as { id: string }).id,`,
           `${indent}    actor: ${T.auditActor}(),`,
-          `${indent}    before: ${before},`,
-          `${indent}    after: ${after},`,
+          ...auditSnapshotMembers(
+            ctx.aggregates.find((a) => a.name === st.aggName) ?? { name: st.aggName, fields: [] },
+            before,
+            after,
+            `${T.auditSnapshots}`,
+          ).map((m) => `${indent}    ${m}`),
           `${indent}    at: new Date(),`,
           `${indent}    status: "ok",`,
           `${indent}    correlationId: ${c}?.correlationId ?? null,`,

@@ -28,6 +28,7 @@
 // number.  Fail-closed on a null principal, exactly like `toWireMasked`.
 // ---------------------------------------------------------------------------
 
+import { AUDIT_SENSITIVE_MARKER, auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
 import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
 import {
@@ -51,7 +52,12 @@ export function historyMapperName(agg: EnrichedAggregateIR): string {
  *  `actor` — the copy of the bound principal (`auth/principal-copy.ts`), or
  *  null when none is bound.  `auth` is false on a deployable with no auth,
  *  where there is never an actor. */
-export function renderAuditActorModule(auth: boolean): string {
+export function renderAuditActorModule(
+  auth: boolean,
+  /** The tagged fields per audited aggregate (`auditSensitiveFields`); only
+   *  aggregates with one are listed. */
+  sensitive: ReadonlyMap<string, readonly string[]> = new Map(),
+): string {
   const body = auth
     ? [
         "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
@@ -72,7 +78,60 @@ export function renderAuditActorModule(auth: boolean): string {
     "export function auditActor(): Record<string, unknown> | null {",
     ...body,
     "}",
+    ...(sensitive.size > 0 ? ["", ...renderAuditSnapshotsFn(sensitive)] : []),
   );
+}
+
+/** `auditSnapshots(type, before, after)` — the audit row's two snapshots with
+ *  every `sensitive(…)` value left out and the names of the changed ones kept
+ *  under the marker (`src/ir/plan/audit-snapshot.ts`). */
+function renderAuditSnapshotsFn(sensitive: ReadonlyMap<string, readonly string[]>): string[] {
+  const marker = JSON.stringify(AUDIT_SENSITIVE_MARKER);
+  return [
+    "/** The `sensitive(…)` fields an audit snapshot never holds, per aggregate. */",
+    "const SENSITIVE: Record<string, readonly string[]> = {",
+    ...[...sensitive].map(([agg, fields]) => `  ${agg}: ${JSON.stringify(fields)},`),
+    "};",
+    "",
+    "/** The audit row's snapshots with the tagged values left out: only the",
+    " *  names of the tagged fields that changed are kept, in the after snapshot",
+    " *  (the before snapshot when there is no after). */",
+    "export function auditSnapshots(",
+    "  type: string,",
+    "  before: unknown,",
+    "  after: unknown,",
+    "): { before: unknown; after: unknown } {",
+    "  const tagged = SENSITIVE[type] ?? [];",
+    "  const read = (s: unknown) =>",
+    '    s !== null && typeof s === "object" ? (s as Record<string, unknown>) : null;',
+    "  const b = read(before);",
+    "  const a = read(after);",
+    "  const changed = tagged.filter(",
+    "    (k) => JSON.stringify(b?.[k] ?? null) !== JSON.stringify(a?.[k] ?? null),",
+    "  );",
+    "  const strip = (s: Record<string, unknown> | null, mark: boolean) => {",
+    "    if (s === null) return null;",
+    "    const out = { ...s };",
+    "    for (const k of tagged) delete out[k];",
+    `    if (mark) out[${marker}] = changed;`,
+    "    return out;",
+    "  };",
+    "  return { before: strip(b, a === null), after: strip(a, a !== null) };",
+    "}",
+  ];
+}
+
+/** The `before` / `after` members of one audit row insert: the snapshots as
+ *  they are, or — for an aggregate with a `sensitive(…)` field — through
+ *  `auditSnapshots`, which leaves the tagged values out. */
+export function auditSnapshotMembers(
+  agg: Pick<AggregateIR, "name" | "fields">,
+  before: string,
+  after: string,
+  call = "auditSnapshots",
+): string[] {
+  if (auditSensitiveFields(agg).length === 0) return [`before: ${before},`, `after: ${after},`];
+  return [`...${call}(${JSON.stringify(agg.name)}, ${before}, ${after}),`];
 }
 
 /** The per-project `auth/principal-copy.ts` module: `principalCopy(user)`,
@@ -208,8 +267,14 @@ export function renderHistoryEntryMapper(
   payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
 ): string {
-  const unmasked = unmaskedHistoryFields(payloads, agg);
+  // A `sensitive(…)` field's value is never in the snapshots: its entry is
+  // the recorded name alone, with no values (`src/ir/plan/audit-snapshot.ts`).
+  const tagged = new Set(auditSensitiveFields(agg));
+  const unmasked = unmaskedHistoryFields(payloads, agg).filter((f) => !tagged.has(f.name));
+  const unmaskedTagged = unmaskedHistoryFields(payloads, agg).filter((f) => tagged.has(f.name));
   const masked = maskedHistoryFields(payloads, agg);
+  const marker = JSON.stringify(AUDIT_SENSITIVE_MARKER);
+  const changedNamed = (name: string) => `__sensitiveChanged.includes(${JSON.stringify(name)})`;
   const body: string[] = [
     // The principal parameter exists only when there is a mask to apply.  A
     // mask-free aggregate takes none — which also keeps the mapper off
@@ -222,6 +287,11 @@ export function renderHistoryEntryMapper(
       ? `function ${historyMapperName(agg)}(row: AuditHistoryRow, currentUser: import("../auth/user-types").User | null): AuditEntry {`
       : `function ${historyMapperName(agg)}(row: AuditHistoryRow): AuditEntry {`,
     `  const changes: AuditFieldChange[] = [];`,
+    ...(tagged.size > 0
+      ? [
+          `  const __sensitiveChanged = ((auditSnapshotValue(row.after, ${marker}) ?? auditSnapshotValue(row.before, ${marker}) ?? []) as string[]);`,
+        ]
+      : []),
   ];
   if (unmasked.length > 0) {
     const keys = unmasked.map((f) => JSON.stringify(f.name)).join(", ");
@@ -231,6 +301,11 @@ export function renderHistoryEntryMapper(
       `    const after = auditSnapshotValue(row.after, key);`,
       `    if (auditValueChanged(before, after)) changes.push({ field: key, before, after });`,
       `  }`,
+    );
+  }
+  for (const f of unmaskedTagged) {
+    body.push(
+      `  if (${changedNamed(f.name)}) changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
     );
   }
   for (const f of masked) {
@@ -244,10 +319,16 @@ export function renderHistoryEntryMapper(
       `  // A redacted-but-present entry would still disclose that it changed, when,`,
       `  // and by whom, which is the disclosure the mask exists to prevent.`,
       `  if (currentUser !== null && (${pred})) {`,
-      `    const before = auditSnapshotValue(row.before, ${JSON.stringify(f.name)});`,
-      `    const after = auditSnapshotValue(row.after, ${JSON.stringify(f.name)});`,
-      `    if (auditValueChanged(before, after))`,
-      `      changes.push({ field: ${JSON.stringify(f.name)}, before, after });`,
+      ...(tagged.has(f.name)
+        ? [
+            `    if (${changedNamed(f.name)}) changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
+          ]
+        : [
+            `    const before = auditSnapshotValue(row.before, ${JSON.stringify(f.name)});`,
+            `    const after = auditSnapshotValue(row.after, ${JSON.stringify(f.name)});`,
+            `    if (auditValueChanged(before, after))`,
+            `      changes.push({ field: ${JSON.stringify(f.name)}, before, after });`,
+          ]),
       `  }`,
     );
   }

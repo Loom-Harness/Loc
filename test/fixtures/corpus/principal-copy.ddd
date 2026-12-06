@@ -12,6 +12,10 @@
 // user whose request caused it (ruling 252).  A seeded `Topic` has no user
 // behind it at all, so its stamps carry the all-zero system id.
 //
+// `phone` is `sensitive(pii)`: its value never reaches an audit row.  The row
+// keeps only the name of a tagged field the command changed, and the history
+// read answers a change entry with no values (ruling 239).
+//
 // The deployable platform is substituted per leg.
 system PrincipalCopy {
   user { id: string  tenantId: string  role: string  permissions: string[]  email: string?  nickname: string? }
@@ -26,10 +30,12 @@ system PrincipalCopy {
       }
       aggregate Note audited with tenantOwned, auditable {
         body: string
+        phone: string? sensitive(pii) mask unless currentUser.role == "clerk"
         create(body: string) {
           body := body
         }
         operation edit(body: string) { body := body }
+        operation call(phone: string) { phone := phone }
         operation file() {
           emit NoteFiled { note: id, body: body }
         }
@@ -92,5 +98,20 @@ system PrincipalCopy {
     expect(topics.total).toBe(1)
     expect(topics.items.first().createdBy).toBe("00000000-0000-0000-0000-000000000000")
     expect(topics.items.first().updatedBy).toBe("00000000-0000-0000-0000-000000000000")
+  }
+
+  test e2e "the audit keeps only the name of a changed sensitive field" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
+    let n = api.notes.create({ body: "hello" })
+    api.notes.call(n, { phone: "555-0100" })
+    expect(api.notes.getById(n).phone).toBe("555-0100")
+
+    let trail = api.notes.history(n)
+    expect(trail.count).toBe(2)
+    let call = trail.where(e => e.action == "call").first()
+    expect(call.changes.count).toBe(1)
+    expect(call.changes.first().field).toBe("phone")
+    expect(call.changes.first().after).toBe(null)
+    expect(call.changes.first().before).toBe(null)
   }
 }
