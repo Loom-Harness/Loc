@@ -182,7 +182,7 @@ function renderVanillaRealtimeController(
   const helpers: string[] = [];
   if (money) {
     // RS-12 — the FIXED money wire scale, same coercion the REST serializer
-    // applies (`Decimal.round/2` is `:half_up` and keeps trailing zeros).
+    // applies (`Decimal.round/3`, `:half_even`, keeps trailing zeros).
     helpers.push("", elixirMoneyRoundHelper());
   }
   if (dec) {

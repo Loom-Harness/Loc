@@ -55,3 +55,21 @@ export const PG_INTRINSIC_SQL: Record<string, (recv: string, args: string[]) => 
   // day at the UTC boundary — the catalogue's midnight-UTC bucket.
   "datetime.startOfDay": (recv) => `date_trunc('day', ${recv})`,
 };
+
+/** Postgres SQL text for `round(places?)`, HALF-EVEN (the catalogue contract).
+ *  Postgres `round(numeric[, n])` rounds a half away from zero, so the tie is
+ *  corrected by hand: scaled by 10^n, an exact half whose truncation is even
+ *  rounds toward zero.  `x` and `places` (already-rendered SQL text) each
+ *  appear ONCE, receiver first, inside a scalar subquery — a placeholder-bound
+ *  caller collects its parameters in textual order. */
+export function pgRoundHalfEven(x: string, places?: string): string {
+  // Aliases no Loom column can take (a bare receiver column must not bind to them).
+  const s = "loom_round_s";
+  const p = "loom_round_p";
+  const tie = `abs(${s} - trunc(${s})) = 0.5 AND mod(trunc(${s}), 2) = 0`;
+  return (
+    `(SELECT (round(${s}) - CASE WHEN ${tie} THEN sign(${s}) ELSE 0 END) / ${p} FROM ` +
+    `(SELECT (${x}) * ${p} AS ${s}, ${p} FROM ` +
+    `(SELECT power(10::numeric, ${places ?? "0"}) AS ${p}) AS loom_round_pt) AS loom_round_st)`
+  );
+}

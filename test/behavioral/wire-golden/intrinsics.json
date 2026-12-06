@@ -58,9 +58,11 @@
       "body": {
         "absQty": 1,
         "cleanName": "a😀bc",
+        "halfQtyRounded": 0,
         "id": "<volatile:key>",
         "middle": "😀b",
         "name": "a😀bc",
+        "perTenThousand": "0.0001",
         "price": "1.0000",
         "qty": 1,
         "rowVersion": 1,
@@ -71,6 +73,27 @@
     },
     {
       "seq": 5,
+      "method": "GET",
+      "path": "/api/products/{id}",
+      "status": 200,
+      "body": {
+        "absQty": 1,
+        "cleanName": "a😀bc",
+        "halfQtyRounded": 0,
+        "id": "<volatile:key>",
+        "middle": "😀b",
+        "name": "a😀bc",
+        "perTenThousand": "0.0001",
+        "price": "1.0000",
+        "qty": 1,
+        "rowVersion": 1,
+        "shout": "A😀BC",
+        "slug": "a😀bc",
+        "wholePrice": "1.0000"
+      }
+    },
+    {
+      "seq": 6,
       "method": "POST",
       "path": "/api/products",
       "status": 201,
@@ -79,16 +102,18 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "GET",
       "path": "/api/products/{id}",
       "status": 200,
       "body": {
         "absQty": 1,
         "cleanName": "straße",
+        "halfQtyRounded": 0,
         "id": "<volatile:key>",
         "middle": "tr",
         "name": "straße",
+        "perTenThousand": "0.0001",
         "price": "1.0000",
         "qty": 1,
         "rowVersion": 1,
@@ -96,13 +121,6 @@
         "slug": "straße",
         "wholePrice": "1.0000"
       }
-    },
-    {
-      "seq": 7,
-      "method": "DELETE",
-      "path": "/api/products/{id}",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 8,
@@ -113,25 +131,34 @@
     },
     {
       "seq": 9,
+      "method": "DELETE",
+      "path": "/api/products/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
       "method": "GET",
       "path": "/api/products/{id}",
       "status": 200,
       "body": {
         "absQty": 3,
         "cleanName": "Ada",
+        "halfQtyRounded": -2,
         "id": "<volatile:key>",
         "middle": " A",
         "name": "  Ada  ",
+        "perTenThousand": "0.0018",
         "price": "18.5000",
         "qty": -3,
         "rowVersion": 1,
         "shout": "  ADA  ",
         "slug": "ada",
-        "wholePrice": "19.0000"
+        "wholePrice": "18.0000"
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "GET",
       "path": "/api/products/by_exact_name/Ada",
       "status": 200,
@@ -139,20 +166,22 @@
         {
           "absQty": 3,
           "cleanName": "Ada",
+          "halfQtyRounded": -2,
           "id": "<volatile:key>",
           "middle": " A",
           "name": "  Ada  ",
+          "perTenThousand": "0.0018",
           "price": "18.5000",
           "qty": -3,
           "rowVersion": 1,
           "shout": "  ADA  ",
           "slug": "ada",
-          "wholePrice": "19.0000"
+          "wholePrice": "18.0000"
         }
       ]
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "GET",
       "path": "/api/products/by_lower_name/bob",
       "status": 200,
@@ -160,9 +189,11 @@
         {
           "absQty": 4,
           "cleanName": "Bob",
+          "halfQtyRounded": 2,
           "id": "<volatile:key>",
           "middle": "ob",
           "name": "Bob",
+          "perTenThousand": "0.0007",
           "price": "7.2500",
           "qty": 4,
           "rowVersion": 1,
@@ -173,7 +204,7 @@
       ]
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "GET",
       "path": "/api/products/by_floor_price/{id}",
       "status": 200,
@@ -181,20 +212,22 @@
         {
           "absQty": 3,
           "cleanName": "Ada",
+          "halfQtyRounded": -2,
           "id": "<volatile:key>",
           "middle": " A",
           "name": "  Ada  ",
+          "perTenThousand": "0.0018",
           "price": "18.5000",
           "qty": -3,
           "rowVersion": 1,
           "shout": "  ADA  ",
           "slug": "ada",
-          "wholePrice": "19.0000"
+          "wholePrice": "18.0000"
         }
       ]
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "GET",
       "path": "/api/products/by_abs_qty/{id}",
       "status": 200,
@@ -202,20 +235,22 @@
         {
           "absQty": 3,
           "cleanName": "Ada",
+          "halfQtyRounded": -2,
           "id": "<volatile:key>",
           "middle": " A",
           "name": "  Ada  ",
+          "perTenThousand": "0.0018",
           "price": "18.5000",
           "qty": -3,
           "rowVersion": 1,
           "shout": "  ADA  ",
           "slug": "ada",
-          "wholePrice": "19.0000"
+          "wholePrice": "18.0000"
         }
       ]
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "GET",
       "path": "/api/products/by_trimmed_query/%20%20Bob%20%20",
       "status": 200,
@@ -223,30 +258,11 @@
         {
           "absQty": 4,
           "cleanName": "Bob",
+          "halfQtyRounded": 2,
           "id": "<volatile:key>",
           "middle": "ob",
           "name": "Bob",
-          "price": "7.2500",
-          "qty": 4,
-          "rowVersion": 1,
-          "shout": "BOB",
-          "slug": "bob",
-          "wholePrice": "7.0000"
-        }
-      ]
-    },
-    {
-      "seq": 15,
-      "method": "GET",
-      "path": "/api/products/by_lowered_query/BOB",
-      "status": 200,
-      "body": [
-        {
-          "absQty": 4,
-          "cleanName": "Bob",
-          "id": "<volatile:key>",
-          "middle": "ob",
-          "name": "Bob",
+          "perTenThousand": "0.0007",
           "price": "7.2500",
           "qty": 4,
           "rowVersion": 1,
@@ -259,15 +275,17 @@
     {
       "seq": 16,
       "method": "GET",
-      "path": "/api/bobbish_products",
+      "path": "/api/products/by_lowered_query/BOB",
       "status": 200,
       "body": [
         {
           "absQty": 4,
           "cleanName": "Bob",
+          "halfQtyRounded": 2,
           "id": "<volatile:key>",
           "middle": "ob",
           "name": "Bob",
+          "perTenThousand": "0.0007",
           "price": "7.2500",
           "qty": 4,
           "rowVersion": 1,
@@ -279,22 +297,47 @@
     },
     {
       "seq": 17,
+      "method": "GET",
+      "path": "/api/bobbish_products",
+      "status": 200,
+      "body": [
+        {
+          "absQty": 4,
+          "cleanName": "Bob",
+          "halfQtyRounded": 2,
+          "id": "<volatile:key>",
+          "middle": "ob",
+          "name": "Bob",
+          "perTenThousand": "0.0007",
+          "price": "7.2500",
+          "qty": 4,
+          "rowVersion": 1,
+          "shout": "BOB",
+          "slug": "bob",
+          "wholePrice": "7.0000"
+        }
+      ]
+    },
+    {
+      "seq": 18,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "GET",
       "path": "/api/products/{id}",
       "status": 200,
       "body": {
         "absQty": 4,
         "cleanName": "Bob",
+        "halfQtyRounded": -2,
         "id": "<volatile:key>",
         "middle": "Bo",
         "name": " Bob ",
+        "perTenThousand": "0.0007",
         "price": "7.2500",
         "qty": -4,
         "rowVersion": 2,
@@ -304,7 +347,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "GET",
       "path": "/api/bobbish_products",
       "status": 200,
@@ -312,30 +355,11 @@
         {
           "absQty": 4,
           "cleanName": "Bob",
+          "halfQtyRounded": -2,
           "id": "<volatile:key>",
           "middle": "Bo",
           "name": " Bob ",
-          "price": "7.2500",
-          "qty": -4,
-          "rowVersion": 2,
-          "shout": " BOB ",
-          "slug": "bob",
-          "wholePrice": "7.0000"
-        }
-      ]
-    },
-    {
-      "seq": 20,
-      "method": "GET",
-      "path": "/api/products/by_exact_name/Bob",
-      "status": 200,
-      "body": [
-        {
-          "absQty": 4,
-          "cleanName": "Bob",
-          "id": "<volatile:key>",
-          "middle": "Bo",
-          "name": " Bob ",
+          "perTenThousand": "0.0007",
           "price": "7.2500",
           "qty": -4,
           "rowVersion": 2,
@@ -348,6 +372,29 @@
     {
       "seq": 21,
       "method": "GET",
+      "path": "/api/products/by_exact_name/Bob",
+      "status": 200,
+      "body": [
+        {
+          "absQty": 4,
+          "cleanName": "Bob",
+          "halfQtyRounded": -2,
+          "id": "<volatile:key>",
+          "middle": "Bo",
+          "name": " Bob ",
+          "perTenThousand": "0.0007",
+          "price": "7.2500",
+          "qty": -4,
+          "rowVersion": 2,
+          "shout": " BOB ",
+          "slug": "bob",
+          "wholePrice": "7.0000"
+        }
+      ]
+    },
+    {
+      "seq": 22,
+      "method": "GET",
       "path": "/api/products",
       "status": 200,
       "body": {
@@ -355,22 +402,26 @@
           {
             "absQty": 3,
             "cleanName": "Ada",
+            "halfQtyRounded": -2,
             "id": "<volatile:key>",
             "middle": " A",
             "name": "  Ada  ",
+            "perTenThousand": "0.0018",
             "price": "18.5000",
             "qty": -3,
             "rowVersion": 1,
             "shout": "  ADA  ",
             "slug": "ada",
-            "wholePrice": "19.0000"
+            "wholePrice": "18.0000"
           },
           {
             "absQty": 4,
             "cleanName": "Bob",
+            "halfQtyRounded": -2,
             "id": "<volatile:key>",
             "middle": "Bo",
             "name": " Bob ",
+            "perTenThousand": "0.0007",
             "price": "7.2500",
             "qty": -4,
             "rowVersion": 2,
@@ -386,14 +437,14 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "DELETE",
       "path": "/api/products/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "GET",
       "path": "/api/products/{id}",
       "status": 404,
@@ -410,14 +461,104 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
       "method": "GET",
       "path": "/api/bobbish_products",
       "status": 200,
       "body": []
     },
     {
-      "seq": 25,
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/products/by_rounded_price/{id}",
+      "status": 200,
+      "body": [
+        {
+          "absQty": 1,
+          "cleanName": "Tie",
+          "halfQtyRounded": 0,
+          "id": "<volatile:key>",
+          "middle": "ie",
+          "name": "Tie",
+          "perTenThousand": "0.0016",
+          "price": "16.5000",
+          "qty": 1,
+          "rowVersion": 1,
+          "shout": "TIE",
+          "slug": "tie",
+          "wholePrice": "16.0000"
+        }
+      ]
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/products/by_rounded_price/{id}",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/products/{id}/ten_thousandth",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/products/{id}",
+      "status": 200,
+      "body": {
+        "absQty": 1,
+        "cleanName": "Tie",
+        "halfQtyRounded": 0,
+        "id": "<volatile:key>",
+        "middle": "ie",
+        "name": "Tie",
+        "perTenThousand": "0.0000",
+        "price": "0.0016",
+        "qty": 1,
+        "rowVersion": 2,
+        "shout": "TIE",
+        "slug": "tie",
+        "wholePrice": "0.0000"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "DELETE",
+      "path": "/api/products/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 33,
+      "method": "DELETE",
+      "path": "/api/products/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 34,
       "method": "PATCH",
       "path": "/api/products",
       "status": 405,
@@ -431,7 +572,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 35,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -445,7 +586,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 36,
       "method": "POST",
       "path": "/api/products",
       "status": 400,
@@ -455,6 +596,57 @@
         "instance": "/api/products",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/products/{id}/ten_thousandth",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Product {id} not found",
+        "instance": "/api/products/{id}/ten_thousandth",
+        "params": {
+          "type": "Catalog.Product"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/products/{id}/ten_thousandth",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Product {id} not found",
+        "instance": "/api/products/{id}/ten_thousandth",
+        "params": {
+          "type": "Catalog.Product"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/products/{id}/ten_thousandth",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Product {id} not found",
+        "instance": "/api/products/{id}/ten_thousandth",
+        "params": {
+          "type": "Catalog.Product"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

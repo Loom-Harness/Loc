@@ -1964,7 +1964,7 @@ def money_str(amount: Decimal) -> str:
     \`quantize\` pins the scale (a value/derived money carries its own scale
     otherwise); \`format(d, "f")\` then avoids the scientific notation bare
     \`str(Decimal)\` can emit (e.g. \`1E+2\`)."""
-    return format(amount.quantize(Decimal("${pyMoneyQuantum()}"), rounding="ROUND_HALF_UP"), "f")
+    return format(amount.quantize(Decimal("${pyMoneyQuantum()}"), rounding="ROUND_HALF_EVEN"), "f")
 `;
 
 /** One response body whose JSON schema `problem.py` declares on a pydantic

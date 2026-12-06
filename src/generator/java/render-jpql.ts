@@ -165,7 +165,8 @@ export const JPQL_INTRINSIC_SQL: Record<string, (recv: string, args: string[]) =
   // ---- numerics (A3 math batch) — Hibernate 6+ HQL: abs/round/floor are
   // standard; `ceil` is spelled CEILING; two-value min/max are the HQL-native
   // least()/greatest() (NOT the aggregate min/max).  Postgres round(numeric, n)
-  // is already half-away-from-zero, matching the catalogue contract.
+  // is half-away-from-zero: a pushed-down `round` differs from the in-memory
+  // half-even on an exact half (a listed known difference of this frozen backend).
   "int.abs": (recv) => `abs(${recv})`,
   "long.abs": (recv) => `abs(${recv})`,
   "decimal.abs": (recv) => `abs(${recv})`,

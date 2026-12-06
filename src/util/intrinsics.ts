@@ -125,13 +125,12 @@ export interface IntrinsicSignature {
 //     numeric intrinsics on it are plain scalar transforms.  `decimal` is
 //     binary floating point on the TS and Python backends; money is the
 //     precise type there.)
-//   - `round(places?)` — HALF-AWAY-FROM-ZERO ("commercial" rounding, the
-//     money-safe mode), NOT banker's half-even; backends whose native
-//     default is half-even (.NET `Math.Round`, Python decimal) must force
-//     the mode.  `places` defaults to 0; the result keeps the receiver
-//     type.  SQL `round(numeric, n)` on Postgres is already
-//     half-away-from-zero.  On float-backed `decimal` (TS/Python) the mode
-//     is honoured at float precision (best-effort, like all float math).
+//   - `round(places?)` — HALF-EVEN (banker's rounding) on the exact decimal
+//     value, on every backend and in SQL; the same mode quantizes money to
+//     its wire scale.  Backends whose native default differs (Java
+//     `HALF_UP`-style APIs, Elixir `Decimal`'s `:half_up` context, Postgres
+//     `round(numeric)`, which is half-away-from-zero) must force it.
+//     `places` defaults to 0; the result keeps the receiver type.
 //   - `floor` / `ceil` — toward −∞ / +∞ to a whole number; the result KEEPS
 //     the receiver type (`floor` on decimal/money is a whole-valued
 //     decimal/money, not an int).  SQL `floor()` / `ceil()`.
