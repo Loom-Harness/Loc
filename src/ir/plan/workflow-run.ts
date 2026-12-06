@@ -465,10 +465,11 @@ function topLevelCall(st: WorkflowStmtIR): ApiCallStep | undefined {
 /** The type a top-level binding holds: a loaded or created row is its
  *  aggregate. */
 function bindingType(st: WorkflowStmtIR): TypeIR | undefined {
-  if (st.kind === "expr-let") return st.type;
-  if (st.kind === "repo-let" || st.kind === "factory-let")
-    return { kind: "entity", name: st.aggName, declKind: "aggregate" };
-  return undefined;
+  const bound = st as { type?: TypeIR; aggName?: string };
+  if (bound.type !== undefined) return bound.type;
+  return bound.aggName === undefined
+    ? undefined
+    : { kind: "entity", name: bound.aggName, declKind: "aggregate" };
 }
 
 /** The body split at its top-level calls, each segment with what it reads

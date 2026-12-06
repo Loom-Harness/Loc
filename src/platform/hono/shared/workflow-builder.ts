@@ -130,6 +130,7 @@ import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
 import {
   type ReactionRun,
   RUN_STATUS,
+  type RunSegment,
   reactionRun,
   resumePosition,
   runClaimSql,
@@ -3176,6 +3177,7 @@ function emitReactionRunFn(
   const db = wfDbType(false);
   const txOpts = reactionTxOpts(isolation, false);
   const resumeFn = `${fn}Resume`;
+  const noParams = new Map<string, string>();
   const key = consumerKey !== undefined ? JSON.stringify(consumerKey) : "";
   const tsName = (n: string): string => DOMAIN_NAMES.ts.binding(n);
   // The value's TypeScript type where a segment reads it back.
@@ -3215,7 +3217,7 @@ function emitReactionRunFn(
       honoWorkflowStmtTarget(
         ctx,
         bodyGatePlan([...stmts], ctx, "in-process"),
-        new Map<string, string>(),
+        noParams,
         byIdLoadScope("reaction"),
         "this",
         {
@@ -3261,8 +3263,8 @@ function emitReactionRunFn(
   const principal = (stmts: readonly WorkflowStmtIR[]): string[] =>
     bindSystemPrincipal([...stmts], ctx, records);
 
-  const [first, ...rest] = plan.segments;
-  if (!first) throw new Error(`workflow ${wf.name}: on(${eventName}) has no segment`);
+  // A run's first segment always exists; every later one opens with its call.
+  const [first, ...rest] = plan.segments as [RunSegment, ...RunSegment[]];
   const out: string[] = [
     `export async function ${fn}(`,
     `  db: ${db},`,
@@ -3314,7 +3316,7 @@ function emitReactionRunFn(
   out.push(`  try {`);
   for (const [i, seg] of rest.entries()) {
     const call = seg.call;
-    if (!call) throw new Error(`workflow ${wf.name}: segment ${seg.name} has no call`);
+    if (!call) continue;
     out.push(`    if (__at <= ${i}) {`);
     for (const v of seg.inputs)
       out.push(`      const ${tsName(v.name)} = __saved.${tsName(v.name)} as ${tsTypeOf(v)};`);

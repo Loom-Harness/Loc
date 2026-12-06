@@ -40,7 +40,12 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { handlersOf } from "../../plan/command-bus.js";
-import { changesBetweenSteps, reactionRun, reactionRunGaps } from "../../plan/workflow-run.js";
+import {
+  changesBetweenSteps,
+  type ReactionRunGap,
+  reactionRun,
+  reactionRunGaps,
+} from "../../plan/workflow-run.js";
 import {
   type SendIR,
   sendDelivery,
@@ -130,6 +135,24 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
   }
 }
 
+/** The refusal text of one reaction-run gap. */
+function reactionRunGapMessage(gap: ReactionRunGap, owner: string, name: string): string {
+  switch (gap) {
+    case "placement":
+      return diagMessage("loom.workflow-run-resume-unsupported#placement", { owner });
+    case "stateful":
+      return diagMessage("loom.workflow-run-resume-unsupported#stateful", { owner });
+    case "step-block":
+      return diagMessage("loom.workflow-run-resume-unsupported#step-block", { owner });
+    case "aggregate-live":
+      return diagMessage("loom.workflow-run-resume-unsupported#aggregate-live", { owner, name });
+    default: {
+      const never: never = gap;
+      return never;
+    }
+  }
+}
+
 /** A reaction that makes api calls keeps a run that resumes forward
  *  (`reactionRun`); the shapes its first form cannot record are refused, and
  *  so is a deployable whose persistence renders no run. */
@@ -146,10 +169,7 @@ function checkReactionRuns(
       diags.push({
         severity: "error",
         code: "loom.workflow-run-resume-unsupported",
-        message: diagMessage(`loom.workflow-run-resume-unsupported#${g.gap}`, {
-          owner,
-          name: g.name ?? "",
-        }),
+        message: reactionRunGapMessage(g.gap, owner, g.name ?? ""),
         source: where,
         origin: g.stmt?.origin ?? wf.origin,
       });
