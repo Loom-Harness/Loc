@@ -29,10 +29,16 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- the event-stream read (src/language/validators/event-stream.ts,
   //     type-positions.ts, src/ir/validate/checks/event-stream-checks.ts) ---
-  "loom.event-stream-name-reserved": "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
-  "loom.event-stream-field-reserved": "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
-  "loom.event-stream-position": "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
-  "loom.event-stream-read-placement": "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
-  "loom.applier-mask-unmasked-source": "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
-  "loom.event-stream-not-event-sourced": "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
+  "loom.event-stream-name-reserved":
+    "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
+  "loom.event-stream-field-reserved":
+    "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
+  "loom.event-stream-position":
+    "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
+  "loom.event-stream-read-placement":
+    "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
+  "loom.applier-mask-unmasked-source":
+    "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
+  "loom.event-stream-not-event-sourced":
+    "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
 };

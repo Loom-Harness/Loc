@@ -37,9 +37,9 @@ import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
-import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
 import { orgContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
+import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
   historyRouteStatuses,

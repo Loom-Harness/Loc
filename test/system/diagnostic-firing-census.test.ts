@@ -1969,7 +1969,8 @@ system S {
     }
     repository Accounts for Account`),
   // A folded event declaring a member every stream element already carries.
-  "loom.event-stream-field-reserved": repoOnly(`    event Opened { account: Account id, version: int }
+  "loom.event-stream-field-reserved":
+    repoOnly(`    event Opened { account: Account id, version: int }
     aggregate Account persistedAs: eventLog {
       n: int
       create open(v: int) { emit Opened { account: id, version: v } }
@@ -1977,7 +1978,8 @@ system S {
     }
     repository Accounts for Account`),
   // A declaration taking the name of an event-sourced aggregate's stream union.
-  "loom.event-stream-name-reserved": repoOnly(`    event Opened { account: Account id, owner: string }
+  "loom.event-stream-name-reserved":
+    repoOnly(`    event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
       create open(owner: string) { emit Opened { account: id, owner: owner } }
@@ -2002,7 +2004,8 @@ system S {
     repository Accounts for Account
     payload Wrap { e: AccountEvent }`),
   // A stream read in a command handler — it stands only in a paged queryHandler.
-  "loom.event-stream-read-placement": repoOnly(`    event Opened { account: Account id, owner: string }
+  "loom.event-stream-read-placement":
+    repoOnly(`    event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
       create open(owner: string) { emit Opened { account: id, owner: owner } }

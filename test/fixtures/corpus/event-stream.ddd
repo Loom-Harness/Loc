@@ -114,5 +114,10 @@ system EventStream {
     expect(issued.type).toBe("Issued")
     expect(issued.pin).toBe("1234")
     expect(api.cards.getById(c).label).toBe("gold")
+
+    // The derived reads the fold answers.
+    expect(api.accounts.getById(a).balance).toBe(75)
+    expect(api.accounts.all().length).toBe(2)
+    expect(api.cards.all().length).toBe(1)
   }
 }

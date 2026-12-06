@@ -46,11 +46,11 @@ import {
 import { peelCollection, peelNullable, wireTypeInfo } from "../../ir/types/wire-types.js";
 import { normalizeHandlerReturn, requestRecordFor } from "../../ir/util/handler-contracts.js";
 import {
+  eventStreamReadStmt,
   pagedRunArgs,
   pagedRunFindName,
   pagedRunSortDefault,
   pagedRunStmt,
-  eventStreamReadStmt,
   requirePagedRunStmt,
 } from "../../ir/util/paged-run.js";
 import { projectionReadShape } from "../../ir/util/projection-read.js";

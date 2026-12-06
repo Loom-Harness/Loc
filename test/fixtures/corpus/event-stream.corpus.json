@@ -46,6 +46,16 @@
         "path": "/api/accounts/{id}/events"
       },
       {
+        "label": "the fold's by-id read behind the same gate",
+        "method": "GET",
+        "path": "/api/accounts/{id}"
+      },
+      {
+        "label": "the fold's list behind the same gate",
+        "method": "GET",
+        "path": "/api/accounts"
+      },
+      {
         "label": "the stream's second page",
         "method": "GET",
         "path": "/api/accounts/{id}/events?page=2&pageSize=2"

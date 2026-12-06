@@ -245,6 +245,47 @@
     },
     {
       "seq": 13,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "balance": 75,
+        "id": "<volatile:key>",
+        "owner": "alice"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": [
+        {
+          "balance": 75,
+          "id": "<volatile:key>",
+          "owner": "alice"
+        },
+        {
+          "balance": 0,
+          "id": "<volatile:key>",
+          "owner": "bob"
+        }
+      ]
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/cards",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "label": "gold"
+        }
+      ]
+    },
+    {
+      "seq": 16,
       "method": "PATCH",
       "path": "/api/accounts",
       "status": 405,
@@ -258,7 +299,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 17,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -272,7 +313,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 18,
       "method": "POST",
       "path": "/api/accounts",
       "status": 400,
@@ -286,7 +327,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 19,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -297,7 +338,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 20,
       "method": "POST",
       "path": "/api/accounts/{id}/deposit",
       "status": 422,
@@ -318,7 +359,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 21,
       "method": "POST",
       "path": "/api/accounts",
       "status": 201,
@@ -327,21 +368,21 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 22,
       "method": "POST",
       "path": "/api/accounts/{id}/deposit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 20,
+      "seq": 23,
       "method": "POST",
       "path": "/api/accounts/{id}/deposit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 21,
+      "seq": 24,
       "method": "GET",
       "path": "/api/accounts/{id}/events",
       "status": 403,
@@ -355,7 +396,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 25,
       "method": "GET",
       "path": "/api/accounts/{id}/events",
       "status": 200,
@@ -390,7 +431,69 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/accounts/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "balance": 10,
+        "id": "<volatile:key>",
+        "owner": "ladder"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/accounts",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": [
+        {
+          "balance": 75,
+          "id": "<volatile:key>",
+          "owner": "alice"
+        },
+        {
+          "balance": 0,
+          "id": "<volatile:key>",
+          "owner": "bob"
+        },
+        {
+          "balance": 10,
+          "id": "<volatile:key>",
+          "owner": "ladder"
+        }
+      ]
+    },
+    {
+      "seq": 30,
       "method": "GET",
       "path": "/api/accounts/{id}/events?page=2&pageSize=2",
       "status": 403,
@@ -404,7 +507,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 31,
       "method": "GET",
       "path": "/api/accounts/{id}/events?page=2&pageSize=2",
       "status": 200,
@@ -425,7 +528,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 32,
       "method": "GET",
       "path": "/api/accounts/{id}/events",
       "status": 403,
@@ -439,7 +542,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 33,
       "method": "GET",
       "path": "/api/accounts/{id}/events",
       "status": 404,
@@ -456,7 +559,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 34,
       "method": "POST",
       "path": "/api/cards",
       "status": 201,
@@ -465,7 +568,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 35,
       "method": "GET",
       "path": "/api/cards/{id}/events",
       "status": 200,
@@ -487,7 +590,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 36,
       "method": "GET",
       "path": "/api/cards/{id}/events",
       "status": 200,

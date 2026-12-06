@@ -5,8 +5,8 @@
 // asks here which aggregates of a context have their stream read — one
 // answer for every backend, and none for a context that reads no stream.
 
-import type { BoundedContextIR } from "../types/loom-ir.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
+import type { BoundedContextIR } from "../types/loom-ir.js";
 import { eventStreamReadStmt } from "../util/paged-run.js";
 
 /** The aggregates of `ctx` whose event stream a query handler reads. */

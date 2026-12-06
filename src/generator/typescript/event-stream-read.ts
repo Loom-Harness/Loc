@@ -18,8 +18,8 @@ import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import type { EnrichedBoundedContextIR, EventIR } from "../../ir/types/loom-ir.js";
 import { EVENT_STREAM_META_FIELDS } from "../../util/event-stream.js";
 import { renderTsExpr } from "./render-expr.js";
-import { TT } from "./ts-symbols.js";
 import { canonicalIsoExpr, wireProjectionValue } from "./repository-wire-builder.js";
+import { TT } from "./ts-symbols.js";
 
 /** True when a stream element redacts: an event the stream folds carries a
  *  `mask unless` field (`eventPayloadMasks`).  The element then reads the
@@ -82,8 +82,7 @@ export function drizzleEventStreamMethod(
   return [
     `  async ${EVENT_STREAM_METHOD}(id: Ids.${aggName}Id, page: number, pageSize: number): Promise<${PAGE_TYPE} | null> {`,
     `    if (!(await this.findById(id))) return null;`,
-    `    const countRows = await this.db.select({ value: count() }).from(schema.${table}).where(${where});`,
-    `    const total = Number(countRows[0]?.value ?? 0);`,
+    `    const total = await this.db.$count(schema.${table}, ${where});`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
     `    const rows = await this.db.select().from(schema.${table}).where(${where}).orderBy(schema.${table}.version).limit(pageSize).offset((page - 1) * pageSize);`,
     ...(masked ? [CALLER_LINE] : []),

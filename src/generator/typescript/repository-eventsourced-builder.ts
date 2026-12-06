@@ -358,9 +358,7 @@ export function buildEventSourcedRepositoryFile(
     // Domain-side repository PORT this concrete implements (audit S7).
     repoPortImportLine(agg.name),
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    readsStream
-      ? `import { and, count, eq } from "drizzle-orm";`
-      : `import { and, eq } from "drizzle-orm";`,
+    `import { and, eq } from "drizzle-orm";`,
     tenancy && stampImportLine(agg, { update: false }),
     `import * as schema from "../schema";`,
     (repoUsesUser || streamMasked) && tsImportSlot("~/auth/user-types"),
