@@ -57,6 +57,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.default-deny-list-ungated": "17-auth.md#requires--the-authorization-gate-http-403",
   "loom.policy-out-of-scope": "17-auth.md#named-policy-functions",
   "loom.default-deny-es-create-ungateable": "17-auth.md#requires--the-authorization-gate-http-403",
+  "loom.sensitive-flow": "17-auth.md#sensitive--field-tagging",
   "loom.sensitive-served-unmasked": "17-auth.md#sensitive--field-tagging",
   "loom.user-duplicate-field": "17-auth.md#user--the-principal-claim-shape",
   "loom.user-reserved-field": "17-auth.md#user--the-principal-claim-shape",

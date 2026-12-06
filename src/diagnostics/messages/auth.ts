@@ -393,6 +393,9 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/sensitivity-checks.ts
   // ----------------------------------------------------------------------
+  "loom.sensitive-flow": (p: { workflow: unknown; field: unknown }) =>
+    `workflow '${p.workflow}' routes its events by the \`sensitive\` value '${p.field}', and a ` +
+    `routing key is written to log lines.  Route by an id instead.`,
   "loom.sensitive-served-unmasked": (p: { field: unknown; aggregate: unknown; tags: unknown }) =>
     `'${p.aggregate}.${p.field}' is declared \`sensitive(${p.tags})\` and a read serves it, so ` +
     `it must say who reads it: add \`mask unless <condition on currentUser>\` to redact it for ` +

@@ -72,6 +72,7 @@ import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
 import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
+import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import { validateSensitiveServed } from "./checks/sensitivity-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
@@ -495,6 +496,7 @@ export function validateLoomModel(
       systemOfContext.get(c)?.subdomains.flatMap((sd) => sd.contexts),
     );
     validateMaskSinks(c, diags);
+    validateSensitiveFlow(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
   validateExprIntegrity(loom, diags);

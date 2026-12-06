@@ -4190,6 +4190,24 @@ system S {
   // response DTO serves `ssn` in cleartext to every caller (M-T3.8).  The
   // second field pins the suppression side — `mask unless` IS wired, so a
   // masked sensitive field must not warn.
+  // Ruling 240: a workflow routed by a tagged value (the key is logged).
+  "loom.sensitive-flow": `
+system S {
+  user { id: string  role: string }
+  subdomain M {
+    context C {
+      aggregate Lead with crudish {
+        name: string
+        operation nudge() { emit Nudged { lead: id } }
+      }
+      event Nudged { lead: Lead id sensitive(pii) }
+      workflow follow {
+        lead: Lead id
+        create(e: Nudged) by e.lead { }
+      }
+    }
+  }
+}`,
   "loom.sensitive-served-unmasked": repoOnly(`    aggregate Person with crudish {
       ssn: string sensitive(pii)
       salary: money sensitive(pii) mask unless currentUser.role == "hr"
