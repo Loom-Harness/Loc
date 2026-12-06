@@ -161,7 +161,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "loom_read_model",
     description:
-      "Return the RESOLVED model — each system's deployables (name/platform/port) plus every aggregate's canonical wire shape (the ordered DTO fields id → properties → containments → derived, each with rendered type, optionality, and provenance). This is the semantic wire contract loom_outline (a name-only address book) omits — use it to see what a field's type actually is and what the backend will emit. Runs lowering + enrichment; empty when the source can't lower.",
+      "Return the RESOLVED model — each system's deployables (name/platform/port) plus every aggregate's canonical wire shape (the ordered DTO fields id → properties → containments → derived, each with rendered type, optionality, and provenance), plus every requirement with its long-form body (description, rationale, source, owner, tags). This is the semantic wire contract loom_outline (a name-only address book) omits — use it to see what a field's type actually is and what the backend will emit. Runs lowering + enrichment; empty when the source can't lower.",
     inputSchema: SOURCE_SCHEMA,
     handler: (args) => readModel(reqString(args, "source")),
   },

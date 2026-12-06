@@ -90,7 +90,7 @@ describe("agent-tool catalog", () => {
 
   it("loom_read_model returns an empty view for a source that can't lower", async () => {
     const mv = (await callTool("loom_read_model", { source: "not a model" })) as ModelView;
-    expect(mv).toEqual({ systems: [], contexts: [] });
+    expect(mv).toEqual({ systems: [], contexts: [], requirements: [] });
   });
 
   it("loom_list_primitives lists the closed walker vocabulary (no args)", async () => {

@@ -317,8 +317,9 @@ export class DddValidator {
     // Traceability artifacts.  The grammar admits a
     // permissive requirement prop-bag and any code cross-reference;
     // semantic constraints (allowed keys / enum values / required
-    // props / parent acyclicity) are enforced here.
-    guard("traceability", model, () => checkTraceability(model, accept));
+    // props / parent acyclicity / unambiguous code references) are
+    // enforced here.
+    guard("traceability", model, () => checkTraceability(model, accept, this.services));
     // Type-position references: bare aggregate name (must be `X id`),
     // and cross-aggregate entity-part name (must go through the root).
     guard("type-references", model, () => checkTypeReferences(model, accept));

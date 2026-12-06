@@ -1,5 +1,12 @@
-import { type AstNode, CstUtils, type LangiumDocument, type MaybePromise } from "langium";
-import { DefaultRenameProvider } from "langium/lsp";
+import {
+  type AstNode,
+  AstUtils,
+  CstUtils,
+  type LangiumDocument,
+  type LangiumDocuments,
+  type MaybePromise,
+} from "langium";
+import { DefaultRenameProvider, type LangiumServices } from "langium/lsp";
 import {
   type Position,
   type Range,
@@ -8,6 +15,8 @@ import {
   TextEdit,
   type WorkspaceEdit,
 } from "vscode-languageserver";
+import { qualifiedNameOf } from "../ddd-scope.js";
+import { isTargetable } from "../generated/ast.js";
 import { collectMemberUsages, isRenameableMember, memberDeclAt } from "./member-refs.js";
 
 // ---------------------------------------------------------------------------
@@ -18,18 +27,72 @@ import { collectMemberUsages, isRenameableMember, memberDeclAt } from "./member-
 // index can't see, so we rewrite the declaration name plus every usage site
 // computed by the shared `member-refs` resolver (which honours `ddd-scope`'s
 // same-aggregate constraint and local-binding shadowing).
+//
+// A dotted reference (`covers [ Sales.Orders.Order.total ]`,
+// `Customers.Customer id`) names its target through every ancestor, so a
+// rename rewrites the one segment that spells the renamed declaration — in
+// references to the declaration itself and to anything declared inside it.
 // ---------------------------------------------------------------------------
 
 export class DddRenameProvider extends DefaultRenameProvider {
+  private readonly documents: LangiumDocuments;
+
+  constructor(services: LangiumServices) {
+    super(services);
+    this.documents = services.shared.workspace.LangiumDocuments;
+  }
+
   override async rename(
     document: LangiumDocument,
     params: RenameParams,
   ): Promise<WorkspaceEdit | undefined> {
     const target = this.targetAt(document, params.position);
-    if (target && isRenameableMember(target)) {
-      return this.renameMember(document, target, params.newName);
+    const edit =
+      target && isRenameableMember(target)
+        ? this.renameMember(document, target, params.newName)
+        : await super.rename(document, params);
+    if (!target) return edit;
+    return this.renameDottedReferences(edit ?? { changes: {} }, target, params.newName);
+  }
+
+  /** Rewrites, in every dotted reference to `target` or to a declaration
+   *  nested in it, the segment that spells `target`'s name.  The segment is
+   *  counted from the end, so a fully qualified and a context-qualified
+   *  spelling of the same declaration are both rewritten. */
+  private renameDottedReferences(
+    edit: WorkspaceEdit,
+    target: AstNode,
+    newName: string,
+  ): WorkspaceEdit {
+    const own = qualifiedNameOf(target)?.split(".");
+    if (!own) return edit;
+    const changes = edit.changes ?? {};
+    const nested = [target, ...AstUtils.streamAllContents(target).filter(isTargetable)];
+    for (const decl of nested) {
+      const depth = qualifiedNameOf(decl)?.split(".").length;
+      if (depth === undefined) continue;
+      const fromEnd = depth - own.length;
+      for (const ref of this.references.findReferences(decl, { includeDeclaration: false })) {
+        const doc = this.documents.getDocument(ref.sourceUri);
+        if (!doc) continue;
+        const text = doc.textDocument.getText(ref.segment.range);
+        const segments = text.split(".");
+        const at = segments.length - 1 - fromEnd;
+        if (segments.length < 2 || at < 0) continue;
+        const start = doc.textDocument.offsetAt(ref.segment.range.start);
+        const from =
+          start + segments.slice(0, at).reduce((n: number, seg: string) => n + seg.length + 1, 0);
+        const range = {
+          start: doc.textDocument.positionAt(from),
+          end: doc.textDocument.positionAt(from + segments[at]!.length),
+        };
+        const uri = ref.sourceUri.toString();
+        // Drops the default whole-reference rewrite of this dotted reference.
+        const kept = (changes[uri] ?? []).filter((e) => !sameRange(e.range, ref.segment.range));
+        changes[uri] = dedupeEdits([...kept, TextEdit.replace(range, newName)]);
+      }
     }
-    return super.rename(document, params);
+    return { ...edit, changes };
   }
 
   override prepareRename(
@@ -82,4 +145,13 @@ function dedupeEdits(edits: TextEdit[]): TextEdit[] {
     out.push(e);
   }
   return out;
+}
+
+function sameRange(a: Range, b: Range): boolean {
+  return (
+    a.start.line === b.start.line &&
+    a.start.character === b.start.character &&
+    a.end.line === b.end.line &&
+    a.end.character === b.end.character
+  );
 }

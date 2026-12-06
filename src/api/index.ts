@@ -319,7 +319,7 @@ function aggregatesOf(ctx: EnrichedBoundedContextIR): ModelAggregate[] {
  */
 export async function readModel(source: string): Promise<ModelView> {
   return withParsed(source, ({ model, diagnostics }) => {
-    if (!model || hasParseError(diagnostics)) return { systems: [], contexts: [] };
+    if (!model || hasParseError(diagnostics)) return emptyModelView();
     return modelViewOf(model);
   });
 }
@@ -329,7 +329,7 @@ function modelViewOf(model: Model): ModelView {
   try {
     loom = enrichLoomModel(mergeLoomModels([lowerModel(model)]));
   } catch {
-    return { systems: [], contexts: [] };
+    return emptyModelView();
   }
   return {
     systems: loom.systems.map((sys) => ({
@@ -346,7 +346,12 @@ function modelViewOf(model: Model): ModelView {
     // Top-level loose contexts (single-deployable legacy shape) keep their
     // per-context grouping.
     contexts: loom.contexts.map((ctx) => ({ name: ctx.name, aggregates: aggregatesOf(ctx) })),
+    requirements: loom.requirements.map((r) => ({ ...r })),
   };
+}
+
+function emptyModelView(): ModelView {
+  return { systems: [], contexts: [], requirements: [] };
 }
 
 /** One unit's brief, as {@link briefs} answers it. */

@@ -2,7 +2,13 @@
 // Traceability
 // ---------------------------------------------------------------------------
 
-export type RequirementType = "UserStory" | "UseCase" | "AcceptanceCriteria" | "BusinessReq";
+export type RequirementType =
+  | "UserStory"
+  | "UseCase"
+  | "AcceptanceCriteria"
+  | "BusinessReq"
+  | "Quality"
+  | "Constraint";
 
 export type RequirementStatus = "Draft" | "Approved" | "InProgress" | "Done";
 
@@ -12,24 +18,77 @@ export interface RequirementIR {
   title: string;
   status?: RequirementStatus;
   priority?: number;
+  /** Long-form Markdown body, verbatim. */
+  description?: string;
+  /** Why the requirement exists. */
+  rationale?: string;
+  /** Where it came from — tracker links, workshops, documents. */
+  source?: string[];
+  /** Who owns it. */
+  owner?: string;
+  tags?: string[];
   /** Parent requirement id (hierarchy), or undefined for a root. */
   parentId?: string;
 }
 
 /** The kind of code symbol a CodeRefIR points at — read off the
  *  resolved AST node's type at lowering time so backends never
- *  re-resolve. */
+ *  re-resolve.  A payload reports its own kind (`command`, `query`, …). */
 export type CodeRefKind =
   | "subdomain"
   | "context"
   | "aggregate"
-  | "operation"
+  | "entity"
   | "valueobject"
+  | "enum"
+  | "enumValue"
   | "event"
+  | "payload"
+  | "command"
+  | "query"
+  | "response"
+  | "error"
   | "repository"
+  | "retrieval"
+  | "create"
+  | "destroy"
+  | "operation"
+  | "field"
+  | "containment"
+  | "derived"
+  | "invariant"
+  | "precondition"
+  | "function"
+  | "policy"
+  | "permission"
+  | "commandHandler"
+  | "queryHandler"
+  | "projection"
+  | "criterion"
+  | "domainService"
+  | "domainServiceOperation"
+  | "channel"
+  | "channelSource"
+  | "storage"
+  | "resource"
+  | "store"
+  | "stateField"
+  | "timerSource"
   | "workflow"
+  | "workflowCreate"
+  | "step"
   | "deployable"
-  | "api";
+  | "api"
+  | "ui"
+  | "area"
+  | "page"
+  | "component"
+  | "action"
+  | "uiFunction"
+  | "layout"
+  | "layoutSlot"
+  | "capability"
+  | "userField";
 
 /** A resolved, qualified reference from a Solution/TestCase into the
  *  domain model (`Identity.Auth.LoginSession.start`). */
