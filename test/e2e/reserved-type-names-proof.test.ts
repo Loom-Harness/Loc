@@ -136,7 +136,12 @@ const RICH = [
 ];
 
 /** One model declaring every name in `names` as `variant`. */
-export function proofModel(leg: Leg, variant: Variant, names: readonly string[]): string {
+export function proofModel(
+  leg: Leg,
+  variant: Variant,
+  names: readonly string[],
+  contextModules = false,
+): string {
   // MikroORM's emitted string-array column does not type-check (a filed
   // bug), so its leg leaves the array field out of the rich shape.
   const rich = RICH.filter((f) => leg !== "node-mikroorm" || !f.endsWith("[]"))
@@ -183,11 +188,13 @@ export function proofModel(leg: Leg, variant: Variant, names: readonly string[])
       decls.push(`      repository ${n}Repo for ${n} { }`);
     }
   }
-  // Scaffolded handlers make the context emit its dispatch (and on node its
-  // bus) module, and a domain service its services module, so a name those
-  // modules bind clashes here.  Elixir's checks run at generation, where a
-  // clash is a clobbered output path.
-  const node = legTarget(leg) === "node";
+  // Scaffolded handlers make the context emit its dispatch module (and on
+  // node its bus), and a domain service its services module, so a name those
+  // modules bind clashes.  Elixir's checks run at generation, where a clash is
+  // a clobbered output path, so its model always carries them; node's carries
+  // them only to prove its context-module entries, since the admitted names
+  // are proven against the plain model.
+  const node = legTarget(leg) === "node" && contextModules;
   const handlers = leg === "elixir" || node ? " with scaffoldHandlers" : "";
   if (node) {
     decls.push("      domainService ZqCalc {\n        operation zero(): int { return 0 }\n      }");
@@ -356,8 +363,14 @@ describe.skipIf(!ENABLED)("reserved type names — mutation proof", () => {
   for (const leg of LEGS) {
     for (const variant of variantsFor(leg)) {
       it(`control: a ${variant} under a free name builds on ${leg}`, async () => {
-        const out = await generateAndBuild(leg, proofModel(leg, variant, ["ZqFree"]), false);
-        expect(out.ok, out.text.slice(0, 4000)).toBe(true);
+        for (const contextModules of [false, true]) {
+          const out = await generateAndBuild(
+            leg,
+            proofModel(leg, variant, ["ZqFree"], contextModules),
+            false,
+          );
+          expect(out.ok, out.text.slice(0, 4000)).toBe(true);
+        }
       }, 1_800_000);
     }
   }
@@ -371,7 +384,11 @@ describe.skipIf(!ENABLED)("reserved type names — mutation proof", () => {
       for (const leg of LEGS.filter((l) => entry.bindings.some((b) => bindsOn(b, l)))) {
         let broke = false;
         for (const variant of variantsFor(leg)) {
-          const out = await generateAndBuild(leg, proofModel(leg, variant, [entry.name]), true);
+          const out = await generateAndBuild(
+            leg,
+            proofModel(leg, variant, [entry.name], true),
+            true,
+          );
           if (out.ok) continue;
           report(`${entry.name}\t${leg}\t${variant}\t${out.stage}`);
           broke = true;
