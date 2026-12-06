@@ -1947,6 +1947,50 @@ system S {
       apply(e: Opened) { owner := e.owner }
     }
     repository Accounts for Account`),
+  // A folded event declaring a member every stream element already carries.
+  "loom.event-stream-field-reserved": repoOnly(`    event Opened { account: Account id, version: int }
+    aggregate Account persistedAs: eventLog {
+      n: int
+      create open(v: int) { emit Opened { account: id, version: v } }
+      apply(e: Opened) { n := e.version }
+    }
+    repository Accounts for Account`),
+  // A declaration taking the name of an event-sourced aggregate's stream union.
+  "loom.event-stream-name-reserved": repoOnly(`    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account
+    payload AccountEvent { note: string }`),
+  // A stream read over an aggregate that keeps no stream.
+  "loom.event-stream-not-event-sourced": repoOnly(`    aggregate Thing with crudish { name: string }
+    repository Things for Thing
+    queryHandler ThingEvents(id: Thing id): ThingEvent paged {
+      let e = Things.events(id)
+      return e
+    }`),
+  // The stream union as a field type rather than a paged return.
+  "loom.event-stream-position": repoOnly(`    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account
+    payload Wrap { e: AccountEvent }`),
+  // A stream read in a command handler — it stands only in a paged queryHandler.
+  "loom.event-stream-read-placement": repoOnly(`    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account
+    commandHandler Peek(id: Account id) {
+      let e = Accounts.events(id)
+    }`),
   // An `exists` over another context's aggregate: a different database.
   "loom.exists-cross-context": `
 system S {
@@ -2364,50 +2408,6 @@ system S {
       body: Button { "inc", onClick: bump }
     }
     page Home { route: "/" body: Stack { Counter(), Counter() } }`),
-  // A declaration taking the name of an event-sourced aggregate's stream union.
-  "loom.event-stream-name-reserved": repoOnly(`    event Opened { account: Account id, owner: string }
-    aggregate Account persistedAs: eventLog {
-      owner: string
-      create open(owner: string) { emit Opened { account: id, owner: owner } }
-      apply(e: Opened) { owner := e.owner }
-    }
-    repository Accounts for Account
-    payload AccountEvent { note: string }`),
-  // A folded event declaring a member every stream element already carries.
-  "loom.event-stream-field-reserved": repoOnly(`    event Opened { account: Account id, version: int }
-    aggregate Account persistedAs: eventLog {
-      n: int
-      create open(v: int) { emit Opened { account: id, version: v } }
-      apply(e: Opened) { n := e.version }
-    }
-    repository Accounts for Account`),
-  // The stream union as a field type rather than a paged return.
-  "loom.event-stream-position": repoOnly(`    event Opened { account: Account id, owner: string }
-    aggregate Account persistedAs: eventLog {
-      owner: string
-      create open(owner: string) { emit Opened { account: id, owner: owner } }
-      apply(e: Opened) { owner := e.owner }
-    }
-    repository Accounts for Account
-    payload Wrap { e: AccountEvent }`),
-  // A stream read in a command handler — it stands only in a paged queryHandler.
-  "loom.event-stream-read-placement": repoOnly(`    event Opened { account: Account id, owner: string }
-    aggregate Account persistedAs: eventLog {
-      owner: string
-      create open(owner: string) { emit Opened { account: id, owner: owner } }
-      apply(e: Opened) { owner := e.owner }
-    }
-    repository Accounts for Account
-    commandHandler Peek(id: Account id) {
-      let e = Accounts.events(id)
-    }`),
-  // A stream read over an aggregate that keeps no stream.
-  "loom.event-stream-not-event-sourced": repoOnly(`    aggregate Thing with crudish { name: string }
-    repository Things for Thing
-    queryHandler ThingEvents(id: Thing id): ThingEvent paged {
-      let e = Things.events(id)
-      return e
-    }`),
   // A history read over an aggregate that keeps no trail (no `audited` command).
   "loom.history-not-audited": repoOnly(`    aggregate Thing with crudish { name: string }
     repository Things for Thing
