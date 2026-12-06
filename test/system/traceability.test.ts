@@ -13,7 +13,7 @@ const SOURCE = `
         aggregate LoginSession {
           operation start() {}
           operation fail() {}
-          test "start works" verifies TC-001 {}
+          test "start works" verifies TC-001 { expect(1 + 1).toBe(2) }
         }
       }
     }
@@ -178,5 +178,49 @@ describe("traceability IR", () => {
     const json = JSON.parse(files.get("docs/traceability.json")!);
     expect(json.requirements.find((r: { id: string }) => r.id === "US-1").owner).toBe("sales-team");
     expect(json.index.codeElements["Sales.Orders.Order.total"]).toBe("field");
+  });
+
+  it("reports entitled code per requirement: another requirement's test does not clear it", async () => {
+    const source = `
+      requirement US-1 { type: UserStory  title: "Orders keep a total" }
+      requirement AC-1 parent US-1 { type: AcceptanceCriteria  title: "Totals add up" }
+      requirement US-2 { type: UserStory  title: "Orders ship" }
+      system Shop {
+        subdomain Sales {
+          context Orders {
+            aggregate Order with crudish {
+              total: int
+              operation ship() { total := total + 1 }
+            }
+            repository Orders for Order {}
+          }
+        }
+        storage pg { type: postgres }
+        resource ordersState { for: Orders, kind: state, use: pg }
+        deployable Api { platform: node  contexts: [Orders]  dataSources: [ordersState] }
+      }
+      solution S-1 for US-1 { entitles [ Sales.Orders.Order.total, Sales.Orders.Order.ship ] }
+      solution S-2 for US-2 { entitles [ Sales.Orders.Order.ship ] }
+      testCase TC-1 verifies AC-1 { covers [ Sales.Orders.Order.total ] }
+      testCase TC-2 verifies US-2 { covers [ Sales.Orders.Order.ship ] }
+    `;
+    const t = (await build(source)).traceability!;
+    // TC-2 covers `ship` but verifies US-2, so US-1's entitlement stays open;
+    // TC-1 verifies a child of US-1, so it clears `total`.
+    expect(t.untestedEntitlements).toEqual([
+      {
+        requirement: "US-1",
+        solution: "S-1",
+        target: "Sales.Orders.Order.ship",
+        kind: "operation",
+      },
+    ]);
+    const files = await generateSystemFiles(source);
+    expect(files.get("docs/gaps.md")).toContain(
+      "| `US-1` | `S-1` | `Sales.Orders.Order.ship` (operation) |",
+    );
+    expect(files.get("docs/coverage.md")).toContain("| `S-1` | `US-1` | 1/2 | 50% |");
+    const json = JSON.parse(files.get("docs/traceability.json")!);
+    expect(json.index.untestedEntitlements).toHaveLength(1);
   });
 });

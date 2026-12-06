@@ -23,8 +23,9 @@ import { ARTIFACT_PATHS } from "./artifact-paths.js";
 //   coverage.md              code / requirement / solution coverage
 //                            with roll-up percentages.
 //   gaps.md                  requirements without solution/tests,
-//                            entitled-but-untested code, low-coverage
-//                            solutions.
+//                            entitled code no test of its requirement
+//                            covers, test cases without an executable
+//                            test.
 //   traceability-matrix.md   requirements × testCases grid.
 //   traceability.mmd         Mermaid graph: Requirement -> Solution ->
 //                            Code and TestCase -> Code.
@@ -212,13 +213,11 @@ function renderCoverageReport(loom: EnrichedLoomModel): string {
     (r) => (t.testsByRequirement[r.id] ?? []).length > 0,
   );
 
-  // Solution coverage — fraction of each solution's entitled code that
-  // is covered by at least one test case.
+  // Solution coverage — fraction of each solution's entitled code that a
+  // test case verifying the solution's requirement covers.
   const solRows = loom.solutions.map((s) => {
     const total = s.entitles.length;
-    const covered = s.entitles.filter(
-      (c) => (t.testsByCodeElement[c.qualifiedName] ?? []).length > 0,
-    ).length;
+    const covered = total - t.untestedEntitlements.filter((g) => g.solution === s.id).length;
     return `| \`${s.id}\` | \`${s.forRequirement}\` | ${covered}/${total} | ${pct(covered, total)} |`;
   });
 
@@ -266,9 +265,6 @@ function renderGapsReport(loom: EnrichedLoomModel): string {
   const reqsNoTests = loom.requirements.filter(
     (r) => (t.testsByRequirement[r.id] ?? []).length === 0,
   );
-  const codeNoTests = Object.keys(t.codeElements)
-    .filter((q) => (t.testsByCodeElement[q] ?? []).length === 0)
-    .sort();
   const testCasesNoExec = loom.testCases.filter(
     (tc) => (t.execTestsByTestCase[tc.id] ?? []).length === 0,
   );
@@ -294,10 +290,20 @@ function renderGapsReport(loom: EnrichedLoomModel): string {
         "Requirements without tests",
         reqsNoTests.map((r) => `\`${r.id}\` [${r.type}] — ${r.title}`),
       ),
-      section(
-        "Referenced code without a covering test",
-        codeNoTests.map((q) => `\`${q}\` (${t.codeElements[q]})`),
-      ),
+      "## Entitled code without a verifying test",
+      "",
+      "A solution entitles the code; no test case verifying its requirement (or a child requirement) covers it.",
+      "",
+      t.untestedEntitlements.length === 0
+        ? "_none_"
+        : [
+            "| Requirement | Solution | Target |",
+            "| --- | --- | --- |",
+            t.untestedEntitlements.map(
+              (g) => `| \`${g.requirement}\` | \`${g.solution}\` | \`${g.target}\` (${g.kind}) |`,
+            ),
+          ],
+      "",
       section(
         "Test cases without an executable test",
         testCasesNoExec.map((tc) => `\`${tc.id}\` — ${tc.title}`),
@@ -507,6 +513,7 @@ function renderTraceabilityJson(loom: EnrichedLoomModel): string {
           solutionByRequirement: t.solutionByRequirement,
           codeElements: t.codeElements,
           testsByCodeElement: t.testsByCodeElement,
+          untestedEntitlements: t.untestedEntitlements,
           execTestsByTestCase: t.execTestsByTestCase,
           // Provenance for the verification join (suite + kind per
           // executable test) — consumed by `ddd verify` and the

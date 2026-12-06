@@ -5,6 +5,7 @@ import ignore from "ignore";
 import { generate as generateModel } from "../../api/index.js";
 import { hatchViews } from "../../api/render.js";
 import { LOOM_VERSION } from "../../api/report.js";
+import { planTestStubs, type TestStubInsertion } from "../../api/test-stubs.js";
 import {
   DEFAULT_SOURCE_LOCALE,
   type EnrichedLoomModel,
@@ -69,6 +70,8 @@ function loadLoomIgnore(outDir: string): ignore.Ignore {
 
 interface RunOptions {
   dryRun?: boolean;
+  /** `scaffold --against` — the deployable the test stubs run against. */
+  against?: string;
   /** `--prune` — delete the files under the generated folders that this run
    *  did not produce (the ones the summary counts).  Off by default: without
    *  a record of earlier runs, a file the model stopped producing and a file
@@ -186,6 +189,8 @@ interface Rendered {
   /** The model's own files: every `.ddd` the entry imports, plus the
    *  `migrations/` and `locales/` directories beside the entry. */
   sources: string[];
+  /** Each `.ddd`'s text, keyed by its path. */
+  sourceTexts: Map<string, string>;
 }
 
 /** Parse, validate and render the model in memory, printing every diagnostic.
@@ -345,7 +350,7 @@ async function renderModel(file: string, options: RunOptions): Promise<Rendered 
     path.join(dir, "migrations"),
     options.localesDir ? path.resolve(options.localesDir) : path.join(dir, "locales"),
   ];
-  return { files, hatches, loom, sources };
+  return { files, hatches, loom, sources, sourceTexts };
 }
 
 /** Directories inside an output folder that belong to a build tool, not to
@@ -632,6 +637,44 @@ async function runScaffold(file: string, outDir: string, options: RunOptions = {
   console.log(
     `${options.dryRun ? "Would write" : "Wrote"} ${missing.length} hatch file(s) in ${outDir}, already present: ${present}`,
   );
+  writeTestStubs(rendered.loom, rendered.sourceTexts, options);
+}
+
+/** Inserts a `test e2e … verifies <TestCase>` stub after each test case
+ *  that has no executable test (`src/api/test-stubs.ts`).  A stub asserts
+ *  nothing, so the model refuses it until its `expect` is written. */
+function writeTestStubs(
+  loom: EnrichedLoomModel,
+  sourceTexts: Map<string, string>,
+  options: RunOptions,
+): void {
+  const plan = planTestStubs(loom, sourceTexts, options.against);
+  if (!plan.ok) {
+    console.error(plan.reason);
+    process.exit(1);
+  }
+  const byPath = new Map<string, TestStubInsertion[]>();
+  for (const ins of plan.insertions) {
+    byPath.set(ins.path, [...(byPath.get(ins.path) ?? []), ins]);
+  }
+  for (const [file, insertions] of byPath) {
+    let text = sourceTexts.get(file) ?? "";
+    // Back to front, so each offset still points into unedited text.
+    for (const ins of [...insertions].sort((a, b) => b.offset - a.offset)) {
+      text = text.slice(0, ins.offset) + ins.text + text.slice(ins.offset);
+    }
+    for (const ins of insertions) {
+      console.log(
+        `  ${options.dryRun ? "would stub" : "stubbed"}         ${ins.testCase} in ${file}`,
+      );
+    }
+    if (!options.dryRun) fs.writeFileSync(file, text, "utf8");
+  }
+  if (plan.insertions.length > 0) {
+    console.log(
+      `${options.dryRun ? "Would write" : "Wrote"} ${plan.insertions.length} test stub(s); each fails validation until its expect(…) is written.`,
+    );
+  }
 }
 
 /** After deleting a file, walk its parent chain up to (but never including)
@@ -809,17 +852,30 @@ export function registerScaffoldCommand(program: Command): void {
   program
     .command("scaffold <file>")
     .description(
-      "Write the escape-hatch files (extern implementations) the model calls for that do not exist yet. Existing files are never touched.",
+      "Write the escape-hatch files (extern implementations) the model calls for that do not exist yet, and a `test e2e` stub after each test case that has no executable test. Existing files and tests are never touched.",
     )
     .requiredOption("-o, --out <dir>", "output directory (the one `generate system -o` writes)")
-    .option("--dry-run", "list the hatch files that would be written, write nothing")
+    .option("--dry-run", "list the hatch files and test stubs that would be written, write nothing")
+    .option(
+      "--against <deployable>",
+      "the deployable the test stubs run against (default: the model's only backend deployable)",
+    )
     .option(
       "--locales <dir>",
       "translator tree root (default: <.ddd file's dir>/locales), as for `generate system`",
     )
-    .action(async (file: string, options: { out: string; dryRun?: boolean; locales?: string }) => {
-      await runScaffold(file, options.out, { dryRun: options.dryRun, localesDir: options.locales });
-    });
+    .action(
+      async (
+        file: string,
+        options: { out: string; dryRun?: boolean; locales?: string; against?: string },
+      ) => {
+        await runScaffold(file, options.out, {
+          dryRun: options.dryRun,
+          localesDir: options.locales,
+          against: options.against,
+        });
+      },
+    );
 }
 
 /** Registers `ddd render` on the CLI program. */

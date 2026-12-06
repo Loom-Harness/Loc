@@ -24,8 +24,13 @@ system Shop {
     context Auth {
       aggregate LoginSession {
         reference: string
-        operation start() {}
-        test "successful login" verifies TC-001 {}
+        attempts: int
+        operation start() { attempts := attempts + 1 }
+        test "successful login" verifies TC-001 {
+          let s = LoginSession.create(reference: "r-1", attempts: 0)
+          s.start()
+          expect(s.attempts).toBe(1)
+        }
       }
     }
   }
@@ -265,10 +270,31 @@ An executable `test` (inside an aggregate / value object / domain service / cont
 
 ```ddd
 aggregate LoginSession {
-  operation start() {}
-  test "successful login" verifies TC-001 {}
+  attempts: int
+  operation start() { attempts := attempts + 1 }
+  test "successful login" verifies TC-001 {
+    let s = LoginSession.create(attempts: 0)
+    s.start()
+    expect(s.attempts).toBe(1)
+  }
 }
 ```
+
+A test that `verifies` a test case is its evidence, so it must assert something: one with no `expect` is refused (`loom.test-verifies-without-expect`) — an empty body would pass by doing nothing and turn its requirement VERIFIED.
+
+`ddd scaffold <file.ddd> -o <out>` writes a stub after each test case that has no executable test, from its title and its requirement, against the model's only backend deployable (`--against <deployable>` names another). It never edits an existing test:
+
+```
+testCase TC-002 verifies AC-001 { title: "known user logs in" }
+
+test e2e "TC-002: known user logs in" against apiNode verifies TC-002 {
+  // AC-001: Valid credentials grant access
+  // TC-002: known user logs in
+  // Write the expect(…) that shows this holds.
+}
+```
+
+The stub asserts nothing, so the model refuses it until its `expect` is written: an unfilled stub can never turn its requirement VERIFIED.
 
 The link is recorded under `index.execTests` in `traceability.json`, keyed by the test's `(name, suite)` — the `suite` is the aggregate name for unit tests, `"<System> e2e"` for e2e tests:
 
@@ -289,11 +315,11 @@ The link is recorded under `index.execTests` in `traceability.json`, keyed by th
 | `gaps.md` | User stories without a solution, requirements without tests, entitled-but-untested code, test cases without an executable test. |
 | `traceability-matrix.md` | Requirements × test cases and code × test cases grids. |
 | `traceability.mmd` | Mermaid graph of the full chain. |
-| `traceability.json` | Machine-readable index (`requirements`, `solutions`, `testCases`, `index` incl. `execTests`) + `summary` for CI gates. |
+| `traceability.json` | Machine-readable index (`requirements`, `solutions`, `testCases`, `index` incl. `execTests` and `untestedEntitlements`) + `summary` for CI gates. |
 
 ### Coverage semantics
 
-`coverage.md` rolls three numbers. **Code coverage** — a referenced symbol is covered when some `testCase` `covers` it; the denominator is the union of everything any solution `entitles` or any test case `covers`. **Requirement coverage** — covered when a test case verifies it *or one of its transitive children*. **Solution coverage** — the fraction of a solution's entitlements covered by some test case.
+`coverage.md` rolls three numbers. **Code coverage** — a referenced symbol is covered when some `testCase` `covers` it; the denominator is the union of everything any solution `entitles` or any test case `covers`. **Requirement coverage** — covered when a test case verifies it *or one of its transitive children*. **Solution coverage** — the fraction of a solution's entitlements covered by a test case that verifies the solution's requirement or one of its children; a test of an unrelated requirement that happens to cover the same code does not count.
 
 In the example `apiNode` is entitled but covered by no test case, so code coverage is 50% and the solution is 50% — but requirement coverage is 100% because the test on the child `AC-001` rolls up to `US-001`:
 
@@ -323,12 +349,16 @@ Overall: **100%** (2/2 requirements have a verifying test, counting tests on chi
 | `SOL-001` | `US-001` | 1/2 | 50% |
 ```
 
-The uncovered entitlement also surfaces in `gaps.md` under "Referenced code without a covering test":
+The uncovered entitlement also surfaces in `gaps.md`, per requirement:
 
 ```md
-## Referenced code without a covering test
+## Entitled code without a verifying test
 
-- `apiNode` (deployable)
+A solution entitles the code; no test case verifying its requirement (or a child requirement) covers it.
+
+| Requirement | Solution | Target |
+| --- | --- | --- |
+| `US-001` | `SOL-001` | `apiNode` (deployable) |
 ```
 
 The Mermaid graph (`traceability.mmd`) shapes nodes by kind — requirements are boxes, solutions hexagons, operations rounded, deployables parallelograms — and draws `for` / `entitles` / `verifies` / `covers` edges:
