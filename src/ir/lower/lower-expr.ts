@@ -2169,7 +2169,11 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
     ...(op.when ? [lowerExpr(op.when, opEnv)] : []),
   ];
   const bool: TypeIR = { kind: "primitive", name: "bool" };
-  const parts = ordered.map((p) => rebindThis(p, receiver, receiverType));
+  const derived = new Map<string, ExprIR>();
+  for (const m of agg.members) {
+    if (isDerivedProp(m)) derived.set(m.name, lowerExpr(m.expr, opEnv));
+  }
+  const parts = ordered.map((p) => rebindThis(p, receiver, receiverType, derived));
   if (parts.length === 0) return lit("bool", "true");
   const can = { aggName: agg.name, op: op.name };
   const joined = parts
@@ -2191,7 +2195,13 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
 /** `e` with its `this` rebound to `receiver`: `this` → the receiver, a bare
  *  field → `receiver.field`, the bare `id` → `receiver.id`, and a bare call
  *  of the aggregate's own function → that function called on the receiver. */
-function rebindThis(e: ExprIR, receiver: ExprIR, receiverType: TypeIR): ExprIR {
+function rebindThis(
+  e: ExprIR,
+  receiver: ExprIR,
+  receiverType: TypeIR,
+  /** The receiver aggregate's derived members, lowered in its own scope. */
+  derived: ReadonlyMap<string, ExprIR> = new Map(),
+): ExprIR {
   if (e.kind === "this") return receiver;
   if (e.kind === "id") {
     return {
@@ -2204,6 +2214,12 @@ function rebindThis(e: ExprIR, receiver: ExprIR, receiverType: TypeIR): ExprIR {
         targetName: receiverType.kind === "entity" ? receiverType.name : "",
       },
     };
+  }
+  // A derived member is its body, read off the receiver: an inlined gate
+  // reads only the receiver's fields, which every target renders.
+  if (e.kind === "ref" && e.refKind === "this-derived") {
+    const body = derived.get(e.name);
+    if (body) return { kind: "paren", inner: rebindThis(body, receiver, receiverType, derived) };
   }
   if (e.kind === "ref" && e.refKind === "this-prop") {
     return {
@@ -2219,13 +2235,13 @@ function rebindThis(e: ExprIR, receiver: ExprIR, receiverType: TypeIR): ExprIR {
       kind: "method-call",
       receiver,
       member: e.name,
-      args: e.args.map((a) => rebindThis(a, receiver, receiverType)),
+      args: e.args.map((a) => rebindThis(a, receiver, receiverType, derived)),
       receiverType,
       isCollectionOp: false,
       ...(e.resultType ? { resultType: e.resultType } : {}),
     };
   }
-  return mapExprChildren(e, (c) => rebindThis(c, receiver, receiverType));
+  return mapExprChildren(e, (c) => rebindThis(c, receiver, receiverType, derived));
 }
 
 /** The top-level (ambient) helper `function` named `name`, or undefined. */
