@@ -12,6 +12,23 @@ const services = createDddServices(NodeFileSystem).Ddd;
 const expectHoverFor = expectHover(services);
 
 describe("DddHoverProvider", () => {
+  it("hovers a requirement reference and shows its long-form body", async () => {
+    await expectHoverFor({
+      text: `
+        requirement US-1 {
+          type: UserStory
+          title: "User can log in"
+          owner: "identity-team"
+          tags: [auth, mvp]
+          rationale: "Self-service"
+        }
+        requirement AC-1 parent <|>US-1 { type: AcceptanceCriteria  title: "a" }`,
+      index: 0,
+      hover:
+        /requirement US-1 \[UserStory\][\s\S]*User can log in[\s\S]*owner: identity-team[\s\S]*tags: auth, mvp[\s\S]*rationale: Self-service/,
+    });
+  });
+
   it("hovers an aggregate header with member counts", async () => {
     await expectHoverFor({
       text: `

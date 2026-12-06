@@ -3279,10 +3279,10 @@ export function isRequirementProp(item: unknown): item is RequirementProp {
     return reflection.isInstance(item, RequirementProp.$type);
 }
 
-export type RequirementPropKey = 'title' | 'type' | string;
+export type RequirementPropKey = 'description' | 'source' | 'title' | 'type' | string;
 
 export function isRequirementPropKey(item: unknown): item is RequirementPropKey {
-    return item === 'type' || item === 'title' || (typeof item === 'string' && (/[_a-zA-Z][\w_]*/.test(item)));
+    return item === 'type' || item === 'title' || item === 'description' || item === 'source' || (typeof item === 'string' && (/[_a-zA-Z][\w_]*/.test(item)));
 }
 
 export interface RequiresProp extends langium.AstNode {
@@ -3980,7 +3980,7 @@ export function isTableRename(item: unknown): item is TableRename {
     return reflection.isInstance(item, TableRename.$type);
 }
 
-export type Targetable = Aggregate | Api | BoundedContext | Deployable | EventDecl | Operation | Repository | Subdomain | ValueObject | Workflow;
+export type Targetable = ActionDecl | Aggregate | Api | Area | BoundedContext | Capability | Channel | ChannelSource | CommandHandler | Component | Containment | Create | Criterion | Deployable | DerivedProp | Destroy | DomainService | DomainServiceOperation | EntityPart | EnumDecl | EnumValue | EventDecl | FunctionDecl | Invariant | Layout | LayoutNamedSlot | Operation | Page | PayloadDecl | PermissionDecl | PolicyDecl | PreconditionStmt | Projection | Property | QueryHandler | Repository | Resource | Retrieval | StateField | StepStmt | Storage | Store | Subdomain | TimerSource | Ui | UiFunction | UserField | ValueObject | Workflow | WorkflowCreateDecl;
 
 export const Targetable = {
     $type: 'Targetable'
@@ -4985,7 +4985,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ComponentDecl.$type, PageProp.$type, StoreDecl.$type]
+            superTypes: [ComponentDecl.$type, PageProp.$type, StoreDecl.$type, Targetable.$type]
         },
         ActionType: {
             name: ActionType.$type,
@@ -5153,7 +5153,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Area.name
                 }
             },
-            superTypes: [AreaMember.$type, UiMember.$type]
+            superTypes: [AreaMember.$type, Targetable.$type, UiMember.$type]
         },
         AreaMember: {
             name: AreaMember.$type,
@@ -5381,7 +5381,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Capability.name
                 }
             },
-            superTypes: [ModelMember.$type, SystemMember.$type]
+            superTypes: [ModelMember.$type, SystemMember.$type, Targetable.$type]
         },
         CapabilityMember: {
             name: CapabilityMember.$type,
@@ -5413,7 +5413,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type]
+            superTypes: [ContextMember.$type, Targetable.$type]
         },
         ChannelSource: {
             name: ChannelSource.$type,
@@ -5430,7 +5430,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ModelMember.$type, SystemMember.$type]
+            superTypes: [ModelMember.$type, SystemMember.$type, Targetable.$type]
         },
         ClaimEntry: {
             name: ClaimEntry.$type,
@@ -5520,7 +5520,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type]
+            superTypes: [ContextMember.$type, Targetable.$type]
         },
         Component: {
             name: Component.$type,
@@ -5552,7 +5552,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ModelMember.$type, UiMember.$type]
+            superTypes: [ModelMember.$type, Targetable.$type, UiMember.$type]
         },
         ComponentDecl: {
             name: ComponentDecl.$type,
@@ -5605,7 +5605,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     referenceType: EntityPart.$type
                 }
             },
-            superTypes: [AggregateMember.$type, EntityPartMember.$type]
+            superTypes: [AggregateMember.$type, EntityPartMember.$type, Targetable.$type]
         },
         ContextMember: {
             name: ContextMember.$type,
@@ -5654,7 +5654,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [AggregateMember.$type]
+            superTypes: [AggregateMember.$type, Targetable.$type]
         },
         Criterion: {
             name: Criterion.$type,
@@ -5678,7 +5678,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Criterion.target
                 }
             },
-            superTypes: [ContextMember.$type]
+            superTypes: [ContextMember.$type, Targetable.$type]
         },
         DecLit: {
             name: DecLit.$type,
@@ -5787,7 +5787,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: DerivedProp.type
                 }
             },
-            superTypes: [AggregateMember.$type, ComponentDecl.$type, EntityPartMember.$type, PageProp.$type, ValueObjectMember.$type]
+            superTypes: [AggregateMember.$type, ComponentDecl.$type, EntityPartMember.$type, PageProp.$type, Targetable.$type, ValueObjectMember.$type]
         },
         DescriptionProp: {
             name: DescriptionProp.$type,
@@ -5839,7 +5839,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [AggregateMember.$type]
+            superTypes: [AggregateMember.$type, Targetable.$type]
         },
         DomainService: {
             name: DomainService.$type,
@@ -5858,7 +5858,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type, TestSubject.$type]
+            superTypes: [ContextMember.$type, Targetable.$type, TestSubject.$type]
         },
         DomainServiceOperation: {
             name: DomainServiceOperation.$type,
@@ -5904,7 +5904,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: []
+            superTypes: [Targetable.$type]
         },
         EmitField: {
             name: EmitField.$type,
@@ -5945,7 +5945,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: EntityPart.name
                 }
             },
-            superTypes: [AggregateMember.$type, NamedDecl.$type]
+            superTypes: [AggregateMember.$type, NamedDecl.$type, Targetable.$type]
         },
         EntityPartMember: {
             name: EntityPartMember.$type,
@@ -5969,7 +5969,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: []
                 }
             },
-            superTypes: [ContextMember.$type, MigrationStepOwner.$type, ModelMember.$type, NamedDecl.$type]
+            superTypes: [ContextMember.$type, MigrationStepOwner.$type, ModelMember.$type, NamedDecl.$type, Targetable.$type]
         },
         EnumValue: {
             name: EnumValue.$type,
@@ -5978,7 +5978,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: EnumValue.name
                 }
             },
-            superTypes: []
+            superTypes: [Targetable.$type]
         },
         EnvAuthValue: {
             name: EnvAuthValue.$type,
@@ -6131,7 +6131,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [AggregateMember.$type, EntityPartMember.$type, ModelMember.$type, SystemMember.$type, ValueObjectMember.$type, WorkflowMember.$type]
+            superTypes: [AggregateMember.$type, EntityPartMember.$type, ModelMember.$type, SystemMember.$type, Targetable.$type, ValueObjectMember.$type, WorkflowMember.$type]
         },
         GatewayApp: {
             name: GatewayApp.$type,
@@ -6303,7 +6303,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [AggregateMember.$type, EntityPartMember.$type, ValueObjectMember.$type]
+            superTypes: [AggregateMember.$type, EntityPartMember.$type, Targetable.$type, ValueObjectMember.$type]
         },
         LValue: {
             name: LValue.$type,
@@ -6363,7 +6363,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: []
                 }
             },
-            superTypes: [ModelMember.$type, SystemMember.$type]
+            superTypes: [ModelMember.$type, SystemMember.$type, Targetable.$type]
         },
         LayoutMainSlot: {
             name: LayoutMainSlot.$type,
@@ -6381,7 +6381,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: LayoutNamedSlot.name
                 }
             },
-            superTypes: [LayoutSlot.$type]
+            superTypes: [LayoutSlot.$type, Targetable.$type]
         },
         LayoutProp: {
             name: LayoutProp.$type,
@@ -6998,7 +6998,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [AreaMember.$type, UiMember.$type]
+            superTypes: [AreaMember.$type, Targetable.$type, UiMember.$type]
         },
         PageMenuMeta: {
             name: PageMenuMeta.$type,
@@ -7067,7 +7067,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type, ModelMember.$type, NamedDecl.$type]
+            superTypes: [ContextMember.$type, ModelMember.$type, NamedDecl.$type, Targetable.$type]
         },
         PermissionDecl: {
             name: PermissionDecl.$type,
@@ -7081,7 +7081,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: PermissionDecl.name
                 }
             },
-            superTypes: []
+            superTypes: [Targetable.$type]
         },
         PermissionsBlock: {
             name: PermissionsBlock.$type,
@@ -7120,7 +7120,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type]
+            superTypes: [ContextMember.$type, Targetable.$type]
         },
         PolicyReadRule: {
             name: PolicyReadRule.$type,
@@ -7203,7 +7203,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [Statement.$type, TestStatement.$type]
+            superTypes: [Statement.$type, Targetable.$type, TestStatement.$type]
         },
         PrimitiveConversion: {
             name: PrimitiveConversion.$type,
@@ -7291,7 +7291,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type, NamedDecl.$type, ProjectionSource.$type]
+            superTypes: [ContextMember.$type, NamedDecl.$type, ProjectionSource.$type, Targetable.$type]
         },
         ProjectionJoin: {
             name: ProjectionJoin.$type,
@@ -7394,7 +7394,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Property.type
                 }
             },
-            superTypes: [AggregateMember.$type, CapabilityMember.$type, EntityPartMember.$type, ProjectionMember.$type, ValueObjectMember.$type, WorkflowMember.$type]
+            superTypes: [AggregateMember.$type, CapabilityMember.$type, EntityPartMember.$type, ProjectionMember.$type, Targetable.$type, ValueObjectMember.$type, WorkflowMember.$type]
         },
         QueryHandler: {
             name: QueryHandler.$type,
@@ -7439,7 +7439,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type]
+            superTypes: [ContextMember.$type, Targetable.$type]
         },
         RecordRef: {
             name: RecordRef.$type,
@@ -7584,7 +7584,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ModelMember.$type, SystemMember.$type]
+            superTypes: [ModelMember.$type, SystemMember.$type, Targetable.$type]
         },
         ResourceTarget: {
             name: ResourceTarget.$type,
@@ -7620,7 +7620,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Retrieval.where
                 }
             },
-            superTypes: [ContextMember.$type]
+            superTypes: [ContextMember.$type, Targetable.$type]
         },
         ReturnStmt: {
             name: ReturnStmt.$type,
@@ -7904,7 +7904,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: StateField.type
                 }
             },
-            superTypes: []
+            superTypes: [Targetable.$type]
         },
         Statement: {
             name: Statement.$type,
@@ -7939,7 +7939,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [Statement.$type]
+            superTypes: [Statement.$type, Targetable.$type]
         },
         Storage: {
             name: Storage.$type,
@@ -7964,7 +7964,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Storage.type
                 }
             },
-            superTypes: [ModelMember.$type, ResourceTarget.$type, SystemMember.$type]
+            superTypes: [ModelMember.$type, ResourceTarget.$type, SystemMember.$type, Targetable.$type]
         },
         Store: {
             name: Store.$type,
@@ -7982,7 +7982,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Store.name
                 }
             },
-            superTypes: [UiMember.$type]
+            superTypes: [Targetable.$type, UiMember.$type]
         },
         StoreDecl: {
             name: StoreDecl.$type,
@@ -8300,7 +8300,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [SystemMember.$type]
+            superTypes: [SystemMember.$type, Targetable.$type]
         },
         TitleProp: {
             name: TitleProp.$type,
@@ -8384,7 +8384,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ModelMember.$type, SystemMember.$type]
+            superTypes: [ModelMember.$type, SystemMember.$type, Targetable.$type]
         },
         UiApiParam: {
             name: UiApiParam.$type,
@@ -8449,7 +8449,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: UiFunction.returnType
                 }
             },
-            superTypes: [UiMember.$type]
+            superTypes: [Targetable.$type, UiMember.$type]
         },
         UiMember: {
             name: UiMember.$type,
@@ -8545,7 +8545,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: UserField.type
                 }
             },
-            superTypes: []
+            superTypes: [Targetable.$type]
         },
         ValueObject: {
             name: ValueObject.$type,
@@ -8697,7 +8697,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [WorkflowMember.$type]
+            superTypes: [Targetable.$type, WorkflowMember.$type]
         },
         WorkflowMember: {
             name: WorkflowMember.$type,

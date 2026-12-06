@@ -112,6 +112,7 @@ function renderTraceabilityDoc(loom: EnrichedLoomModel): string {
       "",
       rootRequirements(loom).flatMap((r) => renderReq(r.id, 0)),
       "",
+      renderRequirementDetails(loom),
       "## Solutions",
       "",
       loom.solutions.length === 0
@@ -149,6 +150,42 @@ function renderTraceabilityDoc(loom: EnrichedLoomModel): string {
           ),
     ) + "\n"
   );
+}
+
+/** The long-form body of each requirement that carries one: owner, tags,
+ *  sources, rationale, then the description as Markdown. */
+function renderRequirementDetails(loom: LoomModel): LinesPart {
+  const detailed = loom.requirements.filter(
+    (r) => r.description || r.rationale || r.source || r.owner || r.tags,
+  );
+  if (detailed.length === 0) return [];
+  return [
+    "## Requirement details",
+    "",
+    detailed.map((r) =>
+      lines(
+        `### ${r.id} — ${r.title}`,
+        "",
+        r.owner ? `- owner: ${r.owner}` : [],
+        r.tags ? `- tags: ${r.tags.map((t) => `\`${t}\``).join(", ")}` : [],
+        r.source ? `- source: ${r.source.join(", ")}` : [],
+        r.rationale ? `- rationale: ${r.rationale}` : [],
+        r.description ? ["", dedent(r.description)] : [],
+        "",
+      ),
+    ),
+  ];
+}
+
+/** Strips the indentation a multi-line string literal inherits from the
+ *  source, so its Markdown renders as written. */
+function dedent(text: string): string {
+  const [first = "", ...rest] = text.split("\n");
+  const indents = rest
+    .filter((l) => l.trim().length > 0)
+    .map((l) => l.length - l.trimStart().length);
+  const cut = indents.length > 0 ? Math.min(...indents) : 0;
+  return [first.trim(), ...rest.map((l) => l.slice(cut).trimEnd())].join("\n").trim();
 }
 
 // ---------------------------------------------------------------------------
@@ -318,17 +355,71 @@ function renderMatrix(loom: EnrichedLoomModel): string {
 // traceability.mmd — Mermaid graph
 // ---------------------------------------------------------------------------
 
+const BOX: [string, string] = ["[", "]"];
+const CONTAINER: [string, string] = ["[[", "]]"];
+const BEHAVIOUR: [string, string] = ["([", "])"];
+const HEXAGON: [string, string] = ["{{", "}}"];
+const STORE: [string, string] = ["[(", ")]"];
+const SIGNAL: [string, string] = [">", "]"];
+const SURFACE: [string, string] = ["[/", "/]"];
+
+/** Mermaid node shape per kind: containers, data, behaviour, signals,
+ *  persistence, contracts and runnable surfaces each read differently. */
 const KIND_SHAPE: Record<CodeRefKind, [string, string]> = {
-  subdomain: ["[[", "]]"],
-  context: ["[[", "]]"],
-  aggregate: ["[", "]"],
-  operation: ["([", "])"],
-  valueobject: ["[", "]"],
-  event: [">", "]"],
-  repository: ["[(", ")]"],
-  workflow: ["{{", "}}"],
-  deployable: ["[/", "/]"],
-  api: ["{{", "}}"],
+  subdomain: CONTAINER,
+  context: CONTAINER,
+  aggregate: BOX,
+  entity: BOX,
+  valueobject: BOX,
+  enum: BOX,
+  enumValue: BOX,
+  event: SIGNAL,
+  payload: BOX,
+  command: SIGNAL,
+  query: SIGNAL,
+  response: BOX,
+  error: BOX,
+  repository: STORE,
+  retrieval: STORE,
+  create: BEHAVIOUR,
+  destroy: BEHAVIOUR,
+  operation: BEHAVIOUR,
+  field: BOX,
+  containment: BOX,
+  derived: BOX,
+  invariant: HEXAGON,
+  precondition: HEXAGON,
+  function: BEHAVIOUR,
+  policy: HEXAGON,
+  permission: HEXAGON,
+  commandHandler: BEHAVIOUR,
+  queryHandler: BEHAVIOUR,
+  projection: STORE,
+  criterion: HEXAGON,
+  domainService: BEHAVIOUR,
+  domainServiceOperation: BEHAVIOUR,
+  channel: SIGNAL,
+  channelSource: SIGNAL,
+  storage: STORE,
+  resource: STORE,
+  store: STORE,
+  stateField: BOX,
+  timerSource: SIGNAL,
+  workflow: HEXAGON,
+  workflowCreate: BEHAVIOUR,
+  step: BEHAVIOUR,
+  deployable: SURFACE,
+  api: HEXAGON,
+  ui: SURFACE,
+  area: CONTAINER,
+  page: SURFACE,
+  component: SURFACE,
+  action: BEHAVIOUR,
+  uiFunction: BEHAVIOUR,
+  layout: SURFACE,
+  layoutSlot: BOX,
+  capability: CONTAINER,
+  userField: BOX,
 };
 
 let nodeSeq = 0;

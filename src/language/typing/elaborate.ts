@@ -142,6 +142,7 @@ import {
   isProperty,
   isQueryHandler,
   isRepository,
+  isRequirementProp,
   isRetrieval,
   isReturnStmt,
   isSavePrecondition,
@@ -894,6 +895,9 @@ export class Elaborator {
     // A declaration named in value position (`OperationForm(of: Order, …)`,
     // a chain head): it denotes the declaration, not a value.
     if (this.namesDeclaration(name, node)) return Ty.unknown("not-a-value");
+    // A requirement property value (`type: UserStory`, `tags: [auth]`) names
+    // a requirement type, status or tag, never a value of the model.
+    if (AstUtils.getContainerOfType(node, isRequirementProp)) return Ty.unknown("not-a-value");
     return Ty.unknown("unresolved-name");
   }
 

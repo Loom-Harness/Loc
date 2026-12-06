@@ -121,4 +121,62 @@ describe("traceability IR", () => {
     expect([...files.keys()].some((k) => k.startsWith("docs/traceability"))).toBe(false);
     expect(files.has("docs/coverage.md")).toBe(false);
   });
+
+  it("traces named members and renders the requirement's long-form body", async () => {
+    const source = `
+      requirement US-1 {
+        type: UserStory
+        title: "Orders keep a total"
+        description: "The total is
+        the sum of the lines."
+        rationale: "Finance reads it"
+        source: ["https://tracker.example/T-1"]
+        owner: "sales-team"
+        tags: [orders, mvp]
+      }
+      requirement NFR-1 parent US-1 { type: Constraint  title: "Totals are never negative" }
+      system Shop {
+        subdomain Sales {
+          context Orders {
+            aggregate Order with crudish {
+              total: int
+              invariant nonNegative: total >= 0
+            }
+            repository Orders for Order {}
+          }
+        }
+        ui Admin { page Home { title: "Home" } }
+        storage pg { type: postgres }
+        resource ordersState { for: Orders, kind: state, use: pg }
+        deployable Api { platform: node  contexts: [Orders]  dataSources: [ordersState] }
+      }
+      testCase TC-1 verifies NFR-1 {
+        covers [ Sales.Orders.Order.total, Sales.Orders.Order.nonNegative, Admin.Home ]
+      }
+    `;
+    const loom = await build(source);
+    expect(loom.requirements.find((r) => r.id === "NFR-1")?.type).toBe("Constraint");
+    expect(loom.requirements.find((r) => r.id === "US-1")).toMatchObject({
+      rationale: "Finance reads it",
+      source: ["https://tracker.example/T-1"],
+      owner: "sales-team",
+      tags: ["orders", "mvp"],
+    });
+    expect(loom.testCases[0]!.covers).toEqual([
+      { qualifiedName: "Sales.Orders.Order.total", kind: "field" },
+      { qualifiedName: "Sales.Orders.Order.nonNegative", kind: "invariant" },
+      { qualifiedName: "Admin.Home", kind: "page" },
+    ]);
+
+    const files = await generateSystemFiles(source);
+    const doc = files.get("docs/traceability.md")!;
+    expect(doc).toContain("### US-1 — Orders keep a total");
+    expect(doc).toContain("- tags: `orders`, `mvp`");
+    expect(doc).toContain("The total is\nthe sum of the lines.");
+    expect(doc).toContain("- `Sales.Orders.Order.nonNegative` (invariant)");
+    expect(files.get("docs/coverage.md")).toContain("| `Admin.Home` | page | 1 | ✅ |");
+    const json = JSON.parse(files.get("docs/traceability.json")!);
+    expect(json.requirements.find((r: { id: string }) => r.id === "US-1").owner).toBe("sales-team");
+    expect(json.index.codeElements["Sales.Orders.Order.total"]).toBe("field");
+  });
 });

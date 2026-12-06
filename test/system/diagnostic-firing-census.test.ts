@@ -3712,8 +3712,24 @@ system S {
   "loom.requirement-status-invalid": requirements(
     'requirement R4 { type: UserStory title: "t" status: Nonsense }',
   ),
+  // `ship` names both the create's precondition and the operation.
+  "loom.requirement-target-ambiguous": `
+system S {
+  subdomain D { context C {
+    aggregate Order {
+      total: int
+      create(total: int) { precondition ship: total > 0 }
+      operation ship() { total := total + 1 }
+    }
+  } }
+}
+requirement R12 { type: UserStory title: "t" }
+testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
   "loom.requirement-title-not-string": requirements("requirement R5 { type: UserStory title: 7 }"),
   "loom.requirement-type-invalid": requirements('requirement R3 { type: Nonsense title: "t" }'),
+  "loom.requirement-value-invalid": requirements(
+    'requirement R11 { type: UserStory title: "t" owner: 3 }',
+  ),
   // The `requires` gate at the OPERATION site.  Its four siblings — the in-body
   // `requires` statement, the workflow create gate (`structural.ts`),
   // the read-path find/projection gate (`repository.ts`) and the handler-body

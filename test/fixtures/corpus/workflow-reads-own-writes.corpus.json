@@ -1,0 +1,71 @@
+{
+  "//": "Gate for row 756 (#6908): a workflow body's reads return the rows it has already changed (ownCopyAggregates).",
+  "title": "a workflow body reads the rows it has already changed: a re-read is the same copy, a created row is found, a deleted row is absent",
+  "doc": "workflow",
+  "backends": "ALL",
+  "apiCaller": {
+    "//": "The workflows the fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.createThenRead.run (no such aggregate)",
+      "api.readNoteTwice.run (no such aggregate)",
+      "api.readTwice.run (no such aggregate)",
+      "api.touchThenList.run (no such aggregate)"
+    ]
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend reads the database, so the second read of a changed row is a fresh copy and its save conflicts with the first.",
+        "issue": "#6978",
+        "expect": "fail",
+        "tests": {
+          "a workflow body reads the rows it has already changed": "409"
+        },
+        "reason": "frozen target: a workflow body's reads of its own changed rows render on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend reads the database, so the second read of a changed row is a fresh copy and its save conflicts with the first.",
+        "issue": "#6978",
+        "expect": "fail",
+        "tests": {
+          "a workflow body reads the rows it has already changed": "409"
+        },
+        "reason": "frozen target: a workflow body's reads of its own changed rows render on node only"
+      },
+      "java": {
+        "//": "A frozen backend reads the database, so the second read of a changed row is a fresh copy and its save conflicts with the first.",
+        "issue": "#6978",
+        "expect": "fail",
+        "tests": {
+          "a workflow body reads the rows it has already changed": "409"
+        },
+        "reason": "frozen target: a workflow body's reads of its own changed rows render on node only"
+      },
+      "python": {
+        "//": "A frozen backend reads the database, so the second read of a changed row is a fresh copy and its save conflicts with the first.",
+        "issue": "#6978",
+        "expect": "fail",
+        "tests": {
+          "a workflow body reads the rows it has already changed": "409"
+        },
+        "reason": "frozen target: a workflow body's reads of its own changed rows render on node only"
+      },
+      "elixir": {
+        "//": "A frozen backend reads the database, so the second read of a changed row is a fresh copy and its save conflicts with the first.",
+        "issue": "#6978",
+        "expect": "fail",
+        "tests": {
+          "a workflow body reads the rows it has already changed": "409"
+        },
+        "reason": "frozen target: a workflow body's reads of its own changed rows render on node only"
+      }
+    }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the `page: { offset, limit }` object literal of a paged repository read: the pass has no rule for it",
+      "issue": "#5931"
+    }
+  }
+}
