@@ -6,8 +6,9 @@ above the domain and reference it **one-directionally** — the generated
 code stays clean (no `implements` back-links):
 
 - **`requirement`** — a generalised work item (`UserStory`, `UseCase`,
-  `AcceptanceCriteria`, `BusinessReq`) with an optional `parent` for
-  hierarchy.
+  `AcceptanceCriteria`, `BusinessReq`, `Quality`, `Constraint`) with an
+  optional `parent` for hierarchy and an optional long-form body
+  (`description`, `rationale`, `source`, `owner`, `tags`).
 - **`solution`** — the design rationale ("talkback") for a requirement;
   it `entitles` the concrete code symbols it legitimises.
 - **`testCase`** — `verifies` a requirement and `covers` the code symbols
@@ -74,16 +75,29 @@ preserved verbatim (leading zeros included). Plain identifiers
 
 ### Code references
 
-`entitles` and `covers` take **qualified cross-references** into the
-domain model — `Module.Context.Aggregate.operation`,
-`Module.Context.Aggregate`, a `deployable`, an `api`, a `workflow`, a
-`view`, etc. They resolve through Loom's qualified-name index, so they
-get full IDE support: go-to-definition, find-references, rename, and
-edit-time validation. They are not magic strings.
+`entitles` and `covers` take **qualified cross-references** to any named
+declaration of the model — a subdomain, a context, an aggregate, a field,
+a named invariant or precondition, a policy, a handler, a projection, a
+workflow step, a deployable, a page (the full list is the `Targetable`
+union in the [language reference](language-reference/19-requirements-traceability.md#code-references-entitles--covers)).
+They resolve through Loom's qualified-name index, so they get full IDE
+support: go-to-definition, find-references, rename (which rewrites the
+one segment that spells the renamed declaration), and edit-time
+validation. They are not magic strings.
 
 The qualified name omits the enclosing `system` (so a reference reads the
-same regardless of which system ships the symbol); deployables and apis,
-which are direct children of `system`, resolve by their bare name.
+same regardless of which system ships the symbol); what sits directly in
+`system` — deployables, apis, uis — resolves by its bare name, a page by
+its ui (`Admin.Home`). A node without its own name (an unnamed invariant,
+a mask, a `requires` gate, a row rule) is not a target: name its owner.
+
+### Long-form body
+
+`type` and `title` are required; `description` (Markdown, may span
+lines), `rationale`, `source` (a string or a list), `owner` and `tags`
+are optional. `traceability.md` renders them under *Requirement
+details*; `traceability.json`, `loom_read_model` and the editor hover
+carry them.
 
 ### Relations summary
 
@@ -104,7 +118,7 @@ not contracts; regenerated every build):
 
 | Artifact | Content |
 |---|---|
-| `traceability.md` | The spec: requirement tree with each requirement's solution, tests, and covered code; the solution and test-case catalogues. |
+| `traceability.md` | The spec: requirement tree with each requirement's solution, tests, and covered code; each requirement's long-form body; the solution and test-case catalogues. |
 | `coverage.md` | Code coverage, requirement coverage (rolled up through child requirements), and solution coverage, each with an overall percentage. |
 | `gaps.md` | User stories without a solution, requirements without tests, referenced code without a covering test, test cases without an executable test. |
 | `traceability-matrix.md` | Requirements × test cases and code × test cases grids. |

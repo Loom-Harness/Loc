@@ -61,19 +61,26 @@ The three declarations are **top-level** model members (siblings of `system`, no
 ```
 Requirement:        'requirement' name=TraceId ('parent' parent=[Requirement:TraceId])? '{' props+=RequirementProp* '}'
 RequirementProp:    name=RequirementPropKey ':' value=Expression
-RequirementPropKey: ID | 'type' | 'title'
+RequirementPropKey: ID | 'type' | 'title' | 'description' | 'source'
 ```
 
-A generalised work item. The body is a permissive key/value prop-bag — the keys are *not* grammar keywords (promoting `status` / `priority` would steal common domain identifiers; only `type` and `title`, which are already keywords elsewhere, are admitted explicitly), so the validator (`checkRequirement`) enforces the closed set instead:
+A generalised work item. The body is a permissive key/value prop-bag — the keys are *not* grammar keywords (promoting `status` / `priority` would steal common domain identifiers; only `type`, `title`, `description` and `source`, which are already keywords elsewhere, are admitted explicitly), so the validator (`checkTraceability`) enforces the closed set instead. `type` and `title` are required; everything else is optional, so a requirement scales from one line to a full specification:
 
 | Key | Required | Allowed values |
 |---|---|---|
-| `type` | yes | `UserStory` \| `UseCase` \| `AcceptanceCriteria` \| `BusinessReq` |
+| `type` | yes | `UserStory` \| `UseCase` \| `AcceptanceCriteria` \| `BusinessReq` \| `Quality` \| `Constraint` |
 | `title` | yes | string literal |
 | `status` | no | `Draft` \| `Approved` \| `InProgress` \| `Done` |
 | `priority` | no | integer |
+| `description` | no | string literal — Markdown, may span lines |
+| `rationale` | no | string literal |
+| `source` | no | a string or a list of strings — tracker links, documents, workshops |
+| `owner` | no | string literal |
+| `tags` | no | a list of names or strings |
 
-An unknown key, a duplicate key, a bad enum value, a missing `type`/`title`, a non-integer `priority`, or a cyclic `parent` chain is a hard error. These carry no `loom.*` code — the messages are plain (`requirement 'R1' is missing the required 'type' property.`, `requirement status must be one of Draft, Approved, InProgress, Done.`, `requirement priority must be an integer.`, `Unknown requirement property 'zz'; expected one of type, title, status, priority.`, `requirement 'R2' has a cyclic parent chain.`).
+An unknown key (`loom.requirement-property-unknown`), a duplicate key, a bad enum value, a missing `type`/`title`, a value of the wrong shape (`loom.requirement-value-invalid`, `loom.requirement-priority-not-int`, `loom.requirement-title-not-string`), or a cyclic `parent` chain is a hard error.
+
+`Quality` and `Constraint` name requirements on a quality of the system (latency, availability) or a rule it must never break (security, privacy, tenancy, audit). They are verified like every other requirement: a `testCase` with executable tests.
 
 ```ddd
 requirement US-001 {
@@ -101,6 +108,39 @@ requirement AC-001 parent US-001 {
   - tests: `TC-001`
   - **AC-001** [AcceptanceCriteria] Valid credentials grant access
     - tests: `TC-001`
+```
+
+The long form of a story:
+
+```ddd
+requirement US-002 {
+  type: UserStory
+  title: "User can reset a password"
+  description: "A registered user asks for a reset link by email.
+
+  The answer never says whether the email exists."
+  rationale: "Self-service replaces the support-desk reset flow"
+  source: ["https://tracker.example/T-112", "workshop 2026-11-03"]
+  owner: "identity-team"
+  tags: [auth, mvp]
+}
+```
+
+`traceability.md` renders the body under **Requirement details**, the description as Markdown; `traceability.json` and `loom_read_model` carry every key, and the editor hover on a requirement shows it:
+
+```md
+## Requirement details
+
+### US-002 — User can reset a password
+
+- owner: identity-team
+- tags: `auth`, `mvp`
+- source: https://tracker.example/T-112, workshop 2026-11-03
+- rationale: Self-service replaces the support-desk reset flow
+
+A registered user asks for a reset link by email.
+
+The answer never says whether the email exists.
 ```
 
 ### Identifiers (`TraceId`)
@@ -180,11 +220,28 @@ Covers:
 
 ```
 QualifiedName returns string: LooseName ('.' LooseName)*;
-type Targetable = Subdomain | BoundedContext | Aggregate | ValueObject | EventDecl
-                | Repository | Workflow | Operation | Deployable | Api;
+type Targetable = Subdomain | BoundedContext | Aggregate | EntityPart | ValueObject | EnumDecl | EnumValue
+                | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation
+                | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
+                | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
+                | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
+                | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl | StepStmt
+                | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
+                | LayoutNamedSlot | Capability | UserField;
 ```
 
-Both `entitles` and `covers` take **qualified cross-references** into the domain model — `Subdomain.Context.Aggregate.operation` down to a whole subdomain, plus `deployable`s and `api`s. They resolve through Loom's qualified-name index, so they are real symbols (go-to-definition, find-references, rename, edit-time validation) — not magic strings. The qualified name **omits the enclosing `system`** (a reference reads the same regardless of which system ships the symbol); deployables and apis, as direct children of `system`, resolve by their bare name (`apiNode`). `LooseName` segments mean a symbol whose name is a reserved word — e.g. a `deployable api { … }` — is still addressable. (`View` left the `Targetable` union with the `view` removal; a `projection` is not a target today.)
+Both `entitles` and `covers` take **qualified cross-references** to any named declaration of the model — a subdomain, a context, an aggregate, a field, a named invariant or precondition, a policy, a handler, a projection, a workflow step, a deployable, a page. They resolve through Loom's qualified-name index, so they are real symbols (go-to-definition, find-references, rename, edit-time validation) — not magic strings. A rename rewrites the one segment of each qualified reference that spells the renamed declaration. The qualified name is the path of named ancestors and **omits the enclosing `system`** (a reference reads the same regardless of which system ships the symbol); what sits directly in `system` — deployables, apis, uis, storage — resolves by its bare name (`apiNode`), a page by its ui and area (`Admin.Home`). `LooseName` segments mean a symbol whose name is a reserved word — e.g. a `deployable api { … }` — is still addressable.
+
+```
+testCase TC-007 verifies AC-007 {
+  covers [ Identity.Auth.LoginSession.attempts, Identity.Auth.LoginSession.attemptsBounded,
+           Identity.Auth.SessionsRead, Portal.SignIn ]
+}
+```
+
+A node without its own name — an unnamed `invariant`, a field `mask`, a `requires` gate, a row rule — is not a target: point at the field, operation or aggregate that owns it. Bindings (`let`, parameters), call and macro arguments, property-bag keys, and declarations named by a string (`test "…"`, `migration "…"`) are not targets either. A name two declarations export (say a precondition and an operation of the same aggregate, both `ship`) is refused (`loom.requirement-target-ambiguous`) rather than resolved to one of them.
+
+The kind each reference reports (`field`, `invariant`, `page`, `command`, …) is the one `traceability.md`, `coverage.md` and `traceability.json` print beside it.
 
 ### Relations summary
 

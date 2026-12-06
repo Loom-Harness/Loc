@@ -40,6 +40,18 @@ requirement US-INV-1 {
   type: UserStory
   title: "A warehouse operator can receive and issue stock against an item"
   status: InProgress
+  description: "Goods arrive at the dock and leave on picks.
+
+  The on-hand quantity is the one number the warehouse trusts, so every
+  receipt and every issue moves it, and nothing else does."
+  rationale: "Replaces the end-of-day spreadsheet reconciliation"
+  source: ["https://tracker.example/INV-12", "warehouse workshop 2026-11-03"]
+  owner: "inventory-team"
+  tags: [inventory, mvp]
+}
+requirement NFR-INV-1 parent US-INV-1 {
+  type: Constraint
+  title: "Stock on hand never goes negative"
 }
 requirement AC-INV-1 parent US-INV-1 {
   type: AcceptanceCriteria
@@ -49,14 +61,19 @@ solution SOL-INV-1 for US-INV-1 {
   title: "StockItem receive/issue operations with an on-hand guard"
   entitles [
     Inventory.Inventory.StockItem.receive,
-    Inventory.Inventory.StockItem.issue
+    Inventory.Inventory.StockItem.issue,
+    Inventory.Inventory.StockItem.onHand,
+    Inventory.Inventory.StockItem.issue.quantityCannotExceedStockOnHand
   ]
 }
 testCase TC-INV-1 verifies AC-INV-1 {
   title: "Receive then over-issue is rejected"
   covers [
     Inventory.Inventory.StockItem.receive,
-    Inventory.Inventory.StockItem.issue
+    Inventory.Inventory.StockItem.issue,
+    Inventory.Inventory.StockItem.onHand,
+    Inventory.Inventory.StockItem.issue.quantityCannotExceedStockOnHand,
+    Inventory.Inventory.StockItem.reorderPointCannotBeNegative
   ]
 }
 

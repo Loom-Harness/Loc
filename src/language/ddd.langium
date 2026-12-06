@@ -955,21 +955,23 @@ Requirement:
 
 // Permissive key/value prop-bag — the same pattern `ThemeProp` and
 // `PageMenuMeta` use.  We deliberately do NOT promote the keys
-// (`type`, `status`, `priority`) or the enum-like values (`UserStory`,
-// `Draft`, …) to grammar keywords: doing so would steal extremely
-// common domain identifiers (`status` alone appears in scores of
-// example aggregates).  The validator enforces the allowed key set
-// { type, title, status, priority }, that `type` + `title` are
-// present, and the RequirementType / RequirementStatus value enums.
+// (`type`, `status`, `rationale`, …) or the enum-like values
+// (`UserStory`, `Draft`, …) to grammar keywords: doing so would steal
+// extremely common domain identifiers (`status` alone appears in scores
+// of example aggregates).  The validator enforces the allowed key set
+// (`type`, `title`, `status`, `priority`, `description`, `rationale`,
+// `source`, `owner`, `tags`), that `type` + `title` are present, the
+// value shape of each key, and the RequirementType / RequirementStatus
+// value enums.
 RequirementProp:
     name=RequirementPropKey ':' value=Expression;
 
-// `type` and `title` are already global keywords (Storage `type:`,
-// page `title:`), so they are admitted explicitly; everything else
-// (`status`, `priority`) flows through the ordinary ID alternative
+// `type`, `title`, `description` and `source` are global keywords
+// elsewhere (Storage `type:`, page `title:`, …), so they are admitted
+// explicitly; every other key flows through the ordinary ID alternative
 // and never becomes a keyword.
 RequirementPropKey returns string:
-    ID | 'type' | 'title';
+    ID | 'type' | 'title' | 'description' | 'source';
 
 // Ticket-style identifier for traceability artefacts — `US-001`,
 // `AC-001`, `SOL-001`, `TC-001`.  Backed by the `TRACE_ID` terminal
@@ -1011,12 +1013,24 @@ QualifiedName returns string:
 ContextQualifiedName returns string:
     ID ('.' ID)?;
 
-// The family of code symbols a Solution may `entitle` or a TestCase
-// may `cover`.  Intentionally broad — anything from a whole module
-// down to a single operation, plus deployables and api contracts.
+// The code symbols a Solution may `entitle` or a TestCase may `cover`:
+// every named declaration of the model, from a whole subdomain down to a
+// field, a named invariant or a page.  A node without its own name (an
+// unnamed invariant, a mask, a `requires` gate, a row rule) is not a
+// target; a reference names its owner instead.  Bindings and syntax that
+// carry a name (`let`, parameters, call and macro arguments, prop-bag keys)
+// and declarations named by a string (`test "…"`, `migration "…"`) are not
+// declarations of the model.  `test/language/targetable-census.test.ts`
+// pins this union against every AST type that carries a `name`.
 type Targetable =
-    Subdomain | BoundedContext | Aggregate | ValueObject | EventDecl
-  | Repository | Workflow | Operation | Deployable | Api;
+    Subdomain | BoundedContext | Aggregate | EntityPart | ValueObject | EnumDecl | EnumValue
+  | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation
+  | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
+  | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
+  | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
+  | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl | StepStmt
+  | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
+  | LayoutNamedSlot | Capability | UserField;
 
 // ---------------------------------------------------------------------------
 // Top-level
