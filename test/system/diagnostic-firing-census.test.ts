@@ -3236,6 +3236,19 @@ system S {
     }
   }
 }`,
+  // A1: a `crossTenant` rung with no `when`.
+  "loom.policy-cross-tenant-ungated": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Doc with tenantOwned, crudish { title: string }
+      policy { allow crossTenant on Doc }
+    }
+  }
+}`,
   // Eval item 39 / ruling D9: a policy called from a context that does not declare it.
   "loom.policy-out-of-scope": `
 system S {

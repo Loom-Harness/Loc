@@ -138,6 +138,13 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           ];
     },
   },
+  "policy:crossTenantRung@context": {
+    label: "a `crossTenant` rung (`allow crossTenant on X when …`)",
+    backend: (ctx) =>
+      [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
+        .filter((l) => l.level === "crossTenant")
+        .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
+  },
   "gate:requires@extern": {
     label: "a `requires` gate on hand-written (`extern`) code",
     backend: (ctx) => {

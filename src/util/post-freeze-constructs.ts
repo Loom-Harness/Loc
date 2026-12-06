@@ -60,7 +60,11 @@ export type PostFreezeConstruct =
   | "verb:stats@queue"
   /** `policy { read <resource> requires … }` — a read gate on a resource,
    *  run ahead of a handler that reads it (`bodyReadResources`). */
-  | "gate:read@resource";
+  | "gate:read@resource"
+  /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
+   *  callers its `when` admits reach every tenant's rows, an arm of the row
+   *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
+  | "policy:crossTenantRung@context";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -73,6 +77,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:afterDelete@workflow",
   "verb:stats@queue",
   "gate:read@resource",
+  "policy:crossTenantRung@context",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

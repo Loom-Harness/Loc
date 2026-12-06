@@ -1350,6 +1350,11 @@ PolicyDecl:
 // `allow crossTenant [read|write] on <Aggregate> as <row> where …` — a
 // cross-tenant row rule: it reaches rows outside the tenant floor, still
 // through the caller's level.
+// `allow crossTenant [write] on <Aggregate> when <caller-only expr>` — the
+// cross-tenant RUNG: the callers its `when` admits reach every tenant's rows
+// (the floor drops for them).  `when` is required (`loom.policy-cross-tenant-ungated`);
+// the grammar leaves it optional so the missing gate reads as that error, not
+// a parse error.
 // `allow [read|write] on <Aggregate> as <row> where <row predicate>` — a SHARE
 // RULE (`read`, the default, is an identifier the validator pins, as on the
 // gate rule below): it shows the rows its predicate admits whatever the
@@ -1398,6 +1403,7 @@ PolicyReadRule:
         | ('when' when=Expression)? )
     | effect='allow' verb=PolicyShareVerb 'on' target=ID ('when' when=Expression)?
     | effect='allow' (crossTenant?='crossTenant')? (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=ID 'as' binding=ID 'where' row=Expression
+    | effect='allow' crossTenant?='crossTenant' (verb=PolicyVerb)? 'on' target=ID ('when' when=Expression)?
     | effect='deny' (verb=PolicyVerb)? 'on' target=ID
     | effect=(PolicyGateVerb | PolicyVerb) target=ID 'requires' gate=Expression;
 

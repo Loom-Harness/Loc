@@ -178,6 +178,24 @@ function validatePolicyReadLevels(sys: SystemIR, diags: LoomDiagnostic[]): void 
         seen.add(key);
 
         const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
+        // A rung may open a folded projection's rows (its fold keeps a tenant
+        // floor); any other projection has no floor to open.
+        const fold = (ctx.projections ?? []).find((p) => p.name === rule.aggregate);
+        if (!agg && fold && rule.level === "crossTenant") {
+          if (fold.foldTenantClaim === undefined)
+            diags.push({
+              severity: "error",
+              code: "loom.policy-target-not-tenant-owned",
+              message: diagMessage("loom.policy-target-not-tenant-owned#read", {
+                name: ctx.name,
+                source: rule.source,
+                aggregate: rule.aggregate,
+              }),
+              source: src,
+              origin: ctx.origin,
+            });
+          continue;
+        }
         if (!agg) {
           diags.push({
             severity: "error",
@@ -192,7 +210,7 @@ function validatePolicyReadLevels(sys: SystemIR, diags: LoomDiagnostic[]): void 
           });
           continue;
         }
-        if (!hasTenantOwned(agg)) {
+        if (!hasTenantOwned(agg) && !(rule.level === "crossTenant" && hasTenantRegistry(agg))) {
           diags.push({
             severity: "error",
             code: "loom.policy-target-not-tenant-owned",
@@ -255,7 +273,7 @@ function validatePolicyWriteLevels(sys: SystemIR, diags: LoomDiagnostic[]): void
           });
           continue;
         }
-        if (!hasTenantOwned(agg)) {
+        if (!hasTenantOwned(agg) && !(rule.level === "crossTenant" && hasTenantRegistry(agg))) {
           diags.push({
             severity: "error",
             code: "loom.policy-target-not-tenant-owned",

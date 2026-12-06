@@ -680,7 +680,7 @@ A `policy {}` context member sets, per tenant-owned aggregate, what the caller
 may read and write. Visibility composes per aggregate and per access (D-SHARING):
 
 ```text
-scope = Base ∧ ((Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ CrossTenantRules)) ∧ ¬Deny
+scope = Base ∧ ((Reach ∧ Floor) ∨ Rungs ∨ Shares ∨ (Reach ∧ CrossTenantRules)) ∧ ¬Deny
 Reach = the union of the levels whose `when` admits the caller, else `local`
 ```
 
@@ -699,7 +699,35 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
 - **`allow crossTenant [read|write] on X as x where <predicate>`** reaches rows
   outside the floor, through the caller's reach. Each alternative ties the row
   to the caller's tenancy data.
+- **`allow crossTenant on X when <cond>`** — the **cross-tenant rung** — shows
+  the callers `<cond>` admits every tenant's `X` rows: their arm of the reach
+  stands without the floor. `when` is required
+  (`loom.policy-cross-tenant-ungated`): the rung names its callers. It only
+  widens — every other caller keeps the reach it had, the `local` fallback
+  included — and it opens reads only. Its target is a `tenantOwned`
+  aggregate, the tenant registry (so the callers it admits may switch into any
+  org), or a tenant-scoped folded projection (the fold's tenant floor drops
+  for them).
 - **`deny`** removes access and always wins.
+
+```ddd
+policy {
+  allow crossTenant on Customer when currentUser.role == "admin"   // admins read every org's customers
+  allow crossTenant on Tags when currentUser.role == "admin"       // …and every org's rows of the Tags fold
+}
+```
+
+Generated (node, the Customer read scope and the fold read):
+
+```ts
+or(eq(schema.customers.tenantId, requireCurrentUser().operatingOrg),
+   (requireCurrentUser().role === "admin" ? sql`true` : sql`false`))
+db.select().from(schema.tagses).where(((requireCurrentUser().role === "admin") ? undefined
+  : eq(schema.tagses.tenantId, String(requireCurrentUser().tenantId))))
+```
+
+The rung is rendered on `platform: node`; the frozen backends refuse it
+(`loom.target-frozen-unsupported`).
 
 ```ddd
 context Books {
@@ -722,6 +750,7 @@ context Books {
 | `allow [read] on X as x where …` | a share: the rows the predicate admits are readable too. |
 | `allow write on X as x where …` | a write share: the rows the predicate admits are writable too, when they are also readable. |
 | `allow crossTenant [read\|write] on X as x where …` | rows outside the org that the predicate ties to the caller's tenancy data, for the callers the reach admits. |
+| `allow crossTenant on X when …` | the callers `when` admits read every tenant's `X` rows; every other caller keeps its reach. |
 | `deny write on X` | `X` stays readable; every mutation (update, delete, operation) answers the op route's 404. |
 | `deny on X` | no read and no write of `X` at all. |
 

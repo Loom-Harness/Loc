@@ -1,0 +1,13 @@
+{
+  "title": "`allow crossTenant on X when …` — the cross-tenant rung: the callers its `when` admits read every tenant's rows, every other caller keeps the floor",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

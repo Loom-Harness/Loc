@@ -551,6 +551,9 @@ export const messages = {
       "record-writable": `the share record '${p.record}' may be written outside its own org, so its grants can be forged`,
       "no-tenancy-anchor": "an alternative compares no tenancy data; a role or user id never does",
     })[String(p.kind)] ?? String(p.kind),
+  "loom.policy-cross-tenant-ungated": (p: { source: unknown }) =>
+    `\`${p.source}\`: a \`crossTenant\` rung shows every tenant's rows to the callers it admits, so it ` +
+    `must say which callers: add \`when <condition on currentUser>\`.`,
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +
     `creator.  Add \`with auditable\` (its \`createdBy\` is stamped from the principal).`,
