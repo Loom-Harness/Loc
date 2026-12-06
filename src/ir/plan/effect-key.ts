@@ -16,9 +16,10 @@
 //     execution (`EFFECT_KEY_BASES`).  A body re-run under the same base —
 //     a run resumed, a message redelivered, a request retried with its key —
 //     therefore sends the same keys in the same order;
-//   * which answers are retried with the same key, and how often, is one
-//     policy (`remoteCallRetry`); what the body sees once the call finally
-//     fails is one answer (`apiStepFinalFailure`).
+//   * a network error, a 5xx or a 429 is tried again with the same key under
+//     the one retry policy; any other 4xx is final (`remoteCallRetry`, row
+//     787).  A call that fails for good fails the step like any step
+//     (`apiStepFinalFailure`, row 788).
 //
 // The callee:
 //
@@ -157,31 +158,32 @@ export const IDEMPOTENCY_COLUMNS: readonly IdempotencyColumn[] = [
 export const IDEMPOTENCY_PRIMARY_KEY = ["scope", "key"] as const;
 
 // ---------------------------------------------------------------------------
-// The two answers the owner holds (QA1, QA2).  Each is this one function; a
+// What a failed call does (rows 787, 788).  Each is this one function; a
 // backend reads it and never decides either itself.
 // ---------------------------------------------------------------------------
 
-/** Which failures of an api-call step are tried again, with the same key. */
+/** Which failures of an api-call step are tried again, with the same key
+ *  (row 787).  How often and how long apart is the one retry policy every
+ *  delivery uses. */
 export interface RemoteCallRetry {
-  /** Attempts in all, the first included. */
-  readonly attempts: number;
-  /** True when a network failure (no answer) is tried again. */
+  /** A network failure (no answer). */
   readonly networkErrors: boolean;
-  /** The answer statuses tried again. */
+  /** Any 5xx answer. */
+  readonly serverErrors: boolean;
+  /** Other statuses tried again; every other 4xx is final. */
   readonly statuses: readonly number[];
-  /** Wait before the second attempt, doubled for each later one. */
-  readonly backoffMs: number;
 }
 
-/** The retry policy of an api-call step (QA1, with the owner: until it is
- *  answered, a call is attempted once and every failure is final). */
+/** The failures of an api-call step tried again: network errors, 5xx and
+ *  429 (row 787). */
 export function remoteCallRetry(): RemoteCallRetry {
-  return { attempts: 1, networkErrors: false, statuses: [], backoffMs: 0 };
+  return { networkErrors: true, serverErrors: true, statuses: [429] };
 }
 
-/** What an api-call step does once its call finally fails (QA2, with the
- *  owner): `fail-step` — the step fails like any step: the undos of the
- *  committed steps run newest first and the run ends `failed`. */
+/** What an api-call step does once its call finally fails (row 788):
+ *  `fail-step` — the step fails like any step: the undos of the committed
+ *  steps run newest first, the run ends `failed`, and its failure names the
+ *  step and the status.  There are no outcome arms. */
 export function apiStepFinalFailure(): "fail-step" {
   return "fail-step";
 }

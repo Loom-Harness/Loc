@@ -15,6 +15,10 @@
 //                effect key: the callee replays and holds ONE order  → the effect key + the key store
 //   effect-key   the key the callee stored is `<base>:<step>:<position>`
 //                with the request's key as base                      → `effectKeyOf`
+//   retry        a 503 and a 429 are tried again with the same key,
+//                and the body completes with one order               → `remoteCallRetry` (row 787)
+//   final-4xx    any other 4xx is tried once and fails the body,
+//                naming the step and the status                      → `remoteCallRetry` + `apiStepFinalFailure` (788)
 //
 //   node api-call-steps.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -57,9 +61,18 @@ export async function run() {
     const orders = createOrders(drizzle(ordersDb, { schema: ordersSchema }));
     const shippingHandle = drizzle(shippingDb, { schema: shippingSchema });
     // The caller's calls to \`orders\` reach the callee app.
+    // \`faults[code]\` lists the statuses \`orders\` answers, one per attempt,
+    // before the call for that order code reaches it; \`seen[code]\` records
+    // each attempt's key.
+    const faults = {};
+    const seen = {};
     globalThis.fetch = async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       if (url.origin !== ${J(ORDERS_URL)}) return realFetch(input, init);
+      const code = typeof init?.body === "string" ? JSON.parse(init.body).code : undefined;
+      if (code !== undefined) (seen[code] ??= []).push(new Headers(init.headers).get("idempotency-key"));
+      const fault = code === undefined ? undefined : faults[code]?.shift();
+      if (fault !== undefined) return new Response("{}", { status: fault, headers: { "content-type": "application/json" } });
       return orders.fetch(new Request(url, init));
     };
     // A handle whose first \`transaction()\` never returns: the process died
@@ -119,6 +132,21 @@ export async function run() {
     check("effect-key: the callee stored <base>:<step>:<position> with the request's key as base",
       stored.includes("place-1:orders.createOrder:0"),
       { stored });
+    // retry
+    faults.T1 = [503, 429];
+    const kept = await send(createShipping(shippingHandle), "POST", "/api/workflows/place_order", { code: "T1" }, { "idempotency-key": "retry-1" });
+    check("retry: a 503 and a 429 are tried again with the same key; the body completes with one order",
+      kept.status < 300 && seen.T1?.length === 3 && new Set(seen.T1).size === 1 && (await ordersCoded("T1")) === 1,
+      { status: kept.status, attempts: seen.T1, orders: await ordersCoded("T1") });
+
+    // final-4xx
+    faults.F1 = [409, 409];
+    const refused = await send(createShipping(shippingHandle), "POST", "/api/workflows/place_order", { code: "F1" });
+    const refusedBody = await refused.text();
+    const shipped = (await shippingDb.query("select 1 from shipping.shipments where order_code = 'F1'")).rows.length;
+    check("final-4xx: any other 4xx is tried once and fails the body",
+      refused.status >= 400 && seen.F1?.length === 1 && shipped === 0 && (await ordersCoded("F1")) === 0,
+      { status: refused.status, body: refusedBody, attempts: seen.F1, shipped });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

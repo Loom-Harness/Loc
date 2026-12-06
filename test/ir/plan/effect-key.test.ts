@@ -63,13 +63,8 @@ describe("effect-key plan", () => {
     ]);
   });
 
-  it("holds the two owner answers (QA1, QA2) behind one function each", () => {
-    expect(remoteCallRetry()).toEqual({
-      attempts: 1,
-      networkErrors: false,
-      statuses: [],
-      backoffMs: 0,
-    });
+  it("retries network errors, 5xx and 429 (row 787); a final failure fails the step (row 788)", () => {
+    expect(remoteCallRetry()).toEqual({ networkErrors: true, serverErrors: true, statuses: [429] });
     expect(apiStepFinalFailure()).toBe("fail-step");
   });
 });

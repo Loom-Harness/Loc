@@ -24,6 +24,7 @@
 // ---------------------------------------------------------------------------
 
 import { polymorphicRowOf } from "../../../../generator/_api/polymorphic-row.js";
+import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js";
 import { zodForResponse } from "../../../../generator/_frontend/zod-schemas.js";
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
@@ -161,11 +162,14 @@ export function emitApiClientModule(
   out.push(`  readonly resource: string;`);
   out.push(`  readonly operationId: string;`);
   out.push(`  readonly status: number;`);
-  out.push(`  constructor(resource: string, operationId: string, status: number) {`);
+  out.push(`  /** The api-call step that failed, as a run's failure names it. */`);
+  out.push(`  readonly step: string;`);
+  out.push(`  constructor(resource: string, operationId: string, status: number, step: string) {`);
   out.push("    super(`in-system call ${resource}.${operationId} failed with status ${status}`);");
   out.push(`    this.resource = resource;`);
   out.push(`    this.operationId = operationId;`);
   out.push(`    this.status = status;`);
+  out.push(`    this.step = step;`);
   out.push(`  }`);
   out.push(`}`);
   out.push(``);
@@ -303,7 +307,7 @@ export function emitApiClientModule(
         out.push(`  if (res.status === 404) return null;`);
       }
       out.push(
-        `  if (!res.ok) throw new RemoteCallError(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, res.status);`,
+        `  if (!res.ok) throw new RemoteCallError(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, res.status, ${step});`,
       );
       if (parseSchema) {
         // Parse at the boundary: the callee's wire shape is a contract, and a
@@ -363,20 +367,31 @@ function effectKeyScope(): string[] {
     ``,
     `const RETRIED_STATUSES: ReadonlySet<number> = new Set(${JSON.stringify(retry.statuses)});`,
     ``,
-    `/** One call, tried up to ${retry.attempts} time(s) with the same request. */`,
+    `/** True for an answer tried again with the same key. */`,
+    `function retried(status: number): boolean {`,
+    `  return ${retry.serverErrors ? "status >= 500 || " : ""}RETRIED_STATUSES.has(status);`,
+    `}`,
+    ``,
+    `/** The wait before attempt \`attempt\` + 1: the one retry policy's backoff. */`,
+    `function retryBackoffMs(attempt: number): number {`,
+    `  return Math.min(${OUTBOX_RELAY.intervalMs} * 2 ** Math.min(attempt - 1, ${OUTBOX_RELAY.maxBackoffDoublings}), ${OUTBOX_RELAY.maxBackoffMs});`,
+    `}`,
+    ``,
+    `/** One call, tried up to ${OUTBOX_RELAY.maxAttempts} times with the same request: a network error${retry.serverErrors ? ", a 5xx" : ""}${retry.statuses.length > 0 ? ` or ${retry.statuses.join(", ")}` : ""} is tried again, any other answer is final. */`,
     `async function remoteFetch(url: URL, init: RequestInit): Promise<Response> {`,
     `  for (let attempt = 1; ; attempt += 1) {`,
-    `    const last = attempt >= ${retry.attempts};`,
+    `    const last = attempt >= ${OUTBOX_RELAY.maxAttempts};`,
     `    let res: Response;`,
     `    try {`,
     `      res = await fetch(url, init);`,
     `    } catch (err) {`,
     `      if (last || !${retry.networkErrors}) throw err;`,
-    `      await new Promise((r) => setTimeout(r, ${retry.backoffMs} * 2 ** (attempt - 1)));`,
+    `      await new Promise((r) => setTimeout(r, retryBackoffMs(attempt)));`,
     `      continue;`,
     `    }`,
-    `    if (last || !RETRIED_STATUSES.has(res.status)) return res;`,
-    `    await new Promise((r) => setTimeout(r, ${retry.backoffMs} * 2 ** (attempt - 1)));`,
+    `    if (last || !retried(res.status)) return res;`,
+    `    await res.body?.cancel();`,
+    `    await new Promise((r) => setTimeout(r, retryBackoffMs(attempt)));`,
     `  }`,
     `}`,
     ``,

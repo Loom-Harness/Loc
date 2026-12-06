@@ -654,9 +654,14 @@ durable step, named `<resource>.<operationId>`:
   the first request still runs it answers `409`. A server failure (`5xx`) keeps
   no answer, so a retry runs again. Keys are kept 24 hours. A request without
   the header runs as before.
-- **A failure fails the step.** A call is attempted once; a failure raises
+- **Retries keep the key.** A network error, a `5xx` or a `429` is tried again
+  with the same key under the one retry policy (5 attempts, backoff from
+  500 ms doubling); any other `4xx` is final.
+- **A failure fails the step.** A call that fails for good raises
   `RemoteCallError`, and the body fails like any failed step: the undos of the
-  committed steps run newest first.
+  committed steps run newest first, the run ends `failed`, and its failure
+  names the step (`orders.createOrder`) and the status. There are no outcome
+  arms to match on.
 
 ```ddd
 workflow placeOrder {
