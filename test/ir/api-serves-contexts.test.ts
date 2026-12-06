@@ -84,6 +84,80 @@ describe("loom.serves-context-unhosted", () => {
   });
 });
 
+const scaffolded = (apis: string, contexts: string, ds: string) => `
+system S {
+  subdomain A {
+    context Ca with scaffoldHandlers { aggregate Foo with crudish { name: string } repository Foos for Foo { } }
+    context Ca2 with scaffoldHandlers { aggregate Baz with crudish { name: string } repository Bazs for Baz { } }
+  }
+  subdomain B { context Cb with scaffoldHandlers { aggregate Bar with crudish { name: string } repository Bars for Bar { } } }
+  ${apis}
+  storage pg { type: postgres }
+  resource caState { for: Ca, kind: state, use: pg }
+  resource cbState { for: Cb, kind: state, use: pg }
+  deployable d { platform: node, contexts: [${contexts}], dataSources: [${ds}], serves: ${apis
+    .match(/api (\w+)/g)!
+    .map((a) => a.slice(4))
+    .join(", ")}, port: 3000 }
+}`;
+
+describe("loom.serves-context-unhosted — one diagnostic per unhosted context", () => {
+  it("names every route of a scaffolded api's unhosted context in one diagnostic", async () => {
+    const hits = await irDiags(scaffolded("api AApi with scaffoldApi(of: A)", "Cb", "cbState"));
+    // Ca and Ca2 are both unhosted: two diagnostics, not one per route.
+    expect(hits.map((h) => h.message.match(/context '(\w+)'/)![1]).sort()).toEqual(["Ca", "Ca2"]);
+    expect(hits[0]!.message).toContain("routes 'GET /");
+    expect(hits[0]!.message).toContain("'DELETE /");
+  });
+});
+
+describe("loom.serves-route-duplicate", () => {
+  async function dupes(src: string) {
+    const { model, errors } = await parseString(src);
+    expect(errors).toEqual([]);
+    return validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+      (d) => d.code === "loom.serves-route-duplicate",
+    );
+  }
+
+  it("refuses two apis scaffolding the same subdomain on one deployable, once per pair", async () => {
+    const hits = await dupes(
+      scaffolded("api X with scaffoldApi(of: B)\n  api Y with scaffoldApi(of: B)", "Cb", "cbState"),
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.message).toContain("from both api 'X' and api 'Y'");
+    expect(hits[0]!.message).toContain("'POST /bars'");
+    expect(hits[0]!.message).toContain("'DELETE /bars/{id}'");
+  });
+
+  it("refuses one api declaring a method and path twice, parameters compared by position", async () => {
+    const hits = await dupes(
+      sys(
+        `deployable ab { platform: node, contexts: [Ca, Ca2, Cb], dataSources: [caState, ca2State, cbState], serves: RApi, port: 3000 }`,
+        `api RApi {
+    route POST "/echo/{text}" -> Ca.Echo
+    route POST "/echo/{other}" -> Ca.Echo
+  }`,
+      ),
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.message).toContain("Api 'RApi'");
+    expect(hits[0]!.message).toContain("more than once");
+  });
+
+  it("NON-VACUITY: distinct apis, and one api split across deployables, are legal", async () => {
+    expect(
+      await dupes(
+        scaffolded(
+          "api X with scaffoldApi(of: A)\n  api Y with scaffoldApi(of: B)",
+          "Ca, Cb",
+          "caState, cbState",
+        ),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("loom.api-no-surface", () => {
   const deployable =
     "deployable ab { platform: node, contexts: [Ca, Ca2, Cb], dataSources: [caState, ca2State, cbState], serves: AApi, port: 3000 }";

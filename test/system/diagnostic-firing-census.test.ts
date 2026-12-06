@@ -4146,6 +4146,16 @@ system S {
     "deployable web { platform: web design: mantine targets: api ui: WebApp serves: OrdersApi port: 3001 }",
     { ui: true },
   ),
+  // Two apis scaffolding one subdomain, served by the deployable hosting it.
+  "loom.serves-route-duplicate": `
+system S {
+  subdomain A { context Ca with scaffoldHandlers { aggregate Foo with crudish { name: string } repository Foos for Foo } }
+  api X with scaffoldApi(of: A)
+  api Y with scaffoldApi(of: A)
+  storage pg { type: postgres }
+  resource caState { for: Ca, kind: state, use: pg }
+  deployable ab { platform: node contexts: [Ca] dataSources: [caState] serves: X, Y port: 3001 }
+}`,
   "loom.serves-unknown-api": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: GhostApi port: 3002 }",
   ),
