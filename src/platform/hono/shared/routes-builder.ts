@@ -1,4 +1,3 @@
-import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
@@ -1453,9 +1452,11 @@ export function buildRoutesFile(
   // `requireJsonContentType`).
   const problemNamed = ["ProblemDetails", "frameworkProblemBody", "newApp", "problemParams"];
   const assembledSoFar = lines.join("\n");
-  // The shared guid wire schema, only when a route actually declares one.
-  // ASCII order puts it between the two `P`/`f` names above.
-  if (/\bUuidString\b/.test(spellMarkers(assembledSoFar))) problemNamed.splice(1, 0, "UuidString");
+  // The shared guid wire schema, only when a route actually declares one:
+  // keyed on its import symbol, never the spelled word, so a model type named
+  // `UuidString` does not mint the library import beside its own.  ASCII
+  // order puts it between the two `P`/`f` names above.
+  if (refsTsSymbol(assembledSoFar, "UuidString")) problemNamed.splice(1, 0, "UuidString");
   if (/\bparseIfMatch\(/.test(assembledSoFar)) problemNamed.push("parseIfMatch");
   if (/\brequireJsonContentType\(/.test(assembledSoFar))
     problemNamed.push("requireJsonContentType");

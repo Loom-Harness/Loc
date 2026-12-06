@@ -37,6 +37,7 @@ import {
 } from "../../../ir/plan/server-default.js";
 import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
+import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
 import {
@@ -1067,14 +1068,15 @@ function emitRouteHandler(
         head.push(...renderCacheHit(cached.read, cachedId, cachedResponseType, "    ", "httpCtx"));
       }
       head.push(`    const __result = await ${call};`);
-      if (routeCc?.sendsETag) head.push(`    httpCtx.header("etag", versionETag(__cc.version!));`);
+      if (routeCc?.sendsETag)
+        head.push(`    httpCtx.header("etag", versionETag(__cc.${ROW_VERSION_FIELD}!));`);
       if (cached && cachedId) {
         head.push(
           ...renderCacheStore(
             cached.read,
             cachedId,
             "__result",
-            routeCc?.sendsETag ? "versionETag(__cc.version!)" : "null",
+            routeCc?.sendsETag ? `versionETag(__cc.${ROW_VERSION_FIELD}!)` : "null",
             "    ",
             "httpCtx",
           ),
@@ -1107,7 +1109,7 @@ function emitRouteHandler(
 /** The tagged value an expected-failure handler's dispatch answers. */
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
-const CONCURRENCY_CARRIER_TS = "{ ifMatch?: string; version?: number }";
+const CONCURRENCY_CARRIER_TS = `{ ifMatch?: string; ${ROW_VERSION_FIELD}?: number }`;
 
 /** The lines right after the handler's versioned load: a write compares the
  *  client's `If-Match` (the loaded version when absent) with the loaded
@@ -1125,7 +1127,7 @@ function concurrencyLines(
       `${at.pad}if (__expected !== ${version}) throw new ${T.ConcurrencyError}(${JSON.stringify(cc.aggregate.name)}, ${at.id});`,
     ];
   }
-  if (at.viaDispatch) return [`${at.pad}__cc.version = ${version};`];
+  if (at.viaDispatch) return [`${at.pad}__cc.${ROW_VERSION_FIELD} = ${version};`];
   return at.sendsETag ? [`${at.pad}httpCtx.header("etag", versionETag(${version}));`] : [];
 }
 
@@ -1186,8 +1188,8 @@ function dispatchFunction(
   const usesUser = /\bcurrentUser\b/.test(text);
   const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${f.field}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
   const params = [
-    `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? "EntityManager" : `NodePgDatabase<typeof ${TT.schema}>`}`,
-    `${/\bevents\b/.test(text) ? "events" : "_events"}: DomainEventDispatcher`,
+    `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}`,
+    `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("../auth/user-types").User`] : []),
     ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
@@ -1746,11 +1748,18 @@ export function buildContextDispatchFile(
     apiHelpers,
   );
   const imports: string[] = ["// Auto-generated.  Do not edit by hand."];
+  // The library names a model type can also take (`DomainError`,
+  // `NodePgDatabase`, `DomainEventDispatcher`, …) are referenced through their
+  // symbols, so the module finalizer imports them under an alias beside a
+  // same-named domain type; only the names no model type can take are
+  // imported by hand.
   imports.push(
     tsImportSlot("~/domain/ids"),
-    ...bodyImports.errors,
-    ...bodyImports.events,
-    ...bodyImports.db,
+    ...(/\bdeferredDispatcher\(/.test(bodyStr)
+      ? ['import { deferredDispatcher } from "../domain/events";']
+      : []),
+    ...(/\bEvents\./.test(bodyStr) ? ['import type * as Events from "../domain/events";'] : []),
+    ...(usingMikro ? [] : [tsImportSlot("~/db/schema")]),
     ...bodyImports.aggs,
     ...bodyImports.repos,
     ...bodyImports.valueObjects,
