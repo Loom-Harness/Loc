@@ -1,40 +1,46 @@
-// Test stubs for test cases with no executable test — what `ddd scaffold`
-// writes into the `.ddd` beside each such `testCase`.
+// Test stubs for test cases with no executable test — one operation, read by
+// the toolkit's `scaffoldTestStubs` (and so by the `loom_scaffold_tests` agent
+// tool) and by `ddd scaffold`.
 //
-// A stub is a top-level `test e2e … verifies <TestCase>` whose body holds the
-// requirement chain as comments and no `expect`, so the model refuses it
+// A stub is a top-level `test e2e … verifies <TestCase>` inserted after the
+// test case (a `ModelPatch`, applied through `applyPatches`).  Its body holds
+// the requirement chain as comments and no `expect`, so the model refuses it
 // (`loom.test-verifies-without-expect`) until the author writes the
 // assertion: the error is the to-do, and an unfilled stub can never roll its
 // requirement up to VERIFIED.  A test case that already has an executable
-// test gets none, and no existing test is ever edited.  Pure: the caller
-// reads and writes the files.
+// test gets none, and no existing test is ever edited.
 
+import type { ModelPatch } from "../diagnostics/contract.js";
 import type { EnrichedLoomModel, RequirementIR, TestCaseIR } from "../ir/types/loom-ir.js";
 
-/** One stub to insert: `text` goes at `offset` of the source at `path`. */
-export interface TestStubInsertion {
-  path: string;
-  offset: number;
+/** One stub: the test case it backs and the patch that inserts it. */
+export interface TestStub {
   testCase: string;
-  text: string;
+  patch: ModelPatch;
 }
 
-export type TestStubPlan =
-  | { ok: true; insertions: TestStubInsertion[] }
-  | { ok: false; reason: string };
+export type TestStubPlan = { ok: true; stubs: TestStub[] } | { ok: false; reason: string };
+
+/** What `scaffoldTestStubs` / `loom_scaffold_tests` answer: the patched
+ *  source and the stubs it inserted, or why it inserted none. */
+export interface TestStubResult {
+  ok: boolean;
+  /** The source with every stub inserted; the input unchanged when `ok` is false. */
+  source: string;
+  stubs: TestStub[];
+  /** Why no stub was inserted (no backend to run against, an unknown
+   *  `against`, a patch that did not resolve). */
+  reason?: string;
+}
 
 /** The stubs for every test case without an executable test.  `against`
  *  names the deployable each stub runs against; absent, it is the model's
  *  only backend deployable. */
-export function planTestStubs(
-  loom: EnrichedLoomModel,
-  sourceTexts: ReadonlyMap<string, string>,
-  against?: string,
-): TestStubPlan {
+export function planTestStubs(loom: EnrichedLoomModel, against?: string): TestStubPlan {
   const missing = loom.testCases.filter(
     (tc) => (loom.traceability.execTestsByTestCase[tc.id] ?? []).length === 0,
   );
-  if (missing.length === 0) return { ok: true, insertions: [] };
+  if (missing.length === 0) return { ok: true, stubs: [] };
 
   const deployables = loom.systems.flatMap((s) => s.deployables);
   let target = against;
@@ -54,28 +60,25 @@ export function planTestStubs(
   }
 
   const requirements = new Map(loom.requirements.map((r) => [r.id, r]));
-  const insertions: TestStubInsertion[] = [];
-  for (const tc of missing) {
-    const at = locateTestCase(tc.id, sourceTexts);
-    if (!at) continue;
-    // A blank line also separates the stub from a declaration that follows.
-    const rest = sourceTexts.get(at.path)?.slice(at.offset) ?? "";
-    const gap = rest.trim() === "" || rest.startsWith("\n\n") ? "" : "\n";
-    insertions.push({
-      ...at,
+  return {
+    ok: true,
+    stubs: missing.map((tc) => ({
       testCase: tc.id,
-      text: renderStub(tc, requirements.get(tc.verifies), target) + gap,
-    });
-  }
-  return { ok: true, insertions };
+      patch: {
+        op: "insert",
+        target: `testCase ${tc.id}`,
+        position: "after",
+        source: renderStub(tc, requirements.get(tc.verifies), target),
+      },
+    })),
+  };
 }
 
-/** The stub text, starting with the blank line that separates it from the
+/** The stub text, led by the blank line that separates it from the
  *  `testCase` it follows. */
 function renderStub(tc: TestCaseIR, req: RequirementIR | undefined, against: string): string {
   const title = tc.title || req?.title || tc.id;
   const lines = [
-    "",
     "",
     `test e2e ${JSON.stringify(`${tc.id}: ${title}`)} against ${against} verifies ${tc.id} {`,
   ];
@@ -83,29 +86,4 @@ function renderStub(tc: TestCaseIR, req: RequirementIR | undefined, against: str
   if (tc.title) lines.push(`  // ${tc.id}: ${tc.title}`);
   lines.push("  // Write the expect(…) that shows this holds.", "}");
   return lines.join("\n");
-}
-
-/** Where a `testCase <id> verifies … { … }` declaration ends.  A test case's
- *  body holds only a title string and a `covers` list, so its first `}` is its
- *  own (a `}` inside the title string is skipped). */
-function locateTestCase(
-  id: string,
-  sourceTexts: ReadonlyMap<string, string>,
-): { path: string; offset: number } | undefined {
-  const head = new RegExp(
-    `\\btestCase\\s+${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+verifies\\b`,
-  );
-  for (const [path, text] of sourceTexts) {
-    const m = head.exec(text);
-    if (!m) continue;
-    let i = text.indexOf("{", m.index);
-    let inString = false;
-    for (i += 1; i < text.length; i++) {
-      const ch = text[i];
-      if (ch === "\\" && inString) i++;
-      else if (ch === '"') inString = !inString;
-      else if (ch === "}" && !inString) return { path, offset: i + 1 };
-    }
-  }
-  return undefined;
 }

@@ -2,10 +2,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Command } from "commander";
 import ignore from "ignore";
-import { generate as generateModel } from "../../api/index.js";
+import { applyPatches, generate as generateModel } from "../../api/index.js";
 import { hatchViews } from "../../api/render.js";
 import { LOOM_VERSION } from "../../api/report.js";
-import { planTestStubs, type TestStubInsertion } from "../../api/test-stubs.js";
+import { planTestStubs, type TestStub } from "../../api/test-stubs.js";
 import {
   DEFAULT_SOURCE_LOCALE,
   type EnrichedLoomModel,
@@ -637,44 +637,55 @@ async function runScaffold(file: string, outDir: string, options: RunOptions = {
   console.log(
     `${options.dryRun ? "Would write" : "Wrote"} ${missing.length} hatch file(s) in ${outDir}, already present: ${present}`,
   );
-  writeTestStubs(rendered.loom, rendered.sourceTexts, options);
+  await writeTestStubs(rendered.loom, rendered.sourceTexts, options);
 }
 
 /** Inserts a `test e2e … verifies <TestCase>` stub after each test case
- *  that has no executable test (`src/api/test-stubs.ts`).  A stub asserts
- *  nothing, so the model refuses it until its `expect` is written. */
-function writeTestStubs(
+ *  that has no executable test — the toolkit's stub operation
+ *  (`src/api/test-stubs.ts`), its patches applied to the `.ddd` that declares
+ *  each test case.  A stub asserts nothing, so the model refuses it until its
+ *  `expect` is written. */
+async function writeTestStubs(
   loom: EnrichedLoomModel,
   sourceTexts: Map<string, string>,
   options: RunOptions,
-): void {
-  const plan = planTestStubs(loom, sourceTexts, options.against);
+): Promise<void> {
+  const plan = planTestStubs(loom, options.against);
   if (!plan.ok) {
     console.error(plan.reason);
     process.exit(1);
   }
-  const byPath = new Map<string, TestStubInsertion[]>();
-  for (const ins of plan.insertions) {
-    byPath.set(ins.path, [...(byPath.get(ins.path) ?? []), ins]);
+  const byFile = new Map<string, TestStub[]>();
+  for (const stub of plan.stubs) {
+    const head = new RegExp(`\\btestCase\\s+${escapeRegExp(stub.testCase)}\\s+verifies\\b`);
+    const file = [...sourceTexts.keys()].find((f) => head.test(sourceTexts.get(f)!));
+    if (file) byFile.set(file, [...(byFile.get(file) ?? []), stub]);
   }
-  for (const [file, insertions] of byPath) {
-    let text = sourceTexts.get(file) ?? "";
-    // Back to front, so each offset still points into unedited text.
-    for (const ins of [...insertions].sort((a, b) => b.offset - a.offset)) {
-      text = text.slice(0, ins.offset) + ins.text + text.slice(ins.offset);
+  for (const [file, stubs] of byFile) {
+    const result = await applyPatches(
+      sourceTexts.get(file)!,
+      stubs.map((s) => s.patch),
+    );
+    if (!result.ok) {
+      console.error(`${file}: ${result.errors.map((e) => e.message).join("; ")}`);
+      process.exit(1);
     }
-    for (const ins of insertions) {
+    for (const stub of stubs) {
       console.log(
-        `  ${options.dryRun ? "would stub" : "stubbed"}         ${ins.testCase} in ${file}`,
+        `  ${options.dryRun ? "would stub" : "stubbed"}         ${stub.testCase} in ${file}`,
       );
     }
-    if (!options.dryRun) fs.writeFileSync(file, text, "utf8");
+    if (!options.dryRun) fs.writeFileSync(file, result.text, "utf8");
   }
-  if (plan.insertions.length > 0) {
+  if (plan.stubs.length > 0) {
     console.log(
-      `${options.dryRun ? "Would write" : "Wrote"} ${plan.insertions.length} test stub(s); each fails validation until its expect(…) is written.`,
+      `${options.dryRun ? "Would write" : "Wrote"} ${plan.stubs.length} test stub(s); each fails validation until its expect(…) is written.`,
     );
   }
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** After deleting a file, walk its parent chain up to (but never including)

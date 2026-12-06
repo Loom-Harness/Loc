@@ -282,7 +282,7 @@ aggregate LoginSession {
 
 A test that `verifies` a test case is its evidence, so it must assert something: one with no `expect` is refused (`loom.test-verifies-without-expect`) — an empty body would pass by doing nothing and turn its requirement VERIFIED.
 
-`ddd scaffold <file.ddd> -o <out>` writes a stub after each test case that has no executable test, from its title and its requirement, against the model's only backend deployable (`--against <deployable>` names another). It never edits an existing test:
+`ddd scaffold <file.ddd> -o <out>` (and the `loom_scaffold_tests` agent tool, the same operation over `loom_apply_patch` inserts at `testCase <id>`) writes a stub after each test case that has no executable test, from its title and its requirement, against the model's only backend deployable (`--against <deployable>` names another). It never edits an existing test:
 
 ```
 testCase TC-002 verifies AC-001 { title: "known user logs in" }
