@@ -38,6 +38,7 @@ import {
 } from "../../util/principal.js";
 import { PROVENANCE_LINEAGE_FIELD } from "../../util/provenance-carrier.js";
 import { isRepoVerbAt, repositoryVerb } from "../../util/repository-contract.js";
+import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import { findVerb } from "../../util/resource-verbs.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { durationUnitOf } from "../../util/temporal.js";
@@ -2112,6 +2113,12 @@ export class Elaborator {
             return Ty.prim("string");
           case "string[]":
             return Ty.array(Ty.prim("string"));
+          case "QueueStats": {
+            const rec = this.index.find("payload", QUEUE_STATS_TYPE, ms);
+            return rec && isPayloadDecl(rec)
+              ? Ty.record({ of: "payload", ref: rec })
+              : Ty.unknown("unresolved-type");
+          }
           default:
             return Ty.never;
         }

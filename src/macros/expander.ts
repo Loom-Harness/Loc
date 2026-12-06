@@ -71,6 +71,7 @@ import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } fro
 import { _withOrigin } from "./api/factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
+import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
 import { contractRecords } from "./stdlib/scaffold/_contracts-shared.js";
 
@@ -308,6 +309,8 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     // type, so no contract is derived from it; the syntax error is reported.
     if (kind === "context" && !hasSyntaxErrors(doc)) {
       spliceImplicitApiContracts(node as BoundedContext, inv);
+      const stats = queueStatsRecords(node as BoundedContext);
+      if (stats.length > 0) spliceIntoTarget(node, stats);
     }
   }
   void isSystem; // imported for symmetry with future system-level macros

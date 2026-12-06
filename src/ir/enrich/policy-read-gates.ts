@@ -25,7 +25,8 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { findVerb } from "../../util/resource-verbs.js";
+import { walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 
 export function applyPolicyReadGates(
   repos: RepositoryIR[],
@@ -116,6 +117,22 @@ export function handlerReadAggregates(statements: WorkflowStmtIR[]): string[] {
   return out;
 }
 
+/** The resources a body reads — a call of a verb that changes nothing outside
+ *  the system (`files.get`, `files.list`, `jobs.stats()`), at any nesting
+ *  depth, in first-read order.  A `policy { read <resource> requires … }`
+ *  gate covers exactly these calls. */
+export function bodyReadResources(statements: readonly WorkflowStmtIR[]): string[] {
+  const out: string[] = [];
+  for (const st of statements)
+    walkWorkflowStmtExprsDeep(st, (e) => {
+      if (e.kind !== "call" || e.callKind !== "resource-op" || !e.resourceOp) return;
+      const op = e.resourceOp;
+      if (findVerb(op.resourceKind, op.verb)?.effect !== false) return;
+      if (!out.includes(op.resourceName)) out.push(op.resourceName);
+    });
+  return out;
+}
+
 const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
 const sameExpr = (a: unknown, b: unknown): boolean =>
   JSON.stringify(a, withoutOrigin) === JSON.stringify(b, withoutOrigin);
@@ -131,7 +148,7 @@ function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
     leading.push(st);
   }
   const gates: WorkflowStmtIR[] = [];
-  for (const agg of handlerReadAggregates(h.statements)) {
+  for (const agg of [...handlerReadAggregates(h.statements), ...bodyReadResources(h.statements)]) {
     const rule = byAggregate.get(agg);
     if (!rule) continue;
     if (leading.some((st) => st.kind === "requires" && sameExpr(st.expr, rule.gate))) continue;

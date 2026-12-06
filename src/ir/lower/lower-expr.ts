@@ -88,6 +88,7 @@ import {
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
+import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import { findVerb, type ResourceVerbDef } from "../resource-verbs.js";
 import { variantTag } from "../stdlib/unions.js";
 import type {
@@ -216,6 +217,8 @@ function verbResultType(verbDef: ResourceVerbDef | undefined): TypeIR {
       return { kind: "primitive", name: "string" };
     case "string[]":
       return { kind: "array", element: { kind: "primitive", name: "string" } };
+    case "QueueStats":
+      return { kind: "entity", name: QUEUE_STATS_TYPE, declKind: "payload" };
     default:
       return { kind: "primitive", name: "string" };
   }

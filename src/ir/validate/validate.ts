@@ -407,7 +407,7 @@ export function validateLoomModel(
   // bundled in a system's modules or sits at the top level.
   for (const c of allContexts(loom)) {
     validateQueryableWheres(c, diags);
-    validatePolicyReadGates(c, diags);
+    validatePolicyReadGates(c, diags, systemOfContext.get(c));
     validateProjectionGates(c, diags);
     validateWorkflowInstanceReadGates(c, diags);
     validateRetrievals(c, diags);
