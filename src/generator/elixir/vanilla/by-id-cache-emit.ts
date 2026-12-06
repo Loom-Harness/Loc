@@ -20,7 +20,7 @@
 //     `x-cache-status` says which one happened;
 //   - the repository's writing functions pipe their result through
 //     `evict_written/1`, which evicts the written id's whole entry once the
-//     write commits (`<App>.PostCommit.run/1` — now outside a transaction,
+//     write commits (`<App>.Platform.PostCommit.run/1` — now outside a transaction,
 //     after the commit inside a transactional workflow).
 //
 // A store that refuses a call never fails the request: a read falls back to the

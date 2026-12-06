@@ -426,7 +426,7 @@ function renderStateSchema(
   const pkType = corrField && corrField.type.kind === "id" ? ectoIdType() : ":string";
   const table = workflowStateTableName(wf.name);
   // A value object is its leaf columns plus a virtual field (D-ONE-SCHEMA),
-  // as on an aggregate; `<App>.Repo.Records` composes and decomposes it.
+  // as on an aggregate; `<App>.Platform.Records` composes and decomposes it.
   const enumsByName = new Map(enums.map((e) => [e.name, e]));
   const voPools = { vos: new Map(valueObjects.map((v) => [v.name, v])), enums: enumsByName };
   const valueSpecs: string[] = [];

@@ -257,7 +257,7 @@ export function emitVanillaShellFiles(
     );
   }
   out.set(hostFile(appName, "repo.ex"), renderVanillaRepo(appName, appModule));
-  // Cross-backend log envelope — `<App>.LogFormatter` renders one JSON
+  // Cross-backend log envelope — `<App>.Platform.LogFormatter` renders one JSON
   // line per Logger event preserving the catalog metadata (event,
   // request_id, method, path, status, duration_ms, …).  Wired into
   // `:logger`'s default formatter via config/config.exs.
@@ -276,7 +276,7 @@ export function emitVanillaShellFiles(
   // Post-commit effect buffer a transactional workflow opens (M-T4.3 item 6).
   out.set(platformFile(appName, "PostCommit"), renderPostCommit(appModule));
   // The typed guard denial a pure body (`function` / `domainService` /
-  // pure-core op) raises — `<App>.GuardError`, with the rung in its `:kind`
+  // pure-core op) raises — `<App>.Kernel.GuardError`, with the rung in its `:kind`
   // field so the controller rescue routes on a FIELD rather than on the
   // message prefix.  Domain layer, not `<App>Web.*`: `function-emit` /
   out.set(kernelFile(appName, "GuardError"), renderGuardErrorModule(appModule));
@@ -994,7 +994,11 @@ function renderVanillaRouter(
     withStaticSubpathGuards(routes)
       .map((r) =>
         r.guard
-          ? `    match :*, "${r.path}", ${webPlatformModule(webModule, "NotFoundController")}, :not_found`
+          ? // The unit's scope prefixes every controller alias, so the platform
+            // controller sits in an unaliased scope of its own.
+            `    scope "/", alias: false do
+      match :*, "${r.path}", ${webPlatformModule(webModule, "NotFoundController")}, :not_found
+    end`
           : `    ${r.method} "${r.path}", ${r.controller}, ${r.action}`,
       )
       .join("\n");

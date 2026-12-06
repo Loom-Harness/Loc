@@ -66,7 +66,7 @@ function renderPureBlock(stmts: StmtIR[], rc: RenderCtx): string[] {
         break;
       case "precondition":
       case "requires":
-        // The typed `<App>.GuardError` — its `:kind` field is what the
+        // The typed `<App>.Kernel.GuardError` — its `:kind` field is what the
         // controller rescue routes on, so `:message` is free text: a named
         // rule's text, else the domain-floor sentence.
         lines.push(guardRaiseLine(s, renderExpr(s.expr, rc), appModuleOf(rc.contextModule)));

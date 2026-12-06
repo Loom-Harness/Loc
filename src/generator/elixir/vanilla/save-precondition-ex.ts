@@ -9,7 +9,7 @@
 // `UPDATE … SET id = id WHERE id = $1 AND <predicate>` that locks the row it
 // matches until the transaction ends.  Zero rows on a row that exists means the
 // stored row no longer satisfies the predicate, so the declared error is raised
-// (`<App>.SavePreconditionError`, answered by the fault handler) before anything
+// (`<App>.Kernel.SavePreconditionError`, answered by the fault handler) before anything
 // is written; one row means the predicate held and the row stays locked, so the
 // write that follows is atomic with the check.
 //

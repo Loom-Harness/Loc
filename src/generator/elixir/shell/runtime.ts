@@ -210,7 +210,7 @@ end
  * (`Task.async` / Oban jobs) — a background job that needs the correlation id
  * must copy it into the child explicitly.
  */
-/** `<App>.PostCommit` — the request-path post-commit seam (D-WRITE-TX, M-T4.3
+/** `<App>.Platform.PostCommit` — the request-path post-commit seam (D-WRITE-TX, M-T4.3
  *  item 6).  A transactional workflow opens a process-dictionary buffer around
  *  its `Repo.transaction/1`; every after-commit effect (the context
  *  `Dispatcher.AfterCommit` fan-out, the PubSub broadcast, an ephemeral broker

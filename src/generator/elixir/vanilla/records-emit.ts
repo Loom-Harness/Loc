@@ -1,6 +1,6 @@
 import { platformModule, platformTestModule } from "../layout.js";
 // ---------------------------------------------------------------------------
-// `<App>.Repo.Records` — the one place a table-backed schema is read or written.
+// `<App>.Platform.Records` — the one place a table-backed schema is read or written.
 // It lives under `<App>.Repo` (beside the Ecto repo, never inside it), where no
 // context module can land: a context is `<App>.<Context>`, one segment deep.
 //

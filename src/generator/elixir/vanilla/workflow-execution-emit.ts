@@ -980,7 +980,7 @@ export function elixirWorkflowTarget(
 
     // `emit E { … }` reaches the context's in-process reactors through
     // `Dispatcher.AfterCommit` and broadcasts, both on success only; inside a
-    // transaction `<App>.PostCommit` holds them until the commit and drops
+    // transaction `<App>.Platform.PostCommit` holds them until the commit and drops
     // them on a rollback.
     emit: (st) => {
       const struct = `%${areaNamespace(contextModule, "events")}.${N.type(st.eventName)}{${fieldsOf(st.fields)}}`;

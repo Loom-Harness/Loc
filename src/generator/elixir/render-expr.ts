@@ -1582,7 +1582,7 @@ function renderNew(fields: { name: string; value: string }[], e: NewExpr, ctx: R
 
 /** Range-check an integer `+ - *` result (RS-48).  Elixir integers are
  *  unbounded, so the declared int32 / int64 bound is enforced here; the refusal
- *  is the typed `<App>.GuardError` with kind `:overflow`, which the controller
+ *  is the typed `<App>.Kernel.GuardError` with kind `:overflow`, which the controller
  *  rescue answers as the `arithmetic-overflow` class (the domain floor's status,
  *  its own code and fixed detail, no `errors[]`). */
 function exCheckedInt(expr: string, kind: IntegralKind | null, ctx: RenderCtx): string {

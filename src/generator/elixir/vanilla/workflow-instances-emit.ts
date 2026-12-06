@@ -10,7 +10,7 @@
 //     `emitWorkflowStateSchemas`, called by the orchestrator (not here); plain
 //     Ecto that agrees byte-for-byte with the saga table the migrations
 //     builder derives.
-//   - `<App>Web.WorkflowInstancesController` — `GET /workflows/<snake>/
+//   - `<App>Web.<Api>.WorkflowInstancesController` — `GET /workflows/<snake>/
 //     instances` (list) + `.../instances/:id` (by-id) reading that schema
 //     via `<App>.Repo.all` / `.get`, projecting the cross-backend
 //     `instanceWireShape` (camelCase keys ← snake struct fields).  A missing

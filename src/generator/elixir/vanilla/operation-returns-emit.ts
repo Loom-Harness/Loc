@@ -654,7 +654,7 @@ interface OneEmitParts {
    *  the `_outbox` INSERT, so it MUST run inside the persist transaction:
    *  "row saved" and "event owed" commit or roll back as one. */
   dispatch: string[];
-  /** `<App>.PostCommit.broadcast(...)` — the SSE / LiveView wire.  MUST run AFTER
+  /** `<App>.Platform.PostCommit.broadcast(...)` — the SSE / LiveView wire.  MUST run AFTER
    *  the transaction commits — the op's own persist transaction here, and the
    *  enclosing transactional workflow's, which `PostCommit` waits for when one
    *  is open (M-T4.3 item 6).  Inside it, a commit failure still rolls the write
@@ -1598,7 +1598,7 @@ export function renderReturningStmt(
     case "requires":
       // Raise form — reached only by the pure-core / document / function paths
       // (HTTP-boundary ops hoist guards to `with ensure(…)` for a 422 / 403
-      // denial).  The typed `<App>.GuardError` carries the classification in its
+      // denial).  The typed `<App>.Kernel.GuardError` carries the classification in its
       // `:kind` field, so the `:message` is the SAME `denialMessage(s)` the
       // `ensure` path emits — a named rule's text when it has one.
       return guardRaiseLine(s, renderExpr(s.expr, rc), appModuleOf(rc.contextModule));
@@ -1788,7 +1788,7 @@ function renderProvenancedAssign(
  *  load the aggregate, run the op, then translate the tagged result — a success
  *  to 200 + body, each error variant to its RFC-7807 ProblemDetails status. */
 // A rejected `requires` / `precondition` in an operation / function /
-// domain-service body RAISES the typed `<App>.GuardError` (`guardRaise` in
+// domain-service body RAISES the typed `<App>.Kernel.GuardError` (`guardRaise` in
 // `denial.ts`, shared with the `function-emit` / `domain-service-emit`
 // siblings).  A controller action appends this `rescue` clause so the raise maps
 // to the same HTTP status the other backends return — `requires` → 403 (Hono
@@ -1801,7 +1801,7 @@ function renderProvenancedAssign(
 // therefore unwritable: a named rule's text carries no fixed prefix and would
 // fall to the `reraise` → 500.  With the
 // classification out of band the detail is free text, and no `reraise`
-// arm is needed either — an exception that is not a `<App>.GuardError` is
+// arm is needed either — an exception that is not a `<App>.Kernel.GuardError` is
 // simply not rescued and propagates with its own stacktrace (still a 500 for a
 // genuine bug, one construct less to keep in lockstep).  Only the STATUS +
 // TITLE are resolved.
@@ -1824,7 +1824,7 @@ export function guardRescue(appModule: string, overrides?: ErrorStatusMap): stri
 
 export function renderReturningOpControllerAction(
   /** The APP module (`Api`), not the aliased context (`Sales`) — the rescue
-   *  below names `<App>.GuardError`, which lives in the domain root. */
+   *  below names `<App>.Kernel.GuardError`, which lives in the domain root. */
   appModule: string,
   ctxModule: string,
   agg: AggregateIR,

@@ -554,7 +554,7 @@ function pureOpInvariantFloor(
 //
 //   def create(attrs)        :: {:ok, t} | {:error, {atom(), term()}}
 //        = mint the id, check the create's guards, fold its events from zero
-//   def <op>(state, params)  :: t   (raises <App>.GuardError on a failed guard)
+//   def <op>(state, params)  :: t   (raises <App>.Kernel.GuardError on a failed guard)
 //        = the op's guards + its events folded onto `state`
 //
 // The create's failed guard RETURNS `{:error, term}` (the denial term the

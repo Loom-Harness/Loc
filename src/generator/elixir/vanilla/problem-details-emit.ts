@@ -842,7 +842,7 @@ end
  *  controller, and the workflow-instances reader.
  *
  *  @param problemDetailsAlias the alias under which the emitting controller
- *  refers to `<App>Web.ProblemDetails` (every opting controller aliases it). */
+ *  refers to `<App>Web.Platform.ProblemDetails` (every opting controller aliases it). */
 export function renderPathIdCastPlug(problemDetailsAlias = "ProblemDetails"): string {
   return `  plug :__cast_path_id
 

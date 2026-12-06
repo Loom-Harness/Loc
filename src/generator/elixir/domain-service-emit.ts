@@ -27,7 +27,7 @@
 //
 // Operation bodies render through the shared statement/expression path —
 // parameters resolve as bare snake-cased locals (refKind `param`), there is no
-// `this`.  `precondition`/`requires` raise the typed `<App>.GuardError` guard
+// `this`.  `precondition`/`requires` raise the typed `<App>.Kernel.GuardError` guard
 // (the exact shape the aggregate-op body emits).  An `or`-union return
 // reuses the EXACT tagged-tuple convention the vanilla returning-op path emits
 // (`{:ok, value} | {:error, "<tag>", data_map}`) — no new union machinery; a
@@ -509,7 +509,7 @@ function renderStatement(
       return `    ${escapeElixirIdent(snake(s.name))} = ${renderExpr(s.expr, rc)}`;
     case "precondition":
     case "requires":
-      // Bug-shaped guard → raise the typed `<App>.GuardError` (the same shape
+      // Bug-shaped guard → raise the typed `<App>.Kernel.GuardError` (the same shape
       // the aggregate operation body emits).  The `:kind` field is the routing
       // key the controller rescue reads, so `:message` is free text: a named
       // rule's text, else the domain-floor sentence.

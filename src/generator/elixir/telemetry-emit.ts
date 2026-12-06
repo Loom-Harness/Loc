@@ -8,7 +8,7 @@ import { platformModule } from "./layout.js";
 // Phoenix's `Endpoint` already mounts `plug Plug.Telemetry,
 // event_prefix: [:phoenix, :endpoint]`, which fires
 // `[:phoenix, :endpoint, :start]` and `[:phoenix, :endpoint, :stop]` on every
-// request.  This emitter renders a `<AppModule>.Telemetry` module that
+// request.  This emitter renders a `<AppModule>.Platform.Telemetry` module that
 // attaches handlers to those events and translates them into the neutral
 // log-event catalog identity (`request_start` / `request_end`) — so the same
 // envelope shape and `event:` key surface on the Phoenix backend as on
@@ -88,7 +88,7 @@ defmodule ${platformModule(appModule, "Telemetry")} do
 
     # The Prometheus aggregator listens to the same [:phoenix, :endpoint, :stop]
     # event as the log handler above and serves the exposition at GET /metrics
-    # (<AppModule>Web.MetricsController -> TelemetryMetricsPrometheus.Core.scrape/0).
+    # (<AppModule>Web.Platform.MetricsController -> TelemetryMetricsPrometheus.Core.scrape/0).
     children = [
       {TelemetryMetricsPrometheus.Core, metrics: metrics()}
     ]

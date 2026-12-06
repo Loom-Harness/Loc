@@ -10,7 +10,7 @@
 // So a denial is a 2-TUPLE — `{:precondition_failed, "<message>"}` — and the
 // reason term flows through `{:error, reason}` catch-alls exactly as a bare
 // atom would.  The message is built by the SAME rule the other four
-// backends use (the `raise(<App>.GuardError, …)` path below here, and the
+// backends use (the `raise(<App>.Kernel.GuardError, …)` path below here, and the
 // `DomainError`/`DomainException` throws there): a named rule's text, else the
 // domain-floor sentence (`floorRuleText`) — never the rule's source.
 //
@@ -112,7 +112,7 @@ export function denialTitle(rung: DenialRung, overrides?: ErrorStatusMap): strin
  *  so a call site can't half-resolve one of them.  `detailExpr` is emitted
  *  VERBATIM (an Elixir expression: a bound `detail` variable, `guard_msg`, or an
  *  already-quoted literal).  `problemModule` lets a call site that hasn't
- *  `alias`d the module spell it fully (`<App>Web.ProblemDetails`). */
+ *  `alias`d the module spell it fully (`<App>Web.Platform.ProblemDetails`). */
 export function denialResponse(
   rung: DenialRung,
   detailExpr: string,
@@ -174,12 +174,12 @@ export function exRuleParams(
 // rule the `ensure` path and the other four backends' `DomainException` /
 // `DomainError` use — can be spelled here verbatim.
 //
-// The module lives in the DOMAIN layer (`<App>.GuardError`, under
+// The module lives in the DOMAIN layer (`<App>.Kernel.GuardError`, under
 // `lib/<app>/`), not `<App>Web.*`: `function-emit` / `domain-service-emit`
 // render into `lib/<app>/` and must not reference the Web namespace.
 //
 // ONE module with a `kind` field rather than two exception types, because the
-// generated ExUnit domain tests assert on it too (`assert_raise <App>.GuardError`
+// generated ExUnit domain tests assert on it too (`assert_raise <App>.Kernel.GuardError`
 // in `tests-emit.ts`) and cannot tell from a `toThrow()` expression which rung
 // the op will trip.
 // ---------------------------------------------------------------------------
@@ -193,7 +193,7 @@ export function appModuleOf(contextModule: string): string {
 /** The reference a controller calls the `<App>.<Ctx>` facade through.  Normally
  *  the bare `<Ctx>` (under `alias <App>.<Ctx>`), but when the context is named
  *  like the app (`deployable claims` hosting `context Claims`) that alias would
- *  rebind `<App>` itself — every `<App>.GuardError` / `<App>.Repo` in the file
+ *  rebind `<App>` itself — every `<App>.Kernel.GuardError` / `<App>.Repo` in the file
  *  would then resolve to `<App>.<App>.…` and fail to compile.  In that case the
  *  facade is referenced fully qualified and no alias is emitted
  *  ({@link contextAliasLine}). */
@@ -209,12 +209,12 @@ export function contextAliasLine(appModule: string, ctxModule: string): string {
     : "";
 }
 
-/** `<App>.GuardError` — the typed exception a guard raises on the pure paths. */
+/** `<App>.Kernel.GuardError` — the typed exception a guard raises on the pure paths. */
 export function guardErrorModule(appModule: string): string {
   return `${kernelModule(appModule, "GuardError")}`;
 }
 
-/** The `raise(<App>.GuardError, kind: …, message: …)` call a failed guard
+/** The `raise(<App>.Kernel.GuardError, kind: …, message: …)` call a failed guard
  *  raises.  `kind` is the routing key the controller rescue reads; `message` is
  *  `denialMessage(s)`, byte-identical to the string the `ensure` path puts in
  *  the same denial's `detail`. */

@@ -36,7 +36,7 @@ const N = DOMAIN_NAMES.elixir;
 //     `keyed by` correlation column, non-key columns nullable).  Enum fields
 //     map to `Ecto.Enum` exactly like the aggregate schema, so the fold's
 //     `%{state | status: :Placed}` atom round-trips to the declared string.
-//   - `<App>Web.ProjectionsController` — ONE project-wide controller (mirrors
+//   - `<App>Web.<Api>.ProjectionsController` — ONE project-wide controller (mirrors
 //     `ViewsController`) exposing `GET /api/projections/<slug>` (list) +
 //     `/<slug>/:key` (one by correlation id, RFC-7807 404 if absent), reading
 //     the row via `<App>.Repo` and projecting the projection `wireShape`.

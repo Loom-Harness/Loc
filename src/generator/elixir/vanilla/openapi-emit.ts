@@ -135,10 +135,11 @@ function withResolvedNotFound(statuses: readonly number[], notFoundStatus: numbe
 // OpenApiSpex emission for Phoenix.
 //
 // Emits:
-//   lib/<app>_web/api/<api>_spec.ex          — spec module; paths from the router
+//   lib/<app>_web/api_spec.ex                — spec module; paths from the router
 //   `operation` specs on the routed API controller actions (annotateApiControllers)
-//   lib/<app>_web/api/schemas/<name>.ex      — per request/response schema module
-//   lib/<app>_web/controllers/openapi_controller.ex — JSON spec controller
+//   lib/<app>_web/<api>/schemas/<name>.ex    — per request/response schema module, in the
+//                                              unit of the api serving its context
+//   lib/<app>_web/platform/controllers/openapi_controller.ex — JSON spec controller
 //
 // Schema naming convention (the reference document, `contracts/<deployable>.openapi.json`, names them the same):
 //   Aggregate response:        <Agg>Response
@@ -162,7 +163,7 @@ function withResolvedNotFound(statuses: readonly number[], notFoundStatus: numbe
  *  `variantTag` returns a primitive's own lowercase name.  That is a valid class
  *  name on the other backends (Java emits it as a lowercase `sealed interface`,
  *  TS as a const), but an Elixir module alias MUST be uppercase-first —
- *  `defmodule …Api.Schemas.stringOrNotFound` fails to compile (`invalid module
+ *  `defmodule …Schemas.stringOrNotFound` fails to compile (`invalid module
  *  name`).  Uppercase the first char for the module segment only; the wire
  *  `type` discriminator tags come from `variantTag` and are untouched, so the
  *  serialized union stays byte-identical to every other backend.
@@ -245,12 +246,11 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
   // PATH: the two schemas were written to the same `<snake>_request.ex`, the
   // workflow loop ran second, and `files.set` clobbered the operation's module.
   // One module survived, carrying the workflow's fields, and BOTH paths in
-  // `<api>_spec.ex` referenced it.
+  // the spec referenced it.
   //
-  // Resolved across every hosted context, not per context, because
-  // `<App>Web.Api.Schemas` is ONE namespace (and `schemaDir` one directory) for
-  // the whole deployable -- a per-context scope would leave two contexts free to
-  // collide in it.
+  // Resolved across every hosted context, not per context: the `refs` of a
+  // component name is one document-wide name, and a per-context scope would
+  // leave two contexts free to collide in it.
   const requestComponentOwners: RequestComponentOwner[] = [
     // The canonical create request of every aggregate that serves a create —
     // exactly the aggregates whose `create_<agg>_request.ex` the schema loop
@@ -551,9 +551,11 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
     [FILE_REF_SCHEMA, AUDIT_ENTRY_TYPE, "CanResponse"].map((n) => [n, "platform"] as const),
   );
   for (const d of defs) if (!homes.has(d.name)) homes.set(d.name, d.unit);
+  // A name no declaration owns (a routed handler's `command` record param spells
+  // `<Record>Response`, which no schema declares) resolves in the platform's
+  // schemas, where it stays as undefined as it is declared nowhere.
   const refs: SchemaRefs = (name) => {
-    const unit = homes.get(name);
-    if (!unit) throw new Error(`elixir openapi: schema ${name} has no home`);
+    const unit = homes.get(name) ?? "platform";
     return `${
       unit === "platform"
         ? webPlatformSchemasModule(webModule)
