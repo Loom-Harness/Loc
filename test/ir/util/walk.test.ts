@@ -423,6 +423,14 @@ function wfCases(): Record<WorkflowStmtIR["kind"], () => WfCase> {
         wfChildren: [],
       };
     },
+    "event-stream-let": () => {
+      const id = sent();
+      return {
+        node: { kind: "event-stream-let", name: "e", repoName: "Orders", aggName: "Order", id },
+        exprChildren: [id],
+        wfChildren: [],
+      };
+    },
     "instance-let": () => {
       const key = sent();
       return {
