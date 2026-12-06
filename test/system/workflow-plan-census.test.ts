@@ -231,6 +231,13 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               and the node project emitter read `contextKeepsRuns`.
 //               → call `workflowRun` / `contextKeepsRuns`.
 //
+//   own-reads   a live backend's workflow command envelope
+//               (`WRITE_POINT_READERS`) must read `ownCopyAggregates`: which
+//               repositories a plain body reads through its own copies is the
+//               plan's, and only the frozen backends read the database as
+//               committed (a listed known difference).
+//               → call `ownCopyAggregates`.
+//
 // READERS.  The two facts above are also checked from the other side: each
 // backend's workflow envelope (`POST_BODY_READERS`) must read
 // `workflowPostBody`, and each backend's workflow route document
@@ -375,7 +382,8 @@ interface Violation {
     | "step-mode"
     | "write-point"
     | "write-point-reader"
-    | "run";
+    | "run"
+    | "own-reads";
   where: string;
   text: string;
 }
@@ -528,8 +536,16 @@ function writePointViolations(): Violation[] {
         where: file,
         text: `${platform} is frozen: drop its row`,
       });
-    } else if (!/\bworkflowWritePoint\(/.test(fs.readFileSync(path.join(repoRoot, file), "utf8"))) {
-      out.push({ rule: "write-point-reader", where: file, text: "never calls workflowWritePoint" });
+    } else {
+      const text = fs.readFileSync(path.join(repoRoot, file), "utf8");
+      if (!/\bworkflowWritePoint\(/.test(text))
+        out.push({
+          rule: "write-point-reader",
+          where: file,
+          text: "never calls workflowWritePoint",
+        });
+      if (!/\bownCopyAggregates\(/.test(text))
+        out.push({ rule: "own-reads", where: file, text: "never calls ownCopyAggregates" });
     }
   }
   return out;
@@ -1498,6 +1514,11 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
 
   it("a workflow run is the plan's: which bodies keep one, and where its table lives (workflowRun)", () => {
     const hits = violations.filter((v) => v.rule === "run");
+    expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
+  });
+
+  it("a live backend reads a plain body's own copies where the plan says (ownCopyAggregates)", () => {
+    const hits = violations.filter((v) => v.rule === "own-reads");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 

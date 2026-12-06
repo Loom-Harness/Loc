@@ -197,6 +197,16 @@ export const messages = {
     `requirement '${p.name}' is missing the required 'title' property.`,
   "loom.requirement-parent-cycle": (p: { name: unknown }) =>
     `requirement '${p.name}' has a cyclic parent chain.`,
+  // Long-form keys: text is one string, `source` one or more strings, `tags` names.
+  "loom.requirement-value-invalid#text": (p: { name: unknown }) =>
+    `requirement ${p.name} must be a string literal.`,
+  "loom.requirement-value-invalid#source":
+    'requirement source must be a string or a list of strings, e.g. source: ["https://tracker.example/T-112", "workshop 2026-11-03"].',
+  "loom.requirement-value-invalid#tags":
+    "requirement tags must be a list of names or strings, e.g. tags: [auth, mvp].",
+  // A `covers`/`entitles` name two declarations export (the linker picks one).
+  "loom.requirement-target-ambiguous": (p: { name: unknown; count: unknown }) =>
+    `'${p.name}' names ${p.count} declarations; rename one so the reference names exactly one.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView

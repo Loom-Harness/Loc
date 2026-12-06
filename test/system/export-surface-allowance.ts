@@ -99,7 +99,7 @@ export const MODULE_LOCAL_ALLOWANCE: Readonly<Record<string, number>> = {
   "src/ir/util/projection-column.ts": 1,
   "src/ir/validate/checks/test-checks.ts": 1,
   "src/language/ddd-module.ts": 2,
-  "src/language/ddd-scope.ts": 2,
+  "src/language/ddd-scope.ts": 1,
   "src/language/lsp/editor-owned-documents.ts": 1,
   "src/language/lsp/member-refs.ts": 2,
   "src/language/parse-errors.ts": 1,

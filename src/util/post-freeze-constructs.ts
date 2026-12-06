@@ -51,7 +51,11 @@ export type PostFreezeConstruct =
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
    *  one table per deployable. */
-  | "history:multiSchema@deployable";
+  | "history:multiSchema@deployable"
+  /** A plain (`end`) workflow body that reads an aggregate after it deleted
+   *  one of its rows: the read answers the deleted row as absent through the
+   *  body's own copies (`readsAfterDelete`, `src/ir/plan/workflow-own-reads.ts`). */
+  | "read:afterDelete@workflow";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -61,6 +65,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "gate:requires@extern",
   "result:declaredError@externHandler",
   "history:multiSchema@deployable",
+  "read:afterDelete@workflow",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

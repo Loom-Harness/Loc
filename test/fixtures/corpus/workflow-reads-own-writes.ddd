@@ -1,0 +1,108 @@
+// A workflow body without `transactional` writes once, at its end, yet every
+// read in it returns the rows as the body has already changed them: a row read
+// twice is the same copy, a row it created is found by its id, and a list
+// returns its own copies too.  Two changes to one row through two reads are
+// both written, once, at the end — on a `versioned` row too, without a
+// concurrency conflict.  A row it deleted: workflow-reads-after-delete.ddd.
+system WorkflowReadsOwnWrites {
+  subdomain Shop {
+    context Shop {
+      aggregate Order with crudish {
+        code: string
+        qty: int
+        operation touch() {
+          qty := qty + 1
+        }
+        operation boom() {
+          precondition code == "never"
+        }
+      }
+      repository Orders for Order { }
+
+      aggregate Note with versioned, crudish {
+        n: int
+        operation touch() {
+          n := n + 1
+        }
+      }
+      repository Notes for Note { }
+
+      criterion WithCode(c: string) of Order = code == c
+
+      // The second read sees the first change: qty + 2, not + 1.
+      workflow ReadTwice {
+        create(o: Order id) {
+          if let first = Orders.find(o) { first.touch() }
+          let again = Orders.find(o)
+          if let a = again { a.touch() }
+        }
+      }
+
+      // The same on a versioned row: both changes, one write, no 409.
+      workflow ReadNoteTwice {
+        create(id: Note id) {
+          let first = Notes.get(id)
+          first.touch()
+          let again = Notes.get(id)
+          again.touch()
+        }
+      }
+
+      // A list read returns the body's own copies as well.
+      workflow TouchThenList {
+        create(o: Order id, code: string) {
+          let first = Orders.get(o)
+          first.touch()
+          for each in Orders.all(WithCode(code), page: { offset: 0, limit: 50 }) { each.touch() }
+        }
+      }
+
+      // A created row is found by its id before the end write.
+      workflow CreateThenRead {
+        create(code: string) {
+          let made = Order.create(code: code, qty: 0)
+          let found = Orders.get(made.id)
+          found.touch()
+        }
+      }
+    }
+  }
+
+  api ShopApi from Shop
+  storage pg { type: postgres }
+  resource shopState { for: Shop, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a workflow body reads the rows it has already changed" against d {
+    let o = api.orders.create({ code: "a", qty: 0 })
+    api.readTwice.run({ o: o.id })
+    expect(api.orders.getById(o).qty).toBe(2)
+
+    let n = api.notes.create({ n: 0 })
+    api.readNoteTwice.run({ id: n.id })
+    expect(api.notes.getById(n).n).toBe(2)
+
+    api.touchThenList.run({ o: o.id, code: "a" })
+    expect(api.orders.getById(o).qty).toBe(4)
+
+    api.createThenRead.run({ code: "c" })
+    expect(api.orders.all().total).toBe(2)
+
+    // The remaining derived routes.
+    api.orders.touch(o, {})
+    expect(api.orders.boom(o, {})).toThrow(422)
+    api.orders.update(o, { code: "a", qty: 9 })
+    expect(api.orders.getById(o).qty).toBe(9)
+    api.notes.touch(n, {})
+    api.notes.update(n, { n: 7 })
+    expect(api.notes.all().total).toBe(1)
+    api.orders.destroy(o)
+    api.notes.destroy(n)
+  }
+}
