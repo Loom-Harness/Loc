@@ -155,6 +155,15 @@ export class DotnetLayout {
   private readonly contextOfCriterion = new Map<string, string>();
   private readonly groupOf = new Map<string, PublishedGroup>();
   private readonly apiOfContext = new Map<string, string>();
+  /** The project each placed namespace lives in (`relocate` fills it). */
+  readonly projectOfNs = new Map<string, string>();
+
+  /** Whether code in namespace `from` can reference namespace `to`. */
+  reaches(from: string, to: string): boolean {
+    const a = this.projectOfNs.get(from);
+    const b = this.projectOfNs.get(to);
+    return a === undefined || b === undefined || a === "Tests" || this.visible(a).has(b);
+  }
 
   constructor(input: DotnetLayoutInput) {
     this.root = input.root;
@@ -653,6 +662,7 @@ export function relocate(
   const units: Unit[] = [];
   const outFiles = new Map<string, string>();
   const placedFrom = new Map<string, string>();
+  const globals = new Map<string, string>();
   for (const [from, text] of flat) {
     const placed = layout.place(from, owners.get(from));
     if (placed === undefined) continue;
@@ -677,10 +687,15 @@ export function relocate(
     if (!nsMap.has(old)) nsMap.set(old, new Map());
     nsMap.get(old)!.set(ns, project);
   };
+  // A namespace no unit declares a type in exists in its own project only
+  // (an assembly's metadata carries no empty namespace).
+  const typed = new Set<string>();
   for (const u of units) {
     if (u.oldNs === undefined) continue;
     const ns = u.placed.ns ?? u.oldNs;
+    if (u.types.length > 0) typed.add(ns);
     addNs(u.oldNs, ns, u.placed.project ?? "Host");
+    layout.projectOfNs.set(ns, u.placed.project ?? "Host");
     for (const t of u.types) typeNs.set(`${u.oldNs}|${t}`, ns);
   }
   const oldNamespaces = [...nsMap.keys()].sort((a, b) => b.length - a.length);
@@ -694,7 +709,9 @@ export function relocate(
     const expand = (old: string): string[] => {
       const targets = nsMap.get(old);
       if (targets === undefined) return [];
-      return [...targets].filter(([, p]) => sees.has(p) || project === "Tests").map(([n]) => n);
+      return [...targets]
+        .filter(([n, p]) => p === project || ((sees.has(p) || project === "Tests") && typed.has(n)))
+        .map(([n]) => n);
     };
     const lines = u.text.split("\n");
     const out: string[] = [];
@@ -739,10 +756,35 @@ export function relocate(
         return `${g ?? ""}${ns}.${name}`;
       });
     }
+    // A global alias binds in its own project only: it moves to the
+    // `GlobalUsings.cs` of every project that sees its target.
+    text = text.replace(GLOBAL_ALIAS_RE, (_m, alias: string, target: string) => {
+      globals.set(`global using ${alias} = ${target};`, target.replace(/^global::/, ""));
+      return "";
+    });
     outFiles.set(u.placed.path, text);
+  }
+  const testsDir = [...outFiles.keys()].find((p) => p.startsWith("Tests/"))?.split("/").slice(0, 2).join("/");
+  const homes: [string, string][] = [
+    ...[...layout.projects.values()].map((p): [string, string] => [p.key, p.dir]),
+    ...(testsDir ? [["Tests", testsDir] as [string, string]] : []),
+  ];
+  for (const [project, dir] of homes) {
+    const sees = project === "Tests" ? undefined : layout.visible(project);
+    const lines = [...globals]
+      .filter(([, target]) => {
+        const owner = layout.projectOfNs.get(target.slice(0, target.lastIndexOf(".")));
+        return sees === undefined || owner === undefined || sees.has(owner);
+      })
+      .map(([line]) => line)
+      .sort();
+    if (lines.length > 0)
+      outFiles.set(`${dir}/GlobalUsings.cs`, ["// Auto-generated.", ...lines, ""].join("\n"));
   }
   return outFiles;
 }
+
+const GLOBAL_ALIAS_RE = /^[ \t]*global using (\w+) = ([\w.:]+);[ \t]*\n?/gm;
 
 /** The role-path roots the emitters write under and name role namespaces
  *  by (`${ns}.${ROLE_ROOT.Domain}.Ids`): `relocate` places each file and

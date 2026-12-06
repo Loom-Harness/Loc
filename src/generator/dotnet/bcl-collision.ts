@@ -556,6 +556,9 @@ export function layerClashAliases(
   out: ReadonlyMap<string, string>,
   root: string,
   contexts: Parameters<typeof declaredTypeNames>[0],
+  /** Whether code in namespace `from` can reference namespace `to` (its
+   *  project references the one declaring it). */
+  reaches: (from: string, to: string) => boolean = () => true,
 ): Map<string, string> {
   const rewritten = new Map<string, string>();
   const files: { path: string; src: string; ns: string; insertAt: number }[] = [];
@@ -675,7 +678,7 @@ export function layerClashAliases(
         unshadow();
         continue;
       }
-      if (!sees(t, ns)) continue;
+      if (!sees(t, ns) || !reaches(f.ns, ns)) continue;
       const fq = `global::${ns}.${t}`;
       if (namespaces.has(`${f.ns}.${t}`) || declaredIn.get(t)!.has(f.ns)) {
         // No alias here (CS0576): the bare name keeps the generated meaning —

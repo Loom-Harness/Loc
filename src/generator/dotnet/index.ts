@@ -375,7 +375,10 @@ export function generateDotnetForContexts(
     if (placed.has(path)) rewrite(placed, path, src);
     else placed.set(path, src);
   }
-  for (const [path, src] of layerClashAliases(placed, root, contexts)) rewrite(placed, path, src);
+  for (const [path, src] of layerClashAliases(placed, root, contexts, (a, b) =>
+    layout.reaches(a, b),
+  ))
+    rewrite(placed, path, src);
   for (const [path, src] of dedupeUsings(placed)) rewrite(placed, path, src);
   return placed.assertFinal();
 }
