@@ -38,7 +38,9 @@ system DeleteWriteGateScaffolded {
     let kept = api.orders.create({ code: "O-1" })
     let gone = api.orders.create({ code: "O-2" })
     api.orders.updateOrder({ id: kept.id, code: "O-1" })
-    // May write, may not read: the delete goes through.
+    // May write, may not read: the read is refused with the by-id read's
+    // sentence, and the delete goes through.
+    expect(api.orders.getById(kept)).toThrow(403)
     api.orders.destroy(gone)
 
     // May read, may not write: refused, and the row stays.

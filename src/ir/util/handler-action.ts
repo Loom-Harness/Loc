@@ -30,6 +30,7 @@ import type {
   QueryHandlerIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { listReadFind } from "./read-gates.js";
 import { walkExprDeep } from "./walk.js";
 
 /** The aggregate action a handler body is. */
@@ -72,7 +73,14 @@ export function handlerAction(
   if (first.kind === "repo-let" && first.op === "select-many" && !second) {
     const aggregate = aggNamed(first.aggName);
     const repo = ctx.repositories.find((r) => r.name === first.repoName);
-    const find = repo?.finds.find((f) => f.name === first.method);
+    // `Repo.all()` with no criterion is the list read; any other method names
+    // the repository's declared find.
+    const listRead =
+      first.method === "findAll" &&
+      first.args.length === 0 &&
+      !first.synthCriterion &&
+      !first.retrievalName;
+    const find = listRead ? listReadFind(repo) : repo?.finds.find((f) => f.name === first.method);
     return aggregate && find && answersOrNothing(handler, first.name)
       ? { kind: "find", aggregate, find }
       : undefined;

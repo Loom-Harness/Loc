@@ -26,6 +26,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
+import { BY_ID_FIND_NAME } from "../util/read-gates.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 
 export function applyPolicyReadGates(
@@ -124,6 +125,9 @@ const sameExpr = (a: unknown, b: unknown): boolean =>
 function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
   h: H,
   byAggregate: Map<string, PolicyReadGateIR>,
+  /** The gate's source text when the handler is one aggregate read: the
+   *  read's name, which the 403 detail spells. */
+  read?: string,
 ): H {
   if (h.extern) return h;
   const leading: WorkflowStmtIR[] = [];
@@ -139,7 +143,7 @@ function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
     gates.push({
       kind: "requires",
       expr: structuredClone(rule.gate),
-      source: rule.source,
+      source: read ?? rule.source,
       readGateOf: agg,
     });
   }
@@ -161,9 +165,16 @@ export function applyHandlerReadGates<H extends QueryHandlerIR | CommandHandlerI
   for (const g of gates) if (!byAggregate.has(g.aggregate)) byAggregate.set(g.aggregate, g);
   return handlers.map((h) => {
     const action = handlerAction(h, ctx);
-    return action?.kind === "operation" || action?.kind === "destroy"
-      ? h
-      : withReadGates(h, byAggregate);
+    if (action?.kind === "operation" || action?.kind === "destroy") return h;
+    // A one-action read refuses with the read's own sentence, as the
+    // aggregate's route for that read does (`Forbidden: find byId`).
+    const read =
+      action?.kind === "getById"
+        ? `find ${BY_ID_FIND_NAME}`
+        : action?.kind === "find"
+          ? `find ${action.find.name}`
+          : undefined;
+    return withReadGates(h, byAggregate, read);
   });
 }
 
