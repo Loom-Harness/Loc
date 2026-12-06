@@ -37,8 +37,8 @@ import {
   PRINCIPAL_OPERATING_ORG,
 } from "../../util/principal.js";
 import { PROVENANCE_LINEAGE_FIELD } from "../../util/provenance-carrier.js";
-import { isRepoVerbAt, repositoryVerb } from "../../util/repository-contract.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
+import { isRepoVerbAt, repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { durationUnitOf } from "../../util/temporal.js";

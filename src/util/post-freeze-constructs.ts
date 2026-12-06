@@ -51,7 +51,12 @@ export type PostFreezeConstruct =
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
    *  one table per deployable. */
-  | "history:multiSchema@deployable";
+  | "history:multiSchema@deployable"
+  /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
+  | "verb:stats@queue"
+  /** `policy { read <resource> requires … }` — a read gate on a resource,
+   *  run ahead of a handler that reads it (`bodyReadResources`). */
+  | "gate:read@resource";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -61,6 +66,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "gate:requires@extern",
   "result:declaredError@externHandler",
   "history:multiSchema@deployable",
+  "verb:stats@queue",
+  "gate:read@resource",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

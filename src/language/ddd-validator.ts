@@ -86,6 +86,7 @@ import {
   checkPrimitiveConversions,
   checkProjectSingletons,
   checkPublished,
+  checkQueueStatsName,
   checkReadGates,
   checkRecordTypeCalls,
   checkRepoKeyLookups,
@@ -371,6 +372,7 @@ export class DddValidator {
     // type-position table does not admit it.
     guard("transport-type-positions", model, () => checkTransportTypePositions(model, accept));
     guard("audit-entry-positions", model, () => checkAuditEntryPositions(model, accept));
+    guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
     // Seed datasets (database-seeding.md): a seed may only populate
     // aggregates of its own context, and a record may not repeat a field.

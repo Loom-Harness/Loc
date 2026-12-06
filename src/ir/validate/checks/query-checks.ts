@@ -4,6 +4,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { verbsForKind } from "../../../util/resource-verbs.js";
 import type {
   BoundedContextIR,
   EnrichedAggregateIR,
@@ -11,7 +12,6 @@ import type {
   RefKind,
   SystemIR,
 } from "../../types/loom-ir.js";
-import { verbsForKind } from "../../../util/resource-verbs.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {

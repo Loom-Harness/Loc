@@ -65,6 +65,7 @@ import { validateRequiresPlacement } from "./checks/requires-placement-checks.js
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
 import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
 import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
+import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
 import { validateSensitiveWireSupport } from "./checks/sensitivity-checks.js";
@@ -408,6 +409,7 @@ export function validateLoomModel(
   for (const c of allContexts(loom)) {
     validateQueryableWheres(c, diags);
     validatePolicyReadGates(c, diags, systemOfContext.get(c));
+    validateResourceReadGates(c, diags);
     validateProjectionGates(c, diags);
     validateWorkflowInstanceReadGates(c, diags);
     validateRetrievals(c, diags);

@@ -15,6 +15,7 @@
 // `queryHandler` mints) are not reads of their own — the handler's route and
 // its own `requires` are the exposure — so they are left alone.
 
+import { findVerb } from "../../util/resource-verbs.js";
 import type {
   CommandHandlerIR,
   ExprIR,
@@ -25,7 +26,6 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { findVerb } from "../../util/resource-verbs.js";
 import { walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 
 export function applyPolicyReadGates(
