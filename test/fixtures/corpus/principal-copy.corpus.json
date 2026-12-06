@@ -30,5 +30,46 @@
       "why": "the `seed { Topic { … } }` row: the pass has no rule for a seed row",
       "issue": "#6425"
     }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7067",
+        "expect": "error",
+        "match": "exited early",
+        "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
+      },
+      "dapper": {
+        "issue": "#7067",
+        "expect": "error",
+        "match": "exited early",
+        "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
+      },
+      "elixir": {
+        "issue": "#7067",
+        "expect": "error",
+        "match": "exited early",
+        "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
+      },
+      "java": {
+        "issue": "#7067",
+        "expect": "fail",
+        "tests": {
+          "the audit actor is the fixed copy of the caller": "fetch failed",
+          "a save with no user behind it is stamped by the user who caused it": "fetch failed",
+          "a save with no user at all is stamped by the system id": "fetch failed",
+          "the audit keeps only the name of a changed sensitive field": "fetch failed"
+        },
+        "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
+      },
+      "python": {
+        "issue": "#7067",
+        "expect": "fail",
+        "tests": {
+          "a save with no user at all is stamped by the system id": "expected \"\" to be \"00000000-0000-0000-0000-000000000000\""
+        },
+        "reason": "a frozen backend stamps a save with no user behind it with an empty actor (ruling 252 is node-only)"
+      }
+    }
   }
 }
