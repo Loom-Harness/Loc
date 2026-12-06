@@ -7,6 +7,7 @@ import { historyTargets } from "../../../generator/typescript/emit/history-table
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
+import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
 import {
   bodyIsolation,
@@ -233,6 +234,7 @@ import {
   dispatchModuleName,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
+import { IDEMPOTENCY_MODULE, renderIdempotencyModule } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -1412,6 +1414,8 @@ export function generateTypeScriptForContexts(
     ? renderByIdCacheModule(system.sys, system.deployable, cachedReads)
     : null;
   if (byIdCacheModule) out.set(BY_ID_CACHE_PATH, byIdCacheModule);
+  // A deployable another deployable calls keeps the idempotency-key store.
+  const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
   out.set(
     "http/index.ts",
     renderHttpIndex(merged, {
@@ -1424,8 +1428,11 @@ export function generateTypeScriptForContexts(
       // captured on the request path exactly when the relay runs.
       outbox: chPlan.hasOutbox,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
+      idempotencyKeys: keepsKeys,
     }),
   );
+  if (keepsKeys)
+    out.set(IDEMPOTENCY_MODULE, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
   // channel makes its carried events UI-observable at GET /realtime/events;
   // createApp's dispatcher tee (see routes emit) copies dispatched events

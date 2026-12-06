@@ -29,6 +29,13 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { SCHEMA_NAMES } from "../../../../generator/_symbols/plan.js";
 import { apiCallPrincipal } from "../../../../ir/enrich/hosting-facts.js";
+import {
+  apiCallStepName,
+  EFFECT_KEY_HEADER,
+  EFFECT_KEY_SEPARATOR,
+  idempotentMethod,
+  remoteCallRetry,
+} from "../../../../ir/plan/effect-key.js";
 import { contextOperations } from "../../../../ir/plan/index.js";
 import type { AggregateIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import {
@@ -149,6 +156,7 @@ export function emitApiClientModule(
   out.push(` *  caller can branch on it rather than string-matching a message. */`);
   // Plain fields, not constructor parameter properties: the generated project
   // compiles under `erasableSyntaxOnly` so it runs under Node type-stripping.
+  out.push(...effectKeyScope());
   out.push(`export class RemoteCallError extends Error {`);
   out.push(`  readonly resource: string;`);
   out.push(`  readonly operationId: string;`);
@@ -266,7 +274,12 @@ export function emitApiClientModule(
         );
       }
       const forward = apiCallPrincipal(b.server) === "forward-caller";
-      out.push(`  const res = await fetch(url, {`);
+      // Every call takes its position under the body's effect key; a call that
+      // changes something sends the key, so the callee answers it once.
+      const keyed = idempotentMethod(op.method);
+      const step = JSON.stringify(apiCallStepName(b.resource.name, op.id));
+      out.push(keyed ? `  const key = nextEffectKey(${step});` : `  nextEffectKey(${step});`);
+      out.push(`  const res = await remoteFetch(url, {`);
       out.push(`    method: ${JSON.stringify(op.method.toUpperCase())},`);
       if (bodyParams.length > 0) {
         const payload = wholeShapeBody
@@ -274,13 +287,13 @@ export function emitApiClientModule(
           : // Shorthand keeps the wire key; an escaped binding spells it out.
             `{ ${bodyParams.map((p) => (escapeTsIdent(p.name) === p.name ? p.name : `${p.name}: ${escapeTsIdent(p.name)}`)).join(", ")} }`;
         out.push(
-          forward
-            ? `    headers: { ...callerCredentialHeaders(), "content-type": "application/json" },`
-            : `    headers: { "content-type": "application/json" },`,
+          `    headers: { ${forward ? "...callerCredentialHeaders(), " : ""}${keyed ? "...keyHeader(key), " : ""}"content-type": "application/json" },`,
         );
         out.push(`    body: JSON.stringify(${payload}),`);
-      } else if (forward) {
-        out.push(`    headers: callerCredentialHeaders(),`);
+      } else if (forward || keyed) {
+        out.push(
+          `    headers: { ${[forward ? "...callerCredentialHeaders()" : "", keyed ? "...keyHeader(key)" : ""].filter(Boolean).join(", ")} },`,
+        );
       }
       out.push(`  });`);
       if (absentAgg) {
@@ -308,6 +321,66 @@ export function emitApiClientModule(
     }
   }
   return out;
+}
+
+/** The effect key of each call a workflow body makes (`src/ir/plan/effect-key.ts`):
+ *  the body runs under a base, and each call takes the next position under it.
+ *  A call outside any body carries no key.  `remoteFetch` retries per the one
+ *  retry policy, with the same key. */
+function effectKeyScope(): string[] {
+  const retry = remoteCallRetry();
+  const sep = EFFECT_KEY_SEPARATOR;
+  return [
+    `/** The effect-key base of the running workflow body and the position of its next call. */`,
+    `const effectScope = new ${ref(tsNamed("node:async_hooks", "AsyncLocalStorage"))}<{ base: string; position: number }>();`,
+    ``,
+    `/** Run \`body\` with its api calls keyed under \`base\`, the first taking \`position\`. */`,
+    `export function withEffectKeys<T>(base: string, body: () => Promise<T>, position = 0): Promise<T> {`,
+    `  return effectScope.run({ base, position }, body);`,
+    `}`,
+    ``,
+    `/** Key the api calls of the running body, from here on, under \`base\`. */`,
+    `export function beginEffectKeys(base: string, position = 0): void {`,
+    `  effectScope.enterWith({ base, position });`,
+    `}`,
+    ``,
+    `/** The position the next call of the running body takes. */`,
+    `export function effectPosition(): number {`,
+    `  return effectScope.getStore()?.position ?? 0;`,
+    `}`,
+    ``,
+    `function nextEffectKey(step: string): string | undefined {`,
+    `  const scope = effectScope.getStore();`,
+    `  if (scope === undefined) return undefined;`,
+    `  const key = scope.base + ${JSON.stringify(sep)} + step + ${JSON.stringify(sep)} + scope.position;`,
+    `  scope.position += 1;`,
+    `  return key;`,
+    `}`,
+    ``,
+    `function keyHeader(key: string | undefined): Record<string, string> {`,
+    `  return key === undefined ? {} : { ${JSON.stringify(EFFECT_KEY_HEADER)}: key };`,
+    `}`,
+    ``,
+    `const RETRIED_STATUSES: ReadonlySet<number> = new Set(${JSON.stringify(retry.statuses)});`,
+    ``,
+    `/** One call, tried up to ${retry.attempts} time(s) with the same request. */`,
+    `async function remoteFetch(url: URL, init: RequestInit): Promise<Response> {`,
+    `  for (let attempt = 1; ; attempt += 1) {`,
+    `    const last = attempt >= ${retry.attempts};`,
+    `    let res: Response;`,
+    `    try {`,
+    `      res = await fetch(url, init);`,
+    `    } catch (err) {`,
+    `      if (last || !${retry.networkErrors}) throw err;`,
+    `      await new Promise((r) => setTimeout(r, ${retry.backoffMs} * 2 ** (attempt - 1)));`,
+    `      continue;`,
+    `    }`,
+    `    if (last || !RETRIED_STATUSES.has(res.status)) return res;`,
+    `    await new Promise((r) => setTimeout(r, ${retry.backoffMs} * 2 ** (attempt - 1)));`,
+    `  }`,
+    `}`,
+    ``,
+  ];
 }
 
 /** The per-request capture of the caller's credential: the bearer token the

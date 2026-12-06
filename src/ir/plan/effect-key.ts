@@ -1,0 +1,188 @@
+// A call to another deployable's api, made inside a workflow body, is a
+// DURABLE step (ruling 783: between deployables, ask through the api and tell
+// through events).  This module holds the decisions every backend renders.
+//
+// The caller:
+//
+//   * every typed call on a `resource … kind: api` binding (`callKind:
+//     remote-api-op`) inside a workflow body is an api-call step, named
+//     `<resource>.<operationId>`;
+//   * the step sends an `Idempotency-Key` that is the EFFECT KEY: a base, the
+//     step's name and its position (the ordinal of the call among the api
+//     calls the body has made so far, counted from 0), spelled
+//     `<base>:<step>:<position>` (`effectKeyOf`).  The base is the first of:
+//     the body's run id, the id of the message that started it, the
+//     `Idempotency-Key` its own request carried, else a fresh id for the one
+//     execution (`EFFECT_KEY_BASES`).  A body re-run under the same base —
+//     a run resumed, a message redelivered, a request retried with its key —
+//     therefore sends the same keys in the same order;
+//   * which answers are retried with the same key, and how often, is one
+//     policy (`remoteCallRetry`); what the body sees once the call finally
+//     fails is one answer (`apiStepFinalFailure`).
+//
+// The callee:
+//
+//   * a deployable whose api another backend deployable calls keeps the key
+//     store (`keepsIdempotencyStore`): one `_idempotency_key` row per key,
+//     scoped by the caller's principal, holding a hash of the request and the
+//     first answer (`IDEMPOTENCY_COLUMNS`);
+//   * a mutating request (`idempotentMethod`) that carries a key replays the
+//     stored answer for the same request, answers 422 for the same key with a
+//     different request (`IDEMPOTENCY_MISMATCH_STATUS`), and 409 while the
+//     first request with that key is still running; a key is kept for 24
+//     hours (`IDEMPOTENCY_KEY_TTL_HOURS`).  A request without the header runs
+//     as before.
+//
+// Backends read these answers; none spells the header, the key or the table
+// itself (`test/system/effect-key-census.test.ts`).
+
+import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
+import type { DeployableIR, ExprIR, SystemIR, WorkflowStmtIR } from "../types/loom-ir.js";
+import { apiResourceBindings } from "../util/api-resource-binding.js";
+import { walkWorkflowStmtExprsDeep } from "../util/walk.js";
+
+/** The request header that carries an effect key, as HTTP/2 spells it. */
+export const EFFECT_KEY_HEADER = RUNTIME_HEADERS.idempotencyKey;
+
+/** Where the base of an effect key comes from, in the order a body takes the
+ *  first one it has. */
+export const EFFECT_KEY_BASES = ["run", "message", "request-key", "execution"] as const;
+export type EffectKeyBase = (typeof EFFECT_KEY_BASES)[number];
+
+/** The effect key of the call numbered `position` (from 0) under `base`:
+ *  `<base>:<step>:<position>`.  Every backend renders this spelling. */
+export function effectKeyOf(base: string, step: string, position: number | string): string {
+  return `${base}:${step}:${position}`;
+}
+
+/** The separator `effectKeyOf` puts between its parts, for a backend that
+ *  renders the key in its own string syntax. */
+export const EFFECT_KEY_SEPARATOR = ":";
+
+type RemoteCall = Extract<ExprIR, { kind: "call" }> & { callKind: "remote-api-op" };
+
+/** One api-call step of a workflow body. */
+export interface ApiCallStep {
+  /** `<resource>.<operationId>`: the step part of its effect key. */
+  readonly name: string;
+  readonly resource: string;
+  readonly operationId: string;
+  readonly method: string;
+  readonly call: RemoteCall;
+}
+
+/** The step part of the effect key of a call to `operationId` through
+ *  `resource`. */
+export function apiCallStepName(resource: string, operationId: string): string {
+  return `${resource}.${operationId}`;
+}
+
+/** The api-call step a call expression is, or `undefined` for any other
+ *  expression. */
+export function apiCallStepOf(e: ExprIR): ApiCallStep | undefined {
+  if (e.kind !== "call" || (e as { callKind?: string }).callKind !== "remote-api-op")
+    return undefined;
+  const call = e as RemoteCall;
+  const op = call.remoteApiOp;
+  return {
+    name: apiCallStepName(op.resourceName, op.operationId),
+    resource: op.resourceName,
+    operationId: op.operationId,
+    method: op.method.toUpperCase(),
+    call,
+  };
+}
+
+/** The api-call steps of a workflow body, in source order, at any depth. */
+export function apiCallSteps(statements: readonly WorkflowStmtIR[]): ApiCallStep[] {
+  const out: ApiCallStep[] = [];
+  for (const st of statements)
+    walkWorkflowStmtExprsDeep(st, (e) => {
+      const step = apiCallStepOf(e);
+      if (step) out.push(step);
+    });
+  return out;
+}
+
+/** True for a method whose request the callee's key store guards: one that
+ *  changes something.  A read repeats safely and stores nothing. */
+export function idempotentMethod(method: string): boolean {
+  return MUTATING_METHODS.has(method.toUpperCase());
+}
+
+const MUTATING_METHODS: ReadonlySet<string> = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/** True when another backend deployable calls `deployable`'s api through a
+ *  `resource … kind: api` binding: its database then keeps the key store. */
+export function keepsIdempotencyStore(deployable: DeployableIR, sys: SystemIR): boolean {
+  return sys.deployables.some((caller) =>
+    apiResourceBindings(caller, sys).some((b) => b.server.name === deployable.name),
+  );
+}
+
+/** The answer to a key reused with a different request. */
+export const IDEMPOTENCY_MISMATCH_STATUS = 422;
+/** The answer while the first request with the key is still running. */
+export const IDEMPOTENCY_IN_FLIGHT_STATUS = 409;
+/** How long a key is kept. */
+export const IDEMPOTENCY_KEY_TTL_HOURS = 24;
+/** How long a claim whose request has not answered holds its key: past it, a
+ *  retry takes the key over (the first request's process died). */
+export const IDEMPOTENCY_CLAIM_MS = 30_000;
+
+/** One column of `_idempotency_key`. */
+export interface IdempotencyColumn {
+  readonly name: string;
+  readonly type: "text" | "int" | "datetime";
+  readonly nullable: boolean;
+  readonly default?: string;
+}
+
+/** The columns of `_idempotency_key`, keyed by `(scope, key)`. */
+export const IDEMPOTENCY_COLUMNS: readonly IdempotencyColumn[] = [
+  /** A hash of the caller's principal: two users or tenants never share a key. */
+  { name: "scope", type: "text", nullable: false },
+  { name: "key", type: "text", nullable: false },
+  /** A hash of the method, the path and the body. */
+  { name: "request_hash", type: "text", nullable: false },
+  /** The stored answer; null while the first request runs. */
+  { name: "status", type: "int", nullable: true },
+  { name: "content_type", type: "text", nullable: true },
+  { name: "body", type: "text", nullable: true },
+  /** Until when an unanswered claim holds the key. */
+  { name: "locked_until", type: "datetime", nullable: true },
+  { name: "created_at", type: "datetime", nullable: false, default: "now()" },
+];
+
+/** The primary key of `_idempotency_key`. */
+export const IDEMPOTENCY_PRIMARY_KEY = ["scope", "key"] as const;
+
+// ---------------------------------------------------------------------------
+// The two answers the owner holds (QA1, QA2).  Each is this one function; a
+// backend reads it and never decides either itself.
+// ---------------------------------------------------------------------------
+
+/** Which failures of an api-call step are tried again, with the same key. */
+export interface RemoteCallRetry {
+  /** Attempts in all, the first included. */
+  readonly attempts: number;
+  /** True when a network failure (no answer) is tried again. */
+  readonly networkErrors: boolean;
+  /** The answer statuses tried again. */
+  readonly statuses: readonly number[];
+  /** Wait before the second attempt, doubled for each later one. */
+  readonly backoffMs: number;
+}
+
+/** The retry policy of an api-call step (QA1, with the owner: until it is
+ *  answered, a call is attempted once and every failure is final). */
+export function remoteCallRetry(): RemoteCallRetry {
+  return { attempts: 1, networkErrors: false, statuses: [], backoffMs: 0 };
+}
+
+/** What an api-call step does once its call finally fails (QA2, with the
+ *  owner): `fail-step` — the step fails like any step: the undos of the
+ *  committed steps run newest first and the run ends `failed`. */
+export function apiStepFinalFailure(): "fail-step" {
+  return "fail-step";
+}

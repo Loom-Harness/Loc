@@ -153,8 +153,9 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     kind: "scope",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
     what:
-      "a workflow `send` to a context another deployable hosts, or one on another storage: it " +
-      "needs the command outbox, built with eventing",
+      "a workflow `send` to a context on another storage of the same deployable: it needs the " +
+      "command outbox.  A send to another deployable is refused for good (ruling 783: ask " +
+      "through the api, tell through events) and its text says so",
     mission: "#6232",
   },
   {
