@@ -81,7 +81,7 @@ const CARRIERS: readonly Carrier[] = [
       vanilla: "find_all_by_invoices_in_region",
     },
     declaration: {
-      node: "domain/repository-ports.ts",
+      node: "ledger/repository-ports.ts",
       dotnet: "Domain/Invoices/IInvoiceRepository.cs",
       java: "features/invoices/InvoiceRepository.java",
       python: "app/domain/repository_ports.py",
@@ -89,7 +89,7 @@ const CARRIERS: readonly Carrier[] = [
     },
     declarationMethod: { vanilla: "find_all_by_invoices_in_region_invoice" },
     implementation: {
-      node: "db/repositories/invoice-repository.ts",
+      node: "ledger/invoice.repository.ts",
       dotnet: "Infrastructure/Repositories/InvoiceRepository.cs",
       java: "features/invoices/InvoiceRepositoryImpl.java",
       python: "app/db/repositories/invoice_repository.py",
@@ -97,7 +97,7 @@ const CARRIERS: readonly Carrier[] = [
     },
     callName: { vanilla: "find_all_by_invoices_in_region_invoice" },
     callSite: {
-      node: "http/ledgerApi-routes.ts",
+      node: "ledger-api/routes.ts",
       dotnet: "Application/Invoices/Queries/ListInvoicesInRegionHandler.cs",
       java: "application/workflows/ListInvoicesInRegionHandler.java",
       python: "app/application/list_invoices_in_region.py",
@@ -114,7 +114,7 @@ const CARRIERS: readonly Carrier[] = [
       vanilla: "find_all_by_accounts_by_owner",
     },
     declaration: {
-      node: "domain/repository-ports.ts",
+      node: "ledger/repository-ports.ts",
       dotnet: "Domain/Accounts/IAccountRepository.cs",
       java: "features/accounts/AccountRepository.java",
       python: "app/domain/repository_ports.py",
@@ -122,7 +122,7 @@ const CARRIERS: readonly Carrier[] = [
     },
     declarationMethod: { vanilla: "find_all_by_accounts_by_owner_account" },
     implementation: {
-      node: "db/repositories/account-repository.ts",
+      node: "ledger/account.repository.ts",
       dotnet: "Infrastructure/Repositories/AccountRepository.cs",
       java: "features/accounts/AccountRepositoryImpl.java",
       python: "app/db/repositories/account_repository.py",
@@ -130,7 +130,7 @@ const CARRIERS: readonly Carrier[] = [
     },
     callName: { vanilla: "find_all_by_accounts_by_owner_account" },
     callSite: {
-      node: "http/ledgerApi-routes.ts",
+      node: "ledger-api/routes.ts",
       dotnet: "Application/Accounts/Queries/ListAccountsByOwnerHandler.cs",
       java: "application/workflows/ListAccountsByOwnerHandler.java",
       python: "app/application/list_accounts_by_owner.py",

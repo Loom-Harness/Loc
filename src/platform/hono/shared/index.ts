@@ -1,3 +1,4 @@
+import { NODE_FILES } from "../../../generator/typescript/layout.js";
 import { databaseOf } from "../../../ir/util/databases.js";
 // ---------------------------------------------------------------------------
 // The shared Hono backend surface.  `makeHonoPlatform(pins)` builds the
@@ -146,7 +147,7 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
         type: "node",
         request: "launch",
         name: `Debug ${deployable.name} (node --enable-source-maps)`,
-        program: `\${workspaceFolder}/${slug}/index.ts`,
+        program: `\${workspaceFolder}/${slug}/${NODE_FILES.hostIndex}`,
         cwd: `\${workspaceFolder}/${slug}`,
         runtimeArgs: ["--enable-source-maps"],
         outFiles: [`\${workspaceFolder}/${slug}/**/*.ts`],

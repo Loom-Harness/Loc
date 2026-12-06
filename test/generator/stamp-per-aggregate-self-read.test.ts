@@ -78,7 +78,7 @@ function block(src: string, head: string): string {
 
 describe("node — one stamp helper pair per aggregate", () => {
   it("each aggregate's helper carries only its own stamped columns", async () => {
-    const helper = find(await build("node"), /db\/audit-stamp\.ts$/);
+    const helper = find(await build("node"), /platform\/audit-stamp\.ts$/);
     const noteInsert = block(helper, "export function stampInsertNote");
     expect(noteInsert).toContain("author: currentUser.id");
     expect(noteInsert).not.toContain("dueAt");
@@ -93,18 +93,18 @@ describe("node — one stamp helper pair per aggregate", () => {
 
   it("a self-reading stamp renders against the domain instance the save passes", async () => {
     const files = await build("node");
-    const helper = find(files, /db\/audit-stamp\.ts$/);
+    const helper = find(files, /platform\/audit-stamp\.ts$/);
     const ticketInsert = block(helper, "export function stampInsertTicket");
     expect(ticketInsert).toContain("(row: T, aggregate: Ticket): T {");
     expect(ticketInsert).toContain("aggregate.slaHours()");
     expect(helper).not.toContain("this.");
-    expect(helper).toContain('import type { Ticket } from "../domain/ticket";');
+    expect(helper).toContain('import type { Ticket } from "../support/ticket";');
     // The update helper has no self-reading stamp, so it takes no instance.
     expect(block(helper, "export function stampUpdateTicket")).toContain("(row: T): Partial<T> {");
 
-    const ticketRepo = find(files, /repositories\/ticket-repository\.ts$/);
+    const ticketRepo = find(files, /\/ticket\.repository\.ts$/);
     expect(ticketRepo).toContain(
-      'import { stampInsertTicket, stampUpdateTicket } from "../audit-stamp";',
+      'import { stampInsertTicket, stampUpdateTicket } from "../platform/audit-stamp";',
     );
     expect(ticketRepo).toMatch(
       /\.values\(stampInsertTicket\(\{[\s\S]*?rowVersion: 1 \}, aggregate\)\)/,
@@ -113,7 +113,7 @@ describe("node — one stamp helper pair per aggregate", () => {
       /\.set\(stampUpdateTicket\(\{[\s\S]*?rowVersion: expected \+ 1 \}\)\)/,
     );
 
-    const noteRepo = find(files, /repositories\/note-repository\.ts$/);
+    const noteRepo = find(files, /\/note\.repository\.ts$/);
     expect(noteRepo).toMatch(/\.values\(stampInsertNote\(\{[\s\S]*?rowVersion: 1 \}\)\)/);
   });
 
@@ -121,11 +121,11 @@ describe("node — one stamp helper pair per aggregate", () => {
     const files = await generateSystemFiles(
       source("node").replace("platform: node", "platform: node { persistence: mikroorm }"),
     );
-    const ticketRepo = find(files, /repositories\/ticket-repository\.ts$/);
+    const ticketRepo = find(files, /\/ticket\.repository\.ts$/);
     expect(ticketRepo).toMatch(
       /em\.insert\(TicketRow, stampInsertTicket\([\s\S]*?, aggregate\)\);/,
     );
-    expect(find(files, /repositories\/note-repository\.ts$/)).toMatch(
+    expect(find(files, /\/note\.repository\.ts$/)).toMatch(
       /em\.insert\(NoteRow, stampInsertNote\([\s\S]*?rowVersion: 1 \}\)\);/,
     );
   });

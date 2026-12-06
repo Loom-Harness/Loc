@@ -60,7 +60,7 @@ const CONFIRM_SPAN: [number, number] = [
 
 const NO_MATCH_LINE = 2; // "subdomain Sales {" — covered by no region
 
-const GEN_FILE = "hono_api/domain/order.ts";
+const GEN_FILE = "hono_api/orders/order.ts";
 const DDD_PATH = "main.ddd";
 
 const readSource = (p: string) => (p === DDD_PATH ? DDD_SOURCE : undefined);
@@ -280,13 +280,13 @@ describe("LoomDebugSession — real round trip over examples/showcase.ddd (fs lo
     expect(map).toEqual(JSON.parse(raw));
     const dddPath = map.sources[0]!;
 
-    // Locate a domain/*.ts region carrying a targetCol (the same
+    // Locate a context-folder domain file's region carrying a targetCol (the same
     // `requires currentUser.role == "admin"` guard construct
     // test/dap/set-breakpoints.test.ts's own showcase round trip scouts),
     // deriving everything from the emitted map rather than hardcoding.
     let found: { genFile: string; genLine: number; column: number } | undefined;
     for (const genFile of Object.keys(map.files)) {
-      if (!/domain\/.*\.ts$/.test(genFile)) continue;
+      if (!/^[^/]+\/(?!host\/|platform\/|kernel\/)[^/]+\/[^/]+\.ts$/.test(genFile)) continue;
       for (const r of map.files[genFile]!) {
         if (r.targetCol === undefined) continue;
         found = { genFile, genLine: r.target[0], column: r.targetCol[0] };
@@ -294,7 +294,7 @@ describe("LoomDebugSession — real round trip over examples/showcase.ddd (fs lo
       }
       if (found) break;
     }
-    expect(found, "expected some domain/*.ts region carrying targetCol").toBeDefined();
+    expect(found, "expected some context-folder domain region carrying targetCol").toBeDefined();
 
     const anyRegion = map.files[found!.genFile]!.find(
       (r) => r.target[0] === found!.genLine && r.targetCol !== undefined,
@@ -315,7 +315,7 @@ describe("LoomDebugSession — real round trip over examples/showcase.ddd (fs lo
     expect(response.body.breakpoints).toHaveLength(1);
     const bp = response.body.breakpoints[0]!;
     expect(bp.verified).toBe(true);
-    expect(bp.source?.path).toMatch(/domain\/.*\.ts$/);
+    expect(bp.source?.path).toMatch(/^[^/]+\/(?!host\/|platform\/|kernel\/)[^/]+\/[^/]+\.ts$/);
     expect(bp.column).toBeDefined();
 
     // genFile/genLine agree with the scouted region exactly; `column` is

@@ -78,7 +78,7 @@ function filesMatching(files: Map<string, string>, re: RegExp): string {
 describe("<vo>.equals(other) renders value equality on every backend", () => {
   it("node: the domain function and the test both call the emitted equals()", async () => {
     const files = await generateSystemFiles(systemFor("node"));
-    const dock = fileEndingWith(files, "domain/dock.ts");
+    const dock = fileEndingWith(files, "docking/dock.ts");
     expect(dock).toContain("return (this._berth.equals(new Berth(pier, position)));");
     expect(dock).toContain("return !(this._berth.equals(other));");
     // The mirror defect: `==` on a value object was `===` (reference identity).
@@ -87,7 +87,7 @@ describe("<vo>.equals(other) renders value equality on every backend", () => {
     const tests = filesMatching(files, /\.test\.ts$/);
     expect(tests).toContain('a.equals(new Berth("A", 3))');
     // The body constructs a `Berth`, so the test file imports it (TS2304 without).
-    expect(tests).toContain('import { Berth } from "../domain/value-objects";');
+    expect(tests).toContain('import { Berth } from "../host/value-objects";');
   });
 
   it("python: renders `==` (frozen-dataclass __eq__), never a `.equals` attribute", async () => {

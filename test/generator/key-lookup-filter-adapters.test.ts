@@ -67,10 +67,7 @@ describe("dapper — a natural-key read filters on its key columns", () => {
 
 describe("mikroorm — a natural-key read filters on its key columns", () => {
   it("single, multi-column and `X id` keys carry the filter", async () => {
-    const r = await repoFile(
-      "node { persistence: mikroorm }",
-      "db/repositories/workOrder-repository.ts",
-    );
+    const r = await repoFile("node { persistence: mikroorm }", "ops/workOrder.repository.ts");
     expect(r).toContain("em.findOne(WorkOrderRow, { reference: reference });");
     expect(r).toContain("em.findOne(WorkOrderRow, { region: region, reference: reference });");
     expect(r).toContain("em.findOne(WorkOrderRow, { site: site });");

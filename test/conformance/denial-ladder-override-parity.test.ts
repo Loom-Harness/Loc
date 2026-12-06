@@ -147,7 +147,7 @@ describe("M-T5.20 — one `httpStatus` override moves the ladder on all five bac
     const proj = await emitFile(
       "node",
       "{ httpStatus DomainError -> 418 }",
-      "http/query-projections.ts",
+      "host/query-projections.ts",
     );
     expect(
       proj,

@@ -81,7 +81,7 @@ function sentinelStyle(category = "sentinel"): StyleAdapter {
  *  artifact's bare name and the path it lands on. */
 describe.each([
   ["dotnet", dotnetPlatform as PlatformSurface, "id", `Domain/Ids/${SENTINEL_NAME}`],
-  ["node", honoPlatform as PlatformSurface, "migration", `db/migrations/${SENTINEL_NAME}`],
+  ["node", honoPlatform as PlatformSurface, "migration", `migrations/${SENTINEL_NAME}`],
 ])("style threading — %s", (platform, surface, category, sentinelPath) => {
   it("routes per-aggregate emission through the THREADED style", async () => {
     const { contexts, deployable, sys } = await emitInputs(platform);

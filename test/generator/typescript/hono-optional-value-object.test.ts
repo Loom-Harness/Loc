@@ -37,6 +37,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SYSTEM = `
 system PS {
@@ -91,7 +92,7 @@ system PD {
 describe("Hono optional value-object field", () => {
   it("guards the parent deref on save and probes the leaf column on read", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const repo = files.get("d/db/repositories/order-repository.ts");
+    const repo = nodeFile(files, "d/db/repositories/order-repository.ts");
     expect(repo).toBeDefined();
 
     // Read: the null-probe is the first FLATTENED leaf column, and the outer
@@ -121,7 +122,7 @@ describe("Hono optional value-object field", () => {
 
   it("narrows EVERY leaf of the group, and only the ones the guard covers", async () => {
     const files = await generateSystemFiles(DEEP);
-    const repo = files.get("d/db/repositories/person-repository.ts");
+    const repo = nodeFile(files, "d/db/repositories/person-repository.ts");
     expect(repo).toBeDefined();
     const src = repo as string;
 
@@ -149,7 +150,7 @@ describe("Hono optional value-object field", () => {
 
   it("guards the save path ONCE per group rather than per hop", async () => {
     const files = await generateSystemFiles(DEEP);
-    const repo = files.get("d/db/repositories/person-repository.ts");
+    const repo = nodeFile(files, "d/db/repositories/person-repository.ts");
     expect(repo).toBeDefined();
     const src = repo as string;
 

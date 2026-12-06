@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 const SRC = `
 system MC {
@@ -54,17 +55,17 @@ describe("multi-context event-log naming (node/mikroorm, merged contexts)", () =
     const get = (suffix: string): string =>
       [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
 
-    const entities = get("api/db/entities.ts");
-    expect(entities, "entities.ts generated").not.toBe("");
+    const entities = get("api/host/entities.ts");
+    expect(entities, "host/entities.ts generated").not.toBe("");
     expect(entities).toContain("export class BetaEventRow");
     expect(entities).toContain('tableName: "beta_events"');
     expect(entities).not.toContain("AlphaEventRow");
 
-    const repo = get("api/db/repositories/job-repository.ts");
-    expect(repo).toContain('import { BetaEventRow } from "../entities"');
+    const repo = nodeFile(files, "api/db/repositories/job-repository.ts") ?? "";
+    expect(repo).toContain('import { BetaEventRow } from "./entities"');
 
-    const workflows = get("api/http/workflows.ts");
-    expect(workflows).toMatch(/import \{[^}]*\bBetaEventRow\b[^}]*\} from "\.\.\/db\/entities/);
+    const workflows = get("api/host/workflows.ts");
+    expect(workflows).toMatch(/import \{[^}]*\bBetaEventRow\b[^}]*\} from "\.\/entities/);
     expect(workflows).not.toContain("AlphaEventRow");
   });
 });

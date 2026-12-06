@@ -129,9 +129,9 @@ type Producer403 = {
 
 const SITES_403: Record<Platform, Producer403> = {
   node: {
-    file: "http/item.routes.ts",
+    file: "/item.routes.ts",
     statusAt: /err instanceof ForbiddenError\)[\s\S]{0,400}?return problem\((\d+), "Forbidden"/,
-    envelopeFile: "http/item.routes.ts",
+    envelopeFile: "/item.routes.ts",
     envelope: ['type: "about:blank"', '"content-type": "application/problem+json"'],
   },
   python: {
@@ -170,7 +170,7 @@ const SITES_403: Record<Platform, Producer403> = {
  *  guard's (divergent) string, which is the whole point of asserting them apart. */
 const OP_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
   node: {
-    file: "http/item.routes.ts",
+    file: "/item.routes.ts",
     at: /ForbiddenError\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   python: {
@@ -269,7 +269,7 @@ describe("M-T9.25 round 2, probe 2 — the 403 arm agrees on all five backends",
  *  a regression on any one arm names the backend. */
 const SITES_401: Record<Platform, { authFile: string; mustContain: string[] }> = {
   node: {
-    authFile: "auth/middleware.ts",
+    authFile: "platform/auth/middleware.ts",
     mustContain: [
       'title: "Unauthorized"',
       `"www-authenticate": 'Bearer realm="api", error="invalid_token"'`,
@@ -321,7 +321,7 @@ describe("M-T9.25 round 2, probe 2 — the 401 arm is a problem document on ALL 
  *  it cannot slide onto the OPERATION guard's string, mirroring OP_DETAIL. */
 const FIND_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
   node: {
-    file: "http/item.routes.ts",
+    file: "/item.routes.ts",
     at: /ForbiddenError\("(Forbidden: find byId)"\)/,
   },
   python: {

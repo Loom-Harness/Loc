@@ -44,7 +44,7 @@ system D {
 describe("node aggregate class — domain-service import at the op-body site", () => {
   it("imports exactly the service namespaces the operation bodies call", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const order = files.get("d/domain/order.ts")!;
+    const order = files.get("d/c/order.ts")!;
     // The call is there…
     expect(uncheckedInt(order)).toContain("Rules.clamp(this._quantity + by)");
     // …and so is the import that makes it resolve.
@@ -56,7 +56,7 @@ describe("node aggregate class — domain-service import at the op-body site", (
 
     // The CONTROL: an aggregate that calls no service keeps its header free of
     // the services module entirely.
-    const plain = files.get("d/domain/plain.ts")!;
+    const plain = files.get("d/c/plain.ts")!;
     expect(plain).not.toContain('from "./services"');
   });
 });

@@ -66,15 +66,15 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string =>
 describe("an unimplemented `extern` operation answers 501, not 500 `internal`", () => {
   it("the domain error module declares NotImplementedError", async () => {
     const files = await generateSystemFiles(WITH_EXTERN);
-    const errors = fileEndingWith(files, "domain/errors.ts");
+    const errors = fileEndingWith(files, "kernel/errors.ts");
     expect(errors).toContain("export class NotImplementedError extends Error {");
     expect(errors).toContain('this.name = "NotImplementedError";');
   });
 
   it("the hatch stub throws NotImplementedError, naming the file to fill in", async () => {
     const files = await generateSystemFiles(WITH_EXTERN);
-    const stub = fileEndingWith(files, "domain/order.extern.ts");
-    expect(stub).toContain('import { NotImplementedError } from "./errors";');
+    const stub = fileEndingWith(files, "c/order.extern.ts");
+    expect(stub).toContain('import { NotImplementedError } from "../kernel/errors";');
     expect(stub).toContain(
       "throw new NotImplementedError(\"extern operation 'flag' on Order is not implemented" +
         ' — write its body in order.extern.ts");',
@@ -103,7 +103,7 @@ describe("an unimplemented `extern` operation answers 501, not 500 `internal`", 
 
   it("a project with no extern operation emits none of it", async () => {
     const files = await generateSystemFiles(WITHOUT_EXTERN);
-    expect(fileEndingWith(files, "domain/errors.ts")).not.toContain("NotImplementedError");
+    expect(fileEndingWith(files, "kernel/errors.ts")).not.toContain("NotImplementedError");
     expect(fileEndingWith(files, "order.routes.ts")).not.toContain("NotImplementedError");
     expect(fileEndingWith(files, "order.routes.ts")).not.toContain("501");
   });

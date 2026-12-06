@@ -32,10 +32,10 @@ function file(files: Map<string, string>, suffix: string): string {
 }
 
 describe("an id naming a NON-hosted sibling aggregate — the brand is declared locally", () => {
-  it("node: domain/ids.ts exports the PolId brand the domain class names", async () => {
+  it("node: kernel/ids.ts exports the PolId brand the domain class names", async () => {
     const files = await emitClaims("node");
-    expect(file(files, "domain/clm.ts")).toContain("Ids.PolId");
-    expect(file(files, "domain/ids.ts")).toContain("export type PolId =");
+    expect(file(files, "/clm.ts")).toContain("Ids.PolId");
+    expect(file(files, "kernel/ids.ts")).toContain("export type PolId =");
   });
 
   it("python: ids.py declares PolId, and the repository ports import it", async () => {

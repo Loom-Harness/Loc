@@ -155,7 +155,7 @@ system ProvSys {
   api OrderingApi from Ordering
   deployable api { platform: node contexts: [Ordering] dataSources: [orderingState] serves: OrderingApi port: 4400 }
 }`);
-  const domain = [...files].find(([p]) => /domain\/order\.ts$/.test(p))?.[1] ?? "";
+  const domain = [...files].find(([p]) => /ordering\/order\.ts$/.test(p))?.[1] ?? "";
   expect(domain, "no Order domain class emitted").not.toBe("");
   const snapshot = domain.split("\n").find((l) => /const __prov_\d+ = \[/.test(l)) ?? "";
   expect(snapshot, "no provenance snapshot line emitted").not.toBe("");

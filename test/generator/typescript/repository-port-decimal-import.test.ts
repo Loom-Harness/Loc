@@ -49,7 +49,7 @@ const withoutMoneyFind = withMoneyFind
   );
 
 function portsFile(files: Map<string, string>): string {
-  const key = [...files.keys()].find((k) => k.endsWith("domain/repository-ports.ts"));
+  const key = [...files.keys()].find((k) => k.endsWith("catalog/repository-ports.ts"));
   if (!key) throw new Error("no repository-ports.ts emitted");
   return files.get(key)!;
 }

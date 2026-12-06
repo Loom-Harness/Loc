@@ -62,7 +62,7 @@ async function fileEndingWith(platform: string, gate: string, suffix: string): P
 const BACKENDS = [
   {
     name: "node",
-    file: "http/projections.ts",
+    file: "host/projections.ts",
     guard:
       'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: projection OrderBook");',
     list: { at: 'operationId: "listOrderBook"', read: "await readOrderBookRows(db)" },
@@ -71,7 +71,7 @@ const BACKENDS = [
       read: "await readOrderBookRow(db, key)",
     },
     reader: {
-      file: "http/projections.ts",
+      file: "host/projections.ts",
       list: "db.select().from(schema.orderBooks)",
       byKey: "db.select().from(schema.orderBooks).where(",
     },
@@ -180,7 +180,7 @@ describe("folded projection `requires` gate", () => {
     // emitter declare the 403 alongside the guard, so a generated client does
     // not have to treat its own callee's authorization denial as an unexpected
     // throw.  (java/elixir publish their contract elsewhere.)
-    expect(await fileEndingWith("node", GATE, "http/projections.ts")).toContain(
+    expect(await fileEndingWith("node", GATE, "host/projections.ts")).toContain(
       '403: { description: "Forbidden", content: { "application/problem+json": { schema: ProblemDetails } } },',
     );
     expect(await fileEndingWith("dotnet", GATE, "OrdersProjectionsController.cs")).toContain(
@@ -202,7 +202,7 @@ describe("the folded-projection router answers a missing key as 404", () => {
   // an explicit raise), so node alone reported a missing projection key as a
   // server fault.
   it("node maps AggregateNotFoundError to 404 in the router's own onError", async () => {
-    const out = await fileEndingWith("node", "", "http/projections.ts");
+    const out = await fileEndingWith("node", "", "host/projections.ts");
     expect(out).toContain("app.onError((err, c) => {");
     expect(out).toContain(
       'if (err instanceof AggregateNotFoundError) return problem(404, "Not Found", err.message, "problem.not-found");',

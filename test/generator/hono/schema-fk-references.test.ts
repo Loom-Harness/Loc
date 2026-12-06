@@ -15,6 +15,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SRC = `
 system Acme {
@@ -44,8 +45,8 @@ system Acme {
 describe("hono drizzle schema — containment FK matches the migration", () => {
   it("indexes the FK by its real column name and declares .references()", async () => {
     const files = await generateSystemFiles(SRC);
-    const schema = [...files.entries()].find(([p]) => p.endsWith("db/schema.ts"))?.[1];
-    expect(schema, "db/schema.ts").toBeDefined();
+    const schema = nodeFile(files, "api/db/schema.ts");
+    expect(schema, "the schema").toBeDefined();
     // Index name uses the real FK column (`project_id`), matching the migration.
     expect(schema).toContain('index("pipelines_project_id_idx")');
     expect(schema).not.toContain('index("pipelines_parent_id_idx")');
@@ -107,13 +108,13 @@ describe("hono drizzle schema — value-collection FK matches the migration", ()
     // table's FK and index.
     const files = await generateSystemFiles(VC_SRC);
     const entries = [...files.entries()];
-    const schema = entries.find(([p]) => p.endsWith("db/schema.ts"))?.[1];
+    const schema = nodeFile(files, "api/db/schema.ts");
     const sql = entries
-      .filter(([p]) => p.includes("db/migrations/") && p.endsWith(".sql"))
+      .filter(([p]) => p.startsWith("api/migrations/") && p.endsWith(".sql"))
       .map(([, c]) => c)
       .join("\n");
-    expect(schema, "db/schema.ts").toBeDefined();
-    expect(sql, "db/migrations/*.sql").not.toBe("");
+    expect(schema, "the schema").toBeDefined();
+    expect(sql, "migrations/*.sql").not.toBe("");
     return { schema: schema as string, sql };
   }
 

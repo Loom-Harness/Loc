@@ -108,7 +108,7 @@ type DecodeFn = (
 ) => Record<string, unknown> | null;
 
 /**
- * Execute the emitted `http/channels.ts` and hand back its
+ * Execute the emitted `host/channels.ts` and hand back its
  * `decodeChannelEvent`.
  *
  * The module's imports are the only thing standing in the way: `ioredis` et al
@@ -156,7 +156,7 @@ const WIRE_DATA = {
 describe("F-019 — broker consumer wire decode (node)", () => {
   it("revives a datetime into a Date instead of leaving the JSON string", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const decode = loadDecoder(files.get("notifier/http/channels.ts") ?? "");
+    const decode = loadDecoder(files.get("notifier/host/channels.ts") ?? "");
     const event = decode("WorkOrderCompleted", { ...WIRE_DATA }, "evt-1");
 
     expect(event).not.toBeNull();
@@ -169,7 +169,7 @@ describe("F-019 — broker consumer wire decode (node)", () => {
 
   it("revives every field whose JSON form differs from its host form", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const decode = loadDecoder(files.get("notifier/http/channels.ts") ?? "");
+    const decode = loadDecoder(files.get("notifier/host/channels.ts") ?? "");
     const event = decode("WorkOrderCompleted", { ...WIRE_DATA }, "evt-1");
 
     // money crosses as a fixed-scale decimal STRING and must land on the
@@ -194,7 +194,7 @@ describe("F-019 — broker consumer wire decode (node)", () => {
 
   it("leaves an absent optional absent rather than decoding null into the epoch", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const decode = loadDecoder(files.get("notifier/http/channels.ts") ?? "");
+    const decode = loadDecoder(files.get("notifier/host/channels.ts") ?? "");
     const { closedAt: _dropped, ...withoutOptional } = WIRE_DATA;
     const event = decode("WorkOrderCompleted", withoutOptional, "evt-1");
 
@@ -205,7 +205,7 @@ describe("F-019 — broker consumer wire decode (node)", () => {
 
   it("carries the envelope id as the idempotency marker and tags the event type", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const decode = loadDecoder(files.get("notifier/http/channels.ts") ?? "");
+    const decode = loadDecoder(files.get("notifier/host/channels.ts") ?? "");
     const event = decode("WorkOrderCompleted", { ...WIRE_DATA }, "outbox-row-77");
 
     expect(event?.type).toBe("WorkOrderCompleted");
@@ -214,7 +214,7 @@ describe("F-019 — broker consumer wire decode (node)", () => {
 
   it("refuses an envelope it has no decoder for instead of half-building one", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const decode = loadDecoder(files.get("notifier/http/channels.ts") ?? "");
+    const decode = loadDecoder(files.get("notifier/host/channels.ts") ?? "");
 
     expect(decode("SomethingElse", { ...WIRE_DATA }, "evt-1")).toBeNull();
   });
@@ -241,7 +241,7 @@ describe("F-019 — broker consumer wire decode (node)", () => {
   // had neither, because before #2944 it had no codec at all.
   it("decodes a carried event it has no reactor for, rather than refusing it as unknown", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const decode = loadDecoder(files.get("notifier/http/channels.ts") ?? "");
+    const decode = loadDecoder(files.get("notifier/host/channels.ts") ?? "");
 
     const event = decode(
       "WorkOrderCancelled",
@@ -267,7 +267,7 @@ describe("F-019 — broker consumer wire decode (node)", () => {
 
   it("no longer casts the wire payload past the type system", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("notifier/http/channels.ts") ?? "";
+    const mod = files.get("notifier/host/channels.ts") ?? "";
 
     // The double cast is what made this bug invisible: with it gone, a
     // decoder that stopped at the wire form is a COMPILE error in the
@@ -323,7 +323,7 @@ system Multi {
 
 /** file → the per-backend source text that MUST be reviving the `at` field. */
 const DATETIME_DECODE: ReadonlyArray<readonly [string, string, string]> = [
-  ["node", "cons_node/http/channels.ts", 'new Date(data["at"] as string)'],
+  ["node", "cons_node/host/channels.ts", 'new Date(data["at"] as string)'],
   [
     "dotnet",
     "cons_net/Infrastructure/Channels/ChannelTransport.cs",

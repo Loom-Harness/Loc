@@ -57,7 +57,7 @@ describe("projection over a TPH concrete reads the shared table, scoped by `kind
       /\[row\] = await db\.select\(\{ claims: count\(\) \}\)\.from\(schema\.claims\)\.where\(eq\(schema\.claims\.kind, "AutoClaim"\)\);/,
     );
     // The kind scope is the claim's scope helper; the helper module owns the operator imports.
-    expect(src).toContain('from "../db/read-scopes"');
+    expect(src).toContain('from "./read-scopes"');
   }, 120_000);
 
   it("node/mikroorm: the concrete's own Row, scoped to its kind by the ORM", async () => {

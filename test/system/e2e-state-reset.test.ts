@@ -380,7 +380,7 @@ describe("the reset cannot fire against a non-local target", () => {
 
 describe("the backend only registers the reset route when told to", () => {
   it("gates registration on an explicit switch AND a token — never on NODE_ENV", async () => {
-    const http = (await files(WITH_E2E)).get("d/http/index.ts")!;
+    const http = (await files(WITH_E2E)).get("d/host/app.ts")!;
     expect(http).toContain(`app.post("${TEST_RESET_PATH}"`);
     // Registration is wrapped in a runtime `if`, not merely checked inside the
     // handler: unless opted in, the PATH DOES NOT EXIST, so a request answers
@@ -402,7 +402,7 @@ describe("the backend only registers the reset route when told to", () => {
   });
 
   it("refuses a request without the token, compared in constant time", async () => {
-    const http = (await files(WITH_E2E)).get("d/http/index.ts")!;
+    const http = (await files(WITH_E2E)).get("d/host/app.ts")!;
     const route = http.slice(http.indexOf(`app.post("${TEST_RESET_PATH}"`));
     const check = route.indexOf("timingSafeEqual(given, expected)");
     expect(check, "the handler compares the header with timingSafeEqual").toBeGreaterThan(-1);
@@ -414,7 +414,7 @@ describe("the backend only registers the reset route when told to", () => {
   });
 
   it("truncates with RESTART IDENTITY CASCADE and preserves the bookkeeping", async () => {
-    const http = (await files(WITH_E2E)).get("d/http/index.ts")!;
+    const http = (await files(WITH_E2E)).get("d/host/app.ts")!;
     expect(http).toContain("restart identity cascade");
     // Discovery is at RUNTIME, so the reset reaches tables the model does not
     // describe but the backend creates (outbox, projections, the seed marker)
@@ -426,7 +426,7 @@ describe("the backend only registers the reset route when told to", () => {
   });
 
   it.each([
-    ["node", "d/auth/middleware.ts"],
+    ["node", "d/platform/auth/middleware.ts"],
     ["python", "d/app/auth/middleware.py"],
     ["dotnet", "d/Auth/UserMiddleware.cs"],
     ["java", "d/src/main/java/com/loom/d/auth/UserFilter.java"],
@@ -522,7 +522,7 @@ describe("the reset preserves every backend's migration ledger", () => {
     }> = [
       {
         platform: "node",
-        path: "d/http/index.ts",
+        path: "d/host/app.ts",
         gate: /if \(process\.env\.TEST_RESET === "1" && testResetToken !== ""\) \{/,
         compare: "timingSafeEqual(",
         inferred: `${TEST_RESET_ENV} !== "0"`,
@@ -640,7 +640,7 @@ describe("the reset re-applies seed data", () => {
   });
 
   it.each([
-    ["node", "d/http/index.ts", "await runSeeds(db);"],
+    ["node", "d/host/app.ts", "await runSeeds(db);"],
     ["python", "d/app/main.py", "await run_seeds()"],
   ])("re-applies seeds after truncating on %s", async (platform, path, call) => {
     const out = await files(SEEDED(platform));

@@ -31,7 +31,7 @@ const SRC = `
 describe("typescript generator — capability filter (contextFilters)", () => {
   it("AND-s the non-principal filter into every root read site", async () => {
     const files = await generateBackendFiles(SRC, "node");
-    const repo = files.get("db/repositories/doc-repository.ts")!;
+    const repo = files.get("sales/doc.repository.ts")!;
     expect(repo).toBeDefined();
 
     // Every root read calls the aggregate's generated scope helper …
@@ -52,17 +52,17 @@ describe("typescript generator — capability filter (contextFilters)", () => {
     );
     // … and the repository spells the predicate nowhere itself.
     expect(repo).not.toContain("not(eq(schema.docs.isDeleted, true))");
-    expect(repo).toContain('import { docScope } from "../read-scopes";');
+    expect(repo).toContain('import { docScope } from "./read-scopes";');
     // The predicate lives once, in the helper.
     const scope = scopeFn(files, "docScope");
     expect(scope).toContain("not(eq(schema.docs.isDeleted, true))");
-    expect(files.get("db/read-scopes.ts")).toMatch(
+    expect(files.get("sales/read-scopes.ts")).toMatch(
       /import \{[^}]*\bnot\b[^}]*\} from "drizzle-orm";/,
     );
   });
 
   it("a filter that is exactly one named criterion is inlined in the scope helper", async () => {
-    // The scope helper (`db/read-scopes.ts`) is a project-level module, so it
+    // The scope helper (`<context>/read-scopes.ts`) is its own module, so it
     // cannot call a criterion fn that lives in a repository file: the criterion's
     // body is rendered into the helper, and the repository's criterion reads and
     // retrievals that consume the same criterion keep their module-level
@@ -86,7 +86,7 @@ describe("typescript generator — capability filter (contextFilters)", () => {
     `,
       "node",
     );
-    const repo = files.get("db/repositories/doc-repository.ts")!;
+    const repo = files.get("sales/doc.repository.ts")!;
     // Every root read calls the scope helper (no re-inlined body at the use sites).
     expect(repo).toMatch(
       /findById[\s\S]*?\.where\(and\(eq\(schema\.docs\.id, id\), docScope\(\)\)\)/,
@@ -127,7 +127,7 @@ system T {
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
 }`;
     const files = await generateSystemFiles(RETRIEVAL_SRC);
-    const repo = files.get("d/db/repositories/doc-repository.ts")!;
+    const repo = files.get("d/sales/doc.repository.ts")!;
     expect(repo).toBeDefined();
     // runByCategory: its criterion `where` AND-ed with the aggregate's scope helper.
     expect(repo).toMatch(
@@ -157,9 +157,7 @@ system T {
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
 }`;
-    const repo = (await generateSystemFiles(NOFILTER_SRC)).get(
-      "d/db/repositories/doc-repository.ts",
-    )!;
+    const repo = (await generateSystemFiles(NOFILTER_SRC)).get("d/sales/doc.repository.ts")!;
     // No capability filter → the retrieval keeps its bare criterion where.
     expect(repo).toMatch(/runByCategory[\s\S]*?\.where\(inCategoryCriterion\(c\)\)/);
     expect(repo).not.toContain("not(eq(schema.docs.isDeleted, true))");
@@ -176,7 +174,7 @@ system T {
     `,
       "node",
     );
-    const repo = files.get("db/repositories/plain-repository.ts")!;
+    const repo = files.get("sales/plain.repository.ts")!;
     // Plain findById keeps the bare id predicate (no and-wrapping).
     expect(repo).toMatch(/findById[\s\S]*?\.where\(eq\(schema\.plains\.id, id\)\)/);
   });
@@ -214,7 +212,7 @@ system Bank {
 describe("typescript generator — principal capability filter (DEBT-01)", () => {
   it("AND-s the tenancy predicate (via requireCurrentUser()) into every root read", async () => {
     const files = await generateSystemFiles(PRINCIPAL_SRC);
-    const repo = files.get("api/db/repositories/account-repository.ts")!;
+    const repo = files.get("api/ledger/account.repository.ts")!;
     expect(repo).toBeDefined();
 
     // findById and findManyByIds both AND the aggregate's scope helper in.
@@ -224,8 +222,8 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
     expect(scopeFn(files, "accountScope")).toContain(
       "eq(schema.accounts.tenantId, requireCurrentUser().tenantId)",
     );
-    expect(files.get("api/db/read-scopes.ts")).toContain(
-      'import { requireCurrentUser } from "../auth/middleware";',
+    expect(files.get("api/ledger/read-scopes.ts")).toContain(
+      'import { requireCurrentUser } from "../platform/auth/middleware";',
     );
     // … so the repository needs no accessor, and no read method takes a currentUser param.
     expect(repo).not.toContain("requireCurrentUser");
@@ -233,9 +231,7 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
   });
 
   it("does not import requireCurrentUser when the filter is non-principal", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get(
-      "db/repositories/doc-repository.ts",
-    )!;
+    const repo = (await generateBackendFiles(SRC, "node")).get("sales/doc.repository.ts")!;
     expect(repo).not.toContain("requireCurrentUser");
   });
 });

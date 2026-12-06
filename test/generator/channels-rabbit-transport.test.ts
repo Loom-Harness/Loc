@@ -1,7 +1,7 @@
 // M-T4.4 slice 3 — RabbitMQ queue transport on the Hono backend.
 //
 // A deployable that wires a rabbitmq-bound `queue` channelSource via
-// `channels:` gets: the amqplib driver in the generated `http/channels.ts`
+// `channels:` gets: the amqplib driver in the generated `host/channels.ts`
 // (durable fanout exchange per address, one durable queue per consuming
 // deployable — the consumer group replicas compete on — manual ack, bounded
 // retry, DLX `acme.dlx` → `acme.dlq.<address>` parking), the producer-path
@@ -64,7 +64,7 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
   it("emits the amqplib driver with the §4 topology on both wired deployables", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
-      const mod = files.get(`${dep}/http/channels.ts`) ?? "";
+      const mod = files.get(`${dep}/host/channels.ts`) ?? "";
       expect(mod).toContain('import amqp from "amqplib";');
       expect(mod).toContain("createRabbitTransport");
       // Dead-letter topology: DLX exchange + per-address parking queue,
@@ -80,14 +80,14 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
       expect(files.get(`${dep}/package.json`)).not.toContain('"ioredis"');
     }
     // The consumer group is the deployable's durable queue name.
-    expect(files.get("ship_api/http/channels.ts")).toContain(
+    expect(files.get("ship_api/host/channels.ts")).toContain(
       'group: "acme.Orders.Lifecycle.shipApi"',
     );
   });
 
   it("routes queue/work events through the outbox: tee passes, relay publishes", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("sales_api/http/channels.ts") ?? "";
+    const mod = files.get("sales_api/host/channels.ts") ?? "";
     // The durable routing table exists and the tee defers to the outbox on
     // the request path (design §5 producer split).
     expect(mod).toContain("export const DURABLE_CHANNEL_ROUTING: Record<string, string> = {");
@@ -100,10 +100,10 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
     // The producer hosts NO workflow, yet boots the outbox + relay: the
     // workflow-less producer shape emits the machinery and boot.ts wires
     // the relay dispatcher through the tee in relay mode.
-    const workflows = files.get("sales_api/http/workflows.ts") ?? "";
+    const workflows = files.get("sales_api/host/workflows.ts") ?? "";
     expect(workflows).toContain("export function createOutboxDispatcher(");
     expect(workflows).toContain("export function startOutboxRelay(");
-    const index = files.get("sales_api/boot.ts") ?? "";
+    const index = files.get("sales_api/host/boot.ts") ?? "";
     expect(index).toContain(
       "startOutboxRelay(db, (handle) => channelPublishTee(channelTransports, ",
     );
@@ -114,7 +114,7 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
 
   it("subscribes the consumer with its competing-consumer group and the id marker", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("ship_api/http/channels.ts") ?? "";
+    const mod = files.get("ship_api/host/channels.ts") ?? "";
     expect(mod).toContain("t.subscribe(b.address, b.queue ? b.group : null, async (envelope) => {");
     // The envelope id rides into the dispatcher as the idempotency marker —
     // now handed to the typed decoder rather than spread in behind a cast
@@ -140,13 +140,13 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
       "delivery: broadcast\n        retention: ephemeral",
     );
     const files = await generateSystemFiles(redisFixture);
-    const mod = files.get("sales_api/http/channels.ts") ?? "";
+    const mod = files.get("sales_api/host/channels.ts") ?? "";
     expect(mod).toContain("createRedisTransport");
     expect(mod).not.toContain("amqplib");
     // Broadcast/ephemeral events stay on the inline tee; no durable routing.
     expect(mod).toContain('  OrderPlaced: "acme.Orders.Lifecycle",');
-    const index = files.get("sales_api/boot.ts") ?? "";
+    const index = files.get("sales_api/host/boot.ts") ?? "";
     expect(index).not.toContain("startOutboxRelay");
-    expect(files.get("sales_api/http/workflows.ts")).toBeUndefined();
+    expect(files.get("sales_api/host/workflows.ts")).toBeUndefined();
   });
 });

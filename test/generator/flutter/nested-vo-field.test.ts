@@ -92,7 +92,7 @@ describe("flutter nested value-object form fields", () => {
     // `geo: GeoSchema` member — so the body Flutter posts must nest, and to the
     // same depth.
     const files = await generateSystemFiles(SRC);
-    const routes = [...files.entries()].find(([k]) => k.endsWith("http/place.routes.ts"));
+    const routes = [...files.entries()].find(([k]) => k.endsWith("/place.routes.ts"));
     expect(routes, "no place.routes.ts").toBeDefined();
     const api = routes![1];
     expect(api).toContain("const GeoSchema = z.object({");

@@ -52,7 +52,7 @@ describe("timerSource → Hono durable scheduler", () => {
     const get = (suffix: string): string =>
       [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
 
-    const scheduler = get("d/scheduler.ts");
+    const scheduler = get("d/host/scheduler.ts");
     expect(scheduler).not.toBe("");
 
     // cron: → pg-boss (v12 named export), durable + single-fire + retry.
@@ -92,7 +92,7 @@ describe("timerSource → Hono durable scheduler", () => {
     const get = (suffix: string): string =>
       [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
 
-    const boot = get("d/boot.ts");
+    const boot = get("d/host/boot.ts");
     expect(boot).toContain('import { startTimerScheduler } from "./scheduler"');
     // Async start + async disposer (pg-boss boot/stop are async).  The host's
     // `infra` choice rides through: the playground runs cron in-process.
@@ -100,12 +100,12 @@ describe("timerSource → Hono durable scheduler", () => {
       "const stopTimers = await startTimerScheduler(db, inProcessEvents, { infra: opts.infra });",
     );
     expect(boot).toContain("await stopTimers();");
-    expect(get("d/index.ts")).not.toContain("scheduler");
+    expect(get("d/host/index.ts")).not.toContain("scheduler");
 
     // `infra: "in-process"` (the browser playground, whose PGlite pg-boss
     // cannot connect to) swaps pg-boss for the in-memory cron stand-in; every:
     // ticks claim their period there too (absence of a bypass branch).
-    const scheduler = get("d/scheduler.ts");
+    const scheduler = get("d/host/scheduler.ts");
     expect(scheduler).toContain(
       'opts.infra === "in-process"\n      ? createInProcessCronBoss()\n      : new PgBoss(',
     );
@@ -121,12 +121,12 @@ describe("timerSource → Hono durable scheduler", () => {
   it("is byte-identical for a timer-free deployable (no scheduler artifacts)", async () => {
     const files = await generateSystemFiles(NO_TIMERS);
     const keys = [...files.keys()];
-    expect(keys.some((k) => k.endsWith("d/scheduler.ts"))).toBe(false);
+    expect(keys.some((k) => k.endsWith("d/host/scheduler.ts"))).toBe(false);
 
     const get = (suffix: string): string =>
       [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
     expect(get("d/package.json")).not.toContain("pg-boss");
-    const boot = get("d/boot.ts");
+    const boot = get("d/host/boot.ts");
     expect(boot).not.toContain("startTimerScheduler");
     expect(boot).not.toContain("scheduler");
     // The plain boot path — no shared dispatcher construction.
@@ -158,11 +158,11 @@ system T {
   deployable down { platform: node contexts: [Billing] dataSources: [billState] channels: [tb] port: 3001 }
 }`;
     const files = await generateSystemFiles(src);
-    const boot = files.get("up/boot.ts") ?? "";
+    const boot = files.get("up/host/boot.ts") ?? "";
     expect(boot).toContain(
       "const stopTimers = await startTimerScheduler(db, channelPublishTee(channelTransports, inProcessEvents), { infra: opts.infra });",
     );
-    // `up` hosts no reactor, so `http/workflows.ts` exports no in-process
+    // `up` hosts no reactor, so `host/workflows.ts` exports no in-process
     // dispatcher: boot must not import one, it takes the Noop.
     expect(boot).not.toContain("createInProcessDispatcher");
     expect(boot).toContain("const inProcessEvents = realtimeTee(NoopDomainEventDispatcher);");

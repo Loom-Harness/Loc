@@ -142,7 +142,7 @@ describe("the shared derivation", () => {
 describe("each backend mounts the guard ahead of routing", () => {
   it("node — a middleware inside the aggregate router", async () => {
     const files = await generateSystemFiles(src("node"));
-    const routes = fileEndingWith(files, "http/customer.routes.ts");
+    const routes = fileEndingWith(files, "/a/customer.routes.ts");
     expect(routes).toContain(
       'const staticSubpathMethods: Record<string, string[]> = { by_email: ["GET"] }',
     );

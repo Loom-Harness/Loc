@@ -100,22 +100,16 @@ async function expectPlainUnchanged(platform: string, suffix: string): Promise<v
 describe("a routed handler that reads currentUser binds it", () => {
   it("node: the route binds currentUser from the request context", async () => {
     const bind = 'const currentUser = (httpCtx as unknown as { get(k: "currentUser")';
-    const routes = fileEndingWith(
-      await generateSystemFiles(handWritten("node")),
-      "http/api-routes.ts",
-    );
+    const routes = fileEndingWith(await generateSystemFiles(handWritten("node")), "api/routes.ts");
     // Gated handler + return-expression handler each bind it; the plain one does not.
     expect(routes.split(bind).length - 1).toBe(2);
     expect(routes).toContain('if (!(currentUser.role === "agent")) throw new ForbiddenError(');
     const plain = fileEndingWith(
       await generateSystemFiles(handWritten("node", false)),
-      "http/api-routes.ts",
+      "api/routes.ts",
     );
     expect(plain).not.toContain("currentUser");
-    const scaff = fileEndingWith(
-      await generateSystemFiles(scaffolded("node")),
-      "http/api-routes.ts",
-    );
+    const scaff = fileEndingWith(await generateSystemFiles(scaffolded("node")), "api/routes.ts");
     expect(scaff).toContain(bind);
   });
 

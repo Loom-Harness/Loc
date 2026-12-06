@@ -1,25 +1,29 @@
-// Test helpers over the generated drizzle read-scope helpers (`db/read-scopes.ts`).
+// Test helpers over the generated drizzle read-scope helpers (each context's
+// `read-scopes.ts`).
 //
 // A drizzle repository no longer spells the `kind` scope or a capability
 // predicate at each read and write site: it calls its aggregate's generated
 // scope function (`docScope()`), and the predicate lives once in
-// `db/read-scopes.ts`.  A test asks two questions of the emitted tree — "does
+// its context's `read-scopes.ts`.  A test asks two questions of the emitted tree — "does
 // this site call the scope?" (the repository text) and "what does the scope
 // say?" (the helper's body) — so it can no longer be satisfied by a site that
 // inlines the predicate and skips the helper.
 
-/** The pooled helper module of an emitted file map (any project prefix). */
+/** Every context's helper module of an emitted file map, joined (any
+ *  project prefix; the host's re-export barrel declares nothing). */
 export function readScopesFile(files: ReadonlyMap<string, string>): string {
-  const key = [...files.keys()].find((k) => k.endsWith("db/read-scopes.ts"));
-  if (!key) throw new Error("db/read-scopes.ts was not emitted");
-  return files.get(key)!;
+  const keys = [...files.keys()]
+    .filter((k) => k.endsWith("/read-scopes.ts") && !k.endsWith("host/read-scopes.ts"))
+    .sort();
+  if (keys.length === 0) throw new Error("no read-scopes.ts was emitted");
+  return keys.map((k) => files.get(k)!).join("\n");
 }
 
 /** The source of one scope function, `export function <name>(…) { … }`. */
 export function scopeFn(files: ReadonlyMap<string, string>, name: string): string {
   const src = readScopesFile(files);
   const start = src.indexOf(`export function ${name}(`);
-  if (start < 0) throw new Error(`no ${name} in db/read-scopes.ts`);
+  if (start < 0) throw new Error(`no ${name} in the read-scopes modules`);
   const end = src.indexOf("\n}\n", start);
   return src.slice(start, end < 0 ? undefined : end + 3);
 }

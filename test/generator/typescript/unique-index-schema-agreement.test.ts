@@ -70,7 +70,7 @@ type UniqueSet = Map<string, string>;
 function fromMigrations(files: Map<string, string>): UniqueSet {
   const out: UniqueSet = new Map();
   const sql = [...files.entries()]
-    .filter(([p]) => p.includes("/db/migrations/") && p.endsWith(".sql"))
+    .filter(([p]) => p.includes("/migrations/") && p.endsWith(".sql"))
     .map(([, c]) => c)
     .join("\n");
   for (const m of sql.matchAll(
@@ -83,7 +83,7 @@ function fromMigrations(files: Map<string, string>): UniqueSet {
 
 function fromDrizzle(files: Map<string, string>): UniqueSet {
   const out: UniqueSet = new Map();
-  const schema = [...files.entries()].find(([p]) => p.endsWith("/db/schema.ts"))?.[1] ?? "";
+  const schema = [...files.entries()].find(([p]) => p.endsWith("/c/schema.ts"))?.[1] ?? "";
   for (const m of schema.matchAll(
     /uniqueIndex\("([a-z_]+)"\)\.on\(([^)]*)\)(?:\.where\(sql`([^`]*)`\))?/g,
   )) {
@@ -95,7 +95,7 @@ function fromDrizzle(files: Map<string, string>): UniqueSet {
 
 function fromMikro(files: Map<string, string>): UniqueSet {
   const out: UniqueSet = new Map();
-  const entities = [...files.entries()].find(([p]) => p.endsWith("/db/entities.ts"))?.[1] ?? "";
+  const entities = [...files.entries()].find(([p]) => p.endsWith("/host/entities.ts"))?.[1] ?? "";
   for (const m of entities.matchAll(/\{ name: "([a-z_]+)", properties: \[([^\]]*)\] \}/g)) {
     const cols = m[2]!.split(",").map((c) => snake(JSON.parse(c.trim()) as string));
     out.set(m[1]!, `${cols.join(", ")}|`);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateBackendFromSource } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
 // ---------------------------------------------------------------------------
@@ -49,7 +50,7 @@ async function generate(): Promise<Map<string, string>> {
 
 describe("Hono/Drizzle event-sourcing emission (persistedAs: eventLog)", () => {
   it("emits the single per-context <ctx>_events stream table (no state table)", async () => {
-    const schema = (await generate()).get("db/schema.ts")!;
+    const schema = nodeFile(await generate(), "db/schema.ts")!;
     // One per-context event log, discriminated by stream_type, in the
     // context's own Postgres schema.
     expect(schema).toContain(
@@ -68,7 +69,7 @@ describe("Hono/Drizzle event-sourcing emission (persistedAs: eventLog)", () => {
   });
 
   it("renders appliers as a _apply fold dispatch + _fromEvents rehydrator", async () => {
-    const domain = (await generate()).get("domain/account.ts")!;
+    const domain = nodeFile(await generate(), "domain/account.ts")!;
     expect(domain).toContain("private _applyOpened(e: Events.Opened): void {");
     expect(domain).toContain("private _applyDeposited(e: Events.Deposited): void {");
     expect(domain).toContain("private _apply(ev: Events.DomainEvent): void {");
@@ -81,7 +82,7 @@ describe("Hono/Drizzle event-sourcing emission (persistedAs: eventLog)", () => {
   });
 
   it("makes a command emit record-and-fold (push + _apply)", async () => {
-    const domain = (await generate()).get("domain/account.ts")!;
+    const domain = nodeFile(await generate(), "domain/account.ts")!;
     // The deposit body's emit pushes the event AND folds it via _apply.
     expect(domain).toMatch(
       /const __ev: Events\.DomainEvent = \{ type: "Deposited", account: this\._id, amount: amount \};\s*this\._events\.push\(__ev\);\s*this\._apply\(__ev\);/,
@@ -91,7 +92,7 @@ describe("Hono/Drizzle event-sourcing emission (persistedAs: eventLog)", () => {
   });
 
   it("repository folds the stream on load and appends pending events on save", async () => {
-    const repo = (await generate()).get("db/repositories/account-repository.ts")!;
+    const repo = nodeFile(await generate(), "db/repositories/account-repository.ts")!;
     // Load: read this aggregate's stream_type slice in version order, fold via
     // _fromEvents.
     expect(repo).toContain("from(schema.accountsEvents)");
@@ -112,7 +113,7 @@ describe("Hono/Drizzle event-sourcing emission (persistedAs: eventLog)", () => {
   });
 
   it("does not emit a state-table repository helper for the event-sourced aggregate", async () => {
-    const repo = (await generate()).get("db/repositories/account-repository.ts")!;
+    const repo = nodeFile(await generate(), "db/repositories/account-repository.ts")!;
     // No relational upsert / row projection — the event repo is append/fold only.
     expect(repo).not.toContain("toRow(");
     expect(repo).not.toContain(".onConflictDoUpdate(");

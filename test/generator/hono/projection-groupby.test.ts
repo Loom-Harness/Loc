@@ -38,7 +38,7 @@ const SRC = `
 
 async function routes(): Promise<string> {
   const files = await generateBackendFiles(SRC, "node");
-  return files.get("http/query-projections.ts")!;
+  return files.get("host/query-projections.ts")!;
 }
 
 describe("hono grouped aggregation (group by)", () => {
@@ -78,7 +78,7 @@ const GATED = `
 describe("hono grouped aggregation `requires` gate", () => {
   it("reads currentUser and throws 403 BEFORE the grouped query", async () => {
     const files = await generateSystemFiles(GATED);
-    const k = [...files.keys()].find((key) => key.endsWith("http/query-projections.ts"))!;
+    const k = [...files.keys()].find((key) => key.endsWith("host/query-projections.ts"))!;
     const p = files.get(k)!;
     expect(p).toContain('.get("currentUser")');
     expect(p).toContain(

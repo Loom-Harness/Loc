@@ -61,10 +61,7 @@ system Shop {
 
 describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
   it("types a single-entity 200 as <Agg>Response (imported) and leaves scalar/id as z.unknown()", async () => {
-    const router = fileEndingWith(
-      await generateSystemFiles(TYPED_200_SRC),
-      "http/salesApi-routes.ts",
-    );
+    const router = fileEndingWith(await generateSystemFiles(TYPED_200_SRC), "sales-api/routes.ts");
     // Single-entity return → `<Agg>Response`, imported once from the aggregate
     // routes file (the views.ts pattern) — not re-declared here.
     expect(router).toContain(
@@ -93,7 +90,7 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
 
 // An `extern` handler is bodyless: the route still wires up, but instead of a
 // rendered load→mutate→save body it calls a scaffold-once, user-owned impl
-// module (`src/application/<kebab>-handler-impl.ts`) inside the generated wrapper.
+// module (`<context>/<kebab>-handler-impl.ts`) inside the generated wrapper.
 const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
@@ -117,10 +114,10 @@ system Shop {
 describe("hono — extern commandHandler / queryHandler", () => {
   it("route dispatch calls the scaffold-once impl and returns its value", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
-    const router = fileEndingWith(m, "http/salesApi-routes.ts");
+    const router = fileEndingWith(m, "sales-api/routes.ts");
     // Imports + calls the user impl module (not an inline repo/workflow body).
     expect(router).toContain(
-      'import { placeOrderImpl } from "../application/place-order-handler-impl";',
+      'import { placeOrderImpl } from "../ordering/place-order-handler-impl";',
     );
     // Called as `(request, ctx)` inside the generated wrapper (`hatch-wrapper.test.ts`).
     expect(router).toContain("__result = await placeOrderImpl({ code }, {");
@@ -131,7 +128,7 @@ describe("hono — extern commandHandler / queryHandler", () => {
 
   it("emits a scaffold-once impl stub that throws loudly", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
-    const impl = fileEndingWith(m, "application/place-order-handler-impl.ts");
+    const impl = fileEndingWith(m, "ordering/place-order-handler-impl.ts");
     expect(impl.split("\n")[0]).toContain("This file is yours");
     expect(impl).toContain(
       "export async function placeOrderImpl(request: { code: string }, ctx: PlaceOrderCtx): Promise<Ids.OrderId>",
@@ -144,11 +141,11 @@ describe("hono — extern commandHandler / queryHandler", () => {
 
   it("answers the unfilled stub 501 problem.not-implemented, not the generic 500", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
-    const router = fileEndingWith(m, "http/salesApi-routes.ts");
+    const router = fileEndingWith(m, "sales-api/routes.ts");
     expect(router).toContain("if (err instanceof NotImplementedError)");
     expect(router).toContain('"problem.not-implemented"');
     expect(router).toContain('"This operation is not implemented."');
-    const errors = fileEndingWith(m, "domain/errors.ts");
+    const errors = fileEndingWith(m, "kernel/errors.ts");
     expect(errors).toContain("export class NotImplementedError");
   });
 });

@@ -25,9 +25,11 @@ system S {
 describe("ts aggregate — overflow guard pulls the DomainError import", () => {
   it("imports DomainError where the only throw is the checked-int guard", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const counter = [...files].find(([p]) => p.endsWith("domain/counter.ts"))?.[1] ?? "";
+    const counter = [...files].find(([p]) => p.endsWith("c/counter.ts"))?.[1] ?? "";
     expect(counter).toContain("DomainError.arithmeticOverflow()");
     expect(counter).not.toMatch(/\bnew DomainError\(/);
-    expect(counter).toMatch(/import \{[^}]*\bDomainError\b[^}]*\} from "\.\/errors(\.js)?"/);
+    expect(counter).toMatch(
+      /import \{[^}]*\bDomainError\b[^}]*\} from "\.\.\/kernel\/errors(\.js)?"/,
+    );
   });
 });

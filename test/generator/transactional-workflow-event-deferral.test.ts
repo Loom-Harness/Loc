@@ -82,7 +82,7 @@ describe("node: transactional workflow defers aggregate events past commit", () 
 
   it("buffers a non-transactional workflow's events past its end commit", async () => {
     const files = await generateSystemFiles(source("node", false));
-    const route = payRoute(fileEnding(files, "http/workflows.ts"));
+    const route = payRoute(fileEnding(files, "host/workflows.ts"));
     expect(route).toContain("new AcctRepository(db, events)");
     expect(route).toContain("await new AcctRepository(tx, __deferred).save(");
     expect(route.indexOf("await __deferred.flush();")).toBeGreaterThan(

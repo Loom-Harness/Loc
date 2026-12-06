@@ -86,7 +86,7 @@ async function fileContaining(platform: string, needle: string): Promise<string>
 
 describe("policy × shape: document — node (Hono/Drizzle)", () => {
   it("renders the local ladder as the in-app tenant floor", async () => {
-    const thing = await fileContaining("node", "thing-repository");
+    const thing = await fileContaining("node", "thing.repository");
     expect(thing).toContain("if (!((rec.tenantId === currentUser.operatingOrg))) return null;");
     // The principal is bound fail-closed from the ambient accessor.
     expect(thing).toContain("const currentUser = requireCurrentUser();");
@@ -98,14 +98,14 @@ describe("policy × shape: document — node (Hono/Drizzle)", () => {
   // (`Things.find(Labelled(l))`) calls `things.runFindAllByLabelled(…)`, which
   // filters in-app under the same ladder as the by-id reads, as java's does.
   it("the same predicate narrows a criterion read, not just findById", async () => {
-    const thing = await fileContaining("node", "thing-repository");
+    const thing = await fileContaining("node", "thing.repository");
     const method = thing.slice(thing.indexOf("async runFindAllByLabelled("));
     expect(method).toContain("async runFindAllByLabelled(");
     expect(method).toContain("x.label === l");
   });
 
   it("renders deny as the always-false in-app conjunct", async () => {
-    const note = await fileContaining("node", "note-repository");
+    const note = await fileContaining("node", "note.repository");
     // Deny is AND-ed beside the tenant floor, so the aggregate is invisible.
     expect(note).toContain("if (!((rec.tenantId === currentUser.operatingOrg) && (false)))");
     expect(note).toContain(
@@ -118,7 +118,7 @@ describe("policy × shape: document — node (Hono/Drizzle)", () => {
   // tenant is visible; a foreign tenant and an unstamped (empty-tenant) row
   // are not.
   it("admits the caller's tenant and excludes everything else (executed)", async () => {
-    const thing = await fileContaining("node", "thing-repository");
+    const thing = await fileContaining("node", "thing.repository");
     const line = thing
       .split("\n")
       .find((l) => l.includes("const result = all.filter((x) =>") && l.includes("tenantId"));

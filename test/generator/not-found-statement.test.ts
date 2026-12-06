@@ -64,12 +64,12 @@ describe("notFound — per-backend emission raises the by-id miss's own error", 
     const handlers = fileWith(files, 'throw new AggregateNotFoundError("no open ticket");');
     expect(handlers).toContain('throw new AggregateNotFoundError("Ticket not found");');
     expect(handlers).toMatch(
-      /import \{[^}]*AggregateNotFoundError[^}]*\} from "\.\.\/domain\/errors"/,
+      /import \{[^}]*AggregateNotFoundError[^}]*\} from "\.\.\/kernel\/errors"/,
     );
     expect(handlers).toMatch(
       /if \(err instanceof AggregateNotFoundError\) \{[\s\S]*?return problem\(404/,
     );
-    const wf = [...files.entries()].find(([p]) => p.endsWith("d/http/workflows.ts"))?.[1];
+    const wf = [...files.entries()].find(([p]) => p.endsWith("d/host/workflows.ts"))?.[1];
     expect(wf).toContain('throw new AggregateNotFoundError("Ticket not found");');
   });
 

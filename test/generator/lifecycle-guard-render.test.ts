@@ -83,7 +83,7 @@ const SPECS: Record<Backend, BackendSpec> = {
   node: {
     create: {
       region: {
-        file: "http/shipment.routes.ts",
+        file: "warehouse-api/shipment.routes.ts",
         from: 'operationId: "createShipment"',
         to: "\n  );",
       },
@@ -92,7 +92,7 @@ const SPECS: Record<Backend, BackendSpec> = {
     },
     destroy: {
       region: {
-        file: "http/shipment.routes.ts",
+        file: "warehouse-api/shipment.routes.ts",
         from: 'operationId: "destroyShipment"',
         to: "\n  );",
       },
@@ -101,12 +101,16 @@ const SPECS: Record<Backend, BackendSpec> = {
       before: ["await repo.delete(Ids.ShipmentId(id));"],
     },
     ungatedCreate: {
-      file: "http/crate.routes.ts",
+      file: "warehouse-api/crate.routes.ts",
       from: 'operationId: "createCrate"',
       to: "\n  );",
     },
     principalOnlyDestroy: {
-      region: { file: "http/crate.routes.ts", from: 'operationId: "destroyCrate"', to: "\n  );" },
+      region: {
+        file: "warehouse-api/crate.routes.ts",
+        from: 'operationId: "destroyCrate"',
+        to: "\n  );",
+      },
       gate: 'if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
       before: [
         "await repo.getById(Ids.CrateId(id));",

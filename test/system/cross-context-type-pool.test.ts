@@ -34,6 +34,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 const SRC = `
 system VoXCtx {
@@ -71,7 +72,7 @@ function bySuffix(files: Map<string, string>, suffix: string): string {
 
 function migrationSql(files: Map<string, string>): string {
   return [...files.entries()]
-    .filter(([k]) => k.includes("db/migrations/") && k.endsWith(".sql"))
+    .filter(([k]) => k.includes("/migrations/") && k.endsWith(".sql"))
     .map(([, v]) => v)
     .join("\n");
 }
@@ -80,7 +81,7 @@ describe("a value object / enum from a sibling context resolves for every emitte
   it("the migration flattens the cross-context VO the same way the ORM does", async () => {
     const files = await generateSystemFiles(SRC);
     const sql = migrationSql(files);
-    const orm = bySuffix(files, "db/schema.ts");
+    const orm = nodeFile(files, "api/db/schema.ts") ?? "";
 
     // The OWN-context table is the control: it was always right, so a
     // regression that broke both would still fail this test.
@@ -106,7 +107,7 @@ describe("a value object / enum from a sibling context resolves for every emitte
 
   it("the route file declares the cross-context enum schema it references", async () => {
     const files = await generateSystemFiles(SRC);
-    const away = bySuffix(files, "http/away.routes.ts");
+    const away = bySuffix(files, "/away.routes.ts");
     // Vacuity guard: the reference is what makes the declaration mandatory.
     expect(away, "the route should reference the enum schema").toContain("g: GradeSchema");
     expect(
@@ -165,22 +166,22 @@ system EnumXCtx {
 describe("a sibling-context enum is imported by the node domain / repository / unit tests", () => {
   it("the domain module and its repository import the enum they annotate with", async () => {
     const files = await generateSystemFiles(SRC_TESTS);
-    const domain = bySuffix(files, "domain/away.ts");
-    const repo = bySuffix(files, "db/repositories/away-repository.ts");
+    const domain = bySuffix(files, "consumer/away.ts");
+    const repo = bySuffix(files, "consumer/away.repository.ts");
     // Vacuity guards: the annotation is what makes the import mandatory.
     expect(domain).toMatch(/\bg: Grade\b/);
     expect(repo).toMatch(/: Grade\b/);
-    expect(domain, "domain/away.ts names Grade without importing it").toContain(
+    expect(domain, "consumer/away.ts names Grade without importing it").toContain(
       'import type { Grade } from "./value-objects";',
     );
     expect(repo, "the repository names Grade without importing it").toContain(
-      'import type { Grade } from "../../domain/value-objects";',
+      'import type { Grade } from "./value-objects";',
     );
   });
 
   it("a unit-test body's bare and qualified sibling enum values resolve and are imported", async () => {
     const files = await generateSystemFiles(SRC_TESTS);
-    const test = bySuffix(files, "domain/away.test.ts");
+    const test = bySuffix(files, "consumer/away.test.ts");
     expect(test, "bare `A` must lower to the qualified value").toContain(
       'Away.create({ g: Grade.A, title: "x" })',
     );

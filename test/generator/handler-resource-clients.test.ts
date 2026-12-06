@@ -6,7 +6,7 @@
 // The gate said legal; four of five emitters could not render it.  Measured on
 // fresh `main` before the fix, from the fixture below:
 //
-//   node   — `http/<api>-routes.ts` got `(await salesFiles$put(…))` in a file
+//   node   — `<api>/routes.ts` got `(await salesFiles$put(…))` in a file
 //            importing no resource client → TS2304.
 //   python — `app/application/<handler>.py` got `await sales_files_put(…)`
 //            likewise unimported → ruff F821 / NameError at request time.
@@ -81,7 +81,7 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 
 describe("a resource-op in a commandHandler / queryHandler body reaches its client", () => {
   it("node: the api router imports every `<resource>$<verb>` helper it calls", async () => {
-    const router = fileEndingWith(await generateSystemFiles(src("node")), "http/a-routes.ts");
+    const router = fileEndingWith(await generateSystemFiles(src("node")), "/a/routes.ts");
     // The calls the body renders …
     expect(router).toContain("salesFiles$put(");
     expect(router).toContain("salesJobs$enqueue(");
@@ -89,9 +89,11 @@ describe("a resource-op in a commandHandler / queryHandler body reaches its clie
     expect(router).toContain("salesFiles$get(");
     // … each backed by an import from the right sourceType client module.
     // Both objectStore verbs share ONE import line (grouped by module).
-    expect(router).toContain('import { salesFiles$get, salesFiles$put } from "../resources/s3";');
-    expect(router).toContain('import { salesJobs$enqueue } from "../resources/rabbitmq";');
-    expect(router).toContain('import { mail$send } from "../resources/smtp";');
+    expect(router).toContain(
+      'import { salesFiles$get, salesFiles$put } from "../platform/resources/s3";',
+    );
+    expect(router).toContain('import { salesJobs$enqueue } from "../platform/resources/rabbitmq";');
+    expect(router).toContain('import { mail$send } from "../platform/resources/smtp";');
   });
 
   it("node: a handler doing no resource I/O imports no client", async () => {
@@ -116,10 +118,10 @@ system Plain {
   deployable d { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], serves: A, port: 4000 }
 }
 `;
-    const router = fileEndingWith(await generateSystemFiles(plain), "http/a-routes.ts");
+    const router = fileEndingWith(await generateSystemFiles(plain), "/a/routes.ts");
     // A dead import would trip the generated-code Biome gate, so the import is
     // derived from what the bodies actually call — not from what is bound.
-    expect(router).not.toContain("../resources/");
+    expect(router).not.toContain("../platform/resources/");
   });
 
   it(".NET: the handler class calls the routed helper class and usings Resources", async () => {

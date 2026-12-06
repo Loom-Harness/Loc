@@ -22,6 +22,7 @@ import {
 } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -148,7 +149,7 @@ describe("scaffoldPaged — paged criterion read over run(criterion)", () => {
 
   it("emits the paged /projections route into the generated Hono routes file", async () => {
     const files = await generateSystemFiles(SRC);
-    const routes = files.get("api/http/salesApi-routes.ts");
+    const routes = nodeFile(files, "api/http/salesApi-routes.ts");
     expect(routes).toBeDefined();
     expect(routes!).toContain('path: "/orders/projections/in_region"');
     // The paged infra supplies page/pageSize/sort/dir as route query params.

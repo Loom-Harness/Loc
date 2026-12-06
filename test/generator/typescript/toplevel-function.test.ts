@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 import { parseString } from "../../_helpers/parse.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
@@ -56,7 +57,7 @@ describe("typescript generator — Phase B top-level function", () => {
   });
 
   it("inlines the function body at the call site (no emitted function)", async () => {
-    const domain = (await generateSystemFiles(SYSTEM)).get("app/domain/invoice.ts")!;
+    const domain = nodeFile(await generateSystemFiles(SYSTEM), "app/domain/invoice.ts")!;
     // `taxed(net, 20)` inlined, paren-wrapped, args substituted.
     // (`int / int` widens to `decimal`, and decimal arithmetic is exact —
     // RS-37 — so the chain from the division up rides decimal.js.)

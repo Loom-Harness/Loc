@@ -76,7 +76,7 @@ function bySuffix(files: Map<string, string>, suffix: string): string {
 const ROWS = [
   {
     platform: "node",
-    file: "http/query-projections.ts",
+    file: "host/query-projections.ts",
     anchor: "const ByStatusRow = z.object({",
     columns: ["st: z.enum([", "n: z.number().int()", "tot: z.string()"],
   },

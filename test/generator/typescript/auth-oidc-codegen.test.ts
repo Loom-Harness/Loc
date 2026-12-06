@@ -296,7 +296,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
   it("registers the OIDC verifier at boot instead of the dev stub", async () => {
     const files = await generateSystemFiles(OIDC);
     const boot = bootModule(files);
-    expect(boot).toContain('import { registerOidcVerifier } from "./auth/oidc";');
+    expect(boot).toContain('import { registerOidcVerifier } from "../platform/auth/oidc";');
     expect(boot).toContain("registerOidcVerifier();");
     // The dev stub is the `verifier: "dev-stub"` branch only — and the
     // deployed server boots with no options, so it takes the OIDC branch.
@@ -317,15 +317,15 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(devStub).toContain("PREVIEW-ONLY");
     const importers = [...files]
       .filter(([p]) => p.endsWith(".ts") && !p.endsWith("auth/dev-stub.ts"))
-      .filter(([, src]) => /from "\.{1,2}\/(auth\/)?dev-stub"/.test(src))
+      .filter(([, src]) => /from "[./]+(platform\/)?(auth\/)?dev-stub"/.test(src))
       .map(([p]) => p);
-    expect(importers).toEqual(["api/boot.ts"]);
+    expect(importers).toEqual(["api/host/boot.ts"]);
   });
 
   it("mounts the handshake routes and lets the redirect endpoints through the middleware", async () => {
     const files = await generateSystemFiles(OIDC);
-    const httpIndex = findFile(files, /http\/index\.ts$/);
-    expect(httpIndex).toContain('import { authRoutes } from "../auth/handshake";');
+    const httpIndex = findFile(files, /host\/app\.ts$/);
+    expect(httpIndex).toContain('import { authRoutes } from "../platform/auth/handshake";');
     expect(httpIndex).toContain('app.route("/api/auth", authRoutes());');
     const mw = findFile(files, /auth\/middleware\.ts$/);
     // Only the redirect endpoints bypass auth; /api/auth/me stays protected.

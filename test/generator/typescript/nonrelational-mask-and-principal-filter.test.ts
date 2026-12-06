@@ -35,6 +35,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 // --- fixtures --------------------------------------------------------------
 
@@ -149,7 +150,7 @@ function evalTs(code: string, stubs: Record<string, unknown> = {}): unknown {
 
 const repoFileOf = (files: Map<string, string>, agg: string): string => {
   const path = `d/db/repositories/${agg}-repository.ts`;
-  const src = files.get(path);
+  const src = nodeFile(files, path);
   expect(src, `emitted ${path}`).toBeDefined();
   return src as string;
 };
@@ -174,7 +175,7 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
     const files = await generateSystemFiles(src);
     const repo = repoFileOf(files, "article");
     expect(repo, `${shape} reached its own repository builder`).toContain(witness);
-    const routes = files.get("d/http/article.routes.ts") as string;
+    const routes = nodeFile(files, "d/http/article.routes.ts") as string;
     expect(routes, "emitted routes").toBeDefined();
 
     // The routes call it — this is what makes the missing method a TS2339 and
@@ -186,7 +187,7 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
       /^ {2}toWireMasked\(root: Article, currentUser: User \| null\): unknown \{$/m,
     );
     // …and the signature's `User` is imported, or the file names a free type.
-    expect(repo).toContain('import type { User } from "../../auth/user-types";');
+    expect(repo).toContain('import type { User } from "../platform/auth/user-types";');
   });
 
   it("a mask-free aggregate on the same shape emits NO toWireMasked", async () => {
@@ -239,7 +240,7 @@ describe("F5 — the mikroorm document repository binds the request principal", 
   it("every read that names `currentUser` binds it, and the accessor is imported", async () => {
     const files = await generateSystemFiles(MIKRO_DOC_SRC);
     const repo = repoFileOf(files, "account");
-    expect(repo).toContain('import { requireCurrentUser } from "../../auth/middleware";');
+    expect(repo).toContain('import { requireCurrentUser } from "../platform/auth/middleware";');
 
     // The real invariant is not "the bind appears somewhere" — it is that no
     // read USES `currentUser` without binding it first.  Check that per

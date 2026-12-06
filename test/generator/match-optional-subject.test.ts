@@ -25,7 +25,7 @@ system S {
 `;
 
 const EXPECTED: Record<string, { file: string; line: string }> = {
-  node: { file: "d/domain/order.ts", line: 'return this._note !== null ? this._note : "none";' },
+  node: { file: "d/shop/order.ts", line: 'return this._note !== null ? this._note : "none";' },
   python: {
     file: "d/app/domain/order.py",
     line: 'return (self._note if self._note is not None else "none")',

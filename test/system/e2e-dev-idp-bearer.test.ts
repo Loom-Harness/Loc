@@ -72,7 +72,7 @@ describe("the bundled dev IdP covers hosted presets", () => {
   }
 
   it("the backend still reads the declared issuer when the env does not override it", async () => {
-    const oidc = (await generateSystemFiles(SYS(AUTH0))).get("d/auth/oidc.ts")!;
+    const oidc = (await generateSystemFiles(SYS(AUTH0))).get("d/platform/auth/oidc.ts")!;
     expect(oidc).toContain('process.env.OIDC_ISSUER ?? "https://shop.eu.auth0.com/"');
   });
 });

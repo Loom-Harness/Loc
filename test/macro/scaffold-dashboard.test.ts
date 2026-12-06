@@ -44,7 +44,7 @@ describe("scaffoldDashboard — the projection half", () => {
     // The whole point: one `SELECT` with `COUNT(*)`/`SUM(...)`, nothing
     // materialised.  A page-side fold over `.all` would see one PAGE.
     const routes = (await generateSystemFiles(WITH_DASHBOARD)).get(
-      "api/http/query-projections.ts",
+      "api/host/query-projections.ts",
     )!;
     expect(routes).toContain(
       "const [row] = await db.select({ rowCount: count(), totalSum: sum(schema.orders.total), " +
@@ -54,7 +54,7 @@ describe("scaffoldDashboard — the projection half", () => {
 
   it("returns ONE row — the response is the row, not an array", async () => {
     const routes = (await generateSystemFiles(WITH_DASHBOARD)).get(
-      "api/http/query-projections.ts",
+      "api/host/query-projections.ts",
     )!;
     expect(routes).toContain("const OrderTotalsResponse = OrderTotalsRow.openapi(");
   });
@@ -65,7 +65,7 @@ describe("scaffoldDashboard — the projection half", () => {
     // the schema declares `z.string()` (money) — which `.parse` then rejects at
     // runtime.  The declared field is the contract.
     const routes = (await generateSystemFiles(WITH_DASHBOARD)).get(
-      "api/http/query-projections.ts",
+      "api/host/query-projections.ts",
     )!;
     expect(routes).toContain("totalSum: z.string(),");
     // …and a money sum is formatted to the FIXED wire scale, not shipped at
@@ -79,13 +79,13 @@ describe("scaffoldDashboard — the projection half", () => {
     // would silently cover fewer rows than the `rowCount` beside it.  (`note`
     // is also non-numeric — both reasons exclude it.)
     const routes = (await generateSystemFiles(WITH_DASHBOARD)).get(
-      "api/http/query-projections.ts",
+      "api/host/query-projections.ts",
     )!;
     expect(routes).not.toContain("noteSum");
   });
 
   it("emits nothing without the macro", async () => {
-    expect((await generateSystemFiles(WITHOUT)).has("api/http/query-projections.ts")).toBe(false);
+    expect((await generateSystemFiles(WITHOUT)).has("api/host/query-projections.ts")).toBe(false);
   });
 });
 
@@ -172,7 +172,7 @@ describe("scaffoldDashboard — agreement between the halves", () => {
   resource ordersState { for: Orders, kind: state, use: primarySql }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
 }`;
-    const routes = (await generateSystemFiles(both)).get("api/http/query-projections.ts")!;
+    const routes = (await generateSystemFiles(both)).get("api/host/query-projections.ts")!;
     expect(routes).toContain("placed: count()");
     expect(routes).not.toContain("rowCount");
   });

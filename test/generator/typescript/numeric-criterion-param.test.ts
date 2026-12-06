@@ -52,9 +52,9 @@ beforeAll(async () => {
 }, 120_000);
 
 function repo(name: string): string {
-  const content = files.get(`api/db/repositories/${name}-repository.ts`);
+  const content = files.get(`api/store/${name}.repository.ts`);
   if (content === undefined) {
-    const repos = [...files.keys()].filter((k) => k.includes("/repositories/"));
+    const repos = [...files.keys()].filter((k) => k.endsWith(".repository.ts"));
     throw new Error(`no ${name} repository; got:\n${repos.join("\n")}`);
   }
   return content;
@@ -77,7 +77,7 @@ describe("node: a money / decimal value binds against a numeric column as a stri
 
   it("binds a TPH subtype's money / decimal params the same way", () => {
     const all = [...files.entries()]
-      .filter(([k]) => k.startsWith("api/db/repositories/"))
+      .filter(([k]) => k.startsWith("api/") && k.endsWith(".repository.ts"))
       .map(([, v]) => v)
       .join("\n");
     expect(all).toMatch(/gte\(schema\.\w+\.balance, String\(floor\)\)/);

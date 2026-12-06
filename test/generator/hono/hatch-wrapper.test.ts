@@ -52,29 +52,27 @@ const file = (files: Map<string, string>, re: RegExp): string => {
 describe("node hand-written handler wrapper", () => {
   it("the one catcher of a record is dispatched through the wrapper", async () => {
     const files = await generateSystemFiles(SRC);
-    const dispatch = file(files, /http\/c-dispatch\.ts$/);
+    const dispatch = file(files, /\/c\/dispatch\.ts$/);
     // Both extern catchers of a record get their `dispatch<Record>` entry.
     expect(dispatch).toMatch(/^export async function dispatchPlace\(/m);
     expect(dispatch).toMatch(/^export async function dispatchQuote\(/m);
-    expect(dispatch).toContain(
-      'import { placeOrderImpl } from "../application/place-order-handler-impl";',
-    );
+    expect(dispatch).toContain('import { placeOrderImpl } from "./place-order-handler-impl";');
     // The call is `(request, ctx)`: the record local, then the context object
     // whose repositories sit on the transaction handle and its deferred dispatcher.
     expect(dispatch).toContain("await placeOrderImpl(cmd, {");
     expect(dispatch).toContain("orders: new OrderRepository(tx, __deferred)");
     // The query holds no transaction: its repositories sit on the request handle.
     expect(dispatch).toContain("orders: new OrderRepository(db, events)");
-    const routes = file(files, /http\/api-routes\.ts$/);
+    const routes = file(files, /\/api\/routes\.ts$/);
     expect(routes).toContain("await dispatchPlace(db, events, cmd");
     // The route imports the dispatch, not the impl of a dispatched handler.
     expect(routes).not.toContain("import { placeOrderImpl }");
-    expect(routes).toContain('import { bumpImpl } from "../application/bump-handler-impl";');
+    expect(routes).toContain('import { bumpImpl } from "../c/bump-handler-impl";');
   });
 
   it("orders the steps: unit of work, call, commit, events", async () => {
     const files = await generateSystemFiles(SRC);
-    const dispatch = file(files, /http\/c-dispatch\.ts$/);
+    const dispatch = file(files, /\/c\/dispatch\.ts$/);
     const at = (needle: string): number => {
       const i = dispatch.indexOf(needle);
       expect(i, `missing ${needle}`).toBeGreaterThan(-1);
@@ -103,8 +101,8 @@ describe("node hand-written handler wrapper", () => {
 
   it("a handler declaring plain parameters receives them as one object keyed by name", async () => {
     const files = await generateSystemFiles(SRC);
-    expect(file(files, /http\/api-routes\.ts$/)).toContain("await bumpImpl({ n, note }, {");
-    const stub = file(files, /application\/bump-handler-impl\.ts$/);
+    expect(file(files, /\/api\/routes\.ts$/)).toContain("await bumpImpl({ n, note }, {");
+    const stub = file(files, /\/c\/bump-handler-impl\.ts$/);
     expect(stub).toContain("export interface BumpCtx");
     expect(stub).toContain("request: { n: number; note: string }, ctx: BumpCtx");
     expect(stub).toContain("throw new NotImplementedError(");

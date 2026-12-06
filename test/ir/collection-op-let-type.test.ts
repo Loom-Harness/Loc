@@ -76,7 +76,7 @@ describe("collection-op result types survive a `let` binding", () => {
   });
 
   it("renders money arithmetic / array ops on the let-bound values (Hono)", async () => {
-    const order = (await generateBackendFiles(SRC, "node")).get("domain/order.ts")!;
+    const order = (await generateBackendFiles(SRC, "node")).get("shop/order.ts")!;
     expect(order).toBeDefined();
     // F2-EXPR-1: `base * factor` on a Decimal must be `.times(...)`, not `*`.
     expect(order).toContain("this._discount = base.times(this._factor);");

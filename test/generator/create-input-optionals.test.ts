@@ -89,7 +89,7 @@ describe("create-input contract — optionals are included", () => {
 
   it("Hono create factory accepts the optional fields", async () => {
     const files = await generated;
-    const domain = findFile(files, /domain\/project\.ts$/i)!;
+    const domain = findFile(files, /catalog\/project\.ts$/i)!;
     expect(domain).toMatch(/static create\(input: \{[^}]*description\?:/);
     expect(domain).toMatch(/static create\(input: \{[^}]*externalId\?:/);
   });

@@ -29,12 +29,12 @@ const ending = (all: Map<string, string>, suffix: string): string => {
 describe("a bound union arm answered by an entry point", () => {
   it("node: the own arm reads the getters; a bound error keeps its fields", async () => {
     const all = await files("node");
-    expect(ending(all, "domain/order.ts")).toContain(
+    expect(ending(all, "sales/order.ts")).toContain(
       'return { type: "Order", id: this.id, code: this.code, paid: this.paid, rowVersion: this.rowVersion };',
     );
     // The fixture's routes `send` their records, so the arms render in the
     // context's dispatcher, which every such route calls.
-    const dispatch = ending(all, "http/sales-dispatch.ts");
+    const dispatch = ending(all, "sales/dispatch.ts");
     expect(dispatch).toContain(
       'handlerResult = { type: "Unsettled", ...(v as Record<string, unknown>) }',
     );

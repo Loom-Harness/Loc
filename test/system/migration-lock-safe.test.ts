@@ -337,12 +337,14 @@ describe("the migration chain reserves a version for the non-transactional unit"
 });
 
 describe("the boot runners apply a no-transaction unit outside a transaction", () => {
-  it("node: db/migrate.ts keeps a Drizzle ledger per chain and runs a marked file without one", async () => {
+  it("node: platform/migrate.ts keeps a Drizzle ledger per chain and runs a marked file without one", async () => {
     const files = await generateSystemFiles(shop("node", true), {
       migrationChain: await recordChain([shop("node", false), shop("node", true)]),
     });
-    expect(files.get("api/index.ts")).toContain(`import { migrate } from "./db/migrate";`);
-    const runner = files.get("api/db/migrate.ts")!;
+    expect(files.get("api/host/index.ts")).toContain(
+      `import { migrate } from "../platform/migrate";`,
+    );
+    const runner = files.get("api/platform/migrate.ts")!;
     expect(runner).toContain(`."__drizzle_migrations"`);
     expect(runner).toContain(
       "await migrateChain(db, join(config.migrationsFolder, chain.folder), chain.schema);",

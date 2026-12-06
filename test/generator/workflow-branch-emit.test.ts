@@ -65,7 +65,7 @@ function slice(src: string, start: string, end: string): string {
 
 describe("workflow emit inside a branch (D4)", () => {
   it("node: each branch-emitting route declares, pushes and dispatches its events", async () => {
-    const wf = (await build("node")).get("api/http/workflows.ts")!;
+    const wf = (await build("node")).get("api/host/workflows.ts")!;
     for (const [name, event] of [
       ["ThenEmit", "Hit"],
       ["ElseEmit", "Missed"],
@@ -82,7 +82,7 @@ describe("workflow emit inside a branch (D4)", () => {
   });
 
   it("node: a transactional workflow dispatches its branch event only after commit", async () => {
-    const wf = (await build("node")).get("api/http/workflows.ts")!;
+    const wf = (await build("node")).get("api/host/workflows.ts")!;
     const route = slice(wf, `workflow: "ThenEmit" });`, "app.openapi(");
     const push = route.indexOf('workflowEvents.push({ type: "Hit"');
     // The `db.transaction(...)` callback closes (the commit) after the push.
@@ -96,7 +96,7 @@ describe("workflow emit inside a branch (D4)", () => {
   });
 
   it("node: a subscription handler with an `if let` emit declares + dispatches", async () => {
-    const wf = (await build("node")).get("api/http/workflows.ts")!;
+    const wf = (await build("node")).get("api/host/workflows.ts")!;
     const fn = slice(wf, "async function reactStartKickApply(", "\n}\n");
     expect(fn).toContain("const workflowEvents: Events.DomainEvent[] = [];");
     expect(fn).toContain('workflowEvents.push({ type: "Reacted"');

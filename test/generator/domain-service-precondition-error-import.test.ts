@@ -1,7 +1,7 @@
 // A `precondition` inside a PURE-CALCULATOR `domainService` operation renders
 // a `throw`/`raise` of the backend's domain-error type, exactly as an aggregate
-// operation does — but `domain/services.ts` derives its import surface by
-// SCANNING the rendered bodies, and `./errors` was not among the candidates it
+// operation does — but a context's `services.ts` derives its import surface by
+// SCANNING the rendered bodies, and the errors module was not among the candidates it
 // scanned for.  So node emitted:
 //
 //   import Decimal from "decimal.js";            // the complete import list
@@ -70,9 +70,9 @@ function bySuffix(files: Map<string, string>, suffix: string): string {
 const ROWS = [
   {
     platform: "node",
-    file: "domain/services.ts",
+    file: "c/services.ts",
     throws: 'throw new DomainError("Business rule violated", "precondition")',
-    requiredImport: 'import { DomainError } from "./errors";',
+    requiredImport: 'import { DomainError } from "../kernel/errors";',
   },
   {
     platform: "dotnet",

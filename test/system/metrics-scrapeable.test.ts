@@ -50,7 +50,7 @@ describe("a generated Prometheus job can actually scrape the generated app", () 
   // sliced to the declaration itself — not grepped for `/metrics` across the
   // project, which the routes file alone would satisfy.
   const BYPASS_SITES: Record<string, { file: string; from: string; to: string }> = {
-    node: { file: "api/auth/middleware.ts", from: "ANONYMOUS_ROUTES", to: "]);" },
+    node: { file: "api/platform/auth/middleware.ts", from: "ANONYMOUS_ROUTES", to: "]);" },
     dotnet: { file: "api/Auth/UserMiddleware.cs", from: "BypassPrefixes", to: "};" },
     java: {
       file: "api/src/main/java/com/loom/api/auth/UserFilter.java",
@@ -107,7 +107,9 @@ describe("a generated Prometheus job can actually scrape the generated app", () 
 
   it("the API surface and the session probe stay gated", async () => {
     const files = await filesFor("node");
-    const middleware = [...files.entries()].find(([p]) => p.endsWith("auth/middleware.ts"))![1];
+    const middleware = [...files.entries()].find(([p]) =>
+      p.endsWith("platform/auth/middleware.ts"),
+    )![1];
     const list = middleware.slice(
       middleware.indexOf("ANONYMOUS_ROUTES"),
       middleware.indexOf("]);", middleware.indexOf("ANONYMOUS_ROUTES")),

@@ -104,7 +104,7 @@ describe("a queryable intrinsic lowers through a raw() fragment", () => {
 
   it("`startsWith` in PREDICATE position is a standalone raw() entry", async () => {
     // The criterion read's own `where` — the prefix is a PARAMETER, so it binds.
-    const src = await file(PREFIX, "db/repositories/doc-repository.ts");
+    const src = await file(PREFIX, "c/doc.repository.ts");
     expect(src).toContain('[raw("starts_with(path, ?)", [prefix])]: []');
     expect(src).toContain('import { raw } from "@mikro-orm/core";');
   });
@@ -112,11 +112,11 @@ describe("a queryable intrinsic lowers through a raw() fragment", () => {
   it("a `criterion` installed as a capability `filter` rides every read", async () => {
     // The criterion's literal argument binds too — it is a VALUE, not SQL text.
     // It is a default schema filter, so it applies to every read of the entity…
-    const entities = await file(PREFIX, "db/entities.ts");
+    const entities = await file(PREFIX, "host/entities.ts");
     expect(entities).toContain('[raw("starts_with(path, ?)", ["root"])]: []');
     // …including the by-id read, which is where a filter silently not applying
     // is least visible: the read states only its own `where`.
-    const src = await file(PREFIX, "db/repositories/doc-repository.ts");
+    const src = await file(PREFIX, "c/doc.repository.ts");
     const byId = src.split("\n").find((l) => l.includes("em.findOne(DocRow, { id: id as string }"));
     expect(byId, "findById reads through the entity's default filters").toBeDefined();
     expect(byId!).not.toContain("starts_with");
@@ -127,7 +127,7 @@ describe("a queryable intrinsic lowers through a raw() fragment", () => {
     // match exactly the row whose path literally starts with `root%`, not all
     // five.  `LIKE ? || '%'` gets that wrong on a bound parameter, which is why
     // the spelling — not just the binding — is pinned.
-    const src = await file(PREFIX, "db/repositories/doc-repository.ts");
+    const src = await file(PREFIX, "c/doc.repository.ts");
     expect(src).not.toMatch(/\blike\b/i);
   });
 });
@@ -161,14 +161,14 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
   });
 
   it("the repository method reads the principal through the ambient accessor", async () => {
-    const src = await file(PRINCIPAL, "db/repositories/doc-repository.ts");
+    const src = await file(PRINCIPAL, "c/doc.repository.ts");
     expect(src).toContain(
       "async runFindAllByMine(page?: { offset?: number; limit?: number }): Promise<Doc[]>",
     );
     expect(src).toContain("em.find(DocRow, { owner: requireCurrentUser().tenantId }");
     // The accessor import goes with it — omitting it is TS2304 in the
     // generated project.
-    expect(src).toContain('import { requireCurrentUser } from "../../auth/middleware";');
+    expect(src).toContain('import { requireCurrentUser } from "../platform/auth/middleware";');
   });
 
   it("the route CALLS and the method SIGNATURE agree on arity", async () => {
@@ -183,13 +183,13 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
       return files.get(key!)!;
     };
     const decl = /async runFindAllByMine\(((?:[^()]|\{[^}]*\})*)\)/.exec(
-      pick("db/repositories/doc-repository.ts"),
+      pick("c/doc.repository.ts"),
     )?.[1];
     expect(decl, "the repository declares no runFindAllByMine(...)").toBeDefined();
     const params = decl!.split(/,(?![^{]*\})/).filter((x) => x.trim().length > 0);
     const required = params.filter((x) => !/^\s*\w+\?:/.test(x)).length;
     const calls = [
-      ...pick("http/a-routes.ts").matchAll(/await docs\.runFindAllByMine\(([^)]*)\)/g),
+      ...pick("/a/routes.ts").matchAll(/await docs\.runFindAllByMine\(([^)]*)\)/g),
     ].map((m) => m[1]!);
     // Both handlers call it: the list read and the single-row read.
     expect(calls).toHaveLength(2);
@@ -217,10 +217,10 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
         repository Docs for Doc { }
         repository Orgs for Org { }
       `).replace("subdomain D {", "tenancy by user.tenantId of Org\n    subdomain D {");
-    expect(await file(src, "db/entities.ts")).toContain(
+    expect(await file(src, "host/entities.ts")).toContain(
       "tenantId: requireCurrentUser().operatingOrg",
     );
-    expect(await file(src, "db/repositories/doc-repository.ts")).not.toContain("currentUser: User");
+    expect(await file(src, "c/doc.repository.ts")).not.toContain("currentUser: User");
   });
 });
 
@@ -250,7 +250,7 @@ describe("reference-collection membership lowers on MikroORM", () => {
   });
 
   it("emits the join-table subquery as a raw FilterQuery fragment, with the id bound", async () => {
-    const src = await file(system(MEMBERSHIP_SYSTEM), "db/repositories/doc-repository.ts");
+    const src = await file(system(MEMBERSHIP_SYSTEM), "c/doc.repository.ts");
     // The predicate itself — an UNCORRELATED `id in (select …)`, because
     // MikroORM names the root table `e0` in the SQL it builds and an EXISTS
     // fragment correlating on `docs.id` would fail with "missing FROM-clause
