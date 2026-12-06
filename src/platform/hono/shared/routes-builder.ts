@@ -705,7 +705,7 @@ export function buildRoutesFile(
   }
   if (historyFind) {
     lines.push(
-      `import { type AuditEntry, type AuditFieldChange, type AuditHistoryRow, AuditEntryResponse, auditSnapshotValue, auditValueChanged } from "${NODE_MODULES.auditHistory}";`,
+      `import { type AuditEntry, type AuditFieldChange, type AuditHistoryRow, AuditEntryResponse, auditSnapshotValue, auditValueChanged } from "${NODE_MODULES.entityHistory}";`,
     );
   }
 

@@ -40,6 +40,8 @@ import {
   NODE_FILES,
   NODE_MODULES,
 } from "../../../generator/typescript/layout.js";
+import { refType, tsNamed } from "../../../generator/_imports/ts.js";
+import { emissionSink } from "../../../util/emission-sink.js";
 import type { CodeLayout } from "../../../ir/plan/code-layout.js";
 import type { BoundedContextIR, EventIR } from "../../../ir/types/loom-ir.js";
 
@@ -96,7 +98,7 @@ export function withReexports(content: string, modules: readonly string[]): stri
 }
 
 export function renderContextBarrels(input: ContextBarrelsInput): Map<string, string> {
-  const out = new Map<string, string>();
+  const out = emissionSink("hono/context-barrels");
   const { contexts, merged } = input;
   const own = contexts.map((c) => ({
     ctx: c,
@@ -202,12 +204,16 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
     NODE_FILES.hostEvents,
     [
       foreign.slice(0, nl),
-      ...merged.events
-        .filter((e) => homeOfEvent.has(e.name))
-        .map((e) => `import type { ${e.name} } from "${homeOfEvent.get(e.name)}";`),
       ...contexts.map((c) => star(contextModules(c.name).events)),
       foreign.slice(nl + 1).trimEnd(),
-      domainEventUnion(merged.events),
+      // A hosted context's event is referenced from its module; a foreign
+      // one is declared above.
+      domainEventUnion(
+        merged.events.map((e) => {
+          const home = homeOfEvent.get(e.name);
+          return { name: home ? refType(tsNamed(home, e.name)) : e.name };
+        }),
+      ),
       renderEventDispatch(input.keepEventFrame),
     ].join("\n"),
   );
@@ -239,6 +245,5 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
         .join("\n"),
     );
   }
-  for (const [path, content] of out) out.set(path, asModule(content));
-  return out;
+  return new Map([...out].map(([path, content]) => [path, asModule(content)]));
 }

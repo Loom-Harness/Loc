@@ -1246,6 +1246,8 @@ export function generateTypeScriptForContexts(
           (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
         ),
   );
+  // Some hosted channel is durable: the deployable maps the outbox table.
+  const durableEvents = hasDurableEvents(merged);
   const mikroShapeOf = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
@@ -1265,7 +1267,7 @@ export function generateTypeScriptForContexts(
         // Transactional-outbox Row — the mikro twin of the drizzle
         // `_outbox` table, on the same condition the drizzle schema
         // emitter uses (any durable channel in the deployable).
-        outbox: hasDurableEvents(merged),
+        outbox: durableEvents,
         resolveStreamContext,
         // Timer-scheduler watermark Row — same condition as `scheduler.ts`
         // below (this deployable OWNS a timerSource).
@@ -1317,7 +1319,7 @@ export function generateTypeScriptForContexts(
       asModule(
         renderRuntimeSchema({
           enums: sharedEnums,
-          outbox: hasDurableEvents(merged),
+          outbox: durableEvents,
           workflowRuns,
           audit: auditTargets,
           provenance: provenanceTargets,
@@ -1887,7 +1889,7 @@ export function generateTypeScriptForContexts(
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
   if (emitAudit && contexts.some((c) => c.repositories.some((r) => r.historyFind !== undefined))) {
-    out.set(NODE_FILES.auditHistory, renderAuditHistoryModule());
+    out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
   }
   // The audit row's `actor` projection — one copy for every audit write site
   // (routes and workflow bodies alike).

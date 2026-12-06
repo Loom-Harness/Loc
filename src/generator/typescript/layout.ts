@@ -66,7 +66,7 @@ export const NODE_FILES = {
   platformEntities: "platform/entities.ts",
   inboxPurge: "platform/inbox-purge.ts",
   auditStamp: "platform/audit-stamp.ts",
-  auditHistory: "platform/audit/history.ts",
+  entityHistory: "platform/audit/history.ts",
   auditActor: "platform/audit/actor.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",
@@ -165,14 +165,9 @@ export const apiModules = (api: string) => {
   };
 };
 
-/** The migration chain folder of a context or of the deployable's own tables,
- *  relative to the migrations root. */
-export const migrationChainFolder = (kind: "contexts" | "deployables", name: string): string =>
-  `${kind}/${name}`;
-
 /** The unit of a deployable that serves no declared api: the routes it
  *  derives for its contexts still form one api. */
-export const IMPLICIT_API = "Api";
+const IMPLICIT_API = "Api";
 
 /** The api whose unit holds the routes derived for `context`'s aggregates:
  *  the first served api exposing it, else the first served api, else the

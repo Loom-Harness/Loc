@@ -111,10 +111,8 @@ export function valueTypesNamed(valueObjects: readonly ValueObjectIR[]): Set<str
       case "none":
       case "slot":
         break;
-      default: {
-        const never: never = t;
-        throw new Error(`unhandled type ${String(never)}`);
-      }
+      default:
+        t satisfies never;
     }
   };
   for (const v of valueObjects) for (const t of renderedTypes(v)) visit(t);
