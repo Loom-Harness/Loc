@@ -81,6 +81,7 @@ const TS_SYM = {
   auditRecordRowOf: tsNamed("~/db/entities", "auditRecordRowOf"),
   provenanceRecordRowOf: tsNamed("~/db/entities", "provenanceRecordRowOf"),
   sql: tsNamed("drizzle-orm", "sql"),
+  systemPrincipal: tsNamed("~/auth/middleware", "systemPrincipal"),
   SQL: tsNamed("drizzle-orm", "SQL"),
   schema: tsNamespace("~/db/schema", "schema"),
   NodePgDatabase: tsNamed("drizzle-orm/node-postgres", "NodePgDatabase"),

@@ -25,6 +25,7 @@ import {
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
+import { commandReceipts, commandRowsOf } from "../../plan/command-delivery.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
@@ -183,6 +184,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         if (!keepsHistory(ctx, kind) || historySchemas(contexts, sys, kind).length < 2) continue;
         uses.push({ what: `context '${ctx.name}' (its ${kind} history)`, source: ctx.name });
       }
+      return uses;
+    },
+  },
+  "channel:command@deployable": {
+    label: "commands sent to or received from another deployable",
+    backend: (ctx, sys, d) => {
+      const uses: ConstructUse[] = [];
+      for (const send of commandRowsOf(ctx, d, sys).keys())
+        uses.push({
+          what: `\`send ${send.context}.${send.record}\` in context '${ctx.name}'`,
+          source: ctx.name,
+          origin: send.origin,
+        });
+      for (const r of commandReceipts(d, sys))
+        if (r.context === ctx.name)
+          uses.push({
+            what: `command '${r.record}' received on '${r.binding.csName}'`,
+            source: ctx.name,
+          });
       return uses;
     },
   },

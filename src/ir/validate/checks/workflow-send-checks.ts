@@ -28,13 +28,24 @@
 //                                  aggregates change only inside a step, or
 //                                  before the first one (row 668).
 //   loom.workflow-send-outbox-unsupported
-//                                  a send delivered through the command outbox
-//                                  (another deployable or storage) is refused
-//                                  until the outbox exists.
+//                                  a send to a context on another storage of
+//                                  the same deployable is refused: one
+//                                  deployable keeps one database.
+//   loom.workflow-send-no-channel
+//                                  a send to a context another deployable hosts
+//                                  is a command row: a durable channel the
+//                                  sender lists carries the record, and a
+//                                  deployable hosting its context lists it.
+//   loom.workflow-send-outbox-result
+//                                  such a send returns nothing (row 351).
+//   loom.workflow-send-outbox-unobserved
+//                                  (warning) from a command `create` its outcome
+//                                  is never observed (row 402).
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { handlersOf } from "../../plan/command-bus.js";
+import { commandReceipts, commandRow } from "../../plan/command-delivery.js";
 import { changesBetweenSteps } from "../../plan/workflow-run.js";
 import {
   type SendIR,
@@ -46,6 +57,7 @@ import {
 } from "../../plan/workflow-steps.js";
 import type {
   BoundedContextIR,
+  DeployableIR,
   EnrichedLoomModel,
   SystemIR,
   WorkflowIR,
@@ -62,6 +74,9 @@ interface Body {
   /** True when the whole body is one transaction (a `transactional`
    *  workflow's command `create`). */
   readonly oneTransaction: boolean;
+  /** True for a command `create`: it runs in the request and never waits for
+   *  a command row's outcome (row 402). */
+  readonly commandCreate: boolean;
 }
 
 function workflowBodies(wf: WorkflowIR): Body[] {
@@ -70,11 +85,13 @@ function workflowBodies(wf: WorkflowIR): Body[] {
       label: c.name ? `create ${c.name}` : "create",
       statements: c.statements,
       oneTransaction: c.triggerKind === "command" && wf.transactional,
+      commandCreate: c.triggerKind === "command",
     })),
     ...wf.subscriptions.map((s) => ({
       label: `on(${s.event})`,
       statements: s.statements,
       oneTransaction: false,
+      commandCreate: false,
     })),
   ];
 }
@@ -338,6 +355,10 @@ function checkDelivery(
       if (inScope.has(send)) continue;
       const delivery = sendDelivery(send, sender, d, sys);
       if (delivery.kind !== "outbox") continue;
+      if (delivery.reason === "other-deployable") {
+        checkCommandRow(send, body, sender, d, sys, owner, where, diags);
+        continue;
+      }
       diags.push({
         severity: "error",
         code: "loom.workflow-send-outbox-unsupported",
@@ -345,14 +366,81 @@ function checkDelivery(
           owner,
           record: `${send.context}.${send.record}`,
           deployable: d.name,
-          why:
-            delivery.reason === "other-deployable"
-              ? `'${d.name}' does not host context '${send.context}'`
-              : `'${send.context}' keeps its state on storage '${delivery.storage}', not '${delivery.senderStorage}'`,
+          why: `'${send.context}' keeps its state on storage '${delivery.storage}', not '${delivery.senderStorage}'`,
         }),
         source: where,
         origin: send.origin,
       });
     }
   }
+}
+
+/** A send to a context another deployable hosts is a command row
+ *  (`command-delivery.ts`): a durable binding the sender lists carries its
+ *  record, and a deployable hosting the record's context lists the same
+ *  channel source to receive it.  It returns nothing (row 351), and from a
+ *  command `create` its outcome is never observed (row 402). */
+function checkCommandRow(
+  send: SendIR,
+  body: Body,
+  sender: BoundedContextIR,
+  d: DeployableIR,
+  sys: SystemIR,
+  owner: string,
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  const record = `${send.context}.${send.record}`;
+  const row = commandRow(send, sender, d, sys);
+  const received =
+    row !== undefined &&
+    sys.deployables.some(
+      (r) =>
+        r.contextNames.includes(send.context) &&
+        commandReceipts(r, sys).some(
+          (c) => c.record === send.record && c.binding.csName === row.binding.csName,
+        ),
+    );
+  if (!received) {
+    diags.push({
+      severity: "error",
+      code: "loom.workflow-send-no-channel",
+      message: diagMessage("loom.workflow-send-no-channel", {
+        owner,
+        record,
+        deployable: d.name,
+        context: send.context,
+        why:
+          row === undefined
+            ? `no channel '${d.name}' lists in \`channels:\` carries '${send.record}' with \`retention: log\` or \`work\``
+            : `no deployable that hosts '${send.context}' lists channel source '${row.binding.csName}'`,
+      }),
+      source: where,
+      origin: send.origin,
+    });
+    return;
+  }
+  if (send.result) {
+    diags.push({
+      severity: "error",
+      code: "loom.workflow-send-outbox-result",
+      message: diagMessage("loom.workflow-send-outbox-result", {
+        owner,
+        record,
+        name: send.result.name,
+        deployable: d.name,
+      }),
+      source: where,
+      origin: send.origin,
+    });
+    return;
+  }
+  if (body.commandCreate)
+    diags.push({
+      severity: "warning",
+      code: "loom.workflow-send-outbox-unobserved",
+      message: diagMessage("loom.workflow-send-outbox-unobserved", { owner, record }),
+      source: where,
+      origin: send.origin,
+    });
 }

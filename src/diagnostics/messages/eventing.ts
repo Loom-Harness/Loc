@@ -157,6 +157,14 @@ export const messages = {
     `deployable's 'channels:' clause — the binding is declared but inert: no broker ` +
     `is provisioned and events stay on in-process dispatch. Add it to a deployable ` +
     `that produces or consumes '${p.channelName}', or remove it.`,
+  "loom.channel-carries-record": (p: { channel: unknown; record: unknown; kind: unknown }) =>
+    `channel '${p.channel}' carries '${p.record}', a ${p.kind}.  A channel carries events ` +
+    `and \`command\` records only: a command rides it to the deployable that hosts its ` +
+    `handler.  Declare '${p.record}' as a \`command\`, or remove it from \`carries:\`.`,
+  "loom.channel-carries-record#ephemeral": (p: { channel: unknown; record: unknown }) =>
+    `channel '${p.channel}' carries the command '${p.record}' with \`retention: ephemeral\`, ` +
+    `which a broker drops when no consumer is listening — a command must reach its ` +
+    `handler.  Give the channel \`retention: work\` (or \`log\`).`,
   "loom.channel-consumer-unwired": (p: {
     name: unknown;
     chName: unknown;

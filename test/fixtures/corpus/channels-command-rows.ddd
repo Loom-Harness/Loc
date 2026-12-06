@@ -1,0 +1,81 @@
+// A workflow `send` to a context another deployable hosts is a command row.
+//
+// `salesApi` hosts Orders; `stockApi` hosts Stock, whose `ReserveStock` handler
+// the workflows send to.  The send does not run the handler: it writes one row
+// into `salesApi`'s `_outbox`, in the transaction its step belongs to, and the
+// relay publishes it on `StockCommands`, the channel that carries the record.
+// `stockApi` reads the channel, claims the message id in its `_inbox` and runs
+// the handler in one transaction, so a redelivered command runs once.
+//
+//   Checkout      a command `create`: the send is a step of its own (a small
+//                 transaction with the run's record); its outcome is never
+//                 observed here (`loom.workflow-send-outbox-unobserved`).
+//   Restock       an `on` reaction: the row joins the reaction's transaction,
+//                 so the order's event and the command commit together.
+system ChannelsCommandRowsSys {
+  subdomain Sales {
+    context Orders {
+      aggregate Order with crudish {
+        item: string
+        qty: int
+        operation place() {
+          emit OrderPlaced { order: id, item: item, qty: qty }
+        }
+      }
+      repository Orders for Order { }
+      event OrderPlaced { order: Order id, item: string, qty: int }
+      workflow Checkout {
+        create(item: string, qty: int) {
+          send Stock.ReserveStock { item: item, qty: qty }
+        }
+      }
+      workflow Restock {
+        on(e: OrderPlaced) {
+          send Stock.ReserveStock { item: e.item, qty: e.qty }
+        }
+      }
+    }
+  }
+  subdomain Warehouse {
+    context Stock {
+      aggregate Reservation with crudish {
+        item: string
+        qty: int
+      }
+      repository Reservations for Reservation { }
+      published command ReserveStock { item: string, qty: int }
+      commandHandler ReserveHandler(cmd: ReserveStock) {
+        let r = Reservation.create(item: cmd.item, qty: cmd.qty)
+      }
+      channel StockCommands {
+        carries: ReserveStock
+        delivery: queue
+        retention: work
+      }
+    }
+  }
+  api SalesApi from Sales
+  api StockApi from Warehouse
+  storage sales { type: postgres }
+  storage stock { type: postgres }
+  storage bus { type: rabbitmq }
+  resource ordersState { for: Orders, kind: state, use: sales }
+  resource stockState { for: Stock, kind: state, use: stock }
+  channelSource stockBus { for: StockCommands, use: bus }
+  deployable salesApi {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    channels: [stockBus]
+    serves: SalesApi
+    port: 4000
+  }
+  deployable stockApi {
+    platform: __PLATFORM__
+    contexts: [Stock]
+    dataSources: [stockState]
+    channels: [stockBus]
+    serves: StockApi
+    port: 4001
+  }
+}

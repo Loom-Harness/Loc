@@ -276,7 +276,7 @@ describe("validators", () => {
     ).toEqual([expect.stringContaining("step 'a' commits on its own")]);
   });
 
-  it("refuses a send to another deployable: in a step it cannot join, alone it needs the outbox", async () => {
+  it("refuses a send to another deployable: in a step it cannot join, alone it needs a channel", async () => {
     const inStep = await codesFor(
       `          step bill { send Billing.Charge { amount: 1 } } final`,
       {
@@ -284,12 +284,12 @@ describe("validators", () => {
       },
     );
     expect(inStep.map((d) => d.code)).toContain("loom.workflow-step-cross-storage");
-    expect(inStep.map((d) => d.code)).not.toContain("loom.workflow-send-outbox-unsupported");
+    expect(inStep.map((d) => d.code)).not.toContain("loom.workflow-send-no-channel");
     const alone = await codesFor(`          send Billing.Charge { amount: 1 }`, {
       billingHost: "billing",
     });
-    const hit = alone.find((d) => d.code === "loom.workflow-send-outbox-unsupported");
-    expect(hit?.message).toContain("'api' does not host context 'Billing'");
+    const hit = alone.find((d) => d.code === "loom.workflow-send-no-channel");
+    expect(hit?.message).toContain("deployable 'api' does not host context 'Billing'");
   });
 
   it("refuses a send in a handler body and in an operation body", async () => {

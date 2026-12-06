@@ -153,9 +153,9 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     kind: "scope",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
     what:
-      "a workflow `send` to a context another deployable hosts, or one on another storage: it " +
-      "needs the command outbox, built with eventing",
-    mission: "#6232",
+      "a workflow `send` to a context on another storage of the same deployable: one " +
+      "deployable keeps one database, so it would need multi-database support",
+    mission: "#6661",
   },
   {
     code: "loom.route-send-workflow-unsupported",

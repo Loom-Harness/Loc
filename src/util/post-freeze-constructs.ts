@@ -51,7 +51,11 @@ export type PostFreezeConstruct =
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
    *  one table per deployable. */
-  | "history:multiSchema@deployable";
+  | "history:multiSchema@deployable"
+  /** A workflow `send` to a context another deployable hosts, or a command
+   *  received off a channel: a command row in `_outbox` and an inbox claim on
+   *  the receiving side (`src/ir/plan/command-delivery.ts`). */
+  | "channel:command@deployable";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -61,6 +65,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "gate:requires@extern",
   "result:declaredError@externHandler",
   "history:multiSchema@deployable",
+  "channel:command@deployable",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

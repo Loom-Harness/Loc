@@ -1523,20 +1523,25 @@ EventDecl:
         (fields+=Property (','? fields+=Property)* ','?)?
     '}';
 
-// Channel — the publisher-side contract for how a context's events are
-// transported.  A context member, declared beside its events; `carries:`
-// selects a subset of the context's events, and the orthogonal `delivery` x
+// Channel — the publisher-side contract for how a context's events and
+// commands are transported.  A context member, declared beside its events;
+// `carries:` selects a subset of the context's events and `command` records
+// (a command record rides a channel to the deployable that handles it), and
+// the orthogonal `delivery` x
 // `retention` knobs express pub/sub vs work-queue vs durable stream.  The
 // contract names no transport — `channelSource` (system scope) binds it to a
 // physical `storage`.  `key:` is the partition/ordering field (validated to
 // exist on the carried events).
 Channel:
     'channel' name=ID '{'
-        ('carries'   ':' carries+=[EventDecl:ID] (',' carries+=[EventDecl:ID])* ','?)
+        ('carries'   ':' carries+=[ChannelCarried:ID] (',' carries+=[ChannelCarried:ID])* ','?)
         ('delivery'  ':' delivery=ChannelDelivery ','?)?
         ('retention' ':' retention=ChannelRetention ','?)?
         ('key'       ':' key=PropertyName ','?)?
     '}';
+
+// What a channel carries: an event, or a `command` record.
+type ChannelCarried = EventDecl | PayloadDecl;
 
 ChannelDelivery  returns string: 'broadcast' | 'queue';
 ChannelRetention returns string: 'ephemeral' | 'log' | 'work';

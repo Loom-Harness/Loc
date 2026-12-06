@@ -1536,12 +1536,17 @@ function lowerContext(
 }
 
 /** Lower a `channel <Name> { carries: … }` declaration (channels.md)
- *  to its IR record.  Structural only — no expressions.  Knob defaults
+ *  to its IR record: the carried events, and apart from them the carried
+ *  records (a `command` record riding to its handler's deployable).  Structural only — no expressions.  Knob defaults
  *  reproduce today's in-process broadcast/ephemeral dispatch. */
 function lowerChannel(c: Channel): ChannelIR {
   return {
     name: c.name,
-    carries: c.carries.map((r) => r.$refText).filter((n) => n.length > 0),
+    carries: c.carries
+      .filter((r) => !isPayloadDecl(r.ref))
+      .map((r) => r.$refText)
+      .filter((n) => n.length > 0),
+    commands: c.carries.filter((r) => isPayloadDecl(r.ref)).map((r) => r.$refText),
     delivery: (c.delivery as ChannelIR["delivery"]) ?? "broadcast",
     retention: (c.retention as ChannelIR["retention"]) ?? "ephemeral",
     ...(c.key ? { key: c.key } : {}),

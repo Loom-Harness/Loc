@@ -552,7 +552,12 @@ ${opts.e2e ?? ""}
 
 /** Two contexts: `Ordering`'s workflow `Place` sends `body` from its create;
  *  `Billing` is hosted by the same deployable, or by its own when `remote`. */
-const sendModel = (body: string, remote = false): string => `
+/** `remote`: Billing on a deployable of its own (`true`), plus a durable
+ *  channel carrying `Charge` both list (`"channel"`); or Billing on a second
+ *  storage of the one deployable (`"storage"`). */
+const sendModel = (body: string, remote: boolean | "channel" | "storage" = false): string => {
+  const own = remote === false || remote === "storage";
+  return `
 system S {
   subdomain M {
     context Ordering {
@@ -575,16 +580,20 @@ system S {
       }
     }
     context Billing {
-      command Charge { amount: int }
+      published command Charge { amount: int }
       commandHandler ChargeHandler(cmd: Charge) { }
+      ${remote === "channel" ? "channel Charges { carries: Charge delivery: queue retention: work }" : ""}
     }
   }
   storage pg { type: postgres }
+  ${remote === "storage" ? "storage pg2 { type: postgres }" : ""}
+  ${remote === "channel" ? "storage bus { type: rabbitmq }\n  channelSource chargeBus { for: Charges, use: bus }" : ""}
   resource os { for: Ordering, kind: state, use: pg }
-  resource bs { for: Billing, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Ordering${remote ? "" : ", Billing"}], dataSources: [os${remote ? "" : ", bs"}], port: 3000 }
-  ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001 }" : ""}
+  resource bs { for: Billing, kind: state, use: ${remote === "storage" ? "pg2" : "pg"} }
+  deployable api { platform: node, contexts: [Ordering${own ? ", Billing" : ""}], dataSources: [os${own ? ", bs" : ""}],${remote === "channel" ? " channels: [chargeBus]," : ""} port: 3000 }
+  ${own ? "" : `deployable billing { platform: node, contexts: [Billing], dataSources: [bs],${remote === "channel" ? " channels: [chargeBus]," : ""} port: 3001 }`}
 }`;
+};
 
 const FIRING_FIXTURES: Record<string, string> = {
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
@@ -952,6 +961,13 @@ system S {
   } }
 }`,
   "loom.capability-host-invalid": uiWith("auditable"),
+  // A channel carries a `payload` record: only events and commands ride one.
+  "loom.channel-carries-record": sendModel(`send Billing.Charge { amount: 1 }`, "channel")
+    .replace(
+      "published command Charge { amount: int }",
+      "published command Charge { amount: int }\n      payload Fee { amount: int }",
+    )
+    .replace("carries: Charge delivery", "carries: Charge, Fee delivery"),
   // An OPTIONAL reference collection: the schema has no optional form of a
   // join-table set, and JPA crashed demanding an association for it.
   "loom.collection-field-unpersisted": `
@@ -5669,7 +5685,16 @@ system S {
   // A workflow `send` / `step` (D-WORKFLOW-STEPS).  Each fixture is the
   // `sendModel` system with one defect in the create body or the topology.
   "loom.workflow-send-handler": sendModel(`step a { send Audit { qty: 1 } } final`),
-  "loom.workflow-send-outbox-unsupported": sendModel(`send Billing.Charge { amount: 1 }`, true),
+  "loom.workflow-send-no-channel": sendModel(`send Billing.Charge { amount: 1 }`, true),
+  "loom.workflow-send-outbox-result": sendModel(
+    `let r = send Billing.Charge { amount: 1 }`,
+    "channel",
+  ),
+  "loom.workflow-send-outbox-unobserved": sendModel(`send Billing.Charge { amount: 1 }`, "channel"),
+  "loom.workflow-send-outbox-unsupported": sendModel(
+    `send Billing.Charge { amount: 1 }`,
+    "storage",
+  ),
   "loom.workflow-send-placement": sendModel(`send Release { qty: 1 }`).replace(
     "commandHandler ReleaseHandler(cmd: Release) { }",
     "commandHandler ReleaseHandler(cmd: Release) { send Audit { qty: 1 } }",

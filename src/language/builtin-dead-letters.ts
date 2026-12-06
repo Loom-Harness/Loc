@@ -44,6 +44,7 @@ import {
   type Aggregate,
   type BoundedContext,
   isChannel,
+  isPayloadDecl,
   isSystem,
   isTenancyDecl,
   type Repository,
@@ -57,7 +58,17 @@ const TENANT_ID = "tenantId";
 
 /** Does `ctx` declare a durable channel, and so own an outbox? */
 export function declaresDurableChannel(ctx: BoundedContext): boolean {
-  return ctx.members.some((m) => isChannel(m) && (m.retention === "log" || m.retention === "work"));
+  // A carried `command` record parks in the broker's dead letters, not in the
+  // context's outbox: only a carried event makes the channel's rows the
+  // context's dead letters.  Names are compared as written — this runs while
+  // references link.
+  const records = new Set(ctx.members.filter(isPayloadDecl).map((p) => p.name));
+  return ctx.members.some(
+    (m) =>
+      isChannel(m) &&
+      (m.retention === "log" || m.retention === "work") &&
+      m.carries.some((c) => !records.has(c.$refText)),
+  );
 }
 
 /** Does the system around `ctx` declare `tenancy by`? */

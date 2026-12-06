@@ -249,6 +249,52 @@ event streams once, after its first row's listener succeeded.
 The other four backends, and node with `persistence: mikroorm`, write one row
 per event and deliver it to every local listener, as below.
 
+### Commands across deployables
+
+A channel may carry `command` records of its context beside events
+(`carries: ReserveStock`). A workflow `send` of such a record from a
+deployable that does not host the record's context is a **command row**
+(`src/ir/plan/command-delivery.ts`):
+
+```ddd
+context Stock {
+  published command ReserveStock { item: string, qty: int }
+  commandHandler ReserveHandler(cmd: ReserveStock) { let r = Reservation.create(item: cmd.item, qty: cmd.qty) }
+  channel StockCommands { carries: ReserveStock  delivery: queue  retention: work }
+}
+```
+
+```ddd
+// Orders is hosted by salesApi; both deployables list the channel's binding.
+context Orders {
+  workflow Checkout { create(item: string, qty: int) { send Stock.ReserveStock { item: item, qty: qty } } }
+}
+```
+
+```ts
+// salesApi http/workflows.ts — the send's own small transaction writes the row
+await enqueueCommand(__sendTx1, { type: "ReserveStock", ...{ item: item, qty: qty } }, "shop.Stock.StockCommands");
+// stockApi http/command-inbox.ts — the claim and the handler commit together
+const claimed = await tx.execute(sql`insert into _inbox (consumer, event_id, received_at) values (${"Stock/command/ReserveStock"}, ${id}, now()) on conflict do nothing returning event_id`);
+if (claimed.rows.length === 0) return;
+await dispatchReserveStock(tx, after, record as ReserveStock);
+```
+
+The row is one `_outbox` row of kind `command` whose destination is the
+binding's broker address; the relay publishes it like a channel row, as a
+CloudEvents envelope typed `<Context>.<Record>` whose id is the row's message
+id. The deployable hosting the handler reads the binding, claims that id in
+`_inbox` under `<Context>/command/<Record>` and runs the record's dispatch
+entry in the same transaction, inside the system principal of the sender's
+origin. A redelivered command finds its claim and does nothing; a handler that
+throws rolls its claim back and the broker redelivers it, then parks it in the
+channel's dead-letter queue. The send returns nothing. Only a durable
+(`retention: work | log`) channel carries a command, and only `command`
+records ride a channel (`loom.channel-carries-record`). On node with
+`persistence: mikroorm` a command row is refused
+(`loom.mikroorm-unsupported`); the frozen backends refuse it with
+`loom.target-frozen-unsupported`.
+
 ### Outbox retention and dead letters
 
 Every backend's relay keeps the outage, dead-letter and retention rules below;

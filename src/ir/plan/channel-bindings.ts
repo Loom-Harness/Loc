@@ -51,6 +51,10 @@ export interface BrokerBinding {
   envVar: string;
   /** Carried event type names (the channel's `carries:` list). */
   events: string[];
+  /** Carried `command` record names of the channel's context: a send of one
+   *  from another deployable rides this binding to the deployable that hosts
+   *  its handler. */
+  commands: string[];
   /** The channel's declared partition/ordering key field (`key:`) — a
    *  field common to the carried events.  Kafka partitions by its value
    *  (`partitionkey` ?? envelope id, design §4); other transports ignore it. */
@@ -96,6 +100,7 @@ export function brokerChannelBindings(deployable: DeployableIR, sys: SystemIR): 
           group: consumerGroup(address, deployable.name),
           envVar: channelSourceEnvVar(cs.name),
           events: [...ch.carries],
+          commands: [...ch.commands],
           key: ch.key,
         });
       }

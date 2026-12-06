@@ -91,6 +91,15 @@ function declaringContext(
   return (own ?? contexts.find(declares))?.name ?? fallback;
 }
 
+/** The consumer key of the handler of a `command` record that arrived on a
+ *  channel: `<context>/command/<record>`.  A record has one handler, so the
+ *  record names it; the receiving deployable claims the command's message id
+ *  under this key in the transaction that runs the handler, so a redelivered
+ *  command runs once. */
+export function commandConsumerKey(context: string, record: string): string {
+  return `${context}/command/${record}`;
+}
+
 /** The consumer key of projection `projection`'s fold of `event`. */
 export function foldConsumerKey(
   sys: SystemIR | undefined,

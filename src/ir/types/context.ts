@@ -62,6 +62,10 @@ export interface ChannelIR {
   name: string;
   /** Carried event type names (resolved). */
   carries: string[];
+  /** Carried record names, each a `command` record of the channel's context
+   *  (`loom.channel-carries-record`): a send of it from another deployable
+   *  rides this channel to the deployable that hosts its handler. */
+  commands: string[];
   delivery: "broadcast" | "queue";
   retention: "ephemeral" | "log" | "work";
   /** Partition/ordering key — a field common to the carried events. */

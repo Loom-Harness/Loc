@@ -842,7 +842,7 @@ export function buildWorkflowsFile(
         delivery,
       ),
     );
-  } else if (hasDurableEvents(ctx)) {
+  } else if (hasDurableEvents(ctx) || sendsCommands(sentRecords)) {
     // PRODUCER-ONLY, but this context HAS a workflow — so the early return to
     // `buildProducerOutboxFile` above did not fire, and the branch that would
     // have emitted the machinery (`emitSubscriptionHandlers`) is skipped
@@ -862,7 +862,15 @@ export function buildWorkflowsFile(
     body.push("");
     body.push(...emitDispatcherFactory(new Map(), usingMikro));
     body.push("");
-    body.push(...emitOutboxMachinery(durableEventTypes(ctx), usingMikro, carriesOrigin, delivery));
+    body.push(
+      ...emitOutboxMachinery(
+        durableEventTypes(ctx),
+        usingMikro,
+        carriesOrigin,
+        delivery,
+        sendsCommands(sentRecords),
+      ),
+    );
   }
   // Now derive imports from what the body actually references.
   const rawBodyStr = body.join("\n");
@@ -2144,11 +2152,19 @@ function emitSubscriptionHandlers(
     ...emitDispatcherFactory(byEvent, usingMikro, delivery.size > 0 ? destinations : undefined),
   );
   const durable = durableEventTypes(ctx);
-  if (durable.size > 0) {
+  if (durable.size > 0 || sendsCommands(records)) {
     out.push("");
-    out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery));
+    out.push(
+      ...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery, sendsCommands(records)),
+    );
   }
   return out;
+}
+
+/** True when a workflow here sends a record as a command row: the file then
+ *  carries the outbox machinery and `enqueueCommand`. */
+function sendsCommands(records: ReadonlyMap<string, SentRecord>): boolean {
+  return [...records.values()].some((r) => r.outbox !== undefined);
 }
 
 /** The relay's dead-letter line: one `event_dead_lettered` warning per row,
@@ -2260,6 +2276,8 @@ function emitOutboxMachinery(
   usingMikro = false,
   carriesOrigin = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
+  /** A workflow here writes command rows (`enqueueCommand`). */
+  commands = false,
 ): string[] {
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).
@@ -2295,6 +2313,10 @@ function emitOutboxMachinery(
   }
   out.push(...emitDeliveryTable(delivery, carriesOrigin));
   out.push(``);
+  if (commands) {
+    out.push(...emitEnqueueCommand(carriesOrigin));
+    out.push(``);
+  }
   out.push(`export function createOutboxDispatcher(`);
   out.push(`  db: ${TT.NodePgDatabase}<typeof schema>,`);
   out.push(`  inner: ${TT.DomainEventDispatcher},`);
@@ -2395,6 +2417,30 @@ function emitDeliveryTable(
   out.push(`  });`);
   out.push(`}`);
   return out;
+}
+
+/** `enqueueCommand`: writes one command row (`src/ir/plan/command-delivery.ts`)
+ *  on `db`, the handle of the transaction the send belongs to.  The relay
+ *  publishes it to `destination`, the binding that carries its record; its
+ *  message id is the receiver's inbox claim key. */
+function emitEnqueueCommand(carriesOrigin: boolean): string[] {
+  return [
+    `/** Writes one command row; the relay publishes it to the binding that carries its record. */`,
+    `export async function enqueueCommand(`,
+    `  db: ${TT.NodePgDatabase}<typeof schema>,`,
+    `  command: { type: string } & Record<string, unknown>,`,
+    `  destination: string,`,
+    `): Promise<void> {`,
+    ...(carriesOrigin
+      ? [
+          `  const origin = currentEventOrigin();`,
+          `  await db.insert(schema.${OUTBOX}).values({ type: command.type, payload: { ...command, ${DELIVERY_ENVELOPE.originKey}: origin }, messageId: randomUUID(), kind: "command", destination, tenant: origin?.tenant ?? null, origin });`,
+        ]
+      : [
+          `  await db.insert(schema.${OUTBOX}).values({ type: command.type, payload: command, messageId: randomUUID(), kind: "command", destination });`,
+        ]),
+    `}`,
+  ];
 }
 
 /** A listener's order key as a function of the raised event. */

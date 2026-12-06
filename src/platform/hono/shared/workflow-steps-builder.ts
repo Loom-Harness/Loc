@@ -66,6 +66,11 @@ export interface SentRecord {
   /** The TypeScript type of the handler's declared result, with each payload
    *  and error record spelled as its fields (node declares no type for them). */
   readonly resultTs?: string;
+  /** Set for a record whose handler another deployable hosts: a send writes a
+   *  command row to `destination`, the binding that carries the record
+   *  (`commandRow`, `src/ir/plan/command-delivery.ts`), instead of
+   *  dispatching. */
+  readonly outbox?: { readonly destination: string };
 }
 
 /** `t` as a TypeScript type in which a `payload` / `error` record is its own
@@ -266,6 +271,36 @@ export function honoStepLeaves(
       }
       const step = cx.plan.get(st);
       const unit = step?.mode === "own-commit" ? cx.fresh : current();
+      const outbox = sent.outbox;
+      if (outbox) {
+        // A command row, written on the handle the send's step runs on: in
+        // the body's transaction when the step joins it, else in a small
+        // transaction of its own (with the run's record when one is kept).
+        const enqueue = (handle: string): string =>
+          `await enqueueCommand(${handle}, { type: ${JSON.stringify(st.record)}, ...${recordLiteral(st, sent)} }, ${JSON.stringify(outbox.destination)})`;
+        const recordedRow = cx.run?.steps.get(st);
+        if (step && recordedRow) {
+          seq += 1;
+          const body = ownTransaction(
+            `${indent}  `,
+            "send",
+            (at) => [`${at}${enqueue(current().handle)};`],
+            (s) => scopes.push(s),
+            recordOf(recordedRow),
+          );
+          return [
+            `${indent}await runStep(${wf}, ${JSON.stringify(step.name)}, true, false, async () => {`,
+            ...body,
+            `${indent}});`,
+          ];
+        }
+        const call = enqueue(unit.handle).slice("await ".length);
+        return step
+          ? [
+              `${indent}await runStep(${wf}, ${JSON.stringify(step.name)}, ${step.mode === "own-commit"}, false, () => ${call});`,
+            ]
+          : [`${indent}await ${call};`];
+      }
       const dispatch = ref(tsNamed(sent.module, sent.fn));
       const user = sent.usesUser ? ", currentUser" : "";
       const recorded = cx.run?.steps.get(st);

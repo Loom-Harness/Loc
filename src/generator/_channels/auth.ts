@@ -25,6 +25,7 @@
 // credential-less access and give each deployable a distinct identity, and
 // they are exactly as overridable as every other compose env value.
 
+import { commandReceipts } from "../../ir/plan/command-delivery.js";
 import type { SystemIR } from "../../ir/types/loom-ir.js";
 import { consumedEventNames, contextsByName } from "../../ir/util/channel-consumption.js";
 import { type BrokerTopology, brokerTopology } from "../../util/channels.js";
@@ -197,7 +198,8 @@ export function renderRabbitDefinitions(sys: SystemIR, storageName: string): str
  *  emits a group name for every listed channelSource, producer side included,
  *  and a durable queue bound to a fanout that nothing drains grows without
  *  bound.  `consumedEventNames` is the same derivation
- *  `loom.deployable-channel-unrelated` reads. */
+ *  `loom.deployable-channel-unrelated` reads; a deployable that receives a
+ *  command off the binding (`commandReceipts`) drains it too. */
 function rabbitTopology(
   sys: SystemIR,
   storageName: string,
@@ -224,10 +226,12 @@ function rabbitTopology(
   const consumerQueues = new Map<string, string>();
   for (const d of sys.deployables) {
     const consumed = consumedEventNames(d, ctxByName);
+    const receives = new Set(commandReceipts(d, sys).map((r) => r.binding.address));
     for (const b of brokerChannelBindings(d, sys)) {
       if (b.storageName !== storageName || b.transport !== "rabbitmq") continue;
       addresses.add(b.address);
-      if (b.events.some((e) => consumed.has(e))) consumerQueues.set(b.group, b.address);
+      if (b.events.some((e) => consumed.has(e)) || receives.has(b.address))
+        consumerQueues.set(b.group, b.address);
     }
   }
   if (addresses.size === 0) return { exchanges: [], queues: [], bindings: [] };

@@ -74,7 +74,10 @@ import {
   aggregateIsAudited,
   renderAuditStampHelper,
 } from "../../../generator/typescript/emit/audit-stamp.js";
-import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
+import {
+  type ReceivedCommand,
+  renderChannelsModule,
+} from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
@@ -136,6 +139,7 @@ import {
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { handlerFor } from "../../../ir/plan/command-bus.js";
+import { commandConsumerKey } from "../../../ir/plan/consumer-inbox.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import {
   type BoundedContextIR,
@@ -1238,6 +1242,7 @@ export function generateTypeScriptForContexts(
         audit: auditTargets,
         provenance: provenanceTargets,
         workflowRuns,
+        commandRows: chPlan.commandRows.size > 0,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
@@ -1281,6 +1286,21 @@ export function generateTypeScriptForContexts(
         })(),
       });
     }
+  }
+  // A record whose handler another deployable hosts is sent as a command row
+  // to the binding that carries it (`commandRow`).
+  const allContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+  for (const row of chPlan.commandRows.values()) {
+    const key = `${row.context}.${row.record}`;
+    if (sentRecords.has(key)) continue;
+    const owner = allContexts.find((c) => c.name === row.context);
+    sentRecords.set(key, {
+      module: "",
+      fn: "",
+      usesUser: false,
+      fields: owner?.payloads.find((p) => p.name === row.record)?.fields ?? [],
+      outbox: { destination: row.destination },
+    });
   }
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
@@ -1863,10 +1883,31 @@ export function generateTypeScriptForContexts(
   // loop); index.ts composes the tee into the dispatcher chain and starts the
   // consumers.  A deployable with no wired bindings stays byte-identical.
   const hasChannels = channelBindings.length > 0;
+  // A command another deployable sends arrives here: claimed in the inbox and
+  // run through its record's dispatch entry (`command-delivery.ts`).
+  const receivedCommands: ReceivedCommand[] = chPlan.commandReceipts.map((r) => {
+    const sent = sentRecords.get(`${r.context}.${r.record}`);
+    if (!sent || sent.outbox)
+      throw new Error(`received command ${r.context}.${r.record} has no dispatch entry`);
+    return {
+      name: r.record,
+      fields: sent.fields,
+      consumerKey: commandConsumerKey(r.context, r.record),
+      dispatch: tsNamed(sent.module, sent.fn),
+      recordType: tsNamed(sent.module, r.record),
+      usesUser: sent.usesUser,
+    };
+  });
   if (hasChannels) {
     out.set(
       "http/channels.ts",
-      renderChannelsModule(channelBindings, merged.events, valueObjectPool(merged), authRequired),
+      renderChannelsModule(
+        channelBindings,
+        merged.events,
+        valueObjectPool(merged),
+        authRequired,
+        receivedCommands,
+      ),
     );
   }
   // A broker consumer runs when a hosted reactor, event-triggered create or
@@ -1964,6 +2005,7 @@ export function generateTypeScriptForContexts(
     // the in-process dispatcher.
     hasChannels,
     hasChannelConsumers,
+    receivesCommands: chPlan.commandReceipts.length > 0,
     // A native run (`npm run dev`) listens on the deployable's declared
     // port; the image sets PORT to its container port.
     nativePort: system.deployable.port,
@@ -2433,6 +2475,8 @@ interface ProjectEntryConfig {
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
   readonly hasChannelConsumers: boolean;
+  /** The consumer loop hands received commands to `http/command-inbox.ts`. */
+  readonly receivesCommands: boolean;
   readonly nativePort: number;
   /** A timer tick carried by a channel this deployable binds to a broker is
    *  published through the tee, so a consumer on another deployable sees it. */
@@ -2493,6 +2537,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasTimers,
     hasChannels,
     hasChannelConsumers,
+    receivesCommands,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
     projectionTeeEmitted,
@@ -2659,7 +2704,7 @@ ${
       // opens — and /ready answers 200 — only once every binding is
       // subscribed.  An envelope published into the gap is dropped by the
       // broker on an ephemeral channel and never redelivered.
-      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, inProcessEvents);\n`
+      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, inProcessEvents${receivesCommands ? ", db" : ""});\n`
     : ""
 }${
   outboxRelay

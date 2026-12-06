@@ -100,6 +100,9 @@ export function renderSchema(
     provenance?: readonly HistoryTarget[];
     /** Some workflow of the deployable keeps a run (`contextKeepsRuns`). */
     workflowRuns?: boolean;
+    /** Some workflow of the deployable writes command rows
+     *  (`ChannelPlan.commandRows`): the outbox holds them. */
+    commandRows?: boolean;
     /** Per-aggregate dataSource lookup — when present, the schema
      *  emitter routes each table through `pgSchema(...)` (when
      *  `schema` is set) and prepends `tablePrefix` to the table
@@ -324,7 +327,7 @@ export function renderSchema(
   // channel asks for durability (`retention: log | work`).  The dispatcher
   // records durable events here; the relay drains undispatched rows in
   // insert order (serial id) through the in-process dispatcher.
-  if (hasDurableEvents(ctx)) tables.push(OUTBOX_TABLE);
+  if (hasDurableEvents(ctx) || opts.commandRows) tables.push(OUTBOX_TABLE);
   // Workflow runs (`src/ir/plan/workflow-run.ts`): on PGlite the drizzle
   // table is the DDL, so it carries exactly the shared columns.
   if (opts.workflowRuns) tables.push(workflowRunTable());

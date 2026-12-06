@@ -8,6 +8,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
 import { snake } from "../../../util/naming.js";
+import { commandReceipts, commandRowsOf } from "../../plan/command-delivery.js";
 import type { BoundedContextIR, DeployableIR, SubdomainIR, SystemIR } from "../../types/loom-ir.js";
 import { consumedEventNames } from "../../util/channel-consumption.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -123,6 +124,28 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
   // must pre-declare a queue for exactly the deployables that DRAIN one.
   const consumedEventsOf = (dep: DeployableIR): Set<string> => consumedEventNames(dep, ctxByName);
 
+  // 0. What a channel carries besides events is a `command` record, on a
+  //    channel that keeps it until its handler's deployable takes it.
+  for (const c of ctxByName.values())
+    for (const ch of c.channels ?? [])
+      for (const record of ch.commands) {
+        const kind = c.payloads.find((p) => p.name === record)?.kind;
+        if (kind === "command" && ch.retention !== "ephemeral") continue;
+        diags.push({
+          severity: "error",
+          code: "loom.channel-carries-record",
+          message:
+            kind !== "command"
+              ? diagMessage("loom.channel-carries-record", {
+                  channel: ch.name,
+                  record,
+                  kind: kind ?? "record",
+                })
+              : diagMessage("loom.channel-carries-record#ephemeral", { channel: ch.name, record }),
+          source: `${sys.name}/${c.name}`,
+        });
+      }
+
   // 1. Unbound channelSource.
   if (sys.deployables.length > 0) {
     const wired = new Set(sys.deployables.flatMap((d) => d.channelSourceNames ?? []));
@@ -157,6 +180,27 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
     const hosted = new Set(dep.contextNames);
     const listed = new Set(dep.channelSourceNames ?? []);
 
+    // MikroORM keeps the event outbox only: no command row, no claim of a
+    // received command.
+    if (dep.persistence === "mikroorm") {
+      const rows = dep.contextNames.flatMap((n) => {
+        const c = ctxByName.get(n);
+        return c ? [...commandRowsOf(c, dep, sys).values()].map((r) => r.binding) : [];
+      });
+      const binding = rows[0] ?? commandReceipts(dep, sys)[0]?.binding;
+      if (binding)
+        diags.push({
+          severity: "error",
+          code: "loom.mikroorm-unsupported",
+          message: diagMessage("loom.mikroorm-unsupported#command-row", {
+            name: dep.name,
+            csName: binding.csName,
+          }),
+          source: `${sys.name}/${dep.name}`,
+          origin: dep.origin,
+        });
+    }
+
     // 2. Unrelated listing.
     for (const csName of dep.channelSourceNames ?? []) {
       const cs = csByName.get(csName);
@@ -165,7 +209,14 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
       if (!owner) continue; // unresolved channel name — AST/linker reports it
       const produces = hosted.has(owner.ctxName);
       const consumes = owner.carries.some((e) => consumed.has(e));
-      if (!produces && !consumes) {
+      const sendsOn = dep.contextNames.some((n) => {
+        const c = ctxByName.get(n);
+        return (
+          c !== undefined &&
+          [...commandRowsOf(c, dep, sys).values()].some((r) => r.binding.csName === cs.name)
+        );
+      });
+      if (!produces && !consumes && !sendsOn) {
         diags.push({
           severity: "warning",
           code: "loom.deployable-channel-unrelated",

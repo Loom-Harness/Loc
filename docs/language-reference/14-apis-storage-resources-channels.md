@@ -438,13 +438,13 @@ The `state` resource above drives the schema-migration owner and the connection 
 ## `channel` & `channelSource`
 
 ```
-Channel:       'channel' name=ID '{' ('carries' ':' [EventDecl]+) ('delivery' ':' …)? ('retention' ':' …)? ('key' ':' …)? '}'
+Channel:       'channel' name=ID '{' ('carries' ':' [EventDecl | command]+) ('delivery' ':' …)? ('retention' ':' …)? ('key' ':' …)? '}'
 ChannelSource: 'channelSource' name=LooseName '{' ('for' ':' channel=ID) ('use' ':' [Storage])? '}'
 ChannelDelivery:  broadcast | queue
 ChannelRetention: ephemeral | log | work
 ```
 
-A `channel` (declared *inside a context*) is the **publisher contract**: which events it `carries:`, the `delivery:` semantics (`broadcast` fan-out vs `queue` competing-consumers), the `retention:` profile (`ephemeral` / `log` / `work`), and an optional partition `key:` (which must be a field of *every* carried event — `loom.channel-key-missing-field`). A `channelSource` (system-level) is its **physical binding** — the messaging twin of `resource`, mapping the channel `for:` to a `storage` that realises it.
+A `channel` (declared *inside a context*) is the **publisher contract**: which events it `carries:` — and which of the context's `command` records, which then ride it to the deployable that hosts their handler when a workflow on another deployable sends them ([channels.md](../channels.md#commands-across-deployables); a carried record that is not a `command`, or a command on an `ephemeral` channel, is `loom.channel-carries-record`) — the `delivery:` semantics (`broadcast` fan-out vs `queue` competing-consumers), the `retention:` profile (`ephemeral` / `log` / `work`), and an optional partition `key:` (which must be a field of *every* carried event — `loom.channel-key-missing-field`). A `channelSource` (system-level) is its **physical binding** — the messaging twin of `resource`, mapping the channel `for:` to a `storage` that realises it.
 
 ```ddd
 context Orders {

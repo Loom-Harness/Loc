@@ -22,8 +22,9 @@
 // The envelope `id` is the outbox row id when the event rides the relay,
 // so consumer-side idempotency markers dedup broker redeliveries.
 
+import { inboxClaimSql } from "../../../ir/plan/consumer-inbox.js";
 import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
-import type { EventIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
+import type { EventIR, FieldIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
@@ -34,7 +35,8 @@ import {
 } from "../../_channels/bindings.js";
 import { CHANNEL_CONSUMER, CHANNEL_RECONNECT } from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { type ImportSymbol, ref } from "../../_imports/symbol.js";
+import { refType, tsImportSlot } from "../../_imports/ts.js";
 import { freshName, TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
 import { T, TT } from "../ts-symbols.js";
@@ -59,6 +61,20 @@ function transportFactoryLine(hasRedis: boolean, hasRabbit: boolean, hasKafka: b
   return `      t = ${arms}${last[1]}(url);`;
 }
 
+/** A command the deployable receives off a binding, with what its receiver
+ *  runs: the record's declared fields, the handler's consumer key, and the
+ *  record's `dispatch<Record>` entry. */
+export interface ReceivedCommand {
+  readonly name: string;
+  readonly fields: readonly FieldIR[];
+  readonly consumerKey: string;
+  /** The dispatch entry, and the record's type beside it. */
+  readonly dispatch: ImportSymbol;
+  readonly recordType: ImportSymbol;
+  /** The dispatch takes the caller: the system principal of the origin. */
+  readonly usesUser: boolean;
+}
+
 export function renderChannelsModule(
   bindings: BrokerBinding[],
   /** The carried events' IRs (foreign ones already resolved system-wide by
@@ -76,8 +92,18 @@ export function renderChannelsModule(
    *  that origin (`auth/middleware.ts` `runAsEventOrigin`), so a reactor in
    *  this deployable runs in the tenant that raised the event elsewhere. */
   carriesOrigin = false,
+  /** The command records the deployable receives off its bindings
+   *  (`commandReceipts`): the consumer loop decodes each and runs it through
+   *  the command receiver. */
+  receivedCommands: readonly ReceivedCommand[] = [],
 ): string {
   const topo = topologyOf(bindings);
+  // A deployable that sends or receives commands publishes a message that is
+  // not a domain event: a command row the relay drains.  It may host no event
+  // at all, where `DomainEvent` is `never`.
+  const commands = receivedCommands.length > 0 || bindings.some((b) => b.commands.length > 0);
+  const message = commands ? "ChannelMessage" : "DomainEvent";
+  const toInner = commands ? "event as DomainEvent" : "event";
   const vos: WireValueObjectFields = new Map(valueObjects.map((v) => [v.name, v.fields] as const));
   const unique = uniqueBindings(bindings);
   const hasRedis = unique.some((b) => b.transport === "redis");
@@ -125,6 +151,7 @@ export function renderChannelsModule(
     if (t.kind === "optional") visitType(t.inner);
   };
   for (const ev of carried) for (const f of ev.fields) visitType(f.type);
+  for (const c of receivedCommands) for (const f of c.fields) visitType(f.type);
   for (const n of voValueImports) voImports.delete(n);
   const domainTypeImports = [...voImports, ...enumImports].sort();
   const domainValueImports = [...voValueImports].sort();
@@ -710,13 +737,20 @@ export function renderChannelsModule(
             "",
           ]
         : []),
+      ...(commands
+        ? [
+            "/** What the tee publishes: a domain event, or a command row the relay drains. */",
+            "type ChannelMessage = DomainEvent | { readonly type: string; readonly [field: string]: unknown };",
+            "",
+          ]
+        : []),
       "let counter = 0;",
       // F-046: the event is destructured as the type it IS — no
       // `as unknown as` erasing it (the double-cast shape that hid F-019).
       // The rest is the event's own fields; widening it to the envelope's
       // `Record<string, unknown>` is an ordinary, checked assignment.
       "function envelopeFor(",
-      `  event: DomainEvent & { readonly ${DELIVERY_ENVELOPE.eventIdKey}?: string; readonly ${DELIVERY_ENVELOPE.destinationKey}?: string; readonly ${DELIVERY_ENVELOPE.frameKey}?: boolean },`,
+      `  event: ${message} & { readonly ${DELIVERY_ENVELOPE.eventIdKey}?: string; readonly ${DELIVERY_ENVELOPE.destinationKey}?: string; readonly ${DELIVERY_ENVELOPE.frameKey}?: boolean },`,
       "  address: string,",
       "): LoomEventEnvelope {",
       `  const { type, ${DELIVERY_ENVELOPE.eventIdKey}, ${DELIVERY_ENVELOPE.destinationKey}: _destination, ${DELIVERY_ENVELOPE.frameKey}: _frame, ...fields } = event;`,
@@ -824,7 +858,7 @@ export function renderChannelsModule(
       "  opts: { fromRelay?: boolean } = {},",
       `): ${TT.DomainEventDispatcher} {`,
       "  return {",
-      "    async dispatch(event: DomainEvent): Promise<void> {",
+      `    async dispatch(event: ${message}): Promise<void> {`,
       // A relayed channel row names the address it is published to; a relayed
       // listener row names no channel and re-enters the local chain.
       `      const destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -834,9 +868,9 @@ export function renderChannelsModule(
       "          : CHANNEL_BINDINGS.some((b) => b.address === destination)",
       "            ? destination",
       "            : undefined;",
-      "      if (destination !== undefined && durableAddress === undefined) return inner.dispatch(event);",
+      `      if (destination !== undefined && durableAddress === undefined) return inner.dispatch(${toInner});`,
       "      if (durableAddress) {",
-      "        if (!opts.fromRelay) return inner.dispatch(event); // outbox captures; relay publishes",
+      `        if (!opts.fromRelay) return inner.dispatch(${toInner}); // outbox captures; relay publishes`,
       "        const envelope = envelopeFor(event, durableAddress);",
       "        try {",
       "          await transportForAddress(transports, durableAddress).publish(durableAddress, envelope);",
@@ -848,7 +882,7 @@ export function renderChannelsModule(
       "        return;",
       "      }",
       "      const address = CHANNEL_ROUTING[event.type];",
-      "      if (!address) return inner.dispatch(event);",
+      `      if (!address) return inner.dispatch(${toInner});`,
       "      const envelope = envelopeFor(event, address);",
       "      // An ephemeral channel is at-most-once and runs after the command",
       "      // committed: a broker that is down loses the envelope, never the",
@@ -923,6 +957,58 @@ export function renderChannelsModule(
       "  return decode ? decode(data, eventId) : null;",
       "}",
       "",
+      ...(receivedCommands.length > 0
+        ? [
+            "/** Per-command wire decoders: the record a received command carries, its",
+            " * fields converted to their host form exactly as an event's are. */",
+            "const CHANNEL_COMMAND_DECODERS: Record<string, ((data: Record<string, unknown>) => Record<string, unknown>) | undefined> = {",
+            ...receivedCommands.flatMap((c) => [
+              `  ${c.name}: (data) => ({`,
+              ...c.fields.map(
+                (f) => `    ${f.name}: ${decodeField("data", f, TS_WIRE_DECODE, vos)},`,
+              ),
+              "  }),",
+            ]),
+            "};",
+            "",
+            "/** Runs a received command: claims its id in the inbox and runs its",
+            " * handler in one transaction, so a redelivered command runs once; a",
+            " * handler that throws rolls its claim back and the broker redelivers.",
+            " * Its events go out after the commit. */",
+            "function createCommandReceiver(",
+            `  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`,
+            "  events: DomainEventDispatcher,",
+            "): (type: string, record: Record<string, unknown>, id: string) => Promise<void> {",
+            "  return async (type, record, id) => {",
+            "    // The handler's events wait for the commit; a durable one is still",
+            "    // captured inside the transaction.",
+            "    const buffered: DomainEvent[] = [];",
+            "    const after: DomainEventDispatcher = {",
+            "      async dispatch(event) {",
+            "        buffered.push(event);",
+            "      },",
+            "      recordDurable: events.recordDurable?.bind(events),",
+            "    };",
+            "    await db.transaction(async (tx) => {",
+            "      switch (type) {",
+            ...receivedCommands.flatMap((c) => [
+              `        case ${JSON.stringify(c.name)}: {`,
+              `          const claimed = await tx.execute(${T.sql}\`${inboxClaimSql(`\${${JSON.stringify(c.consumerKey)}}`, "${id}", true)}\`);`,
+              "          if (claimed.rows.length === 0) return;",
+              `          await ${ref(c.dispatch)}(tx, after, record as ${refType(c.recordType)}${c.usesUser ? `, ${T.systemPrincipal}()` : ""});`,
+              "          return;",
+              "        }",
+            ]),
+            "        default:",
+            "          throw new Error(`no handler receives the command ${type}`);",
+            "      }",
+            "    });",
+            "    for (const event of buffered) await events.dispatch(event);",
+            "  };",
+            "}",
+            "",
+          ]
+        : []),
       "/** Consumer loop — subscribes every wired address (competing-consumer",
       " * group on `queue` channels, broadcast otherwise) and dispatches received",
       " * envelopes into the given (in-process) dispatcher, so reactors and",
@@ -935,8 +1021,12 @@ export function renderChannelsModule(
       "export async function startChannelConsumers(",
       "  transports: Map<string, ChannelTransport>,",
       `  dispatcher: ${TT.DomainEventDispatcher},`,
+      ...(receivedCommands.length > 0 ? [`  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`] : []),
       "): Promise<() => Promise<void>> {",
       "  const unsubs: Array<() => void> = [];",
+      ...(receivedCommands.length > 0
+        ? ["  const receiveCommand = createCommandReceiver(db, dispatcher);"]
+        : []),
       "  for (const b of CHANNEL_BINDINGS) {",
       "    const t = transports.get(b.csName);",
       "    if (!t) continue;",
@@ -947,6 +1037,20 @@ export function renderChannelsModule(
           '      await t.subscribe(b.address, b.queue || b.transport === "kafka" ? b.group : null, async (envelope) => {'
         : "      await t.subscribe(b.address, b.queue ? b.group : null, async (envelope) => {",
       '        const bare = envelope.type.includes(".") ? envelope.type.slice(envelope.type.indexOf(".") + 1) : envelope.type;',
+      ...(receivedCommands.length > 0
+        ? [
+            "        // A command runs its handler once: the receiver claims its id.",
+            "        const decodeCommand = CHANNEL_COMMAND_DECODERS[bare];",
+            "        if (decodeCommand) {",
+            "          const record = decodeCommand(envelope.data);",
+            carriesOrigin
+              ? `          await ${T.runAsEventOrigin}(originOf(envelope), () => receiveCommand(bare, record, envelope.id));`
+              : "          await receiveCommand(bare, record, envelope.id);",
+            '          baseLogger.info({ event: "channel_consumed", address: b.address, type: envelope.type, id: envelope.id });',
+            "          return;",
+            "        }",
+          ]
+        : []),
       "        // Typed decode, not a cast: `envelope.data` is JSON and the",
       "        // event's fields are not.  `decodeChannelEvent` is the only",
       "        // thing standing between the wire and the domain here, so an",

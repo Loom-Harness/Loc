@@ -836,7 +836,7 @@ export function isCapabilityMember(item: unknown): item is CapabilityMember {
 export interface Channel extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'Channel';
-    carries: Array<langium.Reference<EventDecl>>;
+    carries: Array<langium.Reference<ChannelCarried>>;
     delivery?: ChannelDelivery;
     key?: PropertyName;
     name: string;
@@ -854,6 +854,16 @@ export const Channel = {
 
 export function isChannel(item: unknown): item is Channel {
     return reflection.isInstance(item, Channel.$type);
+}
+
+export type ChannelCarried = EventDecl | PayloadDecl;
+
+export const ChannelCarried = {
+    $type: 'ChannelCarried'
+} as const;
+
+export function isChannelCarried(item: unknown): item is ChannelCarried {
+    return reflection.isInstance(item, ChannelCarried.$type);
 }
 
 export type ChannelDelivery = 'broadcast' | 'queue';
@@ -4739,6 +4749,7 @@ export type DddAstType = {
     Capability: Capability
     CapabilityMember: CapabilityMember
     Channel: Channel
+    ChannelCarried: ChannelCarried
     ChannelSource: ChannelSource
     ClaimEntry: ClaimEntry
     ClaimsMap: ClaimsMap
@@ -5395,7 +5406,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 carries: {
                     name: Channel.carries,
                     defaultValue: [],
-                    referenceType: EventDecl.$type
+                    referenceType: ChannelCarried.$type
                 },
                 delivery: {
                     name: Channel.delivery,
@@ -5414,6 +5425,12 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [ContextMember.$type]
+        },
+        ChannelCarried: {
+            name: ChannelCarried.$type,
+            properties: {
+            },
+            superTypes: []
         },
         ChannelSource: {
             name: ChannelSource.$type,
@@ -6020,7 +6037,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type, NamedDecl.$type, Targetable.$type]
+            superTypes: [ChannelCarried.$type, ContextMember.$type, NamedDecl.$type, Targetable.$type]
         },
         ExistsExpr: {
             name: ExistsExpr.$type,
@@ -7067,7 +7084,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type, ModelMember.$type, NamedDecl.$type]
+            superTypes: [ChannelCarried.$type, ContextMember.$type, ModelMember.$type, NamedDecl.$type]
         },
         PermissionDecl: {
             name: PermissionDecl.$type,

@@ -331,6 +331,10 @@ export const messages = {
     `'${p.binding}' declares '${p.asked}'. The Dapper repositories name every table ` +
     `UNQUALIFIED and unprefixed, so the migrations would create prefixed tables that no ` +
     `statement ever reads. Use 'persistence: efcore' on this deployable, or drop the clause.`,
+  "loom.mikroorm-unsupported#command-row": (p: { name: unknown; csName: unknown }) =>
+    `Deployable '${p.name}' selects 'persistence: mikroorm', and it sends or receives ` +
+    `commands on channel source '${p.csName}'.  The MikroORM outbox has no command rows ` +
+    `and no inbox claim for a received command.  Use 'persistence: drizzle' on this deployable.`,
   "loom.mikroorm-unsupported#schema-ignored": (p: {
     name: unknown;
     binding: unknown;

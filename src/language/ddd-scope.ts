@@ -185,7 +185,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
       const n = context.container as UiNotification;
       const ch = n.param?.ref?.channel?.ref;
       if (!ch) return EMPTY_SCOPE;
-      const events = ch.carries.map((c) => c.ref).filter((e) => e !== undefined);
+      const events = ch.carries.map((c) => c.ref).filter((e) => isEventDecl(e));
       return this.createScopeForNodes(events);
     }
     // `tenancy by user.<claim> of <Registry>` — the claim resolves against the

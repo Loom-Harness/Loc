@@ -26,6 +26,10 @@
 //   envelope-attr   an envelope attribute spelled as a string literal
 //                   → `DELIVERY_ENVELOPE`
 //   start-position  a broker start position decided by hand → `brokerStartPosition`
+//   command         which binding carries a sent command, or a command's
+//                   consumer key, decided by hand → `commandRow` /
+//                   `commandReceipts` / `commandConsumerKey`
+//                   (`src/ir/plan/command-delivery.ts`)
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -45,6 +49,7 @@ const RULES: Record<string, RegExp> = {
     /["'`](partitionkey|causedby|tenantid|correlationid|scopeid|specversion|datacontenttype)["'`]/,
   "start-position":
     /\bkafkaStartsAtEarliest\b|\.retention === "work" \|\| \w+\.delivery === "queue"/,
+  command: /\.commands\.(includes|has|find|some)\(|\$\{[^}]*\}\/command\//,
 };
 
 type Waiver =
@@ -180,10 +185,12 @@ describe("delivery plan census", () => {
       "consumer-key": "const key = `${ctx.name}/fold/${p.name}.${ev}`;",
       "envelope-attr": '      "specversion" => "1.0",',
       "start-position": 'b.retention === "work" || b.delivery === "queue"',
+      command: "if (b.commands.includes(send.record)) return b;",
     };
     for (const [rule, re] of Object.entries(RULES)) expect(re.test(samples[rule]), rule).toBe(true);
     expect(RULES.pick.test('lock: "FOR UPDATE SKIP LOCKED"')).toBe(true);
     expect(RULES.pick.test(".with_for_update(skip_locked=True)")).toBe(true);
+    expect(RULES.command.test("const key = `${ctx}/command/${record}`;")).toBe(true);
     expect(isProse('    " *  onto the outbox row and the channel envelope (`tenantid` /",')).toBe(
       true,
     );

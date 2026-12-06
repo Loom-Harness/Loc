@@ -8,6 +8,9 @@
 
 import { didYouMean, type MessageEntry } from "./_shared.js";
 
+/** The parameters of a message whose text reads only its named slots. */
+type Params = Readonly<Record<string, unknown>>;
+
 /** The code first-segments this family owns. */
 export const segments = [
   "workflow",
@@ -551,13 +554,14 @@ export const messages = {
     reached: unknown;
   }) =>
     `${p.owner}: ${p.scope} must commit in one transaction, and in deployable '${p.deployable}' it reaches more than one database: ${p.reached}.  Split it into steps that each send to one database, or host the contexts on one storage.`,
-  "loom.workflow-send-outbox-unsupported": (p: {
-    owner: unknown;
-    record: unknown;
-    deployable: unknown;
-    why: unknown;
-  }) =>
-    `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}' would go through the command outbox (${p.why}), which is not built yet.  Host the record's context in the same deployable, on the same storage.`,
+  "loom.workflow-send-outbox-unsupported": (p: Params) =>
+    `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}' reaches another database (${p.why}), and one deployable keeps one database.  Host the record's context on the same storage, or in another deployable.`,
+  "loom.workflow-send-no-channel": (p: Params) =>
+    `${p.owner}: deployable '${p.deployable}' does not host context '${p.context}', so \`send ${p.record}\` travels as a command on a channel — but ${p.why}.  Declare a channel in '${p.context}' that carries the record (\`carries: …\`, \`retention: work\`), bind it with a \`channelSource\`, and list it in \`channels:\` on both deployables.`,
+  "loom.workflow-send-outbox-result": (p: Params) =>
+    `${p.owner}: \`let ${p.name} = send ${p.record}\` binds a result, but deployable '${p.deployable}' sends the record as a command on a channel, which answers nothing here.  Send it without \`let\`.`,
+  "loom.workflow-send-outbox-unobserved": (p: { owner: unknown; record: unknown }) =>
+    `${p.owner}: \`send ${p.record}\` is queued as a command on a channel, and \`create\` does not wait for it: if its handler fails, the command goes to the broker's dead letters and this workflow never learns of it.`,
   "loom.workflow-unrecognised-statement": (p: { name: unknown }) =>
     `workflow '${p.name}': statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
   "loom.workflow-implicit-transaction": (p: { name: unknown; why: unknown }) =>

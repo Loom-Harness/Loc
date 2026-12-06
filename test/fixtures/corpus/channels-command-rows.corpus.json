@@ -1,0 +1,16 @@
+{
+  "title": "a workflow `send` to another deployable is a command row: captured in the sender's outbox, published on the channel that carries the record, claimed once in the receiver's inbox",
+  "doc": "channels",
+  "backends": [
+    "node"
+  ],
+  "deployables": [
+    "sales_api",
+    "stock_api"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`channel:command@deployable`).  The runtime claim (delivered exactly once, a crash between commit and delivery redelivers, a duplicate delivery runs once) is test/e2e/command-rows-e2e.test.ts on the rabbitmq leg.",
+  "apiCaller": {
+    "e2eLess": "TWO SERVICES AND A BROKER: the claim (send on salesApi, one Reservation on stockApi) needs both deployables booted against one broker; test/e2e/command-rows-e2e.test.ts carries it on the rabbitmq leg (#5839)."
+  },
+  "behaviouralAbsent": "the behavioural claim (send on salesApi, then one Reservation on stockApi) needs two booted services sharing one broker; a behavioural case boots one deployable \u2014 #5839.  test/e2e/command-rows-e2e.test.ts boots both against rabbitmq"
+}

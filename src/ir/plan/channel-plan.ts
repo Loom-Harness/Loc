@@ -24,6 +24,13 @@ import type {
 } from "../types/loom-ir.js";
 import { consumedEventNames } from "../util/channel-consumption.js";
 import { type BrokerBinding, brokerChannelBindings, uniqueBindings } from "./channel-bindings.js";
+import {
+  type CommandReceipt,
+  type CommandRow,
+  commandReceipts,
+  commandRowsOf,
+} from "./command-delivery.js";
+import type { SendIR } from "./workflow-steps.js";
 
 /** How an event this deployable RAISES leaves the raising transaction.
  *
@@ -68,8 +75,14 @@ export interface ChannelPlan {
    *  durable event, and either some hosted reactor, event-triggered `create`
    *  or projection fold consumes events in-process (the relay redelivers to
    *  them) or a wired binding carries a hosted durable event (the relay
-   *  publishes it).  With neither there is nothing to deliver to. */
+   *  publishes it); or a hosted workflow writes a command row.  With none of
+   *  these there is nothing to deliver to. */
   hasOutbox: boolean;
+  /** The command rows the hosted workflows write, by send
+   *  (`command-delivery.ts`). */
+  commandRows: ReadonlyMap<SendIR, CommandRow>;
+  /** The commands the deployable receives off its bindings and runs. */
+  commandReceipts: readonly CommandReceipt[];
   /** The events the outbox captures: every hosted durable event, once the
    *  deployable has an outbox tier; none without one. */
   outboxEvents: ReadonlySet<string>;
@@ -119,6 +132,7 @@ export function channelPlan(
     foreignChannels.push({
       name: b.channelName,
       carries: b.events,
+      commands: b.commands,
       delivery: b.delivery,
       retention: b.retention,
     });
@@ -143,17 +157,26 @@ export function channelPlan(
   const ctxByName = new Map(contexts.map((c) => [c.name, c] as const));
   const consumed = consumedEventNames({ contextNames: [...ctxByName.keys()] }, ctxByName);
   const brokerConsumedEvents = new Set([...consumed].filter((ev) => brokerEvents.has(ev)));
-  const consumesFromBroker = brokerConsumedEvents.size > 0;
+  const commandRows = new Map<SendIR, CommandRow>();
+  const receipts = system ? commandReceipts(system.deployable, system.sys) : [];
+  if (system)
+    for (const c of contexts)
+      for (const [send, row] of commandRowsOf(c, system.deployable, system.sys))
+        commandRows.set(send, row);
+  const consumesFromBroker = brokerConsumedEvents.size > 0 || receipts.length > 0;
 
-  const hasOutbox = hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0);
-  const outboxEvents: ReadonlySet<string> = hasOutbox ? hostedDurable : new Set();
+  const eventOutbox = hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0);
+  const hasOutbox = eventOutbox || commandRows.size > 0;
+  const outboxEvents: ReadonlySet<string> = eventOutbox ? hostedDurable : new Set();
   const producerOnly = hasOutbox && consumed.size === 0;
   const dedupedEvents = new Set(
     [...consumed].filter((ev) => hostedDurable.has(ev) || foreignDurable.has(ev)),
   );
 
   const receivesDurable =
-    hostedDurable.size > 0 || [...consumed].some((ev) => foreignDurable.has(ev));
+    hostedDurable.size > 0 ||
+    [...consumed].some((ev) => foreignDurable.has(ev)) ||
+    receipts.length > 0;
 
   return {
     bindings,
@@ -167,6 +190,8 @@ export function channelPlan(
     brokerConsumedEvents,
     consumesFromBroker,
     hasOutbox,
+    commandRows,
+    commandReceipts: receipts,
     outboxEvents,
     producerOnly,
     dedupedEvents,

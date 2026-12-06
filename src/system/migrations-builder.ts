@@ -12,6 +12,7 @@ import {
   tableNameFor,
 } from "../ir/enrich/storage-names.js";
 import { eventLogCarriesTenant, STREAM_TENANT_METADATA } from "../ir/enrich/stream-tenancy.js";
+import { contextReceivesCommands, contextSendsCommands } from "../ir/plan/command-delivery.js";
 import { DELIVERY_COLUMNS, DELIVERY_KEY_INDEX } from "../ir/plan/delivery.js";
 import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
@@ -198,6 +199,15 @@ export function schemaFromModule(
    *  system; defaults to the module's own contexts. */
   keepsRuns: (ctx: EnrichedBoundedContextIR) => boolean = (ctx) =>
     contextKeepsRuns(ctx, module.contexts),
+  /** Whether a workflow of the context writes command rows (it then needs
+   *  `_outbox`) and whether a deployable hosting it receives commands off a
+   *  binding (it then needs `_inbox`) — `command-delivery.ts`, which
+   *  `buildMigrations` answers over the system.  Neither, for schema-only
+   *  callers. */
+  commandTables: (ctx: EnrichedBoundedContextIR) => { sends: boolean; receives: boolean } = () => ({
+    sends: false,
+    receives: false,
+  }),
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -427,13 +437,15 @@ export function schemaFromModule(
   // The dispatcher records durable events here; the relay drains rows in
   // insert order (the serial id) through the in-process dispatcher.
   const runtimeContexts = withRuntime ? module.contexts : [];
-  if (runtimeContexts.some((c) => hasDurableEvents(c))) {
+  if (runtimeContexts.some((c) => hasDurableEvents(c) || commandTables(c).sends)) {
     tables.push(outboxTableShape(module.name));
   }
   // Consumer inbox (D-CONSUMER-INBOX): one shared table when some consumer
   // of the module claims a durably delivered event, on the plan's answer.
   // Machinery, like the outbox, so it takes no context schema.
-  if (runtimeContexts.some((c) => inboxDedupes(c, receivesDurable(c)))) {
+  if (
+    runtimeContexts.some((c) => inboxDedupes(c, receivesDurable(c)) || commandTables(c).receives)
+  ) {
     tables.push(inboxTableShape(module.name));
   }
   // Workflow runs (`src/ir/plan/workflow-run.ts`): one row per run of a body
@@ -2865,6 +2877,10 @@ export function buildMigrations(
         ownsIntervalTimer,
         u.kind === "context" ? "context" : "runtime",
         (ctx) => contextKeepsRuns(ctx, allSystemContexts),
+        (ctx) => ({
+          sends: contextSendsCommands(ctx, sys),
+          receives: contextReceivesCommands(ctx, sys),
+        }),
       ),
     );
   }
