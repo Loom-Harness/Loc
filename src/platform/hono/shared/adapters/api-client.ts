@@ -378,7 +378,7 @@ function effectKeyScope(): string[] {
     `}`,
     ``,
     `/** One call, tried up to ${OUTBOX_RELAY.maxAttempts} times with the same request: a network error${retry.serverErrors ? ", a 5xx" : ""}${retry.statuses.length > 0 ? ` or ${retry.statuses.join(", ")}` : ""} is tried again, any other answer is final. */`,
-    `async function remoteFetch(url: URL, init: RequestInit): Promise<Response> {`,
+    `async function remoteFetch(url: URL, init: Parameters<typeof fetch>[1]): Promise<Response> {`,
     `  for (let attempt = 1; ; attempt += 1) {`,
     `    const last = attempt >= ${OUTBOX_RELAY.maxAttempts};`,
     `    let res: Response;`,

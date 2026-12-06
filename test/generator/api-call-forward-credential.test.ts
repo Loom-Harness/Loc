@@ -58,7 +58,7 @@ const FORWARD_MARKERS: Record<Platform, readonly RegExp[]> = {
   node: [
     /export const forwardCallerCredential = createMiddleware\(/,
     /app\.use\("\*", forwardCallerCredential\)/,
-    /headers: \{ \.\.\.callerCredentialHeaders\(\), "content-type": "application\/json" \}/,
+    /headers: \{ \.\.\.callerCredentialHeaders\(\), \.\.\.keyHeader\(key\), "content-type": "application\/json" \}/,
   ],
   python: [
     /class ForwardCallerCredential:/,
