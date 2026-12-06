@@ -169,6 +169,10 @@ export interface CodeLayout {
   publishedTypes(context: string): ReadonlySet<string>;
   /** The published groups, ordered by their first member's position. */
   readonly publishedGroups: readonly PublishedGroup[];
+  /** The other hosted contexts whose types `context`'s published part
+   *  names, in the deployable's order: the edges `publishedGroups` closes
+   *  into components, and the references a group's own unit needs. */
+  publishedReach(context: string): readonly string[];
   /** The api unit holding the routes DERIVED today for `context`'s
    *  aggregates: the first served api exposing it, else the first served
    *  api; undefined when the deployable serves none.  An interim rule: once
@@ -324,6 +328,8 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
       ordered.map((c) => c.name),
       (n) => [...(reaches.get(n) ?? [])],
     ).map((members) => ({ name: [...members].sort().join(""), contexts: members })),
+    publishedReach: (context) =>
+      ordered.map((c) => c.name).filter((n) => reaches.get(context)?.has(n) ?? false),
     derivedRoutesApi: (context) => (apis.find((a) => a.exposes.includes(context)) ?? apis[0])?.name,
     homeOf,
     placeOf(role, home, name) {

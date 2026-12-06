@@ -1,6 +1,7 @@
 import { EmissionSink } from "../../util/emission-sink.js";
 import { type CsProjectSpelling, finalizeCsUnit } from "../_imports/dotnet.js";
 import { assertNoMarkers } from "../_imports/symbol.js";
+import type { Owner } from "./layout.js";
 
 /**
  * The .NET backend's output map: the write-once `EmissionSink` (a second
@@ -30,7 +31,26 @@ export class DotnetOutputMap extends EmissionSink {
       : content;
   }
 
+  /** The emission scope writing files now (`within`). */
+  private scope: Owner = {};
+  /** The scope that first wrote each path. */
+  readonly owners = new Map<string, Owner>();
+
+  /** Runs `emit` with every file it writes owned by `owner` — the hosted
+   *  context or served api whose emission it is. */
+  within<T>(owner: Owner, emit: () => T): T {
+    const prior = this.scope;
+    this.scope = owner;
+    try {
+      return emit();
+    } finally {
+      this.scope = prior;
+    }
+  }
+
   override set(path: string, content: string): this {
+    if (!this.owners.has(path) && (this.scope.context || this.scope.api))
+      this.owners.set(path, this.scope);
     return super.set(path, this.finalize(path, content));
   }
 

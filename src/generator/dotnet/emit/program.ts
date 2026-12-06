@@ -43,6 +43,7 @@ import { cachedRepositoryTypes, renderCacheRepositoryRegistration } from "./by-i
 import { DAPPER_PROJECT_DEPS, renderDapperConnectionSetup } from "./dapper.js";
 import type { EfMigrationChain } from "./migrations.js";
 import { handlersUseUnitOfWork } from "./persistence-ports.js";
+import { HOST_CSPROJ } from "../layout.js";
 
 // Program.cs is top-level statements, not a class — so the renderer's
 // `_log.` prefix becomes `lifecycleLog.`.  When the call sits inside a
@@ -185,6 +186,11 @@ export function renderProgram(
      *  it to DbContextOptions so stamping happens at SaveChanges
      *  time without per-aggregate handler code. */
     usesStamping?: boolean;
+    /** Each hosted context's runtime `DbContext`, registered beside the
+     *  platform's on the storage session. */
+    runtimeDbContexts?: readonly string[];
+    /** The marker type of each context and api assembly (`layout.ts`). */
+    assemblyMarkers?: { contexts: readonly string[]; apis: readonly string[] };
     /** Fullstack-dotnet flag: when true, the deployable hosts an
      *  embedded React SPA from `wwwroot/`.  Adds `UseDefaultFiles` +
      *  `UseStaticFiles` middleware and a `MapFallbackToFile` so SPA
@@ -351,6 +357,8 @@ ${schemaOverrides.map((o) => `        ["${o.clrFullName}"] = "${o.schemaId}",\n`
   const oidc = !!options?.oidc;
   const usesValidators = !!options?.usesValidators;
   const usesStamping = !!options?.usesStamping;
+  const markerContexts = options?.assemblyMarkers?.contexts ?? [];
+  const markerApis = options?.assemblyMarkers?.apis ?? [];
   const hasEmbeddedSpa = !!options?.hasEmbeddedSpa;
   const hasMigrations = !!options?.hasMigrations;
   const efChains = options?.efMigrationChains ?? [];
@@ -766,7 +774,7 @@ ${
 // class for each I<Name>Handler port in Application/Handlers/.  Scrutor picks
 // them up by attribute.
 builder.Services.Scan(s => s
-    .FromAssemblyOf<Program>()
+    .FromAssembliesOf(${["Program", ...markerContexts].map((t) => `typeof(${t})`).join(", ")})
     .AddClasses(c => c.WithAttribute<ExternHandlerAttribute>())
     .AsImplementedInterfaces()
     .WithScopedLifetime());`;
@@ -1033,19 +1041,15 @@ ${
   usingDapper
     ? `// Dapper persistence: a single Npgsql data source, no DbContext.
 ${renderDapperConnectionSetup(options?.dapperSearchPath ?? []).join("\n")}`
-    : usesStamping
-      ? `builder.Services.AddScoped<${ns}.Infrastructure.Persistence.AuditableInterceptor>();
-builder.Services.AddDbContext<AppDbContext>((sp, opts) =>
-{
-    opts${CS.EfCore}.UseNpgsql(builder.Configuration.GetConnectionString("Default"));
-    opts.AddInterceptors(sp.GetRequiredService<${ns}.Infrastructure.Persistence.AuditableInterceptor>());
-});`
-      : `builder.Services.AddDbContext<AppDbContext>(opts =>
-    opts${CS.EfCore}.UseNpgsql(builder.Configuration.GetConnectionString("Default")));`
+    : renderRuntimeContexts(ns, options?.runtimeDbContexts ?? [], usesStamping)
 }${efChainRegistrations}
 
 // Mediator (martinothamar/Mediator) — source-generated, free to use.
-builder.Services.AddMediator(opts => opts.ServiceLifetime = ServiceLifetime.Scoped);
+builder.Services.AddMediator(opts =>
+{
+    opts.ServiceLifetime = ServiceLifetime.Scoped;
+    opts.Assemblies = [${["Program", ...markerContexts].map((t) => `typeof(${t})`).join(", ")}];
+});
 ${
   usesValidators
     ? `
@@ -1055,7 +1059,7 @@ ${
 // FluentValidation.ValidationException, which DomainExceptionFilter
 // converts to a 400 with a structured \`failures\` array.  The
 // existing domain-layer AssertInvariants() stays as the floor.
-builder.Services${csNsRef("FluentValidation")}.AddValidatorsFromAssembly(typeof(Program).Assembly);
+builder.Services${csNsRef("FluentValidation")}.AddValidatorsFromAssemblies([${["Program", ...markerContexts].map((t) => `typeof(${t}).Assembly`).join(", ")}]);
 builder.Services.AddScoped(
     typeof(Mediator.IPipelineBehavior<,>),
     typeof(${ns}.Application.Common.ValidationBehavior<,>));
@@ -1119,7 +1123,7 @@ builder.Services.AddControllers(opts =>
     // answers it as a 422 at the field instead of a 400 for the body.
     opts.JsonSerializerOptions.Converters.Add(
         new ${ns}.Serialization.Int32RangeJsonConverter());
-});
+})${markerApis.map((t) => `\n.AddApplicationPart(typeof(${t}).Assembly)`).join("")};
 
 // Model binding + DataAnnotations run BEFORE any controller action, so a
 // request they reject never reaches DomainExceptionFilter and MVC answers it
@@ -1569,6 +1573,36 @@ app.Run();
  *  `dotnet build` produces, without a second hardcoded copy. */
 export const DOTNET_TFM = "net10.0";
 
+/** The storage session and every runtime context on it: each hosted
+ *  context's, then the platform's (`AppDbContext` here). */
+function renderRuntimeContexts(
+  ns: string,
+  contexts: readonly string[],
+  usesStamping: boolean,
+): string {
+  const P = `${ns}.Infrastructure.Persistence`;
+  const types = [...contexts.map((c) => `${P}.${c}`), "AppDbContext"];
+  const interceptors = [
+    `sp.GetRequiredService<${P}.SessionTransactionInterceptor>()`,
+    ...(usesStamping ? [`sp.GetRequiredService<${P}.AuditableInterceptor>()`] : []),
+  ].join(", ");
+  return [
+    "// Every runtime context runs on the request's one storage session: one",
+    "// connection, one transaction, one commit.",
+    `builder.Services.AddScoped<${P}.StorageSession>();`,
+    `builder.Services.AddSingleton(new ${P}.SessionContextTypes([${types.map((t) => `typeof(${t})`).join(", ")}]));`,
+    `builder.Services.AddSingleton<${P}.SessionTransactionInterceptor>();`,
+    ...(usesStamping ? [`builder.Services.AddScoped<${P}.AuditableInterceptor>();`] : []),
+    ...types.map(
+      (t) => `builder.Services.AddDbContext<${t}>((sp, opts) =>
+{
+    opts${CS.EfCore}.UseNpgsql(sp.GetRequiredService<${P}.StorageSession>().Connection);
+    opts.AddInterceptors(${interceptors});
+});`,
+    ),
+  ].join("\n");
+}
+
 export function renderCsproj(
   ns: string,
   hasExtern: boolean = false,
@@ -1826,7 +1860,7 @@ export function renderTestCsproj(
     <PackageReference Include="AwesomeAssertions" Version="9.4.0" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../${ns}.csproj" />
+    <ProjectReference Include="../../${HOST_CSPROJ}" />
   </ItemGroup>${nugetAuditSuppressItemGroup(resourceNugetDeps)}
 </Project>
 `;
@@ -1884,10 +1918,9 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS dotnet-build
 WORKDIR /src
 COPY certs/ /usr/local/share/ca-certificates/
 RUN update-ca-certificates 2>&1 | tail -1 || true
-COPY ${ns}.csproj ./
-RUN dotnet restore ${ns}.csproj
 COPY . .
-RUN dotnet publish ${ns}.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
+RUN dotnet restore ${HOST_CSPROJ}
+RUN dotnet publish ${HOST_CSPROJ} -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
@@ -1924,10 +1957,9 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS dotnet-build
 WORKDIR /src
 COPY certs/ /usr/local/share/ca-certificates/
 RUN update-ca-certificates 2>&1 | tail -1 || true
-COPY ${ns}.csproj ./
-RUN dotnet restore ${ns}.csproj
 COPY . .
-RUN dotnet publish ${ns}.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
+RUN dotnet restore ${HOST_CSPROJ}
+RUN dotnet publish ${HOST_CSPROJ} -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
@@ -1953,10 +1985,9 @@ WORKDIR /src
 # so this COPY is a no-op when no CAs are configured.
 COPY certs/ /usr/local/share/ca-certificates/
 RUN update-ca-certificates 2>&1 | tail -1 || true
-COPY ${ns}.csproj ./
-RUN dotnet restore ${ns}.csproj
 COPY . .
-RUN dotnet publish ${ns}.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
+RUN dotnet restore ${HOST_CSPROJ}
+RUN dotnet publish ${HOST_CSPROJ} -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

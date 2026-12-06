@@ -107,6 +107,33 @@ export function renderDbContext(
    *  since EF Core maps each CLR entity to a single table.  Empty ⇒
    *  byte-identical (no event log). */
   eventLogContexts: readonly string[] = [],
+  /** The class: a context's runtime context (`OrdersDbContext`), or the
+   *  platform's (`PlatformDbContext`) over the deployable-wide tables. */
+  className = "AppDbContext",
+): string {
+  return renderSessionDbContext(
+    ctx,
+    ns,
+    documentAggs,
+    eventSourcedAggs,
+    embeddedAggs,
+    hasOutbox,
+    hasProvenance,
+    hasAudit,
+    eventLogContexts,
+  ).replaceAll("AppDbContext", className);
+}
+
+function renderSessionDbContext(
+  ctx: EnrichedBoundedContextIR,
+  ns: string,
+  documentAggs: ReadonlySet<string>,
+  eventSourcedAggs: ReadonlySet<string>,
+  embeddedAggs: ReadonlySet<string>,
+  hasOutbox: boolean,
+  hasProvenance: boolean,
+  hasAudit: boolean,
+  eventLogContexts: readonly string[],
 ): string {
   const isDoc = (name: string) => documentAggs.has(name);
   const isEs = (name: string) => eventSourcedAggs.has(name);
@@ -252,7 +279,9 @@ export function renderDbContext(
     ? ["    public DbSet<OutboxMessage> LoomOutbox => Set<OutboxMessage>();"]
     : [];
   const outboxApplyConfigs = hasOutbox
-    ? ["        modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());"]
+    ? [
+        `        modelBuilder.ApplyConfiguration(new ${ns}.Infrastructure.Persistence.OutboxMessageConfiguration());`,
+      ]
     : [];
   // Provenance history + per-operation audit sinks — append-only tables, one
   // shared per database, mapped when the served contexts use the feature.
@@ -261,14 +290,16 @@ export function renderDbContext(
     : [];
   const provenanceApplyConfigs = hasProvenance
     ? [
-        "        modelBuilder.ApplyConfiguration(new Configurations.ProvenanceRecordConfiguration());",
+        `        modelBuilder.ApplyConfiguration(new ${ns}.Infrastructure.Persistence.Configurations.ProvenanceRecordConfiguration());`,
       ]
     : [];
   const auditDbSets = hasAudit
     ? ["    public DbSet<AuditRecord> AuditRecords => Set<AuditRecord>();"]
     : [];
   const auditApplyConfigs = hasAudit
-    ? ["        modelBuilder.ApplyConfiguration(new Configurations.AuditRecordConfiguration());"]
+    ? [
+        `        modelBuilder.ApplyConfiguration(new ${ns}.Infrastructure.Persistence.Configurations.AuditRecordConfiguration());`,
+      ]
     : [];
   // Principal-referencing query filters (tenancy) are installed HERE, on the
   // DbContext, not in the stateless per-entity configurations.  An EF query
@@ -339,6 +370,7 @@ export function renderDbContext(
     lines(
       "// Auto-generated.",
       "using Microsoft.EntityFrameworkCore;",
+      `using ${ns}.Infrastructure.Persistence;`,
       ...aggUsings,
       ...joinUsings,
       ...wfStateUsings,
@@ -355,7 +387,7 @@ export function renderDbContext(
         : null,
       `namespace ${ns}.Infrastructure.Persistence;`,
       "",
-      "public sealed class AppDbContext : DbContext",
+      "public sealed class AppDbContext : SessionDbContext",
       "{",
       // Tenancy query filters resolve the current principal through this
       // injected scoped accessor so EF re-evaluates them per request (see
@@ -365,12 +397,14 @@ export function renderDbContext(
         ? [
             "    private readonly ICurrentUserAccessor _currentUser;",
             "",
-            "    public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserAccessor currentUser) : base(options)",
+            "    public AppDbContext(DbContextOptions<AppDbContext> options, StorageSession? session, ICurrentUserAccessor currentUser) : base(options, session)",
             "    {",
             "        _currentUser = currentUser;",
             "    }",
           ]
-        : ["    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }"]),
+        : [
+            "    public AppDbContext(DbContextOptions<AppDbContext> options, StorageSession? session) : base(options, session) { }",
+          ]),
       "",
       ...renderHandleForkMembers(
         anyPrincipalFilter,
@@ -427,7 +461,7 @@ function renderHandleForkMembers(
   withCurrentUser: boolean,
   domainNames: ReadonlySet<string>,
 ): string[] {
-  const ctorArgs = withCurrentUser ? "__options, _currentUser" : "__options";
+  const ctorArgs = withCurrentUser ? "__options, null, _currentUser" : "__options, null";
   // A BCL name the context's domain also declares is spelled fully qualified
   // (the domain wins it through the file's aggregate usings / aliases); every
   // other name stays bare, so a non-colliding model's output carries no

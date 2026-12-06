@@ -98,6 +98,8 @@ function hasExternOperation(ctx: {
 
 import { apiRoutePrefix } from "../../util/api-base.js";
 import { rewrite } from "../../util/emission-sink.js";
+import { renderStorageSession } from "./emit/storage-session.js";
+import { DotnetLayout, PLATFORM_DB_CONTEXT, ROLE, relocate, runtimeDbContext } from "./layout.js";
 import { plural, upperFirst } from "../../util/naming.js";
 import type { EmitCtx, StyleAdapter } from "../_adapters/index.js";
 import { embedSpaInto } from "../_frontend/embedded-spa.js";
@@ -353,18 +355,34 @@ export function generateDotnetForContexts(
     options.sourcemap,
     options.sourceTexts,
   );
-  for (const [path, src] of layerClashAliases(out, root, contexts)) rewrite(out, path, src);
-  for (const [path, src] of dedupeUsings(out)) rewrite(out, path, src);
-  // LAST — Dapper cannot bind `DateOnly` on its own; the handler rides in
-  // only when the finished project uses the `date` scalar.
+  // Dapper cannot bind `DateOnly` on its own; the handler rides in only when
+  // the finished project uses the `date` scalar.
   if (system.deployable.persistence === "dapper") wireDapperDateOnlyHandler(out, namespace);
-  return out.assertFinal();
+  out.assertFinal();
+  // Every file to its project (`layout.ts`), then the solution's project files.
+  const layout = new DotnetLayout({
+    root,
+    contexts,
+    deployable: system.deployable,
+    sys: system.sys,
+  });
+  const placed = new DotnetOutputMap(undefined, { root, projectTypes: declaredTypeNames(contexts) });
+  for (const [path, src] of relocate(layout, out, out.owners)) placed.set(path, src);
+  const hostCsproj = placed.get("Host/Host.csproj") ?? "";
+  const hasTests = [...placed.keys()].some((p) => p.endsWith(".Tests.csproj"));
+  for (const [path, src] of [...layout.projectFiles(hostCsproj, hasTests), ...layout.markerFiles()]) {
+    if (placed.has(path)) rewrite(placed, path, src);
+    else placed.set(path, src);
+  }
+  for (const [path, src] of layerClashAliases(placed, root, contexts)) rewrite(placed, path, src);
+  for (const [path, src] of dedupeUsings(placed)) rewrite(placed, path, src);
+  return placed.assertFinal();
 }
 
 function emitProjectFromContexts(
   contexts: EnrichedBoundedContextIR[],
   ns: string,
-  out: Map<string, string>,
+  out: DotnetOutputMap,
   system: {
     deployable: DeployableIR;
     sys: SystemIR;
@@ -515,67 +533,69 @@ function emitProjectFromContexts(
   const ownerOf = makeOwnerOf(contexts);
   // Each context contributes its enums / VOs / events / aggregates.
   for (const ctx of contexts) {
-    emitIds(ctx, ns, out);
-    emitEnums(ctx, ns, out);
-    emitValueObjects(ctx, ns, out);
-    for (const ev of ctx.events) {
-      const evPath = `Domain/Events/${ev.name}.cs`;
-      const evContent = renderEvent(ev, ns);
-      out.set(evPath, evContent);
-      sourcemap?.file(evPath, finalizeCsUnit(evContent), ev.origin, `${ctx.name}.${ev.name}`);
-    }
-    for (const agg of ctx.aggregates) {
-      emitAggregate(agg, ctx, ns, out, emitTrace, emitCtx, sourcemap, sourceTexts);
-    }
-    emitBaseReaders(ctx, ns, out, sourcemap, {
-      dapper: system.deployable.persistence === "dapper",
-      routePrefix,
-      emitCtx,
-    });
-    // Domain services (domain-services.md) — stateless pure calculators, one
-    // `public static class` per `domainService` + its `or`-union return records.
-    emitDomainServices(ctx, ns, out);
-    // Value-object / domain-service unit tests (test-placement.md) —
-    // colocated xUnit classes, emitted only when the subject declares a `test`.
-    for (const vo of ctx.valueObjects) {
-      const voTests = renderVoTestsFile(vo, ctx, ns, testPrincipalShape(system.sys));
-      if (voTests) out.set(`Tests/${ns}.Tests/ValueObjects/${vo.name}Tests.cs`, voTests);
-    }
-    for (const svc of ctx.domainServices) {
-      const svcTests = renderServiceTestsFile(svc, ctx, ns, testPrincipalShape(system.sys));
-      if (svcTests) out.set(`Tests/${ns}.Tests/Services/${svc.name}Tests.cs`, svcTests);
-    }
-    emitWorkflows(ctx, ns, out, {
-      routePrefix,
-      sys: system.sys,
-      sourcemap,
-      sentRecord: sentRecordResolver(contexts, ns, out),
-    });
-    // Explicit application layer (unfoldable-api-derivation.md, A1): emit the
-    // `commandHandler` / `queryHandler` Mediator records + handlers.  A no-op
-    // for a context that declares none.
-    emitExplicitHandlers(ctx, ns, out, system.sys, system.deployable.persistence === "dapper", {
-      deployable: system.deployable,
-      sys: system.sys,
-    });
-    emitWorkflowInstanceReads(ctx, ns, out, ownerOf, {
-      routePrefix,
-      usingDapper: system.deployable.persistence === "dapper",
-    });
-    // Projection read routes (projection.md) — GET /<prefix>projections/<snake>
-    // [/{key}] + the `<Proj>Response` DTOs, over the read-model row DbSet (EF) or
-    // raw Npgsql (dapper — decoupled from AppDbContext).
-    emitProjectionReads(ctx, ns, out, {
-      routePrefix,
-      usingDapper: system.deployable.persistence === "dapper",
-    });
-    // Query-time projections (read-path-architecture.md rev.13) — a live read
-    // (source find + join bulk-loads + select) with no folded read-model table.
-    emitQueryProjections(ctx, ns, out, {
-      routePrefix,
-      sourcemap,
-      usingDapper: system.deployable.persistence === "dapper",
-      contexts,
+    out.within({ context: ctx.name }, () => {
+      emitIds(ctx, ns, out);
+      emitEnums(ctx, ns, out);
+      emitValueObjects(ctx, ns, out);
+      for (const ev of ctx.events) {
+        const evPath = `Domain/Events/${ev.name}.cs`;
+        const evContent = renderEvent(ev, ns);
+        out.set(evPath, evContent);
+        sourcemap?.file(evPath, finalizeCsUnit(evContent), ev.origin, `${ctx.name}.${ev.name}`);
+      }
+      for (const agg of ctx.aggregates) {
+        emitAggregate(agg, ctx, ns, out, emitTrace, emitCtx, sourcemap, sourceTexts);
+      }
+      emitBaseReaders(ctx, ns, out, sourcemap, {
+        dapper: system.deployable.persistence === "dapper",
+        routePrefix,
+        emitCtx,
+      });
+      // Domain services (domain-services.md) — stateless pure calculators, one
+      // `public static class` per `domainService` + its `or`-union return records.
+      emitDomainServices(ctx, ns, out);
+      // Value-object / domain-service unit tests (test-placement.md) —
+      // colocated xUnit classes, emitted only when the subject declares a `test`.
+      for (const vo of ctx.valueObjects) {
+        const voTests = renderVoTestsFile(vo, ctx, ns, testPrincipalShape(system.sys));
+        if (voTests) out.set(`Tests/${ns}.Tests/ValueObjects/${vo.name}Tests.cs`, voTests);
+      }
+      for (const svc of ctx.domainServices) {
+        const svcTests = renderServiceTestsFile(svc, ctx, ns, testPrincipalShape(system.sys));
+        if (svcTests) out.set(`Tests/${ns}.Tests/Services/${svc.name}Tests.cs`, svcTests);
+      }
+      emitWorkflows(ctx, ns, out, {
+        routePrefix,
+        sys: system.sys,
+        sourcemap,
+        sentRecord: sentRecordResolver(contexts, ns, out),
+      });
+      // Explicit application layer (unfoldable-api-derivation.md, A1): emit the
+      // `commandHandler` / `queryHandler` Mediator records + handlers.  A no-op
+      // for a context that declares none.
+      emitExplicitHandlers(ctx, ns, out, system.sys, system.deployable.persistence === "dapper", {
+        deployable: system.deployable,
+        sys: system.sys,
+      });
+      emitWorkflowInstanceReads(ctx, ns, out, ownerOf, {
+        routePrefix,
+        usingDapper: system.deployable.persistence === "dapper",
+      });
+      // Projection read routes (projection.md) — GET /<prefix>projections/<snake>
+      // [/{key}] + the `<Proj>Response` DTOs, over the read-model row DbSet (EF) or
+      // raw Npgsql (dapper — decoupled from AppDbContext).
+      emitProjectionReads(ctx, ns, out, {
+        routePrefix,
+        usingDapper: system.deployable.persistence === "dapper",
+      });
+      // Query-time projections (read-path-architecture.md rev.13) — a live read
+      // (source find + join bulk-loads + select) with no folded read-model table.
+      emitQueryProjections(ctx, ns, out, {
+        routePrefix,
+        sourcemap,
+        usingDapper: system.deployable.persistence === "dapper",
+        contexts,
+      });
     });
   }
   // Explicit transport layer (unfoldable-api-derivation.md, A1): one
@@ -583,7 +603,10 @@ function emitProjectFromContexts(
   // each route through Mediator.  Routes to non-hosted contexts are skipped.
   for (const apiName of system.deployable.serves) {
     const api = system.sys.apis.find((a) => a.name === apiName);
-    if (api) emitExplicitRouteController(api, api.routes, contexts, ns, out);
+    if (api)
+      out.within({ api: apiName }, () =>
+        emitExplicitRouteController(api, api.routes, contexts, ns, out),
+      );
   }
   // DbContext + project shell are emitted once, with all aggregates
   // collected from the union of contexts (`mergedBase`, derived above).
@@ -892,10 +915,35 @@ function emitProjectFromContexts(
     const docSet = documentAggNames(contexts, system.sys);
     const esSet = eventSourcedAggNames(contexts);
     const embSet = embeddedAggNames(contexts, system.sys);
+    // One runtime context per hosted context, over its own tables, and the
+    // platform's over the deployable-wide ones; all on one storage session
+    // (`emit/storage-session.ts`).  Each maps the deployable-wide tables too,
+    // so a repository stages its outbox / provenance / audit rows on its own
+    // context, as one save.
+    const logged = new Set(eventLogContexts(contexts).map((c) => c.name));
+    for (const c of contexts) {
+      out.within({ context: c.name }, () =>
+        out.set(
+          `${ROLE.persistence}/${runtimeDbContext(c.name)}.cs`,
+          renderDbContext(
+            c,
+            ns,
+            docSet,
+            esSet,
+            embSet,
+            hasOutbox,
+            hasProvenance,
+            hasAudit,
+            logged.has(c.name) ? [c.name] : [],
+            runtimeDbContext(c.name),
+          ),
+        ),
+      );
+    }
     out.set(
-      "Infrastructure/Persistence/AppDbContext.cs",
+      `${ROLE.persistence}/${PLATFORM_DB_CONTEXT}.cs`,
       renderDbContext(
-        merged,
+        { ...merged, aggregates: [], workflows: [], projections: [] },
         ns,
         docSet,
         esSet,
@@ -903,9 +951,11 @@ function emitProjectFromContexts(
         hasOutbox,
         hasProvenance,
         hasAudit,
-        eventLogContexts(contexts).map((c) => c.name),
+        [],
+        PLATFORM_DB_CONTEXT,
       ),
     );
+    out.set(`${ROLE.persistence}/StorageSession.cs`, renderStorageSession(ns));
     // The shared owned-collection ordinal value generator — one per project,
     // emitted only when some aggregate maps a value-object array (`Money[]`) to
     // a child table (the owned-collection persistence path in efcore.ts).
@@ -1210,6 +1260,13 @@ function emitProjectFromContexts(
     actorIdProp,
     usesValidators,
     usesStamping,
+    runtimeDbContexts: contexts.map((c) => runtimeDbContext(c.name)),
+    assemblyMarkers: new DotnetLayout({
+      root: ns,
+      contexts,
+      deployable: system.deployable,
+      sys: system.sys,
+    }).assemblyMarkers(),
     hasEmbeddedSpa,
     spaOutDir:
       system.deployable.uiFramework === "svelte"
@@ -1820,6 +1877,8 @@ function emitProject(
     userFields?: readonly FieldIR[];
     usesValidators?: boolean;
     usesStamping?: boolean;
+    runtimeDbContexts?: readonly string[];
+    assemblyMarkers?: { contexts: string[]; apis: string[] };
     hasEmbeddedSpa?: boolean;
     spaOutDir?: "dist" | "build" | "dist/browser";
     /** SPA build toolchain for the Dockerfile spa-build stage: `vite` (the
@@ -1949,6 +2008,8 @@ function emitProject(
       userFields: options?.userFields ?? [],
       usesValidators,
       usesStamping,
+      runtimeDbContexts: options?.runtimeDbContexts,
+      assemblyMarkers: options?.assemblyMarkers,
       hasEmbeddedSpa,
       hasMigrations,
       efMigrationChains: options?.efMigrationChains,

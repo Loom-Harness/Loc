@@ -72,7 +72,7 @@ public sealed class EfConsumerInbox : IConsumerInbox
             // The rollback leaves the failed application's entities tracked
             // in the scoped context; another handler of the same delivery
             // would save them in its own transaction.
-            _db.ChangeTracker.Clear();
+            _db.Session!.ClearTrackers();
             throw;
         }
     }

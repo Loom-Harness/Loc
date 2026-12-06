@@ -108,7 +108,7 @@ public sealed class EfUnitOfWork : IUnitOfWork
                 // The rollback leaves the failed body's entities tracked in the
                 // scoped context, where a later save in the same scope would
                 // write them.
-                _db.ChangeTracker.Clear();
+                _db.Session!.ClearTrackers();
                 throw;
             }
         }
@@ -165,12 +165,12 @@ public sealed class EfWorkflowEventStore<TRow> : IWorkflowEventStore<TRow> where
     public EfWorkflowEventStore(AppDbContext db) => _db = db;
 
     public Task<List<TRow>> LoadStreamAsync(string streamType, string streamId, CancellationToken cancellationToken = default)
-        => _db.Set<TRow>().Where(e => e.StreamType == streamType && e.StreamId == streamId).OrderBy(e => e.Version).ToListAsync(cancellationToken);
+        => _db.Session!.For<TRow>().Set<TRow>().Where(e => e.StreamType == streamType && e.StreamId == streamId).OrderBy(e => e.Version).ToListAsync(cancellationToken);
 
     public async Task<int> MaxVersionAsync(string streamType, string streamId, CancellationToken cancellationToken = default)
-        => await _db.Set<TRow>().Where(e => e.StreamType == streamType && e.StreamId == streamId).Select(e => (int?)e.Version).MaxAsync(cancellationToken) ?? 0;
+        => await _db.Session!.For<TRow>().Set<TRow>().Where(e => e.StreamType == streamType && e.StreamId == streamId).Select(e => (int?)e.Version).MaxAsync(cancellationToken) ?? 0;
 
-    public void Append(TRow row) => _db.Set<TRow>().Add(row);
+    public void Append(TRow row) => _db.Session!.For<TRow>().Set<TRow>().Add(row);
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) => _db.SaveChangesAsync(cancellationToken);
 }
 
@@ -183,8 +183,8 @@ public sealed class EfSagaStateStore<TRow> : ISagaStateStore<TRow> where TRow : 
     public EfSagaStateStore(AppDbContext db) => _db = db;
 
     public Task<TRow?> FindAsync(Expression<Func<TRow, bool>> predicate, CancellationToken cancellationToken = default)
-        => _db.Set<TRow>().FirstOrDefaultAsync(predicate, cancellationToken);
-    public void Add(TRow row) => _db.Set<TRow>().Add(row);
+        => _db.Session!.For<TRow>().Set<TRow>().FirstOrDefaultAsync(predicate, cancellationToken);
+    public void Add(TRow row) => _db.Session!.For<TRow>().Set<TRow>().Add(row);
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) => _db.SaveChangesAsync(cancellationToken);
 }
 
@@ -196,8 +196,8 @@ public sealed class EfReadModelStore<TRow> : IReadModelStore<TRow> where TRow : 
     public EfReadModelStore(AppDbContext db) => _db = db;
 
     public Task<TRow?> FindAsync(Expression<Func<TRow, bool>> predicate, CancellationToken cancellationToken = default)
-        => _db.Set<TRow>().FirstOrDefaultAsync(predicate, cancellationToken);
-    public void Add(TRow row) => _db.Set<TRow>().Add(row);
+        => _db.Session!.For<TRow>().Set<TRow>().FirstOrDefaultAsync(predicate, cancellationToken);
+    public void Add(TRow row) => _db.Session!.For<TRow>().Set<TRow>().Add(row);
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) => _db.SaveChangesAsync(cancellationToken);
 
     // The claim runs first, so a skipped event leaves nothing tracked for a
@@ -227,7 +227,7 @@ public sealed class EfReadModelStore<TRow> : IReadModelStore<TRow> where TRow : 
         {
             // A rolled-back fold's row stays tracked otherwise, and the next
             // handler of the same delivery would save it.
-            _db.ChangeTracker.Clear();
+            _db.Session!.ClearTrackers();
             throw;
         }
     }

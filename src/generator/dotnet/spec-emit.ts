@@ -53,7 +53,7 @@ export function renderPagingExtension(ns: string): string {
     `namespace ${ns}.Infrastructure.Persistence;`,
     "",
     "/// <summary>Applies a call-site (offset, limit) page to a query.</summary>",
-    "internal static class QueryablePagingExtensions",
+    "public static class QueryablePagingExtensions",
     "{",
     "    public static IQueryable<T> ApplyPaging<T>(this IQueryable<T> query, (int? offset, int? limit)? page)",
     "    {",
