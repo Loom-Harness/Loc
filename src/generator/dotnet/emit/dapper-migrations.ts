@@ -200,7 +200,7 @@ export function renderDapperMigrationRunner(ns: string, chains: readonly ChainHi
       "        var queue = new Queue<System.Reflection.Assembly>();",
       "        void Visit(System.Reflection.Assembly a)",
       "        {",
-      "            if (seen.TryAdd(a.FullName ?? a.GetName().Name ?? \"\", a)) queue.Enqueue(a);",
+      '            if (seen.TryAdd(a.FullName ?? a.GetName().Name ?? "", a)) queue.Enqueue(a);',
       "        }",
       "        Visit(typeof(DbSchema).Assembly);",
       "        if (System.Reflection.Assembly.GetEntryAssembly() is { } entry) Visit(entry);",

@@ -78,7 +78,7 @@
       "src/generator/dotnet/emit/consumer-inbox.ts": "27535bef5e22063613e0c45f6d6310b0cca2c5ad960065cfef199ae7afd13a05",
       "src/generator/dotnet/emit/cqrs.ts": "fc329c738bf055f7d64adfe86b0d7be58adb846e97991a2d765b50cfc1b200f5",
       "src/generator/dotnet/emit/dapper-base-reader.ts": "deb154432224cd78426d87f56c5cf0c0606e36fd18b60cc6d6efb71b93a9d79c",
-      "src/generator/dotnet/emit/dapper-migrations.ts": "1997aa0ef7b75f1ce273fa4c80336a7f134ba44e4c81adf91ec9e14d43830fa0",
+      "src/generator/dotnet/emit/dapper-migrations.ts": "f3239ec29a89e7697e2314fca86330e3733acf9125abeac1f674d42aa0f7cd31",
       "src/generator/dotnet/emit/dapper-session.ts": "9a795f4de1ac6d488539e8ada29da1598f6477a6f4a377b7820d8969f96ac261",
       "src/generator/dotnet/emit/dapper-workflow.ts": "45486bd92ab6134350d08487cd6180bc46efcc5a43866e0828ff30b6948f4af3",
       "src/generator/dotnet/emit/dapper.ts": "75ba0597b17a8037f0412cb25c8909e47f2a7139303531c5e53dca4aed1959b3",
