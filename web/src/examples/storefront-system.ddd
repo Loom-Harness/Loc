@@ -296,7 +296,7 @@ system StorefrontSystem {
     })
     api.wallets.topUp(wallet, { amount: { amount: money("50.0"), currency: "USD" } })
     let read = api.wallets.getById(wallet)
-    expect(read.balance.amount).toBe(50.0)
+    expect(read.balance.amount).toBe("50.0000")
   }
 
   // The CRUDISH WRITE PATH of this example, which had no runtime caller on any
@@ -316,7 +316,7 @@ system StorefrontSystem {
     api.products.update(prod, { sku: "UPD-2", price: { amount: money("7.50"), currency: "USD" } })
     let readProd = api.products.getById(prod)
     expect(readProd.sku).toBe("UPD-2")
-    expect(readProd.price.amount).toBe(7.50)
+    expect(readProd.price.amount).toBe("7.5000")
 
     // Wallet: the update input spans an id reference, an enum, a value object,
     // a timestamp AND an unset optional (`closedAt`) in one body.
@@ -333,7 +333,7 @@ system StorefrontSystem {
       openedAt: "2024-03-03T09:00:00Z"
     })
     let readWallet = api.wallets.getById(wallet)
-    expect(readWallet.balance.amount).toBe(25.0)
+    expect(readWallet.balance.amount).toBe("25.0000")
     expect(readWallet.status).toBe("Open")
     // The two criterion reads over the columns the update just wrote — one
     // owner-scoped, one additionally status-scoped, so the pair discriminates.
@@ -345,7 +345,7 @@ system StorefrontSystem {
     // state transition that takes the wallet out of `openByOwner`.
     api.wallets.debit(wallet, { amount: { amount: money("5.0"), currency: "USD" } })
     let debited = api.wallets.getById(wallet)
-    expect(debited.balance.amount).toBe(20.0)
+    expect(debited.balance.amount).toBe("20.0000")
     api.wallets.freeze(wallet, { reason: "audit" })
     let frozen = api.wallets.getById(wallet)
     expect(frozen.status).toBe("Frozen")

@@ -198,7 +198,7 @@ system SalesSystem {
     api.products.update(p, { sku: "WIDGET-1B", price: { amount: money("12.50"), currency: "EUR" } })
     let updated = api.products.getById(p)
     expect(updated.sku).toBe("WIDGET-1B")
-    expect(updated.price.amount).toBe(12.50)
+    expect(updated.price.amount).toBe("12.5000")
 
     // The list and delete paths of the same aggregate, the last two routes of
     // this example with no caller.  `all()` reads the collection root (the

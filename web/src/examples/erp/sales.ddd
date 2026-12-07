@@ -16,11 +16,11 @@ subdomain Sales {
     // over the same flat-record shape, each carrying its intent.
     command  PlaceOrderCmd     { customerRef: string, priority: Priority }
     query    FindOrdersByStatus { status: SalesOrderStatus }
-    response OrderSummary       { reference: string, status: SalesOrderStatus, total: decimal }
+    response OrderSummary       { reference: string, status: SalesOrderStatus, total: money }
     error    OrderRejected      { reference: string, reason: string }
 
     // ── Events carried by the SalesEvents channel below.
-    event SalesOrderConfirmed { order: SalesOrder id, total: decimal, at: datetime }
+    event SalesOrderConfirmed { order: SalesOrder id, total: money, at: datetime }
     event SalesOrderFulfilled { order: SalesOrder id, at: datetime }
 
     aggregate Customer with crudish {
@@ -44,7 +44,7 @@ subdomain Sales {
       contains lines: SalesOrderLine[]
 
       derived lineCount: int = lines.count
-      derived subtotal: decimal = lines.sum(l => l.lineTotal)
+      derived subtotal: money = lines.sum(l => l.lineTotal)
       derived display: string = reference
 
       invariant referenceIsRequired: reference.length > 0
@@ -87,7 +87,7 @@ subdomain Sales {
         description: string
         unitPrice: Money
         qty: int
-        derived lineTotal: decimal = unitPrice.amount * qty
+        derived lineTotal: money = unitPrice.amount * qty
         invariant lineQuantityMustBePositive: qty > 0
       }
 

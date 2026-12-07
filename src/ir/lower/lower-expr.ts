@@ -3095,6 +3095,11 @@ export function lowerEmitFields(
  *  made `price / 2` a self-contradicting diagnostic. */
 
 function tryPromoteNumericLit(expr: Expression, target: PrimitiveName): ExprIR | null {
+  // A negated literal (`-1.0`) is the same literal with its sign.
+  if (isUnaryExpr(expr) && expr.op === "-") {
+    const inner = tryPromoteNumericLit(expr.operand, target);
+    return inner?.kind === "literal" ? { ...inner, value: `-${inner.value}` } : null;
+  }
   if (target === "money") {
     if (isIntLit(expr)) return lit("money", String(expr.value));
     if (isDecLit(expr)) return lit("money", expr.value);

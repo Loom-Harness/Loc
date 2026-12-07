@@ -20,7 +20,7 @@
         "display": "WIDGET-1",
         "id": "<volatile:key>",
         "price": {
-          "amount": 9.99,
+          "amount": "9.9900",
           "currency": "USD"
         },
         "rowVersion": 1,
@@ -38,7 +38,7 @@
             "display": "WIDGET-1",
             "id": "<volatile:key>",
             "price": {
-              "amount": 9.99,
+              "amount": "9.9900",
               "currency": "USD"
             },
             "rowVersion": 1,
@@ -226,7 +226,7 @@
       "status": 200,
       "body": {
         "balance": {
-          "amount": 50,
+          "amount": "50.0000",
           "currency": "USD"
         },
         "closedAt": null,
@@ -291,7 +291,7 @@
         "display": "UPD-2",
         "id": "<volatile:key>",
         "price": {
-          "amount": 7.5,
+          "amount": "7.5000",
           "currency": "USD"
         },
         "rowVersion": 2,
@@ -321,7 +321,7 @@
       "status": 200,
       "body": {
         "balance": {
-          "amount": 25,
+          "amount": "25.0000",
           "currency": "USD"
         },
         "closedAt": null,
@@ -340,7 +340,7 @@
       "body": [
         {
           "balance": {
-            "amount": 25,
+            "amount": "25.0000",
             "currency": "USD"
           },
           "closedAt": null,
@@ -360,7 +360,7 @@
       "body": [
         {
           "balance": {
-            "amount": 25,
+            "amount": "25.0000",
             "currency": "USD"
           },
           "closedAt": null,
@@ -386,7 +386,7 @@
       "status": 200,
       "body": {
         "balance": {
-          "amount": 20,
+          "amount": "20.0000",
           "currency": "USD"
         },
         "closedAt": null,
@@ -411,7 +411,7 @@
       "status": 200,
       "body": {
         "balance": {
-          "amount": 20,
+          "amount": "20.0000",
           "currency": "USD"
         },
         "closedAt": null,
@@ -430,7 +430,7 @@
       "body": [
         {
           "balance": {
-            "amount": 20,
+            "amount": "20.0000",
             "currency": "USD"
           },
           "closedAt": null,
@@ -487,7 +487,7 @@
             "productId": "<volatile:key>",
             "quantity": 2,
             "unitPrice": {
-              "amount": 7.5,
+              "amount": "7.5000",
               "currency": "USD"
             }
           }
@@ -519,7 +519,7 @@
             "productId": "<volatile:key>",
             "quantity": 2,
             "unitPrice": {
-              "amount": 7.5,
+              "amount": "7.5000",
               "currency": "USD"
             }
           }
@@ -538,7 +538,7 @@
         "items": [
           {
             "balance": {
-              "amount": 50,
+              "amount": "50.0000",
               "currency": "USD"
             },
             "closedAt": null,
@@ -550,7 +550,7 @@
           },
           {
             "balance": {
-              "amount": 20,
+              "amount": "20.0000",
               "currency": "USD"
             },
             "closedAt": null,
@@ -600,7 +600,7 @@
         "items": [
           {
             "balance": {
-              "amount": 50,
+              "amount": "50.0000",
               "currency": "USD"
             },
             "closedAt": null,
@@ -641,7 +641,7 @@
                 "productId": "<volatile:key>",
                 "quantity": 2,
                 "unitPrice": {
-                  "amount": 7.5,
+                  "amount": "7.5000",
                   "currency": "USD"
                 }
               }

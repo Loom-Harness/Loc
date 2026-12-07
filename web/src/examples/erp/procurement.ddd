@@ -83,7 +83,7 @@ subdomain Procurement {
         productRef: string
         qty: int
         unitCost: Money
-        derived lineTotal: decimal = unitCost.amount * qty
+        derived lineTotal: money = unitCost.amount * qty
         invariant lineQuantityMustBePositive: qty > 0
       }
 

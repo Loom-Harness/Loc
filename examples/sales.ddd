@@ -82,12 +82,12 @@ context Sales {
     test "money literal builds" {
       let m = Money { amount: 10.5, currency: USD }
       expect(m.amount).toBe(money("10.5"))
-      expect(m.currency).toBe("USD")
+      expect(m.currency).toBe(USD)
     }
 
     test "money carries a second currency" {
       let n = Money { amount: 3.25, currency: EUR }
-      expect(n.currency).toBe("EUR")
+      expect(n.currency).toBe(EUR)
     }
   }
 
