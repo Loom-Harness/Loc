@@ -495,6 +495,13 @@ function mountKey(route: { method: string; path: string }): string {
   return `${route.method.toUpperCase()} ${route.path.replace(/\{[^}]*\}/g, "{}")}`;
 }
 
+/** The handler a route reaches, or its context and path when no one handler
+ *  catches the record it sends. */
+function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContextIR>): string {
+  const ctx = contexts.get(routeContext(route));
+  return (ctx && routeHandlerName(route, ctx)) ?? `${routeContext(route)}:${route.path}`;
+}
+
 /** `loom.serves-route-duplicate`: a backend deployable mounts every route of
  *  the apis it serves on one router, so two routes with the same method and
  *  path — two apis scaffolding the same subdomain, or one api declaring a
@@ -504,6 +511,7 @@ function mountKey(route: { method: string; path: string }): string {
  *  `loom.hosted-type-name-collision`, which reports the clashing names: renaming
  *  them renames the scaffolded routes too. */
 export function validateServedRouteDuplicates(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const contexts = new Map(sys.subdomains.flatMap((sd) => sd.contexts).map((c) => [c.name, c]));
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;
     const owner = new Map<string, { api: string; context: string; handler: string }>();
@@ -516,7 +524,7 @@ export function validateServedRouteDuplicates(sys: SystemIR, diags: LoomDiagnost
         const mount = {
           api: api.name,
           context: routeContext(route),
-          handler: route.binding.kind === "handler" ? route.binding.handler : route.binding.record,
+          handler: routeTarget(route, contexts),
         };
         const seen = owner.get(key);
         if (seen === undefined) {
@@ -532,20 +540,25 @@ export function validateServedRouteDuplicates(sys: SystemIR, diags: LoomDiagnost
       }
     }
     for (const { first, second, labels } of shared.values()) {
-      const params = {
-        name: d.name,
-        first,
-        second,
-        labels: labels.join(", "),
-        plural: labels.length > 1,
-      };
+      const plural = labels.length > 1;
       diags.push({
         severity: "error",
         code: "loom.serves-route-duplicate",
         message:
           first === second
-            ? diagMessage("loom.serves-route-duplicate#same", params)
-            : diagMessage("loom.serves-route-duplicate", params),
+            ? diagMessage("loom.serves-route-duplicate#same", {
+                name: d.name,
+                first,
+                labels: labels.join(", "),
+                plural,
+              })
+            : diagMessage("loom.serves-route-duplicate", {
+                name: d.name,
+                first,
+                second,
+                labels: labels.join(", "),
+                plural,
+              }),
         source: `${sys.name}/${d.name}`,
       });
     }
