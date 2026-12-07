@@ -79,7 +79,11 @@ export type PostFreezeConstruct =
   /** An `accessRecord` aggregate: a switch of the operating org outside the
    *  caller's top-level org needs a reason and writes the record
    *  (`src/ir/plan/access-record.ts`). */
-  | "aggregate:accessRecord@context";
+  | "aggregate:accessRecord@context"
+  /** An audited aggregate's history in a system with a `tenantMembership`
+   *  aggregate: each entry's actor is resolved when the trail is read, from the
+   *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
+  | "read:historyActors@context";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -97,6 +101,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:membershipRole@principal",
   "emit:crossTenantFounding@registry",
   "aggregate:accessRecord@context",
+  "read:historyActors@context",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

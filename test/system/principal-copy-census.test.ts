@@ -39,6 +39,8 @@ const HOME_ORG_SPELLERS: Record<string, string> = {
     "the switch gate's local for the caller's home org (no copy is built there)",
   "generator/java/emit/auth.ts": "the frozen switch gate's local for the home org",
   "generator/dotnet/auth-emit.ts": "the frozen switch gate's local for the home org",
+  "generator/typescript/emit/history-actors.ts":
+    "the history read's lookup of a stored copy's home org (no copy is built there)",
 };
 
 const MODEL = `

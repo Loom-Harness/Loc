@@ -89,6 +89,7 @@ import {
 } from "../../../generator/typescript/emit/audit-stamp.js";
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
+import { renderHistoryActorsModule } from "../../../generator/typescript/emit/history-actors.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
   MIKRO_INDEX_IMPORTS,
@@ -150,6 +151,7 @@ import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { handlerFor } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
+import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import {
   type BoundedContextIR,
   contextUsesMoney,
@@ -1786,6 +1788,20 @@ export function generateTypeScriptForContexts(
   // builder gates its import on.
   if (emitAudit && contexts.some((c) => c.repositories.some((r) => r.historyFind !== undefined))) {
     out.set("audit/history.ts", renderAuditHistoryModule());
+    // Each entry's actor, resolved from the viewed tenant's memberships when
+    // the trail is read (`src/ir/plan/history-actor.ts`).
+    const actorHosts = historyActorsOn(system.sys, system.deployable);
+    if (
+      actorHosts &&
+      contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a)))
+    ) {
+      out.set(
+        "audit/actors.ts",
+        finalizeTsModule(renderHistoryActorsModule(system.sys, actorHosts, usingMikro), {
+          path: "audit/actors.ts",
+        }),
+      );
+    }
   }
   // The audit row's `actor` projection — one copy for every audit write site
   // (routes and workflow bodies alike).

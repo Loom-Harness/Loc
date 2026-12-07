@@ -155,6 +155,18 @@ export {
   observedOperation,
   observesOperations,
 } from "./handler-observation.js";
+export {
+  HISTORY_ACTOR_KINDS,
+  HISTORY_ACTOR_MEMBER_STATUSES,
+  HISTORY_PSEUDONYM,
+  type HistoryActorHosts,
+  type HistoryActorPlan,
+  historyActor,
+  historyActorHosts,
+  historyActorsOn,
+  historyActorTenant,
+  resolvesHistoryActors,
+} from "./history-actor.js";
 export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
 export {
   type MembershipRolePlan,

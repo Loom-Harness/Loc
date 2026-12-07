@@ -28,6 +28,7 @@ export const LAYOUT_PINS: Readonly<
       "src/generator/typescript/emit/channels.ts": 5,
       "src/generator/typescript/emit/domain-service.ts": 1,
       "src/generator/typescript/emit/events.ts": 1,
+      "src/generator/typescript/emit/history-actors.ts": 1,
       "src/generator/typescript/emit/integration-tests.ts": 6,
       "src/generator/typescript/emit/migrations.ts": 5,
       "src/generator/typescript/emit/mikroorm-config.ts": 1,

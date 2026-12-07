@@ -27,6 +27,7 @@ import {
   type StyleAdapter,
 } from "../../../../generator/_adapters/index.js";
 import { cachedByIdRead } from "../../../../ir/plan/cache.js";
+import { historyActorsOn } from "../../../../ir/plan/history-actor.js";
 import type {
   AggregateIR,
   EnrichedAggregateIR,
@@ -112,6 +113,7 @@ export const layeredStyleAdapter: StyleAdapter = {
       // default, so its routes stay byte-identical.
       ctx.deployable.persistence === "mikroorm",
       cachedByIdRead(ctx.sys, owningCtx, agg.name, ctx.deployable),
+      historyActorsOn(ctx.sys, ctx.deployable),
     );
     const category: HonoArtifactCategory = "http-routes";
     return [

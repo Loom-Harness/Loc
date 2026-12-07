@@ -1145,3 +1145,55 @@ the node `org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`)
 | `loom.access-record-required` | the registry has a `crossTenant` rung and no aggregate implements `accessRecord` |
 | `loom.access-record-not-tenant-owned` | the `accessRecord` aggregate is not `tenantOwned` |
 | `loom.access-record-wrong-context` | the `accessRecord` aggregate is not in the registry's context |
+
+## Who acted, in a tenant's history
+
+An audited row's history (`GET /<aggregates>/{id}/history`,
+[`audit.md`](audit.md)) names each entry's actor. The audit row keeps only the
+copy of the principal (`id`, `homeOrg`, `operatingOrg`, …), never a name. In a
+system with a `tenantMembership` aggregate the name is looked up when the
+history is **read**, from the membership rows of the tenant that owns the viewed
+row, and is never written back: renaming a member renames them in every past
+entry.
+
+```ddd
+aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) { }
+aggregate Account audited with tenantOwned, crudish { label: string }
+```
+
+Each actor resolves to one of three kinds, tried in this order:
+
+| `kind` | When | Shown |
+|---|---|---|
+| `pseudonym` | the actor's home top-level org is not the viewed tenant's top org (a support engineer who switched in from another tree) | `id` (opaque), `name: null`, `role` (the role of their membership in the viewed tenant, else null), `reason` (their access record for that UTC day, else null) |
+| `member` | the actor holds a membership in the viewed tenant, active or left | the stored copy plus `name`, masked as the membership's own read masks it for this caller (`mask unless <profileReaders>()`) |
+| `unknown` | anything else, an erased membership included | the stored copy plus `name: null` |
+
+```json
+[
+  { "action": "create", "actor": { "id": "carol", "homeOrg": "A1", "operatingOrg": "A1", "kind": "member", "name": "Carol Member", … } },
+  { "action": "update", "actor": { "kind": "pseudonym", "id": "actor_ab01a1e662c59349c4572827", "name": null, "role": "support", "reason": "ticket-42" } },
+  { "action": "update", "actor": { "id": "erin", "kind": "unknown", "name": null, … } }
+]
+```
+
+A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
+home org never enter the tenant's response. Its `id` is the first 24 hex digits
+of HMAC-SHA256 over `<viewed tenant> NUL <user id>`, prefixed `actor_`, keyed by
+the server secret `HISTORY_PSEUDONYM_KEY` (the read fails while it is unset): the
+same user is the same id for one tenant and a different one for another, and the
+id says nothing about the user without the key. The reason is the one on the
+actor's access record for the entry's UTC day in force at the entry's time (the
+day's latest record first seen by then, else the day's earliest). Two orgs share
+a top-level org by the registry's ancestor walk, as the switch gate does; without
+a registry tree, only the same org does.
+
+The viewed tenant is the tenant that owns the viewed row (the registry row's own
+id, or a tenant-owned row's `tenantId`); an audited aggregate outside tenancy
+keeps the stored copy. One membership read covers the distinct actors of a
+response, however many entries it holds, and a deployable resolves actors only
+where it hosts the membership's context. The frozen backends refuse an audited
+aggregate in such a system (`loom.target-frozen-unsupported`). The runtime proof
+is `test/behavioral/history-actors.mjs`, which asserts each arm against the
+generated node app, and that the pseudonym's name, email, raw id and home org are
+nowhere in the raw response body.

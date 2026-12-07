@@ -90,6 +90,11 @@ import {
   probeUndecided,
 } from "../../../ir/plan/gate-ladder.js";
 import {
+  type HistoryActorHosts,
+  historyActorTenant,
+  resolvesHistoryActors,
+} from "../../../ir/plan/history-actor.js";
+import {
   hasSavePreconditions,
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
@@ -288,15 +293,28 @@ function emitHistoryReader(
   agg: EnrichedAggregateIR,
   usingMikro: boolean,
   dbType: string,
+  resolvesActors = false,
 ): string[] {
   const masked = historyNeedsPrincipal(ctx.payloads, agg);
   const principal = masked ? `, currentUser: import("../auth/user-types").User | null` : "";
+  const mapped = `__rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}))`;
+  const tenant = historyActorTenant(agg);
   return [
     `export async function ${historyReaderName(agg)}(db: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
     `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
     `  if (!__target) return null;`,
     ...historySelectStatement(ctx.name, agg, usingMikro).map((l) => `  ${l}`),
-    `  return __rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}));`,
+    // The actors are resolved when the trail is read, against the tenant that
+    // owns the viewed row: the name is never in the audit row.
+    ...(resolvesActors && tenant
+      ? [
+          `  return ${T.resolveHistoryActors}(db, ${mapped}, ${
+            tenant.kind === "self"
+              ? "String(__target.id)"
+              : `String(__target.${tenant.field} ?? "")`
+          });`,
+        ]
+      : [`  return ${mapped};`]),
     `}`,
   ];
 }
@@ -450,6 +468,9 @@ export function buildRoutesFile(
   // The aggregate's cached by-id read (`src/ir/plan/cache.ts`), when a
   // `kind: cache` resource on this deployable caches it.
   cache?: CachedByIdRead,
+  // What this deployable resolves a history actor against
+  // (`src/ir/plan/history-actor.ts`); absent when it resolves none.
+  historyActors?: HistoryActorHosts,
 ): string {
   // An audited public command action instruments its route handler with an
   // `audit_records` insert; the schema table is only emitted when some
@@ -1000,7 +1021,16 @@ export function buildRoutesFile(
     ? `${TT.DomainEventDispatcher}`
     : refType(tsNamed("~/domain/events", "DomainEventDispatcher"));
   if (historyFind) {
-    lines.push(...emitHistoryReader(ctx, agg, usingMikro, dbType), "");
+    lines.push(
+      ...emitHistoryReader(
+        ctx,
+        agg,
+        usingMikro,
+        dbType,
+        resolvesHistoryActors(historyActors, ctx, agg),
+      ),
+      "",
+    );
   }
   const routerParams =
     needsTx || existsReads.length > 0

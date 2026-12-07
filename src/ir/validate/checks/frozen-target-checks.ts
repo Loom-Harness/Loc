@@ -28,6 +28,7 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { accessRecord } from "../../plan/access-record.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
+import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { isCrossTenantEvent } from "../../plan/tenant-scope.js";
@@ -313,6 +314,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: plan.aggregate.origin,
         },
       ];
+    },
+  },
+  "read:historyActors@context": {
+    label: "an audited aggregate's history with each actor resolved from the tenant's memberships",
+    backend: (ctx, sys) => {
+      const plan = historyActor(sys);
+      return ctx.aggregates
+        .filter((a) => resolvesHistoryActors(plan, ctx, a))
+        .map((a) => ({
+          what: `aggregate '${a.name}' (its history)`,
+          source: `${ctx.name}/${a.name}/history`,
+          origin: a.origin,
+        }));
     },
   },
 };

@@ -81,6 +81,7 @@ const TS_SYM = {
   auditActor: tsNamed("~/audit/actor", "auditActor"),
   auditSnapshots: tsNamed("~/audit/actor", "auditSnapshots"),
   auditOperatingOrg: tsNamed("~/audit/actor", "auditOperatingOrg"),
+  resolveHistoryActors: tsNamed("~/audit/actors", "resolveHistoryActors"),
   auditRecordRowOf: tsNamed("~/db/entities", "auditRecordRowOf"),
   provenanceRecordRowOf: tsNamed("~/db/entities", "provenanceRecordRowOf"),
   sql: tsNamed("drizzle-orm", "sql"),
