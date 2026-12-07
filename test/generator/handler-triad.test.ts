@@ -23,7 +23,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

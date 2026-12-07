@@ -19,7 +19,7 @@
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/index.js";
 import { nodeFile } from "../_helpers/node-layout.js";
 
 const FIXTURE = `

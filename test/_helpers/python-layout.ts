@@ -298,6 +298,96 @@ export function pyHas(files: ReadonlyMap<string, string>, legacy: string): boole
 
 export { snake as pySnake };
 
+const FIXED_LEGACY = [
+  ...["errors", "paging", "file_ref", "numeric", "provenance", "ids", "value_objects", "events"].map(
+    (s) => `app/domain/${s}.py`,
+  ),
+  "app/domain/repository_ports.py",
+  ...[...PLATFORM_DB, "schema", "seed"].map((s) => `app/db/${s}.py`),
+  ...[
+    "problem",
+    "security_headers",
+    "wire_models",
+    "workflows_routes",
+    "projections_routes",
+    "query_projections_routes",
+    "files_routes",
+  ].map((s) => `app/http/${s}.py`),
+  ...["dispatch", "channels", "realtime", "scheduling", "by_id_cache", "settings"].map(
+    (s) => `app/${s}.py`,
+  ),
+];
+
+const API_STEMS = new Set([
+  "router",
+  "routes",
+  "domain",
+  "models",
+  "repository",
+  "schemas",
+  "service",
+  "contracts",
+  "__init__",
+]);
+
+/** `files` plus, for every python deployable, the flat-layout paths the
+ *  context-first tree replaced, each holding the text {@link pyFile} resolves
+ *  it to.  A test that reads one module by its role (`app/domain/order.py`,
+ *  `app/http/order_routes.py`) keeps naming it that way and still asserts on the
+ *  right content; a path that already exists is never overwritten. */
+export function withLegacyPyPaths(files: ReadonlyMap<string, string>): Map<string, string> {
+  const out = new Map(files);
+  const deps = new Set<string>();
+  for (const k of files.keys()) {
+    const m = /^(.*?\/?)app\/main\.py$/.exec(k);
+    if (m) deps.add(m[1] ?? "");
+  }
+  for (const dep of deps) {
+    const rels = new Set<string>(FIXED_LEGACY);
+    const classes: string[] = [];
+    const under = [...files.keys()].filter((p) => p.startsWith(dep));
+    for (const p of under) {
+      const rel = p.slice(dep.length);
+      const text = files.get(p) ?? "";
+      const unit = /^app\/\w+\/(\w+)\.py$/.exec(rel);
+      if (unit && !isShared(rel)) {
+        if (unit[1] === "domain") {
+          for (const c of text.matchAll(/^(?:class (\w+)\b|(\w+) = )/gm)) {
+            const name = c[1] ?? c[2] ?? "";
+            classes.push(name);
+            rels.add(`app/domain/${snake(name)}.py`);
+          }
+        }
+        if (unit[1] === "repository") {
+          for (const c of text.matchAll(/^class (\w+)Repository\b/gm))
+            rels.add(`app/db/repositories/${snake(c[1] ?? "")}_repository.py`);
+        }
+        if (unit[1] === "service") {
+          for (const c of text.matchAll(/^(?:async )?def ([a-z]\w*)/gm))
+            rels.add(`app/application/${c[1]}.py`);
+        }
+        if (unit[1] === "routes") rels.add(`app/http/${rel.split("/")[1]}_routes.py`);
+      }
+      const test = /^tests\/\w+\/(test_\w+\.py)$/.exec(rel);
+      if (test) rels.add(`tests/${test[1]}`);
+      if (/^app\/platform\/(?:auth|obs|resources|audit)\//.test(rel))
+        rels.add(rel.replace("app/platform/", "app/"));
+    }
+    for (const p of under) {
+      const rel = p.slice(dep.length);
+      const m = /^app\/(\w+)\/(\w+)\.py$/.exec(rel);
+      if (!m || isShared(rel) || API_STEMS.has(m[2] ?? "")) continue;
+      for (const c of classes) if (plural(snake(c)) === m[2]) rels.add(`app/http/${snake(c)}_routes.py`);
+    }
+    for (const rel of rels) {
+      if (out.has(dep + rel)) continue;
+      const text = pyFile(files, dep + rel);
+      if (text !== undefined) out.set(dep + rel, text);
+    }
+  }
+  return out;
+}
+
 /** A context's `repository.py` holds every aggregate's repository class; a
  *  census that reasons "per aggregate file" reads it as one pseudo-file per
  *  class, named `<dir>/<snake Class>.py`.  Any code before the first class stays

@@ -19,7 +19,7 @@
 //     `assertThrows(DomainException.class, () -> …)`.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 // A partial create (omits the optional `description`) + a money field read + a
 // precondition-op rejection.

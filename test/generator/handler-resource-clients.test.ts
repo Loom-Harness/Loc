@@ -26,7 +26,7 @@
 // same shape), which builds on all five under tsc --noEmit / dotnet build
 // /warnaserror / gradle testClasses / ruff + mypy --strict / mix compile.
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `

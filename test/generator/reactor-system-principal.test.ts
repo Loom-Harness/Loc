@@ -15,7 +15,7 @@
 
 import { describe, expect, it } from "vitest";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

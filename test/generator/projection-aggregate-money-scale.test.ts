@@ -22,7 +22,7 @@
 
 import { describe, expect, it } from "vitest";
 import { MONEY_WIRE_SCALE, MONEY_WIRE_ZERO } from "../../src/generator/money-scale.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system MoneyAgg {

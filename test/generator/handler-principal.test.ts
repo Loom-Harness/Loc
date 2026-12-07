@@ -19,7 +19,7 @@
 // project building on all five (tsc / ruff + mypy --strict / dotnet build
 // /warnaserror / gradle -Werror / mix compile --warnings-as-errors).
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const USER_HANDLERS = `

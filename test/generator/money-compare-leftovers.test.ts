@@ -10,7 +10,7 @@
 //   4. Java boxes a nullable `int?` against a `decimal` without unboxing null.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKEND = (platform: string) => `

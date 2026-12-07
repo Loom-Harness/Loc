@@ -42,7 +42,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel, mergeLoomModels } from "../../src/ir/lower/lower.js";
-import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
 
 /** `Money` lives in `context Alpha`; `Payment` in `context Beta` references it.

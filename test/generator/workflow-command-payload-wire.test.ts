@@ -34,7 +34,7 @@
 // Keeping the workflow stateless keeps the two concerns from overlapping.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

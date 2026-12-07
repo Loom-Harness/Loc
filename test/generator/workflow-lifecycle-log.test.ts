@@ -16,7 +16,7 @@
 // renderer, so a dashboard pivots on one event name across all of them.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 
 const SRC = (deployable: string) => `
 system Acme {

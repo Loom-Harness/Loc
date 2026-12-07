@@ -9,7 +9,7 @@
 // `dotnet/explicit-handlers.test.ts`.)
 import { describe, expect, it } from "vitest";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

@@ -5,7 +5,7 @@ import type {
   TableShape,
 } from "../../src/ir/types/migrations-ir.js";
 import { MigrationDestructiveError } from "../../src/system/migrations-builder.js";
-import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { buildLoomModel, generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

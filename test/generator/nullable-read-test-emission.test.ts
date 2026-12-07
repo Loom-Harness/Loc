@@ -11,7 +11,7 @@
 // null-safe (records/getters return the value type), so they're unchanged.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 // A single containment set through an op, then read; plus an optional scalar.
 const FIXTURE = `

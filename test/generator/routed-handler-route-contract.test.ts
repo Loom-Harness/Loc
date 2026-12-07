@@ -8,7 +8,7 @@
 // Plus two leftovers of the same pass: a python handler's repository local goes
 // through the identifier escaper, and a java criterion run logs `find_executed`.
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const PLATFORMS = ["node", "python", "dotnet", "java", "elixir"] as const;

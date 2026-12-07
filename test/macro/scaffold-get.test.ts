@@ -23,7 +23,7 @@ import {
   isBoundedContext,
 } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

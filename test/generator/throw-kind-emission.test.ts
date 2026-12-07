@@ -21,7 +21,7 @@
 // asserted exactly like an unnamed one (the `named` probe below).
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The audit's probe, reduced: ONE operation carrying BOTH rungs — a

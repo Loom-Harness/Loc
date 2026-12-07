@@ -25,7 +25,7 @@
 // machinery at all, so this cannot pass by gating unconditionally.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const READ_GATE = ' requires currentUser.role == "supervisor"';

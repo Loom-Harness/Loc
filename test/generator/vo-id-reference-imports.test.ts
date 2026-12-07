@@ -21,8 +21,8 @@
 // REGRESSION guard on behaviour that already shipped, not a new claim.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
-import { generateCorpusCase } from "../fixtures/corpus/harness.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { generateCorpusCasePyRoles as generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 const FEATURE = "vo-id-reference";
 

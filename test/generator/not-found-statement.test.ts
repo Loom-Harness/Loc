@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { WorkflowStmtIR } from "../../src/ir/types/loom-ir.js";
 import { workflowCanAnswerNotFound } from "../../src/ir/types/loom-ir.js";
 import { notFoundStmtDetail } from "../../src/ir/util/wire-policy.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
