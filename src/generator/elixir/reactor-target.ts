@@ -167,7 +167,7 @@ export function reactorTarget(
       const struct = `%${areaNamespace(contextModule, "events")}.${N.type(st.eventName)}{${fieldsOf(st.fields)}}`;
       const dispatch = (ev: string): string =>
         channels
-          ? `${channels.appModule}.Channels.dispatch(${ev}, ${contextModule}.Dispatcher)`
+          ? `${channels.appModule}.Platform.Channels.dispatch(${ev}, ${contextModule}.Dispatcher)`
           : `${contextModule}.Dispatcher.dispatch(${ev})`;
       if (!scope.rest.some((s) => s.kind === "assign" || s.kind === "op-call")) {
         return [{ kind: "effect", text: dispatch(struct) }];
@@ -185,7 +185,7 @@ export function reactorTarget(
       {
         kind: "let",
         pattern: workflowBodyUsesOwnState(scope.rest) ? "state" : "_state",
-        expr: `${platformModule(appModule, "Records")}.update!(Ecto.Changeset.change(state, %{${N.prop(st.target.segments[0]!)}: ${expr(st.value)}}))`,
+        expr: `${platformModule(appModule, "RepoRecords")}.update!(Ecto.Changeset.change(state, %{${N.prop(st.target.segments[0]!)}: ${expr(st.value)}}))`,
       },
     ],
 

@@ -8,12 +8,12 @@
 // reads live, the query-time comprehension:
 //
 //   - source rows come from `from(record in <SourceAgg>, where: <filter+cap>)
-//     |> Records.all()` (the projection `where`, AND-ed with the source
+//     |> RepoRecords.all()` (the projection `where`, AND-ed with the source
 //     aggregate's capability filter — same read guard every other read honours);
 //   - each `join <Agg> as a on <idRef>` is a batched bulk-load-by-id: Elixir
 //     `X id` fields are plain FK columns (`:binary_id`), NOT `belongs_to`
 //     associations, so there is no Ecto preload to follow — the join loads the
-//     referenced aggregates through `Records.all()` into an id→struct `Map` (the
+//     referenced aggregates through `RepoRecords.all()` into an id→struct `Map` (the
 //     analogue of Hono's `findManyByIds` map / Python's `find_many_by_ids`);
 //   - each `select f = <expr>` projects one row: a member read on a join alias
 //     (`c.name`) rewrites to `Map.get(<mapVar>, <idRow>).name`, everything else
@@ -319,7 +319,7 @@ function renderQueryProjectionModule(
         ? `      from(record in ${from}, where: ${where}, group_by: ${groupClause}, order_by: ${groupClause}, select: %{${selectCols}})`
         : `      from(record in ${from}, group_by: ${groupClause}, order_by: ${groupClause}, select: %{${selectCols}})`,
     );
-    lines.push(`      |> Records.all(${srcOpts})`);
+    lines.push(`      |> RepoRecords.all(${srcOpts})`);
     lines.push(`    Enum.map(rows, fn row ->`);
     lines.push(`      %{`);
     const entries = [
@@ -397,7 +397,7 @@ ${
         ? `      from(record in ${from}, where: ${where}, select: %{${cols}})`
         : `      from(record in ${from}, select: %{${cols}})`,
     );
-    lines.push(`      |> Records.one(${srcOpts})`);
+    lines.push(`      |> RepoRecords.one(${srcOpts})`);
     lines.push("    %{");
     aggregates.forEach((a, i) => {
       const tail = i === aggregates.length - 1 ? "" : ",";
@@ -459,7 +459,7 @@ ${moneyWireHelper(aggregates)}${intWireHelper(aggregates)}end
     // Document source: load, then narrow IN-APP (see `isDocSource` above).
     lines.push(`      ${sourceMod}`);
     lines.push(`      |> Ecto.Query.order_by([r], r.id)`);
-    lines.push(`      |> Records.all()`);
+    lines.push(`      |> RepoRecords.all()`);
     if (docWhere) {
       if (docPredReadsRecord(docWhere)) {
         lines.push(`      |> Enum.filter(fn ${docFilterLambdaArg(docWhere)} ->`);
@@ -472,9 +472,9 @@ ${moneyWireHelper(aggregates)}${intWireHelper(aggregates)}end
     }
   } else if (where) {
     lines.push(`      from(record in ${from}, where: ${where})`);
-    lines.push(`      |> Records.all(${srcOpts})`);
+    lines.push(`      |> RepoRecords.all(${srcOpts})`);
   } else {
-    lines.push(`      Records.all(${from}${srcOpts ? `, ${srcOpts}` : ""})`);
+    lines.push(`      RepoRecords.all(${from}${srcOpts ? `, ${srcOpts}` : ""})`);
   }
   if (preload) lines.push(`      ${preload}`);
 
@@ -518,7 +518,7 @@ ${moneyWireHelper(aggregates)}${intWireHelper(aggregates)}end
         ? `      from(joined in ${followFrom}, where: joined.id in ^Enum.map(rows, ${docRowLambda(idRow)}))`
         : `      from(row in ${followFrom}, where: row.id in ^Enum.map(rows, fn record -> ${idRow} end))`,
     );
-    lines.push(`      |> Records.all(${followOpts})`);
+    lines.push(`      |> RepoRecords.all(${followOpts})`);
     lines.push(`      |> Map.new(&{&1.id, &1})`);
     if (join) aliasMap.set(join.alias, { mapVar, idRow });
   }
@@ -621,7 +621,7 @@ ${moneyWireHelper(aggregates)}${intWireHelper(aggregates)}end
 
   const body = lines.filter((l) => l !== "").join("\n");
   // `import Ecto.Query` only when the body actually builds a query.  The
-  // unfiltered, join-less per-row read is a bare `Records.all(<Mod>)` — and an
+  // unfiltered, join-less per-row read is a bare `RepoRecords.all(<Mod>)` — and an
   // Elixir import nothing uses is a warning, which `mix compile
   // --warnings-as-errors` turns into a failed build.  Every OTHER shape here
   // (both aggregation arms, any `where`, any `join`) emits a `from(...)`, so

@@ -201,7 +201,7 @@ defmodule ${wfModule(contextModule, wf)}Stream do
 
   @spec load(binary()) :: [struct()]
   def load(stream_id) when is_binary(stream_id) do
-    Records.all(
+    RepoRecords.all(
       from(r in ${logShort},
         where: r.stream_type == ^${streamType} and r.stream_id == ^stream_id,
         order_by: [asc: r.version]
@@ -213,7 +213,7 @@ defmodule ${wfModule(contextModule, wf)}Stream do
   @doc "List every running instance: load all streams, group by stream_id, fold each."
   @spec list_instances() :: [${stateMod}.t()]
   def list_instances do
-    Records.all(
+    RepoRecords.all(
       from(r in ${logShort},
         where: r.stream_type == ^${streamType},
         order_by: [asc: r.stream_id, asc: r.version]
@@ -241,7 +241,7 @@ defmodule ${wfModule(contextModule, wf)}Stream do
   def append(stream_id, events) when is_binary(stream_id) and is_list(events) do
     Repo.transaction(fn ->
       prior =
-        Records.one(
+        RepoRecords.one(
           from(r in ${logShort},
             where: r.stream_type == ^${streamType} and r.stream_id == ^stream_id,
             select: max(r.version)
@@ -496,7 +496,7 @@ ${requireLogger}  def handle(%${areaNamespace(channels?.foreignEventModules.get(
     # § Reactor failures): a throw part-way rolls back every append and write
     # before it; its events re-publish only once it committed.
     ${platformModule(appModule, "RequestContext")}.with_child_frame(fn ->
-${renderCtx.reactorPrincipal ? `    current_user = ${appModule}Web.Auth.system_principal()\n\n` : ""}${pin ? `    ${pin.pre}\n` : ""}    ${platformModule(appModule, "PostCommit")}.transaction(fn ->
+${renderCtx.reactorPrincipal ? `    current_user = ${appModule}Web.Platform.Auth.system_principal()\n\n` : ""}${pin ? `    ${pin.pre}\n` : ""}    ${platformModule(appModule, "PostCommit")}.transaction(fn ->
     ${appModule}.Repo.transaction(fn ->
 ${pin ? `      ${pin.stmt}\n\n` : ""}${consumerKey !== undefined ? elixirClaimWrap(appModule, consumerKey, inner) : inner}
     end)

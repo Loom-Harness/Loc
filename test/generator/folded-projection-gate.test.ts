@@ -134,8 +134,8 @@ const BACKENDS = [
     byKey: { at: "def order_book_show(", read: "ProjectionReads.order_book_row(" },
     reader: {
       file: "orders/projection_reads.ex",
-      list: "Records.all(",
-      byKey: "Records.get(",
+      list: "RepoRecords.all(",
+      byKey: "RepoRecords.get(",
     },
   },
 ] as const;

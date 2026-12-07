@@ -1701,7 +1701,7 @@ function renderContextRefCollHelpers(appModule: string, includeResolve: boolean)
   # write, so it resolves them outside the read scope.
   defp __resolve_refs(ids, target_mod) do
     ids = ids |> List.wrap() |> Enum.map(&to_string/1)
-    ${platformModule(appModule, "Records")}.all(from(t in target_mod, where: t.id in ^ids), skip_filters: :all)
+    ${platformModule(appModule, "RepoRecords")}.all(from(t in target_mod, where: t.id in ^ids), skip_filters: :all)
   end`;
   return includeResolve ? refIdList + resolveRefs : refIdList;
 }
@@ -1880,7 +1880,7 @@ function renderSaveFunction(
     const preloads = readPreloadRels(agg, ctx, sys);
     const loaded =
       preloads.length > 0
-        ? `${platformModule(appModule, "Records")}.preload(stored, [${preloads.join(", ")}])`
+        ? `${platformModule(appModule, "RepoRecords")}.preload(stored, [${preloads.join(", ")}])`
         : "stored";
     const base = versioned
       ? `%{${loaded} | ${ROW_VERSION_COLUMN}: record.${ROW_VERSION_COLUMN}}`
@@ -1897,7 +1897,7 @@ function renderSaveFunction(
   @spec ${fn}(${aggModule}.t(), boolean()${staged ? `, [(${aggModule}.t() -> term())]` : ""}) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | term()}
   def ${fn}(%${aggModule}{} = record, ${insertedArg}${staged ? ", staged \\\\ []" : ""}) do
-    case ${platformModule(appModule, "Records")}.get(${aggModule}, record.id) do
+    case ${platformModule(appModule, "RepoRecords")}.get(${aggModule}, record.id) do
       nil ->
         {:error, :conflict}
 

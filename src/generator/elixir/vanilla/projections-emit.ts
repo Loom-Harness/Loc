@@ -313,12 +313,12 @@ function renderProjectionReads(
     const userParam = floor.length > 0 ? "current_user" : "";
     const all =
       floor.length > 0
-        ? `${platformModule(appModule, "Records")}.all(from(r in ${rowMod}, where: ${floor.map((t, i) => `r.${t.column} == ^scope${i}`).join(" and ")}))`
-        : `${platformModule(appModule, "Records")}.all(${rowMod})`;
+        ? `${platformModule(appModule, "RepoRecords")}.all(from(r in ${rowMod}, where: ${floor.map((t, i) => `r.${t.column} == ^scope${i}`).join(" and ")}))`
+        : `${platformModule(appModule, "RepoRecords")}.all(${rowMod})`;
     const one =
       floor.length > 0
-        ? `${platformModule(appModule, "Records")}.get_by(${rowMod}, ${[`${corrCol}: key`, ...floor.map((t, i) => `${t.column}: scope${i}`)].join(", ")})`
-        : `${platformModule(appModule, "Records")}.get(${rowMod}, key)`;
+        ? `${platformModule(appModule, "RepoRecords")}.get_by(${rowMod}, ${[`${corrCol}: key`, ...floor.map((t, i) => `${t.column}: scope${i}`)].join(", ")})`
+        : `${platformModule(appModule, "RepoRecords")}.get(${rowMod}, key)`;
     return [
       `  @doc "Every ${proj.name} row."`,
       `  def ${projectionRowsFn(proj)}(${userParam}) do`,

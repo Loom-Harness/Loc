@@ -65,9 +65,9 @@ describe("by-id read cache — phoenix", () => {
     expect(controller).toContain("D.ByIdCache.Item.write(id, scope");
     const repo = files.get("d/lib/d/catalog/item_repository.ex") ?? "";
     for (const write of [
-      "Records.insert()",
-      "Records.update(force: true)",
-      "Records.update(changeset",
+      "RepoRecords.insert()",
+      "RepoRecords.update(force: true)",
+      "RepoRecords.update(changeset",
     ]) {
       expect(repo, write).toMatch(
         new RegExp(

@@ -247,10 +247,10 @@ function renderInstanceReads(
     }
     const stateMod = stateModule(contextModule, wf);
     return `  @doc "Every ${wf.name} instance."
-  def ${all}, do: ${platformModule(appModule, "Records")}.all(${stateMod})
+  def ${all}, do: ${platformModule(appModule, "RepoRecords")}.all(${stateMod})
 
   @doc "One ${wf.name} instance by its correlation key, or nil."
-  def ${one}(id), do: ${platformModule(appModule, "Records")}.get(${stateMod}, id)`;
+  def ${one}(id), do: ${platformModule(appModule, "RepoRecords")}.get(${stateMod}, id)`;
   });
   return `# Auto-generated.
 defmodule ${instanceReadsModule(contextModule)} do

@@ -46,7 +46,7 @@ export function exPath(files: ReadonlyMap<string, string>, legacy: string): stri
   if (!web) {
     if (PLATFORM.has(stem) && rel === `${stem}.ex`) return `${base}/platform/${stem}.ex`;
     if (KERNEL.has(stem) && rel === `${stem}.ex`) return `${base}/kernel/${stem}.ex`;
-    if (rel === "repo/records.ex") return `${base}/platform/records.ex`;
+    if (rel === "repo/records.ex") return `${base}/platform/repo_records.ex`;
     return legacy;
   }
   if (rel === "problem_details.ex" || rel === "security_headers.ex")

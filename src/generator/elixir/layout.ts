@@ -57,14 +57,34 @@ export type PlatformModule =
   | "RequestContext"
   | "LogFormatter"
   | "PostCommit"
-  | "Records";
+  | "RepoRecords"
+  | "Channels"
+  | "LocalOutbox"
+  | "LocalOutboxRelay"
+  | "LoomOutbox"
+  | "OutboxRelay"
+  | "InboxPurge"
+  | "ChannelBroker"
+  | "ChannelConsumer"
+  | "KafkaBroker"
+  | "KafkaConsumer";
 
 const PLATFORM_FILE: Readonly<Record<PlatformModule, string>> = {
   Telemetry: "telemetry",
   RequestContext: "request_context",
   LogFormatter: "log_formatter",
   PostCommit: "post_commit",
-  Records: "records",
+  RepoRecords: "repo_records",
+  Channels: "channels",
+  LocalOutbox: "local_outbox",
+  LocalOutboxRelay: "local_outbox_relay",
+  LoomOutbox: "loom_outbox",
+  OutboxRelay: "outbox_relay",
+  InboxPurge: "inbox_purge",
+  ChannelBroker: "channel_broker",
+  ChannelConsumer: "channel_consumer",
+  KafkaBroker: "kafka_broker",
+  KafkaConsumer: "kafka_consumer",
 };
 
 /** `<App>.Platform.<Name>`. */

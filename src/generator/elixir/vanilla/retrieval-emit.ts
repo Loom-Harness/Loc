@@ -12,7 +12,7 @@
 //         query = if opts[:limit], do: limit(query, ^opts[:limit]), else: query
 //         query = if opts[:offset], do: offset(query, ^opts[:offset]), else: query
 //         query = order_by(query, [record], [asc: record.<field>, ...])
-//         {:ok, Records.all(query)}
+//         {:ok, RepoRecords.all(query)}
 //       end
 //     end
 //
@@ -204,10 +204,10 @@ function renderRetrievalModule(
   // A call-site `ignoring` arrives as `skip_filters:` and the actor as
   // `current_user:`; `Repo.prepare_query/3` reads both.
   const read =
-    "Records.all(query, current_user: opts[:current_user], skip_filters: opts[:skip_filters])";
+    "RepoRecords.all(query, current_user: opts[:current_user], skip_filters: opts[:skip_filters])";
   pipeline.push(
     preloadRels.length > 0
-      ? `    {:ok, query |> ${read.replace("Records.all(query, ", "Records.all(")} |> Records.preload([${preloadRels.join(", ")}])}`
+      ? `    {:ok, query |> ${read.replace("RepoRecords.all(query, ", "RepoRecords.all(")} |> RepoRecords.preload([${preloadRels.join(", ")}])}`
       : `    {:ok, ${read}}`,
   );
 
@@ -271,7 +271,7 @@ function renderDocRetrievalModule(
     "    rows =",
     `      ${aggModule}`,
     "      |> Ecto.Query.order_by([r], r.id)",
-    "      |> Records.all()",
+    "      |> RepoRecords.all()",
     `      |> Enum.filter(fn ${docFilterLambdaArg(pred)} ->`,
     ...(docPredReadsRecord(pred) ? ["        record = row.data"] : []),
     `        ${pred}`,

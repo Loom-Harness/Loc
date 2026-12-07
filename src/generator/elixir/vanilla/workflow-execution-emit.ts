@@ -1962,7 +1962,7 @@ function renderWorkflowModule(
     ? [
         `    key = params[${JSON.stringify(corrParam.name)}]`,
         `    loom_state =`,
-        `      case ${platformModule(appModule, "Records")}.get(${stateMod}, key) do`,
+        `      case ${platformModule(appModule, "RepoRecords")}.get(${stateMod}, key) do`,
         `        nil -> %${stateMod}{${allocFields.join(", ")}}`,
         `        existing -> existing`,
         `      end`,
@@ -1981,8 +1981,8 @@ function renderWorkflowModule(
   const persistLines = corrParam
     ? [
         writesState
-          ? `${platformModule(appModule, "Records")}.insert_or_update!(Ecto.Changeset.change(loom_state, Map.take(state, [${mutableStateFields.join(", ")}])))`
-          : `${platformModule(appModule, "Records")}.insert_or_update!(Ecto.Changeset.change(loom_state))`,
+          ? `${platformModule(appModule, "RepoRecords")}.insert_or_update!(Ecto.Changeset.change(loom_state, Map.take(state, [${mutableStateFields.join(", ")}])))`
+          : `${platformModule(appModule, "RepoRecords")}.insert_or_update!(Ecto.Changeset.change(loom_state))`,
       ]
     : [];
   // An expected-failure result (`T or E`) or the workflow answering itself

@@ -1043,7 +1043,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
     authEnabled && sys.auth?.oidc
       ? [
           `if(Application.get_env(:${appName}, :start_jwks_strategy, true), ` +
-            `do: {${appModule}Web.Auth.JwksStrategy, first_fetch_sync: true, ` +
+            `do: {${appModule}Web.Platform.Auth.JwksStrategy, first_fetch_sync: true, ` +
             `time_interval: 30_000, http_max_retries_per_fetch: 30, http_delay_per_retry: 1_000})`,
         ]
       : [];

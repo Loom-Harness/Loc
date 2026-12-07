@@ -701,7 +701,7 @@ function emitParts(
     // dispatch runs in the row tenant's event-origin frame.
     const dispatchCall =
       call && rc.agg && eventsCarryRowTenant(rc.agg)
-        ? `${appModule}Web.Auth.in_row_tenant(record.tenant_id, fn -> ${call} end)`
+        ? `${appModule}Web.Platform.Auth.in_row_tenant(record.tenant_id, fn -> ${call} end)`
         : call;
     out.push({
       bind: [`${indents.bind}${evVar} = ${struct}`, `${indents.bind}${logCall}`],

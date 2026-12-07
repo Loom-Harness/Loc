@@ -303,7 +303,7 @@ export function emitVanillaShellFiles(
   out.set(kernelColumnTypeFile(appName, "loom_value_object"), renderLoomValueObjectModule());
   // The read/write seam: every emitted read composes a stored value object
   // from its leaf columns here, every write decomposes it (records-emit.ts).
-  out.set(platformFile(appName, "Records"), renderRecordsModule(appModule));
+  out.set(platformFile(appName, "RepoRecords"), renderRecordsModule(appModule));
   out.set(
     webEntryFile(appName),
     // The TEMPLATE-side gate is the ui, not the merged catalog: `pgettext/2` in
@@ -1029,7 +1029,7 @@ ${rootApiLines}
   // principal (tenancy) filters can scope reads by the actor, and 401s a
   // request that carries no valid credentials.  Shared by the `:api` and
   // `:sse` pipelines, so the split below cannot drift into an auth hole.
-  const authApiPlug = authEnabled ? `\n    plug ${appModule}Web.Auth` : "";
+  const authApiPlug = authEnabled ? `\n    plug ${appModule}Web.Platform.Auth` : "";
   // The SSE pipeline runs no `:accepts` negotiation (see above) — that split is
   // the ONLY reason it exists, since `plug :accepts, ["json"]` answers 406 to
   // the `Accept: text/event-stream` an `EventSource` sends.  It DOES carry the
@@ -1123,17 +1123,17 @@ ${liveLines}
   // verifies the principal first.
   const handshakeRoutes = oidc
     ? `
-    get "/login", AuthController, :login
-    get "/callback", AuthController, :callback
-    post "/refresh", AuthController, :refresh
-    get "/logout", AuthController, :logout`
+    get "/login", Platform.AuthController, :login
+    get "/callback", Platform.AuthController, :callback
+    post "/refresh", Platform.AuthController, :refresh
+    get "/logout", Platform.AuthController, :logout`
     : "";
   const authScope = authEnabled
     ? `
   scope "${AUTH_BASE_PATH}", ${appModule}Web do
     pipe_through :api
 
-    get "/me", AuthController, :me${handshakeRoutes}
+    get "/me", Platform.AuthController, :me${handshakeRoutes}
   end
 `
     : "";

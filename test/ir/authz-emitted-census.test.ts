@@ -738,8 +738,8 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   elixir: [
     {
       file: /order_volume\.ex$/,
-      from: "|> Records.one(current_user: current_user)",
-      to: "|> Records.one(current_user: current_user, skip_filters: [:tenant_owned])",
+      from: "|> RepoRecords.one(current_user: current_user)",
+      to: "|> RepoRecords.one(current_user: current_user, skip_filters: [:tenant_owned])",
     },
   ],
 };

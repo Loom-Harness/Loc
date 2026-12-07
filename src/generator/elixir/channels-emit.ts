@@ -23,7 +23,7 @@ import { decodeField, type WireDecodeTarget } from "../_channels/wire-codec.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderPhoenixLogCall } from "../_obs/render-phoenix.js";
 import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
-import { areaNamespace, hostFile, platformModule } from "./layout.js";
+import { areaNamespace, platformFile, platformModule } from "./layout.js";
 import {
   exCalendarDateWire,
   exEnvelopeInstant,
@@ -98,7 +98,7 @@ export function elixirDispatchCall(
   const dispatcher = `${contextModule}.Dispatcher${afterCommit ? ".AfterCommit" : ""}`;
   if (channels) {
     const local = hasDispatcher ? dispatcher : "nil";
-    return `${channels.appModule}.Channels.dispatch(${evVar}, ${local})`;
+    return `${channels.appModule}.Platform.Channels.dispatch(${evVar}, ${local})`;
   }
   return hasDispatcher ? `${dispatcher}.dispatch(${evVar})` : null;
 }
@@ -262,7 +262,7 @@ function originHelpers(webModule: string, outbox: boolean, envelope: boolean): s
   # The raising process's event origin (ruling D1) rides the outbox row under
   # the reserved key, so the relay delivers it as that tenant's system principal.
   defp with_origin(data) do
-    case ${webModule}.Auth.current_event_origin() do
+    case ${webModule}.Platform.Auth.current_event_origin() do
       nil -> data
       origin -> Map.put(data, "${DELIVERY_ENVELOPE.originKey}", origin)
     end
@@ -278,7 +278,7 @@ function originHelpers(webModule: string, outbox: boolean, envelope: boolean): s
   # The ambient event origin as CloudEvents extension attributes (absent slot ⇒
   # attribute omitted).
   defp put_origin(envelope) do
-    case ${webModule}.Auth.current_event_origin() do
+    case ${webModule}.Platform.Auth.current_event_origin() do
       nil ->
         envelope
 
@@ -303,7 +303,7 @@ function originHelpers(webModule: string, outbox: boolean, envelope: boolean): s
     }
 
     origin = if Enum.all?(Map.values(origin), &is_nil/1), do: nil, else: origin
-    ${webModule}.Auth.with_event_origin(origin, fun)
+    ${webModule}.Platform.Auth.with_event_origin(origin, fun)
   end
 `
       : ""
@@ -339,7 +339,7 @@ function elixirOutboxRelayModule(
   const purgeErrorLog = renderPhoenixLogCall("outboxRelayError", [
     { name: "error", valueExpr: "inspect(error)" },
   ]);
-  return `defmodule ${appModule}.${name} do
+  return `defmodule ${appModule}.Platform.${name} do
   use GenServer
   import Ecto.Query
   require Logger${typeAttr}
@@ -395,8 +395,8 @@ ${
     # the same row.  The delivery only publishes, so nothing joins the
     # transaction but this relay's own row updates.
     case ${appModule}.Repo.transaction(fn ->
-           ${platformModule(appModule, "Records")}.all(
-             from(o in ${appModule}.LoomOutbox,
+           ${platformModule(appModule, "RepoRecords")}.all(
+             from(o in ${appModule}.Platform.LoomOutbox,
                where: is_nil(o.dispatched_at) and is_nil(o.dead_at)${typeWhere},
                order_by: [asc: o.occurred_at],
                limit: @batch,
@@ -414,8 +414,8 @@ ${
       {:error, error} -> {:error, error}
     end
 `
-    : `    ${platformModule(appModule, "Records")}.all(
-      from(o in ${appModule}.LoomOutbox,
+    : `    ${platformModule(appModule, "RepoRecords")}.all(
+      from(o in ${appModule}.Platform.LoomOutbox,
         where: is_nil(o.dispatched_at) and is_nil(o.dead_at)${typeWhere},
         order_by: [asc: o.occurred_at],
         limit: @batch
@@ -438,13 +438,13 @@ ${
     cutoff = DateTime.add(DateTime.utc_now(), -retention_days() * 86_400, :second)
 
     expired =
-      from(o in ${appModule}.LoomOutbox,
+      from(o in ${appModule}.Platform.LoomOutbox,
         where: o.dispatched_at < ^cutoff,
         select: o.id,
         limit: @purge_batch
       )
 
-    ${appModule}.Repo.delete_all(from(o in ${appModule}.LoomOutbox, where: o.id in subquery(expired)))
+    ${appModule}.Repo.delete_all(from(o in ${appModule}.Platform.LoomOutbox, where: o.id in subquery(expired)))
   rescue
     error ->
       ${purgeErrorLog}
@@ -461,7 +461,7 @@ ${
 ${deliverBody}
 
     ${appModule}.Repo.update_all(
-      from(o in ${appModule}.LoomOutbox, where: o.id == ^row.id),
+      from(o in ${appModule}.Platform.LoomOutbox, where: o.id == ^row.id),
       set: [dispatched_at: DateTime.utc_now()]
     )
 
@@ -469,7 +469,7 @@ ${deliverBody}
   rescue${
     brokerAware
       ? `
-    error in ${appModule}.BrokerUnavailable -> {:halt, error}
+    error in ${appModule}.Platform.BrokerUnavailable -> {:halt, error}
 `
       : ""
   }
@@ -478,7 +478,7 @@ ${deliverBody}
       dead_at = if attempts >= @max_attempts, do: DateTime.utc_now()
 
       ${appModule}.Repo.update_all(
-        from(o in ${appModule}.LoomOutbox, where: o.id == ^row.id),
+        from(o in ${appModule}.Platform.LoomOutbox, where: o.id == ^row.id),
         set: [attempts: attempts, dead_at: dead_at]
       )
 
@@ -525,16 +525,16 @@ export function emitElixirStandaloneOutbox(
     return `  def decode(${JSON.stringify(ev.name)}, data) do\n    %${areaNamespace(ctxModule, "events")}.${upperFirst(ev.name)}{\n${pairs.join(",\n")}\n    }\n  end`;
   });
   files.set(
-    besideBroker ? hostFile(appName, "local_outbox.ex") : hostFile(appName, "channels.ex"),
+    besideBroker ? platformFile(appName, "LocalOutbox") : platformFile(appName, "Channels"),
     `# Auto-generated.  ${besideBroker ? "Local outbox tee (beside the broker tee)" : "Standalone (no-broker) outbox tee"}
 # (docs/channels.md): a durable event is recorded in
-# ${RUNTIME_TABLES.outbox} instead of fanning out inline; \`${appModule}.LocalOutboxRelay\`
+# ${RUNTIME_TABLES.outbox} instead of fanning out inline; \`${appModule}.Platform.LocalOutboxRelay\`
 # redelivers it post-commit.  The insert runs inside the CALLER's Repo
 # transaction — an aggregate-writing emit site wraps its \`persist_change\` and
 # its \`dispatch/2\` in one \`${appModule}.Repo.transaction\`, so the owed-event row
 # commits (or rolls back) with the state change.  Ephemeral events dispatch to
 # the local context dispatcher as before.
-defmodule ${appModule}.${tee} do
+defmodule ${appModule}.Platform.${tee} do
   @durable MapSet.new(${JSON.stringify(durableNames)})
 
   def dispatch(ev, local_dispatcher) do
@@ -548,12 +548,12 @@ defmodule ${appModule}.${tee} do
   end
 
   defp record_durable(type, ev) do
-    %${appModule}.LoomOutbox{
+    %${appModule}.Platform.LoomOutbox{
       type: type,
       payload: ${carriesOrigin ? "with_origin(encode_data(ev))" : "encode_data(ev)"},
       occurred_at: DateTime.utc_now()
     }
-    |> ${platformModule(appModule, "Records")}.insert!()
+    |> ${platformModule(appModule, "RepoRecords")}.insert!()
 
     :ok
   end
@@ -578,7 +578,7 @@ ${originHelpers(webModule, carriesOrigin, false)}
       ev ->
         ${
           carriesOrigin
-            ? `${webModule}.Auth.with_event_origin(origin, fn ->
+            ? `${webModule}.Platform.Auth.with_event_origin(origin, fn ->
           Enum.each([${dispatchers.join(", ")}], fn dispatcher -> dispatcher.dispatch(ev) end)
         end)`
             : `Enum.each([${dispatchers.join(", ")}], fn dispatcher -> dispatcher.dispatch(ev) end)`
@@ -598,14 +598,14 @@ end
   );
   if (!besideBroker || besideBroker.emitsSchema)
     files.set(
-      hostFile(appName, "loom_outbox.ex"),
+      platformFile(appName, "LoomOutbox"),
       `# Auto-generated.  One owed durable event (docs/channels.md):
-# written by \`${appModule}.${tee}.dispatch/2\` inside the caller's Repo
+# written by \`${appModule}.Platform.${tee}.dispatch/2\` inside the caller's Repo
 # transaction (an aggregate-writing emit site opens one around persist+dispatch,
 # so the row commits with the state change), drained by
-# \`${appModule}.LocalOutboxRelay\`.  Maps the shared
+# \`${appModule}.Platform.LocalOutboxRelay\`.  Maps the shared
 # ${RUNTIME_TABLES.outbox} table the module migrations own.
-defmodule ${appModule}.LoomOutbox do
+defmodule ${appModule}.Platform.LoomOutbox do
   use Ecto.Schema
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -621,7 +621,7 @@ end
 `,
     );
   files.set(
-    hostFile(appName, "local_outbox_relay.ex"),
+    platformFile(appName, "LocalOutboxRelay"),
     `# Auto-generated.  Standalone transactional-outbox relay
 # (docs/channels.md): drains pending ${RUNTIME_TABLES.outbox} rows in
 # occurred_at order and delivers them to the LOCAL context dispatchers
@@ -633,7 +633,7 @@ ${elixirOutboxRelayModule(
   `    Process.put(:${RT.eventId}, row.id)
 
     try do
-      ${appModule}.${tee}.dispatch_from_relay(row.type, row.payload)
+      ${appModule}.Platform.${tee}.dispatch_from_relay(row.type, row.payload)
     after
       Process.delete(:${RT.eventId})
     end`,
@@ -641,7 +641,7 @@ ${elixirOutboxRelayModule(
   besideBroker ? durableNames : undefined,
 )}`,
   );
-  children.push(`      ${appModule}.LocalOutboxRelay`);
+  children.push(`      ${appModule}.Platform.LocalOutboxRelay`);
   return { files, children };
 }
 
@@ -679,7 +679,7 @@ export function emitElixirChannelFiles(
   const webModule = `${appModule}Web`;
   const asOrigin = (inner: string): string =>
     carriesOrigin
-      ? `${appModule}.Channels.as_envelope_origin(envelope, fn -> ${inner} end)`
+      ? `${appModule}.Platform.Channels.as_envelope_origin(envelope, fn -> ${inner} end)`
       : inner;
   const unique = uniqueBindings(bindings);
   const hasRedis = unique.some((b) => b.transport === "redis");
@@ -761,7 +761,7 @@ export function emitElixirChannelFiles(
 
   const files = emissionSink("generator/elixir/channels-emit");
   files.set(
-    hostFile(appName, "channels.ex"),
+    platformFile(appName, "Channels"),
     `# Auto-generated.  Broker channel tee (channels.md).
 #
 # \`dispatch/2\` replaces the per-context \`Dispatcher.dispatch/1\` at every
@@ -770,14 +770,14 @@ export function emitElixirChannelFiles(
 # never fanned out locally — co-located consumers receive it through their
 # subscription exactly like remote ones.  Everything else forwards to the
 # local dispatcher (nil when the context has none).
-defmodule ${appModule}.BrokerUnavailable do
+defmodule ${appModule}.Platform.BrokerUnavailable do
   defexception [:reason]
 
   @impl true
   def message(%{reason: reason}), do: "broker unavailable: #{inspect(reason)}"
 end
 
-defmodule ${appModule}.Channels do
+defmodule ${appModule}.Platform.Channels do
   require Logger
 
   @routing ${routingMap(routing)}
@@ -822,19 +822,19 @@ ${
         ${platformModule(appModule, "PostCommit")}.run(fn -> publish(transport, conn, address, context, type, ev) end)
 
       :error ->
-        ${opts.localOutbox ? `${appModule}.LocalOutbox.dispatch(ev, local_dispatcher)` : "if local_dispatcher, do: local_dispatcher.dispatch(ev), else: :ok"}
+        ${opts.localOutbox ? `${appModule}.Platform.LocalOutbox.dispatch(ev, local_dispatcher)` : "if local_dispatcher, do: local_dispatcher.dispatch(ev), else: :ok"}
     end
   end
 ${
   opts.durableBroker
     ? `
   defp record_durable(type, ev) do
-    %${appModule}.LoomOutbox{
+    %${appModule}.Platform.LoomOutbox{
       type: type,
       payload: ${carriesOrigin ? "with_origin(encode_data(ev))" : "encode_data(ev)"},
       occurred_at: DateTime.utc_now()
     }
-    |> ${platformModule(appModule, "Records")}.insert!()
+    |> ${platformModule(appModule, "RepoRecords")}.insert!()
 
     :ok
   end
@@ -848,7 +848,7 @@ ${
     carriesOrigin
       ? `
     {origin, data} = pop_origin(data)
-    ${webModule}.Auth.with_event_origin(origin, fn -> publish_relayed(type, data, event_id) end)
+    ${webModule}.Platform.Auth.with_event_origin(origin, fn -> publish_relayed(type, data, event_id) end)
   end
 
   defp publish_relayed(type, data, event_id) do`
@@ -883,7 +883,7 @@ ${
       ${transmitCall("id")}
       ${publishedLog}
     rescue
-      error in ${appModule}.BrokerUnavailable ->
+      error in ${appModule}.Platform.BrokerUnavailable ->
         ${publishFailedLog}
     end
 
@@ -936,7 +936,7 @@ ${
   defp redis_publish(conn, address, json) do
     case Redix.command(conn, ["PUBLISH", address, json]) do
       {:ok, _} -> :ok
-      {:error, reason} -> raise ${appModule}.BrokerUnavailable, reason: reason
+      {:error, reason} -> raise ${appModule}.Platform.BrokerUnavailable, reason: reason
     end
   end
 `
@@ -972,10 +972,10 @@ ${
   defp call_broker(conn, message, timeout) do
     case GenServer.call(conn, message, timeout) do
       :ok -> :ok
-      {:error, reason} -> raise ${appModule}.BrokerUnavailable, reason: reason
+      {:error, reason} -> raise ${appModule}.Platform.BrokerUnavailable, reason: reason
     end
   catch
-    :exit, reason -> raise ${appModule}.BrokerUnavailable, reason: reason
+    :exit, reason -> raise ${appModule}.Platform.BrokerUnavailable, reason: reason
   end
 `
     : ""
@@ -991,15 +991,15 @@ end
 
   const children = [...connByEnv.entries()].map(([envVar, conn]) =>
     transportByEnv.get(envVar) === "rabbitmq"
-      ? `      Supervisor.child_spec({${appModule}.ChannelBroker, [env_var: ${JSON.stringify(envVar)}, name: ${conn}]}, id: ${conn})`
+      ? `      Supervisor.child_spec({${appModule}.Platform.ChannelBroker, [env_var: ${JSON.stringify(envVar)}, name: ${conn}]}, id: ${conn})`
       : transportByEnv.get(envVar) === "kafka"
-        ? `      Supervisor.child_spec({${appModule}.KafkaBroker, [env_var: ${JSON.stringify(envVar)}, name: ${conn}]}, id: ${conn})`
+        ? `      Supervisor.child_spec({${appModule}.Platform.KafkaBroker, [env_var: ${JSON.stringify(envVar)}, name: ${conn}]}, id: ${conn})`
         : `      Supervisor.child_spec({Redix, {System.fetch_env!(${JSON.stringify(envVar)}), [name: ${conn}]}}, id: ${conn})`,
   );
 
   if (hasKafka) {
     files.set(
-      hostFile(appName, "kafka_broker.ex"),
+      platformFile(appName, "KafkaBroker"),
       `# Auto-generated.  Kafka publisher process (channels.md) — holds one
 # :brod client per broker URL, idempotently
 # creates each topic before the first publish (3 partitions / rf 1, the
@@ -1008,7 +1008,7 @@ end
 # brod's :hash partitioner so one aggregate's events keep order.  brod
 # (Apache 2.0) is Klarna's plain Erlang kafka client — the Redix/amqp
 # plain-driver choice.
-defmodule ${appModule}.KafkaBroker do
+defmodule ${appModule}.Platform.KafkaBroker do
   use GenServer
 
   def start_link(opts) do
@@ -1117,12 +1117,12 @@ end
 
   if (hasRabbit) {
     files.set(
-      hostFile(appName, "channel_broker.ex"),
+      platformFile(appName, "ChannelBroker"),
       `# Auto-generated.  RabbitMQ publisher process (channels.md) — holds one
 # AMQP connection + channel per broker URL and
 # publishes envelopes onto the durable per-address fanout exchange.  The
 # hex \`amqp\` client (MIT) wraps the official RabbitMQ Erlang client.
-defmodule ${appModule}.ChannelBroker do
+defmodule ${appModule}.Platform.ChannelBroker do
   use GenServer
 
   def start_link(opts) do
@@ -1199,14 +1199,14 @@ end
 
   if (opts.durableBroker) {
     files.set(
-      hostFile(appName, "loom_outbox.ex"),
+      platformFile(appName, "LoomOutbox"),
       `# Auto-generated.  One owed durable event (docs/channels.md):
-# written by \`${appModule}.Channels.dispatch/2\` inside the caller's Repo
+# written by \`${appModule}.Platform.Channels.dispatch/2\` inside the caller's Repo
 # transaction (an aggregate-writing emit site opens one around persist+dispatch,
 # so the row commits with the state change), drained by
-# \`${appModule}.OutboxRelay\`.
+# \`${appModule}.Platform.OutboxRelay\`.
 # Maps the shared ${RUNTIME_TABLES.outbox} table the module migrations own.
-defmodule ${appModule}.LoomOutbox do
+defmodule ${appModule}.Platform.LoomOutbox do
   use Ecto.Schema
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -1222,7 +1222,7 @@ end
 `,
     );
     files.set(
-      hostFile(appName, "outbox_relay.ex"),
+      platformFile(appName, "OutboxRelay"),
       `# Auto-generated.  Transactional-outbox relay:
 # drains pending ${RUNTIME_TABLES.outbox} rows in occurred_at order and publishes
 # them to the broker at-least-once — the envelope carries the row id, the
@@ -1230,12 +1230,12 @@ end
 ${elixirOutboxRelayModule(
   appModule,
   "OutboxRelay",
-  `    ${appModule}.Channels.publish_from_relay(row.type, row.payload, row.id)`,
+  `    ${appModule}.Platform.Channels.publish_from_relay(row.type, row.payload, row.id)`,
   true,
   opts.localOutbox ? [...durableRouting.keys()] : undefined,
 )}`,
     );
-    children.push(`      ${appModule}.OutboxRelay`);
+    children.push(`      ${appModule}.Platform.OutboxRelay`);
   }
 
   if (routes.length > 0) {
@@ -1313,7 +1313,7 @@ ${elixirOutboxRelayModule(
     const kafkaConsumeLines = [...kafkaEnvBindings.entries()].flatMap(([envVar, bs]) =>
       bs.map(
         (x) =>
-          `    {:ok, _} = ${appModule}.KafkaConsumer.start(${JSON.stringify(envVar)}, :loom_kafka_sub_${kafkaSub++}, ${JSON.stringify(x.address)}, ${JSON.stringify(x.group)}, ${x.earliest ? ":earliest" : ":latest"})`,
+          `    {:ok, _} = ${appModule}.Platform.KafkaConsumer.start(${JSON.stringify(envVar)}, :loom_kafka_sub_${kafkaSub++}, ${JSON.stringify(x.address)}, ${JSON.stringify(x.group)}, ${x.earliest ? ":earliest" : ":latest"})`,
       ),
     );
     const hasRabbitConsumer = rabbitEnvBindings.size > 0;
@@ -1353,7 +1353,7 @@ ${elixirOutboxRelayModule(
       ) do
     with {:ok, envelope} <- Jason.decode(payload),
          bare = envelope["type"] |> String.split(".") |> List.last(),
-         ev when not is_nil(ev) <- ${appModule}.Channels.decode(bare, envelope["data"] || %{}) do
+         ev when not is_nil(ev) <- ${appModule}.Platform.Channels.decode(bare, envelope["data"] || %{}) do
 ${markEvLine(6)}      ${asOrigin("route(ev)")}
       ${consumedLog}
     end
@@ -1522,7 +1522,7 @@ ${markEvLine(6)}      ${asOrigin("route(ev)")}
     with {:ok, envelope} <- Jason.decode(payload),
          type when is_binary(type) <- envelope["type"],
          bare = type |> String.split(".") |> List.last(),
-         ev when not is_nil(ev) <- ${appModule}.Channels.decode(bare, envelope["data"] || %{}) do
+         ev when not is_nil(ev) <- ${appModule}.Platform.Channels.decode(bare, envelope["data"] || %{}) do
       {:ok, envelope, ev}
     else
       _ -> :malformed
@@ -1579,7 +1579,7 @@ ${markEvLine(4)}    ${asOrigin("route(ev)")}
 `
       : "";
     files.set(
-      hostFile(appName, "channel_consumer.ex"),
+      platformFile(appName, "ChannelConsumer"),
       `# Auto-generated.  Broker channel consumer (channels.md).
 #
 ${headerDesc}
@@ -1587,7 +1587,7 @@ ${headerDesc}
 # events — never back through the \`Channels\` tee, so a consumed event
 # cannot re-publish itself (reactor re-emits still tee, so choreography
 # chains re-enter the broker).
-defmodule ${appModule}.ChannelConsumer do
+defmodule ${appModule}.Platform.ChannelConsumer do
   use GenServer
   require Logger
 ${hasRabbitConsumer ? `\n  @max_attempts ${CHANNEL_CONSUMER.maxAttempts}\n  @reconnect_base_ms ${CHANNEL_RECONNECT.baseDelayMs}\n  @reconnect_max_ms ${CHANNEL_RECONNECT.maxDelayMs}\n` : ""}
@@ -1610,7 +1610,7 @@ ${
 }${rabbitHelpers}end
 `,
     );
-    children.push(`      ${appModule}.ChannelConsumer`);
+    children.push(`      ${appModule}.Platform.ChannelConsumer`);
 
     if (hasKafkaConsumer) {
       const kafkaConsumedLog = renderPhoenixLogCall("channelConsumed", [
@@ -1630,7 +1630,7 @@ ${
         { name: "error", valueExpr: `"malformed envelope"` },
       ]);
       files.set(
-        hostFile(appName, "kafka_consumer.ex"),
+        platformFile(appName, "KafkaConsumer"),
         `# Auto-generated.  Kafka group subscriber (channels.md) — one brod
 # group subscriber per wired kafka binding.  The group id
 # (\`<address>.<deployable>\`) realises broadcast ACROSS deployables (each
@@ -1642,7 +1642,7 @@ ${
 # resolves.  Dead-letter v1: a
 # failed or malformed record parks onto \`<address>.dlq\` and the offset
 # advances — logged and kept, never a hot-loop.
-defmodule ${appModule}.KafkaConsumer do
+defmodule ${appModule}.Platform.KafkaConsumer do
   @behaviour :brod_group_subscriber_v2
 
   require Logger
@@ -1654,7 +1654,7 @@ defmodule ${appModule}.KafkaConsumer do
   )
 
   def start(env_var, client, address, group, begin_offset) do
-    {endpoints, conn_config} = ${appModule}.KafkaBroker.parse(System.fetch_env!(env_var))
+    {endpoints, conn_config} = ${appModule}.Platform.KafkaBroker.parse(System.fetch_env!(env_var))
     :ok = :brod.start_client(endpoints, client, [auto_start_producers: true] ++ conn_config)
 
     # Idempotent topic ensure — joining a group on a not-yet-produced topic
@@ -1767,7 +1767,7 @@ defmodule ${appModule}.KafkaConsumer do
     case decode_payload(raw) do
       {:ok, envelope, ev} ->
         try do
-${markEvLine(10)}          ${asOrigin(`${appModule}.ChannelConsumer.route_decoded(ev)`)}
+${markEvLine(10)}          ${asOrigin(`${appModule}.Platform.ChannelConsumer.route_decoded(ev)`)}
           ${kafkaConsumedLog}
         rescue
           error ->
@@ -1794,7 +1794,7 @@ ${markEvLine(10)}          ${asOrigin(`${appModule}.ChannelConsumer.route_decode
     with {:ok, envelope} <- Jason.decode(raw),
          type when is_binary(type) <- envelope["type"],
          bare = type |> String.split(".") |> List.last(),
-         ev when not is_nil(ev) <- ${appModule}.Channels.decode(bare, envelope["data"] || %{}) do
+         ev when not is_nil(ev) <- ${appModule}.Platform.Channels.decode(bare, envelope["data"] || %{}) do
       {:ok, envelope, ev}
     else
       _ -> :malformed
@@ -1873,7 +1873,7 @@ export function emitElixirInboxPurge(appName: string, appModule: string): Elixir
     { name: "error", valueExpr: "inspect(error)" },
   ]);
   const content = `# Auto-generated.
-defmodule ${appModule}.InboxPurge do
+defmodule ${appModule}.Platform.InboxPurge do
   @moduledoc "Purges consumer-inbox claims older than the outbox retention window."
   use GenServer
   require Logger
@@ -1915,7 +1915,7 @@ defmodule ${appModule}.InboxPurge do
 end
 `;
   return {
-    files: new Map([[hostFile(appName, "inbox_purge.ex"), content]]),
-    children: [`      ${appModule}.InboxPurge`],
+    files: new Map([[platformFile(appName, "InboxPurge"), content]]),
+    children: [`      ${appModule}.Platform.InboxPurge`],
   };
 }

@@ -436,7 +436,7 @@ function renderStateSchema(
   const pkType = corrField && corrField.type.kind === "id" ? ectoIdType() : ":string";
   const table = workflowStateTableName(wf.name);
   // A value object is its leaf columns plus a virtual field (D-ONE-SCHEMA),
-  // as on an aggregate; `<App>.Platform.Records` composes and decomposes it.
+  // as on an aggregate; `<App>.Platform.RepoRecords` composes and decomposes it.
   const enumsByName = new Map(enums.map((e) => [e.name, e]));
   const voPools = { vos: new Map(valueObjects.map((v) => [v.name, v])), enums: enumsByName };
   const valueSpecs: string[] = [];
@@ -656,7 +656,7 @@ ${requireLogger}  def handle(%${areaNamespace(channels?.foreignEventModules.get(
     # (workflow.md § Reactor failures): a raise / throw part-way rolls back
     # the saga-state row and every write before it, then propagates.
     ${platformModule(appModule, "RequestContext")}.with_child_frame(fn ->
-${bindsPrincipal ? `    current_user = ${appModule}Web.Auth.system_principal()\n\n` : ""}${pin ? `    ${pin.pre}\n` : ""}    ${appModule}.Repo.transaction(fn ->
+${bindsPrincipal ? `    current_user = ${appModule}Web.Platform.Auth.system_principal()\n\n` : ""}${pin ? `    ${pin.pre}\n` : ""}    ${appModule}.Repo.transaction(fn ->
 ${inner}
     end)
     end)
@@ -779,8 +779,8 @@ function renderPersistedBody(
     const load = [
       `    key = ${keyExpr}`,
       `    ${bind} =`,
-      `      case ${platformModule(appModule, "Records")}.get(${stateMod}, key) do`,
-      `        nil -> ${platformModule(appModule, "Records")}.insert!(%${stateMod}{${allocFields.join(", ")}})`,
+      `      case ${platformModule(appModule, "RepoRecords")}.get(${stateMod}, key) do`,
+      `        nil -> ${platformModule(appModule, "RepoRecords")}.insert!(%${stateMod}{${allocFields.join(", ")}})`,
       `        existing -> existing`,
       `      end`,
       "",
@@ -795,7 +795,7 @@ function renderPersistedBody(
   ]);
   return [
     `    key = ${keyExpr}`,
-    `    case ${platformModule(appModule, "Records")}.get(${stateMod}, key) do`,
+    `    case ${platformModule(appModule, "RepoRecords")}.get(${stateMod}, key) do`,
     `      nil ->`,
     `        ${logCall}`,
     `        :ok`,
@@ -884,8 +884,8 @@ function renderProjectionFoldHandler(
   const cols = tenancy ? foldTenantColumns(tenancy) : undefined;
   const tenantCol = cols ? N.prop(cols.tenant.field) : "";
   const lookup = cols
-    ? `${platformModule(appModule, "Records")}.get_by(${rowMod}, ${N.prop(corr)}: key, ${tenantCol}: tenant)`
-    : `${platformModule(appModule, "Records")}.get(${rowMod}, key)`;
+    ? `${platformModule(appModule, "RepoRecords")}.get_by(${rowMod}, ${N.prop(corr)}: key, ${tenantCol}: tenant)`
+    : `${platformModule(appModule, "RepoRecords")}.get(${rowMod}, key)`;
   // A fresh row: the key, the tenant, and each column's starting value
   // (`foldRowSeeds`); every other column starts nil.
   const seed = [
@@ -905,7 +905,7 @@ function renderProjectionFoldHandler(
     // A fold that writes no column still binds `state` only when a step reads it.
     ...(steps.length > 0 ? [`    state = loaded`, ...stepLines] : []),
     ...(steps.length > 0 && written.length === 0 ? [`    _ = state`] : []),
-    `    {:ok, _} = ${platformModule(appModule, "Records")}.insert_or_update(${changeset})`,
+    `    {:ok, _} = ${platformModule(appModule, "RepoRecords")}.insert_or_update(${changeset})`,
     `    :ok`,
   ];
   const event = `%${areaNamespace(eventModule, "events")}.${N.type(on.event)}{} = event`;
@@ -940,7 +940,7 @@ ${body.join("\n")}
       : undefined;
   const handle = cols
     ? `  def handle(${event}) do
-    origin = ${appModule}Web.Auth.current_event_origin() || %{}
+    origin = ${appModule}Web.Platform.Auth.current_event_origin() || %{}
 
     case Map.get(origin, "tenant") do
       nil -> :ok

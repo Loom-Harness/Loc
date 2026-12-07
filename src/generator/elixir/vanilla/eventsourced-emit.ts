@@ -543,12 +543,12 @@ ${
         ? `
 
   defp in_stream_origin(tenant, fun) do
-    origin = ${webModule}.Auth.current_event_origin()
+    origin = ${webModule}.Platform.Auth.current_event_origin()
 
     if origin != nil and origin["tenant"] == tenant.tenant_id do
       fun.()
     else
-      ${webModule}.Auth.with_event_origin(
+      ${webModule}.Platform.Auth.with_event_origin(
         %{
           "tenant" => tenant.tenant_id,
           "causedBy" => origin && origin["causedBy"]
@@ -575,7 +575,7 @@ defmodule ${repoMod} do
   @spec list(${tenancy ? "keyword()" : ""}) :: {:ok, [${aggPascal}.t()]} | {:error, term()}
   def list${tenancy ? "(opts \\\\ [])" : ""} do
     aggregates =
-      Records.all(
+      RepoRecords.all(
         from(r in ${logShort},
           where: r.stream_type == ^${streamType},
           order_by: [asc: r.stream_id, asc: r.version]
@@ -592,7 +592,7 @@ defmodule ${repoMod} do
   @spec find_by_id(binary()) :: {:ok, ${aggPascal}.t()} | {:error, :not_found}
   def find_by_id(id) when is_binary(id) do
     rows =
-      Records.all(
+      RepoRecords.all(
         from(r in ${logShort},
           where: r.stream_type == ^${streamType} and r.stream_id == ^id,
           order_by: [asc: r.version]

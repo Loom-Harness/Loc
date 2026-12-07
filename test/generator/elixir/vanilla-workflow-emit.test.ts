@@ -198,7 +198,7 @@ describe("vanilla — the post-body order (`workflowPostBody`)", () => {
       }`,
       "track",
     );
-    const row = wf.indexOf("Records.insert_or_update!");
+    const row = wf.indexOf("RepoRecords.insert_or_update!");
     expect(row).toBeGreaterThan(-1);
     expect(wf.indexOf("PostCommit.broadcast")).toBeGreaterThan(row);
   });

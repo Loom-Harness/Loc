@@ -658,11 +658,11 @@ ${
   cap
     ? `    {:ok,
      Ecto.Query.order_by(${aggModule}, [r], r.id)
-     |> Records.all()
+     |> RepoRecords.all()
      |> Enum.filter(fn ${docFilterLambdaArg(cap)} ->
 ${docBindRecord(cap, "       ")}       ${cap}
      end)}`
-    : `    {:ok, Records.all(Ecto.Query.order_by(${aggModule}, [r], r.id))}`
+    : `    {:ok, RepoRecords.all(Ecto.Query.order_by(${aggModule}, [r], r.id))}`
 }
   end
 
@@ -670,14 +670,14 @@ ${docBindRecord(cap, "       ")}       ${cap}
   def find_by_id(id${principal ? `, ${actorParam}` : ""}) when is_binary(id) do
 ${
   cap
-    ? `    case Records.get(${aggModule}, id) do
+    ? `    case RepoRecords.get(${aggModule}, id) do
       nil ->
         {:error, :not_found}
 
       row ->
 ${docBindRecord(cap, "        ")}        if ${cap}, do: {:ok, row}, else: {:error, :not_found}
     end`
-    : `    case Records.get(${aggModule}, id) do
+    : `    case RepoRecords.get(${aggModule}, id) do
       nil -> {:error, :not_found}
       record -> {:ok, record}
     end`
@@ -689,7 +689,7 @@ ${
   @doc "Command-load path (authorization): scope the by-id load to the WRITE scope; a readable-but-not-writable (or missing) row reads as :not_found → 404."
   @spec find_by_id_for_write(binary(), map() | nil) :: {:ok, ${aggModule}.t()} | {:error, :not_found}
   def find_by_id_for_write(id, ${writeScopeUsesPrincipal ? "current_user" : "_current_user"} \\\\ nil) when is_binary(id) do
-    case Records.get(${aggModule}, id) do
+    case RepoRecords.get(${aggModule}, id) do
       nil ->
         {:error, :not_found}
 
@@ -704,7 +704,7 @@ ${docBindRecord(writeScope, "        ")}        if ${writeScope}, do: {:ok, row}
   def insert(attrs${stampActorParam}) when is_map(attrs) do
 ${insertStamps}    %${aggModule}{}
     |> ${changesetMod}.document_changeset(attrs, 1)
-    |> Records.insert()${evict}
+    |> RepoRecords.insert()${evict}
   end
 
   @spec update(${aggModule}.t(), map()${stampActorParam ? ", map() | nil" : ""}${versioned ? ", integer() | nil" : ""}) :: {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t()${versioned ? " | :conflict" : ""}}
@@ -730,13 +730,13 @@ ${
     record
     |> ${changesetMod}.document_update_changeset(attrs, record.${ROW_VERSION_COLUMN})
     |> Ecto.Changeset.optimistic_lock(:${ROW_VERSION_COLUMN})
-    |> Records.update(force: true)${evict}
+    |> RepoRecords.update(force: true)${evict}
   rescue
     Ecto.StaleEntryError -> {:error, :conflict}
   end`
     : `    record
     |> ${changesetMod}.document_update_changeset(attrs, record.${ROW_VERSION_COLUMN} + 1)
-    |> Records.update()${evict}
+    |> RepoRecords.update()${evict}
   end`
 }
 
@@ -749,7 +749,7 @@ ${
   @spec persist_change(Ecto.Changeset.t()) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t()${versioned ? " | :conflict" : ""}}
   def persist_change(%Ecto.Changeset{data: %${aggModule}{}} = changeset) do
-    Records.update(changeset${versioned ? ", force: true" : ""})${evict}${versioned ? "\n  rescue\n    Ecto.StaleEntryError -> {:error, :conflict}" : ""}
+    RepoRecords.update(changeset${versioned ? ", force: true" : ""})${evict}${versioned ? "\n  rescue\n    Ecto.StaleEntryError -> {:error, :conflict}" : ""}
   end${findBlock}${denyHelperBlock}
 end
 `,
@@ -818,14 +818,14 @@ function renderDocFindFn(
   const filter = docPredReadsRecord(predicate)
     ? `
       Ecto.Query.order_by(${aggModule}, [r], r.id)
-      |> Records.all()
+      |> RepoRecords.all()
       |> Enum.filter(fn ${docFilterLambdaArg(predicate)} ->
         record = row.data
         ${predicate}
       end)`
     : `
       Ecto.Query.order_by(${aggModule}, [r], r.id)
-      |> Records.all()
+      |> RepoRecords.all()
       |> Enum.filter(fn ${docFilterLambdaArg(predicate)} -> ${predicate} end)`;
   // The actor parameter the principal-scoped defdelegate threads.  It trails
   // every declared/paged arg, matching `context-emit.ts`'s `findArgs` order.
@@ -1242,7 +1242,7 @@ export function renderDocSaveFunction(
   @spec ${fn}(${aggModule}.t(), boolean()) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | :conflict}
   def ${fn}(%${aggModule}{} = row, inserted \\\\ false) do
-    case ${platformModule(appModule, "Records")}.get(${aggModule}, row.id) do
+    case ${platformModule(appModule, "RepoRecords")}.get(${aggModule}, row.id) do
       nil ->
         {:error, :conflict}
 
@@ -1258,7 +1258,7 @@ ${version}
   @spec ${fn}(${aggModule}.t(), boolean(), [(${aggModule}.t() -> term())]) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | term()}
   def ${fn}(%${aggModule}{} = row, inserted \\\\ false, staged \\\\ []) do
-    case ${platformModule(appModule, "Records")}.get(${aggModule}, row.id) do
+    case ${platformModule(appModule, "RepoRecords")}.get(${aggModule}, row.id) do
       nil ->
         {:error, :conflict}
 
