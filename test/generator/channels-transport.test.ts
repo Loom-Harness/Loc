@@ -73,18 +73,18 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     }
   });
 
-  it("boots the tee in both deployables; the consumer loop only where reactors live", async () => {
+  it("boots the tee in both deployables; the consumer loop where a reactor or browser stream consumes", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
       const boot = files.get(`${dep}/host/boot.ts`) ?? "";
       expect(boot).toContain("const channelTransports = createChannelTransports(");
       expect(boot).toContain("channelPublishTee(channelTransports,");
     }
-    // salesApi is a pure producer (no hosted reactor): no consumer loop, and
-    // boot's stop closes the transports directly.
+    // salesApi hosts no reactor, but `Lifecycle` is a broadcast channel its
+    // browser stream serves: the publish goes to the broker only, so the
+    // consumer loop brings it back to every replica's browsers.
     const producer = files.get("sales_api/host/boot.ts") ?? "";
-    expect(producer).not.toContain("startChannelConsumers");
-    expect(producer).toContain("closeChannelTransports(channelTransports)");
+    expect(producer).toContain("await startChannelConsumers(channelTransports, inProcessEvents)");
     // shipApi hosts the Fulfil reactor: the consumer loop starts at boot and
     // its stop function (which closes the transports) runs at shutdown.
     const consumer = files.get("ship_api/host/boot.ts") ?? "";

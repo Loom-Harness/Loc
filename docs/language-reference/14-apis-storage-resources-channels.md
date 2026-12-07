@@ -208,6 +208,14 @@ deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  
 deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
 ```
 
+A deployable mounts each method and path once. Two routes it serves with the same method and path (path parameters compare by position) are refused with **`loom.serves-route-duplicate`**, one diagnostic per pair of apis naming every shared route; serving two apis that scaffold the same subdomain is the usual way to get there:
+
+```ddd
+api A with scaffoldApi(of: Sales)
+api B with scaffoldApi(of: Sales)
+deployable ordersSvc { platform: node  contexts: [Ordering]  serves: A, B  … }  // loom.serves-route-duplicate
+```
+
 An `api` that **no** backend deployable lists in `serves:` is dead — nothing mounts its routes or pins its contract — and raises the warning **`loom.api-unserved`** naming the api and the backends that could serve it. It stays quiet for a system with no deployables at all (a domain-only model), and for an api a `resource { kind: api, use: … }` binds, which already fails with `loom.resource-api-unserved`.
 
 ## `storage`
