@@ -970,7 +970,7 @@ describe.skipIf(!ENABLED)(
         // The alias itself — a `global using`, so it holds in every emitted file
         // rather than only where an import list happens to mention it.
         expect(fs.readFileSync(path.join(proj, "Host", "GlobalUsings.cs"), "utf8")).toContain(
-          "global using CustomerId = global::Api.Parties.Contracts.PartyId;",
+          "global using CustomerId = Api.Parties.Contracts.PartyId;",
         );
         // …and the root's own id is still a real struct, not an alias to itself.
         expect(dotnetDiskText(proj, "Domain/Ids/PartyId.cs")).toContain(
