@@ -12,6 +12,7 @@
 // pins `WireFormatException.FieldPointer` for the same rule.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -44,9 +45,9 @@ system Bank {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
-  if (!key) throw new Error(`no generated file ending in ${suffix}`);
-  return files.get(key)!;
+  const text = dotnetFile(files, suffix);
+  if (text === undefined) throw new Error(`no generated file ending in ${suffix}`);
+  return text!;
 }
 
 describe(".NET domain-floor rule code — the exception's pointer member is CA1720-safe", () => {

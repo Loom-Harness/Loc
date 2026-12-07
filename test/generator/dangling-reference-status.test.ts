@@ -51,6 +51,7 @@
 // operation W11/W12 point at. A reference-free project emits byte-identically.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -116,7 +117,7 @@ system S {
 
 async function file(source: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(source);
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   expect(key, `${suffix} not emitted`).toBeDefined();
   return files.get(key as string) as string;
 }

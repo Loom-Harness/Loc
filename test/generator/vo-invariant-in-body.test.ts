@@ -15,6 +15,7 @@
 // invariant emits none of it.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
@@ -29,7 +30,8 @@ async function files(backend: Backend): Promise<Map<string, string>> {
 }
 
 function find(fs: Map<string, string>, suffix: string): string {
-  const hit = [...fs.entries()].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(fs, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, fs.get(hitPath)!] as const);
   if (!hit) throw new Error(`no emitted file ends with ${suffix}`);
   return hit[1];
 }

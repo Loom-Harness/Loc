@@ -23,6 +23,7 @@ import {
   parseChain,
   serializeEntry,
 } from "../../src/system/migration-chain.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles, recordChain } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -51,9 +52,14 @@ function applyOrder(files: Map<string, string>): { path: string; content: string
   const flyway = (p: string) => /V([\d.]+)__/.exec(p)![1]!.split(".").map(Number);
   const paths = [...files.keys()].filter(
     (p) =>
-      /\/(db\/migrations|migrations|db\/migration|Migrations|priv\/repo\/migrations)\/(contexts|deployables)\/[^/]+\/[^/]+\.(sql|cs|exs)$/.test(
+      (/\/(db\/migrations|migrations|db\/migration|Migrations|priv\/repo\/migrations)\/(contexts|deployables)\/[^/]+\/[^/]+\.(sql|cs|exs)$/.test(
         p,
-      ) && !/(Context|Deployable)Migrations\.cs$/.test(p),
+      ) ||
+        // .NET: a context's chain sits in its project, the deployable's in the host.
+        /\/(?:[^/]+\/Infrastructure|Host)\/Migrations\/(?:deployables\/[^/]+\/)?[^/]+\.cs$/.test(
+          p,
+        )) &&
+      !/(Context|Deployable)Migrations\.cs$/.test(p),
   );
   paths.sort((a, b) => {
     if (a.includes("/db/migration/") && b.includes("/db/migration/")) {
@@ -373,9 +379,7 @@ describe("the boot runners apply a no-transaction unit outside a transaction", (
     const files = await generateSystemFiles(shop(p, true), {
       migrationChain: await recordChain([shop(p, false), shop(p, true)]),
     });
-    const runner = [...files].find(([k]) =>
-      k.endsWith("Infrastructure/Persistence/DbSchema.cs"),
-    )![1];
+    const runner = dotnetFile(files, "Infrastructure/Persistence/DbSchema.cs")!;
     expect(runner).toContain("public virtual bool InTransaction => true;");
     expect(runner).toMatch(
       /if \(!migration\.InTransaction\)\n\s+\{\n\s+foreach \(var statement in migration\.Statements\)\n\s+\{\n\s+await conn\.ExecuteAsync\(new CommandDefinition\(statement, cancellationToken/,

@@ -108,7 +108,7 @@ const EXPECTED: Record<
     // pinning `global::<Root>.` would assert the namespace derivation, not the
     // rule.  What matters is the exception TYPE (the one the shared filter
     // catches) and the message.
-    needles: ['.Domain.Common.AggregateNotFoundException($"Order {id} not found")'],
+    needles: ['.Kernel.AggregateNotFoundException($"Order {id} not found")'],
   },
   // The by-id READ path — the one that bypassed.  Scoped to `Service.java` for
   // the same reason node is scoped to `.routes.ts`: a `.java`-wide search is
@@ -197,7 +197,7 @@ describe("RS-27 — a 404-by-id detail is the same sentence on all five backends
     //
     // So: the POSITIVE, scoped to the controller…
     expect(controller).toContain(
-      'throw new global::Api.Domain.Common.AggregateNotFoundException($"Order {id} not found");',
+      'throw new global::Api.Kernel.AggregateNotFoundException($"Order {id} not found");',
     );
     // …and a BLANKET ban on the framework 404 anywhere in the controller, which
     // now holds because every arm goes through the filter.

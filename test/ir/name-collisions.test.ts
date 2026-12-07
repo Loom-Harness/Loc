@@ -18,6 +18,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { EmissionClobberError, emissionSink } from "../../src/util/emission-sink.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -278,12 +279,14 @@ system S {
       /Commands\/[Bb]ump(Command|Handler)\.cs$/.test(p),
     );
     expect(commands.sort()).toEqual([
-      "d/Application/Orders/Commands/BumpCommand.cs",
-      "d/Application/Orders/Commands/BumpHandler.cs",
+      "d/O/Application/Orders/Commands/BumpCommand.cs",
+      "d/O/Application/Orders/Commands/BumpHandler.cs",
     ]);
     // The handler's record (its own `orderId` parameter), not the operation's auto command.
-    expect(files.get("d/Application/Orders/Commands/BumpCommand.cs")).toContain("OrderId OrderId");
-    expect(files.get("d/Application/Orders/Commands/BumpHandler.cs")).toContain(
+    expect(dotnetFile(files, "d/Application/Orders/Commands/BumpCommand.cs")).toContain(
+      "OrderId OrderId",
+    );
+    expect(dotnetFile(files, "d/Application/Orders/Commands/BumpHandler.cs")).toContain(
       "class BumpHandler",
     );
   });
@@ -291,8 +294,8 @@ system S {
   it("emits byte-identical output for the PascalCase spelling", async () => {
     const lower = await generateSystemFiles(src("bump"));
     const upper = await generateSystemFiles(src("Bump"));
-    expect(lower.get("d/Application/Orders/Commands/BumpCommand.cs")).toBe(
-      upper.get("d/Application/Orders/Commands/BumpCommand.cs"),
+    expect(dotnetFile(lower, "d/Application/Orders/Commands/BumpCommand.cs")).toBe(
+      dotnetFile(upper, "d/Application/Orders/Commands/BumpCommand.cs"),
     );
   });
 });

@@ -26,6 +26,7 @@
 // on the same route.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -122,7 +123,7 @@ async function emit(platform: string, apiBody: string): Promise<Map<string, stri
 }
 
 function pick(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   expect(key, `${suffix} not emitted`).toBeDefined();
   return files.get(key as string) as string;
 }

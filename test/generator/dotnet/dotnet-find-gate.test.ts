@@ -6,6 +6,7 @@
 // ForbiddenException maps to 403 via DomainExceptionFilter.  Ungated → no gate.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 async function emit(readGate: string): Promise<Map<string, string>> {
@@ -36,9 +37,9 @@ async function emit(readGate: string): Promise<Map<string, string>> {
 }
 
 function handlerOf(files: Map<string, string>): string {
-  const key = [...files.keys()].find((k) => k.endsWith("GetTicketBySubjectHandler.cs"));
-  expect(key, "GetTicketBySubjectHandler.cs not emitted").toBeDefined();
-  return files.get(key!)!;
+  const text = dotnetFile(files, "GetTicketBySubjectHandler.cs");
+  expect(text, "GetTicketBySubjectHandler.cs not emitted").toBeDefined();
+  return text!;
 }
 
 describe(".NET single-row read route — policy read gate", () => {
@@ -50,7 +51,7 @@ describe(".NET single-row read route — policy read gate", () => {
     expect(handler).toContain(
       'if (!(currentUser.Role == "agent")) throw new ForbiddenException("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
-    expect(handler).toMatch(/using Api\.Domain\.Common;/);
+    expect(handler).toMatch(/using Api\.Kernel;/);
     const gateIdx = handler.indexOf("throw new ForbiddenException");
     const queryIdx = handler.indexOf("await _tickets.RunFindAllByBySubjectAsync(");
     expect(gateIdx).toBeGreaterThan(0);

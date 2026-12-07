@@ -15,6 +15,7 @@
 // id) and the wiring-gated Confluent.Kafka csproj ref.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const FIXTURE = `
@@ -98,7 +99,10 @@ describe("kafka log transport — dotnet leg (M-T4.4 slice 8b)", () => {
       // The other drivers stay out of a kafka-only module.
       expect(mod).not.toContain("RedisChannelTransport");
       expect(mod).not.toContain("RabbitChannelTransport");
-      const csproj = find(files, dep, `${dep === "sales_api" ? "SalesApi" : "ShipApi"}.csproj`);
+      const csproj = dotnetFile(
+        files,
+        `${dep}/${dep === "sales_api" ? "SalesApi" : "ShipApi"}.csproj`,
+      );
       expect(csproj).toContain('<PackageReference Include="Confluent.Kafka" Version="2.6.1" />');
       expect(csproj).not.toContain("StackExchange.Redis");
       expect(csproj).not.toContain("RabbitMQ.Client");
@@ -186,6 +190,6 @@ describe("kafka log transport — dotnet leg (M-T4.4 slice 8b)", () => {
     expect(mod).toContain("RabbitChannelTransport");
     expect(mod).not.toContain("Kafka");
     expect(mod).not.toContain("PartitionKey");
-    expect(find(files, "sales_api", "SalesApi.csproj")).not.toContain("Confluent.Kafka");
+    expect(dotnetFile(files, "sales_api/SalesApi.csproj")).not.toContain("Confluent.Kafka");
   });
 });

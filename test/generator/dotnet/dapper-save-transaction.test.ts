@@ -9,6 +9,7 @@
 // and the Hono path via `db.transaction`; this pins the Dapper path to match.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // A Dapper aggregate that BOTH contains parts (a child table) AND carries an
@@ -44,7 +45,7 @@ system Shop {
 describe("Dapper SaveAsync is transactional", () => {
   it("begins a transaction, threads it through every write, and commits before events", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const repo = files.get("api/Infrastructure/Repositories/OrderRepository.cs")!;
+    const repo = dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!;
     expect(repo).toBeDefined();
 
     const save = repo.slice(repo.indexOf("public async Task SaveAsync"));
@@ -87,7 +88,7 @@ describe("Dapper SaveAsync is transactional", () => {
   // already gone.  Same data-loss class, same fix.
   it("DeleteAsync is transactional too when it issues more than one statement", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const repo = files.get("api/Infrastructure/Repositories/OrderRepository.cs")!;
+    const repo = dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!;
     const del = repo.slice(repo.indexOf("public async Task DeleteAsync"));
     const body = del.slice(0, del.indexOf("\n    }"));
 
@@ -107,7 +108,7 @@ describe("Dapper SaveAsync is transactional", () => {
   // deletes in ONE statement, so it must not grow a transaction it can't use.
   it("a single-statement delete stays transaction-free", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const repo = files.get("api/Infrastructure/Repositories/TagRepository.cs")!;
+    const repo = dotnetFile(files, "api/Infrastructure/Repositories/TagRepository.cs")!;
     const del = repo.slice(repo.indexOf("public async Task DeleteAsync"));
     const body = del.slice(0, del.indexOf("\n    }"));
 

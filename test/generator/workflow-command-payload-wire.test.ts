@@ -34,6 +34,7 @@
 // Keeping the workflow stateless keeps the two concerns from overlapping.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -194,7 +195,7 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
     // `pruneUnreferencedAmbientKernel` reads `Domain/ValueObjects/<X>.cs` as
     // "declares the type X" and drops the file when nothing else names X — so
     // the record must live in a file named for the type, not in a pooled one.
-    expect(await fileNames("dotnet")).toContain("d/Domain/ValueObjects/FileClaim.cs");
+    expect(await fileNames("dotnet")).toContain("d/Kernel/FileClaim.cs");
   });
 
   it("elixir: the referenced schema module is emitted", async () => {
@@ -265,10 +266,10 @@ describe("a value object reached only through a payload param still resolves", (
     // which `WorkflowPayloads.cs` does not `using` — so the workflow namespace
     // needs its own copy, the same way a VO-typed PARAM already gets one.
     const files = await generateSystemFiles(voFieldSystem("dotnet"));
-    const wfRequests = files.get("d/Application/Workflows/WorkflowRequests.cs");
+    const wfRequests = dotnetFile(files, "d/Application/Workflows/WorkflowRequests.cs");
     expect(wfRequests, "WorkflowRequests.cs emitted for a VO reached via a payload").toBeDefined();
     expect(wfRequests).toContain(`public sealed record Money2Request(`);
-    expect(files.get("d/Application/Workflows/WorkflowPayloads.cs")).toContain(
+    expect(dotnetFile(files, "d/Application/Workflows/WorkflowPayloads.cs")).toContain(
       `public sealed record FileClaimResponse([Required] Money2Request Total);`,
     );
   });

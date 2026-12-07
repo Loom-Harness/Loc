@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { modelOnBackend } from "../_helpers/backend-variant.js";
+import { dotnetDiskHas, dotnetDiskText } from "../_helpers/dotnet-layout.js";
 import { CORPUS_DEPLOYABLE, materializeCorpusFixture } from "../fixtures/corpus/harness.js";
 import { generateBackendProject } from "./support/backend-project.js";
 
@@ -272,10 +273,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const repo = fs.readFileSync(
-          path.join(proj, "Infrastructure", "Repositories", "ProductRepository.cs"),
-          "utf8",
-        );
+        const repo = dotnetDiskText(proj, "Infrastructure/Repositories/ProductRepository.cs");
         expect(repo).toContain("public async Task<Product> GetBySku(string sku");
         expect(repo).toContain("public async Task<Product?> FindByRegionAndName(string region");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
@@ -400,12 +398,8 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         // Sanity: dapper replaced the EF DbContext with the self-applied schema.
-        expect(fs.existsSync(path.join(proj, "Infrastructure", "Persistence", "DbSchema.cs"))).toBe(
-          true,
-        );
-        expect(
-          fs.existsSync(path.join(proj, "Infrastructure", "Persistence", "AppDbContext.cs")),
-        ).toBe(false);
+        expect(dotnetDiskHas(proj, "Infrastructure/Persistence/DbSchema.cs")).toBe(true);
+        expect(dotnetDiskHas(proj, "Infrastructure/Persistence/AppDbContext.cs")).toBe(false);
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -444,11 +438,9 @@ describe.skipIf(!ENABLED)(
         const proj = path.join(outDir, "api");
         // No EF interceptor on the Dapper deployable (it would reference
         // Microsoft.EntityFrameworkCore, absent here).
-        expect(
-          fs.existsSync(
-            path.join(proj, "Infrastructure", "Persistence", "AuditableInterceptor.cs"),
-          ),
-        ).toBe(false);
+        expect(dotnetDiskHas(proj, "Infrastructure/Persistence/AuditableInterceptor.cs")).toBe(
+          false,
+        );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -483,10 +475,8 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "d");
         // Shared lineage SDK present; EF history POCO absent on the Dapper path.
-        expect(fs.existsSync(path.join(proj, "Domain", "Common", "ProvLineage.cs"))).toBe(true);
-        expect(
-          fs.existsSync(path.join(proj, "Infrastructure", "Persistence", "ProvenanceRecord.cs")),
-        ).toBe(false);
+        expect(dotnetDiskHas(proj, "Domain/Common/ProvLineage.cs")).toBe(true);
+        expect(dotnetDiskHas(proj, "Infrastructure/Persistence/ProvenanceRecord.cs")).toBe(false);
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -526,24 +516,14 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         // The Dapper port adapters replace the EF PersistencePorts + AppDbContext.
-        expect(
-          fs.existsSync(
-            path.join(proj, "Infrastructure", "Persistence", "DapperPersistencePorts.cs"),
-          ),
-        ).toBe(true);
-        expect(
-          fs.existsSync(path.join(proj, "Infrastructure", "Persistence", "PersistencePorts.cs")),
-        ).toBe(false);
-        expect(
-          fs.existsSync(path.join(proj, "Infrastructure", "Persistence", "AppDbContext.cs")),
-        ).toBe(false);
+        expect(dotnetDiskHas(proj, "Infrastructure/Persistence/DapperPersistencePorts.cs")).toBe(
+          true,
+        );
+        expect(dotnetDiskHas(proj, "Infrastructure/Persistence/PersistencePorts.cs")).toBe(false);
+        expect(dotnetDiskHas(proj, "Infrastructure/Persistence/AppDbContext.cs")).toBe(false);
         // The Dapper outbox relay is emitted; the EF OutboxMessage POCO is not.
-        expect(
-          fs.existsSync(path.join(proj, "Infrastructure", "Events", "OutboxRelayService.cs")),
-        ).toBe(true);
-        expect(
-          fs.existsSync(path.join(proj, "Infrastructure", "Persistence", "OutboxMessage.cs")),
-        ).toBe(false);
+        expect(dotnetDiskHas(proj, "Infrastructure/Events/OutboxRelayService.cs")).toBe(true);
+        expect(dotnetDiskHas(proj, "Infrastructure/Persistence/OutboxMessage.cs")).toBe(false);
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -582,7 +562,7 @@ describe.skipIf(!ENABLED)(
           },
         );
         const proj = path.join(outDir, CORPUS_DEPLOYABLE);
-        expect(fs.existsSync(path.join(proj, "Auth", "OidcUserVerifier.cs"))).toBe(true);
+        expect(dotnetDiskHas(proj, "Auth/OidcUserVerifier.cs")).toBe(true);
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -618,11 +598,9 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        expect(
-          fs.existsSync(
-            path.join(proj, "Infrastructure", "Persistence", "AuditableInterceptor.cs"),
-          ),
-        ).toBe(true);
+        expect(dotnetDiskHas(proj, "Infrastructure/Persistence/AuditableInterceptor.cs")).toBe(
+          true,
+        );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -760,10 +738,7 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         // The spec binds the ambient principal (not an unbound `currentUser`).
-        const spec = fs.readFileSync(
-          path.join(proj, "Domain", "Accounts", "MineRichSpec.cs"),
-          "utf8",
-        );
+        const spec = dotnetDiskText(proj, "Domain/Accounts/MineRichSpec.cs");
         expect(spec).toContain("RequestContext.Current!.CurrentUser!.TenantId");
         expect(spec).not.toMatch(/Where\(x => x\.TenantId == currentUser\./);
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
@@ -807,20 +782,14 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const docRepo = fs.readFileSync(
-          path.join(proj, "Infrastructure", "Repositories", "NoteRepository.cs"),
-          "utf8",
-        );
+        const docRepo = dotnetDiskText(proj, "Infrastructure/Repositories/NoteRepository.cs");
         // The document twin enforces IN-APP…
         expect(docRepo).toContain("_CapabilityVisible");
         expect(docRepo).toContain("GetByIdForWriteAsync");
         // …while the RELATIONAL control keeps its EF query filter.  Asserted
         // here as well as in the fast tier because this build is the only place
         // both halves are proven to co-exist in one compiled assembly.
-        const ctx = fs.readFileSync(
-          path.join(proj, "Infrastructure", "Persistence", "AppDbContext.cs"),
-          "utf8",
-        );
+        const ctx = dotnetDiskText(proj, "Infrastructure/Persistence/AppDbContext.cs");
         expect(ctx).toContain("Entity<Ledger>().HasQueryFilter");
         expect(ctx).not.toContain("Entity<Note>().HasQueryFilter");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
@@ -857,10 +826,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const controller = fs.readFileSync(
-          path.join(proj, "Api", "SalesApiRoutesController.cs"),
-          "utf8",
-        );
+        const controller = dotnetDiskText(proj, "Api/SalesApiRoutesController.cs");
         // A route whose handler record is the derived create slot binds the
         // derived request DTO (named component, its validator), not an inline body.
         expect(controller).toContain("[FromBody] CreateOrderRequest request");
@@ -955,15 +921,9 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         // Sanity: the base config maps the shared table + discriminator.
-        const partyCfg = fs.readFileSync(
-          path.join(
-            proj,
-            "Infrastructure",
-            "Persistence",
-            "Configurations",
-            "PartyConfiguration.cs",
-          ),
-          "utf8",
+        const partyCfg = dotnetDiskText(
+          proj,
+          "Infrastructure/Persistence/Configurations/PartyConfiguration.cs",
         );
         expect(partyCfg).toContain('HasDiscriminator<string>("kind")');
         expect(partyCfg).toContain('.HasValue<Customer>("Customer")');
@@ -1007,11 +967,11 @@ describe.skipIf(!ENABLED)(
         const proj = path.join(outDir, "api");
         // The alias itself — a `global using`, so it holds in every emitted file
         // rather than only where an import list happens to mention it.
-        expect(
-          fs.readFileSync(path.join(proj, "Domain", "Ids", "CustomerId.cs"), "utf8"),
-        ).toContain("global using CustomerId = Api.Domain.Ids.PartyId;");
+        expect(dotnetDiskText(proj, "Domain/Ids/CustomerId.cs")).toContain(
+          "global using CustomerId = Api.Domain.Ids.PartyId;",
+        );
         // …and the root's own id is still a real struct, not an alias to itself.
-        expect(fs.readFileSync(path.join(proj, "Domain", "Ids", "PartyId.cs"), "utf8")).toContain(
+        expect(dotnetDiskText(proj, "Domain/Ids/PartyId.cs")).toContain(
           "public readonly record struct PartyId(Guid Value)",
         );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
@@ -1043,12 +1003,9 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         expect(dapperDdl(proj)).toContain("create table accounts_events");
-        expect(
-          fs.readFileSync(
-            path.join(proj, "Infrastructure", "Repositories", "AccountRepository.cs"),
-            "utf8",
-          ),
-        ).toContain("_FromEvents");
+        expect(dotnetDiskText(proj, "Infrastructure/Repositories/AccountRepository.cs")).toContain(
+          "_FromEvents",
+        );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1114,12 +1071,9 @@ describe.skipIf(!ENABLED)(
         const schema = dapperDdl(proj);
         expect(schema).toContain("create table line_items (");
         expect(schema).toContain("references orders on delete cascade");
-        expect(
-          fs.readFileSync(
-            path.join(proj, "Infrastructure", "Repositories", "OrderRepository.cs"),
-            "utf8",
-          ),
-        ).toContain("HydrateAsync");
+        expect(dotnetDiskText(proj, "Infrastructure/Repositories/OrderRepository.cs")).toContain(
+          "HydrateAsync",
+        );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1155,10 +1109,7 @@ describe.skipIf(!ENABLED)(
         expect(schema).toContain("references shipments on delete cascade");
         expect(schema).toContain("create table labels (");
         expect(schema).toContain("create table stickers (");
-        const repo = fs.readFileSync(
-          path.join(proj, "Infrastructure", "Repositories", "OrderRepository.cs"),
-          "utf8",
-        );
+        const repo = dotnetDiskText(proj, "Infrastructure/Repositories/OrderRepository.cs");
         // The parent part's `Map` takes the grandchild dictionaries and slots them.
         expect(repo).toContain("MapShipment(__ShipmentRow r,");
         expect(repo).toContain("MapShipment(g.First(), __labelByOwner, __stickersByOwner)");
@@ -1222,10 +1173,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const repo = fs.readFileSync(
-          path.join(proj, "Infrastructure", "Repositories", "OrderRepository.cs"),
-          "utf8",
-        );
+        const repo = dotnetDiskText(proj, "Infrastructure/Repositories/OrderRepository.cs");
         expect(repo).toContain("await HydrateAsync(conn, rows.ToList(), cancellationToken)");
         expect(repo).toContain("await LoadRefsAsync(conn, __roots, cancellationToken)");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
@@ -1266,13 +1214,9 @@ describe.skipIf(!ENABLED)(
         // rehydrator made it out (per-context event log — event-log-architecture.md).
         // The entity is named for its OWNING context (Accounts), not a shared type.
         expect(
-          fs.existsSync(
-            path.join(proj, "Infrastructure", "Persistence", "Events", "AccountsEventRecord.cs"),
-          ),
+          dotnetDiskHas(proj, "Infrastructure/Persistence/Events/AccountsEventRecord.cs"),
         ).toBe(true);
-        expect(
-          fs.readFileSync(path.join(proj, "Domain", "Accounts", "Account.cs"), "utf8"),
-        ).toContain("_FromEvents");
+        expect(dotnetDiskText(proj, "Domain/Accounts/Account.cs")).toContain("_FromEvents");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1309,18 +1253,13 @@ describe.skipIf(!ENABLED)(
         const proj = path.join(outDir, CORPUS_DEPLOYABLE);
         // Sanity: the fold class + the event-record entity made it out (and no
         // mutable saga-state POCO for the event-sourced workflow).
-        expect(
-          fs.readFileSync(
-            path.join(proj, "Application", "Workflows", "OrderFulfillmentState.cs"),
-            "utf8",
-          ),
-        ).toContain("_FromEvents");
+        expect(dotnetDiskText(proj, "Application/Workflows/OrderFulfillmentState.cs")).toContain(
+          "_FromEvents",
+        );
         // The workflow's event-record entity is named for its OWNING context
         // (Fulfillment), not a shared type.
         expect(
-          fs.existsSync(
-            path.join(proj, "Infrastructure", "Persistence", "Events", "FulfillmentEventRecord.cs"),
-          ),
+          dotnetDiskHas(proj, "Infrastructure/Persistence/Events/FulfillmentEventRecord.cs"),
         ).toBe(true);
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
@@ -1390,12 +1329,9 @@ describe.skipIf(!ENABLED)(
         // Blob table, not a normalised per-field/child-table tree.
         expect(schema).toContain("data jsonb not null");
         expect(schema).not.toContain("create table cart_lines (");
-        expect(
-          fs.readFileSync(
-            path.join(proj, "Infrastructure", "Repositories", "CartRepository.cs"),
-            "utf8",
-          ),
-        ).toContain("FromSnapshot");
+        expect(dotnetDiskText(proj, "Infrastructure/Repositories/CartRepository.cs")).toContain(
+          "FromSnapshot",
+        );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1433,12 +1369,9 @@ describe.skipIf(!ENABLED)(
         // Flat root columns + jsonb containment columns; no child tables.
         expect(schema).toContain("lines jsonb"); // a JSONB column on the root row (the migration chain declares it nullable)
         expect(schema).not.toContain("create table cart_lines (");
-        expect(
-          fs.readFileSync(
-            path.join(proj, "Infrastructure", "Repositories", "CartRepository.cs"),
-            "utf8",
-          ),
-        ).toContain("CartLine.FromSnapshot");
+        expect(dotnetDiskText(proj, "Infrastructure/Repositories/CartRepository.cs")).toContain(
+          "CartLine.FromSnapshot",
+        );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1479,10 +1412,7 @@ describe.skipIf(!ENABLED)(
         expect(schema).not.toContain("create table boxes (");
         expect(schema).not.toContain("create table items (");
         // Nested snapshot ParentId brands to its DIRECT parent (BoxId).
-        const snaps = fs.readFileSync(
-          path.join(proj, "Domain", "Carts", "CartSnapshots.cs"),
-          "utf8",
-        );
+        const snaps = dotnetDiskText(proj, "Domain/Carts/CartSnapshots.cs");
         expect(snaps).toMatch(/record ItemSnapshot[\s\S]*?BoxId ParentId/);
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
@@ -1522,12 +1452,9 @@ describe.skipIf(!ENABLED)(
         // Concrete tables carry merged fields; no table for the abstract base.
         expect(schema).toContain("create table customers (");
         expect(schema).not.toContain("create table parties (");
-        expect(
-          fs.readFileSync(
-            path.join(proj, "Infrastructure", "Repositories", "PartyRepository.cs"),
-            "utf8",
-          ),
-        ).toContain("_customerRepo.All(cancellationToken)");
+        expect(dotnetDiskText(proj, "Infrastructure/Repositories/PartyRepository.cs")).toContain(
+          "_customerRepo.All(cancellationToken)",
+        );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1567,10 +1494,7 @@ describe.skipIf(!ENABLED)(
         expect(schema).toContain("create table parties (");
         expect(schema).toContain("kind text not null");
         expect(schema).not.toContain("create table customers (");
-        const repo = fs.readFileSync(
-          path.join(proj, "Infrastructure", "Repositories", "CustomerRepository.cs"),
-          "utf8",
-        );
+        const repo = dotnetDiskText(proj, "Infrastructure/Repositories/CustomerRepository.cs");
         expect(repo).toContain(`public const string Where = "kind = 'Customer'";`);
         expect(repo).toContain('FROM parties WHERE id = @id AND " + CustomerScope.Where');
         expect(repo).toContain("INSERT INTO parties (id, kind,");
@@ -1617,10 +1541,7 @@ describe.skipIf(!ENABLED)(
         // Part-in-part under the TPH concrete: the grandchild FKs its sibling part.
         expect(schema).toContain("references notes on delete cascade");
         expect(schema).toContain("create table customer_tags (");
-        const repo = fs.readFileSync(
-          path.join(proj, "Infrastructure", "Repositories", "CustomerRepository.cs"),
-          "utf8",
-        );
+        const repo = dotnetDiskText(proj, "Infrastructure/Repositories/CustomerRepository.cs");
         expect(repo).toContain("INSERT INTO notes (id, party_id,");
         expect(repo).toContain("ParentId = new CustomerId(r.party_id),");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });

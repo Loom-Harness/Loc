@@ -11,6 +11,7 @@
 // fixture, so this fast gate and the per-backend compile legs read one `.ddd`.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
@@ -22,7 +23,8 @@ async function emitClaims(backend: Backend): Promise<Map<string, string>> {
 }
 
 function file(files: Map<string, string>, suffix: string): string {
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) {
     throw new Error(
       `no emitted file ends with '${suffix}' — emitted:\n  ${[...files.keys()].join("\n  ")}`,

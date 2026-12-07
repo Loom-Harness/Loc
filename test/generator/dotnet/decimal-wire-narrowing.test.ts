@@ -38,6 +38,7 @@
 // value) is pinned in `dapper-query-projection-emission.test.ts`.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 /** The correctly-rounded narrowing, as `csDecimalToWireDouble` renders it. */
@@ -91,7 +92,8 @@ async function csFiles(persistence: string): Promise<Map<string, string>> {
 
 describe("the per-row response funnel narrows decimal correctly", () => {
   it("a plain `decimal` field parses through its exact decimal digits, not a `(double)` cast", async () => {
-    const all = (await csFiles("efcore")).get(
+    const all = dotnetFile(
+      await csFiles("efcore"),
       "api/Application/Samples/Queries/GetSampleByIdHandler.cs",
     )!;
     expect(all).toContain(parse("found.Price"));
@@ -103,7 +105,8 @@ describe("the per-row response funnel narrows decimal correctly", () => {
   });
 
   it("an OPTIONAL `decimal` keeps its null guard and narrows the unwrapped value", async () => {
-    const all = (await csFiles("efcore")).get(
+    const all = dotnetFile(
+      await csFiles("efcore"),
       "api/Application/Samples/Queries/GetSampleByIdHandler.cs",
     )!;
     expect(all).toContain(`(found.Rate is null ? null : ${parse("found.Rate.Value")})`);
@@ -114,12 +117,18 @@ describe("the per-row response funnel narrows decimal correctly", () => {
     // `projectToResponse`, so a per-primitive fix reaches every nesting depth.
     // (`test/fixtures/baseline-output/.../AllHandler.cs` shows the live shape on
     // a `Money` VO.)
-    const all = (await csFiles("efcore")).get("api/Application/Samples/Queries/AllHandler.cs")!;
+    const all = dotnetFile(
+      await csFiles("efcore"),
+      "api/Application/Samples/Queries/AllHandler.cs",
+    )!;
     expect(all).toContain(`new ReadingResponse(${parse("d.Reading.Celsius")}, d.Reading.Label)`);
   });
 
   it("leaves `money` and `int` exactly as they were", async () => {
-    const all = (await csFiles("efcore")).get("api/Application/Samples/Queries/AllHandler.cs")!;
+    const all = dotnetFile(
+      await csFiles("efcore"),
+      "api/Application/Samples/Queries/AllHandler.cs",
+    )!;
     // money is a FIXED-scale wire STRING (RS-12) — never a JSON number, so it
     // never narrows.  Parsing it into a double is precisely the bug.
     expect(all).toContain(
@@ -134,7 +143,10 @@ describe("the per-row response funnel narrows decimal correctly", () => {
   it("does NOT touch the request direction — a request `decimal` stays a decimal", async () => {
     // `wireType` keeps `decimal` on REQUESTS by design; that direction has no
     // double hop to correct (it would be the documented 15-digit round).
-    const req = (await csFiles("efcore")).get("api/Application/Samples/Requests/SampleRequests.cs");
+    const req = dotnetFile(
+      await csFiles("efcore"),
+      "api/Application/Samples/Requests/SampleRequests.cs",
+    );
     expect(req, "the request DTO file is emitted").toBeDefined();
     expect(req!).toContain("decimal Celsius");
     expect(req!).not.toContain("double.Parse");

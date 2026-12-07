@@ -24,6 +24,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -86,7 +87,7 @@ describe("a forced-ownTable concrete under a TPH base owns its own id class", ()
     const files = await generateSystemFiles(src("dotnet"));
     expect(idClassesIn(files, "Domain/Docs/", ".cs")).toEqual(new Set(["Doc"]));
     expect(idClassesIn(files, "Domain/Solids/", ".cs")).toEqual(new Set(["Thing"]));
-    const doc = files.get("d/Domain/Docs/Doc.cs") as string;
+    const doc = dotnetFile(files, "d/Domain/Docs/Doc.cs") as string;
     expect(doc).toContain("public DocId Id");
     expect(doc).not.toContain(": Thing");
   });

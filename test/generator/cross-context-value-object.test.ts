@@ -42,6 +42,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel, mergeLoomModels } from "../../src/ir/lower/lower.js";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
 
@@ -116,7 +117,7 @@ async function files(): Promise<Map<string, string>> {
 
 async function emitted(suffix: string): Promise<string> {
   const all = await files();
-  const key = [...all.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(all, suffix)[0];
   expect(key, `${suffix} not emitted — emitted keys: ${[...all.keys()].join(", ")}`).toBeDefined();
   return all.get(key as string) as string;
 }

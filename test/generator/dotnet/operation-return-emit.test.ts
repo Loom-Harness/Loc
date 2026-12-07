@@ -6,6 +6,7 @@
 // (status from the stdlib default / api `httpStatus`) and a success to 200.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -26,9 +27,9 @@ async function files(): Promise<Map<string, string>> {
 
 /** Suffix-match the emitted path (the namespace prefix varies by entry point). */
 function find(map: Map<string, string>, suffix: string): string {
-  const hit = [...map.entries()].find(([p]) => p.endsWith(suffix));
-  if (!hit) throw new Error(`no emitted file ending in ${suffix}`);
-  return hit[1];
+  const text = dotnetFile(map, suffix);
+  if (text === undefined) throw new Error(`no emitted file ending in ${suffix}`);
+  return text!;
 }
 
 describe("dotnet — exception-less operation returns (A3)", () => {

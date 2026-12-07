@@ -45,7 +45,7 @@ describe("value object publishes one component", () => {
 
   it("dotnet: a document filter folds DimsRequest + DimsResponse into Dims", async () => {
     const files = await generateSystemFiles(sys("dotnet"));
-    const filter = pick(files, /Api\/ValueObjectSchemaMergeFilter\.cs$/);
+    const filter = pick(files, /Platform\/Http\/ValueObjectSchemaMergeFilter\.cs$/);
     expect(filter).toContain('("Dims", new[] { "DimsRequest", "DimsResponse" })');
     expect(pick(files, /Program\.cs$/)).toContain(
       "c.DocumentFilter<ValueObjectSchemaMergeFilter>();",

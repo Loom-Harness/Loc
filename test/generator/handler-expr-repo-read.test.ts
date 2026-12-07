@@ -12,6 +12,7 @@
 // `test/ir/handler-inline-repository-call.test.ts`).
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import {
   assertNodeTypesAvailable,
   formatUnbound,
@@ -63,7 +64,7 @@ beforeAll(async () => {
 }, 120_000);
 
 function file(path: string): string {
-  const content = files.get(path);
+  const content = dotnetFile(files, path);
   if (content === undefined) {
     const near = [...files.keys()].filter((k) => k.startsWith(path.split("/")[0]!));
     throw new Error(`no generated ${path}; near:\n${near.slice(0, 40).join("\n")}`);

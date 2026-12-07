@@ -17,6 +17,7 @@
 // test + one context integration test) passes against a real Postgres on both.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -91,9 +92,9 @@ async function file(platform: string, suffix: string): Promise<string> {
     f = await generateSystemFiles(SRC(platform));
     cache.set(platform, f);
   }
-  const key = [...f.keys()].find((k) => k.endsWith(suffix));
-  expect(key, `${suffix} not emitted`).toBeDefined();
-  return f.get(key!)!;
+  const text = dotnetFile(f, suffix);
+  expect(text, `${suffix} not emitted`).toBeDefined();
+  return text!;
 }
 
 describe.each(ADAPTERS)("%s: .NET residual /warnaserror failures", (adapter, platform) => {

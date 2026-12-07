@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { dapperScopeClass, inlineDapperScope } from "../../_helpers/dapper-scope.js";
+import { dotnetFile, dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -59,11 +60,9 @@ async function repo(persistence: string, opts: { runtime?: boolean } = {}): Prom
 
 async function rawRepo(persistence: string): Promise<string> {
   const f = await files(persistence);
-  const key = [...f.keys()].find((k) =>
-    k.endsWith("Infrastructure/Repositories/SecretRepository.cs"),
-  );
-  expect(key, "SecretRepository.cs not emitted").toBeDefined();
-  return f.get(key!)!;
+  const text = dotnetFile(f, "Infrastructure/Repositories/SecretRepository.cs");
+  expect(text, "SecretRepository.cs not emitted").toBeDefined();
+  return text!;
 }
 
 /** One emitted repository method, so an assertion about `AllIgnoring` can't be
@@ -137,7 +136,7 @@ describe("policy deny survives `ignoring *` — efcore", () => {
 
   it("the deny filter is a query filter, so leaving it out of the list keeps it", async () => {
     const f = await files(EF);
-    const key = [...f.keys()].find((k) => k.endsWith("Configurations/SecretConfiguration.cs"));
+    const key = dotnetPaths(f, "Configurations/SecretConfiguration.cs")[0];
     expect(key, "SecretConfiguration.cs not emitted").toBeDefined();
     const cfg = f.get(key!)!;
     expect(cfg).toContain("HasQueryFilter");

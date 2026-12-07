@@ -6,6 +6,7 @@
 // collection there keeps the stored one, never `[]`.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
@@ -33,7 +34,7 @@ const SRC = `
 describe("dotnet create request — omitted collections", () => {
   it("makes non-nullable collections optional on create and coalesces them to []", async () => {
     const files = await generateSystemFiles(SRC);
-    const req = files.get("api/Application/Provs/Requests/ProvRequests.cs")!;
+    const req = dotnetFile(files, "api/Application/Provs/Requests/ProvRequests.cs")!;
     const create = req.split("\n").find((l) => l.includes("record CreateProvRequest"))!;
 
     expect(create).toContain("IReadOnlyList<string>? Options = null");
@@ -41,7 +42,7 @@ describe("dotnet create request — omitted collections", () => {
     expect(create).toContain("IReadOnlyList<CondRequest>? Conds = null");
     expect(create).not.toMatch(/\[Required\][^,]*IReadOnlyList/);
     // A declared default keeps its own value; a nullable collection is untouched.
-    const ctl = files.get("api/Api/ProvsController.cs")!;
+    const ctl = dotnetFile(files, "api/Api/ProvsController.cs")!;
     expect(ctl).toContain("request.Options is null ? [] : request.Options");
     expect(ctl).toContain("request.Products is null ? [] : request.Products");
     expect(ctl).toContain("request.Conds is null ? [] : request.Conds");
@@ -50,7 +51,7 @@ describe("dotnet create request — omitted collections", () => {
     // The merge-patch update takes the collection as an optional key, and the
     // handler keeps the stored one when it is absent.
     expect(req).toContain("public IReadOnlyList<string>? Options { get => _options;");
-    expect(files.get("api/Application/Provs/Commands/UpdateHandler.cs")).toContain(
+    expect(dotnetFile(files, "api/Application/Provs/Commands/UpdateHandler.cs")).toContain(
       '(command.PatchedKeys.Contains("options") ? command.Options : aggregate.Options)',
     );
   });

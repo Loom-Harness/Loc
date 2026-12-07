@@ -8,10 +8,9 @@ WORKDIR /src
 # so this COPY is a no-op when no CAs are configured.
 COPY certs/ /usr/local/share/ca-certificates/
 RUN update-ca-certificates 2>&1 | tail -1 || true
-COPY Api.csproj ./
-RUN dotnet restore Api.csproj
 COPY . .
-RUN dotnet publish Api.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
+RUN dotnet restore Host/Host.csproj
+RUN dotnet publish Host/Host.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

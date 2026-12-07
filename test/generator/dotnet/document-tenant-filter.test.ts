@@ -27,6 +27,7 @@
 // test/e2e/fixtures/dotnet-build/document-tenancy.ddd).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** `Note` is the DOCUMENT twin, `Ledger` the RELATIONAL control — identical
@@ -137,13 +138,13 @@ const policySystem = `
  *  which is exactly the confusion this bug lived in. */
 async function fileNamed(source: string, basename: string): Promise<string> {
   const files = await generateSystemFiles(source);
-  const hit = [...files.entries()].find(([p]) => p.endsWith(`/${basename}`));
-  if (!hit) {
+  const text = dotnetFile(files, `/${basename}`);
+  if (text === undefined) {
     throw new Error(
       `no emitted file named ${basename}; got:\n${[...files.keys()].slice(0, 40).join("\n")}`,
     );
   }
-  return hit[1];
+  return text!;
 }
 
 describe("dotnet: shape: document × tenantOwned — the in-app tenant read filter", () => {

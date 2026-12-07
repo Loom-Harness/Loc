@@ -6,6 +6,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 
 // .NET TPH (sharedTable) emission — aggregate-inheritance.md I2.  The whole
 // hierarchy maps to one EF table named for the abstract base, with a `kind`
@@ -54,27 +55,27 @@ async function emitTph(): Promise<Map<string, string>> {
 describe(".NET TPH emission", () => {
   it("the base is a mapped abstract entity that owns the shared Id", async () => {
     const out = await emitTph();
-    const base = [...out].find(([p]) => p.endsWith("Party.cs"))?.[1] ?? "";
+    const base = dotnetFile(out, "Party.cs") ?? "";
     expect(base).toContain("public abstract class Party");
     expect(base).toContain("public PartyId Id { get; internal set; }");
   });
 
   it("the base config maps one table + HasDiscriminator over the concretes", async () => {
     const out = await emitTph();
-    const cfg = [...out].find(([p]) => p.endsWith("PartyConfiguration.cs"))?.[1] ?? "";
+    const cfg = dotnetFile(out, "PartyConfiguration.cs") ?? "";
     expect(cfg).toContain('builder.ToTable("parties")');
     expect(cfg).toContain("builder.HasKey(x => x.Id)");
     expect(cfg).toContain('builder.HasDiscriminator<string>("kind")');
     expect(cfg).toContain('.HasValue<Customer>("Customer")');
     expect(cfg).toContain('.HasValue<Vendor>("Vendor")');
     // imports the concrete namespaces it names
-    expect(cfg).toContain("using Api.Domain.Customers;");
-    expect(cfg).toContain("using Api.Domain.Vendors;");
+    expect(cfg).toContain("using Api.Parties.Domain.Customers;");
+    expect(cfg).toContain("using Api.Parties.Domain.Vendors;");
   });
 
   it("a concrete is a derived entity that shares the base Id (declares none)", async () => {
     const out = await emitTph();
-    const cust = [...out].find(([p]) => p.endsWith("Customer.cs"))?.[1] ?? "";
+    const cust = dotnetFile(out, "Customer.cs") ?? "";
     expect(cust).toContain("public sealed class Customer : Party");
     // Inherits Id from the base — must NOT re-declare it (CS0108 under /warnaserror).
     expect(cust).not.toContain("public CustomerId Id");
@@ -91,14 +92,16 @@ describe(".NET TPH emission", () => {
   // CLR type, which is what the shared table already means.
   it("a TPH concrete's id class is a global alias for the hierarchy root's", async () => {
     const out = await emitTph();
-    const at = (p: string): string => [...out].find(([k]) => k.endsWith(p))?.[1] ?? "";
+    const at = (p: string): string => dotnetFile(out, p) ?? "";
     const alias = at("Domain/Ids/CustomerId.cs");
-    expect(alias).toContain("global using CustomerId = Api.Domain.Ids.PartyId;");
+    // The alias rides in the GlobalUsings.cs of the contracts project and of
+    // every project that sees it, so it outranks any namespace import there.
+    const globals = at("Parties/Contracts/GlobalUsings.cs");
+    expect(globals).toContain("global using CustomerId = Api.Parties.Contracts.PartyId;");
     // An alias, not a second struct: two distinct structs is exactly the bug.
     expect(alias).not.toContain("record struct CustomerId");
-    expect(at("Domain/Ids/VendorId.cs")).toContain(
-      "global using VendorId = Api.Domain.Ids.PartyId;",
-    );
+    expect(globals).toContain("global using VendorId = Api.Parties.Contracts.PartyId;");
+    expect(at("Domain/Ids/VendorId.cs")).not.toContain("record struct VendorId");
     // The ROOT keeps a real struct — aliasing it to itself would be circular.
     expect(at("Domain/Ids/PartyId.cs")).toContain(
       "public readonly record struct PartyId(Guid Value)",
@@ -107,7 +110,7 @@ describe(".NET TPH emission", () => {
 
   it("a concrete config carries only its own columns (no ToTable/HasKey)", async () => {
     const out = await emitTph();
-    const cfg = [...out].find(([p]) => p.endsWith("CustomerConfiguration.cs"))?.[1] ?? "";
+    const cfg = dotnetFile(out, "CustomerConfiguration.cs") ?? "";
     expect(cfg).toContain("IEntityTypeConfiguration<Customer>");
     expect(cfg).not.toContain("ToTable");
     expect(cfg).not.toContain("HasKey");
@@ -115,7 +118,7 @@ describe(".NET TPH emission", () => {
 
   it("the DbContext exposes DbSet<Party> and does NOT Ignore the TPH base", async () => {
     const out = await emitTph();
-    const db = [...out].find(([p]) => p.endsWith("AppDbContext.cs"))?.[1] ?? "";
+    const db = dotnetFile(out, "AppDbContext.cs") ?? "";
     expect(db).toContain("DbSet<Party> Parties");
     expect(db).not.toContain("modelBuilder.Ignore<Party>()");
     expect(db).toContain("new Configurations.PartyConfiguration()");
@@ -168,7 +171,7 @@ describe(".NET TPH emission", () => {
         sys,
       },
     );
-    const cfg = [...out].find(([p]) => p.endsWith("PartyConfiguration.cs"))?.[1] ?? "";
+    const cfg = dotnetFile(out, "PartyConfiguration.cs") ?? "";
     expect(cfg).toContain('builder.ToTable("parties"');
     expect(cfg).not.toContain("HasDiscriminator");
     expect(cfg).not.toContain(".HasValue<");

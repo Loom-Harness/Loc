@@ -8,6 +8,7 @@ import {
 } from "../../../src/generator/dotnet/bcl-collision.js";
 import { renderCsExpr } from "../../../src/generator/dotnet/render-expr.js";
 import type { ExprIR } from "../../../src/ir/types/loom-ir.js";
+import { dotnetFile, dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -235,9 +236,9 @@ system S {
     it(`an aggregate + value object with colliding members qualify every receiver (dotnet${persistence}, --trace)`, async () => {
       const files = await generateSystemFiles(model(persistence), { emitTrace: true });
       const pick = (suffix: string) => {
-        const key = [...files.keys()].find((k) => k.endsWith(suffix));
-        expect(key, `${suffix} emitted`).toBeDefined();
-        return files.get(key!)!;
+        const text = dotnetFile(files, suffix);
+        expect(text, `${suffix} emitted`).toBeDefined();
+        return text!;
       };
       const entity = pick("Domain/Probes/Probe.cs");
       const vo = pick("Domain/ValueObjects/Tag.cs");
@@ -260,8 +261,8 @@ system S {
       expect(entity).toContain("global::System.StringComparison.Ordinal");
       expect(entity).toContain("global::System.TimeSpan.FromDays(1)");
       expect(entity).toContain("SeenAt = global::System.DateTime.UtcNow;");
-      expect(entity).toContain("global::Api.Domain.Services.Pricing.Quote(this.N)");
-      expect(entity).toContain("global::Api.Domain.Common.DomainLog.LogTrace(");
+      expect(entity).toContain("global::Api.Probes.Domain.Services.Pricing.Quote(this.N)");
+      expect(entity).toContain("global::Api.Kernel.DomainLog.LogTrace(");
       expect(vo).toContain("global::System.Math.Abs(this.Math)");
     });
   }
@@ -276,7 +277,7 @@ system S {
         .replace("math.abs()", "label.length"),
       { emitTrace: true },
     );
-    const key = [...files.keys()].find((k) => k.endsWith("Domain/Probes/Probe.cs"));
+    const key = dotnetPaths(files, "Domain/Probes/Probe.cs")[0];
     const entity = files.get(key!)!;
     expect(entity).not.toContain("global::");
     expect(entity).toContain("Math.Abs(this.N)");

@@ -5,6 +5,7 @@
 // `outbox_relay_error`, backs off, and only exits on cancellation.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -30,7 +31,7 @@ describe("dotnet outbox relay — poll-loop resilience", () => {
   ] as const) {
     it(`${label}: a poll failure is logged and retried, not rethrown`, async () => {
       const files = await generateSystemFiles(src(platform));
-      const relay = files.get("api/Infrastructure/Events/OutboxRelayService.cs")!;
+      const relay = dotnetFile(files, "api/Infrastructure/Events/OutboxRelayService.cs")!;
       expect(relay).toContain("class OutboxRelayService : BackgroundService");
       // The loop body is guarded by a general catch that logs the obs event...
       expect(relay).toContain(

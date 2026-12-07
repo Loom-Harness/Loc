@@ -34,6 +34,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -136,7 +137,7 @@ const BACKENDS: {
 ];
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   if (!key) {
     throw new Error(`no generated file ending in ${suffix}; got:\n${[...files.keys()].join("\n")}`);
   }

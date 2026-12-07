@@ -54,6 +54,7 @@
 // rather than a contract change.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -72,7 +73,7 @@ const SRC = `
 
 async function requests(): Promise<string> {
   const files = await generateBackendFiles(SRC, "dotnet");
-  const key = [...files.keys()].find((k) => k.endsWith("Widgets/Requests/WidgetRequests.cs"));
+  const key = dotnetPaths(files, "Widgets/Requests/WidgetRequests.cs")[0];
   expect(key, "WidgetRequests.cs not emitted").toBeDefined();
   return files.get(key as string) as string;
 }
@@ -128,7 +129,7 @@ describe("dotnet — a required VALUE-TYPE member is actually enforced", () => {
 
   it("the 422 arm claims the missing-member failure, and only it", async () => {
     const files = await generateBackendFiles(SRC, "dotnet");
-    const vp = [...files].find(([p]) => p.endsWith("Api/ValidationProblem.cs"))?.[1] as string;
+    const vp = dotnetFile(files, "Api/ValidationProblem.cs") as string;
     expect(vp, "ValidationProblem.cs not emitted").toBeDefined();
 
     // Reads ErrorMessage, because the measured model-state entry carries no

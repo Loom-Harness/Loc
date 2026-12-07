@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesWithSourceText } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -65,7 +66,7 @@ function lineCol(text: string, offset: number): { line: number; col: number } {
 describe(".NET enhanced #line directives (M7 phase 6a)", () => {
   it("weaves a directive immediately before the let and emit statements, and one #line default after the body", async () => {
     const { files, docPath } = await generateSystemFilesWithSourceText(SOURCE, { sourcemap: true });
-    const content = files.get(ORDER_CS_PATH);
+    const content = dotnetFile(files, ORDER_CS_PATH);
     expect(content, `${ORDER_CS_PATH} not emitted`).toBeDefined();
     const lines = content!.split("\n");
 
@@ -110,7 +111,7 @@ describe(".NET enhanced #line directives (M7 phase 6a)", () => {
 
   it("debug/sourcemap.json statement regions still resolve after the weave (fragment anchoring survived)", async () => {
     const { files } = await generateSystemFilesWithSourceText(SOURCE, { sourcemap: true });
-    const raw = files.get("debug/sourcemap.json")!;
+    const raw = dotnetFile(files, "debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       files: Record<
         string,
@@ -143,7 +144,7 @@ describe(".NET enhanced #line directives (M7 phase 6a)", () => {
     const stmtRegions = opRegions.filter((r) => !declRegions.includes(r));
     expect(stmtRegions).toHaveLength(2);
 
-    const content = files.get(ORDER_CS_PATH)!;
+    const content = dotnetFile(files, ORDER_CS_PATH)!;
     const contentLines = content.split("\n");
     const fileLineCount = content.endsWith("\n") ? contentLines.length - 1 : contentLines.length;
     let prevEnd = 0;
@@ -163,7 +164,7 @@ describe(".NET enhanced #line directives (M7 phase 6a)", () => {
 
   it("honest skip: {sourcemap:true} without sourceTexts weaves no directives", async () => {
     const files = await generateSystemFiles(SOURCE, { sourcemap: true });
-    const content = files.get(ORDER_CS_PATH)!;
+    const content = dotnetFile(files, ORDER_CS_PATH)!;
     expect(content).not.toContain("#line");
   });
 
@@ -171,11 +172,15 @@ describe(".NET enhanced #line directives (M7 phase 6a)", () => {
   // run, so the weave must also key on the recorder — docs/debugging.md
   // promises byte-identical output with `--sourcemap` off.
   it("without sourcemap, sourceTexts alone weaves no directives (and the file matches a plain generate)", async () => {
-    const withTexts = (await generateSystemFilesWithSourceText(SOURCE)).files.get(ORDER_CS_PATH)!;
-    const plain = (await generateSystemFiles(SOURCE)).get(ORDER_CS_PATH)!;
+    const withTexts = dotnetFile(
+      (await generateSystemFilesWithSourceText(SOURCE)).files,
+      ORDER_CS_PATH,
+    )!;
+    const plain = dotnetFile(await generateSystemFiles(SOURCE), ORDER_CS_PATH)!;
     expect(withTexts).not.toContain("#line");
     expect(withTexts).toBe(plain);
-    const mapped = (await generateSystemFilesWithSourceText(SOURCE, { sourcemap: true })).files.get(
+    const mapped = dotnetFile(
+      (await generateSystemFilesWithSourceText(SOURCE, { sourcemap: true })).files,
       ORDER_CS_PATH,
     )!;
     expect(mapped).toContain("#line");

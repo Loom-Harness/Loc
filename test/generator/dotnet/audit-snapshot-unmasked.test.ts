@@ -13,6 +13,7 @@
 // operation's before/after pair, and the workflow's inline audited op-call.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -48,9 +49,9 @@ system MaskAudit {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
-  if (!key) throw new Error(`no generated file ending in ${suffix}`);
-  return files.get(key)!;
+  const text = dotnetFile(files, suffix);
+  if (text === undefined) throw new Error(`no generated file ending in ${suffix}`);
+  return text!;
 }
 
 /** The mask wrap's signature in emitted C#. */

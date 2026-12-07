@@ -20,6 +20,6 @@
     <PackageReference Include="AwesomeAssertions" Version="9.4.0" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Api.csproj" />
+    <ProjectReference Include="../../Host/Host.csproj" />
   </ItemGroup>
 </Project>

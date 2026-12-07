@@ -39,6 +39,7 @@
 // model at runtime with the project still compiling green.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SYSTEM = `
@@ -68,9 +69,9 @@ system S {
  *  (`buildMigrations`), so this needs the system pipeline. */
 async function emitted(): Promise<{ cfg: string; migration: string }> {
   const files = await generateSystemFiles(SYSTEM);
-  const cfg = [...files].find(([p]) => p.endsWith("Configurations/PersonConfiguration.cs"))?.[1];
+  const cfg = dotnetFile(files, "Configurations/PersonConfiguration.cs");
   expect(cfg, "PersonConfiguration.cs not emitted").toBeDefined();
-  const migration = [...files].find(([p]) => /\/Migrations\/.*\/\d+_[^/]*\.cs$/.test(p))?.[1];
+  const migration = [...files].find(([p]) => /\/Migrations\/(?:.*\/)?\d+_[^/]*\.cs$/.test(p))?.[1];
   expect(migration, "no migration emitted").toBeDefined();
   return { cfg: cfg as string, migration: migration as string };
 }

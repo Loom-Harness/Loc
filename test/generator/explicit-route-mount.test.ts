@@ -34,6 +34,7 @@
 // `mix compile --warnings-as-errors`, .NET and java would throw ambiguity
 // errors at request time, node and python would serve whichever mounted first).
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -99,7 +100,7 @@ system Shop {
 
 async function fileEndingWith(src: string, suffix: string): Promise<string> {
   const m = await generateSystemFiles(src);
-  const key = [...m.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(m, suffix)[0];
   expect(key, `${suffix} not emitted; have:\n${[...m.keys()].sort().join("\n")}`).toBeDefined();
   return m.get(key!)!;
 }
@@ -217,8 +218,8 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
 
   it("dotnet mounts the explicit templates under /api and drops the derived actions", async () => {
     const files = await generateSystemFiles(SCAFFOLD_SRC("dotnet"));
-    const explicit = [...files].find(([k]) => k.endsWith("Api/SalesApiRoutesController.cs"))![1];
-    const derived = [...files].find(([k]) => k.endsWith("Api/OrdersController.cs"))![1];
+    const explicit = dotnetFile(files, "Api/SalesApiRoutesController.cs")!;
+    const derived = dotnetFile(files, "Api/OrdersController.cs")!;
     expect(explicit).toContain('[HttpGet("/api/orders/{id}")]');
     expect(explicit).toContain('[HttpDelete("/api/orders/{id}")]');
     expect(derived).not.toContain('[HttpGet("{id}")]');
@@ -232,7 +233,7 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
 
   it("java maps the explicit routes under /api and drops the derived mappings", async () => {
     const files = await generateSystemFiles(SCAFFOLD_SRC("java"));
-    const explicit = [...files].find(([k]) => k.endsWith("api/SalesApiRoutesController.java"))![1];
+    const explicit = dotnetFile(files, "api/SalesApiRoutesController.java")!;
     const derived = [...files].find(([k]) => /\/Orders?Controller\.java$/.test(k))![1];
     expect(explicit).toContain('@GetMapping("/api/orders/{id}")');
     expect(explicit).toContain('@DeleteMapping("/api/orders/{id}")');
@@ -245,14 +246,14 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
 
   it("node and python register each slot once, on the explicit router", async () => {
     const node = await generateSystemFiles(SCAFFOLD_SRC("node"));
-    const nodeDerived = [...node].find(([k]) => k.endsWith("/order.routes.ts"))![1];
+    const nodeDerived = dotnetFile(node, "/order.routes.ts")!;
     for (const id of ["getOrderById", "createOrder", "destroyOrder", "cancelOrder"])
       expect(nodeDerived).not.toContain(`operationId: "${id}"`);
     expect(nodeDerived).not.toContain('operationId: "can_cancelOrder"');
     expect(nodeDerived).toContain('operationId: "allOrder"');
 
     const py = await generateSystemFiles(SCAFFOLD_SRC("python"));
-    const pyDerived = [...py].find(([k]) => k.endsWith("http/order_routes.py"))![1];
+    const pyDerived = dotnetFile(py, "http/order_routes.py")!;
     expect(pyDerived).not.toContain('@router.get("/{id}"');
     expect(pyDerived).not.toContain("@router.post(");
     expect(pyDerived).not.toContain("@router.delete(");

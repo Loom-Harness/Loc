@@ -14,6 +14,7 @@
 // runtime tenant resolution is a separate feature outside this slice.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const baseSystem = (dataSourceClause: string) => `
@@ -46,9 +47,10 @@ async function generate(src: string): Promise<Map<string, string>> {
 }
 
 function configFor(files: Map<string, string>): string {
-  const path = [...files.keys()].find((k) =>
-    k.endsWith("Infrastructure/Persistence/Configurations/OrderConfiguration.cs"),
-  );
+  const path = dotnetPaths(
+    files,
+    "Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
+  )[0];
   expect(path, "OrderConfiguration.cs not emitted").toBeDefined();
   return files.get(path!)!;
 }
@@ -122,9 +124,7 @@ system Fleet {
 
   it("qualifies the shared-table ToTable with the context schema", async () => {
     const files = await generate(tphSystem);
-    const path = [...files.keys()].find((k) =>
-      k.endsWith("Configurations/VehicleConfiguration.cs"),
-    )!;
+    const path = dotnetPaths(files, "Configurations/VehicleConfiguration.cs")[0]!;
     expect(path, "VehicleConfiguration.cs not emitted").toBeDefined();
     // Context Fleet → schema "fleet"; the base owns the shared `vehicles` table.
     expect(files.get(path)!).toContain(`builder.ToTable("vehicles", "fleet");`);
@@ -157,9 +157,7 @@ system Billing {
 
   it("qualifies the child-table ToTable and wires the ordinal value generator", async () => {
     const files = await generate(voSystem);
-    const cfg = files.get(
-      [...files.keys()].find((k) => k.endsWith("Configurations/InvoiceConfiguration.cs"))!,
-    )!;
+    const cfg = files.get(dotnetPaths(files, "Configurations/InvoiceConfiguration.cs")[0]!)!;
     expect(cfg).toContain(`o.ToTable("invoice_line_items", "invoicing");`);
     expect(cfg).toContain(
       `o.Property<int>("ordinal").HasValueGenerator<OwnedCollectionOrdinalGenerator>().ValueGeneratedOnAdd();`,
@@ -168,9 +166,10 @@ system Billing {
 
   it("emits the OwnedCollectionOrdinalGenerator once for the project", async () => {
     const files = await generate(voSystem);
-    const path = [...files.keys()].find((k) =>
-      k.endsWith("Infrastructure/Persistence/OwnedCollectionOrdinalGenerator.cs"),
-    );
+    const path = dotnetPaths(
+      files,
+      "Infrastructure/Persistence/OwnedCollectionOrdinalGenerator.cs",
+    )[0];
     expect(path, "OwnedCollectionOrdinalGenerator.cs not emitted").toBeDefined();
     const gen = files.get(path!)!;
     expect(gen).toContain("class OwnedCollectionOrdinalGenerator : ValueGenerator<int>");
@@ -182,7 +181,7 @@ system Billing {
     const files = await generate(
       baseSystem(`resource ordersState { for: Orders, kind: state, use: primary }`),
     );
-    const path = [...files.keys()].find((k) => k.endsWith("OwnedCollectionOrdinalGenerator.cs"));
+    const path = dotnetPaths(files, "OwnedCollectionOrdinalGenerator.cs")[0];
     expect(path).toBeUndefined();
   });
 });
@@ -213,9 +212,7 @@ system Shop {
 
   it("maps the part key inside ToJson and ignores its parent back-reference", async () => {
     const files = await generate(embeddedSystem);
-    const cfg = files.get(
-      [...files.keys()].find((k) => k.endsWith("Configurations/WishlistConfiguration.cs"))!,
-    )!;
+    const cfg = files.get(dotnetPaths(files, "Configurations/WishlistConfiguration.cs")[0]!)!;
     expect(cfg).toContain(`o.ToJson("items");`);
     expect(cfg).toContain(
       `o.Property(x => x.Id).HasConversion(v => v.Value, v => new WishItemId(v));`,

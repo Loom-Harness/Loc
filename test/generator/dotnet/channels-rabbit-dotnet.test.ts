@@ -13,6 +13,7 @@
 // durable producer's outbox + relay shape.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const FIXTURE = `
@@ -66,7 +67,7 @@ describe("rabbitmq queue transport — dotnet leg (M-T4.4 slice 7b)", () => {
   it("emits the RabbitMQ.Client driver with the §4 topology on both wired deployables", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"] as const) {
-      const mod = files.get(`${dep}/Infrastructure/Channels/ChannelTransport.cs`) ?? "";
+      const mod = dotnetFile(files, `${dep}/Infrastructure/Channels/ChannelTransport.cs`) ?? "";
       expect(mod, `${dep} ChannelTransport.cs`).toContain("using RabbitMQ.Client;");
       // IDisposable: the transport owns a SemaphoreSlim connect gate —
       // without it CA1001 fails `dotnet build /warnaserror`.
@@ -85,19 +86,19 @@ describe("rabbitmq queue transport — dotnet leg (M-T4.4 slice 7b)", () => {
       // The redis driver stays out of a rabbit-only module.
       expect(mod).not.toContain("RedisChannelTransport");
       const csproj =
-        files.get(`${dep}/${dep === "sales_api" ? "SalesApi" : "ShipApi"}.csproj`) ?? "";
+        dotnetFile(files, `${dep}/${dep === "sales_api" ? "SalesApi" : "ShipApi"}.csproj`) ?? "";
       expect(csproj).toContain('PackageReference Include="RabbitMQ.Client"');
       expect(csproj).not.toContain("StackExchange.Redis");
     }
     // The consumer group is the deployable's durable queue name.
-    expect(files.get("ship_api/Infrastructure/Channels/ChannelTransport.cs")).toContain(
+    expect(dotnetFile(files, "ship_api/Infrastructure/Channels/ChannelTransport.cs")).toContain(
       '"acme.Orders.Lifecycle.shipApi"',
     );
   });
 
   it("routes queue/work events through the outbox: tee passes, relay publishes", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("sales_api/Infrastructure/Channels/ChannelTransport.cs") ?? "";
+    const mod = dotnetFile(files, "sales_api/Infrastructure/Channels/ChannelTransport.cs") ?? "";
     // The durable routing table exists and the tee defers those events to the
     // inner dispatcher (design §5 producer split).
     expect(mod).toContain(
@@ -110,33 +111,35 @@ describe("rabbitmq queue transport — dotnet leg (M-T4.4 slice 7b)", () => {
     // The producer hosts NO workflow, yet gets the outbox + relay (the Hono
     // forceOutbox / python pure-producer twin) wrapping the Noop.
     const dispatcher =
-      files.get("sales_api/Infrastructure/Events/OutboxDomainEventDispatcher.cs") ?? "";
+      dotnetFile(files, "sales_api/Infrastructure/Events/OutboxDomainEventDispatcher.cs") ?? "";
     expect(dispatcher).toContain(
-      "OutboxDomainEventDispatcher(AppDbContext db, NoopDomainEventDispatcher inner)",
+      "OutboxDomainEventDispatcher(PlatformDbContext db, NoopDomainEventDispatcher inner)",
     );
-    const relay = files.get("sales_api/Infrastructure/Events/OutboxRelayService.cs") ?? "";
+    const relay = dotnetFile(files, "sales_api/Infrastructure/Events/OutboxRelayService.cs") ?? "";
     expect(relay).toContain(
       "ChannelRelayPublisher.TryPublishAsync(_transports, ev, row.Id.ToString(), _log)",
     );
     expect(relay).not.toContain("GetRequiredService<InProcessDomainEventDispatcher>");
-    const program = files.get("sales_api/Program.cs") ?? "";
+    const program = dotnetFile(files, "sales_api/Program.cs") ?? "";
     expect(program).toContain("builder.Services.AddSingleton<NoopDomainEventDispatcher>();");
     expect(program).toContain("builder.Services.AddHostedService<OutboxRelayService>();");
   });
 
   it("subscribes the consumer on its competing group and parks the envelope id for the inbox claim", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("ship_api/Infrastructure/Channels/ChannelTransport.cs") ?? "";
+    const mod = dotnetFile(files, "ship_api/Infrastructure/Channels/ChannelTransport.cs") ?? "";
     // Queue subscriptions ride the strict handler — the driver's bounded
     // retry/park owns failures — with the deployable's consumer group.
     expect(mod).toContain("await transport.SubscribeAsync(binding.Address, binding.Group,");
     // The consumer does not host the durable channel's context, so it runs no
     // outbox tier, but its saga claims each delivery in the consumer inbox:
     // the consumer parks the envelope id for it.
-    expect(files.get("ship_api/Infrastructure/Events/OutboxRelayService.cs")).toBeUndefined();
+    expect(
+      dotnetFile(files, "ship_api/Infrastructure/Events/OutboxRelayService.cs"),
+    ).toBeUndefined();
     // Foreign vocabulary still lands: event record + id brand + routing.
-    expect(files.get("ship_api/Domain/Events/OrderPlaced.cs")).toBeDefined();
-    expect(files.get("ship_api/Domain/Ids/OrderId.cs")).toBeDefined();
+    expect(dotnetFile(files, "ship_api/Domain/Events/OrderPlaced.cs")).toBeDefined();
+    expect(dotnetFile(files, "ship_api/Domain/Ids/OrderId.cs")).toBeDefined();
   });
 
   it("provisions the RabbitMQ sidecar and injects the amqp URL in compose", async () => {
@@ -154,12 +157,14 @@ describe("rabbitmq queue transport — dotnet leg (M-T4.4 slice 7b)", () => {
       "delivery: broadcast\n        retention: ephemeral",
     );
     const files = await generateSystemFiles(redisFixture);
-    const mod = files.get("sales_api/Infrastructure/Channels/ChannelTransport.cs") ?? "";
+    const mod = dotnetFile(files, "sales_api/Infrastructure/Channels/ChannelTransport.cs") ?? "";
     expect(mod).toContain("RedisChannelTransport");
     expect(mod).not.toContain("RabbitMQ.Client");
     // Broadcast/ephemeral events stay on the inline tee; no durable routing.
     expect(mod).toContain('        ["OrderPlaced"] = "acme.Orders.Lifecycle",');
-    expect(files.get("sales_api/Infrastructure/Events/OutboxRelayService.cs")).toBeUndefined();
-    expect(files.get("sales_api/SalesApi.csproj")).not.toContain("RabbitMQ.Client");
+    expect(
+      dotnetFile(files, "sales_api/Infrastructure/Events/OutboxRelayService.cs"),
+    ).toBeUndefined();
+    expect(dotnetFile(files, "sales_api/SalesApi.csproj")).not.toContain("RabbitMQ.Client");
   });
 });

@@ -53,7 +53,7 @@ describe("F5d — dotnet orchestrator rewire (system mode)", () => {
       expect((agg as { name: string }).name).toBe("Order");
       // Sanity — the dispatched output landed in the file map at the
       // expected byLayer paths (proof that the path adapter fired too).
-      const apiCsproj = [...files.keys()].find((k) => k.includes("api/Application/Orders/"));
+      const apiCsproj = [...files.keys()].find((k) => /^api\/\w+\/Application\/Orders\//.test(k));
       expect(apiCsproj).toBeDefined();
     } finally {
       spy.mockRestore();

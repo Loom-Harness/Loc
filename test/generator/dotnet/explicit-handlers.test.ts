@@ -20,12 +20,13 @@
 //     routed handler's e2e arguments are its declared params only — and that
 //     the synthesized find gets no route of its own.
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
-  const key = [...m.keys()].find((k) => k.endsWith(suffix));
-  expect(key, `${suffix} not emitted`).toBeDefined();
-  return m.get(key!)!;
+  const text = dotnetFile(m, suffix);
+  expect(text, `${suffix} not emitted`).toBeDefined();
+  return text!;
 }
 
 // An `extern` handler is bodyless: the Mediator command/handler + route wire up
@@ -70,8 +71,7 @@ describe(".NET — extern commandHandler / queryHandler", () => {
     expect(impl).toContain("public sealed class PlaceOrderExternHandler : IPlaceOrderHandler");
     expect(impl).toContain("throw new ExternNotImplementedException(");
     // The filter answers that exception 501, so the stub is not a 500 fault.
-    const filter =
-      [...m.entries()].find(([k]) => k.endsWith("DomainExceptionFilter.cs"))?.[1] ?? "";
+    const filter = dotnetFile(m, "DomainExceptionFilter.cs") ?? "";
     expect(filter).toContain("context.Exception is ExternNotImplementedException");
     expect(filter).toContain("problem.not-implemented");
     expect([...m.values()].some((c) => c.includes("class ExternNotImplementedException"))).toBe(
@@ -79,7 +79,7 @@ describe(".NET — extern commandHandler / queryHandler", () => {
     );
     // Program.cs verifies the impl is registered at startup (Scrutor scan).
     const program = fileEndingWith(m, "Program.cs");
-    expect(program).toContain("Api.Application.Handlers.IPlaceOrderHandler");
+    expect(program).toContain("Api.Ordering.Application.Handlers.IPlaceOrderHandler");
   });
 });
 
@@ -178,7 +178,7 @@ describe("dotnet — paged-run queryHandler over run(criterion)", () => {
 
   it("the aggregate controller does NOT auto-expose the synthesized find", async () => {
     const m = await generateSystemFiles(PAGED_SRC);
-    const key = [...m.keys()].find((k) => k.endsWith("Api/OrdersController.cs"));
+    const key = dotnetPaths(m, "Api/OrdersController.cs")[0];
     if (key) expect(m.get(key)!).not.toContain("FindAllByInRegion");
   });
 });
@@ -214,7 +214,7 @@ describe("dotnet — routed read controller imports what its projection names", 
       "Api/ARoutesController.cs",
     );
     expect(ctrl).toContain("new Provenanced<int>(");
-    expect(ctrl).toMatch(/^using \w+\.Domain\.Common;$/m);
+    expect(ctrl).toMatch(/^using \w+\.Kernel;$/m);
   });
 
   it("a masked field's RequestContext read brings in Domain.Common", async () => {
@@ -228,7 +228,7 @@ describe("dotnet — routed read controller imports what its projection names", 
       "Api/ARoutesController.cs",
     );
     expect(ctrl).toContain("RequestContext.Current");
-    expect(ctrl).toMatch(/^using \w+\.Domain\.Common;$/m);
+    expect(ctrl).toMatch(/^using \w+\.Kernel;$/m);
   });
 
   it("a plain projection does not import Domain.Common", async () => {
@@ -236,7 +236,7 @@ describe("dotnet — routed read controller imports what its projection names", 
       await generateSystemFiles(routedReadSrc("total: int")),
       "Api/ARoutesController.cs",
     );
-    expect(ctrl).not.toMatch(/^using \w+\.Domain\.Common;$/m);
+    expect(ctrl).not.toMatch(/^using \w+\.Kernel;$/m);
   });
 });
 

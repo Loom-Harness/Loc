@@ -39,6 +39,7 @@
 //     `history`, so it carries "Forbidden: find history" on all five.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { gateSites, type VariantId } from "../ir/authz-emitted-census.js";
@@ -101,7 +102,7 @@ function emit(platform: Platform): Promise<Map<string, string>> {
  *  census that stopped covering it, which must FAIL, not silently skip. */
 async function fileOf(platform: Platform, suffix: string): Promise<string> {
   const files = await emit(platform);
-  const keys = [...files.keys()].filter((k) => k.endsWith(suffix));
+  const keys = dotnetPaths(files, suffix);
   expect(keys, `${platform}: expected exactly one emitted file ending "${suffix}"`).toHaveLength(1);
   return files.get(keys[0]!)!;
 }

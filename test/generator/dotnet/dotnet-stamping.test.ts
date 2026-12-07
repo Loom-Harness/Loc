@@ -15,6 +15,7 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
@@ -45,8 +46,8 @@ describe(".NET lifecycle stamping (AuditableInterceptor)", () => {
   it("keeps stamped entity fields `private set` (no marker, no `internal set` leak)", async () => {
     const files = await generateSystemFiles(SOURCE);
     // No marker interface is emitted — the concrete switch needs none.
-    expect(files.has("api/Domain/Common/IAuditable.cs")).toBe(false);
-    const entity = files.get("api/Domain/Orders/Order.cs")!;
+    expect(dotnetHas(files, "api/Domain/Common/IAuditable.cs")).toBe(false);
+    const entity = dotnetFile(files, "api/Domain/Orders/Order.cs")!;
     expect(entity).not.toMatch(/IAuditable/);
     // Stamped fields are `private set` — EF writes them via metadata.
     expect(entity).toMatch(/public DateTime CreatedAt \{ get; private set; \}/);
@@ -83,13 +84,13 @@ system TS {
 }
 `;
     const files = await generateSystemFiles(claim);
-    const src = files.get("api/Infrastructure/Persistence/AuditableInterceptor.cs")!;
+    const src = dotnetFile(files, "api/Infrastructure/Persistence/AuditableInterceptor.cs")!;
     expect(src).toMatch(
       /ctx\.Entry\(e\)\.Property\(x => x\.TenantId\)\.CurrentValue = RequestContext\.Current!\.CurrentUser!\.TenantId;/,
     );
     // The ambient-accessor usings ride a claim-only stamp too.
-    expect(src).toMatch(/using Api\.Domain\.Common;/);
-    expect(src).toMatch(/using Api\.Auth;/);
+    expect(src).toMatch(/using Api\.Kernel;/);
+    expect(src).toMatch(/using Api\.Platform\.Auth;/);
     // No unbound `currentUser` identifier (the pre-fix, uncompilable emit).
     expect(src).not.toMatch(/= currentUser\./);
   });
@@ -127,7 +128,7 @@ system PS {
 }
 `;
     const files = await generateSystemFiles(twoCaps);
-    const src = files.get("api/Infrastructure/Persistence/AuditableInterceptor.cs")!;
+    const src = dotnetFile(files, "api/Infrastructure/Persistence/AuditableInterceptor.cs")!;
     // The block's extent is anchored on the OPENING brace's indentation and a
     // backreference to it, not on the first `\n<ws>}`.  The arm legitimately
     // contains NESTED blocks now — the F-018 missing-claim guard is one — and a

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateFixtureBackend, generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -51,7 +52,10 @@ describe(".NET in-process event dispatch emission", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
 
     // create(OrderPlaced) starter → INotificationHandler<OrderPlaced>.
-    const start = files.get("Application/Workflows/OrderFulfillmentStartOrderPlacedHandler.cs");
+    const start = dotnetFile(
+      files,
+      "Application/Workflows/OrderFulfillmentStartOrderPlacedHandler.cs",
+    );
     expect(start).toBeDefined();
     expect(start!).toContain(
       "public sealed class OrderFulfillmentStartOrderPlacedHandler : INotificationHandler<OrderPlaced>",
@@ -66,7 +70,10 @@ describe(".NET in-process event dispatch emission", () => {
     expect(start!).toContain("await _events.DispatchAsync(ev, cancellationToken);");
 
     // on(ShipmentRequested) continuation → INotificationHandler<ShipmentRequested>.
-    const onH = files.get("Application/Workflows/OrderFulfillmentOnShipmentRequestedHandler.cs");
+    const onH = dotnetFile(
+      files,
+      "Application/Workflows/OrderFulfillmentOnShipmentRequestedHandler.cs",
+    );
     expect(onH).toBeDefined();
     expect(onH!).toContain(
       "public sealed class OrderFulfillmentOnShipmentRequestedHandler : INotificationHandler<ShipmentRequested>",
@@ -110,7 +117,8 @@ describe(".NET in-process event dispatch emission", () => {
     }
   }
 }`;
-    const onH = (await generateHosted(src)).get(
+    const onH = dotnetFile(
+      await generateHosted(src),
       "Application/Workflows/OrderFulfillmentOnShipmentRequestedHandler.cs",
     )!;
     expect(onH).toBeDefined();
@@ -135,7 +143,8 @@ describe(".NET in-process event dispatch emission", () => {
 
   it("a plain (non-audited) reactor op injects no audit writer", async () => {
     // dispatch-sample's markTracked is not audited → reactor stays audit-free.
-    const onH = (await generate("test/fixtures/dispatch-sample.ddd")).get(
+    const onH = dotnetFile(
+      await generate("test/fixtures/dispatch-sample.ddd"),
       "Application/Workflows/OrderFulfillmentOnShipmentRequestedHandler.cs",
     )!;
     expect(onH).not.toContain("IAuditWriter");
@@ -146,14 +155,16 @@ describe(".NET in-process event dispatch emission", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
 
     // State POCO — correlation field (id-typed) + saga state column.
-    const poco = files.get("Infrastructure/Persistence/Workflows/OrderFulfillmentState.cs") ?? "";
+    const poco =
+      dotnetFile(files, "Infrastructure/Persistence/Workflows/OrderFulfillmentState.cs") ?? "";
     expect(poco).toContain("public sealed class OrderFulfillmentState");
     expect(poco).toContain("public OrderId OrderId { get; set; }");
     expect(poco).toContain("public int Attempts { get; set; }");
 
     // EF configuration — table + correlation PK + id conversion.
     const cfg =
-      files.get(
+      dotnetFile(
+        files,
         "Infrastructure/Persistence/Configurations/OrderFulfillmentStateConfiguration.cs",
       ) ?? "";
     expect(cfg).toContain(
@@ -169,8 +180,8 @@ describe(".NET in-process event dispatch emission", () => {
     expect(cfg).toContain('builder.Property(x => x.Attempts).HasColumnName("attempts");');
 
     // DbContext wires the DbSet + ApplyConfiguration.
-    const db = files.get("Infrastructure/Persistence/AppDbContext.cs") ?? "";
-    expect(db).toContain("using App.Infrastructure.Persistence.Workflows;");
+    const db = dotnetFile(files, "Infrastructure/Persistence/AppDbContext.cs") ?? "";
+    expect(db).toContain("using App.Fulfillment.Infrastructure.Workflows;");
     expect(db).toContain(
       "public DbSet<OrderFulfillmentState> OrderFulfillments => Set<OrderFulfillmentState>();",
     );
@@ -184,7 +195,7 @@ describe(".NET in-process event dispatch emission", () => {
 
     // create: load by correlation, allocate (typed default) + Add when new, save.
     const start =
-      files.get("Application/Workflows/OrderFulfillmentStartOrderPlacedHandler.cs") ?? "";
+      dotnetFile(files, "Application/Workflows/OrderFulfillmentStartOrderPlacedHandler.cs") ?? "";
     expect(start).toContain("var __key = notification.Order;");
     expect(start).toContain(
       "var state = await _sagaState.FindAsync(x => x.OrderId == __key, cancellationToken);",
@@ -195,7 +206,8 @@ describe(".NET in-process event dispatch emission", () => {
 
     // on: route-to-existing, else drop + log event_unrouted (no save).
     const onH =
-      files.get("Application/Workflows/OrderFulfillmentOnShipmentRequestedHandler.cs") ?? "";
+      dotnetFile(files, "Application/Workflows/OrderFulfillmentOnShipmentRequestedHandler.cs") ??
+      "";
     expect(onH).toContain("if (state is null)");
     expect(onH).toContain(
       '_log.LogWarning("{Event} workflow={Workflow} event_type={EventType} key={Key}", "event_unrouted", "OrderFulfillment", "ShipmentRequested", __key);',
@@ -211,12 +223,12 @@ describe(".NET in-process event dispatch emission", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
 
     // IDomainEvent : INotification so the dispatcher can Publish events.
-    const iface = files.get("Domain/Events/IDomainEvent.cs") ?? "";
+    const iface = dotnetFile(files, "Domain/Events/IDomainEvent.cs") ?? "";
     expect(iface).toContain("using Mediator;");
     expect(iface).toContain("public interface IDomainEvent : INotification { }");
 
     // The in-process dispatcher publishes by runtime type (non-generic Publish).
-    const disp = files.get("Infrastructure/Events/InProcessDomainEventDispatcher.cs") ?? "";
+    const disp = dotnetFile(files, "Infrastructure/Events/InProcessDomainEventDispatcher.cs") ?? "";
     expect(disp).toContain(
       "public sealed class InProcessDomainEventDispatcher : IDomainEventDispatcher",
     );
@@ -228,7 +240,7 @@ describe(".NET in-process event dispatch emission", () => {
     // The fixture's `delivery: broadcast` channel makes the hosted deployable
     // realtime, so the in-process dispatcher is the core the realtime
     // decorator wraps rather than the direct `IDomainEventDispatcher`.
-    const prog = files.get("Program.cs") ?? "";
+    const prog = dotnetFile(files, "Program.cs") ?? "";
     expect(prog).toContain("builder.Services.AddScoped<InProcessDomainEventDispatcher>();");
     expect(prog).toContain(
       "new RealtimeDomainEventDispatcher(sp.GetRequiredService<InProcessDomainEventDispatcher>(),",
@@ -238,38 +250,38 @@ describe(".NET in-process event dispatch emission", () => {
 
   it("emits no HTTP command surface for an event-triggered-only workflow", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    const keys = [...files.keys()];
+    const _keys = [...files.keys()];
     // The event-triggered-only saga has no command POST: no Request/Command/
     // Handler facade, no workflows controller (an event has no `<Event>Response`
     // wire DTO, so the bogus route wouldn't even compile).
-    expect(keys).not.toContain("Application/Workflows/OrderFulfillmentRequest.cs");
-    expect(keys).not.toContain("Application/Workflows/OrderFulfillmentCommand.cs");
-    expect(keys).not.toContain("Application/Workflows/OrderFulfillmentHandler.cs");
-    expect(keys).not.toContain("Api/FulfillmentWorkflowsController.cs");
+    expect(dotnetHas(files, "Application/Workflows/OrderFulfillmentRequest.cs")).toBe(false);
+    expect(dotnetHas(files, "Application/Workflows/OrderFulfillmentCommand.cs")).toBe(false);
+    expect(dotnetHas(files, "Application/Workflows/OrderFulfillmentHandler.cs")).toBe(false);
+    expect(dotnetHas(files, "Api/FulfillmentWorkflowsController.cs")).toBe(false);
   });
 
   it("emits no dispatch wiring for a channel-less project (byte-identical / Noop)", async () => {
     const files = await generate("examples/sales.ddd");
     const keys = [...files.keys()];
     // No in-process dispatcher, no reactor handlers.
-    expect(keys).not.toContain("Infrastructure/Events/InProcessDomainEventDispatcher.cs");
+    expect(dotnetHas(files, "Infrastructure/Events/InProcessDomainEventDispatcher.cs")).toBe(false);
     expect(keys.some((k) => /Handler\.cs$/.test(k) && /Start|On/.test(k))).toBe(false);
     // No persisted workflow-state files (placeOrder has no correlation field).
     expect(keys.some((k) => k.startsWith("Infrastructure/Persistence/Workflows/"))).toBe(false);
     expect(keys.some((k) => /State(Configuration)?\.cs$/.test(k))).toBe(false);
 
     // IDomainEvent stays a plain marker; Program.cs keeps the no-op.
-    const iface = files.get("Domain/Events/IDomainEvent.cs") ?? "";
+    const iface = dotnetFile(files, "Domain/Events/IDomainEvent.cs") ?? "";
     expect(iface).toContain("public interface IDomainEvent { }");
     expect(iface).not.toContain("INotification");
-    const prog = files.get("Program.cs") ?? "";
+    const prog = dotnetFile(files, "Program.cs") ?? "";
     expect(prog).toContain(
       "builder.Services.AddSingleton<IDomainEventDispatcher, NoopDomainEventDispatcher>();",
     );
 
     // The command-triggered `placeOrder` workflow still emits its HTTP handler,
     // and its unguarded getById load stays byte-identical (no `?? throw`).
-    const handler = files.get("Application/Workflows/PlaceOrderHandler.cs") ?? "";
+    const handler = dotnetFile(files, "Application/Workflows/PlaceOrderHandler.cs") ?? "";
     expect(handler).toContain(
       "var customer = await _customers.GetByIdAsync(command.CustomerId, cancellationToken);",
     );

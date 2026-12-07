@@ -38,7 +38,7 @@ describe("TPH concrete reference collection → join table", () => {
   it("is created, its owner FK on the shared base table", async () => {
     const files = await generateSystemFiles(SRC);
     const sql = [...files.entries()]
-      .filter(([p]) => p.startsWith("d/Migrations/"))
+      .filter(([p]) => /^d\/(?:[^/]+\/Infrastructure|Host)\/Migrations\//.test(p))
       .map(([, c]) => c.replace(/""/g, '"'))
       .join("\n");
     expect(sql).toContain('CREATE TABLE "parties"."customer_tags" (');

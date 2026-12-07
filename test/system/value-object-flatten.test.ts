@@ -62,7 +62,7 @@ describe("value-object migration — flatten into columns on every backend", () 
     expect(cfg).toMatch(/OwnsOne<Money>\(x => x\.Price, o => \{/);
     expect(cfg).toMatch(/\.HasColumnName\("price_amount"\)/);
     expect(cfg).toMatch(/\.HasColumnName\("price_currency"\)/);
-    const migration = findFile(files, /d\/Migrations\/.*\/\d+_[^/]*\.cs$/);
+    const migration = findFile(files, /d\/.*\/Migrations\/(?:.*\/)?\d+_[^/]*\.cs$/);
     // Inside the C# verbatim @"..." literal the SQL's double quotes are doubled.
     expect(migration).toMatch(/""price_amount""\s+DECIMAL/i);
   });

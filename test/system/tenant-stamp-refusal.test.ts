@@ -16,6 +16,7 @@
 // one forgotten", and a per-backend suite cannot see that.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const SRC = `
@@ -57,7 +58,7 @@ async function files(): Promise<Map<string, string>> {
 /** The one emitted file whose path ends with `suffix`. */
 async function file(suffix: string): Promise<string> {
   const all = await files();
-  const hits = [...all.keys()].filter((p) => p.endsWith(suffix));
+  const hits = dotnetPaths(all, suffix);
   expect(hits, `expected exactly one emitted path ending in ${suffix}`).toHaveLength(1);
   return all.get(hits[0]!)!;
 }
@@ -153,7 +154,7 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
     // Org is the registry: it carries no tenant stamp at all, so a claim-less
     // principal must still be able to create one.  That is the bootstrap.
     const all = await files();
-    const orgDomain = all.get([...all.keys()].find((p) => p.endsWith("app/domain/org.py"))!)!;
+    const orgDomain = all.get(dotnetPaths(all, "app/domain/org.py")[0]!)!;
     expect(orgDomain).not.toContain("ForbiddenError");
   });
 });

@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { plural } from "../../../src/util/naming.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -61,9 +62,9 @@ async function files(platform: string): Promise<Map<string, string>> {
 }
 
 function file(f: Map<string, string>, suffix: string): string {
-  const key = [...f.keys()].find((k) => k.endsWith(suffix));
-  expect(key, `${suffix} not emitted`).toBeDefined();
-  return f.get(key!)!;
+  const text = dotnetFile(f, suffix);
+  expect(text, `${suffix} not emitted`).toBeDefined();
+  return text!;
 }
 
 /** Method names an emitted `interface I<Agg>Repository` declares — every

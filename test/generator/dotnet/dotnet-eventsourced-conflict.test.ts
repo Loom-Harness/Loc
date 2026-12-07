@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const ES = `
@@ -78,9 +79,9 @@ system Shop {
 `;
 
 const at = (files: Map<string, string>, suffix: string): string => {
-  const entry = [...files.entries()].find(([p]) => p.endsWith(suffix));
-  expect(entry, `${suffix} missing`).toBeDefined();
-  return entry![1];
+  const text = dotnetFile(files, suffix);
+  expect(text, `${suffix} missing`).toBeDefined();
+  return text!;
 };
 
 describe(".NET generator — event-sourced concurrency rider", () => {

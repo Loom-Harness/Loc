@@ -6,6 +6,7 @@
 // and the fold-load / append-own-events dispatch handlers.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
@@ -31,7 +32,7 @@ async function gen(): Promise<Map<string, string>> {
 }
 
 const file = (files: Map<string, string>, suffix: string): string =>
-  [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
+  dotnetFile(files, suffix) ?? "";
 
 describe("dotnet event-sourced workflows", () => {
   it("emits a <Wf>State fold class (appliers + _FromEvents + codec)", async () => {
@@ -135,7 +136,7 @@ describe("dotnet event-sourced workflow instance reads", () => {
     expect(ctrl).toContain("public async Task<IActionResult> GetTallyInstanceById(Guid id)");
     // An empty stream is an absent instance: the route raises the shared carrier.
     expect(ctrl).toMatch(
-      /if \(__found is null\) throw new global::\w+\.Domain\.Common\.AggregateNotFoundException\(\$"Tally \{id\} not found"\);/,
+      /if \(__found is null\) throw new global::\w+\.Kernel\.AggregateNotFoundException\(\$"Tally \{id\} not found"\);/,
     );
     expect(ctrl).not.toContain("NotFound()");
     const reads = file(files, "Infrastructure/Persistence/OWorkflowInstanceReads.cs");

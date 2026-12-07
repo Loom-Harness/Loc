@@ -4,6 +4,7 @@
 // `type` discriminator would compile and never take the `T` arm.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -48,7 +49,8 @@ describe("match over a `T?` subject", () => {
   for (const [platform, { file, line }] of Object.entries(EXPECTED)) {
     it(`${platform}: validates and renders a presence check`, async () => {
       const files = await generateSystemFiles(SOURCE(platform));
-      const hit = [...files.entries()].find(([p]) => p.endsWith(file));
+      const hitPath = dotnetPaths(files, file)[0];
+      const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
       expect(hit, `${platform}: no ${file}`).toBeDefined();
       expect(hit![1]).toContain(line);
     });

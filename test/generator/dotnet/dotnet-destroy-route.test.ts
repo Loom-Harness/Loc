@@ -6,6 +6,7 @@
 // (test/generator/hono/hono-destroy-route.test.ts).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const FIXTURE = `
@@ -29,7 +30,7 @@ async function gen(): Promise<Map<string, string>> {
 describe(".NET canonical-destroy → DELETE /{id}", () => {
   it('controller emits a [HttpDelete("{id}")] action dispatching Destroy<Agg>Command', async () => {
     const files = await gen();
-    const controller = files.get("Api/WidgetsController.cs");
+    const controller = dotnetFile(files, "Api/WidgetsController.cs");
     expect(controller, "WidgetsController.cs should be emitted").toBeDefined();
     expect(controller).toContain('[HttpDelete("{id}")]');
     expect(controller).toContain("public async Task<IActionResult> DestroyWidget([FromRoute]");
@@ -44,10 +45,10 @@ describe(".NET canonical-destroy → DELETE /{id}", () => {
 
   it("emits the Destroy command + handler (load → 404 guard → repo.DeleteAsync)", async () => {
     const files = await gen();
-    expect(files.get("Application/Widgets/Commands/DestroyWidgetCommand.cs")).toContain(
+    expect(dotnetFile(files, "Application/Widgets/Commands/DestroyWidgetCommand.cs")).toContain(
       "DestroyWidgetCommand(WidgetId Id)",
     );
-    const handler = files.get("Application/Widgets/Commands/DestroyWidgetHandler.cs");
+    const handler = dotnetFile(files, "Application/Widgets/Commands/DestroyWidgetHandler.cs");
     expect(handler, "DestroyWidgetHandler.cs should be emitted").toBeDefined();
     expect(handler).toContain("await _repo.GetByIdAsync(command.Id, cancellationToken)");
     expect(handler).toContain("throw new AggregateNotFoundException");
@@ -56,10 +57,10 @@ describe(".NET canonical-destroy → DELETE /{id}", () => {
 
   it("repository interface + impl gain DeleteAsync", async () => {
     const files = await gen();
-    expect(files.get("Domain/Widgets/IWidgetRepository.cs")).toContain(
+    expect(dotnetFile(files, "Domain/Widgets/IWidgetRepository.cs")).toContain(
       "Task DeleteAsync(Widget aggregate, CancellationToken cancellationToken = default);",
     );
-    const impl = files.get("Infrastructure/Repositories/WidgetRepository.cs");
+    const impl = dotnetFile(files, "Infrastructure/Repositories/WidgetRepository.cs");
     expect(impl).toContain(
       "public async Task DeleteAsync(Widget aggregate, CancellationToken cancellationToken = default)",
     );
@@ -68,10 +69,10 @@ describe(".NET canonical-destroy → DELETE /{id}", () => {
 
   it("plain aggregate emits no destroy command, action, or DeleteAsync (gating)", async () => {
     const files = await gen();
-    expect(files.has("Application/Gadgets/Commands/DestroyGadgetCommand.cs")).toBe(false);
-    expect(files.get("Api/GadgetsController.cs")).not.toContain("[HttpDelete");
-    expect(files.get("Domain/Gadgets/IGadgetRepository.cs")).not.toContain("DeleteAsync");
-    expect(files.get("Infrastructure/Repositories/GadgetRepository.cs")).not.toContain(
+    expect(dotnetHas(files, "Application/Gadgets/Commands/DestroyGadgetCommand.cs")).toBe(false);
+    expect(dotnetFile(files, "Api/GadgetsController.cs")).not.toContain("[HttpDelete");
+    expect(dotnetFile(files, "Domain/Gadgets/IGadgetRepository.cs")).not.toContain("DeleteAsync");
+    expect(dotnetFile(files, "Infrastructure/Repositories/GadgetRepository.cs")).not.toContain(
       "DeleteAsync",
     );
   });

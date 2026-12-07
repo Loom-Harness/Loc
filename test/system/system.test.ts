@@ -5,6 +5,7 @@ import { URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import {
   generateSystemFiles,
   generateSystemFilesFromProject,
@@ -67,9 +68,11 @@ describe("system / module / deployable", () => {
     const keys = [...files.keys()];
     // Compose at the root.
     expect(keys).toContain("docker-compose.yml");
-    // .NET deployable under api/, slug folder name, capitalised csproj.
-    expect(keys).toContain("api/Api.csproj");
-    expect(keys).toContain("api/Program.cs");
+    // .NET deployable under api/, slug folder name: the solution, the host
+    // project and its entry point.
+    expect(keys).toContain("api/Api.slnx");
+    expect(keys).toContain("api/Host/Host.csproj");
+    expect(keys).toContain("api/Host/Program.cs");
     expect(keys).toContain("api/Dockerfile");
     // Hono deployable under catalog_web/ (camelCase deployable name
     // slugged for docker / filesystem use).
@@ -170,7 +173,7 @@ describe("system / module / deployable", () => {
     const files = await filesFor("examples/acme.ddd");
     const honoIndex = (await acmeOnNode()).get("catalog_web/host/app.ts")!;
     expect(honoIndex).toMatch(/app\.get\("\/health"/);
-    const dotnetProgram = files.get("api/Program.cs")!;
+    const dotnetProgram = dotnetFile(files, "api/Program.cs")!;
     expect(dotnetProgram).toMatch(/app\.MapGet\("\/health"/);
   });
 
@@ -188,7 +191,7 @@ describe("system / module / deployable", () => {
 
     it(".NET backend gets a /ready route that pings the DB", async () => {
       const files = await filesFor("examples/acme.ddd");
-      const program = files.get("api/Program.cs")!;
+      const program = dotnetFile(files, "api/Program.cs")!;
       expect(program).toMatch(/app\.MapGet\("\/ready"/);
       expect(program).toMatch(/db\.Database\.CanConnectAsync/);
       expect(program).toMatch(/statusCode: 503/);
@@ -216,7 +219,7 @@ describe("system / module / deployable", () => {
 
     it(".NET Program.cs fails fast on missing connection string", async () => {
       const files = await filesFor("examples/acme.ddd");
-      const program = files.get("api/Program.cs")!;
+      const program = dotnetFile(files, "api/Program.cs")!;
       expect(program).toMatch(/Missing connection string 'Default'/);
       expect(program).toMatch(/ConnectionStrings__Default/);
     });
@@ -227,7 +230,7 @@ describe("system / module / deployable", () => {
       // land on the structured stream with the cross-backend event
       // names Hono and Phoenix also use.
       const files = await filesFor("examples/acme.ddd");
-      const program = files.get("api/Program.cs")!;
+      const program = dotnetFile(files, "api/Program.cs")!;
       expect(program).toMatch(/ApplicationStopping\.Register/);
       expect(program).toMatch(/"server_shutdown", "SIGTERM"/);
     });
@@ -252,7 +255,7 @@ describe("system / module / deployable", () => {
 
     it(".NET Program.cs brackets the EF boot migrate with catalog events (per-id applied)", async () => {
       const files = await filesFor("examples/acme.ddd");
-      const program = files.get("api/Program.cs")!;
+      const program = dotnetFile(files, "api/Program.cs")!;
       // EF exposes the pending ids before applying, so migration_applied
       // fires per id (no cheap per-migration duration → duration_ms omitted).
       // Across every chain's DbContext, each migrated against its own history.

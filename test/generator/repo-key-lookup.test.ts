@@ -11,6 +11,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFilesOnBackends } from "../_helpers/index.js";
@@ -31,7 +32,7 @@ beforeAll(async () => {
 });
 
 function file(suffix: string): string {
-  const hit = [...files.keys()].find((k) => k.endsWith(suffix));
+  const hit = dotnetPaths(files, suffix)[0];
   if (!hit) throw new Error(`no generated file ends with ${suffix}`);
   return files.get(hit)!;
 }

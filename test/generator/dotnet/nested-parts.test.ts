@@ -5,6 +5,7 @@
 // EF materialises/persists the owned graph, so there are no repository changes.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -28,7 +29,8 @@ const SRC = `
 
 describe("dotnet generator — part-in-part containment", () => {
   it("nests the owned-type config with the direct-parent FK column", async () => {
-    const cfg = (await generateBackendFiles(SRC, "dotnet")).get(
+    const cfg = dotnetFile(
+      await generateBackendFiles(SRC, "dotnet"),
       "Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
     )!;
 
@@ -46,11 +48,11 @@ describe("dotnet generator — part-in-part containment", () => {
   it("brands the nested part ParentId to the direct-parent id type", async () => {
     const files = await generateBackendFiles(SRC, "dotnet");
     // Label's parent is Shipment, so its ParentId is ShipmentId (not OrderId).
-    const label = files.get("Domain/Orders/Label.cs")!;
+    const label = dotnetFile(files, "Domain/Orders/Label.cs")!;
     expect(label).toContain("public ShipmentId ParentId { get; private set; }");
     expect(label).toContain("public ShipmentId ParentId { get; init; } = default!;");
     // Shipment's parent is the root Order → OrderId (unchanged).
-    const shipment = files.get("Domain/Orders/Shipment.cs")!;
+    const shipment = dotnetFile(files, "Domain/Orders/Shipment.cs")!;
     expect(shipment).toContain("public OrderId ParentId { get; private set; }");
   });
 });

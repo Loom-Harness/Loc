@@ -65,7 +65,7 @@ describe("corpus coverage — completeness", () => {
 // would build.
 const PROJECT_MARKER: Record<Backend, (basename: string) => boolean> = {
   node: (f) => f === "package.json",
-  dotnet: (f) => f.endsWith(".csproj"),
+  dotnet: (f) => f.endsWith(".slnx"),
   java: (f) => f === "build.gradle" || f === "build.gradle.kts",
   python: (f) => f === "pyproject.toml",
   vanilla: (f) => f === "mix.exs",

@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../../_helpers/dapper-scope.js";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -72,9 +73,7 @@ function methodBody(repo: string, name: string, returns = "Deep?"): string {
 
 async function repository(opts: { runtime?: boolean } = {}): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const key = [...files.keys()].find((k) =>
-    k.endsWith("Infrastructure/Repositories/DeepRepository.cs"),
-  );
+  const key = dotnetPaths(files, "Infrastructure/Repositories/DeepRepository.cs")[0];
   if (!key) throw new Error("no DeepRepository.cs");
   return inlineDapperScope(files.get(key)!, opts);
 }

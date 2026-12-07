@@ -16,6 +16,7 @@ import type { Model } from "../../src/language/generated/ast.js";
 import { adaptersFor } from "../../src/platform/resolve-adapters.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { diagText } from "../_helpers/diagnostics.js";
+import { dotnetFile, dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 /** The Dapper deployable's DDL, as the assertions below read it: every
@@ -24,7 +25,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
  *  schema-unqualified, lowercased. */
 function dapperDdl(files: Map<string, string>, dir = "api"): string {
   return [...files.entries()]
-    .filter(([p]) => p.startsWith(`${dir}/Migrations/`))
+    .filter(([p]) => p.startsWith(`${dir}/`) && /\/Migrations\//.test(p) && p.endsWith(".cs"))
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([, c]) => [...c.matchAll(/^ {12}@"((?:[^"]|"")*)",$/gm)].map((m) => m[1]).join("\n"))
     .join("\n")
@@ -92,10 +93,10 @@ describe("dapper persistence adapter — dotnet (Phase 5c)", () => {
     const { files, errors } = await emit(sys("dapper"));
     expect(errors).toEqual([]);
     // Dapper schema bootstrap replaces the EF DbContext + migrations.
-    expect(files.has("api/Infrastructure/Persistence/DbSchema.cs")).toBe(true);
-    expect(files.has("api/Infrastructure/Persistence/AppDbContext.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/DbSchema.cs")).toBe(true);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/AppDbContext.cs")).toBe(false);
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/OrderRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!,
     );
     expect(repo).toContain("private readonly NpgsqlDataSource _db;");
     expect(repo).toContain("Order._Create(new Order.__State"); // hydration seam
@@ -122,33 +123,33 @@ describe("dapper persistence adapter — dotnet (Phase 5c)", () => {
     );
     // The persistence-neutral exception is emitted into Domain.Common (Dapper
     // only — EF keys its 409 arm on DbUpdateConcurrencyException).
-    expect(files.get("api/Domain/Common/DomainException.cs")!).toContain(
+    expect(dotnetFile(files, "api/Domain/Common/DomainException.cs")!).toContain(
       "public sealed class ConcurrencyConflictException : Exception",
     );
     // The exception filter maps it to the same 409 (status + Problem shape) the
     // EF arm produces — only the caught type differs.
-    const filter = files.get("api/Api/DomainExceptionFilter.cs")!;
+    const filter = dotnetFile(files, "api/Api/DomainExceptionFilter.cs")!;
     expect(filter).toContain("if (context.Exception is ConcurrencyConflictException)");
     expect(filter).not.toContain("DbUpdateConcurrencyException"); // no EF type on the dapper path
     // schema DDL + Npgsql/Dapper deps + connection wiring.
     expect(dapperDdl(files)).toContain("create table orders");
-    expect(files.get("api/Api.csproj")).toContain('Include="Dapper"');
-    expect(files.get("api/Api.csproj")).not.toContain("EntityFrameworkCore");
-    expect(files.get("api/Program.cs")).toContain("DbSchema.EnsureAsync");
+    expect(dotnetFile(files, "api/Api.csproj")).toContain('Include="Dapper"');
+    expect(dotnetFile(files, "api/Api.csproj")).not.toContain("EntityFrameworkCore");
+    expect(dotnetFile(files, "api/Program.cs")).toContain("DbSchema.EnsureAsync");
   });
 
   it("the efcore default is unchanged (EF DbContext, no DbSchema)", async () => {
     const { files, errors } = await emit(sys("efcore"));
     expect(errors).toEqual([]);
-    expect(files.has("api/Infrastructure/Persistence/AppDbContext.cs")).toBe(true);
-    expect(files.has("api/Infrastructure/Persistence/DbSchema.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/AppDbContext.cs")).toBe(true);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/DbSchema.cs")).toBe(false);
     // The persistence-neutral ConcurrencyConflictException is Dapper-only — the
     // EF path keys its 409 arm on DbUpdateConcurrencyException, so Domain.Common
     // stays byte-identical (no new exception class).
-    expect(files.get("api/Domain/Common/DomainException.cs")!).not.toContain(
+    expect(dotnetFile(files, "api/Domain/Common/DomainException.cs")!).not.toContain(
       "ConcurrencyConflictException",
     );
-    expect(files.get("api/Api/DomainExceptionFilter.cs")!).toContain(
+    expect(dotnetFile(files, "api/Api/DomainExceptionFilter.cs")!).toContain(
       "DbUpdateConcurrencyException",
     );
   });
@@ -178,7 +179,7 @@ system D {
     const { files, errors } = await emit(esSys);
     expect(errors).toEqual([]);
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/AccountRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/AccountRepository.cs")!,
     );
     expect(repo).toContain("Account._FromEvents(id, __rows.Select(RowToEvent).ToList());");
     // The aggregate's stream lives in the single per-context event log
@@ -223,7 +224,7 @@ system D {
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the event-sourced-containment gate is lifted
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/AccountRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/AccountRepository.cs")!,
     );
     // Still the raw-Npgsql event store — folds the stream, no child-table load.
     expect(repo).toContain("Account._FromEvents(id, __rows.Select(RowToEvent).ToList());");
@@ -265,7 +266,7 @@ system D {
     const { files, errors } = await emit(SRC);
     expect(errors).toEqual([]);
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/OrderRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!,
     );
     // The root row carries no tags column; the join table does.
     expect(repo).not.toContain("tags { get; set; }");
@@ -309,7 +310,7 @@ system D {
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // no longer rejected by the find-predicate gate
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/OrderRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!,
     );
     // The membership predicate becomes an EXISTS subquery over the join table,
     // correlated on the owner row's id (the raw-SQL mirror of EF's `.Any(...)`).
@@ -328,9 +329,7 @@ system D {
       sys("dapper", "passwordHash: string secret\n        version: int token"),
     );
     expect(errors).toEqual([]);
-    const repo = inlineDapperScope(
-      [...files.entries()].find(([k]) => k.endsWith("Repositories/OrderRepository.cs"))![1],
-    );
+    const repo = inlineDapperScope(dotnetFile(files, "Repositories/OrderRepository.cs")!);
     // The columns persist like any field; the shared CQRS layer owns the
     // wire stripping.
     expect(repo).toContain("password_hash");
@@ -356,7 +355,7 @@ system D {
 }`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the dapper seed gate is lifted
-    const seed = files.get("api/Infrastructure/Persistence/Seed.cs")!;
+    const seed = dotnetFile(files, "api/Infrastructure/Persistence/Seed.cs")!;
     expect(seed).toBeDefined();
     // Framed on Npgsql+Dapper, not the EF AppDbContext.
     expect(seed).toContain(
@@ -374,7 +373,7 @@ system D {
     );
     // Program.cs resolves the singleton NpgsqlDataSource from a scope (which
     // also resolves the scoped I<Agg>Repository the domain path uses).
-    const program = files.get("api/Program.cs")!;
+    const program = dotnetFile(files, "api/Program.cs")!;
     expect(program).toContain(
       "var seedDb = seedScope.ServiceProvider.GetRequiredService<NpgsqlDataSource>();",
     );
@@ -404,10 +403,10 @@ system D {
     expect(errors).toEqual([]); // the workflow-subscription gate is lifted
     // The persistence-neutral saga handler injects ISagaStateStore<WState>;
     // the Dapper closed adapter replaces the EF one (no AppDbContext).
-    const ports = files.get("api/Infrastructure/Persistence/DapperPersistencePorts.cs")!;
+    const ports = dotnetFile(files, "api/Infrastructure/Persistence/DapperPersistencePorts.cs")!;
     expect(ports).toBeDefined();
     expect(ports).toContain(
-      "public sealed class DapperWStateStore : ISagaStateStore<global::Api.Infrastructure.Persistence.Workflows.WState>",
+      "public sealed class DapperWStateStore : ISagaStateStore<global::Api.Platform.Persistence.Workflows.WState>",
     );
     expect(ports).toContain("private readonly NpgsqlDataSource _db;");
     expect(ports).toContain("public sealed class DapperUnitOfWork : IUnitOfWork");
@@ -415,20 +414,20 @@ system D {
     // The saga-state table ships in DbSchema (not an EF migration).
     expect(dapperDdl(files)).toContain("create table ws (");
     // Ephemeral channel → NO outbox (no durable events).
-    expect(files.has("api/Infrastructure/Events/OutboxRelayService.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Infrastructure/Events/OutboxRelayService.cs")).toBe(false);
     // The workflow instances read controller reads through NpgsqlDataSource.
-    const ctrl = files.get("api/Api/OWorkflowInstancesController.cs")!;
+    const ctrl = dotnetFile(files, "api/Api/OWorkflowInstancesController.cs")!;
     expect(ctrl).toContain("private readonly NpgsqlDataSource _db;");
     expect(ctrl).not.toContain("AppDbContext");
     // No EF PersistencePorts / DbContext on the Dapper deployable.
-    expect(files.has("api/Infrastructure/Persistence/PersistencePorts.cs")).toBe(false);
-    expect(files.has("api/Infrastructure/Persistence/AppDbContext.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/PersistencePorts.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/AppDbContext.cs")).toBe(false);
     // Program.cs binds the closed Dapper port + the saga store (no open generics).
-    const program = files.get("api/Program.cs")!;
+    const program = dotnetFile(files, "api/Program.cs")!;
     expect(program).toContain(
-      "builder.Services.AddScoped<Api.Domain.Common.IUnitOfWork, Api.Infrastructure.Persistence.DapperUnitOfWork>();",
+      "builder.Services.AddScoped<Api.Kernel.IUnitOfWork, Api.Platform.Persistence.DapperUnitOfWork>();",
     );
-    expect(program).toContain("Api.Infrastructure.Persistence.DapperWStateStore>();");
+    expect(program).toContain("Api.Platform.Persistence.DapperWStateStore>();");
   });
 
   it("accepts a durable channel; emits the Dapper outbox dispatcher + relay + _outbox DDL", async () => {
@@ -449,23 +448,26 @@ system D {
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
     // Dapper outbox dispatcher + relay — raw Npgsql, no AppDbContext / EF.
-    const dispatcher = files.get("api/Infrastructure/Events/OutboxDomainEventDispatcher.cs")!;
+    const dispatcher = dotnetFile(
+      files,
+      "api/Infrastructure/Events/OutboxDomainEventDispatcher.cs",
+    )!;
     expect(dispatcher).toContain("private readonly NpgsqlDataSource _db;");
     expect(dispatcher).toContain("INSERT INTO _outbox (type, payload)");
     expect(dispatcher).not.toContain("AppDbContext");
-    const relay = files.get("api/Infrastructure/Events/OutboxRelayService.cs")!;
+    const relay = dotnetFile(files, "api/Infrastructure/Events/OutboxRelayService.cs")!;
     expect(relay).toContain(": BackgroundService");
     expect(relay).toContain("FROM _outbox WHERE dispatched_at IS NULL");
     expect(relay).not.toContain("Microsoft.EntityFrameworkCore");
     // The _outbox DDL ships in DbSchema (not an EF migration); the EF
     // OutboxMessage POCO is NOT emitted on the Dapper path.
     expect(dapperDdl(files)).toContain("create table _outbox (");
-    expect(files.has("api/Infrastructure/Persistence/OutboxMessage.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/OutboxMessage.cs")).toBe(false);
     // The consumer inbox ships beside it; the saga table carries no dedupe
     // column (absence: no compile or booted tier observes a missing column).
     expect(dapperDdl(files)).not.toContain("last_event_id");
     // Program.cs registers the same three dispatcher/relay lines the EF path uses.
-    const program = files.get("api/Program.cs")!;
+    const program = dotnetFile(files, "api/Program.cs")!;
     expect(program).toContain("builder.Services.AddHostedService<OutboxRelayService>();");
     expect(program).toContain(
       "builder.Services.AddScoped<IDomainEventDispatcher, OutboxDomainEventDispatcher>();",
@@ -496,16 +498,19 @@ system D {
       }`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
-    const ports = files.get("api/Infrastructure/Persistence/DapperPersistencePorts.cs")!;
+    const ports = dotnetFile(files, "api/Infrastructure/Persistence/DapperPersistencePorts.cs")!;
     // Per-context Dapper event store over the shared <ctx>_events log.
     expect(ports).toContain(
-      "public sealed class DapperOEventRecordStore : IWorkflowEventStore<global::Api.Infrastructure.Persistence.Events.OEventRecord>",
+      "public sealed class DapperOEventRecordStore : IWorkflowEventStore<global::Api.Platform.Persistence.Events.OEventRecord>",
     );
     expect(ports).toContain("FROM o_events WHERE stream_type = @streamType");
     // The persistence-neutral event-record POCO is reused (no EF config).
-    expect(files.has("api/Infrastructure/Persistence/Events/OEventRecord.cs")).toBe(true);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/Events/OEventRecord.cs")).toBe(true);
     expect(
-      files.has("api/Infrastructure/Persistence/Configurations/OEventRecordConfiguration.cs"),
+      dotnetHas(
+        files,
+        "api/Infrastructure/Persistence/Configurations/OEventRecordConfiguration.cs",
+      ),
     ).toBe(false);
     // The <ctx>_events log ships in DbSchema.
     expect(dapperDdl(files)).toContain("create table o_events (");
@@ -533,9 +538,11 @@ system D {
     expect(errors).toEqual([]);
     // The containment column serialises each part's ToSnapshot; the nested
     // Item folds inside BoxSnapshot (no child table for the embedded shape).
-    const repo = inlineDapperScope(files.get("api/Infrastructure/Repositories/CartRepository.cs")!);
+    const repo = inlineDapperScope(
+      dotnetFile(files, "api/Infrastructure/Repositories/CartRepository.cs")!,
+    );
     expect(repo).toContain("aggregate.Boxes.Select(__x => __x.ToSnapshot()).ToList()");
-    const snaps = files.get("api/Domain/Carts/CartSnapshots.cs")!;
+    const snaps = dotnetFile(files, "api/Domain/Carts/CartSnapshots.cs")!;
     // Nested Item's snapshot ParentId brands to its DIRECT parent Box, not Cart.
     expect(snaps).toMatch(
       /record ItemSnapshot\s*\{\s*public ItemId Id \{ get; init; \}\s*public BoxId ParentId/,
@@ -585,7 +592,7 @@ system D {
     expect(schema).toContain("create table ship_infos");
     expect(schema).toContain("create index line_items_order_id_idx");
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/OrderRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!,
     );
     // The root has no flat `Map` (reads reconstruct via HydrateAsync); children
     // hydrate through the part's own `_Create(State)` seam.
@@ -649,7 +656,7 @@ system D {
     expect(schema).toContain("create table items");
     expect(schema).toContain("create table tags");
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/OrderRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!,
     );
     // The parent part's Map threads the grandchild dictionaries; its ParentId is
     // typed to the ROOT (Box.State.ParentId : OrderId), the grandchild's to Box.
@@ -700,7 +707,7 @@ system D {
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the contains+association gate is lifted
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/OrderRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!,
     );
     // Both the child-table hydrator and the ref-collection loader are emitted.
     expect(repo).toContain("private static async Task<List<Order>> HydrateAsync(");
@@ -791,7 +798,7 @@ system D {
     expect(schema).toMatch(/create table tags \(/);
     expect(schema).toContain("line_item_id");
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/OrderRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!,
     );
     expect(repo).toContain("INSERT INTO tags");
     expect(repo).toContain("FROM tags WHERE line_item_id = ANY(@ids)");
@@ -841,7 +848,9 @@ system D {
     // The repository (de)serialises the whole aggregate through the snapshot,
     // stamping the row's version onto it so the optimistic-concurrency CAS
     // compares against the persisted value.
-    const repo = inlineDapperScope(files.get("api/Infrastructure/Repositories/CartRepository.cs")!);
+    const repo = inlineDapperScope(
+      dotnetFile(files, "api/Infrastructure/Repositories/CartRepository.cs")!,
+    );
     expect(repo).toContain(
       "Cart.FromSnapshot(System.Text.Json.JsonSerializer.Deserialize<CartSnapshot>(__d.data, __json)! with { RowVersion = __d.row_version })",
     );
@@ -858,13 +867,16 @@ system D {
     expect(repo).toContain("RunFindAllByCartsByCustomerAsync(");
     expect(repo).toContain("IEnumerable<Cart> __q = __all.Where(x => (x.Customer == customer));");
     // Snapshot DTOs are emitted; the EF <Agg>Document POCO / configuration are NOT.
-    expect(files.has("api/Domain/Carts/CartSnapshots.cs")).toBe(true);
-    expect(files.has("api/Domain/Carts/CartDocument.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Domain/Carts/CartSnapshots.cs")).toBe(true);
+    expect(dotnetHas(files, "api/Domain/Carts/CartDocument.cs")).toBe(false);
     expect(
-      files.has("api/Infrastructure/Persistence/Configurations/CartDocumentConfiguration.cs"),
+      dotnetHas(
+        files,
+        "api/Infrastructure/Persistence/Configurations/CartDocumentConfiguration.cs",
+      ),
     ).toBe(false);
     // No EF AppDbContext on the Dapper deployable.
-    expect(files.has("api/Infrastructure/Persistence/AppDbContext.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/AppDbContext.cs")).toBe(false);
   });
 });
 
@@ -911,7 +923,9 @@ system D {
     expect(schema).toContain("coupon jsonb"); // single optional → nullable
     expect(schema).not.toContain("create table cart_lines");
     expect(schema).not.toContain("create table coupons");
-    const repo = inlineDapperScope(files.get("api/Infrastructure/Repositories/CartRepository.cs")!);
+    const repo = inlineDapperScope(
+      dotnetFile(files, "api/Infrastructure/Repositories/CartRepository.cs")!,
+    );
     // The JSONB options field + the snapshot (de)serialisation.
     expect(repo).toContain("private static readonly System.Text.Json.JsonSerializerOptions __json");
     expect(repo).toContain(
@@ -927,8 +941,8 @@ system D {
     expect(repo).toContain("private static Cart Create(__Row r)");
     expect(repo).not.toContain("HydrateAsync");
     // Snapshot DTOs emitted; no EF document/owned config on the Dapper path.
-    expect(files.has("api/Domain/Carts/CartSnapshots.cs")).toBe(true);
-    expect(files.has("api/Infrastructure/Persistence/AppDbContext.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Domain/Carts/CartSnapshots.cs")).toBe(true);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/AppDbContext.cs")).toBe(false);
   });
 });
 
@@ -976,7 +990,7 @@ system D {
     expect(schema).toContain("create table vendors");
     expect(schema).not.toContain("create table parties");
     const customer = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/CustomerRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/CustomerRepository.cs")!,
     );
     // The concrete's Map hydrates the merged (inherited + own) State fields.
     expect(customer).toContain("Name = r.name,");
@@ -984,7 +998,7 @@ system D {
     expect(customer).toContain("CreditLimit = r.credit_limit,");
     // The polymorphic base reader merges each concrete's All() in Id order.
     const base = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/PartyRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/PartyRepository.cs")!,
     );
     expect(base).toContain("result.AddRange((await _customerRepo.All(cancellationToken)).Select(");
     expect(base).toContain("result.AddRange((await _vendorRepo.All(cancellationToken)).Select(");
@@ -1028,7 +1042,7 @@ system D {
     expect(schema).toContain("foreign key (party_id) references parties on delete cascade");
     expect(schema).toContain("create table customer_tags");
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/CustomerRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/CustomerRepository.cs")!,
     );
     // Containment child rows FK the shared base row (`party_id = aggregate.Id`);
     // the part's State.ParentId is typed to the concrete (Note.State : CustomerId).
@@ -1100,7 +1114,7 @@ system D {
   it("the concrete repo targets the shared table, filters + inserts the discriminator, threads the base id", async () => {
     const { files } = await emit(TPH);
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/CustomerRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/CustomerRepository.cs")!,
     );
     // Shared base id class, not a per-concrete CustomerId.
     expect(repo).toContain(
@@ -1126,17 +1140,17 @@ system D {
   it("the abstract base emits the mapped entity but NO EF configuration on Dapper", async () => {
     const { files } = await emit(TPH);
     // The persistence-agnostic base entity (owns the shared PartyId) is emitted.
-    const base = files.get("api/Domain/Parties/Party.cs")!;
+    const base = dotnetFile(files, "api/Domain/Parties/Party.cs")!;
     expect(base).toContain("public abstract class Party");
     expect(base).toContain("public PartyId Id");
     // No EF configuration (it would reference Microsoft.EntityFrameworkCore).
-    expect(files.has("api/Infrastructure/Persistence/Configurations/PartyConfiguration.cs")).toBe(
-      false,
-    );
+    expect(
+      dotnetHas(files, "api/Infrastructure/Persistence/Configurations/PartyConfiguration.cs"),
+    ).toBe(false);
     // Dapper renders the TPH polymorphic base read: one SELECT over the shared
     // table, routed as `GET /api/parties` (the EF path emits no TPH base reader).
-    expect(files.has("api/Infrastructure/Repositories/PartyRepository.cs")).toBe(true);
-    expect(files.has("api/Api/PartiesController.cs")).toBe(true);
+    expect(dotnetHas(files, "api/Infrastructure/Repositories/PartyRepository.cs")).toBe(true);
+    expect(dotnetHas(files, "api/Api/PartiesController.cs")).toBe(true);
   });
 });
 
@@ -1150,10 +1164,9 @@ describe("dapper capability filters", () => {
       sys("dapper", "archived: bool\n        filter !this.archived"),
     );
     expect(errors).toEqual([]);
-    const repo = inlineDapperScope(
-      [...files.entries()].find(([k]) => k.endsWith("Repositories/OrderRepository.cs"))![1],
-      { runtime: true },
-    );
+    const repo = inlineDapperScope(dotnetFile(files, "Repositories/OrderRepository.cs")!, {
+      runtime: true,
+    });
     // GetById + FindManyByIds + findAll + the named find all carry it.
     expect(repo).toContain("WHERE id = @id AND (NOT archived)");
     expect(repo).toContain("WHERE id = ANY(@ids) AND (NOT archived)");
@@ -1168,10 +1181,9 @@ describe("dapper capability filters", () => {
         stamp onUpdate { updatedAt := now() }`;
     const { files, errors } = await emit(sys("dapper", body));
     expect(errors).toEqual([]);
-    const repo = inlineDapperScope(
-      [...files.entries()].find(([k]) => k.endsWith("Repositories/OrderRepository.cs"))![1],
-      { runtime: true },
-    );
+    const repo = inlineDapperScope(dotnetFile(files, "Repositories/OrderRepository.cs")!, {
+      runtime: true,
+    });
     // Stamps bind as column params (the entity's fields are `{ get; private
     // set; }`, so the Dapper repo can't mutate them — it computes a local and
     // binds it, reaching both the INSERT and the ON CONFLICT SET).
@@ -1244,7 +1256,7 @@ system D {
     const { files, errors } = await emit(AUTH_SRC);
     expect(errors).toEqual([]); // both principal gates are lifted
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/InvoiceRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/InvoiceRepository.cs")!,
       { runtime: true },
     );
     // Principal filter → a `@__cu_operatingOrg` param bound from the request
@@ -1264,14 +1276,14 @@ system D {
     expect(repo).not.toContain("aggregate.UpdatedBy =");
     // No EF SaveChangesInterceptor is emitted on the Dapper deployable (it would
     // reference Microsoft.EntityFrameworkCore, absent here).
-    expect(files.has("api/Infrastructure/Persistence/AuditableInterceptor.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/AuditableInterceptor.cs")).toBe(false);
   });
 
   it("widens the read-predicate subset: `currentUser.<claim>` in a criterion", async () => {
     const { files, errors } = await emit(AUTH_SRC);
     expect(errors).toEqual([]); // the Dapper predicate currentUser gate is lifted
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/InvoiceRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/InvoiceRepository.cs")!,
       { runtime: true },
     );
     // The criterion's retrieval binds its own `@__cu_id` ref and the inherited
@@ -1318,7 +1330,7 @@ system D {
     const { files, errors } = await emit(PROV_SRC);
     expect(errors).toEqual([]); // the dapper provenance gate is lifted
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/OrderRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!,
     );
     // Co-located `total_provenance` jsonb column round-trips the lineage.
     expect(repo).toContain("public string? total_provenance { get; set; }");
@@ -1330,10 +1342,13 @@ system D {
     expect(repo).toContain("foreach (var __lin in aggregate.DrainProv())");
     expect(repo).toContain("INSERT INTO provenance_records (trace_id, snapshot_id, target_type");
     // The shared lineage SDK is emitted; the EF history POCO/config are not.
-    expect(files.has("api/Domain/Common/ProvLineage.cs")).toBe(true);
-    expect(files.has("api/Infrastructure/Persistence/ProvenanceRecord.cs")).toBe(false);
+    expect(dotnetHas(files, "api/Domain/Common/ProvLineage.cs")).toBe(true);
+    expect(dotnetHas(files, "api/Infrastructure/Persistence/ProvenanceRecord.cs")).toBe(false);
     expect(
-      files.has("api/Infrastructure/Persistence/Configurations/ProvenanceRecordConfiguration.cs"),
+      dotnetHas(
+        files,
+        "api/Infrastructure/Persistence/Configurations/ProvenanceRecordConfiguration.cs",
+      ),
     ).toBe(false);
     // DbSchema owns the history table + co-located column DDL — the Dapper path
     // emits no migration FILES, so this bootstrap is the only thing that creates
@@ -1374,7 +1389,7 @@ system D {
     const { files, errors } = await emit(SRC);
     expect(errors).toEqual([]); // the dapper retrieval gate is lifted
     const repo = inlineDapperScope(
-      files.get("api/Infrastructure/Repositories/CustomerRepository.cs")!,
+      dotnetFile(files, "api/Infrastructure/Repositories/CustomerRepository.cs")!,
     );
     // The retrieval signature carries the domain-termed `FilterBypass` param
     // (named-filter-bypass.md §11 / audit S7) uniformly with the EF path — no EF
@@ -1395,8 +1410,8 @@ system D {
 
   it("emits no Ardalis Specification / dependency on the Dapper axis", async () => {
     const { files } = await emit(SRC);
-    expect([...files.keys()].some((k) => k.endsWith("Spec.cs"))).toBe(false);
-    expect(files.get("api/Api.csproj")!).not.toContain("Ardalis");
+    expect(dotnetHas(files, "Spec.cs")).toBe(false);
+    expect(dotnetFile(files, "api/Api.csproj")!).not.toContain("Ardalis");
   });
 });
 
@@ -1435,7 +1450,7 @@ system H {
   it("renders the tenant floor on every read and binds every parameter it names", async () => {
     const { files, errors } = await emit(scoped);
     expect(errors, `expected clean generation, got: ${errors.join(" | ")}`).toEqual([]);
-    const rawRepo = files.get("api/Infrastructure/Repositories/AccountRepository.cs");
+    const rawRepo = dotnetFile(files, "api/Infrastructure/Repositories/AccountRepository.cs");
     expect(rawRepo, "no Dapper AccountRepository emitted").toBeDefined();
     const repo = inlineDapperScope(rawRepo!);
     // Every SELECT over the aggregate's table carries the floor — the by-id
@@ -1472,7 +1487,9 @@ system H {
   it("binds the registry self-scope claim as a PARSED uuid, not the text claim", async () => {
     const { files, errors } = await emit(scoped);
     expect(errors).toEqual([]);
-    const repo = inlineDapperScope(files.get("api/Infrastructure/Repositories/OrgRepository.cs")!);
+    const repo = inlineDapperScope(
+      dotnetFile(files, "api/Infrastructure/Repositories/OrgRepository.cs")!,
+    );
     expect(repo, "no Dapper OrgRepository emitted").toBeDefined();
     // The comparison names the uuid param…
     expect(repo).toContain("id = @__cu_tenantId__uuid");
@@ -1499,6 +1516,8 @@ system H {
       scoped.replace("allow local on Account", "deny on Account"),
     );
     expect(errors).toEqual([]);
-    expect(files.get("api/Infrastructure/Repositories/AccountRepository.cs")).toContain("1 = 0");
+    expect(dotnetFile(files, "api/Infrastructure/Repositories/AccountRepository.cs")).toContain(
+      "1 = 0",
+    );
   });
 });

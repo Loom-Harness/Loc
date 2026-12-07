@@ -21,6 +21,7 @@
 // name fails here rather than in `dotnet build`.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -51,9 +52,9 @@ async function files(persistence: string, fields: string): Promise<Map<string, s
 }
 
 function file(f: Map<string, string>, suffix: string): string {
-  const key = [...f.keys()].find((k) => k.endsWith(suffix));
-  expect(key, `${suffix} not emitted`).toBeDefined();
-  return f.get(key!)!;
+  const text = dotnetFile(f, suffix);
+  expect(text, `${suffix} not emitted`).toBeDefined();
+  return text!;
 }
 
 /** Names of the NESTED types a C# source declares (`public sealed class X`

@@ -2,10 +2,12 @@
 using System;
 using Xunit;
 using AwesomeAssertions;
-using Api.Domain.Orders;
-using Api.Domain.Common;
-using Api.Domain.Enums;
-using Api.Domain.Ids;
+using Api.Orders.Domain.Orders;
+using Api.Kernel;
+using Api.Orders.Domain.Enums;
+using Api.Products.Contracts;
+using Api.Orders.Contracts;
+using Api.Customers.Contracts;
 
 namespace Api.Tests.Orders;
 

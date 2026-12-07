@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -29,14 +30,14 @@ system Shop {
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string | undefined =>
-  [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
+  dotnetFile(files, suffix);
 
 describe("dotnet: value-object + domain-service unit tests", () => {
   it("emits a VO test class importing Domain.ValueObjects", async () => {
     const files = await generateSystemFiles(SRC);
     const vo = get(files, "ValueObjects/MoneyTests.cs");
     expect(vo, "MoneyTests.cs").toBeDefined();
-    expect(vo).toContain("using Api.Domain.ValueObjects;");
+    expect(vo).toContain("using Api.Orders.Domain.ValueObjects;");
     expect(vo).toContain("public sealed class MoneyTests");
     // The VO invariant's own exception type: `Assert.Throws<T>` is exact-type.
     expect(vo).toContain("Assert.Throws<ValueObjectInvariantException>");
@@ -46,7 +47,7 @@ describe("dotnet: value-object + domain-service unit tests", () => {
     const files = await generateSystemFiles(SRC);
     const svc = get(files, "Services/PricingTests.cs");
     expect(svc, "PricingTests.cs").toBeDefined();
-    expect(svc).toContain("using Api.Domain.Services;");
+    expect(svc).toContain("using Api.Orders.Domain.Services;");
     expect(svc).toContain("Pricing.WithTax(");
   });
 

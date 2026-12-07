@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { nodeFile } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -27,11 +28,12 @@ const on = (platform: string): string =>
   FIXTURE.replace("platform: node", `platform: ${platformSource(platform)}`);
 
 function file(files: Map<string, string>, suffix: string): string {
-  const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (hit) return hit[1];
   // A node path names its file in the pre-split layout; `nodeFile` finds it
   // (and joins a barrel's per-context pieces).
-  const dep = [...files.keys()].find((k) => k.endsWith("/host/app.ts"))?.split("/host/")[0];
+  const dep = dotnetPaths(files, "/host/app.ts")[0]?.split("/host/")[0];
   const moved = dep === undefined ? undefined : nodeFile(files, `${dep}/${suffix}`);
   if (moved === undefined) throw new Error(`no generated file ending in ${suffix}`);
   return moved;
@@ -154,7 +156,7 @@ describe("dotnet (EF Core): tenant-scoped fold", async () => {
   });
 
   it("the fold reads the event origin, keys and stamps the row", () => {
-    expect(handler).toContain("var __origin = global::Api.Auth.User.CurrentEventOrigin();");
+    expect(handler).toContain("var __origin = global::Api.Kernel.User.CurrentEventOrigin();");
     expect(handler).toContain("FindAsync(x => x.TenantId == __tenant && x.Acct == __key");
     expect(handler).toContain(
       "state = new TotalsRow { Acct = __key, TenantId = __tenant, Paid = 0, Deposited = 0 };",
