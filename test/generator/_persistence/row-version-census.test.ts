@@ -30,8 +30,15 @@ import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.
 /** One backend × persistence adapter, paired with a frontend so every client
  *  family is reached too (the frontend's api client echoes the counter as
  *  `If-Match`). */
-const TARGETS: readonly { readonly backend: string; readonly frontend: string | null }[] = [
+const TARGETS: readonly {
+  readonly backend: string;
+  readonly frontend: string | null;
+  /** Serve the routes `scaffoldApi` writes into `scaffoldHandlers` bodies,
+   *  whose concurrency check rides a dispatch carrier of its own. */
+  readonly scaffolded?: true;
+}[] = [
   { backend: "node", frontend: "react" },
+  { backend: "node", frontend: null, scaffolded: true },
   { backend: "node { persistence: mikroorm }", frontend: "vue" },
   { backend: "dotnet", frontend: "svelte" },
   { backend: "dotnet { persistence: dapper }", frontend: "angular" },
@@ -41,7 +48,12 @@ const TARGETS: readonly { readonly backend: string; readonly frontend: string | 
   { backend: "elixir", frontend: null },
 ];
 
-function model(backend: string, frontend: string | null, userVersion: boolean): string {
+function model(
+  backend: string,
+  frontend: string | null,
+  userVersion: boolean,
+  scaffolded = false,
+): string {
   const v = (type: string): string => (userVersion ? `\n        version: ${type}` : "");
   const be =
     backend === "elixir"
@@ -56,7 +68,7 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
     : "";
   return `system P {
   subdomain S {
-    context C {
+    context C${scaffolded ? " with scaffoldHandlers" : ""} {
       aggregate Doc with crudish {
         title: string${v("int immutable = 1")}
       }
@@ -75,7 +87,7 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
       repository Ords for Ord { }
     }
   }
-  api A from S
+  api A ${scaffolded ? "with scaffoldApi(of: S)" : "from S"}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui Web with scaffold(subdomains: [S]) { ${webFramework} }
@@ -153,10 +165,10 @@ function leftovers(files: Map<string, string>): string[] {
 
 describe("row-version census — the concurrency counter is never spelled `version`", () => {
   for (const t of TARGETS) {
-    const label = `${t.backend}${t.frontend ? ` + ${t.frontend}` : ""}`;
+    const label = `${t.backend}${t.frontend ? ` + ${t.frontend}` : ""}${t.scaffolded ? " (scaffolded)" : ""}`;
 
     it(`${label}: no generated code line names a bare \`version\``, async () => {
-      const files = await generateSystemFiles(model(t.backend, t.frontend, false));
+      const files = await generateSystemFiles(model(t.backend, t.frontend, false, t.scaffolded));
       const hits = leftovers(files);
       expect(
         hits,
@@ -170,7 +182,7 @@ describe("row-version census — the concurrency counter is never spelled `versi
     }, 120_000);
 
     it(`${label}: a user \`version\` field is plain data beside the \`row_version\` counter`, async () => {
-      const files = await generateSystemFiles(model(t.backend, t.frontend, true));
+      const files = await generateSystemFiles(model(t.backend, t.frontend, true, t.scaffolded));
       const all = [...files.values()].join("\n");
       expect(all).toMatch(/\b(rowVersion|RowVersion|row_version)\b/);
       // The counter's `DEFAULT 1` lands on `row_version`, never on the user's

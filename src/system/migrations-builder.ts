@@ -13,6 +13,11 @@ import {
 } from "../ir/enrich/storage-names.js";
 import { eventLogCarriesTenant, STREAM_TENANT_METADATA } from "../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS, DELIVERY_KEY_INDEX } from "../ir/plan/delivery.js";
+import {
+  IDEMPOTENCY_COLUMNS,
+  IDEMPOTENCY_PRIMARY_KEY,
+  keepsIdempotencyStore,
+} from "../ir/plan/effect-key.js";
 import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
   contextReceivesDurable,
@@ -198,6 +203,10 @@ export function schemaFromModule(
    *  system; defaults to the module's own contexts. */
   keepsRuns: (ctx: EnrichedBoundedContextIR) => boolean = (ctx) =>
     contextKeepsRuns(ctx, module.contexts),
+  /** Whether the deployable keeps the idempotency-key store
+   *  (`keepsIdempotencyStore`): another deployable calls its api.  Resolved
+   *  from the system by `buildMigrations`; false for schema-only callers. */
+  keepsIdempotencyKeys = false,
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -442,6 +451,10 @@ export function schemaFromModule(
   if (runtimeContexts.some((c) => keepsRuns(c))) {
     tables.push(workflowRunTableShape(module.name));
   }
+  // The idempotency-key store (`src/ir/plan/effect-key.ts`): a deployable
+  // another deployable calls replays the first answer to a repeated key.
+  // Machinery: no context schema.
+  if (withRuntime && keepsIdempotencyKeys) tables.push(idempotencyKeyTableShape(module.name));
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
@@ -601,6 +614,23 @@ function workflowRunTableShape(ownerModule: string): TableShape {
         predicate: RUN_LEASE_INDEX.predicate,
       },
     ],
+  };
+}
+
+/** The idempotency-key store: one row per `(scope, key)` (`IDEMPOTENCY_COLUMNS`). */
+function idempotencyKeyTableShape(ownerModule: string): TableShape {
+  return {
+    name: RUNTIME_TABLES.idempotencyKey,
+    ownerModule,
+    columns: IDEMPOTENCY_COLUMNS.map((c) => ({
+      name: c.name,
+      type: { kind: c.type } as ColumnType,
+      nullable: c.nullable,
+      ...(c.default === undefined ? {} : { default: c.default }),
+    })),
+    primaryKey: [...IDEMPOTENCY_PRIMARY_KEY],
+    foreignKeys: [],
+    indexes: [],
   };
 }
 
@@ -2841,6 +2871,10 @@ export function buildMigrations(
   const intentView = (u: MigrationChainUnit): EnrichedSubdomainIR =>
     u.kind === "context" ? u.module : { ...u.module, contexts: [] };
   const allSystemContexts = sys.subdomains.flatMap((md) => md.contexts);
+  const keepsIdempotencyHost = (host: string | undefined): boolean => {
+    const d = sys.deployables.find((x) => x.name === host);
+    return d !== undefined && keepsIdempotencyStore(d, sys);
+  };
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
   for (const u of chains) {
@@ -2865,6 +2899,7 @@ export function buildMigrations(
         ownsIntervalTimer,
         u.kind === "context" ? "context" : "runtime",
         (ctx) => contextKeepsRuns(ctx, allSystemContexts),
+        u.kind === "deployable" && keepsIdempotencyHost(u.host),
       ),
     );
   }

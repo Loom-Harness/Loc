@@ -19,7 +19,7 @@ Stdlib names (an intrinsic, a repository verb such as `Orders.events(id)`, a bui
 
 ## 2. Domain decisions are visible source; runtime mechanism is generated and documented
 
-Anything a domain expert would recognise as a business rule is in `.ddd` source, written by the author or by a macro. A macro writes real source that `unfold` prints; nothing is derived out of sight from a handler body, a name or a shorthand. How the system keeps running (delivery, retries, crash handling, the tables that hold machinery state) is generated, and the generated-system documentation describes it.
+Anything a domain expert would recognise as a business rule is in `.ddd` source, written by the author or by a macro. A macro writes real source that `unfold` prints; nothing is derived out of sight from a handler body, a name or a shorthand. The toolchain derives no model route: a scaffold macro writes the handler and its route as source. Only the runtime's own routes (probes, the auth handshake, `/realtime/events`, `/files`) stay automatic. How the system keeps running (delivery, retries, crash handling, the tables that hold machinery state) is generated, and the generated-system documentation describes it.
 
 ```text
 ui Web with scaffold(api: ShopApi) {
@@ -45,7 +45,7 @@ When a model collides with something the compiler needs, the compiler refuses. I
 
 ## 5. Anything wrong is an error; a warning is only for the suspicious
 
-A model that is wrong, unsafe or ambiguous is refused with an error. A warning is only for a shape that is valid and safe but probably unintended, such as a page nothing links to. Nothing unsafe is a warning. A rule that can be checked deterministically is a hard gate, and "refused" means the same on every target. A knob that would do nothing does not parse.
+A model that is wrong, unsafe or ambiguous is refused with an error. A warning is only for a shape that is valid and safe but probably unintended, such as a page nothing links to or a `published` mark on a root-level declaration. Nothing unsafe is a warning. A rule that can be checked deterministically is a hard gate, and "refused" means the same on every target. A knob that would do nothing does not parse.
 
 ## 6. Fail closed; only an explicit share widens
 
@@ -82,4 +82,12 @@ Built-in aggregates such as `DeadLetter` and built-in types such as `ParseError`
 
 ```text
 policy { write DeadLetter requires currentUser.role == "ops" }
+```
+
+## 11. A context belongs to one deployable; deployables meet at the api and at events
+
+A context is hosted by exactly one deployable, so its tables are never shared. Another deployable is asked through its api and told through events; a command never crosses a deployable. An api call inside a workflow is a durable step: a generated idempotency key, retries, a recorded result, and a final failure fails the step like any other.
+
+```text
+resource billing { for: Billing, kind: api, use: BillingApi }
 ```

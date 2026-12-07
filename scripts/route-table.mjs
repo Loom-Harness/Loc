@@ -247,7 +247,7 @@ async function capture(corpusDir, outFile, only) {
         const deps = [
           ...new Set(
             [...files.keys()]
-              .filter((p) => /^[^/]+\/http\/index\.ts$/.test(p))
+              .filter((p) => /^[^/]+\/host\/app\.ts$/.test(p))
               .map((p) => p.split("/")[0]),
           ),
         ];

@@ -140,7 +140,7 @@ test("generate warns on unrecorded changes and renders only the recorded chain u
     .poll(() => generatorOutput(page), { timeout: 60_000 })
     .toMatch(/schema changes not recorded in migrations\/.*Record migration… beside Boot/s);
   const before = await downloadedNames(page);
-  expect(before).toMatch(/db\/migrations\/\d+_sales_initial\.sql/);
+  expect(before).toMatch(/\/migrations\/(?:[\w.-]+\/)*\d+_sales_initial\.sql/);
   expect(before).not.toMatch(/_sales_add_phone\.sql/);
 
   // Recorded: the project carries both migrations.
@@ -151,8 +151,8 @@ test("generate warns on unrecorded changes and renders only the recorded chain u
     timeout: 60_000,
   });
   const after = await downloadedNames(page);
-  expect(after).toMatch(/db\/migrations\/\d+_sales_initial\.sql/);
-  expect(after).toMatch(/db\/migrations\/\d+_sales_add_phone\.sql/);
+  expect(after).toMatch(/\/migrations\/(?:[\w.-]+\/)*\d+_sales_initial\.sql/);
+  expect(after).toMatch(/\/migrations\/(?:[\w.-]+\/)*\d+_sales_add_phone\.sql/);
 });
 
 /** Bundle the current generate and boot it from the Runtime tab; resolves

@@ -70,7 +70,9 @@ system R {
       aggregate DocShare with tenantOwned, crudish { doc: Doc id  grantee: string }
       aggregate Memo with tenantOwned, crudish { text: string }
       aggregate Task with tenantOwned, crudish { done: bool }
+      aggregate Ledger with tenantOwned, crudish { total: int }
       policy {
+        allow crossTenant on Ledger when currentUser.role == "auditor"
         allow local on Note when currentUser.role == "manager"
         allow own on Note when currentUser.role == "clerk"
         allow on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
@@ -151,6 +153,27 @@ describe("rowScope — the parts of the law", () => {
     };
     expect(rowScope(memo, "write", readDeny, id).deny).toBe(true);
     expect(rowScope(memo, "read", readDeny, id).deny).toBe(true);
+  });
+
+  it("adds a rung as an arm without the floor, keeping the `local` fallback", async () => {
+    const { loom, ctx } = await fixture();
+    const ledger = ctx.aggregates.find((a) => a.name === "Ledger")!;
+    const id = principalIdType(loom.systems[0]);
+    const read = rowScope(ledger, "read", policyOf(ctx), id);
+    expect(read.reachArms.map((a) => [a.level, a.fallback, a.when.map(show)])).toEqual([
+      ["local", true, []],
+      ["crossTenant", false, ['(currentUser.role == "auditor")']],
+    ]);
+    expect(isPolicyShaped(read)).toBe(true);
+    expect(show(composeRowScope(read)!)).toBe(
+      '(this.tenantId == currentUser.operatingOrg) || (currentUser.role == "auditor")',
+    );
+    // The system principal's reach is the floor alone, rung or not.
+    expect(show(composeRowScope(read, { principal: "system" })!)).toBe(
+      "this.tenantId == currentUser.operatingOrg",
+    );
+    // The rung opens reads only: the write scope is the bare floor.
+    expect(isPolicyShaped(rowScope(ledger, "write", policyOf(ctx), id))).toBe(false);
   });
 
   it("gives the system principal the whole floor: its reach is everything", async () => {

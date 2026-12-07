@@ -490,7 +490,7 @@ queryHandler FulfillmentAttempts(orderId: Order id): int {
 ::: tabs backend
 == node
 ```ts
-// http/<api>-routes.ts — readers exported from http/workflows.ts
+// <api>/routes.ts — readers exported from host/workflows.ts
 const all = await readOrderFulfillmentInstances(db);
 const one = await readOrderFulfillmentInstance(db, orderId);
 if (!one) throw new AggregateNotFoundError(`OrderFulfillment ${orderId} not found`);
@@ -540,7 +540,7 @@ queryHandler BoardRow(accountId: Account id): AccountBoard {
 ::: tabs backend
 == node
 ```ts
-// http/<api>-routes.ts — readers and the wire step exported from http/projections.ts
+// <api>/routes.ts — readers and the wire step exported from host/projections.ts
 const one = await readAccountBoardRow(db, accountId);
 if (!one) throw new AggregateNotFoundError(`AccountBoard ${accountId} not found`);
 return httpCtx.json(accountBoardWire(one) as unknown, 200);
@@ -1135,7 +1135,7 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
 - Only a workflow sends. A send or a step in a handler, an operation or any other body is `loom.workflow-send-placement`. Inside a workflow body a step or a send may sit anywhere a statement may: in an `if`, a loop or a match arm too. A step inside another step joins its transaction.
 - The record is a `command` or `query` of the named context, and the send sets its fields (`loom.workflow-send-record`). Exactly one declaration catches it, and `let r = send` needs that handler to declare a result (`loom.workflow-send-handler`).
-- A send runs now when the deployable hosts the record's context on the sending context's storage. Any other send would go through the command outbox and is refused (`loom.workflow-send-outbox-unsupported`); inside a step or a `transactional` workflow, where it could not join the transaction, it is `loom.workflow-step-cross-storage`.
+- A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call, a [durable step](../resources.md#a-call-inside-a-workflow-is-a-durable-step)) or told through an event it listens to. A send to another deployable, or to another storage of the same one, is refused (`loom.workflow-send-outbox-unsupported`); inside a step or a `transactional` workflow, where it could not join the transaction, it is `loom.workflow-step-cross-storage`.
 - A sent command's `requires` is checked against the workflow's caller, or the system principal in a reaction.
 
 A backend that does not render steps refuses them with `loom.target-unsupported`.

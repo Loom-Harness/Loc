@@ -44,6 +44,7 @@ export const NODE_FILES = {
   hostApp: "host/app.ts",
   scheduler: "host/scheduler.ts",
   workflows: "host/workflows.ts",
+  idempotency: "host/idempotency.ts",
   projections: "host/projections.ts",
   queryProjections: "host/query-projections.ts",
   channels: "host/channels.ts",

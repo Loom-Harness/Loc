@@ -1,5 +1,5 @@
 // Unit test runner — runs the generated aggregate unit suites
-// (`<backend>/domain/<agg>.test.ts`) in the playground.
+// (`<backend>/<context>/<agg>.test.ts`) in the playground.
 //
 // These are pure in-process domain tests: they import the generated
 // aggregate / value-object / id classes and call them directly
@@ -23,21 +23,27 @@ const vitestShim = (key: string): string =>
   ` export const expect = globalThis.${key}.expect;`;
 
 /** Generated aggregate unit suites in a file tree (one per aggregate
- *  that declares `test "…" { … }`). */
+ *  that declares `test "…" { … }`): a `<context>/<agg>.test.ts` beside its
+ *  aggregate.  The api e2e suites live under `e2e/` and are not unit suites. */
 export function findUnitTestFiles(files: VirtualFile[]): VirtualFile[] {
-  return files.filter((f) => /(^|\/)domain\/[^/]+\.test\.ts$/.test(f.path));
+  return files.filter((f) => /\.test\.ts$/.test(f.path) && !/(^|\/)e2e\//.test(f.path));
 }
 
-/** The domain dir holding `spec` (the aggregate + its value-objects /
- *  ids / enums / events / errors) — everything the test imports. */
+/** The deployable holding `spec` — its context folder sits directly under
+ *  the deployable root, and the aggregate imports its context's ids / value
+ *  objects / events and the kernel beside it.  The bundler takes only what the
+ *  suite imports, so the whole deployable is offered. */
 export function unitSuiteFiles(
   files: VirtualFile[],
   spec: VirtualFile,
 ): Record<string, string> {
-  const dir = spec.path.slice(0, spec.path.lastIndexOf("/") + 1);
+  const segs = spec.path.split("/");
+  const root = segs.length > 2 ? `${segs.slice(0, -2).join("/")}/` : "";
   const out: Record<string, string> = {};
   for (const f of files) {
-    if (f.path.startsWith(dir) && /\.tsx?$/.test(f.path)) out[f.path] = f.content;
+    if (f.path.startsWith(root) && !/(^|\/)e2e\//.test(f.path.slice(root.length)) && /\.tsx?$/.test(f.path)) {
+      out[f.path] = f.content;
+    }
   }
   return out;
 }

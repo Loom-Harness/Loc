@@ -174,8 +174,8 @@ schema module), and the playground goes by that, not by the platform name:
 ### The backend's start-up sequence in the preview
 
 The runtime worker boots the generated backend through its own start-up
-sequence — `bootApp` in the deployable's `boot.ts`, the same function the
-generated `index.ts` runs before `serve()` — so seeds, the user verifier, the channel consumers, the outbox relay
+sequence — `bootApp` in the deployable's `host/boot.ts`, the same function the
+generated `host/index.ts` runs before `serve()` — so seeds, the user verifier, the channel consumers, the outbox relay
 and the timers all run in the preview as they do deployed. The worker passes
 the browser's answers, each announced at warn level in the runtime log:
 

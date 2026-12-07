@@ -56,6 +56,7 @@ export function namesBound(bodies: readonly (readonly WorkflowStmtIR[])[]): stri
           case "repo-run":
           case "expr-let":
           case "history-let":
+          case "event-stream-let":
           case "instance-let":
           case "projection-let":
             out.add(s.name);

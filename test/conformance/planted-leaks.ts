@@ -30,7 +30,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: "tenancy: Invoice tenantOwned under `tenancy by user.tenantId`",
     edits: [
       {
-        file: "db/read-scopes.ts",
+        file: "billing/read-scopes.ts",
         find: 'drops(use, "tenantOwned") ? undefined : eq(schema.invoices.tenantId, requireCurrentUser().operatingOrg)',
         replace: "undefined",
       },
@@ -42,7 +42,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: 'requires: Invoice.writeOff requires currentUser.role == "agent"',
     edits: [
       {
-        file: "http/invoice.routes.ts",
+        file: "billing-api/invoice.routes.ts",
         find: 'if (!(currentUser.role === "agent")) throw new ForbiddenError',
         replace: "if (false) throw new ForbiddenError",
       },
@@ -54,17 +54,17 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: "invariant: Invoice.amountNotNegative (amountDue >= 0)",
     edits: [
       {
-        file: "http/invoice.routes.ts",
+        file: "billing-api/invoice.routes.ts",
         find: "(data: any) => data.amountDue >= 0,",
         replace: "(data: any) => true,",
       },
       {
-        file: "http/invoice.routes.ts",
+        file: "billing-api/invoice.routes.ts",
         find: "data.amountDue === undefined || (data.amountDue >= 0)",
         replace: "true",
       },
       {
-        file: "domain/invoice.ts",
+        file: "billing/invoice.ts",
         find: "if (!(this._amountDue >= 0)) throw",
         replace: "if (false) throw",
       },
@@ -77,7 +77,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: 'requires: Ticket destroy requires currentUser.role == "agent"',
     edits: [
       {
-        file: "http/ticket.routes.ts",
+        file: "billing-api/ticket.routes.ts",
         find: 'if (!(currentUser.role === "agent")) throw new ForbiddenError',
         replace: "if (false) throw new ForbiddenError",
       },
@@ -89,7 +89,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: 'mask: Note.secret mask unless currentUser.role == "agent"',
     edits: [
       {
-        file: "db/repositories/note-repository.ts",
+        file: "billing/note.repository.ts",
         find: "wire.secret = null;",
         replace: "",
       },

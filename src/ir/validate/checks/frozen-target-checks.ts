@@ -205,6 +205,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             ];
       }),
   },
+  "read:eventStream@queryHandler": {
+    label: "an event-stream read (`<Repo>.events(id)`)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      for (const h of ctx.queryHandlers ?? []) {
+        let reads = false;
+        for (const top of h.statements)
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "event-stream-let") reads = true;
+          });
+        if (reads)
+          uses.push({
+            what: `queryHandler '${ctx.name}.${h.name}'`,
+            source: `${ctx.name}/handler/${h.name}`,
+          });
+      }
+      return uses;
+    },
+  },
   "verb:stats@queue": {
     label: "a queue's `stats()`",
     backend: (ctx) => {
@@ -232,6 +251,13 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: g.origin,
         }));
     },
+  },
+  "policy:crossTenantRung@context": {
+    label: "a `crossTenant` rung (`allow crossTenant on X when …`)",
+    backend: (ctx) =>
+      [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
+        .filter((l) => l.level === "crossTenant")
+        .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
   },
 };
 

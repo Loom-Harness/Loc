@@ -496,8 +496,10 @@ export interface PolicyReadGateIR extends Sourced {
 
 /** A policy level (D-SHARING): `local` — the operating org's rows, the
  *  tenant floor; `own` — the operating org's rows the caller created (the
- *  floor AND `createdBy == currentUser.id`). */
-export type PolicyLevel = "local" | "own";
+ *  floor AND `createdBy == currentUser.id`); `crossTenant` — every tenant's
+ *  rows, the floor dropped (the rung `allow crossTenant on X when …`, whose
+ *  `when` phase ⑦ requires). */
+export type PolicyLevel = "local" | "own" | "crossTenant";
 
 /** One `allow <level> on <Aggregate> [as x] [when <expr>] [where <expr>]` rule
  *  lowered from a `policy {}` block — a tenant-owned aggregate's read level

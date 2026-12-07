@@ -135,6 +135,7 @@ function checkTenantlessBody(
       case "requires":
       case "expr-let":
       case "history-let":
+      case "event-stream-let":
       case "instance-let":
       case "projection-let":
       case "assign":

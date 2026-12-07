@@ -7,6 +7,7 @@ import { historyTargets } from "../../../generator/typescript/emit/history-table
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
+import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
 import {
   bodyIsolation,
@@ -245,6 +246,7 @@ import {
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
+import { renderIdempotencyModule } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -1468,6 +1470,7 @@ export function generateTypeScriptForContexts(
       usingMikro,
       hatchHost,
       { sys: system.sys, deployable: system.deployable },
+      emitTrace,
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);
@@ -1507,6 +1510,8 @@ export function generateTypeScriptForContexts(
   if (byIdCacheModule) out.set(BY_ID_CACHE_PATH, byIdCacheModule);
   // The api unit holding each aggregate's derived routes.
   const routesApi = (ctxName: string): string => routesApiOf(layout, ctxName);
+  // A deployable another deployable calls keeps the idempotency-key store.
+  const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
@@ -1519,6 +1524,7 @@ export function generateTypeScriptForContexts(
       // captured on the request path exactly when the relay runs.
       outbox: chPlan.hasOutbox,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
+      idempotencyKeys: keepsKeys,
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
@@ -1572,6 +1578,9 @@ export function generateTypeScriptForContexts(
       }
     }
   };
+  // The callee's key store, beside the app shell that mounts it.
+  if (keepsKeys)
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
   const place = (
     ctxName: string,
     category: HonoArtifactCategory,
@@ -2016,7 +2025,10 @@ export function generateTypeScriptForContexts(
   // A broker consumer runs when a hosted reactor, event-triggered create or
   // projection fold consumes an event a wired binding carries; a pure
   // producer skips the loop and the in-process dispatcher import.
-  const hasChannelConsumers = chPlan.consumesFromBroker;
+  // A deployable that streams a broker-carried event to browsers consumes it
+  // too: its own replicas' browsers get it through the consumer, as every
+  // other replica's do.
+  const hasChannelConsumers = chPlan.runsBrokerConsumer;
   // A tick whose channel this deployable binds to a broker is published
   // through the tee like any other event, so a consumer on another deployable
   // receives it; otherwise the scheduler keeps dispatching in-process.

@@ -12,6 +12,7 @@
 //                                         `#no-row` when it never reads the row
 //   loom.policy-when-not-caller-only      a `when` reads anything but the caller
 //   loom.policy-own-no-creator            `own` on an aggregate with no `createdBy`
+//   loom.cross-tenant-rung-ungated      a `crossTenant` rung with no `when` (A1)
 //   loom.policy-cross-tenant-unanchored   a `crossTenant` rule not tied to the
 //                                         caller's tenancy data; `#share` — a
 //                                         bare row rule not proven a share
@@ -43,7 +44,11 @@ import type {
 } from "../../types/loom-ir.js";
 import { principalTerm } from "../../util/principal-term.js";
 import { OWN_CREATOR_FIELD } from "../../util/row-scope.js";
-import { hasTenantOwned, TENANCY_SELF_SCOPE_ORIGIN } from "../../util/tenant-stance.js";
+import {
+  hasTenantOwned,
+  hasTenantRegistry,
+  TENANCY_SELF_SCOPE_ORIGIN,
+} from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { firstNonQueryablePredicate, firstUnknownColumnRef } from "./shared.js";
@@ -237,9 +242,29 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
     ...(ctx.policyWriteLevels ?? []),
   ];
   for (const rule of levels) {
+    if (rule.level === "crossTenant" && !rule.when) {
+      push(
+        diags,
+        ctx,
+        "loom.cross-tenant-rung-ungated",
+        diagMessage("loom.cross-tenant-rung-ungated", { source: rule.source }),
+      );
+    }
+    // A rung's `when` is checked whatever its target, a folded projection too.
+    const callerWhy = rule.when ? notCallerOnly(rule.when) : null;
+    if (callerWhy && rule.level === "crossTenant")
+      push(
+        diags,
+        ctx,
+        "loom.policy-when-not-caller-only",
+        diagMessage("loom.policy-when-not-caller-only", { source: rule.source, why: callerWhy }),
+      );
     const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
-    // Unknown / not tenant-owned targets are reported by the level checks.
-    if (!agg || !hasTenantOwned(agg)) continue;
+    // Unknown / not tenant-owned targets are reported by the level checks; a
+    // rung may also open the tenant registry (whose read scope admits a switch)
+    // or a folded projection.
+    if (!agg || !(hasTenantOwned(agg) || (rule.level === "crossTenant" && hasTenantRegistry(agg))))
+      continue;
     if ((rule.level !== "local" || rule.when || rule.where) && inHierarchy(agg)) {
       push(
         diags,
@@ -252,8 +277,8 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       );
       continue;
     }
-    if (rule.when) {
-      const why = notCallerOnly(rule.when);
+    if (rule.when && rule.level !== "crossTenant") {
+      const why = callerWhy;
       if (why)
         push(
           diags,

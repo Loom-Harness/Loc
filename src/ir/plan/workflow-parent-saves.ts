@@ -116,6 +116,7 @@ export function withParentFirstSaves(st: WorkflowStmtIR): WorkflowStmtIR {
     case "repo-let":
     case "expr-let":
     case "history-let":
+    case "event-stream-let":
     case "instance-let":
     case "projection-let":
     case "assign":
