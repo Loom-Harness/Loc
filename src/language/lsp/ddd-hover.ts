@@ -8,6 +8,7 @@ import {
   type EnumDecl,
   type EnumValue,
   type EventDecl,
+  type Expression,
   type FunctionDecl,
   type Invariant,
   isAggregate,
@@ -21,15 +22,20 @@ import {
   isFunctionDecl,
   isIdRef,
   isInvariant,
+  isListLit,
+  isNameRef,
   isOperation,
   isParameter,
   isProperty,
   isRepository,
+  isRequirement,
+  isStringLit,
   isValueObject,
   type Operation,
   type Parameter,
   type Property,
   type Repository,
+  type Requirement,
   type ValueObject,
 } from "../generated/ast.js";
 import {
@@ -78,6 +84,7 @@ export class DddHoverProvider extends AstNodeHoverProvider {
     if (isOperation(node)) return renderOperation(node);
     if (isRepository(node)) return renderRepository(node);
     if (isInvariant(node)) return renderInvariant(node);
+    if (isRequirement(node)) return renderRequirement(node);
     // Expressions cover every literal / ref / member-access / call /
     // operator node — type them via typeOf + envForNode.
     if (isExpression(node) || isIdRef(node)) {
@@ -161,6 +168,34 @@ function renderRepository(r: Repository): string {
 
 function renderInvariant(_i: Invariant): string {
   return code("invariant");
+}
+
+/** A requirement's head line, title and long-form body (owner, tags,
+ *  sources, rationale, description), read off its property bag. */
+function renderRequirement(r: Requirement): string {
+  const text = (key: string): string | undefined => {
+    const v = r.props.find((p) => p.name === key)?.value;
+    if (isStringLit(v)) return v.value;
+    if (isNameRef(v)) return v.name;
+    return undefined;
+  };
+  const list = (key: string): string | undefined => {
+    const v = r.props.find((p) => p.name === key)?.value;
+    if (!v) return undefined;
+    const items: Expression[] = isListLit(v) ? v.elements : [v];
+    return items.map((i) => (isStringLit(i) ? i.value : isNameRef(i) ? i.name : "?")).join(", ");
+  };
+  const type = text("type");
+  const body = [
+    text("title"),
+    text("owner") && `owner: ${text("owner")}`,
+    list("tags") && `tags: ${list("tags")}`,
+    list("source") && `source: ${list("source")}`,
+    text("rationale") && `rationale: ${text("rationale")}`,
+    text("description"),
+  ].filter((x): x is string => typeof x === "string" && x.length > 0);
+  const head = code(`requirement ${r.name}${type ? ` [${type}]` : ""}`);
+  return body.length > 0 ? `${head}\n\n${body.join("\n\n")}` : head;
 }
 
 // ---------------------------------------------------------------------------

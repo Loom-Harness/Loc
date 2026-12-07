@@ -86,6 +86,7 @@ import {
   checkPrimitiveConversions,
   checkProjectSingletons,
   checkPublished,
+  checkQueueStatsName,
   checkReadGates,
   checkRecordTypeCalls,
   checkRepoKeyLookups,
@@ -317,8 +318,9 @@ export class DddValidator {
     // Traceability artifacts.  The grammar admits a
     // permissive requirement prop-bag and any code cross-reference;
     // semantic constraints (allowed keys / enum values / required
-    // props / parent acyclicity) are enforced here.
-    guard("traceability", model, () => checkTraceability(model, accept));
+    // props / parent acyclicity / unambiguous code references) are
+    // enforced here.
+    guard("traceability", model, () => checkTraceability(model, accept, this.services));
     // Type-position references: bare aggregate name (must be `X id`),
     // and cross-aggregate entity-part name (must go through the root).
     guard("type-references", model, () => checkTypeReferences(model, accept));
@@ -371,6 +373,7 @@ export class DddValidator {
     // type-position table does not admit it.
     guard("transport-type-positions", model, () => checkTransportTypePositions(model, accept));
     guard("audit-entry-positions", model, () => checkAuditEntryPositions(model, accept));
+    guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
     // Seed datasets (database-seeding.md): a seed may only populate
     // aggregates of its own context, and a record may not repeat a field.

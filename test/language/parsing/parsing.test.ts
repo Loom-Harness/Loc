@@ -811,7 +811,7 @@ describe("page metamodel — grammar smoke tests", () => {
           context Auth {
             aggregate LoginSession {
               operation start() {}
-              test "successful start" verifies TC-001 {}
+              test "successful start" verifies TC-001 { expect(1 + 1).toBe(2) }
             }
           }
         }

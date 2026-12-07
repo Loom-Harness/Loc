@@ -187,7 +187,7 @@ Each resource `use:`s a `storage` whose connection settings sit under
 | kind | verbs (→ capability) |
 |---|---|
 | `objectStore` | `put(key, json)`→blob · `get(key): json?`→blob · `list(prefix): string[]`→list · `signedUrl(key): string`→signedUrl · `delete(key)`→blob |
-| `queue` | `enqueue(message)`→enqueue · `publish(topic, message)`→publish |
+| `queue` | `enqueue(message)`→enqueue · `publish(topic, message)`→publish · `stats(): QueueStats`→stats |
 | `api` | `get(path): json`→request · `post(path, body): json`→request |
 | `mailer` | `send(to, subject, body)`→send |
 
@@ -240,6 +240,43 @@ only for them: an `api` resource bound to an in-system `api` has no raw-verb
 client, so `orders.get("/orders")` on one is `loom.resource-verb-invalid`. (A
 typed surface over an *external* OpenAPI spec is still only proposed —
 [`proposals/contract-typed-resources.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/contract-typed-resources.md).)
+
+### Reading a queue's counters and a store's keys
+
+`jobs.stats()` reads a queue's counters and touches no message. It answers the
+built-in record `QueueStats` — `depth` (messages ready for delivery) and
+`consumers` (consumers attached). The record is spliced into a context that
+calls the verb, so it is typed like any payload (`s.depth`) and a handler may
+return it; the name is reserved there (`loom.queue-stats-name-reserved`).
+`files.list(prefix)` answers the keys of an object store under a prefix.
+
+Both are reads, so `policy { read <resource> requires … }` gates them — the
+same rule that gates an aggregate's reads, naming a resource of the context
+instead. The gate runs ahead of a handler that calls any read verb of the
+resource (`get`, `list`, `signedUrl`, `stats`, the `api` `get`) and answers
+403 before the read. A gated resource is read from a `queryHandler` or
+`commandHandler` only: a workflow body has no caller to check
+(`loom.resource-read-gate-placement`). A page body never reaches a resource.
+
+```ddd
+policy { read jobs requires currentUser.role == "agent" }
+queryHandler JobStats(): QueueStats {
+  let s = jobs.stats()
+  return s
+}
+```
+
+```ts
+// node — the leading gate, then the rabbitmq client's counters
+if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: read jobs requires currentUser.role == \"agent\"");
+const s = (await jobs$stats());          // { depth: q.messageCount, consumers: q.consumerCount }
+// GET /api/jobs/stats → { "depth": 2, "consumers": 0 }
+```
+
+The frozen backends refuse `stats()` and a resource read gate with
+`loom.target-frozen-unsupported` (`verb:stats@queue`, `gate:read@resource`).
+
+<!-- gate: `test/fixtures/corpus/resource-verbs.ddd` -->
 
 ### Resource calls inside a transaction
 

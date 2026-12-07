@@ -213,7 +213,7 @@ describe("IR warnings are visible, not discarded", () => {
       ).replace(
         "aggregate Order with crudish { code: string }",
         "aggregate Order with crudish { code: string  operation touch() {}  " +
-          'test "code round-trips" verifies TC-001 {} }',
+          'test "code round-trips" verifies TC-001 { expect(1 + 1).toBe(2) } }',
       ) + "testCase TC-001 verifies AC-001 { covers [ D.Orders.Order.touch ] }\n";
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-verify-"));
     const results = path.join(dir, "results.json");

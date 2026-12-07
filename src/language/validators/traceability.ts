@@ -2,16 +2,50 @@
 // Validates allowed property keys / required props / enum values,
 // and detects parent-chain cycles.
 
-import type { ValidationAcceptor } from "langium";
+import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import type { Model, Requirement } from "../generated/ast.js";
+import type { DddServices } from "../ddd-module.js";
+import {
+  isExpectStmt,
+  isTestBlock,
+  isTestE2E,
+  type ListLit,
+  type Model,
+  type Requirement,
+  type Solution,
+  Targetable,
+  type TestCase,
+} from "../generated/ast.js";
+import { composedRoots } from "./composition.js";
+import { modelContents } from "./model-contents.js";
 
-/** Validate `requirement` traceability artifacts: the `type`,
- *  `title`, `status` and `priority` keys, and that each declared
- *  `type`/`status` is one of the known enum values. */
-export function checkTraceability(model: Model, accept: ValidationAcceptor): void {
-  const ALLOWED_KEYS = new Set(["type", "title", "status", "priority"]);
-  const TYPES = new Set(["UserStory", "UseCase", "AcceptanceCriteria", "BusinessReq"]);
+/** Validate `requirement` traceability artifacts: the allowed keys,
+ *  the value shape of each, that each declared `type`/`status` is one of
+ *  the known enum values, and that the parent chain is acyclic. */
+export function checkTraceability(
+  model: Model,
+  accept: ValidationAcceptor,
+  services?: DddServices,
+): void {
+  const ALLOWED_KEYS = new Set([
+    "type",
+    "title",
+    "status",
+    "priority",
+    "description",
+    "rationale",
+    "source",
+    "owner",
+    "tags",
+  ]);
+  const TYPES = new Set([
+    "UserStory",
+    "UseCase",
+    "AcceptanceCriteria",
+    "BusinessReq",
+    "Quality",
+    "Constraint",
+  ]);
   const STATUSES = new Set(["Draft", "Approved", "InProgress", "Done"]);
 
   const requirements = model.members.filter((m): m is Requirement => m.$type === "Requirement");
@@ -78,6 +112,36 @@ export function checkTraceability(model: Model, accept: ValidationAcceptor): voi
             code: "loom.requirement-priority-not-int",
           });
         }
+      } else if (p.name === "description" || p.name === "rationale" || p.name === "owner") {
+        if (v?.$type !== "StringLit") {
+          accept("error", diagMessage("loom.requirement-value-invalid#text", { name: p.name }), {
+            node: p,
+            property: "value",
+            code: "loom.requirement-value-invalid",
+          });
+        }
+      } else if (p.name === "source") {
+        const items = v?.$type === "ListLit" ? (v as ListLit).elements : [v];
+        if (items.length === 0 || items.some((i) => i?.$type !== "StringLit")) {
+          accept("error", diagMessage("loom.requirement-value-invalid#source"), {
+            node: p,
+            property: "value",
+            code: "loom.requirement-value-invalid",
+          });
+        }
+      } else if (p.name === "tags") {
+        const items = v?.$type === "ListLit" ? (v as ListLit).elements : undefined;
+        if (
+          !items ||
+          items.length === 0 ||
+          items.some((i) => i.$type !== "StringLit" && i.$type !== "NameRef")
+        ) {
+          accept("error", diagMessage("loom.requirement-value-invalid#tags"), {
+            node: p,
+            property: "value",
+            code: "loom.requirement-value-invalid",
+          });
+        }
       }
     }
     if (!hasType) {
@@ -114,5 +178,75 @@ export function checkTraceability(model: Model, accept: ValidationAcceptor): voi
       path.add(cur.name);
       cur = cur.parent?.ref;
     }
+  }
+
+  checkAmbiguousTargets(model, accept, services);
+  checkVerifyingTestsAssert(model, accept);
+}
+
+/** A `covers`/`entitles` name that two declarations export resolves to
+ *  whichever the index lists first, so the link would silently point at
+ *  one of them.  Refused: each code reference names one declaration. */
+function checkAmbiguousTargets(
+  model: Model,
+  accept: ValidationAcceptor,
+  services?: DddServices,
+): void {
+  const index = services?.shared.workspace.IndexManager;
+  if (!index) return;
+  const links = model.members.filter(
+    (m): m is Solution | TestCase => m.$type === "Solution" || m.$type === "TestCase",
+  );
+  if (links.length === 0) return;
+  // Only declarations of this project count: an unrelated project loaded
+  // into the same LSP workspace may reuse every name.
+  const project = new Set(
+    [model, ...composedRoots(model, services)].map((m) => AstUtils.getDocument(m).uri.toString()),
+  );
+  const byName = new Map<string, Set<string>>();
+  for (const d of index.allElements(Targetable.$type, project)) {
+    const nodes = byName.get(d.name) ?? new Set<string>();
+    nodes.add(`${d.documentUri.toString()}#${d.path}`);
+    byName.set(d.name, nodes);
+  }
+  const report = (refText: string): string | undefined => {
+    const nodes = byName.get(refText);
+    if (!nodes || nodes.size < 2) return undefined;
+    return diagMessage("loom.requirement-target-ambiguous", {
+      name: refText,
+      count: nodes.size,
+    });
+  };
+  const code = "loom.requirement-target-ambiguous";
+  for (const link of links) {
+    if (link.$type === "Solution") {
+      link.entitles.forEach((ref, index) => {
+        const msg = report(ref.$refText);
+        if (msg) accept("error", msg, { node: link, property: "entitles", index, code });
+      });
+    } else {
+      link.covers.forEach((ref, index) => {
+        const msg = report(ref.$refText);
+        if (msg) accept("error", msg, { node: link, property: "covers", index, code });
+      });
+    }
+  }
+}
+
+/** A `test` / `test e2e` that `verifies` a test case is that test case's
+ *  evidence, so it must assert something: with no `expect` it would pass
+ *  by doing nothing and roll its requirement up to VERIFIED. */
+function checkVerifyingTestsAssert(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isTestBlock(node) && !isTestE2E(node)) continue;
+    if (!node.verifies || node.body.some(isExpectStmt)) continue;
+    accept(
+      "error",
+      diagMessage("loom.test-verifies-without-expect", {
+        name: JSON.stringify(node.name),
+        testCase: node.verifies.$refText,
+      }),
+      { node, property: "verifies", code: "loom.test-verifies-without-expect" },
+    );
   }
 }

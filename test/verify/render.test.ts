@@ -55,13 +55,13 @@ const SOURCE = `
       context Auth {
         aggregate LoginSession {
           operation start() {}
-          test "valid credentials are accepted" verifies TC-001 {}
-          test "session refresh runs" verifies TC-003 {}
+          test "valid credentials are accepted" verifies TC-001 { expect(1 + 1).toBe(2) }
+          test "session refresh runs" verifies TC-003 { expect(1 + 1).toBe(2) }
         }
       }
     }
     deployable api { platform: node  contexts: [Auth] }
-    test e2e "session can be started" against api verifies TC-002 {}
+    test e2e "session can be started" against api verifies TC-002 { expect(1 + 1).toBe(2) }
   }
 
   testCase TC-001 verifies AC-001 { covers [ Identity.Auth.LoginSession.start ] }

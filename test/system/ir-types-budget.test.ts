@@ -80,7 +80,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // connection (absent = derived by the orchestrator).
   "system.ts": 25,
 
-  "traceability.ts": 5,
+  // A requirement's long-form body: every key but `type` and `title` is
+  // optional in the source.
+  "traceability.ts": 10,
 
   "types.ts": 2,
 

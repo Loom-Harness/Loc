@@ -27,10 +27,10 @@ const MODEL = `
   requirement R-002 { type: UserStory  title: "lifecycle" }
   system FieldOps {
     subdomain Core { context Ops {
-      aggregate WorkOrder { operation complete() {}  test "complete works" verifies TC-001 {} }
+      aggregate WorkOrder { operation complete() {}  test "complete works" verifies TC-001 { expect(1 + 1).toBe(2) } }
     } }
     deployable api { platform: node  contexts: [Ops] }
-    test e2e "lifecycle round-trips" against api verifies TC-002 {}
+    test e2e "lifecycle round-trips" against api verifies TC-002 { expect(1 + 1).toBe(2) }
     test e2e "no technician" against api {}
   }
   testCase TC-001 verifies R-001 { covers [ Core.Ops.WorkOrder.complete ] }
@@ -131,7 +131,7 @@ describe("a declared test with no `verifies` is not an unknown test", () => {
         subdomain Core { context Core { aggregate W { operation touch() {} } } }
         deployable honoApi   { platform: node    contexts: [Core] }
         deployable dotnetApi { platform: dotnet  contexts: [Core] }
-        test e2e "creates" against honoApi verifies TC-001 {}
+        test e2e "creates" against honoApi verifies TC-001 { expect(1 + 1).toBe(2) }
       }
       testCase TC-001 verifies R-001 { covers [ Core.Core.W.touch ] }
     `);
@@ -195,8 +195,8 @@ describe("why a declared test has no result", () => {
       system S {
         subdomain M { context C { aggregate A {
           operation go() {}
-          test "one" verifies TC-001 {}
-          test "two" verifies TC-001 {}
+          test "one" verifies TC-001 { expect(1 + 1).toBe(2) }
+          test "two" verifies TC-001 { expect(1 + 1).toBe(2) }
         } } }
         deployable api { platform: node  contexts: [C] }
       }
@@ -299,7 +299,7 @@ describe("--from-playwright adapter", () => {
         ui WebApp with scaffold(subdomains: [Core]) {}
         deployable api    { platform: node   contexts: [Core] }
         deployable webApp { platform: web design: mantine  targets: api  ui: WebApp }
-        test e2e "creates a widget in the UI" against webApp verifies TC-001 {}
+        test e2e "creates a widget in the UI" against webApp verifies TC-001 { expect(1 + 1).toBe(2) }
       }
       testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
     `);

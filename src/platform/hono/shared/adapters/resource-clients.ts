@@ -300,6 +300,16 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
       );
       out.push(`}`);
       out.push(``);
+      // stats → the queue's counters (`QueueStats`); asserting the queue
+      // answers them and touches no message.
+      out.push(
+        `export async function ${r.name}$stats(): Promise<{ depth: number; consumers: number }> {`,
+      );
+      out.push(`  const ch = await ${r.name}$channel();`);
+      out.push(`  const q = await ch.assertQueue("${r.name}", { durable: true });`);
+      out.push(`  return { depth: q.messageCount, consumers: q.consumerCount };`);
+      out.push(`}`);
+      out.push(``);
       // publish → named topic exchange.
       out.push(
         `export async function ${r.name}$publish(topic: string, message: unknown): Promise<void> {`,
