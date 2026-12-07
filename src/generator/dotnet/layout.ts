@@ -402,7 +402,13 @@ export class DotnetLayout {
       case ROLE.valueObjects: {
         if (stem === "_namespace") return undefined;
         if (this.principalTypes.has(stem)) return this.kernel(file);
-        const kind = dir === ROLE.enums ? "enum" : "value-object";
+        // A declared `command`/`query` payload record is emitted beside the
+        // value objects; it lives where its declaring context puts records.
+        const declared = dir === ROLE.enums ? "enum" : "value-object";
+        const kind =
+          declared === "value-object" && L.homeOf(declared, stem) === undefined && L.homeOf("record", stem)
+            ? "record"
+            : declared;
         const home = L.homeOf(kind, stem);
         const published = home?.unit === "context" && isPublished(L.placeOf(kind, home, stem));
         return this.declPlace(home, !!published, dir.slice(`${ROLE.domain}/`.length), file);
@@ -429,6 +435,9 @@ export class DotnetLayout {
       case ROLE.handlers:
       case ROLE.projections:
       case ROLE.entryResults: {
+        // The step runner and its failure type name no context; Platform's
+        // exception filter answers the failure.
+        if (dir === ROLE.workflows && file === "WorkflowSteps.cs") return this.platform("Workflows", file);
         const sub = dir.slice(`${ROLE.application}/`.length);
         return owner.context
           ? this.inContext(owner.context, `Application/${sub}`, file)
