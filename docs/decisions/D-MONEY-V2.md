@@ -36,4 +36,4 @@ the reference pair and a frozen backend refuses them
 (`loom.target-frozen-unsupported`, `expr:moneyOp@body`).  A `Money` field, its
 construction and its equality render on every backend.
 
-**Enforced by:** `test/fixtures/corpus/money-builtin.ddd`, `test/fixtures/corpus/money-ops.ddd`
+**Enforced by:** `test/fixtures/corpus/money-builtin.ddd`, `test/fixtures/corpus/money-ops.ddd`, `test/system/money-ops-census.test.ts`
