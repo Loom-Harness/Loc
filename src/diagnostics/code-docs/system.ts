@@ -22,6 +22,8 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.resource-verb-invalid": "13-workflows.md#resource-consumption",
+  "loom.resource-read-gate-placement": "13-workflows.md#resource-consumption",
+  "loom.queue-stats-name-reserved": "13-workflows.md#resource-consumption",
 
   // --- src/language/validators/deployable.ts (M-T9.56 drain) ---------------
   "loom.targets-misplaced": "02-systems-and-topology.md#frontend-platforms--targets",

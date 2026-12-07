@@ -225,7 +225,7 @@ function seedBuiltins(): void {
     name: "rabbitmq",
     supports: {
       queue: {
-        capabilities: set("enqueue", "dequeue", "ack", "publish", "consume"),
+        capabilities: set("enqueue", "dequeue", "ack", "publish", "consume", "stats"),
         interfaces: set<LoomInterface>("amqp"),
       },
     },

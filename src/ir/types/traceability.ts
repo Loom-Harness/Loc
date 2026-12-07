@@ -2,7 +2,13 @@
 // Traceability
 // ---------------------------------------------------------------------------
 
-export type RequirementType = "UserStory" | "UseCase" | "AcceptanceCriteria" | "BusinessReq";
+export type RequirementType =
+  | "UserStory"
+  | "UseCase"
+  | "AcceptanceCriteria"
+  | "BusinessReq"
+  | "Quality"
+  | "Constraint";
 
 export type RequirementStatus = "Draft" | "Approved" | "InProgress" | "Done";
 
@@ -12,24 +18,77 @@ export interface RequirementIR {
   title: string;
   status?: RequirementStatus;
   priority?: number;
+  /** Long-form Markdown body, verbatim. */
+  description?: string;
+  /** Why the requirement exists. */
+  rationale?: string;
+  /** Where it came from — tracker links, workshops, documents. */
+  source?: string[];
+  /** Who owns it. */
+  owner?: string;
+  tags?: string[];
   /** Parent requirement id (hierarchy), or undefined for a root. */
   parentId?: string;
 }
 
 /** The kind of code symbol a CodeRefIR points at — read off the
  *  resolved AST node's type at lowering time so backends never
- *  re-resolve. */
+ *  re-resolve.  A payload reports its own kind (`command`, `query`, …). */
 export type CodeRefKind =
   | "subdomain"
   | "context"
   | "aggregate"
-  | "operation"
+  | "entity"
   | "valueobject"
+  | "enum"
+  | "enumValue"
   | "event"
+  | "payload"
+  | "command"
+  | "query"
+  | "response"
+  | "error"
   | "repository"
+  | "retrieval"
+  | "create"
+  | "destroy"
+  | "operation"
+  | "field"
+  | "containment"
+  | "derived"
+  | "invariant"
+  | "precondition"
+  | "function"
+  | "policy"
+  | "permission"
+  | "commandHandler"
+  | "queryHandler"
+  | "projection"
+  | "criterion"
+  | "domainService"
+  | "domainServiceOperation"
+  | "channel"
+  | "channelSource"
+  | "storage"
+  | "resource"
+  | "store"
+  | "stateField"
+  | "timerSource"
   | "workflow"
+  | "workflowCreate"
+  | "step"
   | "deployable"
-  | "api";
+  | "api"
+  | "ui"
+  | "area"
+  | "page"
+  | "component"
+  | "action"
+  | "uiFunction"
+  | "layout"
+  | "layoutSlot"
+  | "capability"
+  | "userField";
 
 /** A resolved, qualified reference from a Solution/TestCase into the
  *  domain model (`Identity.Auth.LoginSession.start`). */
@@ -72,6 +131,9 @@ export interface TraceabilityIR {
   codeElements: Record<string, CodeRefKind>;
   /** Code qualified name → TestCase ids that `cover` it. */
   testsByCodeElement: Record<string, string[]>;
+  /** Each code symbol a solution entitles that no test case verifying the
+   *  solution's requirement (or one of its descendants) covers. */
+  untestedEntitlements: UntestedEntitlement[];
   /** Code qualified name → ids of executable tests (TestIR /
    *  TestE2EIR names) whose `verifies` testCase covers it. */
   execTestsByCodeElement: Record<string, string[]>;
@@ -83,6 +145,14 @@ export interface TraceabilityIR {
    *  verification rollup joins results to testCases through this
    *  (names alone are unique only within an aggregate). */
   execTests: ExecTestRef[];
+}
+
+/** A requirement's entitled code symbol no test of that requirement covers. */
+export interface UntestedEntitlement {
+  requirement: string;
+  solution: string;
+  target: string;
+  kind: CodeRefKind;
 }
 
 /** One executable test located for the verification join.  `suite`

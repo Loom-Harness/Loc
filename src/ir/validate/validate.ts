@@ -35,7 +35,7 @@ import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
-import { validateMaskSinks } from "./checks/mask-sink-checks.js";
+import { validateBrokerEventMasks, validateMaskSinks } from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
@@ -65,6 +65,7 @@ import { validateRequiresPlacement } from "./checks/requires-placement-checks.js
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
 import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
 import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
+import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
 import { validateSensitiveWireSupport } from "./checks/sensitivity-checks.js";
@@ -312,6 +313,7 @@ export function validateLoomModel(
     // the capability table (`src/util/target-capabilities.ts`).
     validateTargetCapabilities(sys, diags);
     validateFrozenTargets(sys, diags);
+    validateBrokerEventMasks(sys, diags);
     validateAnonymousRoutes(sys, diags);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
@@ -407,7 +409,8 @@ export function validateLoomModel(
   // bundled in a system's modules or sits at the top level.
   for (const c of allContexts(loom)) {
     validateQueryableWheres(c, diags);
-    validatePolicyReadGates(c, diags);
+    validatePolicyReadGates(c, diags, systemOfContext.get(c));
+    validateResourceReadGates(c, diags);
     validateProjectionGates(c, diags);
     validateWorkflowInstanceReadGates(c, diags);
     validateRetrievals(c, diags);

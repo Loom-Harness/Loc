@@ -486,17 +486,18 @@ export class DddScopeComputation extends DefaultScopeComputation {
           exports.push(this.descriptions.createDescription(node, name, document));
         }
       }
-      // Traceability code references: every `Targetable`
-      // (module / context / aggregate / operation / value-object /
-      // event / repository / workflow / deployable / api) is
-      // exported under its qualified dotted name so a Solution's
-      // `entitles [...]` / TestCase's `covers [...]` cross-references
-      // resolve through Langium's standard machinery.  Most of these
-      // (operations, workflows, deployables, …) are not exported by
-      // the default computation at all, so there is no duplication;
-      // aggregates / value-objects also keep their bare-name export
-      // above for `X id` / named-type resolution.
-      if (isTargetable(node)) {
+      // Traceability code references: every `Targetable` (each named
+      // declaration of the model) is exported under its qualified
+      // dotted name so a Solution's `entitles [...]` / TestCase's
+      // `covers [...]` cross-references resolve through Langium's
+      // standard machinery.  Most of these (operations, fields, pages,
+      // …) are not exported by the default computation at all, so there
+      // is no duplication; aggregates / value-objects also keep their
+      // bare-name export above for `X id` / named-type resolution.  A
+      // node whose name is optional and absent (an unnamed `invariant`,
+      // `create`, `precondition`) is not exported: its qualified name
+      // would be its container's.
+      if (isTargetable(node) && typeof (node as { name?: unknown }).name === "string") {
         const qn = qualifiedNameOf(node);
         if (qn) {
           exports.push(this.descriptions.createDescription(node, qn, document));

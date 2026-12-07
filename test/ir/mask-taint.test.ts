@@ -275,6 +275,30 @@ describe("visibility taint — log, event and uniqueness sinks", () => {
     expect(clean).not.toContain("loom.field-mask-event-channel");
   });
 
+  it("an event's own masked field on a broker-bound channel warns; in-process delivery does not", async () => {
+    const sys = (bound: boolean) => `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C {
+    aggregate P with crudish {
+      name: string
+      operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
+    }
+    repository Ps for P
+    event Pinged { p: P id  ssn: string mask unless currentUser.role == "hr" }
+    channel Out { carries: Pinged  delivery: queue  retention: work }
+  } }
+  api A from M
+  storage pg { type: postgres }
+  storage bus { type: kafka }
+  resource st { for: C, kind: state, use: pg }
+  ${bound ? "channelSource outBus { for: Out, use: bus }" : ""}
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A ${bound ? "channels: [outBus]" : ""} port: 8080 auth: required }
+}`;
+    expect(await codes(sys(true))).toContain("loom.field-mask-event-broker");
+    expect(await codes(sys(false))).not.toContain("loom.field-mask-event-broker");
+  });
+
   it("a unique key over a masked field is refused unless the create requires the mask", async () => {
     expect(await codes(sinkSys("unique (ssn)"))).toContain("loom.field-mask-unique-oracle");
     const gated = sinkSys("unique (ssn)").replace(

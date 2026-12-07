@@ -4,11 +4,13 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { verbsForKind } from "../../../util/resource-verbs.js";
 import type {
   BoundedContextIR,
   EnrichedAggregateIR,
   ExprIR,
   RefKind,
+  SystemIR,
 } from "../../types/loom-ir.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -435,7 +437,18 @@ export const GATE_ALLOWED_REFS: ReadonlySet<RefKind> = new Set<RefKind>([
 // the load; because no row exists yet it may reference only `currentUser`
 // (+ constants), never the source row (which lowers to an `unknown` ref in the
 // bare gate env).  It also must name an aggregate of this context, once.
-export function validatePolicyReadGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+export function validatePolicyReadGates(
+  ctx: BoundedContextIR,
+  diags: LoomDiagnostic[],
+  sys?: SystemIR,
+): void {
+  // A `read` gate may also name a resource of this context with verbs
+  // (`policy { read jobs requires … }`): it covers the resource's read verbs.
+  const resources = new Set(
+    (sys?.dataSources ?? [])
+      .filter((d) => d.contextName === ctx.name && verbsForKind(d.kind).length > 0)
+      .map((d) => d.name),
+  );
   const gates = [
     ...(ctx.policyReadGates ?? []).map((g) => ({ verb: "read", rule: g })),
     ...(ctx.policyWriteGates ?? []).map((g) => ({ verb: "write", rule: g })),
@@ -458,7 +471,8 @@ export function validatePolicyReadGates(ctx: BoundedContextIR, diags: LoomDiagno
       continue;
     }
     seenGate.add(`${verb} ${rule.aggregate}`);
-    if (!ctx.aggregates.some((a) => a.name === rule.aggregate)) {
+    const isResource = verb === "read" && resources.has(rule.aggregate);
+    if (!isResource && !ctx.aggregates.some((a) => a.name === rule.aggregate)) {
       diags.push({
         severity: "error",
         code: "loom.policy-unknown-aggregate",

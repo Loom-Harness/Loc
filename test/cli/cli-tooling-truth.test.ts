@@ -361,7 +361,7 @@ const SHARED_DDL = `
     aggregate Order {
       total: int
       operation bump() { total := total + 1 }
-      test "bump works" verifies TC-001 {}
+      test "bump works" verifies TC-001 { expect(1 + 1).toBe(2) }
     }
     repository Orders for Order { }
   }
@@ -554,7 +554,7 @@ const VERIFY_JSON_DDL = `
         aggregate Order {
           total: int
           operation bump() { total := total + 1 }
-          test "bump works" verifies TC-001 {}
+          test "bump works" verifies TC-001 { expect(1 + 1).toBe(2) }
         }
         repository Orders for Order { }
       }

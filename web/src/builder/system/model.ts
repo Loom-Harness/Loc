@@ -273,8 +273,7 @@ export function wireShapeOf(loom: LoomModel, kind: string, name: string): WireFi
 export type CoverageStatus = "covered" | "uncovered" | "none";
 
 // Graph node kind → the CodeRefKind used in traceability qualified names.
-// storage / ui aren't `Targetable`, so they never carry coverage.
-const NODE_KIND_TO_REF: Partial<Record<NodeKind, string>> = {
+const NODE_KIND_TO_REF: Record<NodeKind, string> = {
   subdomain: "subdomain",
   context: "context",
   aggregate: "aggregate",
@@ -284,6 +283,8 @@ const NODE_KIND_TO_REF: Partial<Record<NodeKind, string>> = {
   workflow: "workflow",
   deployable: "deployable",
   api: "api",
+  storage: "storage",
+  ui: "ui",
 };
 
 const lastSegment = (qn: string): string => qn.slice(qn.lastIndexOf(".") + 1);
@@ -300,10 +301,6 @@ export function coverageByNode(
   const out = new Map<string, CoverageStatus>();
   for (const node of graph.nodes) {
     const refKind = NODE_KIND_TO_REF[node.kind];
-    if (!refKind) {
-      out.set(node.id, "none");
-      continue;
-    }
     const owned = Object.entries(trace.codeElements)
       .filter(([qn, kind]) => {
         if (kind === refKind && lastSegment(qn) === node.name) return true;
