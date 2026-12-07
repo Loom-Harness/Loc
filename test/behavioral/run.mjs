@@ -428,7 +428,9 @@ async function runCase(c) {
       relayBoot;
     // The outbox a channel-bound deployable's relay drains: its table as the
     // generated schema names it, its pending rows as every backend selects them.
-    const schemaSrc = channelBoot ? readFileSync(join(deplDir, "host", "schema.ts"), "utf8") : "";
+    // `host/schema.ts` is the barrel over the contexts' and the platform's
+    // schema modules, so the table is read from what it re-exports.
+    const schemaSrc = channelBoot ? schemaSourceOf(join(deplDir, "host", "schema.ts")) : "";
     const outboxTable = /pgTable\("([^"]*outbox[^"]*)"/.exec(schemaSrc)?.[1];
     const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot } : null;
     const entry = join(workDir, "entry.mts");
@@ -589,3 +591,14 @@ const wireBad = await wire.finish();
 process.exit(
   loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed,
 );
+
+/** A schema module's source with the modules it re-exports (`export * from`)
+ *  inlined, so a table declared behind the barrel is visible. */
+function schemaSourceOf(file) {
+  const src = readFileSync(file, "utf8");
+  const reexported = [...src.matchAll(/^export \* from "([^"]+)";/gm)].map((m) => {
+    const target = join(dirname(file), `${m[1]}.ts`);
+    return existsSync(target) ? schemaSourceOf(target) : "";
+  });
+  return [src, ...reexported].join("\n");
+}
