@@ -594,11 +594,14 @@ process.exit(
 
 /** A schema module's source with the modules it re-exports (`export * from`)
  *  inlined, so a table declared behind the barrel is visible. */
-function schemaSourceOf(file) {
+function schemaSourceOf(file, seen = new Set()) {
+  // Context schema modules re-export one another, so each is read once.
+  if (seen.has(file)) return "";
+  seen.add(file);
   const src = readFileSync(file, "utf8");
   const reexported = [...src.matchAll(/^export \* from "([^"]+)";/gm)].map((m) => {
-    const target = join(dirname(file), `${m[1]}.ts`);
-    return existsSync(target) ? schemaSourceOf(target) : "";
+    const target = resolve(dirname(file), `${m[1]}.ts`);
+    return existsSync(target) ? schemaSourceOf(target, seen) : "";
   });
   return [src, ...reexported].join("\n");
 }
