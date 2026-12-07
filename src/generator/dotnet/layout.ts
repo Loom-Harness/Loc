@@ -623,13 +623,19 @@ function splitCsproj(text: string): {
   hostPackages: string;
 } {
   const pg = / {2}<PropertyGroup>[\s\S]*?<\/PropertyGroup>\n/.exec(text)?.[0] ?? "";
-  const props = `<!-- Auto-generated. -->\n<Project>\n${pg.replace(/\s*<RootNamespace>[^<]*<\/RootNamespace>/, "")}</Project>\n`;
   const groups = [...text.matchAll(/ {2}<ItemGroup>\n([\s\S]*?) {2}<\/ItemGroup>\n/g)].map(
     (m) => m[1]!,
   );
+  // An audit suppression holds per project, and every project that
+  // references Platform restores its packages: it goes to the shared props.
+  const audit = groups.filter((g) => g.includes("<NuGetAuditSuppress"));
+  const props = `<!-- Auto-generated. -->\n<Project>\n${pg.replace(/\s*<RootNamespace>[^<]*<\/RootNamespace>/, "")}${audit.map((g) => `  <ItemGroup>\n${g}  </ItemGroup>\n`).join("")}</Project>\n`;
   const pkgGroups = groups.filter((g) => g.includes("<PackageReference"));
   const otherGroups = groups.filter(
-    (g) => !g.includes("<PackageReference") && !g.includes('Remove="Tests/**"'),
+    (g) =>
+      !g.includes("<PackageReference") &&
+      !g.includes('Remove="Tests/**"') &&
+      !g.includes("<NuGetAuditSuppress"),
   );
   // One element per package (a self-closing reference, or one with child
   // asset metadata), each with the comment lines right above it.
