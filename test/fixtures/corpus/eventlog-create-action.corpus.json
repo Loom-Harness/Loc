@@ -1,5 +1,36 @@
 {
   "title": "`X.create(…)` on an event-sourced aggregate runs the create action",
   "doc": "workflow",
-  "backends": "ALL"
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7079",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "frozen target: X.create(…) on an event-sourced aggregate is not passed to the create action by its parameters"
+      },
+      "dapper": {
+        "issue": "#7079",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "frozen target: X.create(…) on an event-sourced aggregate is not passed to the create action by its parameters"
+      },
+      "java": {
+        "issue": "#7079",
+        "expect": "error",
+        "match": "gradle .*bootJar",
+        "reason": "frozen target: X.create(…) on an event-sourced aggregate is not passed to the create action by its parameters"
+      },
+      "elixir": {
+        "issue": "#7079",
+        "expect": "fail",
+        "tests": {
+          "a scaffolded create runs the create action, named by its parameters": "expected null to be \"alice\"",
+          "a handler's positional create runs the create action": "expected null to be \"carol\""
+        },
+        "reason": "frozen target: X.create(…) on an event-sourced aggregate is not passed to the create action by its parameters"
+      }
+    }
+  }
 }
