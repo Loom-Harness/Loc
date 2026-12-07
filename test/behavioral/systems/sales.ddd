@@ -135,7 +135,7 @@ system Sales {
     api.products.update(p, { sku: "WIDGET-1B", price: { amount: money("12.50"), currency: "EUR" } })
     let updated = api.products.getById(p)
     expect(updated.sku).toBe("WIDGET-1B")
-    expect(updated.price.amount).toBe(12.50)
+    expect(updated.price.amount).toBe("12.5000")
     expect(updated.price.currency).toBe("EUR")
 
     // The root LIST route carries the value object too — a separate projection

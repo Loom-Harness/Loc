@@ -1536,6 +1536,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "The only BinOps without a MONEY_METHOD entry are && and ||, which the type validator rejects unless both operands are bool, so a money operand never reaches them.",
   },
 
+  "src/generator/typescript/render-expr.ts#renderMoneyOp": {
+    invariant:
+      "`eq` / `ne` over two Money values never reach `renderMoneyOp`: the money-op plan routes them to the value-object equality plan. (src/generator/typescript/render-expr.ts:714)",
+  },
   "src/generator/typescript/repository-find-predicate.ts#lowerExpr": {
     invariant:
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",

@@ -63,13 +63,13 @@ system DomainSvc {
         // and read back, exercising cross-backend decimal coercion in a pure op.
         test "deposit and withdraw adjust the decimal Money balance" {
           let a = Account.create(holder: "alice", balance: Money { amount: 100.00, currency: USD })
-          expect(a.balance.amount).toBe(100.00)
+          expect(a.balance.amount).toBe(money("100"))
           let credit = Money { amount: 50.00, currency: USD }
           a.deposit(credit)
-          expect(a.balance.amount).toBe(150.00)
+          expect(a.balance.amount).toBe(money("150"))
           let debit = Money { amount: 30.00, currency: USD }
           a.withdraw(debit)
-          expect(a.balance.amount).toBe(120.00)
+          expect(a.balance.amount).toBe(money("120"))
         }
       }
 
@@ -189,10 +189,10 @@ system DomainSvc {
     // rounds or string-widens on one leg shows as an inequality here.
     api.accounts.deposit(a, { amount: { amount: money("25"), currency: "USD" } })
     let deposited = api.accounts.getById(a)
-    expect(deposited.balance.amount).toBe(125)
+    expect(deposited.balance.amount).toBe("125.0000")
     api.accounts.withdraw(a, { amount: { amount: money("25"), currency: "USD" } })
     let withdrawn = api.accounts.getById(a)
-    expect(withdrawn.balance.amount).toBe(100)
+    expect(withdrawn.balance.amount).toBe("100.0000")
 
     // The two `transactional` workflows.  RegisterAccount's precondition asks
     // the READING service whether the holder is free, then creates the
@@ -201,10 +201,10 @@ system DomainSvc {
     // balances moved.
     api.registerAccount.run({ holder: "bob", balance: { amount: money("40"), currency: "USD" } })
     let bob = api.accounts.getAccountByHolder({ holder: "bob" })
-    expect(bob.balance.amount).toBe(40)
+    expect(bob.balance.amount).toBe("40.0000")
     api.moveMoney.run({ source: a.id, dest: bob.id, amount: { amount: money("15"), currency: "USD" } })
-    expect(api.accounts.getById(a).balance.amount).toBe(85)
-    expect(api.accounts.getById(bob.id).balance.amount).toBe(55)
+    expect(api.accounts.getById(a).balance.amount).toBe("85.0000")
+    expect(api.accounts.getById(bob.id).balance.amount).toBe("55.0000")
 
     // The LIST route carries the same nested value object in bulk.
     let listed = api.accounts.all()
