@@ -17,9 +17,7 @@ system S { subdomain A { context One {
 } } }`;
 
 const errors = async (src: string): Promise<string[]> =>
-  (await validate(src)).diagnostics
-    .filter((d) => d.severity === "error")
-    .map((d) => d.code ?? "");
+  (await validate(src)).diagnostics.filter((d) => d.severity === "error").map((d) => d.code ?? "");
 
 describe("a built-in Money literal is checked against its slots", () => {
   it("refuses a string for its currency", async () => {
@@ -33,7 +31,9 @@ describe("a built-in Money literal is checked against its slots", () => {
   });
 
   it("refuses a field it does not declare", async () => {
-    const src = model(`operation a() { p := Money { amount: money("1"), currency: USD, rate: 2 } }`);
+    const src = model(
+      `operation a() { p := Money { amount: money("1"), currency: USD, rate: 2 } }`,
+    );
     expect(await errors(src)).toContain("loom.unknown-construction-field");
   });
 
