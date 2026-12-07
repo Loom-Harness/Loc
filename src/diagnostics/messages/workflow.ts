@@ -14,18 +14,11 @@ export const segments = [
   "reactor",
   "command",
   "async",
-  "instance",
   "missing",
   "canonical",
 ] as const;
 
 export const messages = {
-  "loom.instance-read-placement": (p: { where: unknown }) =>
-    `${p.where} reads a workflow's instances with '<Workflow>.instances()' / '<Workflow>.instance(key)', but an instance read binds only with \`let\` in a queryHandler body. ` +
-    `Move it into a queryHandler: \`let xs = Fulfillment.instances()\` then \`return xs\`.`,
-  "loom.instance-read-unobservable": (p: { handler: unknown; workflow: unknown }) =>
-    `queryHandler '${p.handler}' reads the instances of workflow '${p.workflow}', but it keeps no instance rows to read: ` +
-    `a workflow keeps instance rows only when it has a correlation field (\`create(…) by <field>\`).`,
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
   // ----------------------------------------------------------------------
@@ -187,12 +180,6 @@ export const messages = {
   // give-up-reporting pass these become ordinary reported diagnostics with
   // no change to the emitters.
   // --------------------------------------------------------------------
-  "loom.instance-effect-needs-route-id": (p: { name: unknown; route: unknown }) =>
-    `page '${p.name}': \`match await …\` awaits an aggregate instance operation, which acts ` +
-    `on the record identified by the page's route \`:id\` — but this page (route ` +
-    `"${p.route}") declares no \`:id\` param, so no record is in scope.  Host the ` +
-    `effect on a detail page (\`route: "/…/:id"\`), or drive the op through a form primitive ` +
-    `(OperationForm).`,
   "loom.missing-effect-marker": (p: { where: unknown; aggName: unknown; op: unknown }) =>
     `action body calls \`${p.aggName}.${p.op}(…)\`, a remote mutating command on ` +
     `aggregate '${p.aggName}', with no effect marker — it has an invisible async boundary. Mark it ` +
@@ -565,6 +552,19 @@ export const messages = {
     context: unknown;
   }) =>
     `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}': '${p.deployable}' does not host context '${p.context}', and a command never crosses deployables.  Ask the deployable that hosts '${p.context}' through its api (a \`resource … kind: api\` call, a durable step of the workflow), or tell it through an event it listens to.`,
+  "loom.workflow-run-resume-unsupported#placement": (p: { owner: unknown }) =>
+    `${p.owner}: this api call sits under a branch or a loop, or inside a larger expression.  The call is a durable step: a run that crashes resumes at the next call it has not made, and the run does not record which branch or iteration it was in yet.  Make the call a statement of its own at the top of the body (\`let r = api.op(…)\`, or the bare call), and branch on its answer after it.`,
+  "loom.workflow-run-resume-unsupported#stateful": (p: { owner: unknown }) =>
+    `${p.owner}: the workflow keeps state, and its reactor makes an api call.  The call is a durable step: the reactor resumes after a crash at the next call it has not made, and a run that also writes the workflow's state row at each step is not built yet.  Move the call into a stateless workflow that listens to the same event.`,
+  "loom.workflow-run-resume-unsupported#step-block": (p: { owner: unknown }) =>
+    `${p.owner}: this \`step\` block sits in a reactor that makes an api call.  Each call is a durable step and the statements between calls commit together after it; a \`step\` block with its own commit and undo inside that is not built yet.  Write its statements without the block.`,
+  "loom.workflow-run-resume-unsupported#aggregate-live": (p: { owner: unknown; name: unknown }) =>
+    `${p.owner}: '${p.name}' is an aggregate read before an api call and used after it.  The call is a durable step: what follows it commits in a later transaction, possibly after a crash and in another process, so it must not act on a row read before.  Read '${p.name}' again after the call.`,
+  "loom.workflow-run-resume-unsupported#persistence": (p: {
+    owner: unknown;
+    deployable: unknown;
+  }) =>
+    `${p.owner}: the reactor makes an api call, a durable step that resumes after a crash, and deployable '${p.deployable}' uses \`persistence: mikroorm\`, which keeps no workflow run.  Host the context on a deployable with the default persistence.`,
   "loom.workflow-unrecognised-statement": (p: { name: unknown }) =>
     `workflow '${p.name}': statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
   "loom.workflow-implicit-transaction": (p: { name: unknown; why: unknown }) =>

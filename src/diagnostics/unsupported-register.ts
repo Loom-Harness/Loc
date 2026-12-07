@@ -149,6 +149,17 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#6367",
   },
   {
+    code: "loom.workflow-run-resume-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/workflow-send-checks.ts#checkReactionRuns",
+    what:
+      "a reactor that makes api calls keeps a run that resumes forward (`reactionRun`); its " +
+      "first form records no path, so a call under a branch or a loop, a `step` block, a " +
+      "stateful workflow, an aggregate read before a call and used after it, and a " +
+      "`persistence: mikroorm` deployable are refused",
+    mission: "#7033",
+  },
+  {
     code: "loom.workflow-send-outbox-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
