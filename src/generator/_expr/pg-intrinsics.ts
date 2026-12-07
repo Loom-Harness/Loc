@@ -64,12 +64,12 @@ export const PG_INTRINSIC_SQL: Record<string, (recv: string, args: string[]) => 
  *  caller collects its parameters in textual order. */
 export function pgRoundHalfEven(x: string, places?: string): string {
   // Aliases no Loom column can take (a bare receiver column must not bind to them).
-  const s = "loom_round_s";
-  const p = "loom_round_p";
+  const s = "_round_scaled";
+  const p = "_round_pow";
   const tie = `abs(${s} - trunc(${s})) = 0.5 AND mod(trunc(${s}), 2) = 0`;
   return (
     `(SELECT (round(${s}) - CASE WHEN ${tie} THEN sign(${s}) ELSE 0 END) / ${p} FROM ` +
     `(SELECT (${x}) * ${p} AS ${s}, ${p} FROM ` +
-    `(SELECT power(10::numeric, ${places ?? "0"}) AS ${p}) AS loom_round_pt) AS loom_round_st)`
+    `(SELECT power(10::numeric, ${places ?? "0"}) AS ${p}) AS _round_pow_t) AS _round_scaled_t)`
   );
 }

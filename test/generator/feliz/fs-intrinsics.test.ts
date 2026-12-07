@@ -22,7 +22,7 @@
 // The snippets themselves are checked against the CATALOGUE CONTRACT (the
 // comment block in `src/util/intrinsics.ts`), not against .NET's defaults —
 // two of them deliberately diverge from what the bare .NET member does:
-// `round` forces away-from-zero where .NET defaults to banker's, and
+// `round` forces half-even explicitly (the catalogue's mode), and
 // `startOfDay` normalizes to UTC where `.Date` would truncate in the value's
 // own Kind.  The code-point string ops (`substring`, `padStart`, `padEnd`)
 // are evaluated on an astral probe by
@@ -81,10 +81,10 @@ describe("Feliz F# intrinsic table — the catalogue contract", () => {
     );
   });
 
-  it("`round` forces AWAY-FROM-ZERO — .NET defaults to banker's half-even", () => {
-    expect(r("d", "round", "decimal", "2")).toContain("System.MidpointRounding.AwayFromZero");
-    expect(r("d", "round", "decimal")).toContain("System.MidpointRounding.AwayFromZero");
-    expect(r("m", "round", "money", "2")).toContain("System.MidpointRounding.AwayFromZero");
+  it("`round` forces HALF-EVEN explicitly (MidpointRounding.ToEven)", () => {
+    expect(r("d", "round", "decimal", "2")).toContain("System.MidpointRounding.ToEven");
+    expect(r("d", "round", "decimal")).toContain("System.MidpointRounding.ToEven");
+    expect(r("m", "round", "money", "2")).toContain("System.MidpointRounding.ToEven");
   });
 
   it("`floor`/`ceil` keep the receiver type (a whole-valued decimal, not an int)", () => {

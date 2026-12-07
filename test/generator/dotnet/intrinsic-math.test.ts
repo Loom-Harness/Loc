@@ -5,9 +5,8 @@
 // src/util/intrinsics.ts; the C# snippets in render-expr.ts.
 //
 // The one .NET-specific wrinkle is `round`: the catalogue contract is
-// HALF-AWAY-FROM-ZERO (commercial rounding), so domain bodies force
-// `MidpointRounding.AwayFromZero` (native Math.Round defaults to banker's
-// half-even) — but EF Core/Npgsql cannot translate the MidpointRounding
+// HALF-EVEN (banker's rounding), so domain bodies force
+// `MidpointRounding.ToEven` explicitly — but EF Core/Npgsql cannot translate the MidpointRounding
 // overloads, so the query position (CS_INTRINSIC_QUERY_RENDERERS) drops the
 // mode and relies on Postgres round(numeric[, n]) already being
 // half-away-from-zero (verified via ToQueryString, EF 10.0.9/Npgsql 10.0.2).
@@ -52,10 +51,10 @@ describe("dotnet generator — numeric math intrinsics (stdlib A3)", () => {
     expect(errors).toEqual([]);
   });
 
-  it("renders round in-memory with MidpointRounding.AwayFromZero (both arities)", async () => {
+  it("renders round in-memory with MidpointRounding.ToEven (both arities)", async () => {
     const domain = (await generateBackendFiles(SRC, "dotnet")).get("Domain/Invoices/Invoice.cs")!;
-    expect(domain).toContain("Math.Round(this.Amount, 2, MidpointRounding.AwayFromZero)");
-    expect(domain).toContain("Math.Round(this.Amount, MidpointRounding.AwayFromZero)");
+    expect(domain).toContain("Math.Round(this.Amount, 2, MidpointRounding.ToEven)");
+    expect(domain).toContain("Math.Round(this.Amount, MidpointRounding.ToEven)");
   });
 
   it("renders abs/min/floor/ceil in-memory via System.Math", async () => {
@@ -69,7 +68,7 @@ describe("dotnet generator — numeric math intrinsics (stdlib A3)", () => {
   it("renders chained intrinsics in an operation body (max then round)", async () => {
     const domain = (await generateBackendFiles(SRC, "dotnet")).get("Domain/Invoices/Invoice.cs")!;
     expect(domain).toContain(
-      "Math.Round(Math.Max(this.Amount, delta), 2, MidpointRounding.AwayFromZero)",
+      "Math.Round(Math.Max(this.Amount, delta), 2, MidpointRounding.ToEven)",
     );
   });
 

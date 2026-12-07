@@ -21,9 +21,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 //
 //   Math.Abs(this.N)                    CS0176 Member 'int.Abs(int)' cannot be
 //                                       accessed with an instance reference
-//   Math.Round(…, MidpointRounding.AwayFromZero)
+//   Math.Round(…, MidpointRounding.ToEven)
 //                                       CS1061 'int' does not contain a
-//                                       definition for 'Round' / 'AwayFromZero'
+//                                       definition for 'Round' / 'ToEven'
 //   Regex.IsMatch(…)                    CS1061 'string' … 'IsMatch'
 //   StartsWith(…, StringComparison.Ordinal)
 //                                       CS1061 'int' … 'Ordinal'
@@ -109,8 +109,8 @@ describe("dotnet — a member spelled like a static receiver shadows it", () => 
     [
       "decimal.round",
       call(decRef("cost"), "round", [lit("int", "2")], "decimal"),
-      "Math.Round(this.Cost, 2, MidpointRounding.AwayFromZero)",
-      "global::System.Math.Round(this.Cost, 2, global::System.MidpointRounding.AwayFromZero)",
+      "Math.Round(this.Cost, 2, MidpointRounding.ToEven)",
+      "global::System.Math.Round(this.Cost, 2, global::System.MidpointRounding.ToEven)",
     ],
     [
       "string.startsWith",
@@ -254,7 +254,7 @@ system S {
       }
       expect(entity).toContain("global::System.Math.Abs(this.N)");
       expect(entity).toContain(
-        "global::System.Math.Round(this.Cost, 2, global::System.MidpointRounding.AwayFromZero)",
+        "global::System.Math.Round(this.Cost, 2, global::System.MidpointRounding.ToEven)",
       );
       expect(entity).toContain("global::System.Text.RegularExpressions.Regex.IsMatch(");
       expect(entity).toContain("global::System.StringComparison.Ordinal");
