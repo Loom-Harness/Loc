@@ -718,6 +718,27 @@ system S {
       apply(e: Opened) { touch() }
     }
     repository Accounts for Account`),
+  // A masked state field folded from an event field that carries no mask.
+  "loom.applier-mask-unmasked-source": `
+system S {
+  user { id: string  permissions: string[] }
+  subdomain Sub {
+    permissions { audit }
+    context C {
+      event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog {
+        balance: int mask unless currentUser.permissions.contains(permissions.audit)
+        create open(amount: int) { emit Deposited { account: id, amount: amount } }
+        apply(e: Deposited) { balance := e.amount }
+      }
+      repository Accounts for Account
+    }
+  }
+  api A from Sub
+  storage pg { type: postgres }
+  resource log { for: C, kind: eventLog, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }
+}`,
   // An `emit` in a CONTEXT integration test: no backend's integration-test
   // renderer has an arm for it, and before #3133 every one crashed generate.
   // A `return` in an applier: a fold yields nothing, and the Phoenix fold
@@ -1964,6 +1985,53 @@ system S {
       apply(e: Opened) { owner := e.owner }
     }
     repository Accounts for Account`),
+  // A folded event declaring a member every stream element already carries.
+  "loom.event-stream-field-reserved":
+    repoOnly(`    event Opened { account: Account id, version: int }
+    aggregate Account persistedAs: eventLog {
+      n: int
+      create open(v: int) { emit Opened { account: id, version: v } }
+      apply(e: Opened) { n := e.version }
+    }
+    repository Accounts for Account`),
+  // A declaration taking the name of an event-sourced aggregate's stream union.
+  "loom.event-stream-name-reserved":
+    repoOnly(`    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account
+    payload AccountEvent { note: string }`),
+  // A stream read over an aggregate that keeps no stream.
+  "loom.event-stream-not-event-sourced": repoOnly(`    aggregate Thing with crudish { name: string }
+    repository Things for Thing
+    queryHandler ThingEvents(id: Thing id): ThingEvent paged {
+      let e = Things.events(id)
+      return e
+    }`),
+  // The stream union as a field type rather than a paged return.
+  "loom.event-stream-position": repoOnly(`    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account
+    payload Wrap { e: AccountEvent }`),
+  // A stream read in a command handler — it stands only in a paged queryHandler.
+  "loom.event-stream-read-placement":
+    repoOnly(`    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account
+    commandHandler Peek(id: Account id) {
+      let e = Accounts.events(id)
+    }`),
   // An `exists` over another context's aggregate: a different database.
   "loom.exists-cross-context": `
 system S {
@@ -5803,6 +5871,26 @@ system S {
   // repository name never lowers to a `repo-run` at all — so only this half
   // gets a fixture.  Control: the same source with `ActiveOrders()` raises
   // nothing, which is what makes the fixture's single diagnostic meaningful.
+  "loom.workflow-run-resume-unsupported": `
+system S {
+  subdomain Orders { context Orders { aggregate Order with crudish { code: string }  repository Orders for Order } }
+  subdomain Shipping { context Shipping {
+    aggregate Shipment with crudish { orderCode: string }
+    repository Shipments for Shipment { }
+    event ShipmentRequested { code: string }
+    channel Requests { carries: ShipmentRequested  delivery: queue  retention: work }
+    workflow fulfil { on(e: ShipmentRequested) {
+      if e.code != "" { let first = orders.createOrder({ code: e.code }) }
+    } } } }
+  api OrdersApi from Orders
+  api ShippingApi from Shipping
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource shippingState { for: Shipping, kind: state, use: pg }
+  resource orders { for: Shipping, kind: api, use: OrdersApi }
+  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable shippingSvc { platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 4001 }
+}`,
   "loom.workflow-run-unknown-retrieval":
     repoOnly(`    aggregate Order with crudish { code: string  archived: bool }
     criterion Active of Order = !this.archived

@@ -1,5 +1,6 @@
 import { descriptorFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
+import { eventStreamUnionName } from "../../util/event-stream.js";
 import { plural, snake } from "../../util/naming.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -895,7 +896,7 @@ export function enrichContext(
   const queryHandlers = applyMaskHandlerGates(
     applyHandlerProjectionReadGates(
       applyHandlerInstanceReadGates(
-        applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates),
+        applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates, { aggregates, repositories }),
         ctx.workflows,
       ),
       ctx.projections ?? [],
@@ -903,7 +904,7 @@ export function enrichContext(
     maskScope,
   );
   const commandHandlers = applyMaskHandlerGates(
-    applyHandlerReadGates(ctx.commandHandlers, ctx.policyReadGates),
+    applyHandlerReadGates(ctx.commandHandlers, ctx.policyReadGates, { aggregates, repositories }),
     maskScope,
   );
   // One null rule for an ordinary query predicate (`nullSafeFilter`): a
@@ -1454,6 +1455,12 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
         : { kind: "entity", name: stmt.projectionName, declKind: "projection" };
     case "history-let":
       return { kind: "array", element: { kind: "primitive", name: "AuditEntry" } };
+    case "event-stream-let":
+      return {
+        kind: "genericInstance",
+        ctor: "paged",
+        arg: { kind: "entity", name: eventStreamUnionName(stmt.aggName), declKind: "payload" },
+      };
     // The kinds that bind no tail value.  `undefined` here means "this
     // statement contributes no return shape", which is what the workflow's
     // return-shape derivation wants for a guard, a write, a delete, a bare
