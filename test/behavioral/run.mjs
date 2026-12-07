@@ -39,6 +39,7 @@ import { startMockIssuer } from "./oidc-mock.mjs";
 import { MIGRATOR_IMPORT, SCHEMA_AGREEMENT_IMPORT, applyMigrationsStmt, schemaAgreementStmt } from "./emitted-schema.mjs";
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
@@ -577,6 +578,18 @@ if (only.length === 0 || only.includes("workflow-runs")) {
 if (only.length === 0 || only.includes("api-call-steps")) {
   process.stdout.write("\n▶ api-call-steps\n");
   const checks = await runApiCallStepChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The browser-backplane checks (browser-backplane.mjs): two replicas over one
+// broker, a browser on each, which a single-app \`test e2e\` block cannot boot.
+if (only.length === 0 || only.includes("browser-backplane")) {
+  process.stdout.write("\n▶ browser-backplane\n");
+  const checks = await runBrowserBackplaneChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

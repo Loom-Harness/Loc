@@ -14,6 +14,9 @@
 //   allow [write] <level> on X as x [when C] where P
 //                                      → PolicyRead/WriteLevelIR with `where`
 //                                         (P in X's scope, as a row rule's)
+//   allow crossTenant [write] on X [when C]
+//                                      → PolicyRead/WriteLevelIR, level
+//                                         `crossTenant` (C in the bare env)
 //   allow [crossTenant] [write] on X as x where P
 //                                      → PolicyRowRuleIR    (P in X's scope, `x`
 //                                         resolved to the filtered row `this`)
@@ -130,6 +133,20 @@ function lowerRule(r: PolicyReadRule, ctx: BoundedContext, env: Env, out: Lowere
     });
     return rowAsThis(lowerExpr(row, rowEnv), binding);
   };
+  // `allow crossTenant [write] on X [when C]` — the cross-tenant rung: a level
+  // rule whose level is `crossTenant` (a missing `when` is phase ⑦'s A1).
+  if (r.level === undefined && r.crossTenant && !r.binding) {
+    const when = r.when ? lowerExpr(r.when, env) : undefined;
+    const rule = {
+      aggregate: r.target,
+      level: "crossTenant" as const,
+      ...(when ? { when } : {}),
+      source: `allow crossTenant ${verb}on ${r.target}${r.when ? ` when ${cstText(r.when)}` : ""}`,
+    };
+    if (access === "write") out.policyWriteLevels.push(rule);
+    else out.policyReadLevels.push(rule);
+    return;
+  }
   if (r.level === undefined) {
     if (!r.row || !r.binding) return;
     const across = r.crossTenant ? "crossTenant " : "";

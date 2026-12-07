@@ -1254,6 +1254,19 @@ system RtShop {
   }
   deployable webApp { platform: web design: mantine  targets: backend  ui: WebApp { Fulfillment: backend }  port: 3001 }
 }`,
+  // A1: a `crossTenant` rung with no `when`.
+  "loom.cross-tenant-rung-ungated": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Doc with tenantOwned, crudish { title: string }
+      policy { allow crossTenant on Doc }
+    }
+  }
+}`,
   "loom.crudish-hard-delete": `
 system HardDelete {
   subdomain Core { context Ledger {
@@ -4214,6 +4227,16 @@ system S {
     "deployable web { platform: web design: mantine targets: api ui: WebApp serves: OrdersApi port: 3001 }",
     { ui: true },
   ),
+  // Two apis scaffolding one subdomain, served by the deployable hosting it.
+  "loom.serves-route-duplicate": `
+system S {
+  subdomain A { context Ca with scaffoldHandlers { aggregate Foo with crudish { name: string } repository Foos for Foo } }
+  api X with scaffoldApi(of: A)
+  api Y with scaffoldApi(of: A)
+  storage pg { type: postgres }
+  resource caState { for: Ca, kind: state, use: pg }
+  deployable ab { platform: node contexts: [Ca] dataSources: [caState] serves: X, Y port: 3001 }
+}`,
   "loom.serves-unknown-api": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: GhostApi port: 3002 }",
   ),
@@ -5071,6 +5094,23 @@ system P {
       page Overview { route: "/ops/b" body: Stack { Heading { "B", level: 1 }, testid: "b" } }
     }`,
   ),
+  "loom.ui-event-single-replica": `
+system S {
+  subdomain Shipping { context Fulfillment {
+    aggregate Order { customerId: string }
+    repository Orders for Order { }
+    event OrderPlaced { order: Order id }
+    channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
+  } }
+  api FulfillmentApi from Shipping
+  ui WebApp {
+    api Fulfillment: FulfillmentApi
+    channel Orders: Fulfillment.Lifecycle
+    on Orders.OrderPlaced(e) { toast("placed") }
+    page Home { route: "/" body: Heading { "hi" } }
+  }
+  deployable backend { platform: node contexts: [Fulfillment] serves: FulfillmentApi port: 3000 }
+}`,
   "loom.ui-find-call-arity": uiPages(
     "",
     `    page Home {
