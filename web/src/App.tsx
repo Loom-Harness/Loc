@@ -1657,7 +1657,7 @@ export default function App(): JSX.Element {
       const message =
         entries.unsupported.length > 0
           ? `Nothing to bundle in the browser — this system only declares ${formatUnsupportedDeployables(entries.unsupported)}, which run outside the playground.  Generated files are visible in the Files pane.`
-          : "No bundlable backend in generated output (looked for http/index.ts).";
+          : "No bundlable backend in generated output (looked for host/app.ts).";
       const failed = {
         ok: false as const,
         diagnostics: [{ severity: "error" as const, message }],
