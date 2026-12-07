@@ -22,14 +22,14 @@ function phoenixSystem(uiOrderBody: string, extras = ""): string {
   system Demo {
     subdomain M {
       context C {
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
         }
         ${extras}
         aggregate Product with crudish {
           sku: string
-          price: Money
+          price: Cost
           notes: string
           derived display: string = sku
         }
@@ -80,10 +80,10 @@ describe("HEEx form — value-object field renders as plain leaf inputs", () => 
       system Demo {
         subdomain M {
           context C {
-            enum Currency { USD, EUR, GBP }
+            enum CurrencyCode { USD, EUR, GBP }
             valueobject Price {
               amount: decimal
-              currency: Currency
+              currency: CurrencyCode
             }
             aggregate Product with crudish {
               sku: string
@@ -109,18 +109,18 @@ describe("HEEx form — value-object field renders as plain leaf inputs", () => 
     const leaf = heex
       .split("<.input ")
       .find((tag) => tag.startsWith('name={@form[:price].name <> "[currency]"}'));
-    expect(leaf).toContain('type="select" label="Currency" options={["USD", "EUR", "GBP"]}');
+    expect(leaf).toContain('type="select" label="CurrencyCode" options={["USD", "EUR", "GBP"]}');
   });
 
-  it("an optional `Money?` field renders no <.inputs_for> either (absence)", async () => {
+  it("an optional `Cost?` field renders no <.inputs_for> either (absence)", async () => {
     const files = await generateSystemFiles(`
       system Demo {
         subdomain M {
           context C {
-            valueobject Money { amount: decimal currency: string }
+            valueobject Cost { amount: decimal currency: string }
             aggregate Product with crudish {
               sku: string
-              price: Money?
+              price: Cost?
               derived display: string = sku
             }
             repository Products for Product { }
@@ -157,11 +157,11 @@ describe("HEEx form — value-object field renders as plain leaf inputs", () => 
       system Demo {
         subdomain M {
           context C {
-            valueobject Money { amount: decimal currency: string }
+            valueobject Cost { amount: decimal currency: string }
             aggregate Wallet {
-              balance: Money
+              balance: Cost
               derived display: string = "wallet"
-              operation topUp(amount: Money) { balance := amount }
+              operation topUp(amount: Cost) { balance := amount }
             }
             repository Wallets for Wallet { }
           }

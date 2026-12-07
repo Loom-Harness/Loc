@@ -50,12 +50,12 @@ import { generateBackendFromSource } from "../../_helpers/generate.js";
 
 const SRC = `
   context Shop {
-    valueobject Money { amount: decimal  currency: string }
+    valueobject Cost { amount: decimal  currency: string }
     aggregate Customer with crudish {
       name: string
       email: string
       note: string?
-      price: Money
+      price: Cost
       invariant email.length > 0
     }
     repository Customers for Customer { }
@@ -126,7 +126,7 @@ describe("dotnet — a response string publishes no length bound it cannot keep"
     // The nested case: a VO is its own schema, published under its own name,
     // and would carry the same phantom bound.
     const responses = await emitted("Customers/Responses/CustomerResponses.cs");
-    const money = responses.slice(responses.indexOf("record MoneyResponse("));
-    expect(money).toContain("[property: Required(AllowEmptyStrings = true)] string Currency");
+    const money = responses.slice(responses.indexOf("record CostResponse("));
+    expect(money).toContain("[property: Required(AllowEmptyStrings = true)] string CurrencyCode");
   });
 });

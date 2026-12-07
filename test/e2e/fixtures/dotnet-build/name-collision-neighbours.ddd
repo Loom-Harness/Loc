@@ -36,11 +36,6 @@ context Tracking {
 
   enum Kind { Bug, Feature, Chore }
 
-  valueobject Money {
-    amount: int
-    currency: string
-  }
-
   valueobject Amount {
     scale: int
   }

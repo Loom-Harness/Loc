@@ -58,12 +58,12 @@ describe("unknown-type hint candidates are declared types, not every named node"
   it("still suggests the user's own value object on a near miss", async () => {
     const { errors } = await parseString(`
       context C {
-        valueobject Money { amount: decimal }
+        valueobject Cost { amount: decimal }
         aggregate A with crudish { m: Monye  name: string }
         repository As for A { }
       }
     `);
-    expect(hintFor(errors)).toContain("Did you mean 'Money'");
+    expect(hintFor(errors)).toContain("Did you mean 'Cost'");
   });
 
   it("still suggests the user's own enum on a near miss", async () => {

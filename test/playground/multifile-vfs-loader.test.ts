@@ -51,7 +51,7 @@ describe("playground project loader (VFS-backed)", () => {
         }
       `,
       "/workspace/shared/money.ddd": `
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
         }
@@ -59,7 +59,7 @@ describe("playground project loader (VFS-backed)", () => {
       "/workspace/orders.ddd": `
         context Orders {
           aggregate Order {
-            total: Money
+            total: Cost
           }
         }
       `,
@@ -68,14 +68,14 @@ describe("playground project loader (VFS-backed)", () => {
     const { all } = await loadProjectFromVfs("/workspace/main.ddd", services.shared, vfs);
     // main, money, orders.
     expect(all).toHaveLength(3);
-    // No parse / resolution errors — root-level Money resolves
+    // No parse / resolution errors — root-level Cost resolves
     // across documents.
     const errors = all.flatMap((d) => (d.diagnostics ?? []).filter((x) => x.severity === 1));
     expect(errors.map((e) => e.message)).toEqual([]);
 
-    // Merge + enrich → root Money present, Order references it.
+    // Merge + enrich → root Cost present, Order references it.
     const loom = enrichLoomModel(lowerProject(all.map((d) => d.parseResult?.value as Model)));
-    expect(loom.rootValueObjects.map((v) => v.name)).toEqual(["Money"]);
+    expect(loom.rootValueObjects.map((v) => v.name)).toEqual(["Cost"]);
     const allCtxs = [
       ...loom.contexts,
       ...loom.systems.flatMap((s) => s.subdomains.flatMap((m) => m.contexts)),
@@ -147,7 +147,7 @@ describe("playground project loader (VFS-backed)", () => {
         context X { }
       `,
       "/workspace/shared.ddd": `
-        valueobject Money { amount: decimal }
+        valueobject Cost { amount: decimal }
       `,
     });
     const { all } = await loadProjectFromVfs("/workspace/sub/main.ddd", services.shared, vfs);
@@ -180,8 +180,8 @@ describe("playground project loader (VFS-backed)", () => {
             context Catalog {
               aggregate Product {
                 sku: string
-                price: Money
-                create(sku: string, price: Money) { sku := sku  price := price }
+                price: Cost
+                create(sku: string, price: Cost) { sku := sku  price := price }
               }
               repository Products for Product { }
             }
@@ -193,7 +193,7 @@ describe("playground project loader (VFS-backed)", () => {
         }
       `,
       "/workspace/shared/money.ddd": `
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
         }
@@ -206,12 +206,12 @@ describe("playground project loader (VFS-backed)", () => {
     const loom = enrichLoomModel(lowerProject(all.map((d) => d.parseResult?.value as Model)));
     const files = await generateSystemFilesFromLoom(loom);
 
-    // Money emitted into the deployable's value-objects bundle.
+    // Cost emitted into the deployable's value-objects bundle.
     const vos = files.get("api/domain/value-objects.ts") ?? "";
-    expect(vos).toContain("Money");
-    // Product's routes reference Money via the shared bundle.
+    expect(vos).toContain("Cost");
+    // Product's routes reference Cost via the shared bundle.
     const routes = files.get("api/http/product.routes.ts") ?? "";
-    expect(routes).toContain('import { Money } from "../domain/value-objects"');
+    expect(routes).toContain('import { Cost } from "../domain/value-objects"');
   });
 
   it("re-generate replays through Langium's reset path (same URI, fresh AST)", async () => {
@@ -244,7 +244,7 @@ describe("playground project loader (VFS-backed)", () => {
     // One worker, one Langium workspace, many generates: a file the user
     // deleted or renamed (or a single-file generate's document) must not stay
     // in global scope.  Two copies of the same declarations make the
-    // `with crudish` body bind `Money` to the stale copy.
+    // `with crudish` body bind `Cost` to the stale copy.
     const acme = readFileSync(resolve(__dirname, "../../web/src/examples/acme.ddd"), "utf8");
     const services = createDddServices(EmptyFileSystem);
     await loadProjectFromVfs(

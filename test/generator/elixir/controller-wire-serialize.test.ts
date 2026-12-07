@@ -167,15 +167,15 @@ const SCALAR_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering {
-      valueobject Money { amount: decimal  currencyCode: string }
+      valueobject Cost { amount: decimal  currencyCode: string }
       aggregate Order {
         code: string
-        total: Money
+        total: Cost
         placedAt: datetime
         operation cancel() { code := "x" }
       }
       repository Orders for Order { }
-      queryHandler GetTotal(orderId: Order id): Money {
+      queryHandler GetTotal(orderId: Order id): Cost {
         let o = Orders.get(orderId)
         return o.total
       }
@@ -206,10 +206,10 @@ const NO_SCALAR_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering {
-      valueobject Money { amount: decimal  currencyCode: string }
+      valueobject Cost { amount: decimal  currencyCode: string }
       aggregate Order {
         code: string
-        total: Money
+        total: Cost
         placedAt: datetime
         operation cancel() { code := "x" }
       }

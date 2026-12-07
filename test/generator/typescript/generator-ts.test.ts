@@ -52,7 +52,7 @@ describe("typescript generator", () => {
     const tests = files.get("domain/order.test.ts")!;
     expect(tests).toMatch(/import { describe, it, expect } from "vitest"/);
     expect(tests).toMatch(/it\("money literal builds"/);
-    expect(tests).toMatch(/expectDomainRejection\(\(\) => \{ new Money\(-1\.0, "USD"\); \}\);/);
+    expect(tests).toMatch(/expectDomainRejection\(\(\) => \{ new Cost\(-1\.0, "USD"\); \}\);/);
   });
 
   it("lowers collection `.count` on a let-bound aggregate to `.length`", async () => {
@@ -648,7 +648,7 @@ describe("typescript generator", () => {
     expect(orderRoutes).toMatch(/OrderResponse = z\.object/);
     expect(orderRoutes).toMatch(/customerId:/);
     expect(orderRoutes).toMatch(/lines: z\.array\(OrderLineResponse\)/);
-    expect(orderRoutes).toMatch(/total: MoneySchema/);
+    expect(orderRoutes).toMatch(/total: CostSchema/);
     // GET /  (the auto-included `all` find).
     expect(orderRoutes).toMatch(/path: "\/",[\s\S]+?operationId: "allOrder"/);
     // Repository emits a serializer used by route handlers.
@@ -1047,9 +1047,9 @@ describe("typescript generator", () => {
   });
   it("emits <Vo>Schema / <Enum>Schema declarations for value-object + enum workflow params", async () => {
     // Regression for the Banking-system "Bundle import failed:
-    // Can't find variable: MoneySchema" runtime crash.  The
+    // Can't find variable: CostSchema" runtime crash.  The
     // workflow-routes emitter called `zodFor(p.type)` for each
-    // workflow param — which returns a bare `MoneySchema` /
+    // workflow param — which returns a bare `CostSchema` /
     // `<Enum>Schema` reference — without first declaring the
     // matching `const`.  esbuild bundles the file fine (it doesn't
     // fail on undefined identifiers), so the breakage only surfaces
@@ -1060,7 +1060,7 @@ describe("typescript generator", () => {
     const src = `
       context Banking {
         enum AccountStatus { Open, Frozen, Closed }
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
           invariant amount >= 0
@@ -1070,14 +1070,14 @@ describe("typescript generator", () => {
           holder: string
           derived display: string = holder
           status: AccountStatus
-          balance: Money
-          operation deposit(amount: Money) {
+          balance: Cost
+          operation deposit(amount: Cost) {
             precondition amount.amount > 0
-            balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
+            balance := Cost { amount: balance.amount + amount.amount, currency: balance.currency }
           }
-          operation withdraw(amount: Money) {
+          operation withdraw(amount: Cost) {
             precondition amount.amount > 0
-            balance := Money { amount: balance.amount - amount.amount, currency: balance.currency }
+            balance := Cost { amount: balance.amount - amount.amount, currency: balance.currency }
           }
         }
         repository Accounts for Account { }
@@ -1085,7 +1085,7 @@ describe("typescript generator", () => {
       create(
           fromAccount: Account id,
           toAccount: Account id,
-          amount: Money
+          amount: Cost
         ) {
           let source = Accounts.get(fromAccount)
           let to = Accounts.get(toAccount)
@@ -1096,14 +1096,14 @@ describe("typescript generator", () => {
       }
     `;
     const wf = (await generateBackendFromSource(src, "node")).get("http/workflows.ts")!;
-    // The Money schema is declared as a local const, with the
-    // openapi("Money") tag so it appears in /openapi.json.  Invariant
+    // The Cost schema is declared as a local const, with the
+    // openapi("Cost") tag so it appears in /openapi.json.  Invariant
     // refinements stay outside the openapi name (see emitWireSchema).
-    expect(wf).toMatch(/const MoneySchema = z\.object\(\{[\s\S]*?\}\)\.openapi\("Money"\)/);
-    // TransferFundsRequest references MoneySchema by name, not by
+    expect(wf).toMatch(/const CostSchema = z\.object\(\{[\s\S]*?\}\)\.openapi\("Cost"\)/);
+    // TransferFundsRequest references CostSchema by name, not by
     // an inline z.object — that's what would otherwise crash at
-    // boot when MoneySchema isn't declared.
-    expect(wf).toMatch(/amount: MoneySchema,/);
+    // boot when CostSchema isn't declared.
+    expect(wf).toMatch(/amount: CostSchema,/);
     // Sanity: no dangling reference to a *Schema name that wasn't
     // declared in this file.  Match every `<X>Schema` reference,
     // then check each appears at least once as `const <X>Schema =`.
@@ -1630,7 +1630,7 @@ describe("typescript generator", () => {
   describe("invariants on the wire (Hono Zod refines)", () => {
     it("absorbs single-field invariants on a value-object schema into idiomatic native chains", async () => {
       const files = await generateBackendFromFile("test/fixtures/unnamed-rules/sales.ddd", "node");
-      // sales.ddd Money: `invariant amount >= 0` + `invariant currency.length == 3`.
+      // sales.ddd Cost: `invariant amount >= 0` + `invariant currency.length == 3`.
       const orderRoutes = files.get("http/order.routes.ts")!;
       // Strict `z.number()`, not `z.coerce.number()`: a JSON body carries a
       // real number, and coercing accepted `false`/`"12"` for a field the spec
@@ -1642,11 +1642,11 @@ describe("typescript generator", () => {
       // `.length(3)` — and the routes re-attach the `minLength`/`maxLength`
       // the OpenAPI schema published all along (RS-31).
       expect(orderRoutes).toMatch(
-        /currency: z\.string\(\)\.refine\(\(v: any\) => \[\.\.\.v\]\.length === 3, \{ message: "Currency must be exactly 3 characters", params: \{ code: "field\.length", values: \{"length":3\} \} \}\)\.openapi\(\{ minLength: 3, maxLength: 3 \}\)/,
+        /currency: z\.string\(\)\.refine\(\(v: any\) => \[\.\.\.v\]\.length === 3, \{ message: "CurrencyCode must be exactly 3 characters", params: \{ code: "field\.length", values: \{"length":3\} \} \}\)\.openapi\(\{ minLength: 3, maxLength: 3 \}\)/,
       );
       // No leftover OBJECT-level `.refine(` for the single-field shapes.
       const moneyBlock = orderRoutes.match(
-        /const MoneySchema = z\.object\(\{[\s\S]*?\}\)\.openapi\("Money"\)([^;]*);/,
+        /const CostSchema = z\.object\(\{[\s\S]*?\}\)\.openapi\("Cost"\)([^;]*);/,
       )!;
       expect(moneyBlock[1]).toBe("");
     });

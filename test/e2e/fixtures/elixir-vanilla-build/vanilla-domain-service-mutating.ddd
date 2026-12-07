@@ -21,11 +21,6 @@
 system MutatingSvc {
   subdomain Accounts {
     context Accounts {
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amount >= 0
-      }
       aggregate Account with crudish {
         holder: string
         balance: Money

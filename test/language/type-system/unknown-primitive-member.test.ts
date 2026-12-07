@@ -96,7 +96,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
     expect(text).toMatch(/'amount' is not a member of 'money'/);
     expect(text).toMatch(/'money' is a PRIMITIVE — a precise decimal/);
     expect(text).toMatch(/no '\.amount' and no '\.currency'/);
-    expect(text).toMatch(/valueobject Money \{ amount: money currency: string \}/);
+    expect(text).toMatch(/valueobject Cost \{ amount: money currency: string \}/);
   });
 
   it("flags the never-firing invariant — the shape that made this worth a gate", async () => {
@@ -332,9 +332,9 @@ system S {
   });
 
   it("does not touch a value-object member read", async () => {
-    const e = await errs(`valueobject Money2 { amount: money  currency: string }
+    const e = await errs(`valueobject Cost2 { amount: money  currency: string }
       aggregate A with crudish {
-        price: Money2
+        price: Cost2
         derived amt: money = price.amount
         derived cur: string = price.currency
       }

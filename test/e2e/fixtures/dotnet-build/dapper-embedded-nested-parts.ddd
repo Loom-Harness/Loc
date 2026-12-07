@@ -14,11 +14,6 @@ system DapperEmbeddedNestedParts {
 
   subdomain Sales {
     context Carts {
-      valueobject Money {
-        amount:   int
-        currency: string
-      }
-
       aggregate Cart shape: embedded with crudish {
         customer: string
         // single part-in-part chain: Cart -> Box -> Slip / Item

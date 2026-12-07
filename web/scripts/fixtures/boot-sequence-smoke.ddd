@@ -20,13 +20,6 @@
 system BootSmoke {
   subdomain Catalog {
     context Sales {
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amount >= 0
-        invariant currency.length == 3
-      }
-
       aggregate Product with crudish {
         sku: string
         price: Money

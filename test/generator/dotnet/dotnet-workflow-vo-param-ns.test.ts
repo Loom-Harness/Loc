@@ -12,10 +12,10 @@
 //
 //  2. Missing `<Vo>Request` — a workflow param typed as a value object surfaces
 //     a `<Vo>Request` in the workflow's Request DTO (`record FooRequest(
-//     MoneyRequest …)`), but the per-aggregate request emitter only emits
+//     CostRequest …)`), but the per-aggregate request emitter only emits
 //     `<Vo>Request` for VOs reachable from an AGGREGATE's surface.  A VO that
 //     appears ONLY as a workflow param had no emission, so the Request DTO
-//     referenced an undefined `MoneyRequest` (CS0246).  Fixed by emitting the
+//     referenced an undefined `CostRequest` (CS0246).  Fixed by emitting the
 //     VO request records the workflow params need into a shared
 //     `Application/Workflows/WorkflowRequests.cs` (the `Application.Workflows`
 //     namespace, so they resolve unqualified).
@@ -25,14 +25,14 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-// `Money` is referenced ONLY by the workflow param — no aggregate field/op uses
-// it — so its `MoneyRequest` has no per-aggregate emission.  The deployable is
+// `Cost` is referenced ONLY by the workflow param — no aggregate field/op uses
+// it — so its `CostRequest` has no per-aggregate emission.  The deployable is
 // named `api`, making the C# root namespace `Api`.
 const SRC = `
   system S {
     subdomain Sales {
       context Sales {
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
           invariant amount >= 0
@@ -44,7 +44,7 @@ const SRC = `
         }
         repository Accounts for Account {}
         workflow recordPayment transactional {
-          create(payment: Money, accountId: Account id) {
+          create(payment: Cost, accountId: Account id) {
             let account = Accounts.get(accountId)
           }
         }
@@ -71,19 +71,19 @@ describe(".NET workflow VO param — namespace + Request DTO", () => {
     expect(handler).not.toMatch(/(?<!global::)\bApi\.Infrastructure\.Persistence\.AppDbContext/);
   });
 
-  it("emits the MoneyRequest VO request DTO for the workflow param", async () => {
+  it("emits the CostRequest VO request DTO for the workflow param", async () => {
     const files = await generateSystemFiles(SRC);
     const voReqs = [...files.entries()].find(([k]) =>
       k.endsWith("Application/Workflows/WorkflowRequests.cs"),
     )?.[1];
     expect(voReqs, "WorkflowRequests.cs not emitted").toBeDefined();
     expect(voReqs).toContain("namespace Api.Application.Workflows;");
-    expect(voReqs).toContain("public sealed record MoneyRequest(");
+    expect(voReqs).toContain("public sealed record CostRequest(");
     // The workflow Request DTO references it unqualified — now resolvable in
     // its own `Application.Workflows` namespace.
     const req = [...files.entries()].find(([k]) =>
       k.endsWith("Application/Workflows/RecordPaymentRequest.cs"),
     )?.[1];
-    expect(req).toContain("MoneyRequest Payment");
+    expect(req).toContain("CostRequest Payment");
   });
 });

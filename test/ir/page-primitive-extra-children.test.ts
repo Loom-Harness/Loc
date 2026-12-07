@@ -33,7 +33,7 @@ const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
       }
@@ -113,7 +113,7 @@ describe("loom.page-primitive-extra-children — the gate", () => {
     ['EnumBadge { "x", "dropped" }', "EnumBadge"],
     ['Image { "/a.png", "/dropped.png", alt: "a" }', "Image"],
     ['Text { "keep", Badge { "dropped" } }', "Text"],
-    ['Money { 10, "dropped" }', "Money"],
+    ['Cost { 10, "dropped" }', "Cost"],
     ['Heading { "H", "dropped" }', "Heading"],
     ['Anchor { "L", "dropped", to: "/x" }', "Anchor"],
     ['Alert { "msg", "dropped" }', "Alert"],
@@ -224,15 +224,15 @@ describe("loom.page-primitive-extra-children — what it must NOT flag", () => {
   });
 
   it("POSITIVE CONTROL: a value object sharing a primitive's NAME is not the primitive", async () => {
-    // `Money(9.99, "USD").currency` in `web/src/examples/expression-showcase.ddd`
-    // constructs the VO `Money`; the walker hands the whole member access to
-    // `emitExpr` and never dispatches the `Money` PRIMITIVE.  Reading it as one
+    // `Cost(9.99, "USD").currency` in `web/src/examples/expression-showcase.ddd`
+    // constructs the VO `Cost`; the walker hands the whole member access to
+    // `emitExpr` and never dispatches the `Cost` PRIMITIVE.  Reading it as one
     // rejected shipped source over an arity that does not apply to it.
     expect(
       await codes(`
         page X {
           route: "/x"
-          body: Stat { "vo", Money(9.99, "USD").currency }
+          body: Stat { "vo", Cost(9.99, "USD").currency }
         }
       `),
     ).not.toContain(CODE);

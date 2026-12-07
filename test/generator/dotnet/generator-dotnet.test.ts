@@ -42,7 +42,7 @@ describe(".NET generator", () => {
     expect(keys).toContain("Domain/Orders/Order.cs");
     expect(keys).toContain("Domain/Orders/OrderLine.cs");
     expect(keys).toContain("Domain/Orders/IOrderRepository.cs");
-    expect(keys).toContain("Domain/ValueObjects/Money.cs");
+    expect(keys).toContain("Domain/ValueObjects/Cost.cs");
     expect(keys).toContain("Domain/Enums/OrderStatus.cs");
     expect(keys).toContain("Domain/Events/OrderConfirmed.cs");
     expect(keys).toContain("Infrastructure/Persistence/AppDbContext.cs");
@@ -112,7 +112,7 @@ describe(".NET generator", () => {
     const tests = files.get("Tests/Sales.Tests/Orders/OrderTests.cs")!;
     expect(tests).toMatch(/using Xunit;/);
     expect(tests).toMatch(/\[Fact\(DisplayName = "money literal builds"\)\]/);
-    // sales.ddd's only `toThrow()` is a Money literal: a value object's
+    // sales.ddd's only `toThrow()` is a Cost literal: a value object's
     // invariant throws `ValueObjectInvariantException`, and xUnit's
     // `Assert.Throws<T>` matches the exact type.
     expect(tests).toMatch(/Assert\.Throws<ValueObjectInvariantException>/);
@@ -598,7 +598,7 @@ describe(".NET generator", () => {
       const files = await salesFiles({ emitTrace: true });
       const controller = files.get("Api/OrdersController.cs")!;
       // sales.ddd's Order has `addLine(productId: Id<Product>, qty:
-      // int, price: Money)` — three lowerCamel param names.
+      // int, price: Cost)` — three lowerCamel param names.
       // Bound to a local first — an inline constant `new[] { … }` argument
       // trips CA1861 under /warnaserror.
       expect(controller).toContain(
@@ -999,7 +999,7 @@ describe(".NET generator", () => {
     const files = await generateBackendFiles(
       `
       context Sales {
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
           invariant amount >= 0
@@ -1008,7 +1008,7 @@ describe(".NET generator", () => {
           customerId: string
           status: string
           function isMutable(): bool = status == "Draft"
-          operation addLine(productId: Order id, qty: int, price: Money) extern {
+          operation addLine(productId: Order id, qty: int, price: Cost) extern {
             precondition isMutable()
             precondition qty > 0
           }
@@ -1027,11 +1027,11 @@ describe(".NET generator", () => {
     // And the aggregate declares the partial hook + implements it (scaffold-once).
     const order = files.get("Domain/Orders/Order.cs")!;
     expect(order).toMatch(
-      /private partial void AddLineCore\(OrderId productId, int qty, Money price\);/,
+      /private partial void AddLineCore\(OrderId productId, int qty, Cost price\);/,
     );
     const impl = files.get("Domain/Orders/Order.Extern.cs")!;
     expect(impl).toMatch(
-      /private partial void AddLineCore\(OrderId productId, int qty, Money price\)/,
+      /private partial void AddLineCore\(OrderId productId, int qty, Cost price\)/,
     );
   });
 

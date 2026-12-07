@@ -23,30 +23,30 @@ const FIXTURE = `
 system Shop {
   subdomain Sales {
     context Selling {
-      valueobject Money { amount: money currency: string invariant amount >= 0.0 }
+      valueobject Cost { amount: money currency: string invariant amount >= 0.0 }
       aggregate Order {
         customer: string
         status: string
-        price: Money?
+        price: Cost?
         invariant customer.length > 0
         operation confirm() { precondition status == "open" status := "confirmed" }
         test "blank customer is rejected" {
-          expect(Order.create(customer: "", status: "open", price: Money { amount: 1.0, currency: "USD" })).toThrow()
+          expect(Order.create(customer: "", status: "open", price: Cost { amount: 1.0, currency: "USD" })).toThrow()
         }
         test "confirming makes it confirmed" {
-          let o = Order.create(customer: "acme", status: "open", price: Money { amount: 1.0, currency: "USD" })
+          let o = Order.create(customer: "acme", status: "open", price: Cost { amount: 1.0, currency: "USD" })
           o.confirm()
           expect(o.status).toBe("confirmed")
         }
         test "confirming a confirmed order is rejected" {
-          let o = Order.create(customer: "acme", status: "confirmed", price: Money { amount: 1.0, currency: "USD" })
+          let o = Order.create(customer: "acme", status: "confirmed", price: Cost { amount: 1.0, currency: "USD" })
           expect(o.confirm()).toThrow()
         }
         test "money builds" {
-          let m = Money { amount: 10.5, currency: "USD" }
+          let m = Cost { amount: 10.5, currency: "USD" }
           expect(m.currency).toBe("USD")
         }
-        test "negative money rejected" { expect(Money { amount: -1.0, currency: "USD" }).toThrow() }
+        test "negative money rejected" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }
       }
       repository Orders for Order { }
     }
@@ -104,7 +104,7 @@ describe("elixir domain `test` → ExUnit emission", () => {
     // F5: the value-object construction invariant now runs via the VO's
     // validating constructor — nothing skips on vanilla anymore.
     expect(src).toContain(
-      'assert {:error, _} = VanApi.Selling.Money.new(%{amount: Decimal.new("-1.0"), currency: "USD"})',
+      'assert {:error, _} = VanApi.Selling.Cost.new(%{amount: Decimal.new("-1.0"), currency: "USD"})',
     );
     expect(src).not.toContain("@tag :skip");
 
@@ -150,7 +150,7 @@ system G {
     const files = await generateSystemFiles(FIXTURE);
     // The VO module runs its invariant in a schemaless changeset.
     const vo = findFile(files, /van_api\/lib\/van_api\/selling\/money\.ex$/);
-    expect(vo).toContain("defmodule VanApi.Selling.Money do");
+    expect(vo).toContain("defmodule VanApi.Selling.Cost do");
     expect(vo).toContain("@types %{amount: :decimal, currency: :string}");
     expect(vo).toContain(
       '{"Amount must be at least 0", validation: :number, msg_code: "field.min", rule_params: %{min: 0}}',
@@ -160,7 +160,7 @@ system G {
     // The aggregate create/update path runs the VO constructor over the price
     // field — invariant enforced at runtime, not just in tests.
     const cs = findFile(files, /van_api\/lib\/van_api\/selling\/order_changeset\.ex$/);
-    expect(cs).toContain("|> validate_vo(:price, &VanApi.Selling.Money.new/1)");
+    expect(cs).toContain("|> validate_vo(:price, &VanApi.Selling.Cost.new/1)");
     expect(cs).toContain("defp validate_vo(changeset, field, new_fun) do");
   });
 

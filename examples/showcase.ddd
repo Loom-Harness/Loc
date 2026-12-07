@@ -662,7 +662,7 @@ system DevPlatform {
                                 Stat { "Pipelines", 3 },
                                 Badge { "active" },
                                 Divider {},
-                                Money { 1999, currency: "USD" },
+                                Money { 1999, currency: USD },
                                 KeyValueRow { "Owner", Text { "platform-team" } },
                                 Loader {},
                                 LocaleSwitcher {}

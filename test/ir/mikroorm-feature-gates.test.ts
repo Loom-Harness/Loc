@@ -284,8 +284,8 @@ describe("persistence: mikroorm — root scalar-collection fields (the gap that 
   it("does NOT fire for a value-object collection (`<VO>[]` → an inline jsonb column)", async () => {
     expect(
       await mikroDiags(`
-      valueobject Money { amount: int  currency: string }
-      ${withField("prices: Money[]")}`),
+      valueobject Cost { amount: int  currency: string }
+      ${withField("prices: Cost[]")}`),
     ).toEqual([]);
   });
 

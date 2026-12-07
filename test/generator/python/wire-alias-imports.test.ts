@@ -4,7 +4,7 @@
 // `wireFieldType` hands back a NAME, not a builtin, for every primitive that
 // carries a guard or a published format — `Int32` (F11's int4 bound + `format:
 // int32`), `WireNum` / `WireInt` (F17's numeric-type guard), `WireStr` (F20's
-// NUL guard), `MoneyStr` (M-T6.48's money grammar), `UuidStr` (F2's format).
+// NUL guard), `CostStr` (M-T6.48's money grammar), `UuidStr` (F2's format).
 // A module that emits one of those names without the matching
 // `from app.http.wire_models import …` line is an F821 undefined name in the
 // GENERATED project.
@@ -29,7 +29,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 /** Every alias `wireFieldType` can return. Kept as literals rather than
  *  imported from the emitter so the test states the contract independently of
  *  the code it checks — importing the constant would make a rename invisible. */
-const WIRE_ALIASES = ["Int32", "WireNum", "WireInt", "WireStr", "MoneyStr", "UuidStr"];
+const WIRE_ALIASES = ["Int32", "WireNum", "WireInt", "WireStr", "CostStr", "UuidStr"];
 
 /** A model exercising every alias-returning primitive at once, through the
  *  three surfaces that annotate fields from different emitters: the aggregate
@@ -39,7 +39,7 @@ const src = `
 system S {
   subdomain D {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Customer with crudish {
         name: string
       }
@@ -49,7 +49,7 @@ system S {
         qty: int
         seq: long
         rate: decimal
-        price: Money
+        price: Cost
         billed: money
         placedAt: datetime
       }

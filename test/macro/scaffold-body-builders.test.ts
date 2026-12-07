@@ -423,10 +423,10 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     const { model, errors } = await parseString(`
       system S {
         context C {
-          valueobject Money { amount: decimal  currency: string }
+          valueobject Cost { amount: decimal  currency: string }
           aggregate Order {
             reference: string
-            total: Money
+            total: Cost
             contains lines: OrderLine[]
             entity OrderLine {
               sku: string
@@ -453,7 +453,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
       'KeyValueRow(label(Order.reference), Text(data.reference), testid: "orders-detail-reference")',
     );
     expect(src).toContain('KeyValueRow("Total Amount", Text(data.total.amount))');
-    expect(src).toContain('KeyValueRow("Total Currency", Text(data.total.currency))');
+    expect(src).toContain('KeyValueRow("Total CurrencyCode", Text(data.total.currency))');
     // related collection → a framed table card over data.lines
     expect(src).toContain("Heading(label(Order.lines), level: 4)");
     expect(src).toContain("Column(label(OrderLine.sku), row => Text(row.sku))");
@@ -566,13 +566,13 @@ describe("scalarColumnsForAggregate — resolves columns from the aggregate AST"
       system S {
         context C {
           enum OrderStatus { Draft, Confirmed }
-          valueobject Money { amount: decimal  currency: string }
+          valueobject Cost { amount: decimal  currency: string }
           aggregate Customer { name: string }
           aggregate Order {
             buyer: Customer id
             createdAt: datetime
             active: bool
-            total: Money
+            total: Cost
             status: OrderStatus
             note: string
             tags: Customer id[]
@@ -585,7 +585,7 @@ describe("scalarColumnsForAggregate — resolves columns from the aggregate AST"
     const order = findNode(model, "Aggregate", "Order");
     expect(order, "Order aggregate should parse").toBeTruthy();
     const cols = scalarColumnsForAggregate(order);
-    // value-object (`total: Money`) and array (`tags: Customer id[]`) drop out
+    // value-object (`total: Cost`) and array (`tags: Customer id[]`) drop out
     // of a list table (no plain-cell rendering).
     // `provenanced` is false on every column here — none of these fields carry
     // the modifier, so no cell reads through the wire carrier (M-T6.12).

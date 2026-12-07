@@ -90,11 +90,11 @@ describe("v2 — aggregate-edges", () => {
 
   it("nested member access on this records the outermost-segment only", () => {
     const ast = parse(`context C {
-  valueobject Money {
+  valueobject Cost {
     amount: decimal
   }
   aggregate A {
-    price: Money
+    price: Cost
     operation discount() {
       price := price
     }
@@ -103,7 +103,7 @@ describe("v2 — aggregate-edges", () => {
 }`);
     const rel = computeAggregateRelations(findAggregate(ast, "A"));
     // Both write target (this.price) and invariant read register `price`,
-    // not `amount` (which is a member of Money, not of A).
+    // not `amount` (which is a member of Cost, not of A).
     expect(rel.writes.get("operation:discount")).toEqual(SET(["price"]));
     expect(rel.reads.get("invariant:0")).toEqual(SET(["price"]));
   });

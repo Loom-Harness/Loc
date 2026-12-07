@@ -46,10 +46,10 @@ const SCAFFOLD = `
   system Shop {
     subdomain Sales {
       context Ordering with scaffoldHandlers {
-        valueobject Money { amount: decimal  currency: string }
+        valueobject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
-          total: Money
+          total: Cost
           note: string internal
           apiKey: string secret
           amount: decimal provenanced
@@ -60,7 +60,7 @@ const SCAFFOLD = `
             qty: int
             cost: int internal
           }
-          create(code: string, amount: decimal, apiKey: string, total: Money) { code := code }
+          create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
@@ -79,10 +79,10 @@ const BASELINE = `
   system Shop {
     subdomain Sales {
       context Ordering {
-        valueobject Money { amount: decimal  currency: string }
+        valueobject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
-          total: Money
+          total: Cost
           note: string internal
           apiKey: string secret
           amount: decimal provenanced
@@ -93,7 +93,7 @@ const BASELINE = `
             qty: int
             cost: int internal
           }
-          create(code: string, amount: decimal, apiKey: string, total: Money) { code := code }
+          create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
@@ -112,12 +112,12 @@ const DIVERGENT = `
   system Shop {
     subdomain Sales {
       context Ordering {
-        valueobject Money { amount: decimal  currency: string }
+        valueobject Cost { amount: decimal  currency: string }
         response LineResponse { sku: string  qty: int }
         response OrderResponse { code: string }
         aggregate Order {
           code: string
-          total: Money
+          total: Cost
           note: string internal
           apiKey: string secret
           amount: decimal provenanced
@@ -128,7 +128,7 @@ const DIVERGENT = `
             qty: int
             cost: int internal
           }
-          create(code: string, amount: decimal, apiKey: string, total: Money) { code := code }
+          create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
@@ -147,7 +147,7 @@ describe("M-T5.10 PR5 — Java reads the <Agg>Response contract record", () => {
     const baseline = await generateSystemFiles(BASELINE);
     const scaffoldOrder = recordComponents(orderResponseFile(scaffold), "OrderResponse");
     const baselineOrder = recordComponents(orderResponseFile(baseline), "OrderResponse");
-    // Byte-identical read path: VO → MoneyResponse, containment →
+    // Byte-identical read path: VO → CostResponse, containment →
     // List<LineResponse> (single-suffixed), internal/secret dropped, leading
     // UUID id, trailing provenance param.  Under default-on versioning (M-T3.4)
     // the wireShape baseline carries an `int version` token, and `apiReadFields`
@@ -156,7 +156,7 @@ describe("M-T5.10 PR5 — Java reads the <Agg>Response contract record", () => {
     expect(baselineOrder).toContain(", int rowVersion,");
     expect(scaffoldOrder).toContain(", int rowVersion,");
     expect(baselineOrder).toBe(scaffoldOrder);
-    expect(scaffoldOrder).toContain("MoneyResponse total");
+    expect(scaffoldOrder).toContain("CostResponse total");
     expect(scaffoldOrder).toContain("List<LineResponse> lines");
     expect(scaffoldOrder).not.toContain("LineResponseResponse");
     expect(scaffoldOrder).toContain("UUID id");
@@ -186,7 +186,7 @@ describe("M-T5.10 PR5 — Java reads the <Agg>Response contract record", () => {
     // fields are gone, proving the record was read.
     expect(divergentOrder).toContain("UUID id");
     expect(divergentOrder).toContain("String code");
-    expect(divergentOrder).not.toContain("MoneyResponse total");
+    expect(divergentOrder).not.toContain("CostResponse total");
     expect(divergentOrder).not.toContain("List<LineResponse> lines");
   });
 });

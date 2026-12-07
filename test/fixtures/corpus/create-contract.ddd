@@ -52,7 +52,7 @@ system CreateContract {
 
 
         test "the factory initialises every field the create does not list" {
-          let a = Appointment.create(patient: "pat", minutes: 30, fee: Fee { amount: 50.00, currency: "EUR" })
+          let a = Appointment.create(patient: "pat", minutes: 30, fee: Fee { amount: 50.00, currency: EUR })
           expect(a.status).toBe(Requested)
           expect(a.room).toBe("A1")
           expect(a.priority).toBe(3)
@@ -61,7 +61,7 @@ system CreateContract {
         }
 
         test "the create body's precondition guards construction" {
-          expect(Appointment.create(patient: "x", minutes: 30, fee: Fee { amount: 50.00, currency: "EUR" })).toThrow()
+          expect(Appointment.create(patient: "x", minutes: 30, fee: Fee { amount: 50.00, currency: EUR })).toThrow()
         }
       }
 
@@ -82,7 +82,7 @@ system CreateContract {
   }
 
   test e2e "a create takes only its params; every other field is initialised by the factory" against d {
-    let a = api.appointments.create({ patient: "p-1", minutes: 30, fee: { amount: 50.00, currency: "EUR" } })
+    let a = api.appointments.create({ patient: "p-1", minutes: 30, fee: { amount: money("50.00"), currency: "EUR" } })
     let read = api.appointments.getById(a)
     expect(read.patient).toBe("p-1")
     expect(read.minutes).toBe(30)
@@ -103,9 +103,9 @@ system CreateContract {
     expect(listed.total).toBe(1)
 
     // The create body's precondition reads a param and refuses with a 422.
-    expect(api.appointments.create({ patient: "x", minutes: 30, fee: { amount: 1.00, currency: "EUR" } })).toThrow(422)
+    expect(api.appointments.create({ patient: "x", minutes: 30, fee: { amount: money("1.00"), currency: "EUR" } })).toThrow(422)
 
     // The narrowed input still carries the aggregate's invariant.
-    expect(api.appointments.create({ patient: "p-2", minutes: 5, fee: { amount: 1.00, currency: "EUR" } })).toThrow(422)
+    expect(api.appointments.create({ patient: "p-2", minutes: 5, fee: { amount: money("1.00"), currency: "EUR" } })).toThrow(422)
   }
 }

@@ -99,7 +99,7 @@ subdomain Sales {
           priority: Normal,
           shipTo: { line1: "1 Test St", city: "Testville", region: "TS", postalCode: "00001", country: US }
         )
-        order.addLine("PRD-1", "Widget", Money { amount: 5.00, currency: "USD" }, 2)
+        order.addLine("PRD-1", "Widget", Money { amount: 5.00, currency: USD }, 2)
         order.confirm()
         expect(order.status).toBe(Confirmed)
         expect(order.lineCount).toBe(1)
@@ -113,9 +113,9 @@ subdomain Sales {
           priority: Normal,
           shipTo: { line1: "1 Test St", city: "Testville", region: "TS", postalCode: "00001", country: US }
         )
-        order.addLine("PRD-1", "Widget", Money { amount: 5.00, currency: "USD" }, 2)
+        order.addLine("PRD-1", "Widget", Money { amount: 5.00, currency: USD }, 2)
         order.confirm()
-        expect(order.addLine("PRD-2", "Gadget", Money { amount: 9.00, currency: "USD" }, 1)).toThrow()
+        expect(order.addLine("PRD-2", "Gadget", Money { amount: 9.00, currency: USD }, 1)).toThrow()
       }
     }
 
@@ -197,12 +197,12 @@ subdomain Sales {
       Customer { name: "Globex Corporation",
                  contact: { email: "ap@globex.example", phone: "+1-555-0100" },
                  billingAddress: { line1: "500 Industrial Way", city: "Springfield", region: "IL", postalCode: "62701", country: US },
-                 creditLimit: { amount: 50000.00, currency: "USD" },
+                 creditLimit: { amount: 50000.00, currency: USD },
                  active: true }
       Customer { name: "Initech Ltd",
                  contact: { email: "purchasing@initech.example" },
                  billingAddress: { line1: "1 Office Park", city: "London", region: "LDN", postalCode: "EC1A1BB", country: GB },
-                 creditLimit: { amount: 25000.00, currency: "GBP" },
+                 creditLimit: { amount: 25000.00, currency: GBP },
                  active: true }
     }
   }

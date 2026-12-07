@@ -119,7 +119,7 @@ test e2e "create a customer and read it back" against coreApi {
     name: "Acme Test Co",
     contact: { email: "test@acme.example" },
     billingAddress: { line1: "1 Way", city: "Town", region: "TS", postalCode: "00001", country: "US" },
-    creditLimit: { amount: 1000.0, currency: "USD" }
+    creditLimit: { amount: money("1000.0"), currency: "USD" }
   })
   let read = api.customers.getById(c)
   expect(read.name).toBe("Acme Test Co")
@@ -130,7 +130,7 @@ test e2e "create a product and read its sku back" against coreApi {
     sku: "E2E-WIDGET",
     name: "E2E Widget",
     uom: "Each",
-    unitCost: { amount: 2.50, currency: "USD" },
+    unitCost: { amount: money("2.50"), currency: "USD" },
     active: true
   })
   let read = api.products.getById(p)

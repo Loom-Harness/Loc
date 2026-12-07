@@ -72,8 +72,8 @@ describe("payload — validator (P1)", () => {
   it("rejects a payload colliding with a value object (loom.payload-name-conflict)", async () => {
     const { diagnostics } = await parseString(`
       context T {
-        valueobject Money { amount: int }
-        payload     Money { amount: int }
+        valueobject Cost { amount: int }
+        payload     Cost { amount: int }
       }
     `);
     expect(errorCodes(diagnostics)).toContain("loom.payload-name-conflict");

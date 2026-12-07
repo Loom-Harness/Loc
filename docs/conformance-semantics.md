@@ -172,7 +172,7 @@ the conforming backends, and the fix that established it.
 - **Guarantee.** A value object rehydrates from storage — whatever its column
   layout — so that subfield reads and wire serialization neither crash nor drop:
   the VO reads back with all subfields.
-- **Trigger.** `valueobject Money { amount: decimal, currency: string }` as an
+- **Trigger.** `valueobject Cost { amount: decimal, currency: string }` as an
   aggregate field.
 - **Observable.** `GET` returns the nested `{"amount":…,"currency":…}`; a
   subsequent op reading `self.price.amount` does not raise.

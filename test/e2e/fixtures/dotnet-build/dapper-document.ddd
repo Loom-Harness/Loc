@@ -13,11 +13,6 @@ system DapperDocument {
     context Carts {
       enum LineKind { Physical, Digital }
 
-      valueobject Money {
-        amount:   int
-        currency: string
-      }
-
       aggregate Cart shape: document with crudish {
         customer: string
         total:    Money

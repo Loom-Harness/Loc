@@ -46,18 +46,18 @@ system MultiBackendStore {
   }
 
   test e2e "an order with value objects and a part reads back as written" against d {
-    let o = api.orders.create({ code: "A-1", total: { amount: 40, currency: "EUR" }, lead: { days: 3 } })
+    let o = api.orders.create({ code: "A-1", total: { amount: money("40"), currency: "EUR" }, lead: { days: 3 } })
     api.orders.addLine(o, { sku: "S-1", qty: 2 })
     expect(api.orders.getById(o).total.amount).toBe(40)
     expect(api.orders.getById(o).lead.days).toBe(3)
     expect(api.orders.getById(o).lines.count).toBe(1)
     expect(api.orders.getById(o)).toBeCached()
 
-    let bare = api.orders.create({ code: "A-2", total: { amount: 5, currency: "USD" } })
+    let bare = api.orders.create({ code: "A-2", total: { amount: money("5"), currency: "USD" } })
     expect(api.orders.getById(bare).total.currency).toBe("USD")
     expect(api.orders.getById(bare).lines.count).toBe(0)
 
-    api.orders.update(bare, { code: "A-2", total: { amount: 6, currency: "USD" } })
+    api.orders.update(bare, { code: "A-2", total: { amount: money("6"), currency: "USD" } })
     expect(api.orders.getById(bare)).not.toBeCached()
     expect(api.orders.getById(bare).total.amount).toBe(6)
     expect(api.orders.all().total).toBe(2)

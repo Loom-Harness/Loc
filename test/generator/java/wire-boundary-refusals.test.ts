@@ -3,7 +3,7 @@
 //
 // Three separate escapes, one boundary. Measured on a booted Spring app
 // (postgres, `aggregate Order with crudish { sku, qty, placedAt: datetime,
-// price: Money, invariant sku.length > 0 }`), `POST /api/orders`:
+// price: Cost, invariant sku.length > 0 }`), `POST /api/orders`:
 //
 //   body                                   before   after
 //   placedAt: ""                            500      422   /placedAt
@@ -32,7 +32,7 @@
 // did, so `{"sku": null}` bound null and the domain dereferenced it
 // (`Cannot invoke "String.codePoints()" because "sku" is null`). `@Valid` on a
 // nested record makes the walk DESCEND, which is what turns
-// `{"price":{"amount":null}}` from an NPE inside `toMoney` into a 422 naming
+// `{"price":{"amount":null}}` from an NPE inside `toCost` into a 422 naming
 // `/price/amount`.
 //
 // ── …and the null-skip that F23 needed second ─────────────────────────────
@@ -57,12 +57,12 @@ const src = `
 system Shop {
   subdomain D {
     context Shop {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Order with crudish {
         sku: string
         qty: int
         placedAt: datetime
-        price: Money
+        price: Cost
         note: string?
         invariant sku.length > 0
       }
@@ -140,8 +140,8 @@ describe("java — F23: a required member arriving as null is refused", () => {
     // Without @Valid the outer null is caught and `{"price":{"amount":null}}`
     // still NPEs inside the mapper. Measured: the pointer is `/price/amount`.
     const req = await file("orders/CreateOrderRequest.java");
-    expect(req).toContain("@NotNull @Valid MoneyRequest price");
-    const money = await file("orders/MoneyRequest.java");
+    expect(req).toContain("@NotNull @Valid CostRequest price");
+    const money = await file("orders/CostRequest.java");
     expect(money).toContain("@NotNull BigDecimal amount");
     expect(money).toContain("@NotNull @NoNulChar String currency");
   });

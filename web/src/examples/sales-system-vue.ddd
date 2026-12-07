@@ -42,13 +42,6 @@ system SalesSystem {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amountCannotBeNegative: amount >= 0
-        invariant currencyMustBeThreeUppercaseLetters: currency.matches("^[A-Z]{3}$")
-      }
-
       event OrderConfirmed { order: Order id, at: datetime }
 
       aggregate Customer with crudish {
@@ -169,13 +162,13 @@ system SalesSystem {
   // `against webApp` (Vue) lowers to Playwright page objects driven against the
   // built Vue bundle wired to the real Hono backend.
   test e2e "create a product and read it back" against api {
-    let p = api.products.create({ sku: "WIDGET-1", price: { amount: 9.99, currency: "USD" } })
+    let p = api.products.create({ sku: "WIDGET-1", price: { amount: money("9.99"), currency: "USD" } })
     let read = api.products.getById(p)
     expect(read.sku).toBe("WIDGET-1")
   }
 
   test e2e "create, add a line to, and confirm an order" against api {
-    let prod = api.products.create({ sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" } })
+    let prod = api.products.create({ sku: "WIDGET-2", price: { amount: money("5.00"), currency: "USD" } })
     let cust = api.customers.create({ name: "Buyer", email: "buyer@acme.test" })
     let ord = api.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
     api.orders.addLine(ord, { productId: prod.id, qty: 3 })
@@ -186,7 +179,7 @@ system SalesSystem {
   }
 
   test e2e "place and confirm an order through the UI" against webApp verifies TC-003 {
-    let prod = ui.products.create({ sku: "UI-WIDGET", price: { amount: 5.00, currency: "USD" } })
+    let prod = ui.products.create({ sku: "UI-WIDGET", price: { amount: money("5.00"), currency: "USD" } })
     let cust = ui.customers.create({ name: "UI Buyer", email: "ui@buyer.test" })
     let ord = ui.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
     ui.orders.addLine(ord, { productId: prod.id, qty: 2 })

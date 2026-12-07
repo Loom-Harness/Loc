@@ -24,12 +24,12 @@ system SeedSys {
       repository Products for Product { }
 
       seed {
-        Product { sku: "BASE-1", tier: Free, price: Price { amount: 1.0, currency: "USD" }, stock: 1 }
+        Product { sku: "BASE-1", tier: Free, price: Price { amount: 1.0, currency: USD }, stock: 1 }
       }
 
       seed demo {
-        Product { sku: "DEMO-1", tier: Pro, price: Price { amount: 9.99, currency: "USD" }, stock: 10 }
-        Product { sku: "DEMO-2", tier: Pro, price: Price { amount: 19.99, currency: "EUR" }, stock: 5 }
+        Product { sku: "DEMO-1", tier: Pro, price: Price { amount: 9.99, currency: USD }, stock: 10 }
+        Product { sku: "DEMO-2", tier: Pro, price: Price { amount: 19.99, currency: EUR }, stock: 5 }
       }
 
       aggregate Supplier { name: string }

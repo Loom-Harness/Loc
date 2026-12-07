@@ -25,35 +25,35 @@ const MUTATING = `
 system Banking {
   subdomain Accounts {
     context Accounts {
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
         invariant amount >= 0
       }
       aggregate Account with crudish {
         holder: string
-        balance: Money
-        operation withdraw(amount: Money) {
-          balance := Money { amount: balance.amount - amount.amount, currency: balance.currency }
+        balance: Cost
+        operation withdraw(amount: Cost) {
+          balance := Cost { amount: balance.amount - amount.amount, currency: balance.currency }
         }
-        operation deposit(amount: Money) {
-          balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
+        operation deposit(amount: Cost) {
+          balance := Cost { amount: balance.amount + amount.amount, currency: balance.currency }
         }
       }
       repository Accounts for Account { }
       domainService Transfer {
-        operation run(source: Account, dest: Account, amount: Money) {
+        operation run(source: Account, dest: Account, amount: Cost) {
           source.withdraw(amount)
           dest.deposit(amount)
         }
       }
       domainService FeeQuote {
-        operation forAmount(amount: Money): Money {
-          return Money { amount: amount.amount, currency: amount.currency }
+        operation forAmount(amount: Cost): Cost {
+          return Cost { amount: amount.amount, currency: amount.currency }
         }
       }
-      workflow MoveMoney transactional {
-        create(src: Account id, dst: Account id, amount: Money) {
+      workflow MoveCost transactional {
+        create(src: Account id, dst: Account id, amount: Cost) {
           let s = Accounts.get(src)
           let d = Accounts.get(dst)
           Transfer.run(s, d, amount)

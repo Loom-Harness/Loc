@@ -17,7 +17,6 @@ system Carting {
     context Carts {
       // A value object + an enum exercise the non-primitive (de)serialise path
       // through the jsonb blob.
-      valueobject Money { amount: int  currency: string }
       enum CartStatus { open, checkedOut }
       error AlreadyClosed { message: string }
 
@@ -40,8 +39,8 @@ system Carting {
         // expression is.  The chain is two deep, so the recursion is exercised,
         // and `guardTotal` is read from an op guard below — the shape the gate
         // used to reject.
-        derived lineTotal: int = itemCount * subtotal.amount
-        derived guardTotal: int = lineTotal + lineTotal
+        derived lineTotal: money = itemCount * subtotal.amount
+        derived guardTotal: money = lineTotal + lineTotal
 
         // Scalar named operations (DEBT-07) — run over the jsonb `data` map,
         // including a function call and a value-object-subfield read.

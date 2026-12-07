@@ -19,14 +19,14 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
 
 // Small fixture (copied from test/cli/generate-sourcemap.test.ts): single
-// node deployable, `Order.confirm()` with 2 statements. A `Money`
+// node deployable, `Order.confirm()` with 2 statements. A `Cost`
 // valueobject is added so there's a construct-free node to click on for
 // the negative case below.
 const SOURCE = `
 system SmokeMap {
   subdomain Sales {
     context Orders {
-      valueobject Money {
+      valueobject Cost {
         amount: int
         currency: string
       }
@@ -164,10 +164,10 @@ describe("DddImplementationProvider (textDocument/implementation)", () => {
       expect(files.size).toBeGreaterThan(1);
     }
 
-    // (5) negative — cursor on the `Money` valueobject: no construct
+    // (5) negative — cursor on the `Cost` valueobject: no construct
     // regions for value objects, so expect no result and no throw.
     {
-      const pos = positionOf(SOURCE, "Money {");
+      const pos = positionOf(SOURCE, "Cost {");
       const links = await provider.getImplementation(doc, {
         textDocument: { uri: doc.textDocument.uri },
         position: pos,

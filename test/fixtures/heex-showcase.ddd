@@ -216,7 +216,7 @@ system HeexShowcase {
               Stack {
                 Stat { "Basket", Basket.count },
                 Divider {},
-                Money { 1999, currency: "USD" },
+                Money { 1999, currency: USD },
                 KeyValueRow { "Result", Text { result } },
                 Loader {},
                 LocaleSwitcher {},

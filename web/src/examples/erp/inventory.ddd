@@ -131,9 +131,9 @@ subdomain Inventory {
 
     seed default {
       Product { sku: "WIDGET-1", name: "Standard Widget", uom: Each,
-                unitCost: { amount: 3.50, currency: "USD" }, active: true }
+                unitCost: { amount: 3.50, currency: USD }, active: true }
       Product { sku: "GADGET-2", name: "Deluxe Gadget", uom: Each,
-                unitCost: { amount: 8.00, currency: "USD" }, active: true }
+                unitCost: { amount: 8.00, currency: USD }, active: true }
       Warehouse { code: "WH-MAIN", name: "Main Distribution Centre",
                   location: { line1: "10 Logistics Rd", city: "Springfield", region: "IL", postalCode: "62702", country: US } }
     }

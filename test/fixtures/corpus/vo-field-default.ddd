@@ -41,20 +41,14 @@ system VoFieldDefault {
     context Invoicing {
       enum Tier { free  paid }
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amount >= 0
-      }
-
       aggregate Invoice with crudish {
         reference: string
         // The subject of the fixture: a VO-typed default.
-        total: Money = Money { amount: 0, currency: "USD" }
+        total: Money = Money { amount: 0, currency: USD }
         // A nested-VO slot whose inner value is an integer literal — crosses
         // the wire default with the decimal-slot promotion, so a backend that
         // fixes one and not the other is caught here rather than downstream.
-        credit: Money = Money { amount: 0, currency: "EUR" }
+        credit: Money = Money { amount: 0, currency: EUR }
         // The forms that already worked, kept as the contrast.
         tier: Tier = Tier.free
         note: string = "none"
@@ -95,8 +89,8 @@ system VoFieldDefault {
     let all = api.invoices.all({})
     api.invoices.update(i, {
       reference: "R2",
-      total: { amount: 5, currency: "GBP" },
-      credit: { amount: 1, currency: "GBP" },
+      total: { amount: money("5"), currency: "GBP" },
+      credit: { amount: money("1"), currency: "GBP" },
       tier: "paid",
       note: "changed",
       seats: 3,

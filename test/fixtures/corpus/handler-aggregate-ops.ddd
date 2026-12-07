@@ -20,14 +20,10 @@
 system HandlerAggregateOps {
   subdomain Sales {
     context Ordering {
-      valueobject Money {
-        amount: int
-        currency: string
-      }
       aggregate Order with crudish {
         code: string
         status: string
-        discount: int
+        discount: money
         discountReason: string
         operation cancel() { status := "cancelled" }
         operation applyDiscount(amount: Money, reason: string) {
@@ -88,7 +84,7 @@ system HandlerAggregateOps {
     // and 422s `can't be blank` where the other four backends store "".  That
     // divergence is real and unrecorded elsewhere; it is not this fixture's
     // subject, so the seed sidesteps it rather than pinning it here.
-    let o = api.orders.create({ code: "A-1", status: "open", discount: 0, discountReason: "none" })
+    let o = api.orders.create({ code: "A-1", status: "open", discount: money("0"), discountReason: "none" })
 
     // Scalar read off a loaded aggregate, before any handler wrote.
     expect(api.ordering.status(o)).toBe("open")
@@ -103,14 +99,14 @@ system HandlerAggregateOps {
     // Value-object body param beside a path id.  Read back through the
     // DERIVED getById, so a handler that dropped the body, mis-bound the VO or
     // forgot to save answers the old values.
-    let d1 = api.ordering.discount(o, { amount: 15, currency: "EUR" }, "loyalty")
+    let d1 = api.ordering.discount(o, { amount: money("15"), currency: "EUR" }, "loyalty")
     expect(api.orders.getById(d1).id).toBe(o.id)
     let afterDiscount = api.orders.getById(o)
-    expect(afterDiscount.discount).toBe(15)
+    expect(afterDiscount.discount).toBe("15.0000")
     expect(afterDiscount.discountReason).toBe("loyalty")
     // A second call accumulates — the load reads what the first SAVE wrote.
-    api.ordering.discount(o, { amount: 5, currency: "EUR" }, "again")
-    expect(api.orders.getById(o).discount).toBe(20)
+    api.ordering.discount(o, { amount: money("5"), currency: "EUR" }, "again")
+    expect(api.orders.getById(o).discount).toBe("20.0000")
 
     // load → mutate → save → return id, observed through the other handler.
     let cancelled = api.ordering.cancel(o)
@@ -137,14 +133,14 @@ system HandlerAggregateOps {
   // above has a derived twin on the same table: the operation route and the
   // routed handler must agree on what `cancel` / `applyDiscount` do.
   test e2e "the derived routes beside the routed handlers" against d {
-    let o = api.orders.create({ code: "B-1", status: "open", discount: 0, discountReason: "none" })
-    api.orders.applyDiscount(o, { amount: { amount: 3, currency: "EUR" }, reason: "derived" })
+    let o = api.orders.create({ code: "B-1", status: "open", discount: money("0"), discountReason: "none" })
+    api.orders.applyDiscount(o, { amount: { amount: money("3"), currency: "EUR" }, reason: "derived" })
     let discounted = api.orders.getById(o)
-    expect(discounted.discount).toBe(3)
+    expect(discounted.discount).toBe("3.0000")
     expect(discounted.discountReason).toBe("derived")
     api.orders.cancel(o)
     expect(api.ordering.status(o)).toBe("cancelled")
-    api.orders.update(o, { code: "B-2", status: "reopened", discount: 3, discountReason: "derived" })
+    api.orders.update(o, { code: "B-2", status: "reopened", discount: money("3"), discountReason: "derived" })
     expect(api.ordering.fetch(o).code).toBe("B-2")
     let listing = api.orders.all()
     expect(listing.total).toBe(1)

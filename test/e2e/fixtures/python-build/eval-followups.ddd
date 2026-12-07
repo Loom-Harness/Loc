@@ -14,7 +14,6 @@ system PyEvalFollowups {
   subdomain Ops {
     context Ops {
       valueobject Geo { lat: decimal  lng: decimal }
-      valueobject Money { amount: decimal  currency: string }
       valueobject Addr { line1: string  line2: string?  geo: Geo }
 
       aggregate WorkOrder with crudish {
@@ -81,7 +80,7 @@ system PyEvalFollowups {
         ship: Addr
         alt: Money?
         create(p: OrderPlaced) by p.order {
-          total := Money { amount: 1.5, currency: "EUR" }
+          total := Money { amount: 1.5, currency: EUR }
           ship := Addr { line1: "a", line2: "b", geo: Geo { lat: 1.0, lng: 2.0 } }
           alt := Money { amount: total.amount, currency: ship.line1 }
         }

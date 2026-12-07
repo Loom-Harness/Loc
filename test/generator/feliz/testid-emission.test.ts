@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // A scaffolded Sales system mirroring `web/src/examples/sales-system-*.ddd`: a
-// `Money` value object on `Product`, an `Order` with a `contains lines`
+// `Cost` value object on `Product`, an `Order` with a `contains lines`
 // containment + an `addLine(productId, qty)` operation, and a `placeOrder`
 // workflow — the shapes the shared page objects drive.
 const SYS = `
@@ -22,9 +22,9 @@ system Sales {
   api SalesApi from Sales
   subdomain Sales {
     context Sales {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Customer with crudish { name: string  derived display: string = name }
-      aggregate Product with crudish { sku: string  price: Money  derived display: string = sku }
+      aggregate Product with crudish { sku: string  price: Cost  derived display: string = sku }
       aggregate Order with crudish {
         customerId: Customer id
         contains lines: OrderLine[]

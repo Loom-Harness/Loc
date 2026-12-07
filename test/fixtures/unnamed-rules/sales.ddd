@@ -9,13 +9,6 @@ context Sales {
 
   enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-  valueobject Money {
-    amount: decimal
-    currency: string
-    invariant amount >= 0
-    invariant currency.length == 3
-  }
-
   event OrderConfirmed {
     order: Order id,
     at: datetime
@@ -47,7 +40,7 @@ context Sales {
     contains lines: OrderLine[]
 
     derived total: Money =
-      Money { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
+      Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
 
     invariant lines.count > 0 when status == Confirmed
 
@@ -78,7 +71,7 @@ context Sales {
       quantity: int
       unitPrice: Money
 
-      function subtotalAmount(): decimal = unitPrice.amount * quantity
+      function subtotalAmount(): money = unitPrice.amount * quantity
 
       derived subtotal: Money =
         Money { amount: subtotalAmount(), currency: unitPrice.currency }
@@ -87,13 +80,13 @@ context Sales {
     }
 
     test "money literal builds" {
-      let m = Money { amount: 10.5, currency: "USD" }
+      let m = Money { amount: 10.5, currency: USD }
       expect(m.amount).toBe(10.5)
       expect(m.currency).toBe("USD")
     }
 
     test "negative money rejected" {
-      expect(Money { amount: -1.0, currency: "USD" }).toThrow()
+      expect(Money { amount: -1.0, currency: USD }).toThrow()
     }
   }
 

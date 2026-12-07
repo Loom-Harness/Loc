@@ -60,13 +60,6 @@ system StorefrontSystem {
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
       enum WalletStatus { Open, Frozen, Closed }
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amountCannotBeNegative: amount >= 0
-        invariant currencyMustBeThreeUppercaseLetters: currency.matches("^[A-Z]{3}$")
-      }
-
       event OrderConfirmed { order: Order id, at: datetime }
       event WalletToppedUp { wallet: Wallet id, amount: Money, at: datetime }
       event WalletDebited { wallet: Wallet id, amount: Money, at: datetime }
@@ -167,7 +160,7 @@ system StorefrontSystem {
             status: Draft,
             placedAt: "2024-01-01T00:00:00Z"
           )
-          order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: "USD" }, 2)
+          order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 2)
           order.confirm()
           expect(order.status).toBe(Confirmed)
           expect(order.lines.count).toBe(1)
@@ -179,9 +172,9 @@ system StorefrontSystem {
             status: Draft,
             placedAt: "2024-01-01T00:00:00Z"
           )
-          order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: "USD" }, 2)
+          order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 2)
           order.confirm()
-          expect(order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: "USD" }, 1)).toThrow()
+          expect(order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 1)).toThrow()
         }
       }
 
@@ -244,7 +237,7 @@ system StorefrontSystem {
 
   // System e2e tests.  `against api` (Hono) lowers to vitest + fetch.
   test e2e "create a product and read it back" against api {
-    let p = api.products.create({ sku: "WIDGET-1", price: { amount: 9.99, currency: "USD" } })
+    let p = api.products.create({ sku: "WIDGET-1", price: { amount: money("9.99"), currency: "USD" } })
     let read = api.products.getById(p)
     expect(read.sku).toBe("WIDGET-1")
 
@@ -294,14 +287,14 @@ system StorefrontSystem {
 
   test e2e "top up a wallet then check out an order" against api verifies TC-002 {
     let cust = api.customers.create({ name: "Buyer", email: "buyer@acme.test" })
-    let prod = api.products.create({ sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" } })
+    let prod = api.products.create({ sku: "WIDGET-2", price: { amount: money("5.00"), currency: "USD" } })
     let wallet = api.wallets.create({
       ownerId: cust.id,
       status: "Open",
-      balance: { amount: 0.0, currency: "USD" },
+      balance: { amount: money("0.0"), currency: "USD" },
       openedAt: "2024-01-01T00:00:00Z"
     })
-    api.wallets.topUp(wallet, { amount: { amount: 50.0, currency: "USD" } })
+    api.wallets.topUp(wallet, { amount: { amount: money("50.0"), currency: "USD" } })
     let read = api.wallets.getById(wallet)
     expect(read.balance.amount).toBe(50.0)
   }
@@ -319,8 +312,8 @@ system StorefrontSystem {
     expect(readCust.name).toBe("Updated")
     expect(readCust.email).toBe("up2@acme.test")
 
-    let prod = api.products.create({ sku: "UPD-1", price: { amount: 5.00, currency: "USD" } })
-    api.products.update(prod, { sku: "UPD-2", price: { amount: 7.50, currency: "USD" } })
+    let prod = api.products.create({ sku: "UPD-1", price: { amount: money("5.00"), currency: "USD" } })
+    api.products.update(prod, { sku: "UPD-2", price: { amount: money("7.50"), currency: "USD" } })
     let readProd = api.products.getById(prod)
     expect(readProd.sku).toBe("UPD-2")
     expect(readProd.price.amount).toBe(7.50)
@@ -330,13 +323,13 @@ system StorefrontSystem {
     let wallet = api.wallets.create({
       ownerId: cust.id,
       status: "Open",
-      balance: { amount: 10.0, currency: "USD" },
+      balance: { amount: money("10.0"), currency: "USD" },
       openedAt: "2024-01-01T00:00:00Z"
     })
     api.wallets.update(wallet, {
       ownerId: cust.id,
       status: "Open",
-      balance: { amount: 25.0, currency: "USD" },
+      balance: { amount: money("25.0"), currency: "USD" },
       openedAt: "2024-03-03T09:00:00Z"
     })
     let readWallet = api.wallets.getById(wallet)
@@ -350,7 +343,7 @@ system StorefrontSystem {
     expect(open.length).toBe(1)
     // The debit half of the banking pair (topUp is driven above), then the
     // state transition that takes the wallet out of `openByOwner`.
-    api.wallets.debit(wallet, { amount: { amount: 5.0, currency: "USD" } })
+    api.wallets.debit(wallet, { amount: { amount: money("5.0"), currency: "USD" } })
     let debited = api.wallets.getById(wallet)
     expect(debited.balance.amount).toBe(20.0)
     api.wallets.freeze(wallet, { reason: "audit" })
@@ -365,7 +358,7 @@ system StorefrontSystem {
     // workflow is the only thing that had ever built one), then rewritten
     // through the crudish update while its containment stays untouched.
     let ord = api.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, unitPrice: { amount: 7.50, currency: "USD" }, qty: 2 })
+    api.orders.addLine(ord, { productId: prod.id, unitPrice: { amount: money("7.50"), currency: "USD" }, qty: 2 })
     api.orders.confirm(ord)
     let readOrd = api.orders.getById(ord)
     expect(readOrd.status).toBe("Confirmed")

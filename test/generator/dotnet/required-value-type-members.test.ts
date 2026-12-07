@@ -58,13 +58,13 @@ import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
   context Shop {
-    valueobject Money { amount: decimal  currency: string }
+    valueobject Cost { amount: decimal  currency: string }
     aggregate Widget with crudish {
       name: string
       qty: int
       ratio: decimal
       active: bool
-      price: Money
+      price: Cost
     }
     repository Widgets for Widget { }
   }
@@ -94,7 +94,7 @@ describe("dotnet — a required VALUE-TYPE member is actually enforced", () => {
   it("value-type members of a VALUE OBJECT carry it too", async () => {
     // The nested case, and the one the fuzzer actually found: `price.amount`
     // omitted while `price` itself is present.
-    const money = record(await requests(), "MoneyRequest");
+    const money = record(await requests(), "CostRequest");
     expect(money).toContain("[property: JsonRequired] [Required] decimal Amount");
   });
 
@@ -104,16 +104,16 @@ describe("dotnet — a required VALUE-TYPE member is actually enforced", () => {
     // half that was always correct.
     const src = await requests();
     const create = record(src, "CreateWidgetRequest");
-    const money = record(src, "MoneyRequest");
+    const money = record(src, "CostRequest");
     expect(create).toContain("[Required(AllowEmptyStrings = true)] string Name");
     expect(create).not.toContain(
       "[property: JsonRequired] [Required(AllowEmptyStrings = true)] string Name",
     );
-    expect(create).toContain("[Required] MoneyRequest Price");
-    expect(create).not.toContain("[property: JsonRequired] [Required] MoneyRequest Price");
-    expect(money).toContain("[Required(AllowEmptyStrings = true)] string Currency");
+    expect(create).toContain("[Required] CostRequest Price");
+    expect(create).not.toContain("[property: JsonRequired] [Required] CostRequest Price");
+    expect(money).toContain("[Required(AllowEmptyStrings = true)] string CurrencyCode");
     expect(money).not.toContain(
-      "[property: JsonRequired] [Required(AllowEmptyStrings = true)] string Currency",
+      "[property: JsonRequired] [Required(AllowEmptyStrings = true)] string CurrencyCode",
     );
   });
 
