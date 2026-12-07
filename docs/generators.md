@@ -931,8 +931,11 @@ phoenix_app/
 ├── lib/phoenix_app/
 │   ├── application.ex                            # supervision tree: Repo, Endpoint, PubSub
 │   ├── repo.ex                                   # Ecto.Repo
-│   ├── records.ex                                # every read/write: composes a stored VO from its leaf columns
-│   ├── request_context.ex                        # ambient exec-context carrier (Plug → Logger.metadata: correlation_id/scope_id/actor_id) — see architecture/request-context.md
+│   ├── platform/                                 # `<App>.Platform.*`: the technical runtime
+│   │   ├── records.ex                            # every read/write: composes a stored VO from its leaf columns
+│   │   ├── request_context.ex                    # ambient exec-context carrier (Plug → Logger.metadata: correlation_id/scope_id/actor_id) — see architecture/request-context.md
+│   │   └── telemetry.ex, log_formatter.ex, post_commit.ex
+│   ├── kernel/                                   # `<App>.Kernel.*`: guard_error.ex, not_implemented_error.ex, … and the `Loom.*` column types
 │   └── sales/                                    # one folder per BoundedContext
 │       ├── customer.ex                           # Ecto.Schema per aggregate
 │       ├── order.ex
@@ -952,7 +955,13 @@ phoenix_app/
 ├── lib/phoenix_app_web.ex                        # __using__ macro
 └── lib/phoenix_app_web/
     ├── endpoint.ex                               # Phoenix.Endpoint
-    ├── router.ex                                 # `live "<route>", <Page>Live` per PageIR
+    ├── router.ex                                 # one `scope "/api"` per served api; `live "<route>", <Page>Live` per PageIR
+    ├── api_spec.ex                               # the OpenAPI document module
+    ├── platform/                                 # `<App>Web.Platform.*`: problem_details.ex, security_headers.ex,
+    │   │                                         #   controllers/{health,metrics,not_found,openapi,test_reset}_controller.ex, error_json.ex,
+    │   └── schemas/                              #   and the OpenApiSpex schemas every api shares (value objects, enums, the problem body)
+    ├── <api>/                                    # `<App>Web.<Api>.*`: one folder per served api — its controllers
+    │   └── schemas/                              #   (`<agg>_controller.ex`, `workflows_controller.ex`, `<api>_routes_controller.ex`) and OpenApiSpex schemas
     ├── controllers/realtime_controller.ex        # broadcast channels only: chunked SSE at GET /api/realtime/events
     ├── components/
     │   ├── core_components.ex                    # <.input>, <.button>, <.modal>, <.simple_form>, <.table>
