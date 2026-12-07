@@ -504,6 +504,12 @@ export class DotnetLayout {
     const out = emissionSink("generator/dotnet/layout");
     const { props, platformPackages, hostPackages } = splitCsproj(hostCsproj);
     out.set("Directory.Build.props", props);
+    // The test project keeps its own settings: the nearest props file wins.
+    if (hasTests)
+      out.set(
+        "Tests/Directory.Build.props",
+        "<!-- Auto-generated.  The test project sets its own properties. -->\n<Project>\n</Project>\n",
+      );
     const rel = (from: DotnetProject, to: DotnetProject): string => {
       const up = from.dir
         .split("/")
