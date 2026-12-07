@@ -335,14 +335,13 @@ const REGISTERED: Ratchet[] = [
   // The Elixir corpus compile tier's skip map — the fifth leg of the per-backend
   // set registered above (java / python / dotnet / tsc), left out only because
   // it lives in its own workflow (`corpus-elixir-build.yml`, split off for the
-  // docker image + hex egress).  Its one entry is a frozen target's listed
-  // difference: elixir takes no bug fixes, so the entry waits on its
-  // `frozen-target` issue.
+  // docker image + hex egress).  Empty today; registered so it cannot grow
+  // unwatched the way the four siblings cannot.
   {
     file: "test/e2e/corpus-elixir-build.test.ts",
     name: "ELIXIR_COMPILE_SKIP",
     kind: "record",
-    max: 1,
+    max: 0,
   },
   // The same leg's ExUnit waivers: corpus projects whose emitted `mix test
   // --warnings-as-errors` suite fails while the prod build compiles.  Empty —

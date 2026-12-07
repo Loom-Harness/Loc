@@ -36,7 +36,7 @@ system PrincipalCopy {
           body := body
         }
         operation edit(body: string) { body := body }
-        operation call(phone: string) { phone := phone }
+        operation dial(phone: string) { phone := phone }
         operation file() {
           emit NoteFiled { note: id, body: body }
         }
@@ -104,15 +104,15 @@ system PrincipalCopy {
   test e2e "the audit keeps only the name of a changed sensitive field" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
     let n = api.notes.create({ body: "hello" })
-    api.notes.call(n, { phone: "555-0100" })
+    api.notes.dial(n, { phone: "555-0100" })
     expect(api.notes.getById(n).phone).toBe("555-0100")
 
     let trail = api.notes.history(n)
     expect(trail.count).toBe(2)
-    let call = trail.where(e => e.action == "call").first()
-    expect(call.changes.count).toBe(1)
-    expect(call.changes.first().field).toBe("phone")
-    expect(call.changes.first().after).toBe(null)
-    expect(call.changes.first().before).toBe(null)
+    let dial = trail.where(e => e.action == "dial").first()
+    expect(dial.changes.count).toBe(1)
+    expect(dial.changes.first().field).toBe("phone")
+    expect(dial.changes.first().after).toBe(null)
+    expect(dial.changes.first().before).toBe(null)
   }
 }

@@ -46,10 +46,10 @@
         "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
       },
       "elixir": {
-        "issue": "#7072",
+        "issue": "#7067",
         "expect": "error",
-        "match": "warnings-as-errors",
-        "reason": "the generated elixir controller carries an unused __cast_path_id/2, so the leg stops at compile"
+        "match": "exited early",
+        "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
       },
       "java": {
         "issue": "#7067",
@@ -74,7 +74,7 @@
     }
   },
   "authzGate": {
-    "//": "Every surface here is tenant-floored; the harness principals share the tenant, so the floor refuses neither.  The masked reads answer 200 to both (the mask is a body, not a status).  `call` writes the masked `phone`, so its write gate is driven by the ladder: neither harness role is `clerk`, so both are refused.",
+    "//": "Every surface here is tenant-floored; the harness principals share the tenant, so the floor refuses neither.  The masked reads answer 200 to both (the mask is a body, not a status).  `dial` writes the masked `phone`, so its write gate is driven by the ladder: neither harness role is `clerk`, so both are refused.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -108,7 +108,7 @@
       {
         "label": "write gate of a masked field",
         "method": "POST",
-        "path": "/api/notes/{id}/call",
+        "path": "/api/notes/{id}/dial",
         "body": {
           "phone": "555-0100"
         },
