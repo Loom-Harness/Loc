@@ -33,7 +33,7 @@
 //
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system OrgContext {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
 
@@ -85,6 +85,8 @@ system OrgContext {
 
       repository Accounts for Account { }
       repository Orgs for Org { }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 

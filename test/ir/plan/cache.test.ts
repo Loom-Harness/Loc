@@ -32,6 +32,7 @@ system C {
         allow own on Note when currentUser.role == "clerk"
         allow on Shared as s where exists Share as x where x.grantee == currentUser.tenantId
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
   storage hot { type: redis }

@@ -138,6 +138,7 @@ system TenantShop {
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
+      policy { write Organization requires currentUser.isSystem }
     }
   }
   api FulfillmentApi from Core

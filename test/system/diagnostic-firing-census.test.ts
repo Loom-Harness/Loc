@@ -645,6 +645,7 @@ system S {
     aggregate Org with crudish { name: string }
     aggregate Note with tenantOwned, crudish { text: string }
     policy { read Note requires true  read Org requires true }
+    policy { write Org requires currentUser.isSystem }
   } }
   api A from M
   storage pg { type: postgres }
@@ -887,6 +888,7 @@ system S {
     policy {
       allow on Doc as d where exists Share as s where s.grantee == currentUser.tenantId
     }
+    policy { write Org requires currentUser.isSystem }
   } }
   api A from D
   storage primary { type: postgres }
@@ -1222,6 +1224,7 @@ system S {
         name: string
         operation ping(p: Plan id) { emit Repriced { plan: p } }
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -1264,6 +1267,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow crossTenant on Doc }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -2998,6 +3002,7 @@ system OrgAncReactor {
           n.probe(e.org)
         }
       }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   storage primary { type: postgres }
@@ -3041,6 +3046,7 @@ system OrgCtx {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       repository Accounts for Account
       repository Orgs for Org
+      policy { write Org requires currentUser.isSystem }
     }
   }
   storage primary { type: postgres }
@@ -3314,6 +3320,7 @@ system S {
       policy {
         allow on Doc as d where exists DocShare as s where s.doc == d.id && s.grantee == currentUser.tenantId
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3345,6 +3352,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow own on Doc }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3375,6 +3383,7 @@ system S {
         allow on A as a where exists B as b where b.key == a.key
         allow on B as b where exists A as a where a.key == b.key
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3388,6 +3397,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow on Doc as d where currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3402,6 +3412,7 @@ system S {
       abstract aggregate Doc inheritanceUsing: sharedTable with tenantOwned { title: string }
       aggregate Memo extends Doc with tenantOwned, crudish { body: string }
       policy { allow on Memo as m where m.body == currentUser.role }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3415,6 +3426,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow share on Doc }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3440,6 +3452,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow local on Doc when currentUser.role == "a" && 1 > 0 }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3555,6 +3568,7 @@ system S {
       from Order as o
       select rows = count()
     }
+    policy { write Tenant requires currentUser.isSystem }
   } }
   api Api from Sales
   storage pg { type: postgres }
@@ -4196,6 +4210,7 @@ system S {
     aggregate Org with crudish { name: string }
     repository Invoices for Invoice
     seed default { Invoice { label: "Seeded" } }
+    policy { write Org requires currentUser.isSystem }
   } }
 }`,
 
@@ -4254,6 +4269,7 @@ system S {
       policy {
         allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -4266,6 +4282,7 @@ system S {
     context A {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       aggregate Doc with tenantOwned, shareable, crudish { title: string }
+      policy { write Org requires currentUser.role == "admin" }
     }
     context B {
       projection DocCount {
@@ -4293,6 +4310,7 @@ system S {
     context C {
       aggregate Org with crudish { name: string }
       aggregate Doc with shareable, crudish { title: string }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -4484,6 +4502,7 @@ system S {
       from WorkOrder as w ignoring tenantOwned
       select revenue = sum(w.amount)
     }
+    policy { write Org requires currentUser.isSystem }
   } }
   api Api from Ops
   storage pg { type: postgres }
@@ -4516,6 +4535,7 @@ system S {
       paid: int
       on(e: Paid) { paid := e.amount }
     }
+    policy { write Org requires currentUser.isSystem }
   } }
   api Api from D
   storage pg { type: postgres }
@@ -4536,6 +4556,7 @@ system S {
     aggregate Car extends Vehicle crossTenant with crudish { doors: int }
     repository Cars for Car
     repository Orgs for Org
+    policy { write Org requires currentUser.isSystem }
   } }
   api Api from Fleet
   storage pg { type: postgres }
@@ -4568,6 +4589,7 @@ system S {
       from Totals as t
       select n = count()
     }
+    policy { write Org requires currentUser.isSystem }
   } }
   api Api from D
   storage pg { type: postgres }
@@ -4583,6 +4605,7 @@ system S {
     context A {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { number: string }
+      policy { write Org requires currentUser.isSystem }
     }
     context B {
       aggregate Claim with tenantOwned, crudish { invoice: Invoice id }
@@ -4602,6 +4625,7 @@ system OrgAnc {
     context Registry {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       repository Orgs for Org
+      policy { write Org requires currentUser.isSystem }
     }
     context Books {
       aggregate Note with tenantOwned, crudish {
@@ -4617,6 +4641,23 @@ system OrgAnc {
   deployable reg { platform: node, contexts: [Registry], dataSources: [r], port: 3001, auth: required }
   deployable books { platform: node, contexts: [Books], dataSources: [b], port: 3002, auth: required }
 }`,
+  // The tenant registry's canonical create is the root-org create: with no
+  // `requires` on it and no `policy { write Org requires … }`, any signed-in
+  // caller could found a tenant.
+  "loom.tenancy-root-create-ungated": `
+system S {
+  user { id: guid  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain Ops { context Work {
+    aggregate Org with crudish { name: string }
+    repository Orgs for Org
+  } }
+  api Api from Ops
+  storage pg { type: postgres }
+  resource st { for: Work, kind: state, use: pg }
+  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
+}`,
+
   // A part that contains itself.  The natural domain is ordinary (a sub-task
   // tree), and before the check this parsed clean and then killed `generate`
   // with a bare `RangeError: Maximum call stack size exceeded`.
@@ -4661,6 +4702,7 @@ system S {
           for o in owing { as tenant o { let n = Note.create(text: "x") } }
         }
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -4691,6 +4733,7 @@ system S {
           for p in ps { as tenant p { let n = Note.create(text: "x") } }
         }
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -4738,6 +4781,7 @@ system S {
         plan: Plan id
         create(e: Repriced) by e.plan { let n = Note.create(text: "x") }
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -4902,6 +4946,7 @@ system TimerTenant {
         }
       }
       aggregate Organization with crudish { name: string }
+      policy { write Organization requires currentUser.isSystem }
     }
   }
   timerSource nightly { for: SweepTick, cron: "0 3 * * *" }

@@ -17,6 +17,7 @@ system S {
       aggregate Doc with tenantOwned, crudish { title: string  reader: string }
       ${members}
       policy { ${policy} }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`;

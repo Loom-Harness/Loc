@@ -416,6 +416,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "role": "admin",
         "tenantId": "<volatile:key>"
       }
     },

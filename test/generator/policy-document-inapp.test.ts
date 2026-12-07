@@ -61,6 +61,7 @@ const system = (platform: string) => `
           implements tenantRegistry
         }
         repository Orgs for Org
+        policy { write Org requires currentUser.role == "admin" }
       }
     }
     api DocApi from S { route GET "/things/labelled" -> C.GetLabelled }

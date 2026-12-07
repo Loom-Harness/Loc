@@ -46,6 +46,7 @@ system R {
         paid: int
         on(e: Paid) { paid := e.amount }
       }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api A from S
@@ -81,6 +82,7 @@ system F3 {
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
+      policy { write Organization requires currentUser.isSystem }
     }
   }
   api SalesApi from Sales

@@ -226,6 +226,7 @@ system S {
         from Order as o
         select orders = count()
       }
+      policy { write Tenant requires currentUser.isSystem }
     }
   }
   api A from Sales

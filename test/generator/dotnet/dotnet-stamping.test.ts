@@ -111,6 +111,7 @@ system PS {
     context Orgs {
       aggregate Org with crudish { name: string  derived display: string = name }
       repository Orgs for Org { }
+      policy { write Org requires currentUser.isSystem }
     }
     context Shop {
       aggregate Thing with tenantOwned, auditable, crudish {

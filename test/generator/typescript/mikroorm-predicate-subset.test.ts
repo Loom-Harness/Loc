@@ -216,6 +216,7 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
         aggregate Org with crudish { name: string  implements tenantRegistry }
         repository Docs for Doc { }
         repository Orgs for Org { }
+        policy { write Org requires currentUser.isSystem }
       `).replace("subdomain D {", "tenancy by user.tenantId of Org\n    subdomain D {");
     expect(await file(src, "db/entities.ts")).toContain(
       "tenantId: requireCurrentUser().operatingOrg",

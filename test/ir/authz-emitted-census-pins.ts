@@ -12,11 +12,25 @@
 // so a failure message can be pasted here verbatim.
 
 /** Reason classes — one per distinct defect, shared by every cell it shows up in.
- *  Empty: no emitted-source finding is pinned. */
-export const R = {} as const;
+ *  A sweep-G finding (an IR gate with no emitted guard) is keyed `gate:<surface>`. */
+export const R = {
+  frozenScaffoldCreateDestroyGate:
+    "frozen target: a scaffoldHandlers create/destroy drops the registry's write gate (#7074)",
+} as const;
 
-export const EMITTED_FINDING_PINS: Readonly<Record<string, Readonly<Record<string, string>>>> = {};
+const scaffoldGate = {
+  "gate:create Org": R.frozenScaffoldCreateDestroyGate,
+  "gate:destroy Org": R.frozenScaffoldCreateDestroyGate,
+};
+
+export const EMITTED_FINDING_PINS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "corpus/policy-row-rules-scaffolded dotnet": scaffoldGate,
+  "corpus/policy-row-rules-scaffolded dapper": scaffoldGate,
+  "corpus/policy-row-rules-scaffolded python": scaffoldGate,
+};
 
 /** How many pins each reason carries — recomputed from the pins by the gate and
  *  compared both ways (a prose tally is a cache with no invalidation). */
-export const PIN_CLASS_CENSUS: Readonly<Record<string, number>> = {};
+export const PIN_CLASS_CENSUS: Readonly<Record<string, number>> = {
+  frozenScaffoldCreateDestroyGate: 6,
+};
