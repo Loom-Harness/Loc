@@ -35,8 +35,8 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
 import { pyFile } from "../_helpers/python-layout.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The overrides this suite declares.  `451` is chosen for `Forbidden`
  *  precisely because `problemTitle` has NO entry for it — it falls to the

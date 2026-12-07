@@ -29,8 +29,8 @@
 // on the fix; the compile proof is the corresponding docker leg.
 
 import { describe, expect, it } from "vitest";
-import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 import { pyFile } from "../_helpers/python-layout.js";
+import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
   if (suffix.endsWith(".py")) {

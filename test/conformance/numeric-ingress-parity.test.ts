@@ -217,8 +217,16 @@ const BAD_MONEY_STRING: Record<Platform, Seam[]> = {
       shape: /MoneyStr = Annotated\[\n?\s*str,\n?\s*AfterValidator\(_money_str\)/,
     },
     // Same scoping reason as node's: wire_models.py always defines MoneyStr.
-    { why: "request money fields use it", shape: /price: MoneyStr/, file: /app\/(?!platform\/)[a-z_]+\/[a-z_]+\.py$/ },
-    { why: "operation money params use it", shape: /newPrice: MoneyStr/, file: /app\/(?!platform\/)[a-z_]+\/[a-z_]+\.py$/ },
+    {
+      why: "request money fields use it",
+      shape: /price: MoneyStr/,
+      file: /app\/(?!platform\/)[a-z_]+\/[a-z_]+\.py$/,
+    },
+    {
+      why: "operation money params use it",
+      shape: /newPrice: MoneyStr/,
+      file: /app\/(?!platform\/)[a-z_]+\/[a-z_]+\.py$/,
+    },
     {
       why: "routed single-row read money params use it",
       shape: /p: MoneyStr/,
@@ -311,8 +319,16 @@ const FRACTIONAL_INT: Record<Platform, Seam[]> = {
     // …]`, so still an `int` to pydantic — and its own gate
     // (`int32-wire-bound.test.ts`) pins the bound and the published format.
     // What this probe needs is that the field stays INTEGER-typed.
-    { why: "int request fields are int-typed", shape: /qty: Int32/, file: /app\/(?!platform\/)[a-z_]+\/[a-z_]+\.py$/ },
-    { why: "int operation params too", shape: /newQty: Int32/, file: /app\/(?!platform\/)[a-z_]+\/[a-z_]+\.py$/ },
+    {
+      why: "int request fields are int-typed",
+      shape: /qty: Int32/,
+      file: /app\/(?!platform\/)[a-z_]+\/[a-z_]+\.py$/,
+    },
+    {
+      why: "int operation params too",
+      shape: /newQty: Int32/,
+      file: /app\/(?!platform\/)[a-z_]+\/[a-z_]+\.py$/,
+    },
   ],
   elixir: [
     {

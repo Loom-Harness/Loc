@@ -42,9 +42,9 @@ import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { isTpcBase, tpcConcretesOf } from "../../src/ir/util/inheritance.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { splitPyRepositories } from "../_helpers/python-layout.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { splitPyRepositories } from "../_helpers/python-layout.js";
 import {
   BACKENDS,
   type Backend,

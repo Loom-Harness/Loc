@@ -27,9 +27,9 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { generateCorpusCase } from "../fixtures/corpus/harness.js";
-import { pyFile } from "../_helpers/python-layout.js";
 
 function fileEndingWith(files: Map<string, string>, suffix: string): string {
   if (suffix.endsWith(".py")) {

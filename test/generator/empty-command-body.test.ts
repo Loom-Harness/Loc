@@ -27,8 +27,8 @@ import { UNSUPPORTED_MEDIA_TYPE_DETAIL } from "../../src/ir/util/openapi-errors.
 import { fieldSentenceSuffix } from "../../src/ir/util/wire-policy.js";
 import { elixirOperationsText } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
 import { pyFile } from "../_helpers/python-layout.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system Rs43 {

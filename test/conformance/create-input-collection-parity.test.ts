@@ -34,8 +34,8 @@ import {
 } from "../../src/ir/enrich/wire-projection.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
-import { pyFile } from "../_helpers/python-layout.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `legs` is a value-object collection, `tags` a scalar one — the relaxation is

@@ -31,8 +31,8 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
 import { pyFile } from "../_helpers/python-layout.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One canonical single-backend system per platform: a natural-key read
  *  (`getBy` over `unique (code)`) and a criterion read, each put on the wire

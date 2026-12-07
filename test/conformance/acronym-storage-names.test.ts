@@ -39,7 +39,10 @@ const ORM_TABLE: Record<string, { file: RegExp; table: RegExp }> = {
   mikroorm: { file: /\.ts$/, table: /tableName: "([a-z_]+)"/g },
   efcore: { file: /\.cs$/, table: /ToTable\("([a-z_]+)"/g },
   dapper: { file: /Repository\.cs$/, table: /\b(?:FROM|INTO|UPDATE|JOIN) \\?"?([a-z_]+)\b/g },
-  python: { file: /\/app\/(?:[a-z_]+\/models|platform\/db\/schema)\.py$/, table: /__tablename__ = "([a-z_]+)"/g },
+  python: {
+    file: /\/app\/(?:[a-z_]+\/models|platform\/db\/schema)\.py$/,
+    table: /__tablename__ = "([a-z_]+)"/g,
+  },
   java: { file: /\.java$/, table: /@Table\(name = "([a-z_]+)"/g },
   vanilla: { file: /\.ex$/, table: /\bschema "([a-z_]+)"/g },
 };
@@ -112,7 +115,10 @@ describe("acronym-named declarations: one table name, one route segment", () => 
     node: { file: /\/host\/app\.ts$/, mount: /app\.route\("\/api\/(\w+)"/g },
     dotnet: { file: /Controller\.cs$/, mount: /\[Route\("api\/(\w+)"\)\]/g },
     java: { file: /Controller\.java$/, mount: /@RequestMapping\("\/api\/(\w+)"\)/g },
-    python: { file: /app\/(?!platform\/)[a-z_]+\/[a-z_]+\.py$/, mount: /APIRouter\(prefix="\/(\w+)"/g },
+    python: {
+      file: /app\/(?!platform\/)[a-z_]+\/[a-z_]+\.py$/,
+      mount: /APIRouter\(prefix="\/(\w+)"/g,
+    },
     vanilla: { file: /router\.ex$/, mount: /get "\/(\w+)", \w+Controller, :index/g },
   };
 

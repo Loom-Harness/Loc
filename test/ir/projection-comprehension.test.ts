@@ -292,7 +292,9 @@ describe("projection comprehension — Hono emission", () => {
     expect(qp).toContain(
       '"customerName": (__j0.name if (__j0 := customer_by_id.get(str(r.customer_id))) is not None else None),',
     );
-    const repo = [...files.entries()].find(([, t]) => t.includes("async def orders_view(self)"))?.[1];
+    const repo = [...files.entries()].find(([, t]) =>
+      t.includes("async def orders_view(self)"),
+    )?.[1];
     expect(repo).toContain("async def orders_view(self) -> list[Order]:");
   });
 

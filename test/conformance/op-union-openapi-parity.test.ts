@@ -32,8 +32,8 @@ import { describe, expect, it } from "vitest";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes, javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
 import { pyFile } from "../_helpers/python-layout.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string): string => `
 system RU {

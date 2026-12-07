@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
 import { pyFile } from "../_helpers/python-layout.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
 // RS-43 / D-MESSAGELESS-DEFAULT — an UNNAMED wire rule refuses with the

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { pyFile } from "../_helpers/python-layout.js";
 import { BACKENDS } from "../fixtures/corpus/backends.js";
 import { generateCorpusCase } from "../fixtures/corpus/harness.js";
-import { pyFile } from "../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Ledger row F2-CB-C1 — `find … paged` over a NON-RELATIONAL carrier.
