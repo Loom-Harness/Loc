@@ -47,7 +47,7 @@ function sources(dir: string, out: string[] = []): string[] {
 }
 
 /** Each `file:line` outside the owners that re-derives the classification. */
-export function moneyCensusHits(files: readonly string[]): string[] {
+function moneyCensusHits(files: readonly string[]): string[] {
   const hits: string[] = [];
   for (const f of files) {
     const rel = path.relative(ROOT, f).split(path.sep).join("/");
