@@ -7,6 +7,7 @@
 import type { Reference } from "langium";
 import type {
   Expression,
+  ListLit,
   Requirement,
   Solution,
   Targetable,
@@ -31,6 +32,8 @@ const REQUIREMENT_TYPES: ReadonlySet<string> = new Set<RequirementType>([
   "UseCase",
   "AcceptanceCriteria",
   "BusinessReq",
+  "Quality",
+  "Constraint",
 ]);
 
 const REQUIREMENT_STATUSES: ReadonlySet<string> = new Set<RequirementStatus>([
@@ -81,7 +84,32 @@ export function lowerRequirement(r: Requirement): RequirementIR {
         break;
     }
   }
-  return { id: r.name, type, title, status, priority, parentId: r.parent?.ref?.name };
+  const text = (key: string): string | undefined => {
+    const v = requirementPropValue(r.props.find((p) => p.name === key)?.value);
+    return typeof v === "string" ? v : undefined;
+  };
+  const list = (key: string): string[] | undefined => {
+    const e = r.props.find((p) => p.name === key)?.value;
+    if (!e) return undefined;
+    const items = e.$type === "ListLit" ? (e as ListLit).elements : [e];
+    const out = items
+      .map((i) => requirementPropValue(i))
+      .filter((v): v is string => typeof v === "string");
+    return out.length > 0 ? out : undefined;
+  };
+  return {
+    id: r.name,
+    type,
+    title,
+    status,
+    priority,
+    description: text("description"),
+    rationale: text("rationale"),
+    source: list("source"),
+    owner: text("owner"),
+    tags: list("tags"),
+    parentId: r.parent?.ref?.name,
+  };
 }
 
 export function lowerSolution(s: Solution): SolutionIR {
@@ -112,27 +140,62 @@ function lowerCodeRefs(refs: readonly Reference<Targetable>[]): CodeRefIR[] {
   return out;
 }
 
+/** Kind per Targetable AST type.  Keyed by the full union, so a type
+ *  added to `Targetable` fails to typecheck here until it has a kind. */
+const CODE_REF_KIND: Record<Targetable["$type"], CodeRefKind> = {
+  Subdomain: "subdomain",
+  BoundedContext: "context",
+  Aggregate: "aggregate",
+  EntityPart: "entity",
+  ValueObject: "valueobject",
+  EnumDecl: "enum",
+  EnumValue: "enumValue",
+  EventDecl: "event",
+  PayloadDecl: "payload",
+  Repository: "repository",
+  Retrieval: "retrieval",
+  Create: "create",
+  Destroy: "destroy",
+  Operation: "operation",
+  Property: "field",
+  Containment: "containment",
+  DerivedProp: "derived",
+  Invariant: "invariant",
+  PreconditionStmt: "precondition",
+  FunctionDecl: "function",
+  PolicyDecl: "policy",
+  PermissionDecl: "permission",
+  CommandHandler: "commandHandler",
+  QueryHandler: "queryHandler",
+  Projection: "projection",
+  Criterion: "criterion",
+  DomainService: "domainService",
+  DomainServiceOperation: "domainServiceOperation",
+  Channel: "channel",
+  ChannelSource: "channelSource",
+  Storage: "storage",
+  Resource: "resource",
+  Store: "store",
+  StateField: "stateField",
+  TimerSource: "timerSource",
+  Workflow: "workflow",
+  WorkflowCreateDecl: "workflowCreate",
+  StepStmt: "step",
+  Deployable: "deployable",
+  Api: "api",
+  Ui: "ui",
+  Area: "area",
+  Page: "page",
+  Component: "component",
+  ActionDecl: "action",
+  UiFunction: "uiFunction",
+  Layout: "layout",
+  LayoutNamedSlot: "layoutSlot",
+  Capability: "capability",
+  UserField: "userField",
+};
+
 function codeRefKindOf(node: Targetable): CodeRefKind {
-  switch (node.$type) {
-    case "Subdomain":
-      return "subdomain";
-    case "BoundedContext":
-      return "context";
-    case "Aggregate":
-      return "aggregate";
-    case "Operation":
-      return "operation";
-    case "ValueObject":
-      return "valueobject";
-    case "EventDecl":
-      return "event";
-    case "Repository":
-      return "repository";
-    case "Workflow":
-      return "workflow";
-    case "Deployable":
-      return "deployable";
-    case "Api":
-      return "api";
-  }
+  if (node.$type === "PayloadDecl") return node.kind as CodeRefKind;
+  return CODE_REF_KIND[node.$type];
 }

@@ -31,6 +31,8 @@ export const segments = [
   "field",
 ] as const;
 
+type BrokerMask = { event: unknown; field: unknown; channel: unknown; storage: unknown };
+
 export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/auth.ts
@@ -362,6 +364,8 @@ export const messages = {
     `principal is in scope on the consuming side), so the masked value would leave the read ` +
     `boundary. Emit a redacted or derived value instead (an id, a bucket, a boolean), or take the ` +
     `event off the channel.`,
+  "loom.field-mask-event-broker": (p: BrokerMask) =>
+    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected.`,
   "loom.field-mask-unique-oracle": (p: { name: unknown; field: unknown }) =>
     `aggregate '${p.name}' declares a \`unique\` key on the \`mask unless\` field '${p.field}', ` +
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +

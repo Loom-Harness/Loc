@@ -920,16 +920,19 @@ describe("typescript generator", () => {
     const files = await generateBackendFromSource(src, "node");
     const wf = files.get("host/workflows.ts")!;
 
-    // Imports + Zod schema for params. The Customer class itself isn't
-    // imported here — the workflow only references `Customer id`
-    // (lowered to a brand) and uses the CustomerRepository value.
+    // Imports + Zod schema for params.
     expect(wf).toMatch(/import \{ CustomerRepository \} from "..\/sales\/customer.repository"/);
     expect(wf).toMatch(/PlaceOrderRequest = z\.object\(\{[\s\S]+?customerId: UuidString/);
 
-    // Body reads through repos on `db`, runs precondition, calls op, factory,
+    // Body reads through repos on `db` — the aggregates it changes through its
+    // own copies (`ownCopyAggregates`) — runs precondition, calls op, factory,
     // emit, then writes both in its one end transaction, then dispatches.
-    expect(wf).toMatch(/const customers = new CustomerRepository\(db, events\);/);
-    expect(wf).toMatch(/const orders = new OrderRepository\(db, events\);/);
+    expect(wf).toMatch(
+      /const customers = ownCopies\(new CustomerRepository\(db, events\), \(row\): row is Customer => row instanceof Customer\);/,
+    );
+    expect(wf).toMatch(
+      /const orders = ownCopies\(new OrderRepository\(db, events\), \(row\): row is Order => row instanceof Order\);/,
+    );
     expect(wf).toMatch(/if \(!\(amount > 0\)\) throw new DomainError/);
     expect(wf).toMatch(/const customer = await customers\.getById\(customerId\);/);
     expect(wf).toMatch(/customer\.deductCredit\(amount\);/);

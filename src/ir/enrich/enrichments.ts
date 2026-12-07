@@ -54,6 +54,7 @@ import type {
   TraceabilityIR,
   TypeIR,
   UniqueKeyIR,
+  UntestedEntitlement,
   ValueObjectIR,
   WireField,
   WorkflowIR,
@@ -2349,12 +2350,33 @@ function computeTraceability(loom: LoomModel): TraceabilityIR {
     }
   }
 
+  // Per requirement: what each solution entitles that no test case verifying
+  // that requirement (or a descendant) covers.  A test of an unrelated
+  // requirement covering the same code does not clear it.
+  const coversByTestCase = new Map(
+    loom.testCases.map((tc) => [tc.id, new Set(tc.covers.map((c) => c.qualifiedName))]),
+  );
+  const untestedEntitlements: UntestedEntitlement[] = [];
+  for (const s of loom.solutions) {
+    const tcs = testsByRequirement[s.forRequirement] ?? [];
+    for (const c of s.entitles) {
+      if (tcs.some((tc) => coversByTestCase.get(tc)?.has(c.qualifiedName))) continue;
+      untestedEntitlements.push({
+        requirement: s.forRequirement,
+        solution: s.id,
+        target: c.qualifiedName,
+        kind: c.kind,
+      });
+    }
+  }
+
   return {
     childrenOf,
     testsByRequirement,
     solutionByRequirement,
     codeElements,
     testsByCodeElement,
+    untestedEntitlements,
     execTestsByCodeElement,
     execTestsByTestCase,
     execTests,

@@ -167,6 +167,26 @@
         "TC-003"
       ]
     },
+    "untestedEntitlements": [
+      {
+        "requirement": "US-001",
+        "solution": "SOL-001",
+        "target": "Sales.Orders.placeOrder",
+        "kind": "workflow"
+      },
+      {
+        "requirement": "US-001",
+        "solution": "SOL-001",
+        "target": "api",
+        "kind": "deployable"
+      },
+      {
+        "requirement": "US-002",
+        "solution": "SOL-002",
+        "target": "api",
+        "kind": "deployable"
+      }
+    ],
     "execTestsByTestCase": {
       "TC-001": [
         "confirming an order with no lines is rejected"
