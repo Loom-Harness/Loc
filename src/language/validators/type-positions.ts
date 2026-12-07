@@ -9,6 +9,7 @@
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
+import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import {
   isEventDecl,
   isNamedType,
@@ -32,6 +33,7 @@ export function checkTransportTypePositions(model: Model, accept: ValidationAcce
     if (!isNamedType(node)) continue;
     const target = node.target?.ref;
     if (!target || !(isEventDecl(target) || isPayloadDecl(target))) continue;
+    if (eventStreamUnionAggregate(target)) continue;
     const named = isPayloadDecl(target) && target.variants.length > 0;
     const form = named ? "named-union" : "transport-record";
     const position = namedTypePosition(node);
@@ -101,5 +103,49 @@ export function checkAuditEntryPositions(model: Model, accept: ValidationAccepto
         node,
         code: "loom.audit-entry-position",
       });
+  }
+}
+
+/** `<Aggregate>Event` — the built-in union an event-sourced aggregate's stream
+ *  reads as — stands only as a queryHandler's `<Aggregate>Event paged` return:
+ *  the one place the `events(id)` page reaches a caller. */
+export function checkEventStreamUnionPositions(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isNamedType(node)) continue;
+    const target = node.target?.ref;
+    const agg = eventStreamUnionAggregate(target);
+    if (!agg) continue;
+    const position = namedTypePosition(node);
+    const rule = positionRule("event-stream-union", position);
+    if (rule.verdict === "refused") {
+      accept(
+        "error",
+        diagMessage("loom.event-stream-position", {
+          name: node.target.$refText,
+          aggregate: agg.name,
+          position: positionLabel(position),
+          positions: admittedPositionsText("event-stream-union"),
+        }),
+        { node, property: "target", code: rule.code },
+      );
+      continue;
+    }
+    const t = node.$container;
+    const paged =
+      isTypeRef(t) &&
+      !t.array &&
+      !t.optional &&
+      t.alternatives.length === 0 &&
+      t.ctors.length === 1 &&
+      t.ctors[0] === "paged";
+    if (!paged)
+      accept(
+        "error",
+        diagMessage("loom.event-stream-position#paged", {
+          name: node.target.$refText,
+          aggregate: agg.name,
+        }),
+        { node, property: "target", code: "loom.event-stream-position" },
+      );
   }
 }

@@ -341,6 +341,8 @@ function stepNode(id: string, s: WorkflowStmtIR): StepNode {
       };
     case "history-let":
       return { id, decl: `${id}["${label(`${s.name} = ${s.repoName}.history()`)}"]` };
+    case "event-stream-let":
+      return { id, decl: `${id}["${label(`${s.name} = ${s.repoName}.events()`)}"]` };
     case "instance-let":
       return {
         id,
@@ -595,6 +597,8 @@ function sequenceMessages(s: WorkflowStmtIR): SeqLine[] {
       return [call(s.repoName, `delete(${s.aggName})`)];
     case "history-let":
       return [call(s.repoName, "history()"), ret(s.repoName, s.name)];
+    case "event-stream-let":
+      return [call(s.repoName, "events()"), ret(s.repoName, s.name)];
     case "instance-let":
       return [
         call(s.workflowName, s.read.op === "all" ? "instances()" : "instance()"),

@@ -7,6 +7,7 @@ import { historyTargets } from "../../../generator/typescript/emit/history-table
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
+import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
 import {
   bodyIsolation,
@@ -233,6 +234,7 @@ import {
   dispatchModuleName,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
+import { renderIdempotencyModule } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -1375,6 +1377,7 @@ export function generateTypeScriptForContexts(
       usingMikro,
       hatchHost,
       { sys: system.sys, deployable: system.deployable },
+      emitTrace,
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);
@@ -1412,6 +1415,8 @@ export function generateTypeScriptForContexts(
     ? renderByIdCacheModule(system.sys, system.deployable, cachedReads)
     : null;
   if (byIdCacheModule) out.set(BY_ID_CACHE_PATH, byIdCacheModule);
+  // A deployable another deployable calls keeps the idempotency-key store.
+  const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
   out.set(
     "http/index.ts",
     renderHttpIndex(merged, {
@@ -1424,6 +1429,7 @@ export function generateTypeScriptForContexts(
       // captured on the request path exactly when the relay runs.
       outbox: chPlan.hasOutbox,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
+      idempotencyKeys: keepsKeys,
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
@@ -1471,6 +1477,13 @@ export function generateTypeScriptForContexts(
       }
     }
   };
+  // The callee's key store, beside the app shell that mounts it.
+  if (keepsKeys)
+    placeArtifact({
+      name: "idempotency",
+      category: "http-idempotency",
+      content: renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"),
+    });
   const place = (
     category: HonoArtifactCategory,
     aggregateName: string,

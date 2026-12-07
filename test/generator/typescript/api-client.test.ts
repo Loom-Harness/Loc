@@ -98,7 +98,9 @@ describe("Hono typed in-system api client", () => {
   it("throws a status-carrying error rather than collapsing failures", async () => {
     const src = await client();
     expect(src).toContain("export class RemoteCallError extends Error");
-    expect(src).toContain('throw new RemoteCallError("orders", "getOrderById", res.status)');
+    expect(src).toContain(
+      'throw new RemoteCallError("orders", "getOrderById", res.status, "orders.getOrderById")',
+    );
   });
 
   it("returns void for a 204 operation instead of parsing an absent body", async () => {
@@ -109,7 +111,9 @@ describe("Hono typed in-system api client", () => {
   it("wires the call site and its import into the workflow module", async () => {
     const files = await emit(SRC);
     const wf = files.get("shipping_svc/http/workflows.ts") ?? "";
-    expect(wf).toContain(`import { orders$getOrderById } from "../resources/api-clients";`);
+    expect(wf).toContain(
+      `import { beginEffectKeys, orders$getOrderById } from "../resources/api-clients";`,
+    );
     expect(wf).toContain("(await orders$getOrderById(orderId))");
   });
 

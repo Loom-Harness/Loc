@@ -200,7 +200,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
     expect(requiresCount(ctx, "GetOrderByCode")).toBe(1);
     const again = {
       ...ctx,
-      queryHandlers: applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates),
+      queryHandlers: applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates, ctx),
     };
     expect(requiresCount(again, "GetOrderByCode")).toBe(1);
   });
@@ -209,7 +209,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
     const { ctx } = await ctxIR(SRC("node"));
     const again = {
       ...ctx,
-      queryHandlers: applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates),
+      queryHandlers: applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates, ctx),
     };
     expect(requiresCount(again, "GetOrderByCode")).toBe(1);
     expect(again.queryHandlers).toEqual(ctx.queryHandlers);
