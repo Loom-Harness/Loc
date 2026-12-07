@@ -95,5 +95,8 @@ system MoneyOps {
     let scaled = api.invoices.getById(i)
     expect(scaled.subtotal.amount).toBe("150.0000")
 
+    let all = api.invoices.all()
+    expect(all.items.length).toBe(1)
+
   }
 }

@@ -179,6 +179,60 @@
     },
     {
       "seq": 7,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "atMostThreshold": false,
+            "doubled": {
+              "amount": "300.0000",
+              "currency": "EUR"
+            },
+            "half": {
+              "amount": "75.0000",
+              "currency": "EUR"
+            },
+            "id": "<volatile:key>",
+            "net": {
+              "amount": "128.5000",
+              "currency": "EUR"
+            },
+            "overThreshold": true,
+            "rowVersion": 3,
+            "sameAsTax": false,
+            "subtotal": {
+              "amount": "150.0000",
+              "currency": "EUR"
+            },
+            "tax": {
+              "amount": "21.5000",
+              "currency": "EUR"
+            },
+            "taxShare": 0.14333333333333334,
+            "threshold": {
+              "amount": "50.0000",
+              "currency": "EUR"
+            },
+            "total": {
+              "amount": "171.5000",
+              "currency": "EUR"
+            },
+            "tripled": {
+              "amount": "450.0000",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
       "method": "PATCH",
       "path": "/api/invoices",
       "status": 405,
@@ -192,7 +246,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -206,7 +260,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "POST",
       "path": "/api/invoices",
       "status": 400,
@@ -220,7 +274,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "POST",
       "path": "/api/invoices/{id}/add_tax",
       "status": 422,

@@ -71,5 +71,8 @@ system MoneyBuiltin {
     api.products.relist(p, { c: "JPY" })
     let relisted = api.products.getById(p)
     expect(relisted.listed).toBe(true)
+
+    let all = api.products.all()
+    expect(all.items.length).toBe(1)
   }
 }
