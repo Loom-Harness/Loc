@@ -18,12 +18,14 @@ import type {
   AggregateMember,
   ApiStatus,
   AssignOrCallStmt,
+  AsTenantStmt,
   BuilderCall,
   CallArg,
   CanExpr,
   CommandHandler,
   ContextMember,
   Create,
+  Criterion,
   Destroy,
   EmitField,
   EmitStmt,
@@ -34,6 +36,7 @@ import type {
   ExistsExpr,
   Expression,
   FieldAccess,
+  ForStmt,
   HandlerRef,
   HttpMethod,
   IdRef,
@@ -59,21 +62,26 @@ import type {
   PolicyDecl,
   PolicyReadRule,
   PostfixChain,
+  PreconditionStmt,
   PrimitiveType,
   Projection,
   ProjectionMember,
   ProjectionSource,
   Property,
   QueryHandler,
+  Repository,
   RequiresStmt,
   ReturnStmt,
   Route,
   SelfType,
+  SensitivityClause,
   Statement,
   TypeAtom,
   TypeRef,
   UnaryExpr,
   WithClause,
+  Workflow,
+  WorkflowCreateDecl,
 } from "../../language/generated/ast.js";
 import {
   isAggregate,
@@ -285,9 +293,24 @@ export function namedType(
 export function field(
   name: string,
   type: TypeRef,
-  opts: { provenanced?: boolean; access?: FieldAccess; default?: Expression } = {},
+  opts: {
+    provenanced?: boolean;
+    access?: FieldAccess;
+    default?: Expression;
+    /** The classification tags of `sensitive(<tags…>)`. */
+    sensitive?: readonly string[];
+    /** The `mask unless <expr>` read mask. */
+    maskUnless?: Expression;
+  } = {},
 ): Property {
   const origin = currentOrigin();
+  const sensitivity: SensitivityClause | undefined =
+    opts.sensitive && opts.sensitive.length > 0
+      ? tag(
+          mkAst<SensitivityClause>({ $type: "SensitivityClause", tags: [...opts.sensitive] }),
+          origin,
+        )
+      : undefined;
   const prop: Property = tag(
     mkProperty({
       $type: "Property",
@@ -295,11 +318,15 @@ export function field(
       type,
       provenanced: opts.provenanced ?? false,
       ...(opts.access ? { access: opts.access } : {}),
+      ...(sensitivity ? { sensitivity } : {}),
       ...(opts.default ? { default: opts.default } : {}),
+      ...(opts.maskUnless ? { maskUnless: opts.maskUnless } : {}),
     }),
     origin,
   );
   setContainer(type, prop, "type");
+  if (sensitivity) setContainer(sensitivity, prop, "sensitivity");
+  if (opts.maskUnless) setContainer(opts.maskUnless, prop, "maskUnless");
   // `field: T = <expr>` — wire the default expression's container triple so
   // Langium scope computation and lowering (`lower-members.ts` reads
   // `p.default`) see a well-formed subtree.
@@ -1437,9 +1464,17 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
   // A field another macro added is bookkeeping; one spliced with the
   // aggregate itself (a macro-synthesized aggregate) is its own declaration.
   const own = (target as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP];
+  // A macro that emits the host's `create` owns the fields it spliced beside
+  // it: they are the create's own input, as the IR's create-input contract
+  // counts them.
+  const createOrigins = new Set(
+    (target.members ?? [])
+      .filter((m) => m.$type === "Create")
+      .map((m) => (m as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP]),
+  );
   return fields.filter((f) => {
     const origin = (f as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP];
-    if (origin !== undefined && origin !== own) return false;
+    if (origin !== undefined && origin !== own && !createOrigins.has(origin)) return false;
     if (stamped.has(f.name)) return false;
     const access = (f as { access?: FieldAccess }).access;
     if (access === "managed" || access === "token" || access === "internal") {
@@ -1671,7 +1706,7 @@ function macroCall(name: string): MacroCall {
 export function aggregate(
   name: string,
   members: AggregateMember[],
-  opts: { with?: readonly string[] } = {},
+  opts: { with?: readonly string[]; crossTenant?: boolean } = {},
 ): Aggregate & ContextMember {
   const origin = currentOrigin();
   const node: Aggregate = tag(
@@ -1680,7 +1715,7 @@ export function aggregate(
       name,
       members,
       isAbstract: false,
-      crossTenant: false,
+      crossTenant: opts.crossTenant ?? false,
       audited: false,
     }),
     origin,
@@ -1816,10 +1851,20 @@ export function policyBlock(
 }
 
 /** `event <name> { <fields…> }` — a domain event declaration. */
-export function eventDecl(name: string, fields: Property[]): EventDecl & ContextMember {
+export function eventDecl(
+  name: string,
+  fields: Property[],
+  opts: { crossTenant?: boolean } = {},
+): EventDecl & ContextMember {
   const origin = currentOrigin();
   const node: EventDecl = tag(
-    mkAst<EventDecl>({ $type: "EventDecl", published: false, name, crossTenant: false, fields }),
+    mkAst<EventDecl>({
+      $type: "EventDecl",
+      published: false,
+      name,
+      crossTenant: opts.crossTenant ?? false,
+      fields,
+    }),
     origin,
   );
   fields.forEach((f, i) => {
@@ -1895,6 +1940,139 @@ export function paren(inner: Expression): ParenExpr {
   return node;
 }
 
+/** `repository <name> for <aggregate> { }`. */
+export function repositoryDecl(name: string, aggregateName: string): Repository & ContextMember {
+  const origin = currentOrigin();
+  const node: Repository = tag(
+    mkAst<Repository>({
+      $type: "Repository",
+      name,
+      aggregate: linkableRef<Aggregate>(aggregateName) as Repository["aggregate"],
+    }),
+    origin,
+  );
+  return node as Repository & ContextMember;
+}
+
+/** `criterion <name>(<params>) of <aggregate> = <body>` — a reusable predicate
+ *  over one aggregate's rows. */
+export function criterionDecl(
+  name: string,
+  params: Parameter[],
+  aggregateName: string,
+  body: Expression,
+): Criterion & ContextMember {
+  const origin = currentOrigin();
+  const target = namedType(aggregateName);
+  (target.base as { target: unknown }).target = linkableRef<NamedDecl>(aggregateName);
+  const node: Criterion = tag(
+    mkAst<Criterion>({ $type: "Criterion", name, params, target, body }),
+    origin,
+  );
+  params.forEach((p, i) => {
+    setContainer(p, node, "params", i);
+  });
+  setContainer(target, node, "target");
+  setContainer(body, node, "body");
+  return node as Criterion & ContextMember;
+}
+
+/** `workflow <name> { <members…> }` — members are state fields
+ *  ({@link field}) and starters ({@link workflowCreate}). */
+export function workflowDecl(
+  name: string,
+  members: (Property | WorkflowCreateDecl)[],
+): Workflow & ContextMember {
+  const origin = currentOrigin();
+  const node: Workflow = tag(
+    mkAst<Workflow>({
+      $type: "Workflow",
+      name,
+      eventSourced: false,
+      transactional: false,
+      members,
+    }),
+    origin,
+  );
+  members.forEach((m, i) => {
+    setContainer(m, node, "members", i);
+  });
+  return node as Workflow & ContextMember;
+}
+
+/** A workflow starter `create(<params>) [by <correlation>] { <body> }`. */
+export function workflowCreate(
+  params: Parameter[],
+  body: Statement[],
+  opts: { correlation?: Expression } = {},
+): WorkflowCreateDecl {
+  const origin = currentOrigin();
+  const node: WorkflowCreateDecl = tag(
+    mkAst<WorkflowCreateDecl>({
+      $type: "WorkflowCreateDecl",
+      params,
+      body,
+      private: false,
+      extern: false,
+      audited: false,
+      ...(opts.correlation ? { correlation: opts.correlation } : {}),
+    }),
+    origin,
+  );
+  params.forEach((p, i) => {
+    setContainer(p, node, "params", i);
+  });
+  if (opts.correlation) setContainer(opts.correlation, node, "correlation");
+  body.forEach((s, i) => {
+    setContainer(s, node, "body", i);
+  });
+  return node;
+}
+
+/** `precondition [<name>:] <expr>` — the domain validity check (400). */
+export function preconditionStmt(expr: Expression, name?: string): PreconditionStmt {
+  const origin = currentOrigin();
+  const node: PreconditionStmt = tag(
+    mkAst<PreconditionStmt>({ $type: "PreconditionStmt", expr, ...(name ? { name } : {}) }),
+    origin,
+  );
+  setContainer(expr, node, "expr");
+  return node;
+}
+
+/** `for <var> in <iterable> { <body> }`.  The iterable is a name or a postfix
+ *  chain (the grammar's `ForIterable`). */
+export function forStmt(variable: string, iterable: Expression, body: Statement[]): ForStmt {
+  const origin = currentOrigin();
+  const node: ForStmt = tag(
+    mkAst<ForStmt>({ $type: "ForStmt", var: variable, iterable, body }),
+    origin,
+  );
+  setContainer(iterable, node, "iterable");
+  body.forEach((s, i) => {
+    setContainer(s, node, "body", i);
+  });
+  return node;
+}
+
+/** `as tenant <row> { <body> }` — the tenant scope block of a tenant-less body. */
+export function asTenantStmt(row: Expression, body: Statement[]): AsTenantStmt {
+  const origin = currentOrigin();
+  const node: AsTenantStmt = tag(mkAst<AsTenantStmt>({ $type: "AsTenantStmt", row, body }), origin);
+  setContainer(row, node, "row");
+  body.forEach((s, i) => {
+    setContainer(s, node, "body", i);
+  });
+  return node;
+}
+
+/** Add the trailing `ignoring <capabilities…>` clause to a postfix chain
+ *  (a repository read), widening it past those capabilities' query filters. */
+export function ignoring(chain: PostfixChain, ...capabilities: string[]): PostfixChain {
+  chain.bypass.push(...capabilities);
+  return chain;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
@@ -1902,6 +2080,39 @@ export function paren(inner: Expression): ParenExpr {
 /** Build a Langium-style unresolved cross-reference.  Langium's
  * Linker phase resolves these against scope; until then, `ref` is
  * undefined and `$refText` carries the textual name. */
+/** A cross-reference the Langium linker resolves, for a declaration the
+ *  lowering and the validators read through `.ref` (a repository's aggregate, a
+ *  criterion's candidate).  The plain {@link makeRef} shape is never linked, so
+ *  its `.ref` stays unset; this one carries the `_ref` slot the linker fills and
+ *  exposes the result through the same `ref` / `error` accessors a parsed
+ *  reference has. */
+function linkableRef<T extends object>(
+  name: string,
+): {
+  $refText: string;
+  ref: T | undefined;
+  _ref: unknown;
+  error: unknown;
+  $nodeDescription: undefined;
+} {
+  const isNode = (r: unknown): r is T => typeof r === "object" && r !== null && "$type" in r;
+  return {
+    $refText: name,
+    _ref: undefined as unknown,
+    get ref(): T | undefined {
+      return isNode(this._ref) ? this._ref : undefined;
+    },
+    get error(): unknown {
+      return this._ref && !isNode(this._ref) && typeof this._ref === "object"
+        ? this._ref
+        : undefined;
+    },
+    get $nodeDescription(): undefined {
+      return undefined;
+    },
+  };
+}
+
 function makeRef<T>(name: string): { $refText: string; ref: T | undefined } {
   return { $refText: name, ref: undefined };
 }
