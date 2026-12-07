@@ -114,7 +114,7 @@
       "src/generator/dotnet/handler-history.ts": "c17c0b2361598d3937b56c025443bb96e7930842c2cdda0bd39858fc351467f3",
       "src/generator/dotnet/hatch-wrapper.ts": "351cd2f480910cf0e4c5f479bd4e4c82352ce52c008efd034fc7ccea1e792c29",
       "src/generator/dotnet/index.ts": "029a13ee4bc6fc94c5e49a4bf19fc209d0ebeb4c05f35ad755821c9a03f859a6",
-      "src/generator/dotnet/layout.ts": "e7819362e4f145a05e48023a8ea6f6c0a2d3c1fd6f696ea809adf47bb6e742bc",
+      "src/generator/dotnet/layout.ts": "4738cf77b299669125043e25aa822eabe9ad94611d883e962a0182e9e8966437",
       "src/generator/dotnet/projection-emit.ts": "9794fde6771217659f09ed688686d7d6a14fe461072d544c1f1ba675100f6992",
       "src/generator/dotnet/projection-state-emit.ts": "653ab9db36df230bd42d043e6035462c69665c6568984dfe5dd65e4c5e8ddfb3",
       "src/generator/dotnet/query-projection-emit.ts": "8af357dfb4d4c6259bd3d1592df4bddcfacb8624214cc9c9c6d0bcd30c6aea05",
