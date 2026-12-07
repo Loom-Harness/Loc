@@ -9,5 +9,33 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is the read scope the rung composes; the registry (`Org`) serves no rows the harness principal can read, and the fold reads are projection routes.",
+    "uncalled": {
+      "createOrg": "tenantRegistryRow",
+      "getOrgById": "tenantRegistryRow",
+      "destroyOrg": "tenantRegistryRow",
+      "updateOrg": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow"
+    },
+    "unattributed": [
+      "api.tags.byKey (no such aggregate)",
+      "api.tags.list (no such aggregate)"
+    ]
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (a clerk reads only its own org, the admin every org).",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/customers": "sharedTenancyIdentity",
+    "getById GET /api/customers/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/customers/{id}": "sharedTenancyIdentity",
+    "operation POST /api/customers/{id}/tag": "sharedTenancyIdentity",
+    "operation POST /api/customers/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/customers": "sharedTenancyIdentity"
+  }
 }
