@@ -11,7 +11,7 @@
 //   - `Book` is read once `ignoring tenantOwned` (the unscoped stream load).
 //   - `Org` is the tenant registry (`implements tenantRegistry`).
 system EsTenancy {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
     context Main {
@@ -67,7 +67,7 @@ system EsTenancy {
       }
       repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.isSystem }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
   api MainApi from Core {

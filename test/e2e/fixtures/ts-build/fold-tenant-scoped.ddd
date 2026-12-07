@@ -13,7 +13,7 @@
 //     tenant too.
 //   - `Org` is the hierarchy registry.
 system FoldTenancy {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
     context Main {
@@ -72,7 +72,7 @@ system FoldTenancy {
       }
       repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.isSystem }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
   api MainApi from Core

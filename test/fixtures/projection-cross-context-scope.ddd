@@ -16,7 +16,7 @@
 // node, python and .NET refuse it
 // (`loom.projection-cross-context-source-unsupported`).
 system ProjectionCrossContextScope {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Organization
 
@@ -56,7 +56,7 @@ system ProjectionCrossContextScope {
     context Accounts {
       aggregate Organization with crudish { name: string }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Organization requires currentUser.isSystem }
+      policy { write Organization requires currentUser.role == "admin" }
     }
   }
 

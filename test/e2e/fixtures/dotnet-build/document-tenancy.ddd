@@ -15,7 +15,7 @@
 // the relational path to in-app filtering shows up as a diff here rather than
 // as uniform silence.
 system DotnetDocTenancy {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
 
@@ -64,7 +64,7 @@ system DotnetDocTenancy {
       criterion LedgersByLabel(l: string) of Ledger = this.label == l
       repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.isSystem }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 

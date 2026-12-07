@@ -60,7 +60,7 @@ system Sharing {
       repository Categories for Category { }
       repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == "manager" }
     }
   }
 
