@@ -19,11 +19,9 @@ system Mem {
     context People {
       aggregate Org {
         name: string
-        founder: string
-        create(name: string, founder: string) {
-          requires founder == currentUser.id
+        create(name: string) {
           name := name
-          emit OrgFounded { org: id, founder: founder }
+          emit OrgFounded { org: id, founder: currentUser.id }
         }
       }
 
@@ -155,7 +153,7 @@ system Mem {
 
   test e2e "founding an org makes the founder its owner once the event is delivered" against d {
     as { id: "fay", tenantId: "root", email: "fay@x.test" }
-    let o = api.orgs.create({ name: "Newco", founder: "fay" })
+    let o = api.orgs.create({ name: "Newco" })
     let mine = api.people.listMyMembers()
     expect(mine.count()).toBe(1)
     expect(mine.first().org).toBe(o.id)

@@ -32,6 +32,7 @@ const TS_SYM = {
   requireCurrentUser: tsNamed("~/auth/middleware", "requireCurrentUser"),
   EventOrigin: tsNamed("~/auth/middleware", "EventOrigin"),
   runAsEventOrigin: tsNamed("~/auth/middleware", "runAsEventOrigin"),
+  systemPrincipalFor: tsNamed("~/auth/middleware", "systemPrincipalFor"),
   runInRowTenant: tsNamed("~/auth/middleware", "runInRowTenant"),
   withOpenApiSecurity: tsNamed("~/auth/openapi-security", "withOpenApiSecurity"),
   registerOidcVerifier: tsNamed("~/auth/oidc", "registerOidcVerifier"),

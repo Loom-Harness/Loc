@@ -203,6 +203,12 @@ The derived filter is provenance-tagged `tenancy` in
 only an explicit `ignoring *` read — the same authored escape hatch that
 drops `tenantOwned`'s filter — bypasses it.
 
+A registry that founds orgs for `tenantMembership` declares its own `create`
+raising the founding event with the caller as founder (`emit OrgFounded { org:
+id, founder: currentUser.id }`; [`17-auth.md`](language-reference/17-auth.md)).
+A registry declared `with crudish` collides with that authored `create`, so it
+takes no `crudish`.
+
 ### The bundled dev Keycloak's demo tenant
 
 Because the self-scope matches only a uuid claim, the demo user of the bundled

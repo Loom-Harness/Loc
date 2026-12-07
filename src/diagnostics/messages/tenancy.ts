@@ -129,9 +129,9 @@ export const messages = {
     `aggregate '${p.name}' is a \`tenantMembership\`, which writes the founder's membership when the tenancy ` +
     `registry '${p.registry}' founds an org, but '${p.registry}' has no \`create\` that raises '${p.event}'.  ` +
     `Give '${p.registry}' an authored \`create\` that raises it: ` +
-    `\`create(name: string, founder: string) { requires founder == currentUser.id  …  ` +
-    `emit ${p.event} { org: id, founder: founder } }\` (with a \`founder: string\` field).  ` +
-    `A \`crudish\` create raises nothing.`,
+    `\`create(name: string) { name := name  emit ${p.event} { org: id, founder: currentUser.id } }\`.  ` +
+    `A \`crudish\` create raises nothing, and a registry declared \`with crudish\` collides with the ` +
+    `authored \`create\`, so the registry must declare its own \`create\` rather than take crudish's.`,
   "loom.share-host-bypass": (p: {
     deployable: unknown;
     projection: unknown;

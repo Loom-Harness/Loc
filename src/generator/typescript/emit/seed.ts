@@ -25,6 +25,7 @@ import type {
   SeedRowIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { createBodyUsesCurrentUser } from "../../../ir/util/op-gates.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
@@ -39,7 +40,7 @@ import {
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
 import { renderTsExpr } from "../render-expr.js";
-import { refsTsSymbol, TT } from "../ts-symbols.js";
+import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 
 export function emitTypescriptSeeds(
   ctx: EnrichedBoundedContextIR,
@@ -123,6 +124,12 @@ function emitSeeds(
     ]),
   );
 
+  // An aggregate whose create body reads `currentUser` is seeded as the system
+  // principal with no origin: no claims, no tenant.
+  const principalAggs = new Set(
+    ctx.aggregates.filter((a) => createBodyUsesCurrentUser(a)).map((a) => a.name),
+  );
+
   const fnBlocks: string[] = [];
   const callLines: string[] = [];
   for (const ds of datasets) {
@@ -137,6 +144,7 @@ function emitSeeds(
         typesByAgg,
         backend.rawInsert,
         schemaFor,
+        principalAggs,
       ),
     );
     callLines.push(`  await seed${upperFirst(ds.ident)}(db, requested);`);
@@ -164,6 +172,7 @@ function renderDatasetFn(
   typesByAgg: Map<string, Map<string, TypeIR>>,
   rawInsert: (sql: string) => string,
   schemaFor: SchemaFor,
+  principalAggs: ReadonlySet<string>,
 ): string {
   // One repository instance per distinct aggregate used on the domain path.
   const domainAggs = [...new Set(entries.filter((e) => !e.raw).map((e) => e.row.aggregate))];
@@ -175,7 +184,7 @@ function renderDatasetFn(
       ? // raw path (D-SEED-XREF): direct INSERT with explicit id + FK columns,
         // qualified with the aggregate's dataSource schema (see `SchemaFor`).
         rawInsert(renderSeedRowInsert(e.table, e.row.fields, schemaFor(e.row.aggregate)))
-      : `  await ${repoVar(e.row.aggregate)}.save(${e.row.aggregate}.create(${renderInput(e.row, typesByAgg.get(e.row.aggregate))}));`,
+      : `  await ${repoVar(e.row.aggregate)}.save(${e.row.aggregate}.create(${renderInput(e.row, typesByAgg.get(e.row.aggregate))}${principalAggs.has(e.row.aggregate) ? `, ${T.systemPrincipalFor}(null)` : ""}));`,
   );
   return lines(
     `async function seed${upperFirst(ident)}(db: Db, requested: Set<string>): Promise<void> {`,

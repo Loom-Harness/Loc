@@ -18,11 +18,9 @@ import { parseString } from "../_helpers/parse.js";
 // The registry founds an org by raising the event `tenantMembership` listens to.
 const ORG = `aggregate Org {
         name: string
-        founder: string
-        create(name: string, founder: string) {
-          requires founder == currentUser.id
+        create(name: string) {
           name := name
-          emit OrgFounded { org: id, founder: founder }
+          emit OrgFounded { org: id, founder: currentUser.id }
         }
       }`;
 
