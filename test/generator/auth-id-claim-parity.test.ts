@@ -118,9 +118,14 @@ describe("id-typed user claim — the id type is IMPORTED where it is named", ()
     }
   });
 
-  it("dotnet: User.cs carries the Ids using-directive", async () => {
-    const user = file(await emit("dotnet"), "Auth/User.cs");
-    expect(user).toMatch(/^using \S+\.Domain\.Ids;$/m);
+  it("dotnet: the claim's id type sits in Kernel beside User.cs", async () => {
+    const files = await emit("dotnet");
+    const user = file(files, "Kernel/User.cs");
+    const id = file(files, "Kernel/CustomerId.cs");
+    const ns = /^namespace (\S+);$/m.exec(id)?.[1];
+    expect(ns).toBeDefined();
+    // Same namespace, so User.cs needs no using-directive to name it.
+    expect(user).toContain(`namespace ${ns};`);
   });
 
   it("elixir: the claim shape is an untyped map — nothing to import or double", async () => {
@@ -177,7 +182,7 @@ describe("NON-optional id claim — the dev-stub principal CONSTRUCTS the id", (
     // `readonly record struct CustomerId(Guid Value)` declares no implicit
     // conversion, so the bare `Guid.Empty` this replaced did not compile.
     expect(stub).not.toContain("CustomerId: System.Guid.Empty");
-    expect(stub).toMatch(/^using \S+\.Domain\.Ids;$/m);
+    expect(stub).toMatch(/^using \S+\.Kernel;$/m);
     expect(stub).toContain("ReferrerId: null");
   });
 

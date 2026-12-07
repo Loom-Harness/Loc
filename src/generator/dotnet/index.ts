@@ -106,7 +106,7 @@ import { finalizeCsUnit } from "../_imports/dotnet.js";
 import { spellMarkers } from "../_imports/symbol.js";
 import { renderJsonLineFormatter } from "../_obs/render-dotnet.js";
 import { unionMembers } from "../_payload/union-wire.js";
-import type { SourceMapRecorder } from "../_trace/sourcemap.js";
+import { lineCount, SourceMapRecorder } from "../_trace/sourcemap.js";
 import { generateAngularForContexts } from "../angular/index.js";
 import { generateFelizForContexts } from "../feliz/index.js";
 import { generateReactForContexts } from "../react/index.js";
@@ -353,15 +353,9 @@ export function generateDotnetForContexts(
   const root = clashFreeRootNamespace(namespace, contexts);
   const out = new DotnetOutputMap(undefined, { root, projectTypes: declaredTypeNames(contexts) });
   const emitTrace = !!options.emitTrace;
-  emitProjectFromContexts(
-    contexts,
-    root,
-    out,
-    system,
-    emitTrace,
-    options.sourcemap,
-    options.sourceTexts,
-  );
+  // Regions are recorded against the role paths, then moved with their files.
+  const flatMap = options.sourcemap ? SourceMapRecorder.create() : undefined;
+  emitProjectFromContexts(contexts, root, out, system, emitTrace, flatMap, options.sourceTexts);
   // Dapper cannot bind `DateOnly` on its own; the handler rides in only when
   // the finished project uses the `date` scalar.
   if (system.deployable.persistence === "dapper") wireDapperDateOnlyHandler(out, namespace);
@@ -392,6 +386,17 @@ export function generateDotnetForContexts(
   ))
     rewrite(placed, path, src);
   for (const [path, src] of dedupeUsings(placed)) rewrite(placed, path, src);
+  // Relocation only rewrites a file's header (namespace and usings), so a
+  // body region moves by the header's change in line count.
+  options.sourcemap?.adopt(flatMap!, (from) => {
+    const to = layout.place(from, out.owners.get(from))?.path;
+    const was = out.get(from);
+    const now = to === undefined ? undefined : placed.get(to);
+    if (to === undefined || was === undefined || now === undefined) return undefined;
+    const lines = lineCount(now);
+    const wasLines = lineCount(was);
+    return { path: to, shift: lines - wasLines, lines, wasLines };
+  });
   return placed.assertFinal();
 }
 

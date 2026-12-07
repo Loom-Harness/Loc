@@ -283,6 +283,30 @@ export class SourceMapRecorder {
   entries(): ReadonlyMap<string, readonly SourceMapRegion[]> {
     return this.store;
   }
+
+  /** Record `other`'s regions here, each path passed through `move`: a file
+   *  an emitter rewrote after recording (moved to another path, header lines
+   *  added above its body) keeps its regions pointing at the same text.  A
+   *  whole-file region stays whole-file; any other shifts by `shift` lines.
+   *  A path `move` maps to `undefined` was not written and is dropped. */
+  adopt(
+    other: SourceMapRecorder,
+    move: (
+      path: string,
+    ) => { path: string; shift: number; lines: number; wasLines: number } | undefined,
+  ): void {
+    for (const [from, regions] of other.entries()) {
+      const to = move(from);
+      if (to === undefined) continue;
+      for (const r of regions) {
+        const whole = r.target[0] === 1 && r.target[1] === to.wasLines;
+        this.push(to.path, {
+          ...r,
+          target: whole ? [1, to.lines] : [r.target[0] + to.shift, r.target[1] + to.shift],
+        });
+      }
+    }
+  }
 }
 
 /** The index of `text`'s one occurrence in `content`; -1 when it is absent or

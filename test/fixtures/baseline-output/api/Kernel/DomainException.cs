@@ -191,7 +191,7 @@ public interface IDomainEventDispatcher
     /// Transactional-outbox capture (docs/channels.md).
     /// A repository calls this from INSIDE its write transaction — handing over
     /// that transaction (<c>null</c> on the EF path, where the shared
-    /// <c>PlatformDbContext</c> IS the unit of work) — so a durable event's
+    /// storage session IS the unit of work) — so a durable event's
     /// <c>_outbox</c> row is staged by the very transaction that writes the
     /// aggregate: commit records "this event is owed", rollback erases both.
     /// Returns the events that still need dispatching AFTER the commit.
@@ -322,7 +322,7 @@ public readonly record struct FilterBypass(bool All, IReadOnlyList<string> Capab
 
 /// <summary>
 /// The commit boundary.  Orchestration handlers depend on
-/// this instead of the concrete EF <c>PlatformDbContext</c>; the infrastructure
+/// this instead of a concrete EF <c>DbContext</c>; the infrastructure
 /// adapter opens the transaction on the SAME scoped DbContext the repositories
 /// use, so a repository <c>SaveAsync</c> inside the transaction still commits
 /// atomically — byte-identical semantics to the pre-port

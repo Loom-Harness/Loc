@@ -98,8 +98,8 @@ describe("D16: .NET / java OIDC verifiers decode every typed user claim", () => 
     );
     // No declared claim falls back to the type default any more.
     expect(v).not.toContain("default!");
-    // The strong id lives in Domain.Ids; the helpers are emitted.
-    expect(v).toMatch(/^using \w+\.Domain\.Ids;$/m);
+    // The principal's strong id lives in Kernel; the helpers are emitted.
+    expect(v).toMatch(/^using \w+\.Kernel;$/m);
     expect(v).toContain("private static Guid? AsGuid(JsonElement e)");
     expect(v).toContain("private static DateTime? AsDateTime(JsonElement e)");
   });

@@ -77,6 +77,14 @@ public sealed class StorageSession : IDisposable, IAsyncDisposable
         foreach (var db in _enlisted) db.ChangeTracker.Clear();
     }
 
+    /// <summary>Drops every enlisted context's uncommitted changes (a failed reactor's).</summary>
+    public void DetachPending()
+    {
+        foreach (var db in _enlisted)
+            foreach (var entry in db.ChangeTracker.Entries().Where(e => e.State != EntityState.Unchanged).ToList())
+                entry.State = EntityState.Detached;
+    }
+
     /// <summary>Saves every enlisted context's changes as one transaction.</summary>
     public async Task<int> SaveAllAsync(CancellationToken cancellationToken)
     {

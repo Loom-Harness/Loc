@@ -183,9 +183,9 @@ function check(step: Step, files: ReadonlyMap<string, string>): string | null {
     const csprojs = [...files.keys()]
       .filter((p) => p.startsWith(`${step.cwd}/`) && p.endsWith(".csproj"))
       .map((p) => p.slice(step.cwd.length + 1));
-    if (cmd === "dotnet run") {
-      const root = csprojs.filter((p) => !p.includes("/"));
-      return root.length === 1 ? null : `\`dotnet run\`: ${root.length} csproj files at the root`;
+    const run = /^dotnet run --project (\S+)$/.exec(cmd);
+    if (run) {
+      return csprojs.includes(run[1]!) ? null : `\`${cmd}\`: no ${run[1]} in ${step.cwd}`;
     }
     // A `--filter '<expr>'` narrows the run to one test; the project it names
     // is checked the same way.

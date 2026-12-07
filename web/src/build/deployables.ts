@@ -147,7 +147,7 @@ export function analyzeDeployables(files: readonly VirtualFile[]): DeployableAna
     }
     if (REACT_ENTRY.test(f.path)) frontendEntries.push({ entry: f.path, framework: "react" });
     if (f.path === "docker-compose.yml") compose = f.content;
-    const dotnet = f.path.match(/^([^/]+)\/Program\.cs$/);
+    const dotnet = f.path.match(/^([^/]+)\/Host\/Program\.cs$/);
     if (dotnet?.[1]) platformBySlug.set(dotnet[1], "dotnet");
     const phoenix = f.path.match(/^([^/]+)\/mix\.exs$/);
     if (phoenix?.[1]) platformBySlug.set(phoenix[1], "elixir");
