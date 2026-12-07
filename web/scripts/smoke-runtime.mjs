@@ -12,7 +12,7 @@
 // every query 500s on a missing `sales.*` relation.  System mode migrates
 // the way the runtime worker does: nothing is created while the model has
 // no recorded migration; once the initial migration is recorded, the chain's
-// SQL (the generated backend's own `db/migrations/`) builds the schema, and a
+// SQL (the generated backend's own `migrations/`) builds the schema, and a
 // recorded evolution migrates it in place with the rows kept.  The browser e2e (`e2e/runtime.spec.ts`) covers the same
 // path but self-skips when the npm registry is unreachable; this Node
 // smoke runs wherever CI has network, with no skip.
