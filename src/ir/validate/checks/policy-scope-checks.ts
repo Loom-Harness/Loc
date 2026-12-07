@@ -12,7 +12,7 @@
 //                                         `#no-row` when it never reads the row
 //   loom.policy-when-not-caller-only      a `when` reads anything but the caller
 //   loom.policy-own-no-creator            `own` on an aggregate with no `createdBy`
-//   loom.policy-cross-tenant-ungated      a `crossTenant` rung with no `when` (A1)
+//   loom.cross-tenant-rung-ungated      a `crossTenant` rung with no `when` (A1)
 //   loom.policy-cross-tenant-unanchored   a `crossTenant` rule not tied to the
 //                                         caller's tenancy data; `#share` — a
 //                                         bare row rule not proven a share
@@ -246,8 +246,8 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       push(
         diags,
         ctx,
-        "loom.policy-cross-tenant-ungated",
-        diagMessage("loom.policy-cross-tenant-ungated", { source: rule.source }),
+        "loom.cross-tenant-rung-ungated",
+        diagMessage("loom.cross-tenant-rung-ungated", { source: rule.source }),
       );
     }
     // A rung's `when` is checked whatever its target, a folded projection too.

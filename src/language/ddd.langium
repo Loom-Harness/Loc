@@ -1352,7 +1352,7 @@ PolicyDecl:
 // through the caller's level.
 // `allow crossTenant [write] on <Aggregate> when <caller-only expr>` — the
 // cross-tenant RUNG: the callers its `when` admits reach every tenant's rows
-// (the floor drops for them).  `when` is required (`loom.policy-cross-tenant-ungated`);
+// (the floor drops for them).  `when` is required (`loom.cross-tenant-rung-ungated`);
 // the grammar leaves it optional so the missing gate reads as that error, not
 // a parse error.
 // `allow [read|write] on <Aggregate> as <row> where <row predicate>` — a SHARE

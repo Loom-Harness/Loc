@@ -948,7 +948,7 @@ write = the same, over the write rules
 - **The cross-tenant rung** — `allow crossTenant on X when <cond>` — shows the
   callers `<cond>` admits every tenant's rows of `X` (a `tenantOwned`
   aggregate, the tenant registry, or a tenant-scoped folded projection). The
-  `when` is required (`loom.policy-cross-tenant-ungated`); the rung only
+  `when` is required (`loom.cross-tenant-rung-ungated`); the rung only
   widens and opens reads only. See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
 
 A named policy function called inside a `where` (on the row, or on an `X id` it

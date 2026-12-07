@@ -702,7 +702,7 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
 - **`allow crossTenant on X when <cond>`** — the **cross-tenant rung** — shows
   the callers `<cond>` admits every tenant's `X` rows: their arm of the reach
   stands without the floor. `when` is required
-  (`loom.policy-cross-tenant-ungated`): the rung names its callers. It only
+  (`loom.cross-tenant-rung-ungated`): the rung names its callers. It only
   widens — every other caller keeps the reach it had, the `local` fallback
   included — and it opens reads only. Its target is a `tenantOwned`
   aggregate, the tenant registry (so the callers it admits may switch into any

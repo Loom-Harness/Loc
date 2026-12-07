@@ -658,7 +658,7 @@ Ecto.Query.where(query, [record], (record.tenant_id == ^(current_user && current
 | A composing rule on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | Read scopes that reach each other through `exists` | `loom.policy-row-cycle` |
 | A share not going through a share record, or a `crossTenant` rule not tied to the caller's tenancy data | `loom.policy-cross-tenant-unanchored` |
-| A `crossTenant` rung with no `when` | `loom.policy-cross-tenant-ungated` |
+| A `crossTenant` rung with no `when` | `loom.cross-tenant-rung-ungated` |
 | A write share whose record's `create` does not require write access to the shared row | `loom.share-create-ungated` |
 | A row-rule verb other than `read` / `write` | `loom.policy-unknown-rule` |
 
