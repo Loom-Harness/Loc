@@ -14,13 +14,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/tenancy-filter.ddd", "utf8");
 const ROOT = "api1/src/main/java/com/loom/api1";
 
 async function file(rel: string): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  return files.get(`${ROOT}/${rel}`)!;
+  return javaFile(files, `${ROOT}/${rel}`)!;
 }
 
 describe("java generator — principal (tenancy) capability filter", () => {

@@ -58,7 +58,7 @@ describe("document onCreate stamps — java", () => {
   const load = async () => (files ??= await generateSystemFiles(sourceFor("java")));
 
   it("emits the stamp as a PLAIN method (no JPA hook fires on a POJO)", async () => {
-    const thing = fileEndingWith(await load(), "features/things/Thing.java");
+    const thing = fileEndingWith(await load(), "/Thing.java");
     expect(thing).toContain("void _stampOnCreate() {");
     expect(thing).toContain("this.tenantId = currentUser.operatingOrg();");
     // A document root is not a JPA entity — an @PrePersist annotation here
@@ -68,7 +68,7 @@ describe("document onCreate stamps — java", () => {
   });
 
   it("calls it from the service's create path", async () => {
-    const svc = fileEndingWith(await load(), "features/things/ThingService.java");
+    const svc = fileEndingWith(await load(), "/ThingService.java");
     expect(svc).toMatch(/Thing\.create\([^)]*\);\s*\n\s*aggregate\._stampOnCreate\(\);/);
   });
 });

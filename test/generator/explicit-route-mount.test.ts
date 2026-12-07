@@ -147,7 +147,7 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
   });
 
   it("java puts /api on the @*Mapping", async () => {
-    const ctrl = await fileEndingWith(CLEAN_SRC("java"), "api/ARoutesController.java");
+    const ctrl = await fileEndingWith(CLEAN_SRC("java"), "/ARoutesController.java");
     expect(ctrl).toContain('@PostMapping("/api/echo/{text}")');
     expect(ctrl).not.toContain('@PostMapping("/echo/{text}")');
   });

@@ -1,4 +1,4 @@
-// An enum-typed `user {}` claim is spelled in `auth/User.java` (package
+// An enum-typed `user {}` claim is spelled in `/User.java` (package
 // `<base>.auth`) while the enum class lives in `<base>.domain.enums`, so the
 // record must import it.
 

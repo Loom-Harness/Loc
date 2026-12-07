@@ -42,8 +42,8 @@ const filesFor = async () => {
   const get = (suffix: string) =>
     [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1] as string;
   return {
-    ex: get("domain/common/WireFormatException.java"),
-    service: get("features/products/ProductService.java"),
+    ex: get("/WireFormatException.java"),
+    service: get("/ProductService.java"),
   };
 };
 

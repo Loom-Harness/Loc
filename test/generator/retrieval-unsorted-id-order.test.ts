@@ -47,7 +47,7 @@ describe("unsorted criterion retrieval reads in id order on every backend", () =
   });
 
   it("java: Sort.by(asc(id)) on both the bare and the paged run", async () => {
-    const impl = await fileOf("java", "features/reqs/ReqRepositoryImpl.java");
+    const impl = await fileOf("java", "/ReqRepositoryImpl.java");
     expect(impl).toContain('jpa.findAll(ReqCriteria.ByUnit(code), Sort.by(Sort.Order.asc("id")))');
     expect(impl).toContain(
       'new OffsetLimitPageRequest(offset, limit, Sort.by(Sort.Order.asc("id")))',

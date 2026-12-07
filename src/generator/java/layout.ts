@@ -36,7 +36,7 @@
 
 import type { CodeLayout, Home } from "../../ir/plan/code-layout.js";
 import type { EmitCtx, EmittedArtifact } from "../_adapters/index.js";
-import { basePackageFor, javaPackageSegment, mainSourcePath, testSourcePath } from "./naming.js";
+import { javaPackageSegment, mainSourcePath, testSourcePath } from "./naming.js";
 
 /** Categories every java artifact carries.  Emit sites tag artifacts so the
  *  layout routes them consistently; new file kinds add an arm. */
@@ -112,7 +112,7 @@ export const resourcesPkg = (basePkg: string): string => `${platformPkg(basePkg)
 export const projectTypesImport = (basePkg: string): string => `import ${basePkg}.**;`;
 
 /** A context's package: `<base>.<context>`. */
-export const contextPkg = (basePkg: string, context: string): string =>
+const contextPkg = (basePkg: string, context: string): string =>
   `${basePkg}.${javaPackageSegment(context)}`;
 
 /** An api unit's package: `<base>.<api>`. */
@@ -131,7 +131,7 @@ export interface JavaPlacer {
 
 /** The apis a deployable's controllers are filed under, and the unit of a
  *  context's derived controllers. */
-export function controllerApiOf(layout: CodeLayout, context: string): string {
+function controllerApiOf(layout: CodeLayout, context: string): string {
   return layout.derivedRoutesApi(context) ?? IMPLICIT_API;
 }
 
@@ -263,4 +263,3 @@ export function javaPathFor(
   return a.category === "test-class" ? testSourcePath(pkg, a.name) : mainSourcePath(pkg, a.name);
 }
 
-export { basePackageFor };

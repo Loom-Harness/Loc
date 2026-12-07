@@ -31,7 +31,7 @@ const EXPECTED: Record<string, { file: string; line: string }> = {
     line: 'return (self._note if self._note is not None else "none")',
   },
   java: {
-    file: "features/orders/Order.java",
+    file: "/Order.java",
     line: 'return this.note != null ? this.note : "none";',
   },
   dotnet: {

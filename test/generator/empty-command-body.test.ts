@@ -149,7 +149,7 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
 
   it("java: EmptyJsonBodyFilter is emitted; a zero-arg operation binds no body, a zero-arg workflow reads an optional one", async () => {
     const m = await files("java");
-    expect(fileEndingWith(m, "config/EmptyJsonBodyFilter.java")).toContain(
+    expect(fileEndingWith(m, "/EmptyJsonBodyFilter.java")).toContain(
       "public class EmptyJsonBodyFilter extends OncePerRequestFilter",
     );
     const controller = fileEndingWith(m, "OrdersController.java");

@@ -82,7 +82,7 @@ const ROWS = [
   },
   {
     platform: "java",
-    file: "application/views/ByStatusRow.java",
+    file: "/ByStatusRow.java",
     anchor: "public record ByStatusRow(",
     columns: ["St st", "int n", "String tot"],
   },

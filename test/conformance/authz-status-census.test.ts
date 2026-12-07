@@ -148,10 +148,10 @@ const SITES_403: Record<Platform, Producer403> = {
     envelope: ['Type = "about:blank"', 'ContentTypes = { "application/problem+json" }'],
   },
   java: {
-    file: "api/ApiExceptionAdvice.java",
+    file: "/ApiExceptionAdvice.java",
     statusAt:
       /ExceptionHandler\(ForbiddenException\.class\)[\s\S]{0,300}?problem\((\d+), "Forbidden"/,
-    envelopeFile: "api/ApiExceptionAdvice.java",
+    envelopeFile: "/ApiExceptionAdvice.java",
     envelope: ['setProperty("type", "about:blank")', "MediaType.APPLICATION_PROBLEM_JSON"],
   },
   elixir: {
@@ -290,7 +290,7 @@ const SITES_401: Record<Platform, { authFile: string; mustContain: string[] }> =
     ],
   },
   java: {
-    authFile: "auth/UserFilter.java",
+    authFile: "/UserFilter.java",
     mustContain: [
       '\\"title\\":\\"Unauthorized\\"',
       'response.setHeader("WWW-Authenticate", "Bearer realm=\\"api\\", error=\\"invalid_token\\"");',

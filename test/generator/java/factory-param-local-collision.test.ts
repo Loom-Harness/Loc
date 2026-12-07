@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync(
   new URL("../../fixtures/corpus/factory-param-local-collision.ddd", import.meta.url),
@@ -30,7 +31,7 @@ describe("java construction factory — instance local vs parameter names", () =
     const paths = [...files.keys()].filter((p) => /\/(Point|Tally)\.java$/.test(p));
     expect(paths).toHaveLength(2);
     for (const path of paths) {
-      const { params, body } = createFactory(files.get(path)!);
+      const { params, body } = createFactory(javaFile(files, path)!);
       expect(params, path).toContain("e");
       const local = /var (\w+) = new /.exec(body)?.[1];
       expect(local, path).toBeDefined();

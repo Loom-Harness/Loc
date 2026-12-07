@@ -92,7 +92,7 @@ const QUALIFIED_BY_IMPORT = [
   },
   {
     platform: "java",
-    file: "features/orders/OrderService.java",
+    file: "/OrderService.java",
     call: "Rules.fee(",
     requiredImport: "import com.loom.d.domain.services.Rules;",
   },

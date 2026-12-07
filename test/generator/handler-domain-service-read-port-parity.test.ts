@@ -156,9 +156,9 @@ const EXPECTED: Record<string, Expectation> = {
     declaredIn: "d/Domain/Services/Registration.cs",
   },
   java: {
-    oneHandler: "application/workflows/CheckHolderHandler.java",
-    twoHandler: "application/workflows/CheckBothHandler.java",
-    pureHandler: "application/workflows/QuoteFeeHandler.java",
+    oneHandler: "/CheckHolderHandler.java",
+    twoHandler: "/CheckBothHandler.java",
+    pureHandler: "/QuoteFeeHandler.java",
     oneCall: "registration.isHolderFree(holder)",
     twoCall: "audit.bothFree(holder, code)",
     pureCall: "FeeQuote.forAmount(amount)",
@@ -169,7 +169,7 @@ const EXPECTED: Record<string, Expectation> = {
     ],
     pureReach: "import com.loom.d.domain.services.FeeQuote;",
     declaration: "public boolean isHolderFree(String holder) {",
-    declaredIn: "domain/services/Registration.java",
+    declaredIn: "/Registration.java",
   },
   elixir: {
     oneHandler: "d/lib/d/c/handlers/check_holder.ex",

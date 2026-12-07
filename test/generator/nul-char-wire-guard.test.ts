@@ -206,7 +206,7 @@ describe("dotnet — a custom ValidationAttribute, not [RegularExpression]", () 
 
 describe("java — a custom Bean Validation constraint, not @Pattern", () => {
   it("the constraint is emitted and passes null", async () => {
-    const c = await file("java", "api/NoNulChar.java");
+    const c = await file("java", "/NoNulChar.java");
     expect(c).toContain("public @interface NoNulChar");
     expect(c).toContain("class Validator implements ConstraintValidator<NoNulChar, String>");
     expect(c).toContain("return value == null || value.indexOf('\\0') < 0;");

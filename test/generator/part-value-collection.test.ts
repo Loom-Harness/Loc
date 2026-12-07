@@ -95,7 +95,7 @@ describe("a part's value-object collection — the part's child table", () => {
   });
 
   it("java maps it as an element collection over the part's child table", async () => {
-    const part = await emitted(RELATIONAL, "java", "features/rulesets/Rule.java");
+    const part = await emitted(RELATIONAL, "java", "/Rule.java");
     expect(part).toContain(
       '@CollectionTable(name = "rule_conditions", schema = "matching", joinColumns = @JoinColumn(name = "rule_id"))',
     );

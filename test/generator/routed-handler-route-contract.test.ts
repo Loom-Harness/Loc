@@ -81,7 +81,7 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
   });
 
   it("java: the action throws AggregateNotFoundException and imports it", async () => {
-    const controller = await file("java", "api/ARoutesController.java");
+    const controller = await file("java", "/ARoutesController.java");
     expect(controller).toContain(
       'if (result == null) throw new AggregateNotFoundException("not_found");',
     );

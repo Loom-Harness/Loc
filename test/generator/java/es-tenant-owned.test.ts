@@ -88,13 +88,13 @@ describe("java: a tenantOwned event-sourced stream carries and scopes its tenant
   });
 
   it("the domain class adopts the metadata and stamps from the principal", () => {
-    const domain = file(files, "features/ledgers/Ledger.java");
+    const domain = file(files, "/Ledger.java");
     expect(domain).toContain("public void _adoptStreamTenant(String tenantId) {");
     expect(domain).toContain("public void _stampOnCreate() {");
   });
 
   it("the events publish in the stream tenant's event origin (channel envelope tenantid)", () => {
-    const svc = file(files, "features/ledgers/LedgerService.java");
+    const svc = file(files, "/LedgerService.java");
     expect(svc).toContain("var __tenant = java.util.Objects.toString(aggregate.tenantId(), null);");
     expect(svc).toContain(
       "java.util.Objects.equals(__origin == null ? null : __origin.tenant(), __tenant)",
@@ -113,6 +113,6 @@ describe("java: a crossTenant event-sourced stream stays unscoped", async () => 
     expect(repo).not.toContain("_adoptStreamTenant");
     expect(repo).not.toContain("tenant_id");
     expect(repo).not.toContain("loadAll");
-    expect(file(files, "features/ledgers/LedgerService.java")).not.toContain("runAsEventOrigin");
+    expect(file(files, "/LedgerService.java")).not.toContain("runAsEventOrigin");
   });
 });

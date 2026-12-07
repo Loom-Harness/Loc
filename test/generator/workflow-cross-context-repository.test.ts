@@ -114,7 +114,7 @@ const BACKENDS: {
   },
   {
     platform: "java",
-    file: "application/workflows/DispatchWorkflows.java",
+    file: "/DispatchWorkflows.java",
     dangling: "var tech = Technicians.get(assignTo);",
     sibling: "var wo = workOrdersRepository.getById(workOrderId);",
   },

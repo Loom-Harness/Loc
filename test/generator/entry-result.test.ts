@@ -89,7 +89,7 @@ describe("expected-failure entry result — .NET", () => {
 
 describe("expected-failure entry result — Java", () => {
   it("marks the transaction rollback-only before answering the error", async () => {
-    const s = await fileEnding("java", "application/workflows/LedgerWorkflows.java");
+    const s = await fileEnding("java", "/LedgerWorkflows.java");
     const pay = section(s, "public ReceiptOrPaymentDeclinedResponse pay(", "    public ");
     expect(pay).toContain(
       "if (workflowResult instanceof ReceiptOrPaymentDeclinedResponse_PaymentDeclined) TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();",
@@ -98,7 +98,7 @@ describe("expected-failure entry result — Java", () => {
   });
 
   it("the controller answers the error arm at 409", async () => {
-    const c = await fileEnding("java", "api/LedgerWorkflowsController.java");
+    const c = await fileEnding("java", "/LedgerWorkflowsController.java");
     expect(c).toContain("ProblemDetail.forStatus(409)");
   });
 });

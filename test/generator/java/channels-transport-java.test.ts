@@ -74,7 +74,7 @@ describe("redis broker transport — java leg (M-T4.4 slice 6b)", () => {
       const tee = javaFile(files, `${cfg}/ChannelPublishTee.java`) ?? "";
       expect(tee).toContain("@EventListener");
       expect(tee).toContain("public void on(DomainEvent event)");
-      expect(files.get(`${dep}/build.gradle.kts`)).toContain('"io.lettuce:lettuce-core:');
+      expect(javaFile(files, `${dep}/build.gradle.kts`)).toContain('"io.lettuce:lettuce-core:');
     }
   });
 

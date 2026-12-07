@@ -102,7 +102,7 @@ describe("<vo>.equals(other) renders value equality on every backend", () => {
 
   it("java: renders Objects.equals (record equality)", async () => {
     const files = await generateSystemFiles(systemFor("java"));
-    const dock = fileEndingWith(files, "features/docks/Dock.java");
+    const dock = fileEndingWith(files, "/Dock.java");
     expect(dock).toContain("return (Objects.equals(this.berth, new Berth(pier, position)));");
     expect(dock).toContain("return !(Objects.equals(this.berth, other));");
     const tests = filesMatching(files, /src\/test\/.*\.java$/);

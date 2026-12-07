@@ -84,7 +84,7 @@ describe("id-typed user claim — the optional marker is emitted ONCE", () => {
   });
 
   it("java: a nullable reference component, unmarked (java has no `?` suffix)", async () => {
-    const user = file(await emit("java"), "auth/User.java");
+    const user = file(await emit("java"), "/User.java");
     expect(user).toContain("CustomerId customerId");
   });
 });
@@ -100,7 +100,7 @@ describe("id-typed user claim — the id type is IMPORTED where it is named", ()
   });
 
   it("java: User.java imports the strong id type", async () => {
-    const user = file(await emit("java"), "auth/User.java");
+    const user = file(await emit("java"), "/User.java");
     // `User` is in `<basePkg>.auth`; `CustomerId` in `<basePkg>.domain.ids`.
     expect(user).toMatch(/^import \S+\.domain\.ids\.CustomerId;$/m);
   });
@@ -180,7 +180,7 @@ describe("NON-optional id claim — the dev-stub principal CONSTRUCTS the id", (
   });
 
   it("java: the zero strong id, not a null one", async () => {
-    const stub = file(await emitStub("java"), "auth/DevStubUserVerifier.java");
+    const stub = file(await emitStub("java"), "/DevStubUserVerifier.java");
     expect(stub).toContain("new CustomerId(new java.util.UUID(0L, 0L))");
     expect(stub).toMatch(/^import \S+\.domain\.ids\.CustomerId;$/m);
   });
@@ -236,7 +236,7 @@ describe("id claim naming a NON-hosted aggregate — the brand is declared local
 
   it("java: domain/ids/AgentId.java exists", async () => {
     const files = await emitPayments("java");
-    expect(file(files, "auth/User.java")).toContain("AgentId agentId");
-    expect(file(files, "domain/ids/AgentId.java")).toContain("public record AgentId(");
+    expect(file(files, "/User.java")).toContain("AgentId agentId");
+    expect(file(files, "/AgentId.java")).toContain("public record AgentId(");
   });
 });

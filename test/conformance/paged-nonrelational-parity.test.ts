@@ -83,7 +83,7 @@ const CARRIERS: readonly Carrier[] = [
     declaration: {
       node: "ledger/repository-ports.ts",
       dotnet: "Domain/Invoices/IInvoiceRepository.cs",
-      java: "features/invoices/InvoiceRepository.java",
+      java: "/InvoiceRepository.java",
       python: "app/domain/repository_ports.py",
       vanilla: "lib/d/ledger.ex",
     },
@@ -91,7 +91,7 @@ const CARRIERS: readonly Carrier[] = [
     implementation: {
       node: "ledger/invoice.repository.ts",
       dotnet: "Infrastructure/Repositories/InvoiceRepository.cs",
-      java: "features/invoices/InvoiceRepositoryImpl.java",
+      java: "/InvoiceRepositoryImpl.java",
       python: "app/db/repositories/invoice_repository.py",
       vanilla: "lib/d/ledger/invoice_repository.ex",
     },
@@ -99,7 +99,7 @@ const CARRIERS: readonly Carrier[] = [
     callSite: {
       node: "ledger-api/routes.ts",
       dotnet: "Application/Invoices/Queries/ListInvoicesInRegionHandler.cs",
-      java: "application/workflows/ListInvoicesInRegionHandler.java",
+      java: "/ListInvoicesInRegionHandler.java",
       python: "app/application/list_invoices_in_region.py",
       vanilla: "controllers/ledger_api_routes_controller.ex",
     },
@@ -116,7 +116,7 @@ const CARRIERS: readonly Carrier[] = [
     declaration: {
       node: "ledger/repository-ports.ts",
       dotnet: "Domain/Accounts/IAccountRepository.cs",
-      java: "features/accounts/AccountRepository.java",
+      java: "/AccountRepository.java",
       python: "app/domain/repository_ports.py",
       vanilla: "lib/d/ledger.ex",
     },
@@ -124,7 +124,7 @@ const CARRIERS: readonly Carrier[] = [
     implementation: {
       node: "ledger/account.repository.ts",
       dotnet: "Infrastructure/Repositories/AccountRepository.cs",
-      java: "features/accounts/AccountRepositoryImpl.java",
+      java: "/AccountRepositoryImpl.java",
       python: "app/db/repositories/account_repository.py",
       vanilla: "lib/d/ledger/account_repository.ex",
     },
@@ -132,7 +132,7 @@ const CARRIERS: readonly Carrier[] = [
     callSite: {
       node: "ledger-api/routes.ts",
       dotnet: "Application/Accounts/Queries/ListAccountsByOwnerHandler.cs",
-      java: "application/workflows/ListAccountsByOwnerHandler.java",
+      java: "/ListAccountsByOwnerHandler.java",
       python: "app/application/list_accounts_by_owner.py",
       vanilla: "controllers/ledger_api_routes_controller.ex",
     },

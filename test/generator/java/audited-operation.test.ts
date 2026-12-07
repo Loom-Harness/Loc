@@ -20,7 +20,7 @@ const ROOT = "api/src/main/java/com/loom/api";
 
 const files = await generateSystemFiles(SRC);
 const get = (p: string): string => {
-  const f = files.get(p);
+  const f = javaFile(files, p);
   if (f === undefined) throw new Error(`missing emitted file: ${p}`);
   return f;
 };

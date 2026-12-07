@@ -31,6 +31,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 // `order` / `group` / `limit` / `column` are Postgres reserved words; `total`
 // is the control.  The `X id` reference (`column: Person id`) is there to
@@ -75,7 +76,7 @@ const ENTITY = "d/src/main/java/com/loom/d/features/tickets/Ticket.java";
 
 describe("the Java backend quotes reserved-word columns", () => {
   it("backtick-quotes them in the JPA mapping annotations, and only there", async () => {
-    const src = (await generateSystemFiles(SOURCE)).get(ENTITY)!;
+    const src = javaFile((await generateSystemFiles(SOURCE)), ENTITY)!;
 
     // Scalars — the plain `@Column` arm.
     expect(src).toContain('@Column(name = "`order`")');
@@ -108,7 +109,7 @@ describe("the Java backend quotes reserved-word columns", () => {
   });
 
   it("uses POSTGRES quoting — not backticks — in the raw-SQL @SQLRestriction", async () => {
-    const src = (await generateSystemFiles(SOURCE)).get(ENTITY)!;
+    const src = javaFile((await generateSystemFiles(SOURCE)), ENTITY)!;
     // A capability `filter` becomes a static WHERE fragment Hibernate appends
     // to every SELECT verbatim — raw SQL, so the column takes POSTGRES quotes.
     // A backtick here would reach the server as a literal backtick and every

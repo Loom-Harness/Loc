@@ -1109,14 +1109,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Only called for top-level page match awaits: non-aggregate subjects, standard ops (#match-await-standard-op), and undeclared/private ops are all refused (tested delete and a private op).",
   },
 
-  "src/generator/java/adapters/by-feature-layout.ts#javaPackage": {
-    invariant:
-      "Programmer-error precondition of an internal helper: every per-aggregate category is placed by our own emitter via place()/pkgFor with the aggregate name; no user input controls the argument. (src/generator/java/index.ts emitProjectFromContexts)",
-  },
-  "src/generator/java/adapters/by-feature-layout.ts#pathFor": {
-    invariant:
-      "place() always builds the artifact as { name, content, category, aggregateName } with a required JavaArtifactCategory, so pathFor never sees a category-less artifact. (src/generator/java/index.ts emitProjectFromContexts)",
-  },
   "src/generator/java/codec-spelling.ts#assertCalendarDate": {
     invariant:
       "The Codec fact's date wire form is `calendar-date` (pinned by test/ir/codec.test.ts); only a change to the fact itself, never a .ddd input, reaches this throw. (src/ir/enrich/codec.ts)",
@@ -1258,6 +1250,22 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/java/java-output.ts#assertOpen": {
     invariant:
       "The Java orchestrator writes every unit before it finalizes the project and never after; a later write is an orchestration bug no .ddd input moves. (src/generator/java/java-output.ts:55)",
+  },
+  "src/generator/java/layout.ts#ctxOf": {
+    invariant:
+      "Every per-declaration category is placed by our own emitter with the declaring aggregate's name, or while a hosted context is being emitted; no user input controls either. (src/generator/java/index.ts emitProjectFromContexts)",
+  },
+  "src/generator/java/layout.ts#javaPathFor": {
+    invariant:
+      "place() always builds the artifact with a required JavaArtifactCategory, so javaPathFor never sees a category-less artifact. (src/generator/java/index.ts emitProjectFromContexts)",
+  },
+  "src/generator/java/layout.ts#packageFor": {
+    invariant:
+      "A route controller is placed with its api's name by our own emitter (emitExplicitRouteController's caller); no user input reaches it. (src/generator/java/index.ts)",
+  },
+  "src/generator/java/layout.ts#packageFor$2": {
+    invariant:
+      "Exhaustive `never` arm over JavaArtifactCategory: every emit site tags a category the switch lists. (src/generator/java/layout.ts)",
   },
   "src/generator/java/render-expr.ts#renderCall": {
     guardedBy: [

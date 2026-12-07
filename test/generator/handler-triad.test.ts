@@ -107,7 +107,7 @@ describe("A — .NET emits a handler that touches no aggregate", () => {
   });
 
   it("CONTROL — the other four backends emitted it all along", async () => {
-    expect(fileEndingWith(await files("java"), "application/workflows/EchoHandler.java")).toContain(
+    expect(fileEndingWith(await files("java"), "/EchoHandler.java")).toContain(
       "public String handle(String text)",
     );
     expect(fileEndingWith(await files("python"), "app/application/echo.py")).toContain("def echo(");
@@ -120,7 +120,7 @@ describe("B — java calls a declared `byId` read by its declared name", () => {
   it("renders the declared method verbatim, with the argument NOT re-wrapped", async () => {
     const h = fileEndingWith(
       await files("java"),
-      "application/workflows/CountReplacingHandler.java",
+      "/CountReplacingHandler.java",
     );
     expect(h).toContain("public int handle(OrderId orderId)");
     expect(h).toContain("var matches = ordersRepository.runFindAllByOrdersById(orderId);");
@@ -132,12 +132,12 @@ describe("B — java calls a declared `byId` read by its declared name", () => {
   });
 
   it("and the repository interface declares exactly that method", async () => {
-    const repo = fileEndingWith(await files("java"), "features/orders/OrderRepository.java");
+    const repo = fileEndingWith(await files("java"), "/OrderRepository.java");
     expect(repo).toContain("List<Order> runFindAllByOrdersById(OrderId oid);");
   });
 
   it("CONTROL — the controller still coerces the wire path param once", async () => {
-    const ctrl = fileEndingWith(await files("java"), "api/ARoutesController.java");
+    const ctrl = fileEndingWith(await files("java"), "/ARoutesController.java");
     expect(ctrl).toContain("public ResponseEntity<?> countReplacing(@PathVariable UUID orderId)");
     expect(ctrl).toContain("countReplacingHandler.handle(new OrderId(orderId))");
   });

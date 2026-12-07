@@ -105,14 +105,14 @@ describe("Java typed in-system api client", () => {
 
   it("calls SYNCHRONOUSLY — no await wrapper, unlike the .NET sibling", async () => {
     const files = await emit(system("string"));
-    const wf = files.get(WORKFLOW) ?? "";
+    const wf = javaFile(files, WORKFLOW) ?? "";
     expect(wf).toContain("ApiClients.ordersGetOrderById(");
     expect(wf).not.toContain("await ApiClients");
   });
 
   it("coerces a Java id argument to its wire string at the call site", async () => {
     const files = await emit(system("Orders.Order id"));
-    expect(files.get(WORKFLOW) ?? "").toContain(
+    expect(javaFile(files, WORKFLOW) ?? "").toContain(
       "ApiClients.ordersGetOrderById(orderId.toString())",
     );
   });
@@ -121,7 +121,7 @@ describe("Java typed in-system api client", () => {
     // An api-bound resource has no `storage`, so `resourceClasses` stays empty
     // and the resource-op import gate never fires for it.
     const files = await emit(system("string"));
-    expect(files.get(WORKFLOW) ?? "").toContain(
+    expect(javaFile(files, WORKFLOW) ?? "").toContain(
       "import com.loom.shippingsvc.platform.resources.ApiClients;",
     );
   });

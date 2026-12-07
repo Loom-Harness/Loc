@@ -102,7 +102,7 @@ describe("document whole-table read ordering — every backend", () => {
 
   it("java orders the whole-table read by id", async () => {
     const files = await generateSystemFiles(sourceFor("java"));
-    const repo = fileEndingWith(files, "features/things/ThingRepositoryImpl.java");
+    const repo = fileEndingWith(files, "/ThingRepositoryImpl.java");
     expect(repo).toContain('"select data from c.things order by id"');
     expect(repo).not.toMatch(/"select data from c\.things"/);
   });
@@ -190,9 +190,9 @@ describe("document query-projection source read ordering", () => {
     ],
     [
       "java",
-      "features/things/ThingRepositoryImpl.java",
+      "/ThingRepositoryImpl.java",
       "public List<Thing> thingTitles() {",
-      "application/views/CQueryProjections.java",
+      "/CQueryProjections.java",
       "thingsRepository.thingTitles()",
     ],
     [

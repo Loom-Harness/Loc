@@ -220,8 +220,8 @@ describe("phoenix request-component modules (F-026)", () => {
   it("emits BOTH schema modules to distinct files, each with its own fields", async () => {
     const files = await generateSystemFiles(ELIXIR_SRC);
     const dir = "api/lib/api_web/api/schemas";
-    const opFile = files.get(`${dir}/work_orders_schedule_work_order_request.ex`);
-    const wfFile = files.get(`${dir}/workflows_schedule_work_order_request.ex`);
+    const opFile = javaFile(files, `${dir}/work_orders_schedule_work_order_request.ex`);
+    const wfFile = javaFile(files, `${dir}/workflows_schedule_work_order_request.ex`);
 
     // The defect: exactly one of these used to exist, under the shared path
     // `schedule_work_order_request.ex`, carrying the workflow's fields.
@@ -300,8 +300,8 @@ describe("phoenix create request is an owner too (F-026)", () => {
     // The defect: one `create_work_order_request.ex`, carrying whichever the
     // second loop wrote.
     expect(files.has(`${dir}/create_work_order_request.ex`)).toBe(false);
-    const aggFile = files.get(`${dir}/work_orders_create_work_order_request.ex`);
-    const wfFile = files.get(`${dir}/workflows_create_work_order_request.ex`);
+    const aggFile = javaFile(files, `${dir}/work_orders_create_work_order_request.ex`);
+    const wfFile = javaFile(files, `${dir}/workflows_create_work_order_request.ex`);
     expect(aggFile).toBeDefined();
     expect(wfFile).toBeDefined();
     expect(aggFile).toContain("defmodule ApiWeb.Api.Schemas.WorkOrdersCreateWorkOrderRequest do");
@@ -478,8 +478,8 @@ describe("java request components (F-026)", () => {
 
   it("publishes each colliding record under an owner-qualified name, keeping the class name", async () => {
     const files = await generateSystemFiles(JAVA_COLLIDES);
-    const agg = files.get(AGG_REQ);
-    const wf = files.get(WF_REQ);
+    const agg = javaFile(files, AGG_REQ);
+    const wf = javaFile(files, WF_REQ);
     expect(agg).toBeDefined();
     expect(wf).toBeDefined();
 
@@ -504,7 +504,7 @@ describe("java request components (F-026)", () => {
 
   it("leaves a non-colliding record's published name alone", async () => {
     const files = await generateSystemFiles(JAVA_CLEAN);
-    const agg = files.get(AGG_REQ);
+    const agg = javaFile(files, AGG_REQ);
     const wf = javaFile(files, `${SRC_ROOT}/application/workflows/BookWorkOrderRequest.java`);
     expect(agg).toBeDefined();
     expect(wf).toBeDefined();

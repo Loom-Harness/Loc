@@ -197,7 +197,7 @@ describe("each backend mounts the guard ahead of routing", () => {
 
   it("java — a filter that hands Spring its own exception", async () => {
     const files = await generateSystemFiles(src("java"));
-    const filter = fileEndingWith(files, "api/StaticSubpathMethodFilter.java");
+    const filter = fileEndingWith(files, "/StaticSubpathMethodFilter.java");
     expect(filter).toContain('Map.entry("/api/customers/by_email", List.of("GET"))');
     expect(filter).toContain("extends OncePerRequestFilter");
 
@@ -217,7 +217,7 @@ describe("each backend mounts the guard ahead of routing", () => {
 
   it("java — F26: every 405 carries the Allow the framework computed", async () => {
     const files = await generateSystemFiles(src("java"));
-    const advice = fileEndingWith(files, "api/ApiExceptionAdvice.java");
+    const advice = fileEndingWith(files, "/ApiExceptionAdvice.java");
     // The catch-all re-wraps an ErrorResponse's body in its own ResponseEntity,
     // which dropped the headers the framework put the SEMANTICS in — `Allow`
     // on a 405 (a MUST), `WWW-Authenticate` on a 401.

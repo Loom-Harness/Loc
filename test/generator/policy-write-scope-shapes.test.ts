@@ -122,7 +122,7 @@ describe("F2-ADP-8 — python write-scope guard on the non-relational shapes", (
 
 describe("F2-ADP-8 — java write-scope guard on the non-relational shapes", () => {
   it("document: getById (the command load) refuses instead of loading read-scoped", async () => {
-    const text = await fileEndingWith(denySystem("java"), "features/docs/DocRepositoryImpl.java");
+    const text = await fileEndingWith(denySystem("java"), "/DocRepositoryImpl.java");
     expect(text).toContain("public Doc getById(DocId id) {");
     expect(text).toContain("// policy { deny write on Doc } — no row is in write scope.");
     // The read path is untouched — deny WRITE must not hide the row from reads.
@@ -130,7 +130,7 @@ describe("F2-ADP-8 — java write-scope guard on the non-relational shapes", () 
   });
 
   it("event-sourced: same refusal on the folded stream", async () => {
-    const text = await fileEndingWith(denySystem("java"), "features/eses/EsRepositoryImpl.java");
+    const text = await fileEndingWith(denySystem("java"), "/EsRepositoryImpl.java");
     expect(text).toContain("public Es getById(EsId id) {");
     expect(text).toContain("// policy { deny write on Es } — no row is in write scope.");
     expect(text).toContain("public Optional<Es> findById(EsId id) {");

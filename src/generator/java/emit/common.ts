@@ -547,22 +547,6 @@ export function renderDomainEventInterface(basePkg: string): string {
   );
 }
 
-/** Package marker — keeps `import <pkg>.*;` wildcard imports valid even
- *  when a deployable's contexts contribute no types to the package (the
- *  Java analog of the dotnet `_namespace.cs` markers). */
-export function renderPackageMarker(pkg: string): string {
-  return lines(
-    `package ${pkg};`,
-    ``,
-    `/** Auto-generated package marker — keeps wildcard imports of this package valid. */`,
-    `public final class _Namespace {`,
-    `    private _Namespace() {`,
-    `    }`,
-    `}`,
-    ``,
-  );
-}
-
 /** `WireNumberStrictness` — the Jackson coercion config for numeric request
  *  fields (M-T6.48, java arm, second half).
  *

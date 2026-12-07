@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 // A value-object COLLECTION field (`Money[]`) that reaches a domain field
 // through a wire→domain conversion must arrive as a MUTABLE list.
@@ -52,7 +53,7 @@ const ENTITY = "d/src/main/java/com/loom/d/features/invoices/Invoice.java";
 
 describe("java generator — value-object collections arrive mutable", () => {
   it("the update path binds a mutable ArrayList, never Stream.toList()", async () => {
-    const service = (await generateSystemFiles(SRC)).get(SERVICE)!;
+    const service = javaFile((await generateSystemFiles(SRC)), SERVICE)!;
     expect(service, "InvoiceService.java missing").toBeTruthy();
     const update = service.slice(service.indexOf("public void update("));
     expect(update, "no update(...) method emitted").toBeTruthy();
@@ -71,7 +72,7 @@ describe("java generator — value-object collections arrive mutable", () => {
   });
 
   it("the same conversion is used on the create path", async () => {
-    const service = (await generateSystemFiles(SRC)).get(SERVICE)!;
+    const service = javaFile((await generateSystemFiles(SRC)), SERVICE)!;
     const create = service.slice(0, service.indexOf("public void update("));
     expect(create).toContain(
       'new java.util.ArrayList<>(request.lineItems().stream().map(__x -> toMoney(__x, "/lineItems/0")).toList())',
@@ -81,7 +82,7 @@ describe("java generator — value-object collections arrive mutable", () => {
   it("the field it lands on really is the @ElementCollection Hibernate replaces", async () => {
     // Pins the PREMISE — without this the assertions above could pass while the
     // collection was mapped some other way and the bug lived elsewhere.
-    const entity = (await generateSystemFiles(SRC)).get(ENTITY)!;
+    const entity = javaFile((await generateSystemFiles(SRC)), ENTITY)!;
     expect(entity).toMatch(
       /@ElementCollection\(fetch = FetchType\.EAGER\)[\s\S]*?List<Money> lineItems;/,
     );

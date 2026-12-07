@@ -3,7 +3,7 @@
 // reserved word, EMITTED rather than refused.
 //
 // `aggregate Ticket with crudish { case: string  do: int }` on `platform: java`
-// used to emit, in `features/tickets/Ticket.java`:
+// used to emit, in `/Ticket.java`:
 //
 //     String case;                        // <- javac: <identifier> expected
 //     public String case() { … }
@@ -46,6 +46,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 /** Every position the `loom.java-reserved-identifier-unsupported` gate used to
  *  refuse, in one model: aggregate field (scalar / bool / money / VO / VO array
@@ -109,7 +110,7 @@ async function javaFiles(): Promise<Map<string, string>> {
 }
 
 const file = async (path: string): Promise<string> => {
-  const f = (await javaFiles()).get(path);
+  const f = javaFile((await javaFiles()), path);
   expect(f, `${path} was not emitted`).toBeTruthy();
   return f!;
 };

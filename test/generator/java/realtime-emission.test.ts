@@ -85,7 +85,7 @@ describe("realtime SSE wire — Java (delivery: broadcast)", () => {
     const files = await generate(system("java", BROADCAST));
 
     // (a) The SSE endpoint file + route.
-    const rc = get(files, "api/RealtimeController.java");
+    const rc = get(files, "/RealtimeController.java");
     expect(rc).toContain("public class RealtimeController {");
     expect(rc).toContain(
       'private static final Set<String> REALTIME_EVENT_TYPES = Set.of("OrderPlaced", "ShipmentRequested");',
@@ -157,7 +157,7 @@ system TenantShop {
 
 describe("realtime rooms — Java (tenant-scoped delivery)", () => {
   it("keys the SseEmitter registry by tenant and scopes only tenantOwned events", async () => {
-    const rc = get(await generate(TENANT_SYSTEM), "api/RealtimeController.java");
+    const rc = get(await generate(TENANT_SYSTEM), "/RealtimeController.java");
     expect(rc).toContain(
       'private static final Set<String> REALTIME_EVENT_TYPES = Set.of("OrderPlaced", "PlanPublished");',
     );
@@ -181,7 +181,7 @@ describe("realtime rooms — Java (tenant-scoped delivery)", () => {
   });
 
   it("an untenanted broadcast context keeps the broadcast-to-all controller (no rooms)", async () => {
-    const rc = get(await generate(system("java", BROADCAST)), "api/RealtimeController.java");
+    const rc = get(await generate(system("java", BROADCAST)), "/RealtimeController.java");
     expect(rc).not.toContain("TENANT_SCOPED_EVENT_TYPES");
     expect(rc).not.toContain("private final ConcurrentHashMap");
   });

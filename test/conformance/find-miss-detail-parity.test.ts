@@ -162,7 +162,7 @@ const SITES: Record<string, Site> = {
   // arm, so it carries no `detail` to be canonical about.
   "java `getBy`": {
     platform: "java",
-    file: "features/orders/OrderRepositoryImpl.java",
+    file: "/OrderRepositoryImpl.java",
     anchor: "public Order getByCode(String code)",
     end: "\n    }",
     raises: ['if (result == null) throw new AggregateNotFoundException("not_found");'],
@@ -278,7 +278,7 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
     const byId: Array<[string, string, string]> = [
       ["node", "/order.repository.ts", "`Order ${id} not found`"],
       ["dotnet", "Api/OrdersController.cs", '$"Order {id} not found"'],
-      ["java", "features/orders/OrderService.java", '"Order " + id + " not found"'],
+      ["java", "/OrderService.java", '"Order " + id + " not found"'],
       ["python", "db/repositories/order_repository.py", 'f"Order {id} not found"'],
       [
         "elixir",

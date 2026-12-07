@@ -623,7 +623,7 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "java",
-      file: "features/orders/Order.java",
+      file: "/Order.java",
       tokens: ["customerName", "emit OrderPlaced"],
       wholeFile: true,
     },
@@ -798,7 +798,7 @@ describe("debug/sourcemap.json", () => {
     { platform: "python", file: "app/http/workflows_routes.py", wholeFile: false },
     {
       platform: "java",
-      file: "application/workflows/OrdersWorkflows.java",
+      file: "/OrdersWorkflows.java",
       wholeFile: false,
     },
     {
@@ -947,7 +947,7 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "java",
-      file: "application/workflows/OrdersDispatcher.java",
+      file: "/OrdersDispatcher.java",
       construct: "Orders.notifyPlaced",
       wholeFile: false,
     },
@@ -1112,7 +1112,7 @@ describe("debug/sourcemap.json", () => {
       // context — no single honest whole-file origin (same milestone-1
       // reasoning as the other pooled dispatch files).
       platform: "java",
-      file: "application/workflows/OrdersDispatcher.java",
+      file: "/OrdersDispatcher.java",
       construct: "Orders.fulfillOrder",
       token: "emit PaymentTaken",
       wholeFile: false,

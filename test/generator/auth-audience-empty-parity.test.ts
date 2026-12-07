@@ -84,7 +84,7 @@ describe("OIDC audience — undeclared: an empty value skips the aud check (the 
   });
 
   it("java: '' folds to null before Nimbus sees it", async () => {
-    const src = await file("java", "auth/OidcUserVerifier.java", "");
+    const src = await file("java", "/OidcUserVerifier.java", "");
     expect(src).toContain(
       "String audience = AUDIENCE == null || AUDIENCE.isEmpty() ? null : AUDIENCE;",
     );
@@ -128,7 +128,7 @@ describe("OIDC audience — declared: an empty value rejects every token (fail c
   });
 
   it("java: rejects before the Nimbus processor runs", async () => {
-    const src = await file("java", "auth/OidcUserVerifier.java");
+    const src = await file("java", "/OidcUserVerifier.java");
     expectGuardBefore(
       src,
       `if (AUDIENCE == null || AUDIENCE.isEmpty()) {\n            CatalogLog.event("auth_token_rejected", "debug", "reason", "${UNSET}");\n            return null;\n        }`,
@@ -178,7 +178,7 @@ describe("OIDC verifier — a rejected token is logged at debug, not swallowed s
   });
 
   it("java", async () => {
-    const src = await file("java", "auth/OidcUserVerifier.java");
+    const src = await file("java", "/OidcUserVerifier.java");
     expect(src).toContain('CatalogLog.event("auth_token_rejected", "debug", "reason",');
   });
 

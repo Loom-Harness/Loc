@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 // Java expression-rendering fixes whose symptom was a `javac` error or a wrong
 // runtime answer that every text-level gate stayed green on:
@@ -68,7 +69,7 @@ const COND = "jsvc/src/main/java/com/loom/jsvc/features/conds/Cond.java";
 const WORKFLOWS = "jsvc/src/main/java/com/loom/jsvc/application/workflows/ShopWorkflows.java";
 
 async function file(path: string): Promise<string> {
-  const text = (await generateSystemFiles(SRC)).get(path);
+  const text = javaFile((await generateSystemFiles(SRC)), path);
   expect(text, `${path} not emitted`).toBeDefined();
   return text as string;
 }
