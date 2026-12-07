@@ -18,7 +18,10 @@ import type {
   TypeIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
-import { operationBodyUsesCurrentUser } from "../../../ir/util/op-gates.js";
+import {
+  createBodyUsesCurrentUser,
+  operationBodyUsesCurrentUser,
+} from "../../../ir/util/op-gates.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { escapeTsIdent, lowerFirst } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
@@ -444,7 +447,10 @@ export function renderTestExpr(e: ExprIR, ctx: BoundedContextIR): string {
   ) {
     const agg = ctx.aggregates.find((a) => a.name === (e.receiver as { name: string }).name);
     if (agg) {
-      return `${agg.name}.create(${renderCreateInput(e.args[0] as Extract<ExprIR, { kind: "object" }>, agg, ctx)})`;
+      // A currentUser-reading create body takes the test principal as its
+      // trailing argument, as a currentUser-reading operation does.
+      const user = createBodyUsesCurrentUser(agg) ? `, ${TEST_PRINCIPAL_CALL}` : "";
+      return `${agg.name}.create(${renderCreateInput(e.args[0] as Extract<ExprIR, { kind: "object" }>, agg, ctx)}${user})`;
     }
   }
   return renderTsExpr(e);

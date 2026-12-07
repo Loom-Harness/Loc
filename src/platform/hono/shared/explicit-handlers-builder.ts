@@ -37,6 +37,7 @@ import {
   serverDefaultedFields,
   serverDefaultsReadPrincipal,
 } from "../../../ir/plan/server-default.js";
+import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
@@ -780,7 +781,12 @@ function emitRouteHandler(
   // A body that reads `currentUser` (a `requires` gate — `scaffoldGet` splices
   // the aggregate's read gate in — or an expression) needs it bound, exactly as
   // the workflow and aggregate routes bind it.
-  if (handlerNeedsCurrentUser(h, ctx) && !principalAtDoor) out.push(CURRENT_USER_BIND);
+  if (
+    (handlerNeedsCurrentUser(h, ctx) ||
+      (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx))) &&
+    !principalAtDoor
+  )
+    out.push(CURRENT_USER_BIND);
   // Extern handler: no DSL body — no workflow statements, no wire projection.
   // The generated wrapper (`handlerHatch`: gates, unit of work, call, commit,
   // events) runs the scaffold-once user impl as `(request, ctx)`.  The impl owns

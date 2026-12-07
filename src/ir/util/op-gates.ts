@@ -393,6 +393,46 @@ export function createBodyParams(agg: {
   return (canonicalCreate(agg)?.params ?? []).filter((p) => read.has(p.name));
 }
 
+/** True when the canonical create's REMAINING body (the rendered statements,
+ *  the hoisted `requires` gates excluded) references `currentUser` — the
+ *  predicate that decides whether the emitted create factory still takes a
+ *  principal argument.  Twin of {@link operationBodyUsesCurrentUser}: an
+ *  operation's body and a create's body read the principal the same way, so
+ *  they are threaded the same way.  The gates are the caller's
+ *  ({@link lifecycleGatesUseCurrentUser}). */
+export function createBodyUsesCurrentUser(agg: {
+  readonly creates?: readonly OperationIR[];
+  readonly persistedAs?: string;
+}): boolean {
+  return createBodyStatements(agg).some(stmtUsesCurrentUser);
+}
+
+/** True when a workflow / handler body constructs (`let x = Agg.create(…)`) an
+ *  aggregate whose create body reads `currentUser`, at any depth — the body
+ *  must then bind a principal to pass the factory.  Complements
+ *  {@link workflowNeedsCurrentUser}, which answers for the operations a body
+ *  calls. */
+export function bodyCreatesNeedCurrentUser(
+  statements: readonly WorkflowStmtIR[],
+  ctx: {
+    aggregates: readonly {
+      name: string;
+      creates?: readonly OperationIR[];
+      persistedAs?: string;
+    }[];
+  },
+): boolean {
+  let found = false;
+  for (const top of statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (found || s.kind !== "factory-let") return;
+      const agg = ctx.aggregates.find((a) => a.name === s.aggName);
+      if (agg && createBodyUsesCurrentUser(agg)) found = true;
+    });
+  }
+  return found;
+}
+
 /** The `requires` predicates that decide whether a caller may issue `op` AT
  *  ALL — what a frontend mirrors to hide an action trigger.  A mask WRITE gate
  *  (`maskWriteOf`, `src/ir/enrich/mask-taint.ts`) decides only whether this

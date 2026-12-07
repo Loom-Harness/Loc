@@ -716,14 +716,14 @@ Into H: `user`, `role`, `name`, `email` (the last two `sensitive(pii)` and `mask
 ```ddd
 aggregate Org {
   name: string
-  founder: string
-  create(name: string, founder: string) {
-    requires founder == currentUser.id
+  create(name: string) {
     name := name
-    emit OrgFounded { org: id, founder: founder }
+    emit OrgFounded { org: id, founder: currentUser.id }
   }
 }
 ```
+
+The founder is the caller (`currentUser.id`), never a request field a caller could set to someone else. A registry declared `with crudish` collides with this authored `create`, so the registry declares its own `create` and takes no `crudish`.
 
 `P` is the author's own parameterless function policy and is not emitted: a served sensitive field must say who reads it, and `mask unless` reads only `currentUser`.
 

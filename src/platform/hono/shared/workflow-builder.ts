@@ -163,7 +163,12 @@ import {
   type EntryResultLeaf,
   entryErrorTags,
 } from "../../../ir/util/entry-result.js";
-import { operationBodyUsesCurrentUser, type RequiresStmtIR } from "../../../ir/util/op-gates.js";
+import {
+  bodyCreatesNeedCurrentUser,
+  createBodyUsesCurrentUser,
+  operationBodyUsesCurrentUser,
+  type RequiresStmtIR,
+} from "../../../ir/util/op-gates.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   collectReachableTypes,
@@ -1401,7 +1406,11 @@ function emitWorkflowRoute(
   // argument that the op-call renderer threads through (see the `op-call`
   // case), so `currentUser` must be in scope even if the workflow body
   // itself never names it.
-  if (workflowNeedsCurrentUser(wf, ctx) || sendsNeedUser(wf.statements, records)) {
+  if (
+    workflowNeedsCurrentUser(wf, ctx) ||
+    bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
+    sendsNeedUser(wf.statements, records)
+  ) {
     out.push(principalBinding({ reaction: false }, "    "));
   }
   // Repos used by this workflow.  Construct on the request `db` for
@@ -2086,7 +2095,9 @@ function bindSystemPrincipal(
   ctx: BoundedContextIR,
   records: ReadonlyMap<string, SentRecord>,
 ): string[] {
-  return reactorNeedsPrincipal(statements, ctx) || sendsNeedUser(statements, records)
+  return reactorNeedsPrincipal(statements, ctx) ||
+    bodyCreatesNeedCurrentUser(statements, ctx) ||
+    sendsNeedUser(statements, records)
     ? [principalBinding({ reaction: true }, "  ")]
     : [];
 }
@@ -4007,9 +4018,13 @@ export function honoWorkflowStmtTarget(
       // before the factory, as `POST /api/<aggs>` does: a gate parameter is the
       // create-input field of the same name this call passes.
       const repo = ownCopyRepos.get(st.aggName);
+      // A create whose body reads `currentUser` takes the in-scope principal
+      // as its trailing argument, as an operation call does.
+      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
+      const userArg = createAgg && createBodyUsesCurrentUser(createAgg) ? ", currentUser" : "";
       return [
         ...callGateLines(st, indent, "this", (name) => rendered.get(name)),
-        `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${st.aggName}.create({ ${fields} });`,
+        `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${st.aggName}.create({ ${fields} }${userArg});`,
         ...(repo ? [`${indent}${repo}.keep(${DOMAIN_NAMES.ts.binding(st.name)});`] : []),
       ];
     },
@@ -4242,8 +4257,14 @@ export function honoWorkflowStmtTarget(
       const scope = scopeTenant(ctx.aggregates.find((a) => a.name === st.rowAggregate));
       const row = renderArg(st.row);
       const tenant = scope?.kind === "column" ? `${row}.${scope.field}` : `${row}.id`;
+      // A create in the block that reads `currentUser` is handed the block's
+      // principal, not the enclosing body's: rebind it for the block.
+      const rebind = bodyCreatesNeedCurrentUser(st.body, ctx)
+        ? [`${indent}  const currentUser = systemPrincipal();`]
+        : [];
       return [
         `${indent}await runAsEventOrigin({ tenant: String(${tenant}), causedBy: currentEventOrigin()?.causedBy ?? null }, async () => {`,
+        ...rebind,
         ...bodyLines,
         ...blockSaves(`${indent}  `, st.savesInScope),
         `${indent}});`,

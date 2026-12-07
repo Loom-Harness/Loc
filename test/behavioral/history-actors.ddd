@@ -22,12 +22,10 @@ system HistoryActors {
     context People {
       aggregate Org {
         name: string
-        founder: string
         implements tenantRegistry
-        create(name: string, founder: string) {
-          requires founder == currentUser.id
+        create(name: string) {
           name := name
-          emit OrgFounded { org: id, founder: founder }
+          emit OrgFounded { org: id, founder: currentUser.id }
         }
       }
 
@@ -45,9 +43,9 @@ system HistoryActors {
       repository AccessRecords for AccessRecord { }
 
       seed default raw {
-        Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1", founder: "seed" }
-        Org { id: "a0000000-0000-4000-8000-000000000002", name: "A2", founder: "seed", parent: "a0000000-0000-4000-8000-000000000001" }
-        Org { id: "b0000000-0000-4000-8000-000000000001", name: "B1", founder: "seed" }
+        Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1" }
+        Org { id: "a0000000-0000-4000-8000-000000000002", name: "A2", parent: "a0000000-0000-4000-8000-000000000001" }
+        Org { id: "b0000000-0000-4000-8000-000000000001", name: "B1" }
         Member { id: "00000000-0000-4000-8000-0000000000e1", tenantId: "a0000000-0000-4000-8000-000000000002", user: "carol", role: "clerk", name: "Carol Elsewhere", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a1", tenantId: "a0000000-0000-4000-8000-000000000001", user: "admin-a", role: "admin", name: "Admin A", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a2", tenantId: "a0000000-0000-4000-8000-000000000001", user: "carol", role: "clerk", name: "Carol Member", status: "active" }

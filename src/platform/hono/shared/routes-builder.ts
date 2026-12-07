@@ -166,6 +166,7 @@ import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invar
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
 import {
   callerGates,
+  createBodyUsesCurrentUser,
   lifecycleGatesReadRow,
   lifecycleGatesUseCurrentUser,
   maskWritePresenceParam,
@@ -1081,11 +1082,13 @@ export function buildRoutesFile(
     // This makes the default authoritative server-side (a raw client that omits
     // it still gets the real value) and fixes the boot-time-frozen `now()`.
     // A `currentUser.*` default needs the ambient principal bound (a bare
-    // `now()` does not); so does the canonical create's `requires` gate, and
-    // ONE binding serves both.
+    // `now()` does not); so does the canonical create's `requires` gate and its
+    // body, and ONE binding serves all of them.
+    const createUsesUser = createBodyUsesCurrentUser(agg);
     if (
       serverDefaultsReadPrincipal(requiredFields) ||
-      lifecycleGatesUseCurrentUser(canonicalCreate(agg))
+      lifecycleGatesUseCurrentUser(canonicalCreate(agg)) ||
+      createUsesUser
     ) {
       lines.push(currentUserBindLine("      "));
     }
@@ -1108,7 +1111,9 @@ export function buildRoutesFile(
         return `${f.name}: ${d ? serverDefaultCoalesce(`body.${f.name}`, wire, d) : wire}`;
       })
       .join(", ");
-    lines.push(`      const created = ${agg.name}.create({ ${createArgs} });`);
+    lines.push(
+      `      const created = ${agg.name}.create({ ${createArgs} }${createUsesUser ? ", currentUser" : ""});`,
+    );
     // Lifecycle stamps (createdAt/createdBy/…) are NOT set here: stamping
     // happens persist-time in the drizzle save() (db/audit-stamp.ts), which
     // reads the principal from the ambient request context, so the handler is
