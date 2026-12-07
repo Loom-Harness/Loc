@@ -1,8 +1,9 @@
 // Ruling 241: `loom.sensitive-served-unmasked` — a `sensitive(…)` field a read
 // serves must declare `mask unless`, `internal` or `secret`.  The tag alone
 // redacts only the synthesized `inspect`, so a served tagged field with none of
-// the three would reach every reader in cleartext; the model is refused.  Each
-// of the three protections is pinned as the thing that satisfies the rule.
+// the three would reach every reader in cleartext; the model is refused
+// (D-SENSITIVE-INSPECT-ONLY: the tag is inspect-only redaction, not a read mask).
+// Each of the three protections is pinned as the thing that satisfies the rule.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
