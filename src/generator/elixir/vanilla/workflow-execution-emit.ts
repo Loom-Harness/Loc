@@ -189,6 +189,7 @@ import {
 } from "./problem-details-emit.js";
 import { projectionReadsModule, projectionRowFn, projectionRowsFn } from "./projections-emit.js";
 import { skipFiltersOption } from "./read-scope-emit.js";
+import { withRecordsAlias } from "./records-emit.js";
 import { retrievalReadsActor } from "./retrieval-emit.js";
 import {
   applyFnName,
@@ -1962,7 +1963,7 @@ function renderWorkflowModule(
     ? [
         `    key = params[${JSON.stringify(corrParam.name)}]`,
         `    loom_state =`,
-        `      case ${platformModule(appModule, "RepoRecords")}.get(${stateMod}, key) do`,
+        `      case RepoRecords.get(${stateMod}, key) do`,
         `        nil -> %${stateMod}{${allocFields.join(", ")}}`,
         `        existing -> existing`,
         `      end`,
@@ -1981,8 +1982,8 @@ function renderWorkflowModule(
   const persistLines = corrParam
     ? [
         writesState
-          ? `${platformModule(appModule, "RepoRecords")}.insert_or_update!(Ecto.Changeset.change(loom_state, Map.take(state, [${mutableStateFields.join(", ")}])))`
-          : `${platformModule(appModule, "RepoRecords")}.insert_or_update!(Ecto.Changeset.change(loom_state))`,
+          ? `RepoRecords.insert_or_update!(Ecto.Changeset.change(loom_state, Map.take(state, [${mutableStateFields.join(", ")}])))`
+          : `RepoRecords.insert_or_update!(Ecto.Changeset.change(loom_state))`,
       ]
     : [];
   // An expected-failure result (`T or E`) or the workflow answering itself
@@ -2336,7 +2337,7 @@ ${finalBody}
   end${helperDefs}${moneyGuardHelper}${voRulesHelper}
 end
 `;
-    return { content, statementRegions };
+    return { content: withRecordsAlias(appModule, content), statementRegions };
   }
 
   const content = `# Auto-generated.
@@ -2360,7 +2361,7 @@ ${finalBody}
 ${missingParamsClause}${failureReporter}${helperDefs}${moneyGuardHelper}${voRulesHelper}
 end
 `;
-  return { content, statementRegions };
+  return { content: withRecordsAlias(appModule, content), statementRegions };
 }
 
 /** Does any body of this workflow load through `getById` or answer `notFound`

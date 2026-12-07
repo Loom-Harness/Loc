@@ -112,9 +112,7 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
     // The defect: `with state <- (%{state | status: "Pending"})` — the RHS
     // `state` was never bound anywhere in `run/1`.
     expect(wf).toContain('key = params["orderId"]');
-    expect(wf).toContain(
-      "case Api.Platform.RepoRecords.get(Api.Fulfil.Workflows.FulfillmentState, key) do",
-    );
+    expect(wf).toContain("case RepoRecords.get(Api.Fulfil.Workflows.FulfillmentState, key) do");
     expect(wf).toContain('with state <- (%{state | status: "Pending"})');
     expect(wf).toContain("RepoRecords.insert_or_update!");
   });
@@ -284,9 +282,7 @@ describe("a create that ASSIGNS the correlation field from a param (F58 residue)
     // was an undefined variable in the emitted `run/1`.
     expect(wf).toContain('%{"order" => order} = params');
     expect(wf).toContain('key = params["order"]');
-    expect(wf).toContain(
-      "case D.Platform.RepoRecords.get(D.Orders.Workflows.FulfilmentState, key) do",
-    );
+    expect(wf).toContain("case RepoRecords.get(D.Orders.Workflows.FulfilmentState, key) do");
     expect(wf).toContain("state = loom_state");
     expect(wf).toContain("RepoRecords.insert_or_update!");
   });
