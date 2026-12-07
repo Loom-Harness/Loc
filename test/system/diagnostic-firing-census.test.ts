@@ -1254,6 +1254,19 @@ system RtShop {
   }
   deployable webApp { platform: web design: mantine  targets: backend  ui: WebApp { Fulfillment: backend }  port: 3001 }
 }`,
+  // A1: a `crossTenant` rung with no `when`.
+  "loom.cross-tenant-rung-ungated": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Doc with tenantOwned, crudish { title: string }
+      policy { allow crossTenant on Doc }
+    }
+  }
+}`,
   "loom.crudish-hard-delete": `
 system HardDelete {
   subdomain Core { context Ledger {

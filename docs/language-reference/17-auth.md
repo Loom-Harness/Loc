@@ -581,6 +581,7 @@ Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor)
 - `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `with auditable`.
 - `allow [read|write] on X as x where <predicate>` is a **share**: it shows the rows the predicate admits whatever the caller's reach. Each alternative goes through a share record — an `exists S as s where …` tied to the row's own org (`s.tenantId == x.tenantId`), naming the caller (a column of `s` compared with `currentUser` or `organizationContext`), with `S` `tenantOwned` and no rule widening who may write it. A rule on `S` itself that names the caller lets a grantee read its grants. When a share grants write, every `create` of `S` requires `exists X for write as x where x.id == …`.
 - `allow crossTenant [read|write] on X as x where <predicate>` reaches rows outside the floor, through the caller's reach. Each alternative ties the row to the caller's tenancy data: a column compared with the tenancy claim or `organizationContext.org`, a column tested with `organizationContext.ancestors.contains(…)`, or a share record.
+- `allow crossTenant on X when <cond>` is the **cross-tenant rung**: the callers `<cond>` admits read every tenant's `X` rows — their arm of the reach stands without the floor. `when` is required. The rung only widens (every other caller keeps its reach, the `local` fallback included) and opens reads only. `X` is a `tenantOwned` aggregate, the tenant registry, or a tenant-scoped folded projection.
 - `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
 - A read rule never widens the write scope: a mutation loads its row through the read scope AND the write scope.
 - `organizationContext.ancestors.contains(<column>)` tests a row column (`x.<field>`, or an `exists` row's `s.<field>`) against the operating org and every org above it — `<column> = ANY(<lineage>)` in the query, the lineage bound from the request. A row opened to an org this way opens to its whole subtree, and an org moved under it sees the row on its next request. A value argument stays in operation bodies; the membership is not available in a `find` / retrieval `where`.
@@ -657,6 +658,7 @@ Ecto.Query.where(query, [record], (record.tenant_id == ^(current_user && current
 | A composing rule on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | Read scopes that reach each other through `exists` | `loom.policy-row-cycle` |
 | A share not going through a share record, or a `crossTenant` rule not tied to the caller's tenancy data | `loom.policy-cross-tenant-unanchored` |
+| A `crossTenant` rung with no `when` | `loom.cross-tenant-rung-ungated` |
 | A write share whose record's `create` does not require write access to the shared row | `loom.share-create-ungated` |
 | A row-rule verb other than `read` / `write` | `loom.policy-unknown-rule` |
 
