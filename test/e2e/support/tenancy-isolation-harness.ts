@@ -695,12 +695,18 @@ export async function assertOrgContextGate(
   // the registry row rule (`steward == currentUser.tenantId`) puts S in A's
   // registry read scope, so A may act in S.  The write is stamped with S, is
   // read back under the switch and by S itself, and never shows in A's own
-  // org.  Z, which names no steward, stays refused (2). ===
+  // org.  Z, which names no steward, stays refused (2).  S is outside A's top
+  // org, so the switch needs a reason and leaves an access record: without
+  // one it is 400 with no write. ===
   const orgS = await createOrg("S", undefined, orgA);
-  const switched = await create(actingAs(orgA, orgS), "switched-s");
+  const intoS = { ...actingAs(orgA, orgS), "x-access-reason": "stewardship" };
+  const unreasoned = await create(actingAs(orgA, orgS), "unreasoned-s");
+  expect(unreasoned.status, unreasoned.body).toBe(400);
+  expect(rowCount("unreasoned-s")).toBe("0");
+  const switched = await create(intoS, "switched-s");
   expect(switched.status, switched.body).toBe(201);
   expect(tenantOf("switched-s")).toBe(orgS);
-  expect(await labels(actingAs(orgA, orgS))).toContain("switched-s");
+  expect(await labels(intoS)).toContain("switched-s");
   expect(await labels(actingAs(orgS))).toContain("switched-s");
   expect(await labels(actingAs(orgA))).not.toContain("switched-s");
   // The steward relation is one-way: S cannot act in A.
