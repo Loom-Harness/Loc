@@ -1,4 +1,4 @@
-// The Python by-id read cache — `app/by_id_cache.py` and the read-through lines
+// The Python by-id read cache — `app/host/by_id_cache.py` and the read-through lines
 // of a cached aggregate's `GET /{id}` route.
 //
 // Everything rendered here is decided by the cache plan (`src/ir/plan/cache.ts`):
@@ -114,7 +114,7 @@ export function renderPyCacheStore(
   ];
 }
 
-/** `app/by_id_cache.py`, or null when the deployable caches nothing. */
+/** `app/host/by_id_cache.py`, or null when the deployable caches nothing. */
 export function renderPyByIdCacheModule(
   sys: SystemIR,
   deployable: Pick<DeployableIR, "dataSourceNames">,
@@ -212,7 +212,7 @@ export function renderPyByIdCacheModule(
         ]
       : []),
     // Only a read keyed on the whole principal calls it, and only a deployable
-    // with auth has `app.auth.user` to import.
+    // with auth has `app.platform.auth.user` to import.
     ...(reads.some((r) => r.scope.some((i) => i.kind === "principal"))
       ? [
           `def principal_scope(user: ${C.User}) -> dict[str, object]:`,

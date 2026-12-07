@@ -20,14 +20,14 @@ import { requestRecordFor } from "../../ir/util/handler-contracts.js";
 import { lines } from "../../util/code-builder.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { LogEvents } from "../_obs/log-events.js";
-import { DOMAIN_NAMES, pythonModuleFnName } from "../_symbols/plan.js";
+import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../_workflow/stmt-target.js";
+import { PYM, vImplCtx } from "./layout.js";
 import { PY } from "./py-symbols.js";
 import { type PyRenderContext, renderPyType } from "./render-expr.js";
 import { PY_HTTP as H, repoClassRef } from "./routes-builder.js";
 import { pySaveRenderer } from "./stamp-call.js";
 import { pyWorkflowStmtTarget } from "./workflows-builder.js";
-import { PYM, vImplCtx } from "./layout.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 

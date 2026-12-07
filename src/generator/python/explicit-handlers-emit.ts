@@ -6,10 +6,10 @@
 // Reads the explicit `commandHandler` / `queryHandler` context members and the
 // `route <METHOD> "<path>" -> <Ctx>.<Handler>` api bindings shipped in #1756:
 //
-//   commandHandler / queryHandler → `app/application/<snake(name)>.py`, an
+//   commandHandler / queryHandler → `<context>/service.py`, an
 //       `async def` that constructs the repos its body touches, runs the
 //       WorkflowStmtIR body (load → mutate → save), then `return <returnValue>`.
-//   route <M> <p>                 → one `app/http/<snake(api)>_routes.py`
+//   route <M> <p>                 → one `<api>/<aggregates>.py`
 //       APIRouter whose path-op coerces each wire path param into its domain
 //       type and calls the handler function.
 //
@@ -21,7 +21,7 @@
 // `return <returnValue>` (the IR field the workflow stmt target has no arm for).
 //
 // FORK (differs from .NET, noted deliberately): Python has no mediator, so a
-// handler is a plain `async def` in `app/application/` and the router calls it
+// handler is a plain `async def` in `<context>/service.py` and the router calls it
 // directly.  Path params carry the wire type; the router coerces
 // (`OrderId(order_id)`) before the call, so the handler receives domain-typed
 // params — mirroring the .NET controller→handler split without a message bus.
@@ -113,8 +113,19 @@ import {
   renderHatchCtxModule,
   renderHatchWrapper,
 } from "./hatch-wrapper.js";
+import {
+  apiFiles,
+  contextFiles,
+  PYM,
+  vHandler,
+  vImpl,
+  vImplCtx,
+  vRoutes,
+  vService,
+} from "./layout.js";
 import { type PyResponseUnion, pyResponseEntries } from "./openapi-responses-py.js";
 import { pyProjectionWire } from "./projections-builder.js";
+import type { PyOutputMap } from "./py-output.js";
 import { type PyRenderContext, renderPyExpr, renderPyType } from "./render-expr.js";
 import { resourceImportLines } from "./resource-clients.js";
 import {
@@ -136,8 +147,6 @@ import {
   workflowBodies,
 } from "./workflow-steps-emit.js";
 import { pyReadPortResolver, pyWorkflowStmtTarget } from "./workflows-builder.js";
-import type { PyOutputMap } from "./py-output.js";
-import { apiFiles, contextFiles, PYM, vHandler, vImpl, vImplCtx, vRoutes, vService } from "./layout.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -154,7 +163,7 @@ const DOMAIN_EVENT = pyRef(PYM.kernelEvents, "DomainEvent");
  *  `all_`), so the module-level `def` never rebinds the builtin its own body or
  *  the importing router calls. */
 const handlerFn = (name: string): string => pythonModuleFnName(name);
-/** A handler's application function (`from app.application.<fn> import <fn>`). */
+/** A handler's application function (`from <context>.service import <fn>`). */
 const handlerFnRef = (name: string): string => pyRef(vHandler(name), handlerFn(name));
 /** An extern handler's user impl function. */
 const externImplRef = (name: string): string => pyRef(vImpl(name), externImplFn(name));
@@ -284,10 +293,10 @@ function renderPyDispatchFn(
 }
 
 // --- Extern handler (bodyless) — scaffold-once user impl module -------------
-// An `extern` handler has no DSL body: the generated `app/application/<snake>.py`
+// An `extern` handler has no DSL body: the generated `<context>/service.py`
 // dispatch still exists (the router imports it unchanged), but instead of a
 // rendered load→mutate→save body it delegates to a scaffold-once, user-owned
-// impl at `app/application/impl/<snake>_impl.py`.  The path/name is
+// impl at `<context>/impl/<snake>_impl.py`.  The path/name is
 // DETERMINISTIC and stable forever (renames orphan user code).
 
 /** The impl function name (`PlaceOrder` → `place_order_impl`). */
@@ -342,7 +351,7 @@ function renderPyExternDispatch(
   );
 }
 
-/** The scaffold-once user impl stub — `app/application/impl/<snake>_impl.py`.
+/** The scaffold-once user impl stub — `<context>/impl/<snake>_impl.py`.
  *  Takes `(request, ctx)`; raises `ExternNotImplementedError` (answered 501)
  *  until the user fills it in (marker on line 1 → the CLI writer preserves it
  *  on regen). */
@@ -904,7 +913,7 @@ interface PyBusEntry {
   usesUser: boolean;
 }
 
-/** `app/application/<context>_bus.py`: the context's typed bus.  `send` is
+/** `<context>/service.py`: the context's typed bus.  `send` is
  *  overloaded per record, each overload answering that record's result type,
  *  and matches the record's class; `assert_never` makes `mypy --strict` reject
  *  a record with no case.  Nothing is looked up by name at run time. */
@@ -1011,9 +1020,7 @@ function routedResponseModel(h: Handler, ctx: EnrichedBoundedContextIR): string 
   const owning =
     ctx.aggregates.find((a) => a.name === info.base) ??
     ctx.aggregates.find((a) => a.parts.some((p) => p.name === info.base));
-  return owning
-    ? pyRef(vRoutes(owning.name), `${info.base}Response`)
-    : undefined;
+  return owning ? pyRef(vRoutes(owning.name), `${info.base}Response`) : undefined;
 }
 
 /** The FastAPI `responses=` kwarg a routed path-op declares: the 200 body
@@ -1042,7 +1049,7 @@ function routedResponsesKwarg(
 }
 
 /** Emit one APIRouter per served api whose route list is non-empty:
- *  `app/http/<snake(api)>_routes.py`.  Each `route` becomes a path-op that
+ *  `<api>/<aggregates>.py`.  Each `route` becomes a path-op that
  *  coerces its wire path params into the domain types and calls the handler
  *  function.  Returns whether a file was emitted (so main can register it). */
 export function emitPyExplicitRouteRouter(
@@ -1218,10 +1225,7 @@ export function emitPyExplicitRouteRouter(
       // A result of type `X id` answers `{ "id": … }` on its route at the declared status, through
       // the aggregate's `Create<Agg>Response` the derived create also uses;
       // the handler function itself (the dispatch path) still returns the bare id.
-      const createdModel = pyRef(
-        vRoutes(created.aggregate),
-        `Create${created.aggregate}Response`,
-      );
+      const createdModel = pyRef(vRoutes(created.aggregate), `Create${created.aggregate}Response`);
       routeBlocks.push(
         lines(
           `@router.${method}("${path}", status_code=${created.status}, response_model=${createdModel}, operation_id="${opId}"${responses})`,

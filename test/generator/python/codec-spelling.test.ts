@@ -23,8 +23,8 @@ import { moneyWire } from "../../../src/ir/enrich/codec.js";
 import type { TypeIR } from "../../../src/ir/types/loom-ir.js";
 
 const prim = (name: string): TypeIR => ({ kind: "primitive", name }) as TypeIR;
-const ISO = ref(pyFrom("app.db.wire", "iso"));
-const MONEY_STR = ref(pyFrom("app.db.wire", "money_str"));
+const ISO = ref(pyFrom("app.platform.db.wire", "iso"));
+const MONEY_STR = ref(pyFrom("app.platform.db.wire", "money_str"));
 
 describe("SQLAlchemy columns", () => {
   it("maps each scalar onto the fact's column", () => {

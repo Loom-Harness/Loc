@@ -8,8 +8,8 @@ import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { LogEvents } from "../_obs/log-events.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../_workflow/stmt-target.js";
-import { PY } from "./py-symbols.js";
 import { PY_FILES, PYM } from "./layout.js";
+import { PY } from "./py-symbols.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` and `step` -> FastAPI + SQLAlchemy.
@@ -71,7 +71,7 @@ export type SentRecordResolver = (context: string, record: string) => SentRecord
 
 /** How the body names the bus and the records it sends: a module-level import
  *  (`ref` markers) or a function-local import, for a body that lives in a
- *  module the handlers import in turn (`app/dispatch.py`). */
+ *  module the handlers import in turn (`app/host/dispatch.py`). */
 export type SentSpelling = "module" | "local";
 
 export interface PyStepRendering {
@@ -199,7 +199,7 @@ export function localSendImports(
 
 const localRecordAlias = (sent: SentRecordPy): string => `_${sent.recordName}`;
 
-/** `app/db/steps.py`: the session frames of a step, its log lines, the savepoint
+/** `app/platform/db/steps.py`: the session frames of a step, its log lines, the savepoint
  *  of a joined handler and the undo runner. */
 export function renderPyWorkflowSteps(): string {
   const log = (event: keyof typeof LogEvents, fields: string): string =>

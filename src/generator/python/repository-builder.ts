@@ -35,6 +35,7 @@ import { responseMaskPlan, responseWireFor } from "../../ir/util/response-wire.j
 import { defaultSortOrder } from "../../ir/util/sortable-fields.js";
 import { ROW_VERSION_COLUMN } from "../../util/row-version.js";
 import { pyGuardedSaveTail } from "./guarded-save-py.js";
+import { authModule, PYM, vAgg, vRow } from "./layout.js";
 import { pyRefAdmissionHelper, pyRefAdmissionLines } from "./ref-admission.js";
 import {
   deleteGuardParams,
@@ -43,7 +44,6 @@ import {
   takesExpectedVersion,
 } from "./save-precondition.js";
 import { pyConflictRaise, pyNotFoundRaise } from "./wire-policy-py.js";
-import { authModule, PYM, vAgg, vRow } from "./layout.js";
 
 /** The minimal read shape the query-time projection reuse feeds
  *  `viewFindMethod` — a name, an aggregate source, an optional filter and
@@ -148,20 +148,18 @@ export const R = {
   scope_id: obsLog("scope_id"),
 } as const;
 
-/** `from app.db.schema import <Row>` — a SQLAlchemy row class. */
+/** `from app.platform.db.schema import <Row>` — a SQLAlchemy row class. */
 export const schemaRow = (name: string): string => pyRef(vRow(name), name);
 
-/** `from app.domain.<snake(agg)> import <Agg>` — the aggregate class. */
-export const aggRef = (agg: { name: string }): string =>
-  pyRef(vAgg(agg.name), agg.name);
+/** `from <context>.domain import <Agg>` — the aggregate class. */
+export const aggRef = (agg: { name: string }): string => pyRef(vAgg(agg.name), agg.name);
 
-/** `from app.domain.<snake(agg)> import <Part>` — a part lives in its
+/** `from <context>.domain import <Part>` — a part lives in its
  *  aggregate's module. */
-export const partRef = (agg: { name: string }, part: string): string =>
-  pyRef(vAgg(agg.name), part);
+export const partRef = (agg: { name: string }, part: string): string => pyRef(vAgg(agg.name), part);
 
 // ---------------------------------------------------------------------------
-// Repository emission — `app/db/repositories/<snake(agg)>_repository.py`.
+// Repository emission — `<context>/repository.py`.
 //
 // Fixed shape (parity with the Hono/.NET repositories):
 //   - `find_by_id(id)` loads root + every contained collection + every
@@ -339,7 +337,7 @@ export function buildPyRepositoryFile(
   const aggVar = "aggregate";
   // Reads name the aggregate's own row class: a TPH concrete's is the mapped
   // subclass of its root's, so SQLAlchemy adds the discriminator itself.
-  // Every read restriction is the read-scope hook's (`app/db/read_scope.py`).
+  // Every read restriction is the read-scope hook's (`app/platform/db/read_scope.py`).
   const root = schemaRow(rowClassName(agg.name));
   // The WRITE-scope guard predicate (authorization) — null unless
   // the aggregate's write scope is narrower than its read scope.

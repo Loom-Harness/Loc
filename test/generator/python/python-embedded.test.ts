@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — shape: embedded (F2b).  The root stays a normal
@@ -28,7 +29,7 @@ async function build() {
 describe("python shape: embedded", () => {
   it("root row keeps scalar / id columns and folds containments + ref collections into jsonb", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     expect(schema).toContain("class OrderRow(Base):");
     expect(schema).toContain("customer: Mapped[str] = mapped_column(Text)");
     expect(schema).toContain("total: Mapped[Decimal] = mapped_column(Numeric(19, 4))");
@@ -43,7 +44,7 @@ describe("python shape: embedded", () => {
 
   it("save folds children to jsonb via to_doc + an upsert; hydrate rebuilds via from_doc", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     // root upsert with folded children.
     expect(repo).toContain('"tags": [str(__x) for __x in aggregate.tags]');
     expect(repo).toContain('"lines": [_line_item_to_doc(__e) for __e in aggregate.lines]');
@@ -95,10 +96,10 @@ describe("python shape: embedded", () => {
       }`,
       ),
     );
-    expect(files.get("api/app/application/get_by_customer.py")).toContain(
+    expect(pyFile(files, "api/app/application/get_by_customer.py")).toContain(
       "await orders.run_find_all_by_orders_by_customer(name, limit=1)",
     );
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     expect(repo).toContain("    async def run_find_all_by_orders_by_customer(self, name: str");
     expect(repo).toContain("select(OrderRow).where((OrderRow.customer == name))");
   });

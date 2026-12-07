@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — command workflows (plan S15a).  POST /workflows/
@@ -26,7 +27,7 @@ async function build() {
 describe("python workflows", () => {
   it("emits the POST route with coerced params + repo wiring + exit saves", async () => {
     const files = await build();
-    const wf = files.get("api/app/http/workflows_routes.py")!;
+    const wf = pyFile(files, "api/app/http/workflows_routes.py")!;
     expect(wf).toContain("class RenameCustomerRequest(BaseModel):");
     // The 404 is there because THIS body reads: `get_by_id` below raises the
     // shared not-found carrier on an absent row, so the route answers it (F10 —
@@ -44,21 +45,21 @@ describe("python workflows", () => {
     expect(wf).toMatch(
       /@router\.post\([^\n]*\n@in_child_context\nasync def rename_customer_workflow/,
     );
-    expect(wf).toContain("from app.obs.log import in_child_context, log");
+    expect(wf).toContain("from app.platform.obs.log import in_child_context, log");
     expect(wf).toContain("customer_id = CustomerId(body.customerId)");
     expect(wf).toContain("customers = CustomerRepository(session, NoopDomainEventDispatcher())");
     expect(wf).toContain("c = await customers.get_by_id(customer_id)");
     expect(wf).toContain("c.rename(new_name)");
     expect(wf).toContain("await customers.save(c)");
-    const main = files.get("api/app/main.py")!;
+    const main = pyFile(files, "api/app/main.py")!;
     expect(main).toContain('app.include_router(workflows_router, prefix="/api")');
   });
 
   it("one transaction per request: repos flush, the dependency commits", async () => {
     const files = await build();
-    const engine = files.get("api/app/db/engine.py")!;
+    const engine = pyFile(files, "api/app/db/engine.py")!;
     expect(engine).toContain("await session.commit()");
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     expect(repo).toContain("await self._session.flush()");
     expect(repo).not.toContain("await self._session.commit()");
   });
@@ -99,7 +100,7 @@ describe("python workflows", () => {
         port: 8081
       }
     }`;
-    const wf = (await generateSystemFiles(src)).get("api1/app/http/workflows_routes.py")!;
+    const wf = pyFile(await generateSystemFiles(src), "api1/app/http/workflows_routes.py")!;
     expect(wf).toContain("async def touch_active_workflow(");
     // The repo handle is constructed before the if-let retrieval uses it.
     expect(wf).toContain("projects = ProjectRepository(session, NoopDomainEventDispatcher())");

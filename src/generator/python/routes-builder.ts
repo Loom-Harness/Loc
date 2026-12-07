@@ -122,6 +122,7 @@ import {
   createModelValidator,
   withFieldConstraint,
 } from "./emit/wire-constraints.js";
+import { authModule, PYM, vAgg, vRepo } from "./layout.js";
 import { PY_NUMERIC } from "./numeric-codec.js";
 import { type PyResponseUnion, pyResponsesKwarg } from "./openapi-responses-py.js";
 import { PY, pyIdType, pyVoOrEnum } from "./py-symbols.js";
@@ -130,7 +131,6 @@ import { emittableFinds } from "./repository-builder.js";
 import { deleteGuardParams } from "./save-precondition.js";
 import { hasStamp, type StampEvent, stampUsesUser } from "./stamp-call.js";
 import { pyConflictRaise, pyErrorVariantReturn } from "./wire-policy-py.js";
-import { authModule, PYM, vAgg, vRepo } from "./layout.js";
 
 // The symbols a routes module references, as `ref()` markers — the module's
 // import block derives from the ones that survive into its text (M-T9.84).
@@ -174,7 +174,7 @@ export const PY_USER_BIND = `    current_user: ${H.User} = request.state.current
 /** `SessionDep = Annotated[AsyncSession, Depends(get_session)]`. */
 export const PY_SESSION_DEP = `SessionDep = ${H.Annotated}[${H.AsyncSession}, ${H.Depends}(${H.get_session})]`;
 
-/** The aggregate's domain class (`from app.domain.<agg> import <Agg>`). */
+/** The aggregate's domain class (`from <context>.domain import <Agg>`). */
 export function aggClassRef(name: string): string {
   return pyRef(vAgg(name), name);
 }
@@ -185,7 +185,7 @@ export function repoClassRef(name: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Routes emission — `app/http/<snake(agg)>_routes.py`.  One APIRouter
+// Routes emission — `<api>/<aggregates>.py`.  One APIRouter
 // per aggregate with the canonical route set (parity with the Hono
 // routes file):
 //   POST   ""              → create (201, {id})           [hasCreate]
@@ -220,7 +220,7 @@ export function buildPyRoutesFile(
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
   hasDispatch = false,
-  /** Non-hosted id targets branded in app/domain/ids.py (M-T4.4).  Unused
+  /** Non-hosted id targets branded in <context>/contracts.py (M-T4.4).  Unused
    *  since the id imports derive from the `ref()` markers the id spellings
    *  write (M-T9.84) — kept so the orchestrator's call shape is unchanged. */
   _extraIdNames: readonly string[] = [],
@@ -368,7 +368,7 @@ export function buildPyRoutesFile(
   );
 }
 
-/** `app.http.problem` names this routes file references. */
+/** `app.platform.http.problem` names this routes file references. */
 /** The repo method a MUTATION route loads through: `get_by_id_for_write` when
  *  the aggregate carries a `writeScopeFilter` (authorization — the
  *  write scope is narrower than the read scope), else `get_by_id` (byte-
@@ -949,7 +949,7 @@ function byIdRoute(
   );
 }
 
-/** The `app.auth.user` accessor import the history path needs, or `null`.
+/** The `app.platform.auth.user` accessor import the history path needs, or `null`.
  *
  *  Two readers, two accessors (see the call site): the mapper's mask blocks
  *  take the non-raising `current_user`, the route's `requires` gate takes the

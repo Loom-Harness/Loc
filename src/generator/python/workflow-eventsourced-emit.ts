@@ -10,12 +10,12 @@ import { lines } from "../../util/code-builder.js";
 import { pyRef } from "../_imports/python.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
+import { vRow } from "./layout.js";
 import { contextEventRowClassName } from "./py-columns.js";
 import { PY, pyIdType, pyVoOrEnum } from "./py-symbols.js";
 import { renderPyExpr } from "./render-expr.js";
 import { fromData, toData } from "./repository-eventsourced-builder.js";
 import { pyStateZero } from "./state-zero.js";
-import { PYM, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Event-sourced workflows on Python/FastAPI (workflow-and-applier.md A2-S5b) —
@@ -30,7 +30,7 @@ import { PYM, vRow } from "./layout.js";
 // target is a small class with PUBLIC attributes and the appliers render via a
 // dedicated stmt renderer with `thisName: "state"` (target → `state.field`,
 // value → `renderPyExpr(.., { thisName: "state" })`).  These helpers live in
-// `app/dispatch.py` (where the handlers are); the dispatch handler's ES branch
+// `app/host/dispatch.py` (where the handlers are); the dispatch handler's ES branch
 // (dispatch-builder.ts) folds-on-load and appends own-events.
 // ---------------------------------------------------------------------------
 
@@ -166,7 +166,7 @@ export function renderApplierStmt(s: StmtIR, indent: string): string {
 }
 
 /** The full fold block for one event-sourced workflow, emitted into
- *  `app/dispatch.py`: the `<Wf>State` class, per-applier fold functions, the
+ *  `app/host/dispatch.py`: the `<Wf>State` class, per-applier fold functions, the
  *  `_apply_<wf>` dispatch, the `_fold_<wf>` rehydrator, the stream load/append
  *  helpers, and the (de)serialisers. */
 export function esWorkflowFoldBlock(
@@ -177,7 +177,10 @@ export function esWorkflowFoldBlock(
   const T = esStateClass(wf);
   const corr = wf.correlationField as string;
   const corrId = corrIdClass(wf);
-  const row = pyRef(vRow(esEventRow(wf, ctx, resolveStreamContext)), esEventRow(wf, ctx, resolveStreamContext));
+  const row = pyRef(
+    vRow(esEventRow(wf, ctx, resolveStreamContext)),
+    esEventRow(wf, ctx, resolveStreamContext),
+  );
   const fns = esFns(wf);
   const fields = wf.stateFields ?? [];
   const eventNames = foldedEventNames(wf);

@@ -36,6 +36,7 @@ import {
   type PyPredicate,
   SQLALCHEMY_INTRINSIC_SQL,
 } from "./find-predicate.js";
+import { authModule, PYM, vRepo, vRow } from "./layout.js";
 import { PY_NUMERIC } from "./numeric-codec.js";
 import { rowClassName } from "./py-columns.js";
 import { PY } from "./py-symbols.js";
@@ -43,10 +44,9 @@ import { pyIgnoringOption } from "./read-scope-builder.js";
 import { renderPyExpr, renderPyNegatedGuard } from "./render-expr.js";
 import { wireValue } from "./repository-builder.js";
 import { pyWireToDomain } from "./routes-builder.js";
-import { authModule, PYM, vRepo, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
-// Query-time projection routes — `app/http/query_projections_routes.py`,
+// Query-time projection routes — `app/host/query_projections_routes.py`,
 // mounted at `/projections` (read-path-architecture.md rev.13).
 //
 // A QUERY-TIME projection (`from <Agg> where … join … select …`, no folds) is
@@ -96,8 +96,7 @@ const SELECT = pyRef("sqlalchemy", "select");
 const ROOT_MODEL = pyRef("pydantic", "RootModel");
 const FUNC = pyRef("sqlalchemy", "func");
 const schemaRow = (name: string): string => pyRef(vRow(name), name);
-const repoClass = (agg: string): string =>
-  pyRef(vRepo(agg), `${agg}Repository`);
+const repoClass = (agg: string): string => pyRef(vRepo(agg), `${agg}Repository`);
 
 export function buildPyQueryProjectionsFile(
   ctx: EnrichedBoundedContextIR,

@@ -46,6 +46,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
 import { provColumn, provenancedFieldsOf } from "../emit/provenance.js";
 import { externHookCall, externHookModuleName } from "../extern-builder.js";
+import { authModule, eventImportLines, vExternPackage } from "../layout.js";
 import { PY, pyIdType, pyNewId } from "../py-symbols.js";
 import { renderPyExpr, renderPyNegatedGuard, renderPyType } from "../render-expr.js";
 import {
@@ -61,7 +62,6 @@ import {
   stampEventsFor,
 } from "../stamp-call.js";
 import { pyRuleParams } from "../wire-policy-py.js";
-import { authModule, eventImportLines, vExternPackage } from "../layout.js";
 
 /** One operation body's exact emitted text plus its per-statement
  *  sub-regions — surfaced by `renderPyAggregate` (when `opFragments` is
@@ -77,7 +77,7 @@ export interface OpFragment {
 }
 
 // ---------------------------------------------------------------------------
-// Aggregate emission — `app/domain/<snake(agg)>.py`.  One module per
+// Aggregate emission — `<context>/domain.py`.  One module per
 // aggregate root: part classes first (so the root's containment
 // annotations resolve without forward refs), then the root class.
 //

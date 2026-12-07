@@ -36,14 +36,14 @@ import {
 } from "../../_test/assertion-target.js";
 import { type PrincipalTarget, renderTestPrincipal } from "../../_test/principal-target.js";
 import { JS_PY_REJECTION_CLASSES, rejectionClasses } from "../../_test/throw-kind.js";
+import { aggregateImportLines, authModule, PYM, vAgg, vDomainService } from "../layout.js";
 import { PY, pyIdType, pyVoOrEnum } from "../py-symbols.js";
 import { renderPyExpr, renderPyType } from "../render-expr.js";
 import { PY_CALENDAR_DATE } from "./calendar-date.js";
-import { aggregateImportLines, authModule, PYM, vAgg, vDomainService } from "../layout.js";
 
 /** Python leaves for the shared test-literal coercion rule
  *  (`_test/arg-coercion.ts`).  `<X>Id(…)` is the id class the generator emits
- *  into `app/domain/ids.py`; `datetime` parses via `fromisoformat`. */
+ *  into `<context>/contracts.py`; `datetime` parses via `fromisoformat`. */
 export const PY_TEST_LITERAL: TestValueTarget = {
   id: (rendered, targetName) => `${pyIdType(targetName)}(${rendered})`,
   datetime: (rendered) => `${PY.datetime}.fromisoformat(${rendered})`,
@@ -166,7 +166,7 @@ export function renderPyServiceTestsFile(
 /** Shared pytest-module renderer for any subject.  `subjectImport` names the
  *  module + symbols carrying the subject's own code (an aggregate's per-agg
  *  module, a service's ops module); `null` for a value object, imported through
- *  the `app.domain.value_objects` narrowing.  Symbols are narrowed to names the
+ *  the `<context>.contracts` narrowing.  Symbols are narrowed to names the
  *  body actually references. */
 function renderPySubjectTests(
   describeName: string,

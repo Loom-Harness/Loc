@@ -15,8 +15,8 @@ import { LogEvents } from "../_obs/log-events.js";
 import { camelId, DOMAIN_NAMES, opCreate, opDestroy, opOperation } from "../_symbols/plan.js";
 import { afterSavePlacement } from "../_workflow/after-save.js";
 import type { WorkflowStmtTarget } from "../_workflow/stmt-target.js";
-import { PY } from "./py-symbols.js";
 import { PYM } from "./layout.js";
+import { PY } from "./py-symbols.js";
 
 const RECORD_DOMAIN_OPERATION = pyRef(PYM.obsMetrics, "record_domain_operation");
 const SQLA_JSON = pyRef("sqlalchemy", "JSON");

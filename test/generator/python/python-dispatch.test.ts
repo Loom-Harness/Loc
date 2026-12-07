@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — in-process event dispatch (plan S15b, channels.md).
@@ -30,7 +31,7 @@ async function build() {
 describe("python event dispatch (sagas)", () => {
   it("emits the saga-state SQLAlchemy model + migration table", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     expect(schema).toContain("class OrderFulfillmentRow(Base):");
     expect(schema).toContain('__tablename__ = "order_fulfillments"');
     // Correlation column is the PK; saga state fields ride alongside.
@@ -46,7 +47,7 @@ describe("python event dispatch (sagas)", () => {
 
   it("starter handler loads-or-allocates the correlation row", async () => {
     const files = await build();
-    const dispatch = files.get("api/app/dispatch.py")!;
+    const dispatch = pyFile(files, "api/app/dispatch.py")!;
     expect(dispatch).toContain("async def _order_fulfillment_create_order_placed(");
     expect(dispatch).toContain("__key = str(p.order)");
     expect(dispatch).toContain("state = await _load_order_fulfillment(session, __key)");
@@ -62,7 +63,7 @@ describe("python event dispatch (sagas)", () => {
 
   it("reactor handler routes to the existing row or drops + logs event_unrouted", async () => {
     const files = await build();
-    const dispatch = files.get("api/app/dispatch.py")!;
+    const dispatch = pyFile(files, "api/app/dispatch.py")!;
     expect(dispatch).toContain("async def _order_fulfillment_on_shipment_requested(");
     expect(dispatch).toContain(
       'log("warn", "event_unrouted", workflow="OrderFulfillment", event_type="ShipmentRequested", key=__key)',
@@ -73,7 +74,7 @@ describe("python event dispatch (sagas)", () => {
 
   it("dispatcher isinstance-fans events to handlers, passing itself for re-entry", async () => {
     const files = await build();
-    const dispatch = files.get("api/app/dispatch.py")!;
+    const dispatch = pyFile(files, "api/app/dispatch.py")!;
     expect(dispatch).toContain("class InProcessDispatcher:");
     expect(dispatch).toContain("if isinstance(event, ShipmentRequested):");
     expect(dispatch).toContain(
@@ -93,8 +94,8 @@ describe("python event dispatch (sagas)", () => {
 
   it("routes construct repositories with the live dispatcher instead of the Noop", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain("from app.dispatch import make_dispatcher");
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
+    expect(routes).toContain("from app.host.dispatch import make_dispatcher");
     expect(routes).toContain("return OrderRepository(session, make_dispatcher(session))");
     expect(routes).not.toContain("NoopDomainEventDispatcher");
   });
@@ -113,12 +114,12 @@ describe("python event dispatch (sagas)", () => {
     const source = FIXTURE.replace(/channel Lifecycle \{[\s\S]*?\n {6}\}\n/, "");
     expect(source).not.toContain("channel Lifecycle");
     const files = await generateSystemFiles(source);
-    const dispatch = files.get("api/app/dispatch.py");
+    const dispatch = pyFile(files, "api/app/dispatch.py");
     expect(dispatch, "no dispatch module for an uncarried saga").toBeDefined();
     expect(dispatch).toContain("async def _order_fulfillment_create_order_placed(");
     expect(dispatch).toContain("async def _order_fulfillment_on_shipment_requested(");
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain("from app.dispatch import make_dispatcher");
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
+    expect(routes).toContain("from app.host.dispatch import make_dispatcher");
     expect(routes).not.toContain("NoopDomainEventDispatcher");
   });
 
@@ -128,7 +129,7 @@ describe("python event dispatch (sagas)", () => {
   // in-process dispatcher — the honest residue of the deleted block.
   it("the channel still decides the realtime tee, and only that", async () => {
     const source = FIXTURE.replace(/channel Lifecycle \{[\s\S]*?\n {6}\}\n/, "");
-    const dispatch = (await generateSystemFiles(source)).get("api/app/dispatch.py")!;
+    const dispatch = pyFile(await generateSystemFiles(source), "api/app/dispatch.py")!;
     expect(dispatch).toContain(
       "def make_dispatcher(session: AsyncSession) -> PostCommitDispatcher:",
     );

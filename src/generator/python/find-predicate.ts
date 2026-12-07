@@ -25,9 +25,9 @@ import { renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { pyRef } from "../_imports/python.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { authModule, vRow } from "./layout.js";
 import { columnsForFields, joinRowClassName, rowClassName } from "./py-columns.js";
 import { PY_INTRINSIC_RENDERERS, renderPyExpr } from "./render-expr.js";
-import { authModule, PYM, vRow } from "./layout.js";
 
 const N = DOMAIN_NAMES.python;
 
@@ -754,7 +754,7 @@ function isColumnRooted(e: ExprIR): boolean {
 // A relational (or embedded) aggregate's read restrictions are not ANDed into
 // its repository reads: SQLAlchemy's global-criteria hook — `do_orm_execute`
 // + `with_loader_criteria` — applies them to every ORM read, generated once in
-// `app/db/read_scope.py` (`read-scope-builder.ts`).  What stays here is the
+// `app/platform/db/read_scope.py` (`read-scope-builder.ts`).  What stays here is the
 // in-app form for the blob shapes (`shape: document`, the event-sourced
 // stream), whose rows expose no queryable columns, and the WRITE-scope guard,
 // which narrows command loads only.

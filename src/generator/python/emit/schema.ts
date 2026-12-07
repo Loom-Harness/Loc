@@ -275,7 +275,9 @@ export function renderPySchema(
       body,
       "",
     ),
-    rows: models.flatMap((m) => [...m.matchAll(/^class (\w+)\(Base\):/gm)].map((r) => r[1]!)),
+    rows: models.flatMap((m) =>
+      [...m.matchAll(/^class (\w+)\(/gm)].map((r) => r[1]!).filter((n) => n !== "Base"),
+    ),
   };
 }
 
@@ -288,7 +290,9 @@ export function renderPyPlatformSchema(ctx: EnrichedBoundedContextIR): PyModels 
     text: lines(
       `"""SQLAlchemy models of the runtime tables.  Auto-generated."""`,
       "",
-      "from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column",
+      models.length > 0
+        ? "from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column"
+        : "from sqlalchemy.orm import DeclarativeBase",
       "",
       "",
       "class Base(DeclarativeBase):",
@@ -298,7 +302,9 @@ export function renderPyPlatformSchema(ctx: EnrichedBoundedContextIR): PyModels 
       models.join("\n\n\n"),
       "",
     ),
-    rows: models.flatMap((m) => [...m.matchAll(/^class (\w+)\(Base\):/gm)].map((r) => r[1]!)),
+    rows: models.flatMap((m) =>
+      [...m.matchAll(/^class (\w+)\(/gm)].map((r) => r[1]!).filter((n) => n !== "Base"),
+    ),
   };
 }
 

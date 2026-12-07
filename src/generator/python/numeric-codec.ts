@@ -1,7 +1,7 @@
 import { pyRef } from "../_imports/python.js";
 import type { NumericTarget } from "../_numeric/target.js";
-import { PY } from "./py-symbols.js";
 import { PYM } from "./layout.js";
+import { PY } from "./py-symbols.js";
 
 const MONEY_STR = pyRef(PYM.dbWire, "money_str");
 

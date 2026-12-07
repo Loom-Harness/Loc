@@ -7,7 +7,7 @@
 //
 // Three emitted pieces, mirroring the Hono port one-for-one:
 //
-//   1. `app/audit/history.py` — the `AuditEntry` / `AuditFieldChange` response
+//   1. `app/platform/audit/history.py` — the `AuditEntry` / `AuditFieldChange` response
 //      models and the two pure helpers.  Shape-only, so one copy serves every
 //      audited aggregate.
 //   2. A per-aggregate `_<agg>_audit_entry(row)` mapper in the routes module —
@@ -27,9 +27,9 @@ import { maskedHistoryFields, unmaskedHistoryFields } from "../../../ir/util/aud
 import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 import { pyRef } from "../../_imports/python.js";
+import { authModule, PYM, vRoutes } from "../layout.js";
 import { pyIdType } from "../py-symbols.js";
 import { renderPyExpr } from "../render-expr.js";
-import { authModule, PYM, vRoutes } from "../layout.js";
 
 // What the per-aggregate mapper references, as `ref()` markers (the routes
 // module's import block derives from use).

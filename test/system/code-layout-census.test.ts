@@ -56,7 +56,7 @@ const BACKEND_LAYOUTS: Readonly<Record<string, BackendLayout>> = {
     roots: ["src/generator/python"],
     layoutModule: "src/generator/python/layout.ts",
     folder:
-      /(?:^|[\s.])app\.(?:domain|db|http|application|obs)\b|(?:^|\/)app\/(?:domain|db|http|application|obs)\/|from \.{1,2}(?:domain|db|http|application|obs)\b/g,
+      /(?:^|[\s.])app\.(?:domain|db|http|application|obs|auth|resources|platform|kernel|host)\b|(?:^|\/)app\/(?:domain|db|http|application|obs|auth|resources|platform|kernel|host)\/|from \.{1,2}(?:domain|db|http|application|obs)\b/g,
   },
   vanilla: {
     roots: ["src/generator/elixir"],

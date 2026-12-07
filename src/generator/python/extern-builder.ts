@@ -4,9 +4,9 @@ import { operationBodyUsesCurrentUser } from "../../ir/util/op-gates.js";
 import { lines } from "../../util/code-builder.js";
 import { pythonIdent, snake } from "../../util/naming.js";
 import { spellMarkers } from "../_imports/symbol.js";
+import { authModule, contextFiles, PYM, vAgg, vIds, vVo } from "./layout.js";
 import { emptyPyTypeImports, visitPyTypeImports } from "./py-type-imports.js";
 import { renderPyType } from "./render-expr.js";
-import { authModule, contextFiles, PYM, vAgg, vIds, vVo } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Extern operation seam — the Python domain extension point
@@ -28,7 +28,7 @@ import { authModule, contextFiles, PYM, vAgg, vIds, vVo } from "./layout.js";
 // never succeeds silently.
 //
 //   * one MODULE per aggregate with an extern op:
-//       `app/domain/extern/<agg>_extern.py` — one `def <op>(<agg>, …)` per
+//       `<context>/extern/<agg>_extern.py` — one `def <op>(<agg>, …)` per
 //       extern op, each raising `NotImplementedError` until filled in.  It
 //       carries the `loom:scaffold-once` marker so `ddd generate system`
 //       re-runs PRESERVE the user's filled-in implementation (see

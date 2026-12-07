@@ -8,10 +8,10 @@
 // ships a compose Postgres), applies the generated SQL migrations via
 // `run_migrations(engine)`, wires the context's repositories, and runs the body.
 //
-// A context with workflows, in a deployable whose `app/dispatch.py` defines the
+// A context with workflows, in a deployable whose `app/host/dispatch.py` defines the
 // SYNCHRONOUS `InProcessDispatcher(session)`, wires it so a `save`'s emitted
 // event fires its reactors inline; any other context — including one whose
-// deployable emits no `app/dispatch.py` at all — uses
+// deployable emits no `app/host/dispatch.py` at all — uses
 // `NoopDomainEventDispatcher()`.
 //
 // v1 constraint (`loom.integration-find-must-bind`, shared with node): a
@@ -36,6 +36,7 @@ import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { pyRef } from "../../_imports/python.js";
 import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js";
 import { renderTestPrincipal } from "../../_test/principal-target.js";
+import { aggregateImportLines, authModule, PYM, vAgg, vRepo } from "../layout.js";
 import { PY } from "../py-symbols.js";
 import { renderPyExpr } from "../render-expr.js";
 import { pyStampedSaveLines } from "../stamp-call.js";
@@ -51,7 +52,6 @@ import {
   renderTestExpr,
   TEST_PRINCIPAL_CALL,
 } from "./tests.js";
-import { aggregateImportLines, authModule, PYM, vAgg, vRepo } from "../layout.js";
 
 /** A repository find on `agg` named `name`, or undefined. */
 function findRepoQuery(name: string, aggName: string, ctx: BoundedContextIR): FindIR | undefined {
@@ -287,7 +287,7 @@ function renderTest(
 
 /** Emit `tests/test_<ctx>_integration.py` for a context that declares
  *  integration tests, or null when it declares none.  `inProcessDispatcher` says
- *  whether the deployable's `app/dispatch.py` defines `InProcessDispatcher` — the
+ *  whether the deployable's `app/host/dispatch.py` defines `InProcessDispatcher` — the
  *  caller reads it off the emitted module, so the import cannot name a module
  *  or class that does not exist. */
 export function renderPyContextIntegrationTest(
@@ -338,7 +338,9 @@ export function renderPyContextIntegrationTest(
       `from ${PYM.dbMigrate} import run_migrations`,
     ],
   );
-  out.push(...aggregateImportLines(repoAggs.filter((a) => mentions(bodyStr, a.name)).map((a) => a.name)));
+  out.push(
+    ...aggregateImportLines(repoAggs.filter((a) => mentions(bodyStr, a.name)).map((a) => a.name)),
+  );
   out.push("");
   out.push("");
   // A per-test session bound to the app's real engine — TEST_DATABASE_URL-driven so it

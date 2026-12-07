@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — per-request transaction boundary (read-after-create fix).
@@ -28,7 +29,7 @@ async function build(source: string) {
 describe("python per-request transaction boundary", () => {
   it("get_session reads the middleware-owned request session (no post-response commit)", async () => {
     const files = await build(FIXTURE);
-    const engine = files.get("api/app/db/engine.py")!;
+    const engine = pyFile(files, "api/app/db/engine.py")!;
     // The request-scoped session lives on a ContextVar set by the middleware.
     expect(engine).toContain("request_session: ContextVar[AsyncSession | None] = ContextVar(");
     // On the request path, get_session hands back the middleware's session and
@@ -43,7 +44,7 @@ describe("python per-request transaction boundary", () => {
 
   it("emits a pure-ASGI TransactionMiddleware that commits before the response starts", async () => {
     const files = await build(FIXTURE);
-    const tx = files.get("api/app/db/transaction.py")!;
+    const tx = pyFile(files, "api/app/db/transaction.py")!;
     expect(tx).toContain("class TransactionMiddleware:");
     expect(tx).toContain(
       "async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:",
@@ -60,8 +61,8 @@ describe("python per-request transaction boundary", () => {
 
   it("mounts TransactionMiddleware inside CORS/obs so the commit brackets the route", async () => {
     const files = await build(FIXTURE);
-    const main = files.get("api/app/main.py")!;
-    expect(main).toContain("from app.db.transaction import TransactionMiddleware");
+    const main = pyFile(files, "api/app/main.py")!;
+    expect(main).toContain("from app.platform.db.transaction import TransactionMiddleware");
     const txAt = main.indexOf("app.add_middleware(TransactionMiddleware)");
     const corsAt = main.indexOf("app.add_middleware(\n    CORSMiddleware");
     const obsAt = main.indexOf("app.add_middleware(ObservabilityMiddleware)");

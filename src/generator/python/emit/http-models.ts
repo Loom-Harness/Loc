@@ -17,6 +17,7 @@ import {
   pyMoneyGrammar,
   pyMoneyIntegerDigits,
 } from "../codec-spelling.js";
+import { PYM, vWire } from "../layout.js";
 import { PY, pyVoOrEnum } from "../py-symbols.js";
 import { PY_CALENDAR_DATE } from "./calendar-date.js";
 import {
@@ -25,7 +26,6 @@ import {
   createModelValidator,
   withFieldConstraint,
 } from "./wire-constraints.js";
-import { PYM, vWire } from "../layout.js";
 
 // Symbols the wire-model module and the wire-typed annotations reference —
 // written as `ref()` markers, so each module's import block derives from use.
@@ -66,7 +66,7 @@ export function wireVoRef(name: string, alias?: string): string {
 // ---------------------------------------------------------------------------
 
 /** Name of the shared uuid-constrained string alias emitted into
- *  `app/http/wire_models.py`.  Referenced by every request-side reference
+ *  `app/platform/http/wire_models.py`.  Referenced by every request-side reference
  *  (`X id`) annotation — request DTO fields, find query parameters and
  *  explicit-handler parameters alike — so the constraint and the published
  *  `format: uuid` are declared in exactly one place. */
@@ -87,7 +87,7 @@ const PY_UUID_STR_DEF = [
 ];
 
 /** Name of the shared money-format string alias emitted into
- *  `app/http/wire_models.py`.  Referenced by every REQUEST-side `money`
+ *  `app/platform/http/wire_models.py`.  Referenced by every REQUEST-side `money`
  *  annotation, so the wire grammar is declared in exactly one place. */
 export const PY_MONEY_STR = "MoneyStr";
 
@@ -148,7 +148,7 @@ const PY_MONEY_STR_DEF = [
 ];
 
 /** Name of the shared "this is a JSON number" guard emitted into
- *  `app/http/wire_models.py`, and the aliases that carry it. */
+ *  `app/platform/http/wire_models.py`, and the aliases that carry it. */
 export const PY_WIRE_NUM = "WireNum";
 export const PY_WIRE_INT = "WireInt";
 
@@ -192,7 +192,7 @@ const PY_WIRE_NUM_DEF = [
 ];
 
 /** Name of the shared int32-constrained alias emitted into
- *  `app/http/wire_models.py`.  The twin of `UuidStr`, for the same reason: a
+ *  `app/platform/http/wire_models.py`.  The twin of `UuidStr`, for the same reason: a
  *  declared `int` is an `int4` COLUMN, and both the bound and the published
  *  `format: int32` should be stated in exactly one place. */
 export const PY_INT32 = "Int32";
@@ -265,7 +265,7 @@ const PY_INT32_PARAM_DEF = [
 ];
 
 /** Name of the shared NUL-rejecting string alias emitted into
- *  `app/http/wire_models.py`. */
+ *  `app/platform/http/wire_models.py`. */
 export const PY_WIRE_STR = "WireStr";
 
 /** Python source of the `WireStr` alias.

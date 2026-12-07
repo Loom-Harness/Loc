@@ -33,8 +33,8 @@ import { RUNTIME_TABLES } from "../../util/runtime-tables.js";
 import { timerClaimSql, timerPollMs } from "../../util/timer.js";
 import { pyModule, pyRef } from "../_imports/python.js";
 import { ref } from "../_imports/symbol.js";
-import { PY, pyNewId } from "./py-symbols.js";
 import { eventImportLines, PYM } from "./layout.js";
+import { PY, pyNewId } from "./py-symbols.js";
 
 const PROCRASTINATE = ref(pyModule("procrastinate"));
 
@@ -112,11 +112,11 @@ function tickEventNames(timers: readonly TimerSourceIR[]): string[] {
 }
 
 /**
- * Render `app/scheduling.py` for a deployable's owned timers.  `eventByName`
+ * Render `app/host/scheduling.py` for a deployable's owned timers.  `eventByName`
  * resolves each timer's `for:` event to its declared field shape (for the tick
  * struct).  `hasDispatch` gates whether the in-process dispatcher exists — a
  * timer whose event nothing reacts to (no carrying channel) dispatches into the
- * no-op default instead of crashing on a missing `app.dispatch` import.
+ * no-op default instead of crashing on a missing `app.host.dispatch` import.
  */
 export function renderPyTimerScheduler(
   timers: readonly TimerSourceIR[],

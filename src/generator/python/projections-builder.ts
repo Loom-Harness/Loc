@@ -14,15 +14,15 @@ import {
   SCHEMA_NAMES,
 } from "../_symbols/plan.js";
 import { responsePyType } from "./emit/http-models.js";
+import { authModule, PYM, vRow } from "./layout.js";
 import { PY } from "./py-symbols.js";
 import { renderPyNegatedGuard } from "./render-expr.js";
 import { errorResponsesKwarg } from "./routes-builder.js";
 import { pyNotFoundRaise } from "./wire-policy-py.js";
 import { instanceFieldValue } from "./workflows-builder.js";
-import { authModule, PYM, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
-// Projection read-model routes — `app/http/projections_routes.py`, mounted at
+// Projection read-model routes — `app/host/projections_routes.py`, mounted at
 // `/projections` (projection.md).  The read side of a projection: pure SELECTs
 // over the `<Proj>Row` read-model table the dispatch fold upserts.
 //

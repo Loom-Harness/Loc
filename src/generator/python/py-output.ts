@@ -79,7 +79,9 @@ export class PyOutputMap extends EmissionSink {
     if (!path.endsWith(".py")) return content;
     const layout = this.layout;
     const resolve = layout ? (t: string) => resolveVirtualModules(t, layout.resolve) : undefined;
-    const isFixedModule = layout ? (m: string) => FIXED_MODULES.has(m) || layout.isModelsModule(m) : undefined;
+    const isFixedModule = layout
+      ? (m: string) => FIXED_MODULES.has(m) || layout.isModelsModule(m)
+      : undefined;
     return mapStubContent(content, (text) => {
       const named = resolve ? resolve(text) : text;
       for (const sym of resolveMarkers(named).used) this.referenced.add(sym.module);
@@ -93,7 +95,9 @@ export class PyOutputMap extends EmissionSink {
   /** Fail closed: no emitted file may carry an unresolved import marker. */
   assertFinal(): this {
     if (this.merged.size > 0) {
-      throw new Error(`python output: merged modules not sealed: ${[...this.merged.keys()].join(", ")}`);
+      throw new Error(
+        `python output: merged modules not sealed: ${[...this.merged.keys()].join(", ")}`,
+      );
     }
     for (const [path, content] of this) assertNoMarkers(path, content);
     return this;

@@ -3,9 +3,9 @@ import type { BoundedContextIR, EventIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { PY_IMPORTS, pyRef } from "../../_imports/python.js";
 import { DOMAIN_NAMES, PYTHON_RUNTIME } from "../../_symbols/plan.js";
+import { PY_FILES, PYM } from "../layout.js";
 import { PY } from "../py-symbols.js";
 import { renderPyType } from "../render-expr.js";
-import { PY_FILES, PYM } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Events.  One frozen dataclass per event (class identity is the
@@ -111,7 +111,7 @@ const POST_COMMIT_LINES: readonly string[] = [
 const COPY_CONTEXT = pyRef("contextvars", "copy_context");
 const CREATE_TASK = pyRef("asyncio", "create_task");
 
-/** The outermost link `make_dispatcher` returns (app/dispatch.py).
+/** The outermost link `make_dispatcher` returns (app/host/dispatch.py).
  *
  *  `keepFrame`: some aggregate may dispatch inside an event-origin frame of
  *  its own (`eventsKeepOriginFrame`: a tenant-scoped stream's, or a

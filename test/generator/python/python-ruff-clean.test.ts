@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { onBackend } from "../../_helpers/backend-system.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // The generated FastAPI project is gated by `ruff check` (python-build.yml).
 // These pin three shapes that emitted ruff-failing code, reproduced from the
@@ -26,7 +27,10 @@ async function build(source: string = SHOWCASE): Promise<Map<string, string>> {
 const UNREAD_ADHOC = SHOWCASE.replace('  for q in adhoc { q.addPipeline("adhoc") }', "");
 
 function fileEndingWith(files: Map<string, string>, suffix: string): string {
-  for (const [k, v] of files) if (k.endsWith(suffix)) return v;
+  {
+    const f = pyFile(files, suffix);
+    if (f !== undefined) return f;
+  }
   throw new Error(`no generated file ending with ${suffix}`);
 }
 

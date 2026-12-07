@@ -5,8 +5,8 @@ import { pyRef } from "../_imports/python.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
 import { renderStmtChunksWith, renderStmtsWith, type StmtTarget } from "../_stmt/target.js";
 import { pyLineageValue } from "./codec-spelling.js";
-import { PY } from "./py-symbols.js";
 import { PYM, vEvent } from "./layout.js";
+import { PY } from "./py-symbols.js";
 
 const prov = (n: string): string => pyRef(PYM.provenance, n);
 const PROV = {

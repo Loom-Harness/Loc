@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 const REPO = "api/app/db/repositories/customer_repository.py";
 const SCOPE = "api/app/db/read_scope.py";
@@ -45,8 +46,8 @@ async function build(source: string): Promise<Map<string, string>> {
 describe("python generator — capability filter (read-scope hook)", () => {
   it("hosts the filter in the hook and spells it in no repository read", async () => {
     const files = await build(SRC);
-    const repo = files.get(REPO)!;
-    const scope = files.get(SCOPE)!;
+    const repo = pyFile(files, REPO)!;
+    const scope = pyFile(files, SCOPE)!;
     expect(repo).toBeDefined();
     expect(scope).toBeDefined();
 
@@ -55,7 +56,7 @@ describe("python generator — capability filter (read-scope hook)", () => {
     );
     expect(scope).toContain('event.listen(Session, "do_orm_execute", _read_scope)');
     // The package init installs it, so every importer of `app.db` gets it.
-    expect(files.get("api/app/db/__init__.py")).toContain("install_read_scope()");
+    expect(pyFile(files, "api/app/db/__init__.py")).toContain("install_read_scope()");
 
     // The reads carry only their own predicates.
     expect(repo).not.toContain("is_deleted)");
@@ -86,10 +87,10 @@ system Shop {
   deployable api { platform: python, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 4000 }
 }
 `);
-    const repo = files.get("api/app/db/repositories/plain_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/plain_repository.py")!;
     expect(repo).toBeDefined();
-    expect(files.has(SCOPE)).toBe(false);
-    expect(files.get("api/app/db/__init__.py")).toBe("");
+    expect(pyHas(files, SCOPE)).toBe(false);
+    expect(pyFile(files, "api/app/db/__init__.py")).toBe("");
     expect(repo).toContain(
       "await self._session.execute(select(PlainRow).order_by(*_order).limit(page_size).offset(offset))",
     );
@@ -126,9 +127,9 @@ system Shop {
   deployable api { platform: python, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 4000 }
 }
 `);
-    const repo = files.get(EMBED_REPO)!;
+    const repo = pyFile(files, EMBED_REPO)!;
     expect(repo).toBeDefined();
-    expect(files.get(SCOPE)).toContain(
+    expect(pyFile(files, SCOPE)).toContain(
       "with_loader_criteria(CartRow, lambda cls: not_(cls.archived), include_aliases=True)",
     );
     expect(repo).toContain("rows = (await self._session.execute(select(CartRow))).scalars().all()");
@@ -158,8 +159,8 @@ system Shop {
   deployable api { platform: python, contexts: [Sales], dataSources: [salesState], serves: SalesApi, auth: required, port: 4000 }
 }
 `);
-    const repo = files.get(EMBED_REPO)!;
-    const scope = files.get(SCOPE)!;
+    const repo = pyFile(files, EMBED_REPO)!;
+    const scope = pyFile(files, SCOPE)!;
     expect(repo).toBeDefined();
     // Built from the principal on each execution: a lambda's closure values
     // would be cached across requests.
@@ -175,7 +176,7 @@ system Shop {
   });
 
   it("keeps the embedded no-filter path on the primary-key get", async () => {
-    const repo = (
+    const repo = pyFile(
       await build(`
 system Shop {
   subdomain Sales {
@@ -191,8 +192,9 @@ system Shop {
   resource salesState { for: Sales, kind: state, use: pg }
   deployable api { platform: python, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 4000 }
 }
-`)
-    ).get(EMBED_REPO)!;
+`),
+      EMBED_REPO,
+    )!;
     expect(repo).toBeDefined();
     expect(repo).toContain("row = await self._session.get(CartRow, id)");
     expect(repo).toContain("rows = (await self._session.execute(select(CartRow))).scalars().all()");

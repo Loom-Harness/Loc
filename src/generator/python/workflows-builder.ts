@@ -71,6 +71,7 @@ import { pyHistoryReaderModule, pyHistoryReaderName } from "./emit/audit-history
 import { responsePyType } from "./emit/http-models.js";
 import { withFieldConstraint } from "./emit/wire-constraints.js";
 import { entryErrorPyLines, entryResultPyLines } from "./entry-result-emit.js";
+import { PYM, vEvent, vRow } from "./layout.js";
 import { PY_NUMERIC } from "./numeric-codec.js";
 import { pyResponsesKwarg } from "./openapi-responses-py.js";
 import { pyProjectionRowReader, pyProjectionRowsReader } from "./projections-builder.js";
@@ -107,10 +108,9 @@ import {
   sendsNeedUser,
   undoListDecl,
 } from "./workflow-steps-emit.js";
-import { PYM, vEvent, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
-// Workflow routes — `app/http/workflows_routes.py`, mounted at
+// Workflow routes — `app/host/workflows_routes.py`, mounted at
 // `/workflows`.  One `POST /workflows/<snake(wf)>` per command-surfaced
 // workflow (parity with the Hono workflow builder): params coerce to
 // domain locals, the body's WorkflowStmtIR sequence executes over the
@@ -148,9 +148,9 @@ const SELECT = pyRef("sqlalchemy", "select");
 const SIMPLE_NAMESPACE = pyRef("types", "SimpleNamespace");
 const IN_CHILD_CONTEXT = pyRef(PYM.obsLog, "in_child_context");
 const DOMAIN_EVENT = pyRef(PYM.kernelEvents, "DomainEvent");
-/** A workflow's persisted correlation row class (`app.db.schema`). */
+/** A workflow's persisted correlation row class (`app.platform.db.schema`). */
 const rowRef = (wf: WorkflowIR): string => pyRef(vRow(`${wf.name}Row`), `${wf.name}Row`);
-/** An `app.dispatch` fold helper (event-sourced saga reads). */
+/** An `app.host.dispatch` fold helper (event-sourced saga reads). */
 const dispatchFn = (name: string): string => pyRef(PYM.dispatch, name);
 /** A domain event class. */
 const eventRef = (name: string): string => pyRef(vEvent(name), name);
@@ -165,11 +165,11 @@ export function buildPyWorkflowsFile(
   sys?: SystemIR,
   /** Source-map (workflow-body statement regions) — allocated by
    *  the caller (`src/generator/python/index.ts`) ONLY when a recorder is
-   *  present.  `app/http/workflows_routes.py` pools every command workflow,
+   *  present.  `app/host/workflows_routes.py` pools every command workflow,
    *  so it never gets a `sourcemap.file(...)` whole-file region (mirrors the
    *  Elixir pooled-file precedent) — these fragment-only statement regions
    *  are the only mapping this file gets.  Reactor / event-`create` starter
-   *  bodies live in `dispatch-builder.ts` (`app/dispatch.py`), out of
+   *  bodies live in `dispatch-builder.ts` (`app/host/dispatch.py`), out of
    *  scope. */
   opFragments?: OpFragment[],
   /** The request a workflow `send` constructs, per sent record. */
@@ -256,7 +256,7 @@ export function buildPyWorkflowsFile(
   // F58 — the saga-row loader for every command route that load-or-allocates
   // its correlation row.  Structurally identical to `dispatch-builder.ts`'s
   // `stateHelpers`, emitted locally so `workflows_routes.py` stays
-  // self-contained (a channel-less project has no `app/dispatch.py` loaders at
+  // self-contained (a channel-less project has no `app/host/dispatch.py` loaders at
   // all).  Empty for stateless / event-sourced / key-less workflows.
   const sagaLoaders = wfs
     .filter((wf) => !!commandCreateCorrelationParam(wf))
@@ -818,7 +818,7 @@ function instanceRoutes(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): string {
 }
 
 /** `read_<wf>_instances` — the module-scope instance list reader in
- *  `app/http/workflows_routes.py`. */
+ *  `app/host/workflows_routes.py`. */
 function pyInstancesReader(wf: { name: string }): string {
   return `read_${DOMAIN_NAMES.python.stem(wf.name)}_instances`;
 }
@@ -928,7 +928,7 @@ export function pyWorkflowStmtTarget(
     // A workflow's instance rows through the module-scope instance readers the
     // instance routes call.  The read gate is a leading `requires`.
     // A folded projection's rows through the readers its read routes call
-    // (`app/http/projections_routes.py`).  The read gate is a leading
+    // (`app/host/projections_routes.py`).  The read gate is a leading
     // `requires`; a tenant-scoped fold's readers take the actor.
     projectionLet: (st, i) => {
       const v = DOMAIN_NAMES.python.binding(st.name);
@@ -952,9 +952,7 @@ export function pyWorkflowStmtTarget(
       const v = DOMAIN_NAMES.python.binding(st.name);
       const wf = { name: st.workflowName };
       if (st.read.op === "all")
-        return [
-          `${i}${v} = await ${pyRef(PYM.workflowsRoutes, pyInstancesReader(wf))}(session)`,
-        ];
+        return [`${i}${v} = await ${pyRef(PYM.workflowsRoutes, pyInstancesReader(wf))}(session)`];
       const key = renderPyExpr(st.read.key, rctx);
       return [
         `${i}${v} = await ${pyRef(PYM.workflowsRoutes, pyInstanceReader(wf))}(session, str(${key}))`,

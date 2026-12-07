@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 /** One system, four aggregates: the three boolean positions on a TPH concrete
  *  and the non-TPH control.  `filter` is spelled directly rather than through
@@ -69,9 +70,9 @@ system S {
 
 async function file(suffix: string): Promise<string> {
   const all = await generateSystemFiles(src);
-  const key = [...all.keys()].find((k) => k.endsWith(suffix));
+  const key = pyHas(all, suffix) ? suffix : undefined;
   expect(key, `${suffix} not emitted`).toBeDefined();
-  return all.get(key as string) as string;
+  return pyFile(all, key!) as string;
 }
 
 /** The read-scope hook, where every read restriction is rendered once. */
@@ -80,7 +81,7 @@ const scope = (): Promise<string> => file("app/db/read_scope.py");
 describe("a TPH-nullable bool column in boolean position (F15)", () => {
   it("the schema really declares the column nullable — the premise, not an assumption", async () => {
     const all = await generateSystemFiles(src);
-    const schema = all.get([...all.keys()].find((k) => k.endsWith("app/db/schema.py")) as string)!;
+    const schema = pyFile(all, "app/db/schema.py")!;
     expect(schema).toContain("archived: Mapped[bool | None]");
     // …and the control's is not, which is why the control may keep `not_`.
     expect(schema).toContain("archived: Mapped[bool] = mapped_column(Boolean)");

@@ -1,4 +1,4 @@
-// `app/db/read_scope.py` — every declared read restriction, applied by ONE
+// `app/platform/db/read_scope.py` — every declared read restriction, applied by ONE
 // SQLAlchemy ORM hook rather than ANDed into each repository read.
 //
 // The restrictions are the `readScope` fact (`src/ir/enrich/read-scope.ts`):
@@ -56,8 +56,8 @@ import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { PYTHON_RUNTIME } from "../_symbols/plan.js";
 import { lowerRestrictionToSqlAlchemy } from "./find-predicate.js";
-import { rowClassName } from "./py-columns.js";
 import { authModule, PYM, vRow } from "./layout.js";
+import { rowClassName } from "./py-columns.js";
 
 const sa = (name: string): string => pyRef("sqlalchemy", name);
 const orm = (name: string): string => pyRef("sqlalchemy.orm", name);
@@ -67,7 +67,7 @@ const COLLECTION = pyRef("collections.abc", "Collection");
 /** The execution option a read's `ignoring` clause rides on. */
 export const PY_IGNORING_OPTION = PYTHON_RUNTIME.ignoringOption;
 
-/** `install_read_scope` — the hook's installer, called from `app/db/__init__.py`. */
+/** `install_read_scope` — the hook's installer, called from `app/platform/db/__init__.py`. */
 export const PY_INSTALL_READ_SCOPE = pyRef(PYM.dbReadScope, "install_read_scope");
 
 /** The `.execution_options(ignoring=…)` suffix a read with an `ignoring`
@@ -113,7 +113,7 @@ function scopeHosts(
   return hosts;
 }
 
-/** `app/db/read_scope.py`, or null when no aggregate carries a restriction. */
+/** `app/platform/db/read_scope.py`, or null when no aggregate carries a restriction. */
 export function buildPyReadScopeFile(
   contexts: readonly EnrichedBoundedContextIR[],
   sqlScoped: (agg: EnrichedAggregateIR) => boolean,

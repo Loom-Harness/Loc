@@ -9,8 +9,8 @@
 import type { BoundedContextIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { pyRef } from "../_imports/python.js";
 import { errorStatusJsonSchema, opUnionResponses } from "../_payload/union-wire.js";
-import { pyProblemResponseEntry } from "./wire-policy-py.js";
 import { PYM } from "./layout.js";
+import { pyProblemResponseEntry } from "./wire-policy-py.js";
 
 /** The module that declares ProblemDetails and the op-return union bodies. */
 const PROBLEM_MODULE = PYM.httpProblem;

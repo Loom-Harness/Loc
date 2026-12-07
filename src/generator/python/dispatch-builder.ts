@@ -60,6 +60,7 @@ import { renderWorkflowStmtChunks } from "../_workflow/stmt-target.js";
 import { pyCalendarDateWire, pyEnvelopeInstant, pyMoneyWire } from "./codec-spelling.js";
 import type { OpFragment } from "./emit/aggregate.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
+import { aggregateImportLines, eventImportLines, PYM, vRepo, vRow } from "./layout.js";
 import { PY_NUMERIC, pyEventSourcedDecimalDecode } from "./numeric-codec.js";
 import { PY, pyIdType, pyVoOrEnum } from "./py-symbols.js";
 import { renderPyExpr } from "./render-expr.js";
@@ -76,10 +77,9 @@ import {
   undoListDecl,
 } from "./workflow-steps-emit.js";
 import { pyIsolationLevel, pyWorkflowStmtTarget } from "./workflows-builder.js";
-import { aggregateImportLines, eventImportLines, PYM, vRepo, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
-// In-process event dispatch — `app/dispatch.py` (channels.md, the
+// In-process event dispatch — `app/host/dispatch.py` (channels.md, the
 // workflow-and-applier saga slice).  Emitted only when a channel in the
 // deployable carries a subscribed event; channel-less projects keep the
 // Noop dispatcher (byte-identical).
@@ -131,8 +131,7 @@ const REALTIME = pyRef(PYM.realtime, "RealtimeDispatcher");
 const NOOP = pyRef(PYM.events, "NoopDomainEventDispatcher");
 const IN_CHILD = pyRef(PYM.obsLog, "in_child_context");
 const schemaRow = (name: string): string => pyRef(vRow(name), name);
-const repoClass = (agg: string): string =>
-  pyRef(vRepo(agg), `${agg}Repository`);
+const repoClass = (agg: string): string => pyRef(vRepo(agg), `${agg}Repository`);
 
 /** The broker tee (M-T4.4, design §4): publish broker-routed events, pass
  *  everything else to the wrapped dispatcher.  `innerType` is the annotation
@@ -171,7 +170,7 @@ export function dispatchSubscriptionsOf(ctx: EnrichedBoundedContextIR): EventSub
 export function buildPyDispatchFile(
   ctx: EnrichedBoundedContextIR,
   sys?: SystemIR,
-  /** Source-map — `app/dispatch.py` pools every reactor /
+  /** Source-map — `app/host/dispatch.py` pools every reactor /
    *  event-create handler, so it never gets a whole-file region — only
    *  these fragment-only statement regions (mirrors `workflows_routes.py`'s
    *  `opFragments` at).  Allocated by the caller ONLY when a
@@ -194,14 +193,14 @@ export function buildPyDispatchFile(
   durableBrokerEvents: ReadonlySet<string> = new Set(),
   /** Realtime SSE wire (channels.md Part I): a `delivery: broadcast` channel
    *  makes `make_dispatcher` wrap the in-process dispatcher in the
-   *  `RealtimeDispatcher` tee (from `app/realtime.py`), so dispatched events
+   *  `RealtimeDispatcher` tee (from `app/host/realtime.py`), so dispatched events
    *  also reach connected browsers.  Forces the dispatcher file to exist even
    *  when no workflow/projection subscribes (broadcast-only), so the repos'
    *  drained events flow through the tee. */
   hasRealtime = false,
   /** The deployable carries auth: a durable event's outbox row records its
    *  EVENT ORIGIN (ruling D1) and the relay delivers it inside the system
-   *  principal of that origin (`app.auth.user.event_origin_frame`).  Auth-less
+   *  principal of that origin (`app.platform.auth.user.event_origin_frame`).  Auth-less
    *  output is unchanged. */
   carriesOrigin = false,
   /** The deployable's outbox tier (`channelPlan(...).hasOutbox`): capture,
@@ -407,7 +406,7 @@ export function buildPyDispatchFile(
     ? `${REALTIME}(InProcessDispatcher(session, isolate=True))`
     : "InProcessDispatcher(session, isolate=True)";
   const innerExpr = hasOutbox ? `OutboxDispatcher(session, ${innerCore})` : innerCore;
-  // Outermost: `PostCommitDispatcher` (app/domain/events.py) defers the whole
+  // Outermost: `PostCommitDispatcher` (app/platform/events.py) defers the whole
   // chain to the request's post-commit list (D-WRITE-TX, M-T4.3 item 6) — the
   // reactors, the realtime wire and a broker publish all run after the request
   // transaction commits, never inside it.  Durable events pass straight through
@@ -537,7 +536,10 @@ export function buildPyDispatchFile(
     "from sqlalchemy.ext.asyncio import AsyncSession",
     ...eventImportLines({
       domainEvent: true,
-      runtime: [...(hasChannels ? (["DomainEventDispatcher"] as const) : []), "PostCommitDispatcher"],
+      runtime: [
+        ...(hasChannels ? (["DomainEventDispatcher"] as const) : []),
+        "PostCommitDispatcher",
+      ],
       events: [
         ...new Set([
           ...eventNames,
@@ -551,7 +553,7 @@ export function buildPyDispatchFile(
     ...aggregateImportLines(factoryAggs),
     ...resourceImports,
     // Domain-service calls render as bare functions (`quote(...)`) — import
-    // them by name from app.domain.services.* (domain-services.md).  A saga
+    // them by name from <context>.domain.* (domain-services.md).  A saga
     // `on(…)` handler's own body was the one caller that never wired this
     // (M-T6.50); mirrors the identical splice in workflows-builder.ts.
     "",
@@ -817,7 +819,7 @@ export function zeroFor(
 }
 
 /** A reactor has no request principal: it runs as the SYSTEM principal
- *  (ruling D1) — `app.auth.user.system_principal()`, carrying the dispatching
+ *  (ruling D1) — `app.platform.auth.user.system_principal()`, carrying the dispatching
  *  request's tenant and recording its user as `caused_by`.  Bound only when the
  *  body — or an operation it calls, hoisted gate included — reads
  *  `currentUser`. */
@@ -951,7 +953,7 @@ function handlerFn(
   // (source-map, mirrors `workflowRoute`'s `stmtChunks`).  No
   // re-indent transform sits between here and the final file, so the chunk
   // texts collected here are already the exact text that lands in
-  // `app/dispatch.py`.
+  // `app/host/dispatch.py`.
   const saveLines = pySaveRenderer(statements, aggregates);
   const stmtChunks = renderWorkflowStmtChunks(
     statements,
@@ -1549,7 +1551,7 @@ function pureProducerOutboxBlock(
   );
 }
 
-/** The minimal `app/dispatch.py` for a deployable whose ONLY event routing is
+/** The minimal `app/host/dispatch.py` for a deployable whose ONLY event routing is
  *  the realtime SSE wire — a `delivery: broadcast` channel with no workflow /
  *  projection subscriber.  `make_dispatcher` still exists (so every repository
  *  drains through it), returning the `RealtimeDispatcher` tee around an

@@ -40,8 +40,8 @@ import {
 } from "../_persistence/save-precondition-sql.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { qIdent } from "../sql-pg.js";
-import { hasStamp } from "./stamp-call.js";
 import { PYM } from "./layout.js";
+import { hasStamp } from "./stamp-call.js";
 
 const N = DOMAIN_NAMES.python;
 const sa = (name: string): string => pyRef("sqlalchemy", name);

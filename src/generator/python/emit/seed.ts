@@ -17,13 +17,13 @@ import {
   seederAggregates,
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
+import { PYM, vAgg, vRepo } from "../layout.js";
 import { PY } from "../py-symbols.js";
 import { renderPyExpr } from "../render-expr.js";
 import { PY_CALENDAR_DATE } from "./calendar-date.js";
-import { PYM, vAgg, vRepo } from "../layout.js";
 
 // ---------------------------------------------------------------------------
-// First-boot database seeding (database-seeding.md) — `app/db/seed.py`
+// First-boot database seeding (database-seeding.md) — `app/host/seed.py`
 // from the merged context's `SeedIR` list, the Python port of the Hono
 // `db/seed.ts` emitter:
 //
@@ -41,7 +41,7 @@ import { PYM, vAgg, vRepo } from "../layout.js";
 //
 // Boot order matches the other backends: migrations, then seeds (the
 // lifespan calls `run_seeds()` right after `run_migrations()`); the
-// module also runs out-of-band via `python -m app.db.seed`.
+// module also runs out-of-band via `python -m app.host.seed`.
 // ---------------------------------------------------------------------------
 
 export function buildPySeedFile(

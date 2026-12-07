@@ -19,11 +19,11 @@ import { PY_FILES, PYM, resourceFile, resourceModule } from "./layout.js";
 // Python ResourceAdapter — async client modules for the non-persistence
 // infrastructure kinds (objectStore / queue / api).  Sibling of the
 // dotnet `adapters/resource-clients.ts`; emits one module per sourceType
-// under `app/resources/<sourceType>.py`, with one `async def
+// under `app/platform/resources/<sourceType>.py`, with one `async def
 // <resource_snake>_<verb_snake>(...)` per (resource, verb).  The render
 // layer (`render-expr.ts` resource-op case) calls
 // `(await <resource_snake>_<verb_snake>(args))`; the workflow / dispatch
-// emitters import the helpers from `app.resources.<sourceType>`.
+// emitters import the helpers from `app.platform.resources.<sourceType>`.
 //
 // Library choices (all async, chosen for clean `mypy --strict` typing):
 //   objectStore → boto3 (sync, boto3-stubs typed) wrapped in
@@ -42,7 +42,7 @@ interface PyResourceAdapter {
   deps(): string[];
   /** Dev-only deps (type stubs) merged into pyproject's dev group. */
   devDeps(): string[];
-  /** Full `app/resources/<sourceType>.py` body for the wired resources. */
+  /** Full `app/platform/resources/<sourceType>.py` body for the wired resources. */
   emitModule(resources: readonly DataSourceIR[], stores: readonly StorageIR[]): string;
 }
 
@@ -521,17 +521,17 @@ function pyResourceAdapterFor(sourceType: string): PyResourceAdapter | undefined
 }
 
 export interface PyResourceEmission {
-  /** `app/resources/<sourceType>.py` files keyed by relative path. */
+  /** `app/platform/resources/<sourceType>.py` files keyed by relative path. */
   files: Map<string, string>;
   /** Runtime + dev deps the wired adapters need. */
   deps: string[];
   devDeps: string[];
-  /** `<sourceType>` → its module path stem (`s3` → `app.resources.s3`),
+  /** `<sourceType>` → its module path stem (`s3` → `app.platform.resources.s3`),
    *  used by the workflow / dispatch emitters to import the verb helpers. */
   modules: string[];
 }
 
-/** Emit `app/resources/<sourceType>.py` client modules for every
+/** Emit `app/platform/resources/<sourceType>.py` client modules for every
  *  consumable resource the deployable wires (objectStore / queue / api),
  *  grouped by sourceType.  Persistence resources are ignored. */
 export function emitPyResourceFiles(
@@ -568,7 +568,7 @@ export function emitPyResourceFiles(
 
 /** `<resource>.<verb>` → the verb helper's module + function name, for
  *  the workflow / dispatch emitters to build the import line.  The
- *  module is `app.resources.<sourceType_snake>`; the function is
+ *  module is `app.platform.resources.<sourceType_snake>`; the function is
  *  `<resource_snake>_<verb_snake>` (matching `render-expr.ts`). */
 export function resourceVerbImport(
   sys: SystemIR,
@@ -588,10 +588,10 @@ export function resourceVerbImport(
 // ---------------------------------------------------------------------------
 // Resource-op discovery — find every `<resource>.<verb>(...)` call in a
 // workflow / saga statement sequence so the emitter can import the verb
-// helpers from `app.resources.<sourceType>`.
+// helpers from `app.platform.resources.<sourceType>`.
 // ---------------------------------------------------------------------------
 
-/** Import lines (`from app.resources.<src> import a_put, b_get`) for every
+/** Import lines (`from app.platform.resources.<src> import a_put, b_get`) for every
  *  resource-op called across `statements`, deduped + grouped by module. */
 export function resourceImportLines(
   sys: SystemIR,

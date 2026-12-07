@@ -11,13 +11,13 @@ import { PY_FILES, PYM } from "../layout.js";
 // when the project declares at least one `provenanced` field on a python
 // deployable.
 //
-//   - `app/domain/provenance.py` — the `ProvLineage` dataclass + a
+//   - `app/kernel/provenance.py` — the `ProvLineage` dataclass + a
 //     **`contextvars.ContextVar`** trace buffer (`record/1` push, `drain/0`
 //     clear).  The FastAPI session is request-scoped, so the buffer rides a
 //     per-request ContextVar exactly as the BEAM buffer rides the process
 //     dictionary; the named-operation save drains it inside the request's
 //     single transaction.
-//   - `app/db/provenance.py` — the `ProvenanceRecord` SQLAlchemy model (the
+//   - `app/platform/db/provenance.py` — the `ProvenanceRecord` SQLAlchemy model (the
 //     append-only history table), mirroring the Hono `provenance_records`
 //     Drizzle table / the .NET `ProvenanceRecord` EF entity column-for-column
 //     (governance stamps included).
@@ -58,7 +58,7 @@ export function provColumn(fieldName: string): string {
  *  re-spelling it. */
 export const PY_PROV_SUFFIX = "_provenance";
 
-/** `app/domain/provenance.py` — the `ProvLineage` dataclass + ContextVar
+/** `app/kernel/provenance.py` — the `ProvLineage` dataclass + ContextVar
  *  trace buffer.  Pure (no db imports), so it stays in the domain layer. */
 export const PROVENANCE_DOMAIN_PY = `"""Provenance lineage + per-request trace buffer.  Auto-generated.
 
@@ -149,7 +149,7 @@ def drain() -> list[ProvLineage]:
     return buf
 `;
 
-/** `app/db/provenance.py` — the append-only `provenance_records` history
+/** `app/platform/db/provenance.py` — the append-only `provenance_records` history
  *  table (SQLAlchemy model), in the schema of the context whose fields it
  *  records.  Lives in the db layer (it needs `Base`), so the
  *  repository imports `ProvenanceRecord` from here.  Column-for-column parity

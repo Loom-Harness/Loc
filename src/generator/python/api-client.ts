@@ -35,8 +35,8 @@ import { resourceEnvUrlVar } from "../../util/resource-env.js";
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { type PolymorphicRow, polymorphicRowOf } from "../_api/polymorphic-row.js";
 import { PYTHON_RUNTIME, SCHEMA_NAMES } from "../_symbols/plan.js";
-import { renderPyType } from "./render-expr.js";
 import { PYM } from "./layout.js";
+import { renderPyType } from "./render-expr.js";
 
 /** The aggregate an operation answers with — looked up ACROSS the system, since
  *  the callee's context belongs to a different deployable. */
@@ -146,7 +146,7 @@ function rowAdapterDecl(modelName: string): string {
   return `${rowAdapter(modelName)}: TypeAdapter[${modelName}] = TypeAdapter(${modelName})`;
 }
 
-/** Emit `app/resources/api_clients.py`, or nothing when this deployable binds
+/** Emit `app/platform/resources/api_clients.py`, or nothing when this deployable binds
  *  no in-system api (the gate that keeps existing projects byte-identical). */
 export function emitPythonApiClients(
   bindings: readonly ApiResourceBinding[],
@@ -333,7 +333,7 @@ export function emitPythonApiClients(
   // A callee's `File` field is annotated `FileRef` in the response model above
   // (`renderPyType`'s `File` arm), so the caller must import the shared
   // TypedDict — the same predicate-over-what-was-actually-written rule the
-  // other emitters use for this import.  `app/domain/file_ref.py` is emitted
+  // other emitters use for this import.  `app/kernel/file_ref.py` is emitted
   // for a File-bearing api client too (see the python index emitter), so the
   // module resolves even when NO local aggregate declares a File field.
   const needsFileRef = body.some((l) => l.includes("FileRef"));

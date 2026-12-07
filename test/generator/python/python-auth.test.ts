@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — auth gate (plan S16, docs/auth.md).  An
@@ -28,16 +29,16 @@ async function build() {
 describe("python auth gate", () => {
   it("emits the auth trio: user dataclass, verifier registry, middleware", async () => {
     const files = await build();
-    const user = files.get("api/app/auth/user.py")!;
+    const user = pyFile(files, "api/app/auth/user.py")!;
     expect(user).toContain("@dataclass(frozen=True)");
     expect(user).toContain("class User:");
     expect(user).toContain("    role: str");
     expect(user).toContain("    permissions: list[str]");
-    const verifier = files.get("api/app/auth/verifier.py")!;
+    const verifier = pyFile(files, "api/app/auth/verifier.py")!;
     expect(verifier).toContain("def register_user_verifier(fn: UserVerifier) -> None:");
     expect(verifier).toContain("async def verify_user_or_throw(request: Request) -> User:");
     expect(verifier).toContain("def assert_user_verifier_registered() -> None:");
-    const mw = files.get("api/app/auth/middleware.py")!;
+    const mw = pyFile(files, "api/app/auth/middleware.py")!;
     // Bypass list matches Hono/.NET exactly — the infra endpoints, plus two
     // surfaces that must be reachable without a principal:
     //   * `/metrics` (F-022): the Prometheus job this same generator writes
@@ -60,7 +61,7 @@ describe("python auth gate", () => {
     expect(mw).not.toContain('{"error": "unauthorized"}');
     // Stamps the principal id into the RequestContext carrier after verify;
     // the user block's id key is `id`, so it reads user.id.
-    expect(mw).toContain("from app.obs.log import set_actor_id");
+    expect(mw).toContain("from app.platform.obs.log import set_actor_id");
     expect(mw).toContain("set_actor_id(str(user.id))");
     // Stamped after the principal is set on request.state, before call_next.
     const setIdx = mw.indexOf("request.state.current_user = user");
@@ -70,8 +71,8 @@ describe("python auth gate", () => {
 
   it("wires the middleware after CORS and asserts the verifier at boot", async () => {
     const files = await build();
-    const main = files.get("api/app/main.py")!;
-    expect(main).toContain("from app.auth.middleware import AuthMiddleware");
+    const main = pyFile(files, "api/app/main.py")!;
+    expect(main).toContain("from app.platform.auth.middleware import AuthMiddleware");
     expect(main).toContain("    assert_user_verifier_registered()");
     // Starlette runs later-added middleware first: AuthMiddleware is
     // added BEFORE CORS so CORS stays outermost.
@@ -84,14 +85,14 @@ describe("python auth gate", () => {
 
   it("the gate is hoisted OUT of the aggregate — the route owns it, the entity takes no actor", async () => {
     const files = await build();
-    const domain = files.get("api/app/domain/order.py")!;
+    const domain = pyFile(files, "api/app/domain/order.py")!;
     // Authorization is not an invariant (op-gates.ts): the entity neither
     // evaluates the gate nor takes a principal, so it stays callable without
     // one from a saga / seed / timer.
     expect(domain).toContain("def cancel(self) -> None:");
     expect(domain).not.toContain("raise ForbiddenError(");
     expect(domain).not.toContain("current_user");
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     expect(routes).toContain("current_user: User = request.state.current_user");
     expect(routes).toContain("raise ForbiddenError(");
     expect(routes).toContain("found.cancel()");
@@ -110,17 +111,17 @@ describe("python auth gate", () => {
 
   it("a currentUser-scoped criterion read reads the actor into the repository predicate", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
-    expect(repo).toContain("from app.auth.user import require_current_user");
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
+    expect(repo).toContain("from app.platform.auth.user import require_current_user");
     expect(repo).toContain(
       "async def run_find_all_by_mine(self, offset: int | None = None, limit: int | None = None) -> list[Order]:",
     );
     expect(repo).toContain(
       "select(OrderRow).where((OrderRow.customer_id == require_current_user().customer_id))",
     );
-    const handler = files.get("api/app/application/get_order_by_mine.py")!;
+    const handler = pyFile(files, "api/app/application/get_order_by_mine.py")!;
     expect(handler).toContain("await orders.run_find_all_by_mine(limit=1)");
-    const routes = files.get("api/app/http/orders_api_routes.py")!;
+    const routes = pyFile(files, "api/app/http/orders_api_routes.py")!;
     expect(routes).toContain(
       '@router.get("/orders/mine", operation_id="getOrderByMine", responses=',
     );
@@ -128,7 +129,7 @@ describe("python auth gate", () => {
 
   it("guarded workflow binds the actor, threads gated op-calls, declares 403", async () => {
     const files = await build();
-    const wf = files.get("api/app/http/workflows_routes.py")!;
+    const wf = pyFile(files, "api/app/http/workflows_routes.py")!;
     expect(wf).toContain("current_user: User = request.state.current_user");
     // The op's gate is hoisted, so this inline op-call evaluates it HERE
     // rather than inheriting it from the entity — emitting it at every caller
@@ -143,7 +144,7 @@ describe("python auth gate", () => {
 
   it("domain tests call the gated op with no synthetic actor — there is no gate left to satisfy", async () => {
     const files = await build();
-    const tests = files.get("api/tests/test_order.py")!;
+    const tests = pyFile(files, "api/tests/test_order.py")!;
     // The method signature no longer takes a principal, so the emitted unit
     // test stops fabricating one; passing the old actor would now be an
     // excess argument and fail `mypy --strict`.
@@ -164,8 +165,8 @@ describe("python auth gate", () => {
       "a `requires currentUser` guard with `auth: required` stripped is what " +
         "loom.guard-principal-without-auth refuses; the no-auth EMISSION is the subject",
     );
-    expect(files.get("api/app/auth/user.py")).toBeUndefined();
-    const main = files.get("api/app/main.py")!;
+    expect(pyFile(files, "api/app/auth/user.py")).toBeUndefined();
+    const main = pyFile(files, "api/app/main.py")!;
     expect(main).not.toContain("AuthMiddleware");
     expect(main).not.toContain("assert_user_verifier_registered");
   });

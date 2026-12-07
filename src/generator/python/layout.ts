@@ -39,6 +39,27 @@ import { DOMAIN_NAMES, pythonModuleFnName } from "../_symbols/plan.js";
 
 export { moduleOfPath };
 
+/** The project-relative file of a dotted module (`app.orders.domain` →
+ *  `app/orders/domain.py`). */
+export const pathOfModule = (module: string): string => `${module.split(".").join("/")}.py`;
+
+/** The docstring a merged module opens with. */
+export function moduleDoc(module: string): string {
+  const leaf = module.split(".").at(-1) ?? module;
+  const title: Record<string, string> = {
+    contracts: "Published ids and declarations",
+    domain: "Domain model",
+    models: "SQLAlchemy persistence models",
+    repository: "Repositories",
+    schemas: "Pydantic wire models",
+    service: "Application handlers",
+    events: "Domain events",
+    ids: "Branded id types",
+    value_objects: "Enums and value objects",
+  };
+  return `"""${title[leaf] ?? leaf} of ${module.split(".").slice(0, -1).join(".")}.  Auto-generated."""`;
+}
+
 /** A context or api package folder: the name in snake case, escaped when it
  *  is a python keyword. */
 export function unitFolder(name: string): string {
@@ -69,7 +90,7 @@ export const PY_FILES = {
   platformInit: "app/platform/__init__.py",
   settings: "app/platform/settings.py",
   events: "app/platform/events.py",
-  byIdCache: "app/platform/by_id_cache.py",
+  byIdCache: "app/host/by_id_cache.py",
   auditHistory: "app/platform/audit/history.py",
   dbInit: "app/platform/db/__init__.py",
   dbEngine: "app/platform/db/engine.py",
@@ -214,7 +235,7 @@ export const apiFiles = (api: string) => {
     /** The router of every derived route of the api. */
     router: `${dir}/router.py`,
     /** The routes derived for one aggregate (or polymorphic base). */
-    aggregateRoutes: (agg: string) => `${dir}/${snake(plural(agg))}.py`,
+    aggregateRoutes: (agg: string) => `${dir}/${plural(snake(agg))}.py`,
     /** The api's explicit `route`s. */
     routes: `${dir}/routes.py`,
   };
@@ -351,7 +372,8 @@ export class PyLayout {
         for (const p of a.parts) this.aggregateOwner.set(p.name, c.name);
       }
       for (const s of c.domainServices) this.serviceOwner.set(s.name, c.name);
-      for (const h of [...c.commandHandlers, ...c.queryHandlers]) this.handlerOwner.set(h.name, c.name);
+      for (const h of [...c.commandHandlers, ...c.queryHandlers])
+        this.handlerOwner.set(h.name, c.name);
     }
   }
 
@@ -376,7 +398,8 @@ export class PyLayout {
   /** The context declaring command / query handler `name`. */
   contextOfHandler(name: string): string {
     const c = this.handlerOwner.get(name);
-    if (c === undefined) throw new Error(`python layout: no hosted context declares handler '${name}'`);
+    if (c === undefined)
+      throw new Error(`python layout: no hosted context declares handler '${name}'`);
     return c;
   }
 

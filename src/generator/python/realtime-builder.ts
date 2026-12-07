@@ -7,7 +7,7 @@ import { pyCalendarDateWire, pyEnvelopeInstant, pyMoneyWire } from "./codec-spel
 import { authModule, eventImportLines } from "./layout.js";
 
 // ---------------------------------------------------------------------------
-// Realtime SSE wire — `app/realtime.py` (channels.md, Part I).  Events carried
+// Realtime SSE wire — `app/host/realtime.py` (channels.md, Part I).  Events carried
 // by a `delivery: broadcast` channel stream to connected browsers at
 // GET /realtime/events; the frontend `EventSource` client
 // (src/generator/_frontend/realtime.ts) consumes the SAME wire the Hono

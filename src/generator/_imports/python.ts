@@ -151,6 +151,44 @@ function leadingRegion(lines: readonly string[]): Region | null {
   return { start, end, statements, hasSlot };
 }
 
+/** The body of a module text: everything after its docstring and leading
+ *  import region, trimmed. */
+export function pyModuleBody(text: string): string {
+  const lines = text.split("\n");
+  const region = leadingRegion(lines);
+  return lines
+    .slice(region !== null ? region.end : preambleEnd(lines))
+    .join("\n")
+    .trim();
+}
+
+const DECLARATION = /^(?:async def|def|class|[A-Za-z_]\w*\s*[:=])/;
+
+/** A module body cut into its top-level statements: a chunk opens at a
+ *  column-0 line that is not a closer, a comment or a decorated definition's
+ *  `def` / `class`; the comments and blank lines before it ride along. */
+function topLevelChunks(body: string): string[] {
+  const chunks: string[] = [];
+  let cur: string[] = [];
+  let hasCode = false;
+  let afterDecorator = false;
+  for (const line of body.split("\n")) {
+    const opens = /^\S/.test(line) && !/^(?:[)\]}]|#)/.test(line);
+    if (opens && hasCode && !afterDecorator) {
+      chunks.push(cur.join("\n").trim());
+      cur = [];
+      hasCode = false;
+    }
+    if (opens) {
+      hasCode = true;
+      afterDecorator = line.startsWith("@");
+    }
+    cur.push(line);
+  }
+  if (cur.length > 0) chunks.push(cur.join("\n").trim());
+  return chunks.filter((c) => c !== "");
+}
+
 /**
  * One module made of several: `parts` are module texts (a docstring, a
  * leading import region, a body).  The result carries `docstring`, every
@@ -161,6 +199,7 @@ function leadingRegion(lines: readonly string[]): Region | null {
 export function mergePyModules(docstring: string, parts: readonly string[]): string {
   const statements: string[] = [];
   const seen = new Set<string>();
+  const seenChunks = new Set<string>();
   let slot = false;
   const bodies: string[] = [];
   for (const part of parts) {
@@ -176,7 +215,16 @@ export function mergePyModules(docstring: string, parts: readonly string[]): str
       slot ||= region.hasSlot;
     }
     const body = lines.slice(region !== null ? region.end : preambleEnd(lines));
-    const text = body.join("\n").trim();
+    // A top-level definition several parts carry identically (a helper each
+    // repository needs) is declared once.
+    const text = topLevelChunks(body.join("\n"))
+      .filter((c) => {
+        if (!DECLARATION.test(c.replace(/^(?:#.*\n|\s*\n)*/, ""))) return true;
+        if (seenChunks.has(c)) return false;
+        seenChunks.add(c);
+        return true;
+      })
+      .join("\n\n\n");
     if (text !== "") bodies.push(text);
   }
   return [

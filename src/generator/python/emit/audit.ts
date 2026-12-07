@@ -3,8 +3,8 @@ import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 import { pyInstantColumnType } from "../codec-spelling.js";
-import { renderPyAuditHistoryModule } from "./audit-history.js";
 import { authModule, PY_FILES, PYM } from "../layout.js";
+import { renderPyAuditHistoryModule } from "./audit-history.js";
 
 /** The `current_user_var` import line, spliced in only on an authed system. */
 const AUTH_USER_IMPORT = `from ${authModule("user")} import current_user_var`;
@@ -27,7 +27,7 @@ const AUTH_USER_IMPORT = `from ${authModule("user")} import current_user_var`;
 // The per-operation capture (before/after wire snapshots either side of the
 // mutation + the record persist) is emitted by routes-builder.ts +
 // repository-builder.ts; this module owns the shared model.  It lands in
-// `app/db/audit.py`.  The DDL ships as one LATE hand-emitted migration
+// `app/platform/db/audit.py`.  The DDL ships as one LATE hand-emitted migration
 // (`emit/migrations.ts`, `emitPythonAuditMigration`) — audit is NOT part of
 // the shared MigrationsIR.
 // ---------------------------------------------------------------------------
@@ -49,7 +49,7 @@ export function contextsHaveAudit(contexts: EnrichedBoundedContextIR[]): boolean
   return false;
 }
 
-/** `app/db/audit.py` — the append-only audit SQLAlchemy model.  Mirrors the
+/** `app/platform/db/audit.py` — the append-only audit SQLAlchemy model.  Mirrors the
  *  Hono `audit_records` Drizzle table / the .NET / Java AuditRecord
  *  column-for-column: snake_case columns, jsonb on the actor / before / after
  *  blobs, indexes on (target_type, target_id) + (correlation_id). */

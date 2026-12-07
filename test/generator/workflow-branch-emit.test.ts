@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -104,7 +105,7 @@ describe("workflow emit inside a branch (D4)", () => {
   });
 
   it("python: routes declare + dispatch the branch events and import their classes", async () => {
-    const routes = (await build("python")).get("api/app/http/workflows_routes.py")!;
+    const routes = pyFile(await build("python"), "api/app/http/workflows_routes.py")!;
     const imp = routes.split("\n").find((l) => l.startsWith("from app.domain.events import"))!;
     for (const ev of ["DomainEvent", "Hit", "Missed", "Looped"])
       expect(imp).toMatch(new RegExp(`\\b${ev}\\b`));
@@ -124,7 +125,7 @@ describe("workflow emit inside a branch (D4)", () => {
   });
 
   it("python: a subscription handler with an `if let` constructs its repo, imports + dispatches the event", async () => {
-    const dispatch = (await build("python")).get("api/app/dispatch.py")!;
+    const dispatch = pyFile(await build("python"), "api/app/dispatch.py")!;
     const imp = dispatch.split("\n").find((l) => l.startsWith("from app.domain.events import"))!;
     expect(imp).toMatch(/\bReacted\b/);
     expect(dispatch).toContain("from app.db.repositories.p_repository import PRepository");

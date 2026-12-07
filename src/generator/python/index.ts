@@ -2,6 +2,7 @@ import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import { forwardsCallerCredential } from "../../ir/enrich/hosting-facts.js";
 import { type BodylessRoute, bodylessRoutes } from "../../ir/plan/bodyless-routes.js";
 import { cachePlanFor } from "../../ir/plan/cache.js";
+import { codeLayout } from "../../ir/plan/code-layout.js";
 import { historySchemas } from "../../ir/plan/history-tables.js";
 import {
   channelPlan,
@@ -28,6 +29,7 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../../ir/types/migrations-ir.js";
+import type { OriginRef } from "../../ir/types/origin.js";
 import {
   aggregatesCanTripDanglingReference,
   aggregatesHaveSavePreconditions,
@@ -96,7 +98,7 @@ import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV, devClaimFields } from "../_auth/de
 import { DEBIAN_CERTS_BLOCK, NODE_CERTS_BLOCK, NPM_INSTALL_BLOCK } from "../_docker/node-stage.js";
 import { embedSpaInto } from "../_frontend/embedded-spa.js";
 import { hasDomainFloorMessages } from "../_i18n/domain-floor.js";
-import { PY_IMPORTS, pyModule, pyRef } from "../_imports/python.js";
+import { PY_IMPORTS, pyModule, pyModuleBody, pyRef } from "../_imports/python.js";
 import { ref, spellMarkers } from "../_imports/symbol.js";
 import {
   errorArmProblemJsonSchema,
@@ -126,7 +128,6 @@ import {
 } from "./base-reader-builder.js";
 import {
   byIdCacheUsesRedis,
-  PY_BY_ID_CACHE_PATH,
   PY_INSTALL_BY_ID_CACHE_EVICTION,
   renderPyByIdCacheModule,
 } from "./by-id-cache-builder.js";
@@ -137,8 +138,8 @@ import { type OpFragment, renderPyAggregate } from "./emit/aggregate.js";
 import { emitPyAudit } from "./emit/audit.js";
 import { renderPyDomainServices } from "./emit/domain-service.js";
 import { errorsPy } from "./emit/errors.js";
-import { renderPyEvents } from "./emit/events.js";
-import { renderPyWireModels } from "./emit/http-models.js";
+import { renderPyEventClasses, renderPyEvents, renderPyKernelEvents } from "./emit/events.js";
+import { renderPyWirePrimitives, renderPyWireVoModels } from "./emit/http-models.js";
 import { renderPyIds } from "./emit/ids.js";
 import { renderPyContextIntegrationTest } from "./emit/integration-tests.js";
 import { renderPythonMetricsFile } from "./emit/metrics.js";
@@ -146,7 +147,7 @@ import { emitPythonMigrations, MIGRATE_PY } from "./emit/migrations.js";
 import { emitNumericHelpers } from "./emit/numeric.js";
 import { OBS_LOG_PY, OBS_MIDDLEWARE_PY, renderPythonTracingFile } from "./emit/obs.js";
 import { emitPyProvenance } from "./emit/provenance.js";
-import { renderPySchema } from "./emit/schema.js";
+import { renderPyPlatformSchema, renderPySchema } from "./emit/schema.js";
 import { buildPySeedFile } from "./emit/seed.js";
 import { renderPyServiceTestsFile, renderPyTestsFile, renderPyVoTestsFile } from "./emit/tests.js";
 import { renderPyEnumsAndValueObjects } from "./emit/value-objects.js";
@@ -156,8 +157,26 @@ import {
   sentHandlerNames,
   sentRecordResolver,
 } from "./explicit-handlers-emit.js";
-import { buildPyExternHookModule, externHookModulePath } from "./extern-builder.js";
+import { buildPyExternHookModule } from "./extern-builder.js";
 import { renderPyFileRefModel, renderPyFilesRoutes } from "./files-routes-builder.js";
+import {
+  apiFiles,
+  apiModules,
+  authModule,
+  contextFiles,
+  contextModules,
+  moduleDoc,
+  PY_FILES,
+  PYM,
+  PyLayout,
+  pathOfModule,
+  resourceModule,
+  SHARED_PACKAGE_INITS,
+  vEvent,
+  vIds,
+  vVo,
+  vWire,
+} from "./layout.js";
 import { componentRef } from "./openapi-responses-py.js";
 import { PYTHON_PINS } from "./pins.js";
 import { buildPyProjectionsFile } from "./projections-builder.js";
@@ -171,24 +190,17 @@ import { buildPyDocumentRepositoryFile } from "./repository-document-builder.js"
 import { buildPyEmbeddedRepositoryFile } from "./repository-embedded-builder.js";
 import { buildPyEventSourcedRepositoryFile } from "./repository-eventsourced-builder.js";
 import {
-  PORT_POOL_PATH as PY_PORT_POOL_PATH,
   type RepoPortSpec as PyRepoPortSpec,
   portMembersFromSource as pyPortMembersFromSource,
-  renderRepositoryPortsFile as renderPyRepositoryPortsFile,
+  renderRepositoryPortsFile,
 } from "./repository-port-builder.js";
 import { emitPyResourceFiles } from "./resource-clients.js";
 import { buildPyRoutesFile } from "./routes-builder.js";
 import { anyPyTimerUsesCron, renderPyTimerScheduler } from "./scheduler-builder.js";
 import { renderPySecurityHeaders } from "./security-headers.js";
 import { pySentence } from "./wire-policy-py.js";
-import {
-  contextsHoldSteps,
-  renderPyWorkflowSteps,
-  STEPS_MODULE,
-  STEPS_PATH,
-} from "./workflow-steps-emit.js";
+import { contextsHoldSteps, renderPyWorkflowSteps, STEPS_MODULE } from "./workflow-steps-emit.js";
 import { buildPyWorkflowsFile, commandWorkflowsOf } from "./workflows-builder.js";
-import { authModule, PY_FILES, PYM } from "./layout.js";
 // ---------------------------------------------------------------------------
 // Python / FastAPI generator orchestrator.
 //
@@ -202,12 +214,12 @@ import { authModule, PY_FILES, PYM } from "./layout.js";
 //   Dockerfile, .dockerignore       — python:3.13-slim + uv image
 //   certs/.gitkeep                  — proxy-CA escape hatch
 //   app/main.py                     — FastAPI app: CORS, /health, /ready
-//   app/settings.py                 — DATABASE_URL from env
-//   app/db/engine.py                — async engine + session factory
-//   app/db/transaction.py           — per-request tx boundary (commit-before-send)
-//   app/domain/…                    — ids / VOs / events / aggregates (S3+)
-//   app/db/schema.py, repositories/ — SQLAlchemy models + repos (S6)
-//   app/http/…                      — Pydantic DTOs + APIRouters (S7)
+//   app/platform/settings.py                 — DATABASE_URL from env
+//   app/platform/db/engine.py                — async engine + session factory
+//   app/platform/db/transaction.py           — per-request tx boundary (commit-before-send)
+//   <context>/…                    — ids / VOs / events / aggregates (S3+)
+//   app/platform/db/schema.py, repositories/ — SQLAlchemy models + repos (S6)
+//   app/platform/http/…                      — Pydantic DTOs + APIRouters (S7)
 //   migrations/…                    — Alembic over MigrationsIR (S9)
 // ---------------------------------------------------------------------------
 
@@ -230,7 +242,57 @@ export interface GeneratePythonArgs {
 }
 
 export function generatePythonForContexts(args: GeneratePythonArgs): Map<string, string> {
-  const out = new PyOutputMap();
+  // Where each piece of code lives: one package per hosted context and one per
+  // served api, beside host/ platform/ kernel/ (generator/python/layout.ts).
+  const plan = codeLayout({
+    deployable: args.deployable,
+    contexts: args.contexts,
+    subdomains: args.sys.subdomains,
+    apis: args.sys.apis,
+  });
+  const layout = new PyLayout(plan, args.contexts);
+  const out = new PyOutputMap("generator/python/index", layout);
+  // A module several emitters contribute to is assembled from parts in this
+  // order: ids, then the declarations they name, the aggregates, the ports over
+  // them, the services over those.
+  const RANK = {
+    ids: 0,
+    valueObject: 1,
+    event: 2,
+    aggregate: 3,
+    repository: 3,
+    port: 4,
+    domainService: 5,
+  } as const;
+  const addPart = (module: string, text: string | null, rank: number): void => {
+    if (text !== null) out.addPart(pathOfModule(module), moduleDoc(module), text, rank);
+  };
+  // Source-map work that needs the final text of a merged module runs after
+  // `seal`.
+  const afterSeal: (() => void)[] = [];
+  const sourcemapOf = args.sourcemap;
+  /** Anchor one part of a merged module: the part is a fragment of the module,
+   *  its statements' regions layered onto the construct's whole-part region. */
+  const mapPart = (
+    module: string,
+    text: string,
+    origin: OriginRef | undefined,
+    construct: string,
+    opFragments?: OpFragment[],
+  ): void => {
+    if (!sourcemapOf) return;
+    afterSeal.push(() => {
+      const path = pathOfModule(module);
+      const final = out.get(path)!;
+      const body = spellMarkers(pyModuleBody(text));
+      sourcemapOf.fragment(path, final, body, [
+        { rel: [1, body.split("\n").length], origin, construct },
+      ]);
+      for (const frag of opFragments ?? []) {
+        sourcemapOf.fragment(path, final, spellMarkers(frag.fragmentText), frag.subRegions);
+      }
+    });
+  };
   const slug = pythonProjectName(args.deployable.name);
   const mergedBase = mergeContexts(args.contexts);
   const sourcemap = args.sourcemap;
@@ -244,12 +306,12 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   const chPlan = channelPlan(args.contexts, { deployable: args.deployable, sys: args.sys });
   const channelBindings = chPlan.bindings;
   // The by-id read cache (`src/ir/plan/cache.ts`): the cached reads of the
-  // hosted contexts, rendered into `app/by_id_cache.py` and the by-id routes.
+  // hosted contexts, rendered into `app/host/by_id_cache.py` and the by-id routes.
   const cachedReads = args.contexts.flatMap(
     (ctx) => cachePlanFor(args.sys, ctx, args.deployable).cached,
   );
   const byIdCacheModule = renderPyByIdCacheModule(args.sys, args.deployable, cachedReads);
-  if (byIdCacheModule) out.set(PY_BY_ID_CACHE_PATH, byIdCacheModule);
+  if (byIdCacheModule) out.set(PY_FILES.byIdCache, byIdCacheModule);
   // Wired-but-foreign channels join the carrier set as minimal ChannelIR
   // stubs, so the dispatch derivation routes a hosted reactor off a channel
   // declared in a non-hosted context.  The stub knobs stay pinned to
@@ -266,7 +328,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     channels: [...mergedBase.channels, ...wiredForeignChannels],
   };
   // Foreign events a hosted workflow consumes through a wired channel join
-  // the deployable's event vocabulary: `app/domain/events.py` needs the
+  // the deployable's event vocabulary: `app/platform/events.py` needs the
   // dataclass (the reactor handler constructs/matches it) and the
   // DomainEvent union carries it.  EVERY broker-carried event joins too,
   // subscribed or not — the consumer's codec must decode a carried type it
@@ -282,8 +344,8 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   );
   // The value objects / enums those foreign events — or the hosted contexts'
   // own declarations (D15: a sibling-context enum / VO) — reach join too:
-  // `app/domain/events.py` and the aggregate modules import them from
-  // `app/domain/value_objects.py`, which must therefore declare them (eval
+  // `app/platform/events.py` and the aggregate modules import them from
+  // `<context>/contracts.py`, which must therefore declare them (eval
   // item 11).
   const foreignValues = foreignValueTypes(
     foreignValueTypeSeeds(foreignConsumedEvents, args.contexts),
@@ -306,7 +368,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   const durableBrokerEvents = chPlan.durableBrokerEvents;
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast` channel
   // makes its carried events UI-observable at GET /realtime/events.  Gates the
-  // `app/realtime.py` module, the dispatcher's `RealtimeDispatcher` tee, and
+  // `app/host/realtime.py` module, the dispatcher's `RealtimeDispatcher` tee, and
   // the main.py router mount; a broadcast-free deployable stays byte-identical.
   const hasRealtime = realtimeEventTypes(merged).size > 0;
 
@@ -422,7 +484,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     ...(channelBindings.some((b) => b.transport === "kafka") ? ["aiokafka==0.12.0"] : []),
   ];
   out.set(
-    "pyproject.toml",
+    PY_FILES.pyproject,
     renderPyproject(
       slug,
       // httpx for the typed in-system api client (M-T4.8).  The restApi
@@ -443,25 +505,24 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     ),
   );
   out.set(
-    "Dockerfile",
+    PY_FILES.dockerfile,
     hasEmbeddedSpa ? renderPyFullstackDockerfile(spaOutDir, spaBuildKind) : DOCKERFILE_PY,
   );
-  out.set(".dockerignore", DOCKERIGNORE_PY);
-  out.set("certs/.gitkeep", "");
-  out.set("app/__init__.py", "");
+  out.set(PY_FILES.dockerignore, DOCKERIGNORE_PY);
+  out.set(PY_FILES.certs, "");
+  for (const init of SHARED_PACKAGE_INITS) out.set(init, "");
   out.set(PY_FILES.settings, renderSettings(slug));
   out.set(PY_FILES.dbEngine, ENGINE_PY);
   out.set(PY_FILES.dbTransaction, TRANSACTION_PY);
   // The session frames of a workflow `send` / `step`.
-  if (contextsHoldSteps(args.contexts)) out.set(STEPS_PATH, renderPyWorkflowSteps());
-  out.set("app/obs/__init__.py", "");
+  if (contextsHoldSteps(args.contexts)) out.set(PY_FILES.dbSteps, renderPyWorkflowSteps());
   out.set(PY_FILES.obsLog, OBS_LOG_PY);
   out.set(PY_FILES.obsMiddleware, OBS_MIDDLEWARE_PY);
-  // app/obs/tracing.py — OTel tracer provider (conditional OTLP export); the
+  // app/platform/obs/tracing.py — OTel tracer provider (conditional OTLP export); the
   // request middleware opens a SERVER span per request and threads
   // trace_id/span_id onto the carrier (M-T7.1).
   out.set(PY_FILES.obsTracing, renderPythonTracingFile(args.deployable.name));
-  // app/obs/metrics.py — Prometheus registry (default process/GC collectors
+  // app/platform/obs/metrics.py — Prometheus registry (default process/GC collectors
   // + the catalog's HTTP counter/histogram), served at GET /metrics and
   // recorded from the observability middleware's request_end seam.
   out.set(PY_FILES.obsMetrics, renderPythonMetricsFile());
@@ -470,10 +531,32 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   const routedBases = args.contexts.flatMap((c) =>
     abstractBasesOf(c).filter((b) => concretesOf(b, c).length > 0 && !!routedPolymorphicRead(b, c)),
   );
-  const routedAggs = [
-    ...args.contexts.flatMap((c) => c.aggregates.filter((a) => !a.isAbstract).map((a) => a.name)),
-    ...routedBases.map((b) => b.name),
+  // The aggregates (and routed polymorphic bases) whose derived routes the
+  // deployable serves, each filed in the api unit serving its context.
+  const routedEntries = [
+    ...args.contexts.flatMap((c) =>
+      c.aggregates.filter((a) => !a.isAbstract).map((a) => ({ name: a.name, context: c.name })),
+    ),
+    ...routedBases.map((b) => ({
+      name: b.name,
+      context: args.contexts.find((c) => c.aggregates.includes(b))!.name,
+    })),
   ];
+  const apiOfRoutes = (aggName: string): string => {
+    const e = routedEntries.find((r) => r.name === aggName)!;
+    return layout.routesApi(e.context);
+  };
+  // The api units holding derived routes, in the order main mounts them: the
+  // served apis first, then the implicit one.
+  const derivedApis = [...new Set(routedEntries.map((e) => layout.routesApi(e.context)))].sort(
+    (x, y) => {
+      const rank = (n: string): number => {
+        const i = args.deployable.serves.indexOf(n);
+        return i < 0 ? args.deployable.serves.length : i;
+      };
+      return rank(x) - rank(y);
+    },
+  );
   // A command workflow gets a POST route; an observable (correlation-bearing)
   // workflow gets read-only instance endpoints — either means `workflows_routes`
   // exists and `main` mounts it (an event-triggered-only saga is still
@@ -490,9 +573,9 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       ? resolveDataSourceConfig(agg as EnrichedAggregateIR, owning, args.sys)
       : undefined;
   };
-  // The read-scope hook (`app/db/read_scope.py`): every declared read
+  // The read-scope hook (`app/platform/db/read_scope.py`): every declared read
   // restriction rides one ORM `do_orm_execute` listener, installed when the
-  // `app.db` package is first imported — by the app, a seed, a worker or a
+  // `app.platform.db` package is first imported — by the app, a seed, a worker or a
   // test alike — so no session reads without it.
   const readScopeFile = buildPyReadScopeFile(
     args.contexts,
@@ -504,8 +587,6 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       ) ||
         effectiveSavingShape(agg, resolveDs(agg)) !== "document"),
   );
-  out.set("app/db/__init__.py", readScopeFile ? DB_PACKAGE_INIT_PY : "");
-  if (readScopeFile) out.set(PY_FILES.dbReadScope, readScopeFile);
   // Per-workflow saga-table schema — resolved from the workflow's OWNING
   // context (map-back by name, since `merged` unions several), so its
   // correlation-state / event-log table lands in the context schema.
@@ -528,6 +609,33 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
         c.aggregates.some((a) => a.name === streamName) ||
         c.workflows.some((w) => w.name === streamName),
     )?.name;
+  // The models first: every module that names a row class resolves it against
+  // what these declare.  A context's rows sit in its own `models.py` under its
+  // own `Base`; the runtime tables no context owns sit in the platform's.
+  for (const ctx of args.contexts) {
+    const view: EnrichedBoundedContextIR = {
+      ...merged,
+      name: ctx.name,
+      aggregates: ctx.aggregates,
+      workflows: ctx.workflows,
+      projections: ctx.projections,
+    };
+    const models = renderPySchema(
+      view,
+      resolveDs,
+      resolveWorkflowSchema,
+      resolveProjectionSchema,
+      resolveStreamContext,
+    );
+    if (models === null) continue;
+    layout.declareRows(ctx.name, models.rows);
+    out.set(contextFiles(ctx.name).models, models.text);
+  }
+  const platformModels = renderPyPlatformSchema(merged);
+  layout.declareRows("platform", platformModels.rows);
+  out.set(PY_FILES.dbSchema, platformModels.text);
+  out.set(PY_FILES.dbInit, readScopeFile ? DB_PACKAGE_INIT_PY : "");
+  if (readScopeFile) out.set(PY_FILES.dbReadScope, readScopeFile);
   // Auth scaffolding (docs/auth.md): only an `auth: required` deployable
   // (whose system declares a `user { ... }` block) carries the verifier
   // registry + middleware — anonymous deployables stay byte-identical.
@@ -557,7 +665,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   });
   const hasSeeds = seedFile != null;
   // Durable-channel outbox relay (docs/channels.md): when a
-  // durable channel carries a *subscribed* event, `app/dispatch.py` ships
+  // durable channel carries a *subscribed* event, `app/host/dispatch.py` ships
   // `start_outbox_relay`, which the lifespan kicks off as a background
   // task. adds the workflow-less durable-broker PRODUCER
   // (design §5): no subscription, but the relay must still drain the outbox
@@ -569,7 +677,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   const inboxPurge = consumerDedupes;
   // Explicit transport layer (unfoldable-api-derivation.md, A2): one APIRouter
   // per served api whose `route` list resolves to a hosted handler, dispatching
-  // each route to its `app/application/<handler>.py` function.  Emitted before
+  // each route to its `<context>/service.py` function.  Emitted before
   // renderMain so main can `include_router` the ones that landed (the router
   // files themselves need no dispatcher — only the handler modules do, emitted
   // below once `hasDispatch` is known).  Routes to non-hosted contexts skip.
@@ -590,7 +698,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     PY_FILES.main,
     renderMain(
       args.sys.name,
-      routedAggs,
+      derivedApis,
       hasWorkflows,
       hasProjections,
       hasQueryProjections,
@@ -637,7 +745,6 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     embedSpaInto(out, spaFiles, uiFw);
   }
 
-  out.set("app/domain/__init__.py", "");
   // Foreign id brands (M-T4.4): id targets referenced by broker-consumed
   // foreign events (and the correlating workflow state fields) whose owning
   // aggregate this deployable doesn't host.
@@ -650,7 +757,19 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     ...hostedContextIdTypeSources([merged]),
     ...userClaimIdTypeSources(args.sys.user),
   ]);
-  out.set("app/domain/ids.py", renderPyIds(merged, foreignIdNames));
+  // Ids: each aggregate's and part's brand is filed with its context's
+  // published declarations; the brands of contexts hosted elsewhere in the kernel.
+  const idNamesBy = new Map<string, string[]>();
+  const fileId = (name: string): void => {
+    const m = layout.resolve(vIds(name));
+    idNamesBy.set(m, [...(idNamesBy.get(m) ?? []), name]);
+  };
+  for (const a of merged.aggregates) {
+    fileId(a.name);
+    for (const p of a.parts) fileId(p.name);
+  }
+  for (const n of foreignIdNames) fileId(n);
+  for (const [m, names] of idNamesBy) addPart(m, renderPyIds(names), RANK.ids);
   // `ConcurrencyError` (+ its 409 handler) rides on either the `versioned`
   // guarded write's stale-write rejection or an event-sourced aggregate's
   // append-time `(stream_id, version)` 23505 collision — a concurrency-free app
@@ -666,31 +785,33 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       aggregatesHaveSavePreconditions(merged.aggregates),
     ),
   );
-  out.set("app/domain/value_objects.py", renderPyEnumsAndValueObjects(merged));
-  out.set("app/domain/events.py", renderPyEvents(merged));
+  // Enums, value objects and events, each in the module the layout files it in.
+  const enumsBy = groupBy(merged.enums, (e) => layout.resolve(vVo(e.name)));
+  const valueObjectsBy = groupBy(merged.valueObjects, (v) => layout.resolve(vVo(v.name)));
+  for (const m of new Set([...enumsBy.keys(), ...valueObjectsBy.keys()])) {
+    addPart(
+      m,
+      renderPyEnumsAndValueObjects(enumsBy.get(m) ?? [], valueObjectsBy.get(m) ?? []),
+      RANK.valueObject,
+    );
+  }
+  for (const [m, events] of groupBy(merged.events, (e) => layout.resolve(vEvent(e.name)))) {
+    addPart(m, renderPyEventClasses(events), RANK.event);
+  }
+  out.set(PY_FILES.kernelEvents, renderPyKernelEvents());
+  out.set(PY_FILES.events, renderPyEvents(merged));
 
-  out.set(
-    PY_FILES.dbSchema,
-    renderPySchema(
-      merged,
-      resolveDs,
-      resolveWorkflowSchema,
-      resolveProjectionSchema,
-      resolveStreamContext,
-    ),
-  );
   out.set(PY_FILES.dbWire, WIRE_PY);
   out.set(PY_FILES.dbMigrate, MIGRATE_PY);
   const hasPaged =
     routedBases.length > 0 ||
     merged.repositories.some((r) => r.finds.some((f) => pagedReturn(f.returnType) != null));
-  // The paged carrier lives in the DOMAIN layer (not app.db) so the ORM-neutral
+  // The paged carrier lives in the DOMAIN layer (not app.platform.db) so the ORM-neutral
   // repository Protocol can reference it without importing the db package.
   if (hasPaged) out.set(PY_FILES.paging, PAGING_PY);
-  out.set("app/db/repositories/__init__.py", "");
   // The runner reads migrations/chains.json at boot; .gitkeep keeps the
   // Docker COPY valid for a deployable with no chain to apply.
-  out.set("migrations/.gitkeep", "");
+  out.set(PY_FILES.migrationsKeep, "");
   emitPythonMigrations(args.migrations ?? [], out, args.sys);
   // Provenance runtime (provenance.md): the SDK modules.  Its DDL (the
   // co-located `<field>_provenance` columns + `provenance_records`) is
@@ -711,12 +832,12 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   if (seedFile != null) out.set(PY_FILES.seed, seedFile);
 
   // In-process event dispatch (channels.md): only when a channel routes
-  // a subscribed event does `app/dispatch.py` exist — and then every
+  // a subscribed event does `app/host/dispatch.py` exist — and then every
   // repository constructed by routes/workflows takes the live
   // dispatcher instead of the Noop (mirrors Hono's createApp default).
   // Only collected when a recorder is actually threaded in — a
   // no-sourcemap run pays no per-statement bookkeeping cost.
-  // `app/dispatch.py` pools every reactor / event-create handler, so it
+  // `app/host/dispatch.py` pools every reactor / event-create handler, so it
   // never gets a whole-file region — only these fragment-only statement
   // regions (mirrors `workflows_routes.py` at).
   const dispatchOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
@@ -788,7 +909,6 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
 
   // The server never translates a response: every refusal carries the catalog
   // `code` a client localizes it by, so there is no backend message catalog.
-  out.set("app/http/__init__.py", "");
   out.set(PY_FILES.httpSecurityHeaders, renderPySecurityHeaders());
   out.set(
     PY_FILES.httpProblem,
@@ -826,15 +946,17 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       ),
     ),
   );
-  out.set("app/http/wire_models.py", renderPyWireModels(merged));
+  out.set(PY_FILES.httpWire, renderPyWirePrimitives(merged));
+  for (const [m, vos] of groupBy(merged.valueObjects, (v) => layout.resolve(vWire(v.name)))) {
+    addPart(m, renderPyWireVoModels(vos, merged), RANK.valueObject);
+  }
   const projectionsFile = buildPyProjectionsFile(merged);
   if (projectionsFile != null) out.set(PY_FILES.projectionsRoutes, projectionsFile);
   const queryProjectionsFile = buildPyQueryProjectionsFile(merged, hasDispatch);
-  if (queryProjectionsFile != null)
-    out.set(PY_FILES.queryProjectionsRoutes, queryProjectionsFile);
+  if (queryProjectionsFile != null) out.set(PY_FILES.queryProjectionsRoutes, queryProjectionsFile);
   // Only collected when a recorder is actually threaded in — a
   // no-sourcemap run pays no per-statement bookkeeping cost.
-  // `app/http/workflows_routes.py` pools every command workflow, so it
+  // `app/host/workflows_routes.py` pools every command workflow, so it
   // never gets a whole-file region — only these fragment-only statement
   // regions.
   const workflowOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
@@ -859,42 +981,46 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     }
   }
 
-  // Per-aggregate emission stays per-context — each aggregate module is
-  // emitted in the context that owns it.  An abstract base owns no
-  // instantiable domain module; it gets the polymorphic union alias +
-  // read-only reader instead.
-  // Domain services (domain-services.md): one module of stateless pure
-  // functions per `domainService`, under app/domain/services/.  Emitted
-  // off the merged context so a multi-context deployable gets every
-  // service once (the package marker only when at least one exists).
-  const serviceFiles = renderPyDomainServices(merged);
-  if (serviceFiles.length > 0) {
-    out.set("app/domain/services/__init__.py", "");
-    for (const f of serviceFiles) out.set(f.path, f.content);
+  // Domain services (domain-services.md): the stateless pure functions of each
+  // `domainService`, filed with the domain of the context declaring it.
+  for (const ctx of args.contexts) {
+    const view: EnrichedBoundedContextIR = { ...merged, domainServices: ctx.domainServices };
+    for (const svc of renderPyDomainServices(view)) {
+      addPart(contextModules(ctx.name).domain, svc.content, RANK.domainService);
+    }
   }
 
   // Value-object / domain-service unit tests (test-placement.md) —
-  // colocated pytest modules under tests/, emitted off the merged context like
-  // the service modules above; only when the subject declares a `test`.
+  // colocated pytest modules under tests/<context>/, emitted off the merged
+  // context; only when the subject declares a `test`.
   for (const vo of merged.valueObjects) {
     const voTests = renderPyVoTestsFile(vo, merged, testPrincipalShape(args.sys));
-    if (voTests) out.set(`tests/test_${snake(vo.name)}.py`, voTests);
+    if (!voTests) continue;
+    const home = plan.homeOf("value-object", vo.name);
+    out.set(
+      home?.unit === "context"
+        ? contextFiles(home.context).test(vo.name)
+        : `${PY_FILES.testsRoot}/test_${snake(vo.name)}.py`,
+      voTests,
+    );
   }
-  for (const svc of merged.domainServices) {
-    const svcTests = renderPyServiceTestsFile(svc, merged, testPrincipalShape(args.sys));
-    if (svcTests) out.set(`tests/test_${snake(svc.name)}.py`, svcTests);
+  for (const ctx of args.contexts) {
+    for (const svc of ctx.domainServices) {
+      const svcTests = renderPyServiceTestsFile(svc, merged, testPrincipalShape(args.sys));
+      if (svcTests) out.set(contextFiles(ctx.name).test(svc.name), svcTests);
+    }
   }
 
   // Context INTEGRATION test (test-placement.md) — an in-process,
   // repository-backed cross-aggregate test module reading TEST_DATABASE_URL, no HTTP.
   // Python merges the deployable's contexts into one app, so this is one
   // combined module (`merged.tests` carries every context's integration tests).
-  // Its dispatcher is the one `app/dispatch.py` actually defines: that module
-  // exists only under a dispatch condition, and its pure-producer shape has no
-  // `InProcessDispatcher` — so the test reads the class off the emitted file.
+  // Its dispatcher is the one the host's dispatch module actually defines: that
+  // module exists only under a dispatch condition, and its pure-producer shape
+  // has no `InProcessDispatcher` — so the test reads the class off the emitted file.
   const integrationTests = renderPyContextIntegrationTest(merged, {
     inProcessDispatcher: /^class InProcessDispatcher\b/m.test(dispatchFile ?? ""),
-    // The auth layer (`app/auth/user.py`) ships under the same condition.
+    // The auth layer ships under the same condition.
     ...(authRequired && args.sys.user
       ? {
           principal: {
@@ -904,29 +1030,32 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       : {}),
   });
   if (integrationTests) {
-    out.set(`tests/test_${snake(merged.name)}_integration.py`, integrationTests);
+    out.set(`${PY_FILES.testsRoot}/test_${snake(merged.name)}_integration.py`, integrationTests);
   }
 
-  // Domain-side repository PORTS (audit S7) — the `<Agg>RepositoryPort`
-  // Protocols the domain services depend on (in place of the concrete
-  // `app.db.repositories.*` class).  Members are DERIVED from each concrete
-  // repo's own public async method headers as it is emitted, then pooled.
-  const pyPortSpecs: PyRepoPortSpec[] = [];
+  // Per-aggregate emission stays per-context — each aggregate is emitted in
+  // the context that owns it.  An abstract base owns no instantiable domain
+  // class; it gets the polymorphic union alias + read-only reader instead.
   for (const ctx of args.contexts) {
+    const files = contextFiles(ctx.name);
+    const mods = contextModules(ctx.name);
+    // Domain-side repository PORTS (audit S7) — the `<Agg>RepositoryPort`
+    // Protocols the domain services depend on (in place of the concrete
+    // repository class).  Members are DERIVED from each concrete repo's own
+    // public async method headers as it is emitted.
+    const pyPortSpecs: PyRepoPortSpec[] = [];
     for (const base of abstractBasesOf(ctx)) {
       const concretes = concretesOf(base, ctx);
       if (concretes.length === 0) continue;
       const baseConstruct = `${ctx.name}.${base.name}`;
-      const baseDomainPath = `app/domain/${snake(base.name)}.py`;
-      const baseDomainContent = buildPyBaseUnionFile(base, concretes);
-      out.set(baseDomainPath, baseDomainContent);
-      sourcemap?.file(baseDomainPath, out.get(baseDomainPath)!, base.origin, baseConstruct);
-      const baseRepoPath = `app/db/repositories/${snake(base.name)}_repository.py`;
-      const baseRepoContent = buildPyBaseReaderFile(base, concretes, ctx);
-      out.set(baseRepoPath, baseRepoContent);
-      sourcemap?.file(baseRepoPath, out.get(baseRepoPath)!, base.origin, baseConstruct);
+      const baseDomain = buildPyBaseUnionFile(base, concretes);
+      addPart(mods.domain, baseDomain, RANK.aggregate);
+      mapPart(mods.domain, baseDomain, base.origin, baseConstruct);
+      const baseRepo = buildPyBaseReaderFile(base, concretes, ctx);
+      addPart(mods.repository, baseRepo, RANK.repository);
+      mapPart(mods.repository, baseRepo, base.origin, baseConstruct);
       if (routedBases.includes(base)) {
-        const baseRoutesPath = `app/http/${snake(base.name)}_routes.py`;
+        const baseRoutesPath = apiFiles(apiOfRoutes(base.name)).aggregateRoutes(base.name);
         out.set(baseRoutesPath, buildPyBaseRoutesFile(base, ctx));
         sourcemap?.file(baseRoutesPath, out.get(baseRoutesPath)!, base.origin, baseConstruct);
       }
@@ -934,7 +1063,6 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     for (const agg of ctx.aggregates) {
       if (agg.isAbstract) continue;
       const construct = `${ctx.name}.${agg.name}`;
-      const domainPath = `app/domain/${snake(agg.name)}.py`;
       // Only collected when a recorder is actually threaded in — a
       // no-sourcemap run pays no per-statement bookkeeping cost.
       const opFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
@@ -945,33 +1073,19 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
         principalIdAttr,
         opFragments,
       );
-      out.set(domainPath, domainContent);
-      sourcemap?.file(domainPath, out.get(domainPath)!, agg.origin, construct);
-      // Statement-granular sub-regions (source-map) — layered
-      // onto the whole-file region just recorded above, anchored by
-      // exact-text search against this SAME final content.
-      if (sourcemap && opFragments) {
-        for (const frag of opFragments) {
-          sourcemap.fragment(
-            domainPath,
-            out.get(domainPath)!,
-            spellMarkers(frag.fragmentText),
-            frag.subRegions,
-          );
-        }
-      }
+      addPart(mods.domain, domainContent, RANK.aggregate);
+      mapPart(mods.domain, domainContent, agg.origin, construct, opFragments);
       // Extern (b) (docs/extern.md): the scaffold-once, user-owned hook
       // module the aggregate's extern-op bodies delegate to.  It carries the
       // `loom:scaffold-once` marker, so the CLI writer PRESERVES the filled-in
       // copy on regen (the sourcemap deliberately does NOT anchor it — it is
       // user-owned, not regenerated).
-      const externHook = buildPyExternHookModule(agg);
+      const externHook = buildPyExternHookModule(agg, ctx.name);
       if (externHook != null) {
-        out.set("app/domain/extern/__init__.py", "");
-        out.set(externHookModulePath(agg.name), hatchStub(externHook, `${ctx.name}.${agg.name}`));
+        out.set(files.externInit, "");
+        out.set(files.extern(agg.name), hatchStub(externHook, `${ctx.name}.${agg.name}`));
       }
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
-      const repoPath = `app/db/repositories/${snake(agg.name)}_repository.py`;
       // TPH (`sharedTable`) BEATS the saving-shape modifier — see the ordering
       // comment in `emit/schema.ts`: a TPH concrete owns no table of its own, so
       // the shared DDL gives it the base's row plus RELATIONAL child tables for
@@ -989,10 +1103,10 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
             : !tphConcrete && effectiveSavingShape(agg, resolveDs(agg)) === "embedded"
               ? buildPyEmbeddedRepositoryFile(agg, repo, ctx)
               : buildPyRepositoryFile(agg, repo, ctx);
-      out.set(repoPath, repoContent);
-      sourcemap?.file(repoPath, out.get(repoPath)!, repo?.origin ?? agg.origin, construct);
+      addPart(mods.repository, repoContent, RANK.repository);
+      mapPart(mods.repository, repoContent, repo?.origin ?? agg.origin, construct);
       pyPortSpecs.push({ aggName: agg.name, members: pyPortMembersFromSource(repoContent) });
-      const routesPath = `app/http/${snake(agg.name)}_routes.py`;
+      const routesPath = apiFiles(apiOfRoutes(agg.name)).aggregateRoutes(agg.name);
       // The id-import candidate pool is `ctx.aggregates` + these.  An `X id`
       // field pointing at an aggregate in ANOTHER CONTEXT of the SAME
       // deployable is in neither: not in `ctx.aggregates` (different context),
@@ -1014,17 +1128,16 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       sourcemap?.file(routesPath, out.get(routesPath)!, agg.origin, construct);
       const tests = renderPyTestsFile(agg, ctx, testPrincipalShape(args.sys));
       if (tests != null) {
-        const testsPath = `tests/test_${snake(agg.name)}.py`;
+        const testsPath = files.test(agg.name);
         out.set(testsPath, tests);
         sourcemap?.file(testsPath, out.get(testsPath)!, agg.origin, construct);
       }
     }
+    addPart(mods.domain, renderRepositoryPortsFile(pyPortSpecs) ?? null, RANK.port);
+    out.set(files.init, "");
   }
-  // Pooled domain-side repository PORTS (audit S7).
-  const pyPortsFile = renderPyRepositoryPortsFile(pyPortSpecs, merged);
-  if (pyPortsFile) out.set(PY_PORT_POOL_PATH, pyPortsFile);
   // Explicit application layer (unfoldable-api-derivation.md, A2): commandHandler
-  // / queryHandler → app/application/<name>.py.  Per-context (handlers live on a
+  // / queryHandler → the context's `service.py`.  Per-context (handlers live on a
   // context); no-op for a deployable with none.  The served-api routers that
   // call these were emitted before renderMain.
   for (const ctx of args.contexts)
@@ -1036,10 +1149,47 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       { deployable: args.deployable, sys: args.sys },
       sentHandlers,
     );
+  // The api units: each holds every derived route of the contexts it exposes
+  // behind one router, beside its explicit routes.
+  for (const api of new Set([...derivedApis, ...explicitRouteApis])) {
+    out.set(apiFiles(api).init, "");
+  }
+  for (const api of derivedApis) {
+    out.set(
+      apiFiles(api).router,
+      renderPyApiRouter(
+        api,
+        routedEntries.filter((e) => layout.routesApi(e.context) === api).map((e) => e.name),
+      ),
+    );
+  }
+  // The shared units' packages.
+  out.set(PY_FILES.hostInit, "");
+  out.set(PY_FILES.kernelInit, "");
+  // Every merged module is complete: write them, then anchor the source map.
+  out.seal();
+  for (const task of afterSeal) task();
   // LAST — once every module is written, emit the numeric helper module if any
   // of them referenced it (see emit/numeric.ts).
   emitNumericHelpers(out);
   return out.assertFinal();
+}
+
+/** The module text of an api unit's router: every derived route of the api. */
+function renderPyApiRouter(api: string, aggregates: readonly string[]): string {
+  return lines(
+    `"""${api} router.  Auto-generated."""`,
+    "",
+    "from fastapi import APIRouter",
+    ...aggregates.map(
+      (name) =>
+        `from ${apiModules(api).aggregateRoutes(name)} import router as ${snake(name)}_router`,
+    ),
+    "",
+    "router = APIRouter()",
+    ...aggregates.map((name) => `router.include_router(${snake(name)}_router)`),
+    "",
+  );
 }
 
 /** PEP 508-safe project name — same camelCase→snake folding the system
@@ -1146,8 +1296,8 @@ function renderSettings(slug: string): string {
   );
 }
 
-/** `app/db/__init__.py` when the deployable has read restrictions: importing
- *  any `app.db` module installs the read-scope hook first. */
+/** `app/platform/db/__init__.py` when the deployable has read restrictions: importing
+ *  any `app.platform.db` module installs the read-scope hook first. */
 const DB_PACKAGE_INIT_PY = lines(
   `"""Persistence package.  Auto-generated.`,
   "",
@@ -1227,7 +1377,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ${PYM.dbEngine} import request_session, session_factory
-from app.domain.events import post_commit
+from ${PYM.events} import post_commit
 
 
 async def _run_post_commit(
@@ -1402,18 +1552,14 @@ const M = {
   problem: pyRef(PYM.httpProblem, "problem"),
   workflows_router: pyRef(PYM.workflowsRoutes, "router", "workflows_router"),
   projections_router: pyRef(PYM.projectionsRoutes, "router", "projections_router"),
-  query_projections_router: pyRef(
-    PYM.queryProjectionsRoutes,
-    "router",
-    "query_projections_router",
-  ),
+  query_projections_router: pyRef(PYM.queryProjectionsRoutes, "router", "query_projections_router"),
   realtime_router: pyRef(PYM.realtime, "realtime_router"),
   files_router: pyRef(PYM.filesRoutes, "router", "files_router"),
 } as const;
 
 function renderMain(
   systemName: string,
-  routerAggs: string[],
+  derivedApis: string[],
   hasWorkflows = false,
   hasProjections = false,
   hasQueryProjections = false,
@@ -1494,13 +1640,13 @@ function renderMain(
     "",
     `from ${PYM.dbEngine} import engine`,
     `from ${PYM.dbTransaction} import TransactionMiddleware`,
-    ...routerAggs.map(
-      (name) => `from app.http.${snake(name)}_routes import router as ${snake(name)}_router`,
+    ...derivedApis.map(
+      (name) => `from ${apiModules(name).router} import router as ${snake(name)}_router`,
     ),
     `from ${PYM.httpProblem} import JsonBodyMiddleware, install_error_handlers${hasStaticSubpathGuard ? ", problem" : ""}`,
     `from ${PYM.httpSecurityHeaders} import SecurityHeadersMiddleware`,
     ...explicitRouteApis.map(
-      (name) => `from app.http.${snake(name)}_routes import router as ${snake(name)}_router`,
+      (name) => `from ${apiModules(name).routes} import router as ${snake(name)}_routes_router`,
     ),
     `from ${PYM.obsLog} import log`,
     `from ${PYM.obsMetrics} import render_metrics`,
@@ -1688,8 +1834,10 @@ function renderMain(
     // Explicit routes first: FastAPI answers with the first registered match,
     // so an aggregate's `GET /api/orders/{id}` would otherwise take a routed
     // handler's `GET /api/orders/order_by_code` (`id = "order_by_code"`).
-    ...explicitRouteApis.map((name) => `app.include_router(${snake(name)}_router${routerArgs})`),
-    ...routerAggs.map((name) => `app.include_router(${snake(name)}_router${routerArgs})`),
+    ...explicitRouteApis.map(
+      (name) => `app.include_router(${snake(name)}_routes_router${routerArgs})`,
+    ),
+    ...derivedApis.map((name) => `app.include_router(${snake(name)}_router${routerArgs})`),
     hasWorkflows ? `app.include_router(${M.workflows_router}${routerArgs})` : null,
     hasProjections ? `app.include_router(${M.projections_router}${routerArgs})` : null,
     hasQueryProjections ? `app.include_router(${M.query_projections_router}${routerArgs})` : null,
@@ -2825,4 +2973,13 @@ function pyQueryMismatchRows(): string {
       ),
     )
     .join("\n");
+}
+
+function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    out.set(k, [...(out.get(k) ?? []), item]);
+  }
+  return out;
 }

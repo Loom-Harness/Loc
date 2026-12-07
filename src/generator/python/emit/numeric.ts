@@ -38,8 +38,8 @@
 // ---------------------------------------------------------------------------
 
 import { pyRef } from "../../_imports/python.js";
-import type { PyOutputMap } from "../py-output.js";
 import { PY_FILES, PYM } from "../layout.js";
+import type { PyOutputMap } from "../py-output.js";
 
 /** The generated helper module.  Value-restricted TypeVar (not `float`) so
  *  `trunc_mod(int, int)` stays `int` under `mypy --strict` — a plain `float`

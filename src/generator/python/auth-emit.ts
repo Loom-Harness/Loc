@@ -25,23 +25,23 @@ import { LogEvents } from "../_obs/log-events.js";
 import { registryAncestorsSql } from "../_persistence/registry-walk.js";
 import { PYTHON_RUNTIME } from "../_symbols/plan.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
+import { authFile, authModule, PY_FILES, PYM, vRow } from "./layout.js";
 import { PY, pyIdType } from "./py-symbols.js";
 import { renderPyType } from "./render-expr.js";
-import { authFile, authModule, PY_FILES, PYM, vRow } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Python-side auth scaffolding emitted per deployable when
 // `auth: required` (and the system declares a `user { ... }` block).
 // Mirrors the Hono trio (auth-emit.ts on hono/shared):
 //
-//   app/auth/user.py       — frozen dataclass User (claim shape; fields
+//   app/platform/auth/user.py       — frozen dataclass User (claim shape; fields
 //                            snake_cased like every domain shape)
-//   app/auth/verifier.py   — registry + helper for the user-supplied
+//   app/platform/auth/verifier.py   — registry + helper for the user-supplied
 //                            verifier function
-//   app/auth/middleware.py — Starlette middleware mounted in app/main.py
-//   app/auth/routes.py     — /auth/me session probe (the `auth: ui` guard
+//   app/platform/auth/middleware.py — Starlette middleware mounted in app/main.py
+//   app/platform/auth/routes.py     — /auth/me session probe (the `auth: ui` guard
 //                            reads it; works for the verifier AND the stub)
-//   app/auth/oidc.py       — (OIDC only) the PyJWT + JWKS token verifier
+//   app/platform/auth/oidc.py       — (OIDC only) the PyJWT + JWKS token verifier
 //                            and the /auth/login|callback|logout handshake
 //
 // Without an `auth { oidc }` block the user calls `register_user_verifier(fn)`
@@ -650,7 +650,7 @@ function renderAuthMiddleware(
 // routes — the frontend probes `${API_BASE_URL}/auth/me`.
 // ---------------------------------------------------------------------------
 
-/** `app/auth/routes.py` — the `/auth/me` session probe.
+/** `app/platform/auth/routes.py` — the `/auth/me` session probe.
  *
  *  The body is the DECLARED `user { … }` shape, BY DECLARED NAME — NOT
  *  `asdict(user)`, which spells every field the way the dataclass does, so

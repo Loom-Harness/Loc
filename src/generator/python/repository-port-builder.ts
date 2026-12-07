@@ -3,11 +3,11 @@
 //
 // The generated domain layer must not import the concrete infra repository.
 // Each aggregate gets a domain-side PORT — a `typing.Protocol` — pooled into
-// one `app/domain/repository_ports.py` file (the pooling convention
-// `app/domain/ids.py` / `app/domain/value_objects.py` already use).  The
-// domain SERVICE (`app/domain/services/<svc>.py`) type-annotates its
+// one `<context>/domain.py` file (the pooling convention
+// `<context>/contracts.py` / `<context>/contracts.py` already use).  The
+// domain SERVICE (`<context>/domain.py`) type-annotates its
 // read-port parameters against the Protocol — never the concrete
-// `app.db.repositories.*` class — so the one backward edge into
+// `<context>.repository.*` class — so the one backward edge into
 // infrastructure is gone.  Java models this exactly (a domain-package
 // `interface <Agg>Repository`); this brings the Python backend to parity.
 //
@@ -50,7 +50,7 @@ const PORT_HEADER_RE = /^ {4}async def ([A-Za-z0-9_]+)\((.*)\)\s*->\s*(.+):$/;
 // machinery row and `history` (docs/audit.md) reads one back; neither traffics
 // in the aggregate, and no domain code calls either — only the route layer
 // does.  Putting them on the domain-facing Protocol would also drag
-// `AuditRecordRow` into `app/domain/`, which is a layering inversion the port
+// `AuditRecordRow` into `<context>/`, which is a layering inversion the port
 // exists to prevent (and which `mypy --strict` catches as an undefined name,
 // since the port pool deliberately imports only domain types).
 const EXCLUDED_METHODS = new Set(["record_audit", "history"]);

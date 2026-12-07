@@ -23,6 +23,7 @@ import { readFilterRestrictions, readScopeFor } from "../../../src/ir/enrich/rea
 import { isTphBase, isTphConcrete, rootBaseOf } from "../../../src/ir/util/inheritance.js";
 import { snake } from "../../../src/util/naming.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 import { corpusSourceFor, generateCorpusCase } from "../../fixtures/corpus/harness.js";
 import { CORPUS } from "../../fixtures/corpus/manifest.js";
 
@@ -84,8 +85,8 @@ function inlineSpellings(c: Criterion, schema: string): string[] {
 }
 
 function pick(files: Map<string, string>, suffix: string): string | undefined {
-  const k = [...files.keys()].find((p) => p.endsWith(suffix));
-  return k ? files.get(k) : undefined;
+  const k = pyHas(files, suffix) ? suffix : undefined;
+  return k ? pyFile(files, k!) : undefined;
 }
 
 describe("python read-scope census (#3962)", () => {

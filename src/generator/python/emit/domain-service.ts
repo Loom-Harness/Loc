@@ -2,7 +2,7 @@
 //
 // Each `domainService Pricing { operation quote(...) {...} }` lowers to a
 // module of bare, stateless module-level functions (snake_cased) under
-// `app/domain/services/<snake(service)>.py` — NO class, no `self`:
+// `<context>/domain.py` — NO class, no `self`:
 //
 //   def quote(cart: Cart, customer: Customer) -> Decimal: ...
 //
@@ -17,7 +17,7 @@
 // CALL-SITE CONTRACT: `PY_TARGET.domainServiceCall` (render-expr.ts)
 // renders a member call as BARE `quote(...)`, so the consuming module
 // (the aggregate / workflow that calls it) imports the function by name
-// — `domainServiceImportLines` builds those `from app.domain.services.…
+// — `domainServiceImportLines` builds those `from <context>.domain.…
 // import …` lines from the calling body's IR (see aggregate.ts /
 // workflows-builder.ts).
 //
@@ -38,10 +38,10 @@ import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 import { PY_IMPORTS, pyRef } from "../../_imports/python.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { aggregateImportLines, vPort } from "../layout.js";
 import { renderPyType } from "../render-expr.js";
 import { renderPyStatements } from "../render-stmt.js";
 import { repoPortName } from "../repository-port-builder.js";
-import { aggregateImportLines, vPort } from "../layout.js";
 
 /** One domain service's module text (a flat set of module-level functions),
  *  which the context's domain module takes in as a part. */
@@ -109,7 +109,7 @@ function renderOperation(op: DomainServiceOperationIR): string {
   const ports = readPortsForOperation(op);
   // Read-port handles are typed against the domain-side PORT (audit S7 —
   // hexagonal), NOT the concrete infra repository: the domain layer must not
-  // import from `app.db`.
+  // import from `app.platform.db`.
   const portParams = ports.map(
     (p) =>
       `${DOMAIN_NAMES.python.binding(p.repo)}: ${pyRef(vPort(p.aggregate), repoPortName(p.aggregate))}`,
@@ -137,7 +137,7 @@ function renderPyOperationReturnType(t: TypeIR): string {
 }
 
 /** Collect aggregate (`entity`) class names reachable through a TypeIR —
- *  these need a `from app.domain.<snake> import <Name>` import. */
+ *  these need a `from <context>.domain import <Name>` import. */
 function collectEntityNames(t: TypeIR, into: Set<string>): void {
   switch (t.kind) {
     case "entity":
