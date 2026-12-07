@@ -20,6 +20,9 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.cross-tenant-rung-ungated": (p: { source: unknown }) =>
+    `\`${p.source}\`: a \`crossTenant\` rung shows every tenant's rows to the callers it admits, so it ` +
+    `must say which callers: add \`when <condition on currentUser>\`.`,
   "loom.tenantless-tenant-work#create": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and creates a '${p.what}' ` +
     `outside a tenant scope: the row has no tenant to belong to.  Wrap the work in ` +

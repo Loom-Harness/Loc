@@ -26,7 +26,8 @@ export type TypeForm =
   | "carrier"
   | "slot"
   | "action"
-  | "builtin-record";
+  | "builtin-record"
+  | "event-stream-union";
 
 export const TYPE_FORMS: readonly TypeForm[] = [
   "inline-union",
@@ -36,6 +37,7 @@ export const TYPE_FORMS: readonly TypeForm[] = [
   "slot",
   "action",
   "builtin-record",
+  "event-stream-union",
 ];
 
 export type TypePosition =
@@ -186,6 +188,14 @@ const ROWS: Readonly<Record<TypeForm, FormRow>> = {
     label: "built-in record `AuditEntry`",
     admits: { "query-handler-return": "allowed" },
     refusal: { code: "loom.audit-entry-position" },
+  },
+  // `<Aggregate>Event` — the built-in union an event-sourced aggregate's stream
+  // reads as (`src/util/event-stream.ts`).  Only the `events(id)` read produces
+  // one, so it stands only where a handler hands that page to its caller.
+  "event-stream-union": {
+    label: "built-in event-stream union `<Aggregate>Event`",
+    admits: { "query-handler-return": "allowed" },
+    refusal: { code: "loom.event-stream-position" },
   },
 };
 

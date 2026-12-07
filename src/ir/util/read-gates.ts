@@ -64,6 +64,10 @@ export function listReadGate(repo: RepositoryIR | undefined): ExprIR | undefined
  *  literal, so the route fails closed (403) on every backend.  A synthesised
  *  one is never in `repo.finds`: it owns no route or repository method of its
  *  own, it only carries the by-id route's gate. */
+/** The name of the by-id read's find (`byIdRouteFind`), which its 403 detail
+ *  spells: `Forbidden: find byId`. */
+export const BY_ID_FIND_NAME = "byId";
+
 export function byIdRouteFind(repo: RepositoryIR | undefined): FindIR | undefined {
   if (!repo) return undefined;
   const listRead = listReadFind(repo);
@@ -72,7 +76,7 @@ export function byIdRouteFind(repo: RepositoryIR | undefined): FindIR | undefine
   const idType = { kind: "id", targetName: repo.aggregateName } as const;
   return {
     ...PLAIN_FIND_FLAGS,
-    name: "byId",
+    name: BY_ID_FIND_NAME,
     params: [{ name: "id", type: idType }],
     returnType: {
       kind: "optional",

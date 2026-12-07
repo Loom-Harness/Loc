@@ -45,9 +45,11 @@ import {
   inboxPurgeSql,
 } from "../../../ir/plan/index.js";
 import { projectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
+import { foldReadRungs } from "../../../ir/plan/row-scope.js";
 import { isFlattenedValueObject, voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type {
   EnrichedBoundedContextIR,
+  ExprIR,
   ProjectionIR,
   ProjectionOnIR,
   SystemIR,
@@ -81,18 +83,40 @@ const N = DOMAIN_NAMES.ts;
 /** A scoped fold row's read scope as a drizzle condition over `table`
  *  (`eq(table.tenantId, String(requireCurrentUser().<claim>))`), or null when
  *  the fold is unscoped. */
-function drizzleFoldScope(t: FoldTenancy | undefined, table: string): string | null {
+function drizzleFoldScope(
+  t: FoldTenancy | undefined,
+  table: string,
+  rungs: readonly ExprIR[],
+): string | null {
   if (!t) return null;
   const terms = foldFloorTerms(t).map(
     (f) => `${TS.eq}(${table}.${f.field}, String(${TS.requireCurrentUser}().${f.claim}))`,
   );
-  return terms.length === 1 ? terms[0]! : `${TS.and}(${terms.join(", ")})`;
+  const floor = terms.length === 1 ? terms[0]! : `${TS.and}(${terms.join(", ")})`;
+  const across = foldRungTest(rungs);
+  return across === undefined ? floor : `(${across} ? undefined : ${floor})`;
+}
+
+/** The `crossTenant` rungs on a fold as one TS boolean over the request
+ *  principal, or undefined when the fold has none. */
+function foldRungTest(rungs: readonly ExprIR[]): string | undefined {
+  if (rungs.length === 0) return undefined;
+  return rungs
+    .map(
+      (r) =>
+        `(${renderTsExpr(r, { thisName: "this", principalExpr: `${TS.requireCurrentUser}()` })})`,
+    )
+    .join(" || ");
 }
 
 /** The same scope as MikroORM filter-object entries. */
-function mikroFoldScope(t: FoldTenancy | undefined): string[] {
+function mikroFoldScope(t: FoldTenancy | undefined, rungs: readonly ExprIR[]): string[] {
   if (!t) return [];
-  return foldFloorTerms(t).map((f) => `${f.field}: String(${TS.requireCurrentUser}().${f.claim})`);
+  const terms = foldFloorTerms(t).map(
+    (f) => `${f.field}: String(${TS.requireCurrentUser}().${f.claim})`,
+  );
+  const across = foldRungTest(rungs);
+  return across === undefined ? terms : [`...(${across} ? {} : { ${terms.join(", ")} })`];
 }
 
 /** The `db` handle's TS type in an emitted projection function signature —
@@ -748,8 +772,9 @@ function emitProjectionReaders(
   const corr = p.correlationField;
   const instants = rawInstantFields(p.wireShape);
   const tenancy = foldTenancyFor(p);
-  const mikroScope = mikroFoldScope(tenancy);
-  const drizzleScope = drizzleFoldScope(tenancy, table);
+  const rungs = foldReadRungs(p.name, ctx);
+  const mikroScope = mikroFoldScope(tenancy, rungs);
+  const drizzleScope = drizzleFoldScope(tenancy, table, rungs);
   const nest = needsWireProjection(p.wireShape, ctx) || tenancy !== undefined;
   const db = projDbType(usingMikro);
   const stored = usingMikro ? rowClass : `typeof ${table}.$inferSelect`;

@@ -861,6 +861,31 @@ function payloadDecl(
   return node as PayloadDecl & ContextMember;
 }
 
+/** A named union `payload <Name> = A | B | …` over declarations named by
+ *  `variants` — each arm a bare named-type reference, re-linked like any other. */
+export function namedUnionPayload(
+  name: string,
+  variants: readonly string[],
+): PayloadDecl & ContextMember {
+  const origin = currentOrigin();
+  const atoms = variants.map((v) => typeAtom(namedType(v)));
+  const node: PayloadDecl = tag(
+    mkPayloadDecl({
+      $type: "PayloadDecl",
+      published: false,
+      kind: "payload",
+      name,
+      fields: [],
+      variants: atoms,
+    }),
+    origin,
+  );
+  atoms.forEach((a, i) => {
+    setContainer(a, node, "variants", i);
+  });
+  return node as PayloadDecl & ContextMember;
+}
+
 /** A `payload <Name> { … }` record — the umbrella carrier kind. */
 export function payload(name: string, fields: Property[]): PayloadDecl & ContextMember {
   return payloadDecl("payload", name, fields);

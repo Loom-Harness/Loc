@@ -46,7 +46,7 @@ as the chain creates it (a value object as its leaf columns, a value-object
 list as its child table), so it shares a database with any other backend. See
 [`migrations.md`](migrations.md) → "`persistence: dapper`". **MikroORM** applies
 the same migration files as Drizzle, against the same ledger, through
-`db/migrate.ts` on its EntityManager, and maps the schema the same way.
+`platform/migrate.ts` on its EntityManager, and maps the schema the same way.
 
 > **Scope note.** The construct-by-construct matrix below tracks the three
 > reference platforms (TypeScript/Hono, .NET, React) for readability — it maps
@@ -1479,7 +1479,7 @@ history per chain, in the chain's schema — see
 | Backend | Emits | Applied by |
 | --- | --- | --- |
 | Phoenix | `priv/repo/migrations/<chain>/<ts>_<name>.exs` (Ecto DSL) | `<App>.Release.migrate()` at boot via the release config (and the `mix ecto.migrate` alias): `Ecto.Migrator.run` per chain with `prefix:` the chain's schema |
-| Hono | `db/migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `db/migrations/chains.json` | the generated `db/migrate.ts`: `await migrate(db, { migrationsFolder })` in `index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__drizzle_migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx db/migrate-cli.ts`, a pool from `DATABASE_URL`); `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
+| Hono | `migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `migrations/chains.json` | the generated `platform/migrate.ts`: `await migrate(db, { migrationsFolder })` in `host/index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__drizzle_migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx platform/migrate-cli.ts`, a pool from `DATABASE_URL`); `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
 | Java | `src/main/resources/db/migration/<chain>/V<version>__<Module>_<Name>.sql` (Flyway) | one Flyway run per chain at boot |
 | Python | `migrations/<chain>/<version>_<module>_<name>.sql`, and `migrations/chains.json` | `run_migrations()` in the `app/main.py` lifespan |
 | .NET | `Migrations/<chain>/<Version>_<Name>.cs` (`migrationBuilder.Sql(@"...")`) + the chain's migrations DbContext | `Database.Migrate()` on each chain's DbContext in `Program.cs` after `builder.Build()`; no `ModelSnapshot` is emitted — Loom owns SQL generation, so `dotnet ef migrations add` is never run and the runtime migrator is happy without one |

@@ -146,7 +146,7 @@ those reads in the global order before it pages.
 an inheritance mapping, so the `kind` scope and every capability / tenancy / deny
 predicate must be applied by every read *and* write statement. Both adapters render
 the read-scope fact once per aggregate into a generated helper and every statement
-calls it: drizzle's `db/read-scopes.ts` exports `<agg>Scope({ ignoring?, write? })`
+calls it: drizzle's `<ctx>/read-scopes.ts` exports `<agg>Scope({ ignoring?, write? })`
 (`forkliftScope()` for a read, `forkliftScope({ ignoring: ["softDeletable"] })` for an
 `ignoring` read, `forkliftScope({ write: true })` for the `kind` scope alone on a
 save / delete); Dapper emits an `internal static class <Agg>Scope` beside each
@@ -183,7 +183,7 @@ criterion CarsByPlate(p: string) of Car = this.plate == p
 ```
 
 ```ts
-// db/entities.ts — the root hosts its own AND every concrete's restrictions
+// <ctx>/entities.ts — the root hosts its own AND every concrete's restrictions
 export const VehicleRowSchema = new EntitySchema<VehicleRow>({
   class: VehicleRow, tableName: "vehicles", abstract: true,
   discriminatorColumn: "kind",

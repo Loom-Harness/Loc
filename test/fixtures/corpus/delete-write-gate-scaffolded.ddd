@@ -1,0 +1,53 @@
+// shape: a delete is a write (owner ruling 718).  `policy { write Order … }`
+// admits it; the read policy does not decide it.  The route `scaffoldApi`
+// writes into the `scaffoldHandlers` destroy body answers as the aggregate's
+// own destroy route: a caller who may write but not read deletes (204), a
+// caller who may read but not write is refused (403) and the row stays.  An
+// `agent` may do both, so the authorization ladder's principal reaches every
+// route and its `visitor` reaches none.
+system DeleteWriteGateScaffolded {
+  user { id: string  role: string }
+
+  subdomain Sales {
+    context Orders with scaffoldHandlers {
+      aggregate Order with crudish {
+        code: string
+      }
+      repository Orders for Order { }
+      policy {
+        read Order requires currentUser.role == "agent" || currentUser.role == "auditor"
+        write Order requires currentUser.role == "agent" || currentUser.role == "manager"
+      }
+    }
+  }
+
+  api SalesApi with scaffoldApi(of: Sales)
+  storage primary { type: postgres }
+  resource orderState { for: Orders, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [orderState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a delete is admitted by the write gate, not the read policy" against d {
+    as { id: "mia", role: "manager" }
+    let kept = api.orders.create({ code: "O-1" })
+    let gone = api.orders.create({ code: "O-2" })
+    api.orders.updateOrder({ id: kept.id, code: "O-1" })
+    // May write, may not read: the read is refused with the by-id read's
+    // sentence, and the delete goes through.
+    expect(api.orders.getById(kept)).toThrow(403)
+    api.orders.destroy(gone)
+
+    // May read, may not write: refused, and the row stays.
+    as { id: "ann", role: "auditor" }
+    expect(api.orders.destroy(kept)).toThrow(403)
+    expect(api.orders.getById(kept).code).toBe("O-1")
+    expect(api.orders.getById(gone)).toThrow(404)
+    expect(api.orders.all().total).toBe(1)
+  }
+}

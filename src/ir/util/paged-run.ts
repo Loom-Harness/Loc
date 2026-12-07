@@ -125,3 +125,31 @@ export function pagedRunFindName(run: PagedRunStmt): string {
   if (pagedRunReadsList(run)) return "all";
   return run.synthCriterion ? run.retrievalName : `page${run.retrievalName}`;
 }
+
+type EventStreamRead = Extract<WorkflowStmtIR, { kind: "event-stream-let" }>;
+
+/** The event-stream read a paged queryHandler returns —
+ *
+ *    queryHandler H(id: X id): XEvent paged { let e = Xs.events(id); return e }
+ *
+ *  — the returned `let`-ref bound to a TOP-LEVEL `events(id)` read.  The page
+ *  window comes from the handler's route, like a paged run's.  `undefined`
+ *  when the handler returns anything else. */
+export function eventStreamReadStmt(
+  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+): EventStreamRead | undefined {
+  const retName = h.returnValue?.kind === "ref" ? h.returnValue.name : undefined;
+  if (retName === undefined) return undefined;
+  return h.statements.find(
+    (s): s is EventStreamRead => s.kind === "event-stream-let" && s.name === retName,
+  );
+}
+
+/** True when an event-stream handler's body holds only what its route renders
+ *  — its `requires` gates and the read. */
+export function eventStreamBodyIsPure(
+  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+): boolean {
+  const read = eventStreamReadStmt(h);
+  return !!read && h.statements.every((s) => s.kind === "requires" || s === read);
+}
